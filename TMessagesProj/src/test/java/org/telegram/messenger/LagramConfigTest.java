@@ -130,7 +130,6 @@ public class LagramConfigTest {
     public void animationTimingHelpersTrackSpeedPresets() {
         LagramConfig.setAnimationSpeed(LagramConfig.ANIM_SPEED_NORMAL);
         assertEquals(200, LagramConfig.getFragmentAnimatorDurationMs());
-        assertEquals(180L, LagramConfig.getScrollEdgeResetDurationMs());
         assertEquals(190.0f, LagramConfig.getTransitionDurationMs(true), 0.01f);
         assertEquals(150.0f, LagramConfig.getTransitionDurationMs(false), 0.01f);
         assertEquals(450.0f, LagramConfig.getFocusSpringStiffness(), 0.01f);
@@ -138,12 +137,10 @@ public class LagramConfigTest {
 
         LagramConfig.setAnimationSpeed(LagramConfig.ANIM_SPEED_FAST);
         assertEquals(110, LagramConfig.getFragmentAnimatorDurationMs());
-        assertEquals(130L, LagramConfig.getScrollEdgeResetDurationMs());
         assertEquals(680.0f, LagramConfig.getFocusSpringStiffness(), 0.01f);
 
         LagramConfig.setAnimationSpeed(LagramConfig.ANIM_SPEED_INSTANT);
         assertEquals(45, LagramConfig.getFragmentAnimatorDurationMs());
-        assertEquals(60L, LagramConfig.getScrollEdgeResetDurationMs());
         assertEquals(1400.0f, LagramConfig.getFocusSpringStiffness(), 0.01f);
         assertEquals(0.95f, LagramConfig.getFocusSpringDamping(), 0.001f);
 

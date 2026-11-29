@@ -6518,7 +6518,6 @@ public class ChatActivity extends BaseFragment implements
         chatListViewPaddingTop = 0;
         paddingTopHeight = 0;
         botDraftHeightController.setRecyclerView(chatListView);
-        org.telegram.ui.lagram.LagramScrollEdgeController.attach(chatListView);
         invalidateChatListViewTopPadding();
         if (MessagesController.getGlobalMainSettings().getBoolean("view_animations", true)) {
             chatListItemAnimator = new ChatListItemAnimator(this, chatListView, themeDelegate) {

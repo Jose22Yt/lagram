@@ -11807,7 +11807,6 @@
     <string name="LagramGlassMessagesBorder">Specular glass bubble border</string>
     <string name="LagramChatEdgeBlur">Chat top &amp; bottom edge blur</string>
     <string name="LagramShowBubbleTails">Show message bubble tails</string>
-    <string name="LagramScrollEdgeScale">Scroll edge elastic scale</string>
     <string name="LagramRoundingPreset">Corner rounding style</string>
     <string name="LagramRoundingDefault">Default (Telegram)</string>
     <string name="LagramRoundingRound">Extra Round (Opexgram)</string>

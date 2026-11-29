@@ -1444,7 +1444,6 @@
     <string name="LagramGlassMessagesBorder">Borde especular brillante en burbujas</string>
     <string name="LagramChatEdgeBlur">Desenfoque en bordes superior e inferior del chat</string>
     <string name="LagramShowBubbleTails">Mostrar cola en las burbujas de chat</string>
-    <string name="LagramScrollEdgeScale">Efecto elástico al llegar al borde del scroll</string>
     <string name="LagramRoundingPreset">Estilo de redondeo de esquinas</string>
     <string name="LagramRoundingDefault">Por defecto (Telegram)</string>
     <string name="LagramRoundingRound">Extra Redondeado (Opexgram)</string>

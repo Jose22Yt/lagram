@@ -37,7 +37,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
     private static final int ID_BUBBLE_TAILS = 5;
     private static final int ID_ROUNDING_PRESET = 6;
     private static final int ID_CHAT_EDGE_BLUR = 7;
-    private static final int ID_SCROLL_EDGE_SCALE = 8;
     private static final int ID_IOS27_BOTTOM_BAR = 9;
     private static final int ID_AMOLED_BACKDROP = 10;
     private static final int ID_ANIM_SPEED = 11;
@@ -245,13 +244,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
                     "Desenfoque en tiempo real detrás de la barra superior e inferior",
                     LagramConfig.chatEdgeBlur
             ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SCROLL_EDGE_SCALE,
-                    R.drawable.msg_speed,
-                    LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramScrollEdgeScale)),
-                    "Compresión elástica suave en los bordes al deslizar el chat",
-                    LagramConfig.scrollEdgeScale
-            ));
             items.add(UItem.asShadow(null));
             return;
         }
@@ -439,10 +431,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 break;
             case ID_CHAT_EDGE_BLUR:
                 newVal = LagramConfig.toggleChatEdgeBlur();
-                checkChanged = true;
-                break;
-            case ID_SCROLL_EDGE_SCALE:
-                newVal = LagramConfig.toggleScrollEdgeScale();
                 checkChanged = true;
                 break;
             case ID_IOS27_BOTTOM_BAR:

@@ -89,7 +89,6 @@ public final class LagramConfig {
     public static boolean showFolderCounters = true;
     public static boolean rememberLastFolder = false;
     public static int roundingPreset = ROUNDING_DEFAULT;
-    public static boolean scrollEdgeScale = true;
 
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
@@ -188,7 +187,6 @@ public final class LagramConfig {
         showFolderCounters = prefs.getBoolean("showFolderCounters", true);
         rememberLastFolder = prefs.getBoolean("rememberLastFolder", false);
         roundingPreset = prefs.getInt("roundingPreset", ROUNDING_DEFAULT);
-        scrollEdgeScale = prefs.getBoolean("scrollEdgeScale", true);
 
         // Chats & Message Focus
         messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -321,16 +319,6 @@ public final class LagramConfig {
             return 45;
         }
         return 110;
-    }
-
-    public static long getScrollEdgeResetDurationMs() {
-        ensureLoaded();
-        if (animationSpeed == ANIM_SPEED_NORMAL) {
-            return 180L;
-        } else if (animationSpeed == ANIM_SPEED_INSTANT) {
-            return 60L;
-        }
-        return 130L;
     }
 
     public static float getFocusSpringStiffness() {
@@ -496,13 +484,6 @@ public final class LagramConfig {
             default:
                 return SharedConfig.bubbleRadius > 0 ? SharedConfig.bubbleRadius : 17;
         }
-    }
-
-    public static boolean toggleScrollEdgeScale() {
-        ensureLoaded();
-        scrollEdgeScale = !scrollEdgeScale;
-        saveBoolean("scrollEdgeScale", scrollEdgeScale);
-        return scrollEdgeScale;
     }
 
     // --- Chats & Message Focus setters/toggles ---
@@ -940,7 +921,6 @@ public final class LagramConfig {
             obj.put("showFolderCounters", showFolderCounters);
             obj.put("rememberLastFolder", rememberLastFolder);
             obj.put("roundingPreset", roundingPreset);
-            obj.put("scrollEdgeScale", scrollEdgeScale);
             obj.put("messageFocusEnabled", messageFocusEnabled);
             obj.put("messageFocusBlur", messageFocusBlur);
             obj.put("messageFocusStyle", messageFocusStyle);
@@ -1037,7 +1017,6 @@ public final class LagramConfig {
             if (obj.has("showFolderCounters")) editor.putBoolean("showFolderCounters", obj.getBoolean("showFolderCounters"));
             if (obj.has("rememberLastFolder")) editor.putBoolean("rememberLastFolder", obj.getBoolean("rememberLastFolder"));
             if (obj.has("roundingPreset")) editor.putInt("roundingPreset", clampInt(obj.getInt("roundingPreset"), ROUNDING_DEFAULT, ROUNDING_SQUARE));
-            if (obj.has("scrollEdgeScale")) editor.putBoolean("scrollEdgeScale", obj.getBoolean("scrollEdgeScale"));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
             if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
@@ -1129,7 +1108,6 @@ public final class LagramConfig {
         showFolderCounters = true;
         rememberLastFolder = false;
         roundingPreset = ROUNDING_DEFAULT;
-        scrollEdgeScale = true;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;
