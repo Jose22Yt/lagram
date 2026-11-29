@@ -1,0 +1,150 @@
+package org.telegram.ui.lagram;
+
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.util.LruCache;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.palette.graphics.Palette;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Utilities;
+
+/**
+ * Adaptive iOS-style profile backdrop color extractor & gradient palette resolver.
+ * Extracts a harmonious two-tone radial backdrop from the profile avatar asynchronously
+ * (off the UI thread) with an in-memory LRU cache so reopening profiles is instantaneous.
+ */
+public final class LagramProfileBackdropHelper {
+
+    public interface Callback {
+        void onColorsReady(int color1, int color2, int buttonColor);
+    }
+
+    private static final LruCache<Long, Integer> AVATAR_COLOR_CACHE = new LruCache<>(64);
+
+    private LagramProfileBackdropHelper() {}
+
+    public static void clearCache() {
+        AVATAR_COLOR_CACHE.evictAll();
+    }
+
+    /**
+     * Resolves [color1 (outer), color2 (inner glow), buttonColor] for the given seed color.
+     * Pure deterministic math: safe to call on any thread and unit-testable.
+     */
+    @NonNull
+    public static int[] buildProfileGradient(int seedColor, boolean isDark) {
+        final float[] hsv = rgbToHsv(seedColor);
+        final float hue = hsv[0];
+        final float sat = Math.max(0.22f, Math.min(isDark ? 0.62f : 0.58f, hsv[1] < 0.08f ? 0.24f : hsv[1]));
+
+        final float outerVal = isDark ? 0.20f : 0.42f;
+        final float innerVal = isDark ? 0.38f : 0.62f;
+        final float innerHue = (hue + 8f) % 360f;
+        final float innerSat = Math.min(0.70f, sat * 1.12f);
+
+        final int color1 = hsvToRgb(hue, sat, outerVal);
+        final int color2 = hsvToRgb(innerHue, innerSat, innerVal);
+
+        final int buttonBase = hsvToRgb(hue, Math.min(0.50f, sat), isDark ? 0.48f : 0.72f);
+        final int buttonColor = (buttonBase & 0x00FFFFFF) | ((isDark ? 0x55 : 0x4A) << 24);
+        return new int[]{color1, color2, buttonColor};
+    }
+
+    /**
+     * Picks the best swatch color from an AndroidX Palette without allocating heavy objects.
+     */
+    public static int pickDominantColor(@Nullable Palette palette) {
+        if (palette == null) {
+            return 0;
+        }
+        Palette.Swatch swatch = palette.getVibrantSwatch();
+        if (swatch == null) swatch = palette.getMutedSwatch();
+        if (swatch == null) swatch = palette.getDarkVibrantSwatch();
+        if (swatch == null) swatch = palette.getDominantSwatch();
+        return swatch != null ? swatch.getRgb() : 0;
+    }
+
+    /**
+     * Asynchronously resolves the adaptive backdrop colors for a profile avatar.
+     */
+    public static void resolveFromAvatar(long dialogId, @Nullable Bitmap bitmap, boolean isDark, @NonNull Callback callback) {
+        final Integer cached = AVATAR_COLOR_CACHE.get(dialogId);
+        if (cached != null && cached != 0) {
+            final int[] colors = buildProfileGradient(cached, isDark);
+            callback.onColorsReady(colors[0], colors[1], colors[2]);
+            return;
+        }
+        if (bitmap == null || bitmap.isRecycled()) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                if (bitmap.isRecycled()) {
+                    return;
+                }
+                final Palette palette = Palette.from(bitmap).maximumColorCount(12).generate();
+                final int seed = pickDominantColor(palette);
+                if (seed == 0) {
+                    return;
+                }
+                AVATAR_COLOR_CACHE.put(dialogId, seed);
+                final int[] colors = buildProfileGradient(seed, isDark);
+                AndroidUtilities.runOnUIThread(() -> callback.onColorsReady(colors[0], colors[1], colors[2]));
+            } catch (Throwable ignore) {
+            }
+        });
+    }
+
+    static float[] rgbToHsv(int rgb) {
+        final float r = ((rgb >>> 16) & 0xFF) / 255f;
+        final float g = ((rgb >>> 8) & 0xFF) / 255f;
+        final float b = (rgb & 0xFF) / 255f;
+
+        final float max = Math.max(r, Math.max(g, b));
+        final float min = Math.min(r, Math.min(g, b));
+        final float delta = max - min;
+
+        float h;
+        if (delta == 0f) {
+            h = 0f;
+        } else if (max == r) {
+            h = 60f * (((g - b) / delta) % 6f);
+        } else if (max == g) {
+            h = 60f * (((b - r) / delta) + 2f);
+        } else {
+            h = 60f * (((r - g) / delta) + 4f);
+        }
+        if (h < 0f) {
+            h += 360f;
+        }
+        final float s = max == 0f ? 0f : delta / max;
+        return new float[]{h, s, max};
+    }
+
+    static int hsvToRgb(float h, float s, float v) {
+        final float c = v * s;
+        final float x = c * (1f - Math.abs(((h / 60f) % 2f) - 1f));
+        final float m = v - c;
+        float r, g, b;
+        if (h < 60f) {
+            r = c; g = x; b = 0f;
+        } else if (h < 120f) {
+            r = x; g = c; b = 0f;
+        } else if (h < 180f) {
+            r = 0f; g = c; b = x;
+        } else if (h < 240f) {
+            r = 0f; g = x; b = c;
+        } else if (h < 300f) {
+            r = x; g = 0f; b = c;
+        } else {
+            r = c; g = 0f; b = x;
+        }
+        final int ri = Math.max(0, Math.min(255, Math.round((r + m) * 255f)));
+        final int gi = Math.max(0, Math.min(255, Math.round((g + m) * 255f)));
+        final int bi = Math.max(0, Math.min(255, Math.round((b + m) * 255f)));
+        return 0xFF000000 | (ri << 16) | (gi << 8) | bi;
+    }
+}

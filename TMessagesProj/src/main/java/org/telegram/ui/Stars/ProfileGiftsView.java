@@ -398,12 +398,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         float expandScale = expandY / maxExpandY;
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
+        final double floatTimeSec = (android.os.SystemClock.uptimeMillis() % 600000L) / 1000.0;
+        final float floatEnvelope = (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
+        boolean animateFloating = false;
 
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift gift = gifts.get(i);
             final float enter = gift.animatedFloat.set(1.0f);
             float scale = lerp(0.5f, 1.0f, enter);
-            final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * (closedAlpha);
+            final float alpha = enter * floatEnvelope;
 
             float gx, gy;
             float delayValue;
@@ -461,10 +464,24 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
-            gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
+            // Gentle organic floating motion for original gift artwork (no bubble/sphere enclosure)
+            final float giftFloatFactor = collapse * floatEnvelope;
+            float rotation = 0f;
+            if (giftFloatFactor > 0.02f) {
+                final double phase = gift.position * 1.15 + i * 0.45;
+                gx += (float) (Math.cos(floatTimeSec * 1.15 + phase) * dp(3.5f)) * giftFloatFactor;
+                gy += (float) (Math.sin(floatTimeSec * 1.65 + phase) * dp(4.5f)) * giftFloatFactor;
+                rotation = (float) (Math.sin(floatTimeSec * 1.10 + phase) * 4.0f) * giftFloatFactor;
+                animateFloating = true;
+            }
+
+            gift.draw(canvas, gx, gy, scale, rotation, alpha, 1f);
         }
 
         canvas.restore();
+        if (animateFloating && isAttachedToWindow()) {
+            postInvalidateOnAnimation();
+        }
     }
 
     public Gift getGiftUnder(float x, float y) {

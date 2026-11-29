@@ -9,6 +9,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
@@ -55,8 +56,17 @@ import java.util.Set;
 public class ProfileActionsView extends View {
 
     private final List<Action> actions = new ArrayList<>();
-    private final Paint paint = new Paint();
-    private final Paint shaderPaint = new Paint();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glassRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final LinearGradient glassRimShader = new LinearGradient(
+            0f, 0f, 0f, 1f,
+            new int[]{0x7AFFFFFF, 0x16FFFFFF, 0x38FFFFFF},
+            new float[]{0f, 0.55f, 1f},
+            Shader.TileMode.CLAMP
+    );
+    private final Matrix glassRimMatrix = new Matrix();
+    private final RectF circleRectTmp = new RectF();
     private float parentExpanded;
 
     public boolean isAnimatingCallAction = false;
@@ -127,6 +137,9 @@ public class ProfileActionsView extends View {
 
         paint.setColor(Color.BLACK);
         paint.setAlpha(40);
+        glassRimPaint.setStyle(Paint.Style.STROKE);
+        glassRimPaint.setStrokeWidth(dpf2(1.0f));
+        glassRimPaint.setShader(glassRimShader);
 
         xpadding = dpf2(14);
         ypadding = dpf2(12);
@@ -153,9 +166,33 @@ public class ProfileActionsView extends View {
             glass.add(glassFactory.create(this, ProfileButtonsGlass.NO_COLORS).setRadius(radius));
         }
         final BlurredBackgroundDrawable drawable = glass.get(glassUsed++);
+        drawable.setRadius(radius);
         drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
+    }
+
+    private void computeCircleRect(RectF actionRect, RectF out) {
+        final float labelReserve = dp(16);
+        final float maxDiameter = Math.min(
+                dp(44),
+                Math.min(actionRect.width() - dp(4), Math.max(dp(26), actionRect.height() - labelReserve))
+        );
+        final float half = maxDiameter * 0.5f;
+        final float cx = actionRect.centerX();
+        final float topY = actionRect.top + dp(1);
+        out.set(cx - half, topY, cx + half, topY + maxDiameter);
+    }
+
+    private void drawGlassRim(Canvas canvas, RectF circleRect, float radius, float alpha) {
+        if (circleRect.width() <= 0f || circleRect.height() <= 0f || alpha <= 0.01f) {
+            return;
+        }
+        glassRimMatrix.setScale(circleRect.width(), circleRect.height());
+        glassRimMatrix.postTranslate(circleRect.left, circleRect.top);
+        glassRimShader.setLocalMatrix(glassRimMatrix);
+        glassRimPaint.setAlpha(Math.round(255f * alpha));
+        canvas.drawRoundRect(circleRect, radius, radius, glassRimPaint);
     }
 
     /** The glass of the buttons that are not drawn any more is out of the capture. */
@@ -298,30 +335,35 @@ public class ProfileActionsView extends View {
             if (action.isDeleted) {
                 continue;
             }
-            AndroidUtilities.rectTmp.set(action.rect);
+            computeCircleRect(action.rect, AndroidUtilities.rectTmp);
+            final float scale = action.getScale();
             AndroidUtilities.rectTmp.inset(
-                action.rect.width() / 2.0f * (1.0f - action.getScale()),
-                action.rect.height() / 2.0f * (1.0f - action.getScale())
+                AndroidUtilities.rectTmp.width() * 0.5f * (1.0f - scale),
+                AndroidUtilities.rectTmp.height() * 0.5f * (1.0f - scale)
             );
+            final float circleRadius = AndroidUtilities.rectTmp.width() * 0.5f;
+            final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
-                drawGlass(canvas, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1);
+                drawGlass(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
+                drawGlassRim(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
                 continue;
             }
             int wasAlpha = paint.getAlpha();
-            int newAlpha = (int) (action.getAlpha() * alphaFraction1 * wasAlpha);
+            int newAlpha = (int) (drawAlpha * wasAlpha);
             paint.setAlpha((int) (newAlpha * (radialGradient != null ? 0.1f : 1f)));
             paint.setShadowLayer(0, 0, 0, 0);
 
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, circleRadius, circleRadius, paint);
             if (radialGradient != null) {
                 int wasAlpha2 = shaderPaint.getAlpha();
-                shaderPaint.setAlpha((int) (action.getAlpha() * alphaFraction1 * wasAlpha2));
+                shaderPaint.setAlpha((int) (drawAlpha * wasAlpha2));
                 matrix.setTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
                 radialGradient.setLocalMatrix(matrix);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, shaderPaint);
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, circleRadius, circleRadius, shaderPaint);
                 shaderPaint.setAlpha(wasAlpha2);
             }
             paint.setAlpha(wasAlpha);
+            drawGlassRim(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
         }
         hideUnusedGlass();
 
@@ -345,20 +387,20 @@ public class ProfileActionsView extends View {
     }
 
     private void updateBounds(Action action) {
-        final float cx = action.rect.centerX();
-        final float cy = action.rect.centerY();
+        computeCircleRect(action.rect, circleRectTmp);
+        final float cx = circleRectTmp.centerX();
+        final float cy = circleRectTmp.centerY();
 
-        final int drawableSize = dp(24);
+        final int drawableSize = dp(22);
         final float drawableR = drawableSize * 0.5f;
 
         action.text.setMaxWidth(action.rect.width() - dp(2));
-        action.textScale = action.text.getLineCount() >= 3 ? 0.75f : action.text.getLineCount() >= 2 ? 0.85f : 1.0f;
-        final float drawableTop = Math.max(0, (targetHeight - action.text.getHeight() * action.textScale) / 3f + dpf2(1.33f));
+        action.textScale = action.text.getLineCount() >= 3 ? 0.72f : action.text.getLineCount() >= 2 ? 0.82f : 0.94f;
         action.setBounds(
             (int) (cx - drawableR),
-            (int) (drawableTop),
+            (int) (cy - drawableR),
             (int) (cx + drawableR),
-            (int) (drawableTop + drawableSize)
+            (int) (cy + drawableR)
         );
     }
 
@@ -390,9 +432,9 @@ public class ProfileActionsView extends View {
 
         updateBounds(action);
 
-        final float textY = action.bounds.bottom + action.bounds.top - action.text.getHeight() * action.textScale / 2.0f - dp(4.66f);
+        final float textY = circleRectTmp.bottom + dp(3.5f);
         canvas.save();
-        canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() * action.textScale / 2.0f);
+        canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() * action.textScale * 0.5f);
         action.text.draw(canvas, cx - action.text.getWidth() / 2f, textY, textColor, alpha);
         canvas.restore();
 

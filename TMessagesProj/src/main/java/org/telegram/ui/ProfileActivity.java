@@ -1295,6 +1295,33 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 color2Animated.set(color2, true);
             }
             invalidate();
+            if (peerColor == null && avatarImage != null && avatarImage.getImageReceiver() != null) {
+                Bitmap avatarBmp = avatarImage.getImageReceiver().getBitmap();
+                if (avatarBmp != null && !avatarBmp.isRecycled()) {
+                    org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(
+                            getDialogId(), avatarBmp, Theme.isCurrentThemeDark(),
+                            (c1, c2, btn) -> {
+                                if (ProfileActivity.this.peerColor == null && !isFinishing) {
+                                    setAdaptiveAvatarColors(c1, c2, btn, animated);
+                                }
+                            }
+                    );
+                }
+            }
+        }
+
+        public void setAdaptiveAvatarColors(int c1, int c2, int buttonCol, boolean animated) {
+            hasColorById = true;
+            color1 = c1;
+            color2 = c2;
+            actionBarBackgroundColor = ColorUtils.blendARGB(c1, c2, 0.25f);
+            emojiColor = PeerColorActivity.adaptProfileEmojiColor(c1);
+            btnColor = buttonCol;
+            if (!animated) {
+                color1Animated.set(color1, true);
+                color2Animated.set(color2, true);
+            }
+            invalidate();
         }
 
         private int emojiColor;
@@ -5337,6 +5364,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         };
         avatarImage.createBlurEffect(getActionsExtraHeight());
         avatarImage.getImageReceiver().setAllowDecodeSingleFrame(true);
+        avatarImage.getImageReceiver().setDelegate((imageReceiver, set, thumb, memCache) -> {
+            if (set && peerColor == null && topView != null && !isFinishing) {
+                Bitmap avatarBmp = imageReceiver.getBitmap();
+                if (avatarBmp != null && !avatarBmp.isRecycled()) {
+                    org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(
+                            getDialogId(), avatarBmp, Theme.isCurrentThemeDark(),
+                            (c1, c2, btn) -> {
+                                if (peerColor == null && topView != null && !isFinishing) {
+                                    topView.setAdaptiveAvatarColors(c1, c2, btn, true);
+                                }
+                            }
+                    );
+                }
+            }
+        });
         avatarImage.setRoundRadiusForExpand(getSmallAvatarRoundRadius());
         avatarImage.setPivotX(0);
         avatarImage.setPivotY(0);
