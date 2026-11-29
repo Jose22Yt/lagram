@@ -1,17 +1,16 @@
-# Trigger build #46: unified iOS 27 glass pills + 20dp Liquid Glass popup menus + DialogCell 120Hz optimization
-name: Lagram Debug Build
+name: Lagram ARM64 Build
 
 on:
   push:
     branches:
-      - lagram-turbo
+      - master
     paths-ignore:
       - '**.md'
       - 'docs/**'
   workflow_dispatch:
 
 concurrency:
-  group: lagram-turbo-${{ github.ref }}
+  group: lagram-arm64-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
