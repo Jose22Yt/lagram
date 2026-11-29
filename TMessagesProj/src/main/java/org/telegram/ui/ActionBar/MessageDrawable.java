@@ -26,6 +26,7 @@ import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
+import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -711,7 +712,9 @@ public class MessageDrawable extends Drawable {
         if (width <= 0 || height <= 0) {
             return;
         }
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = currentColor != 0
+                ? LagramGlassContrastPolicy.isDarkSurface(currentColor)
+                : Theme.isCurrentThemeDark();
         if (glassSheenPaint == null) {
             glassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             glassSheenPaint.setStyle(Paint.Style.FILL);
