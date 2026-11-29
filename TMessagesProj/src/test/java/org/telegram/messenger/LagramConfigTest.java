@@ -147,6 +147,26 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void advancedGhostOptionsAndDisappearingMediaHaveSafeDefaultsAndBounds() {
+        assertTrue(LagramConfig.keepDisappearingMedia);
+        assertFalse(LagramConfig.ghostDontReadContents);
+        assertTrue(LagramConfig.ghostDontReadReactions);
+        assertTrue(LagramConfig.ghostDontSendScreenshot);
+        assertFalse(LagramConfig.ghostDontSendChannelViews);
+        assertFalse(LagramConfig.ghostSendSilentByDefault);
+        assertEquals(3, LagramConfig.ghostReadOnSendDelaySec);
+
+        LagramConfig.setGhostReadOnSendDelaySec(0);
+        assertEquals(1, LagramConfig.ghostReadOnSendDelaySec);
+        LagramConfig.setGhostReadOnSendDelaySec(60);
+        assertEquals(15, LagramConfig.ghostReadOnSendDelaySec);
+
+        assertFalse(LagramConfig.toggleKeepDisappearingMedia());
+        assertTrue(LagramConfig.toggleGhostSendSilentByDefault());
+        assertTrue(LagramConfig.toggleGhostDontSendChannelViews());
+    }
+
+    @Test
     public void importFromJsonRejectsNullAndBlankInput() {
         assertFalse(LagramConfig.importFromJson(null));
         assertFalse(LagramConfig.importFromJson(""));

@@ -143,15 +143,22 @@ public final class LagramConfig {
     // Privacy & Ghost Mode (AyuGram-style)
     public static boolean ghostModeEnabled = false;
     public static boolean ghostDontReadMessages = true;
+    public static boolean ghostDontReadContents = false;
     public static boolean ghostDontReadStories = true;
+    public static boolean ghostDontReadReactions = true;
     public static boolean ghostDontSendTyping = true;
     public static boolean ghostDontSendOnline = true;
+    public static boolean ghostDontSendScreenshot = true;
+    public static boolean ghostDontSendChannelViews = false;
+    public static boolean ghostSendSilentByDefault = false;
     public static boolean ghostSendOfflineAfterSend = true;
     public static boolean ghostMarkReadOnSend = false;
+    public static int ghostReadOnSendDelaySec = 3;
 
     // Local History & Anti-Restrictions
     public static boolean saveDeletedMessages = false;
     public static boolean saveEditedMessages = false;
+    public static boolean keepDisappearingMedia = true;
     public static boolean allowScreenshots = false;
     public static boolean bypassNoForwards = false;
 
@@ -241,15 +248,22 @@ public final class LagramConfig {
         // Privacy & Ghost Mode
         ghostModeEnabled = prefs.getBoolean("ghostModeEnabled", false);
         ghostDontReadMessages = prefs.getBoolean("ghostDontReadMessages", true);
+        ghostDontReadContents = prefs.getBoolean("ghostDontReadContents", false);
         ghostDontReadStories = prefs.getBoolean("ghostDontReadStories", true);
+        ghostDontReadReactions = prefs.getBoolean("ghostDontReadReactions", true);
         ghostDontSendTyping = prefs.getBoolean("ghostDontSendTyping", true);
         ghostDontSendOnline = prefs.getBoolean("ghostDontSendOnline", true);
+        ghostDontSendScreenshot = prefs.getBoolean("ghostDontSendScreenshot", true);
+        ghostDontSendChannelViews = prefs.getBoolean("ghostDontSendChannelViews", false);
+        ghostSendSilentByDefault = prefs.getBoolean("ghostSendSilentByDefault", false);
         ghostSendOfflineAfterSend = prefs.getBoolean("ghostSendOfflineAfterSend", true);
         ghostMarkReadOnSend = prefs.getBoolean("ghostMarkReadOnSend", false);
+        ghostReadOnSendDelaySec = clampInt(prefs.getInt("ghostReadOnSendDelaySec", 3), 1, 15);
 
         // History & Anti-Restrictions
         saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
         saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
+        keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
         allowScreenshots = prefs.getBoolean("allowScreenshots", false);
         bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
@@ -834,6 +848,54 @@ public final class LagramConfig {
         return ghostMarkReadOnSend;
     }
 
+    public static boolean toggleGhostDontReadContents() {
+        ensureLoaded();
+        ghostDontReadContents = !ghostDontReadContents;
+        saveBoolean("ghostDontReadContents", ghostDontReadContents);
+        return ghostDontReadContents;
+    }
+
+    public static boolean toggleGhostDontReadReactions() {
+        ensureLoaded();
+        ghostDontReadReactions = !ghostDontReadReactions;
+        saveBoolean("ghostDontReadReactions", ghostDontReadReactions);
+        return ghostDontReadReactions;
+    }
+
+    public static boolean toggleGhostDontSendScreenshot() {
+        ensureLoaded();
+        ghostDontSendScreenshot = !ghostDontSendScreenshot;
+        saveBoolean("ghostDontSendScreenshot", ghostDontSendScreenshot);
+        return ghostDontSendScreenshot;
+    }
+
+    public static boolean toggleGhostDontSendChannelViews() {
+        ensureLoaded();
+        ghostDontSendChannelViews = !ghostDontSendChannelViews;
+        saveBoolean("ghostDontSendChannelViews", ghostDontSendChannelViews);
+        return ghostDontSendChannelViews;
+    }
+
+    public static boolean toggleGhostSendSilentByDefault() {
+        ensureLoaded();
+        ghostSendSilentByDefault = !ghostSendSilentByDefault;
+        saveBoolean("ghostSendSilentByDefault", ghostSendSilentByDefault);
+        return ghostSendSilentByDefault;
+    }
+
+    public static void setGhostReadOnSendDelaySec(int sec) {
+        ensureLoaded();
+        ghostReadOnSendDelaySec = clampInt(sec, 1, 15);
+        saveInt("ghostReadOnSendDelaySec", ghostReadOnSendDelaySec);
+    }
+
+    public static boolean toggleKeepDisappearingMedia() {
+        ensureLoaded();
+        keepDisappearingMedia = !keepDisappearingMedia;
+        saveBoolean("keepDisappearingMedia", keepDisappearingMedia);
+        return keepDisappearingMedia;
+    }
+
     public static boolean isGhostReadMessagesActive() {
         ensureLoaded();
         return ghostModeEnabled && ghostDontReadMessages;
@@ -955,13 +1017,20 @@ public final class LagramConfig {
             obj.put("hapticsLevel", hapticsLevel);
             obj.put("ghostModeEnabled", ghostModeEnabled);
             obj.put("ghostDontReadMessages", ghostDontReadMessages);
+            obj.put("ghostDontReadContents", ghostDontReadContents);
             obj.put("ghostDontReadStories", ghostDontReadStories);
+            obj.put("ghostDontReadReactions", ghostDontReadReactions);
             obj.put("ghostDontSendTyping", ghostDontSendTyping);
             obj.put("ghostDontSendOnline", ghostDontSendOnline);
+            obj.put("ghostDontSendScreenshot", ghostDontSendScreenshot);
+            obj.put("ghostDontSendChannelViews", ghostDontSendChannelViews);
+            obj.put("ghostSendSilentByDefault", ghostSendSilentByDefault);
             obj.put("ghostSendOfflineAfterSend", ghostSendOfflineAfterSend);
             obj.put("ghostMarkReadOnSend", ghostMarkReadOnSend);
+            obj.put("ghostReadOnSendDelaySec", ghostReadOnSendDelaySec);
             obj.put("saveDeletedMessages", saveDeletedMessages);
             obj.put("saveEditedMessages", saveEditedMessages);
+            obj.put("keepDisappearingMedia", keepDisappearingMedia);
             obj.put("allowScreenshots", allowScreenshots);
             obj.put("bypassNoForwards", bypassNoForwards);
             return obj.toString(2);
@@ -1055,13 +1124,20 @@ public final class LagramConfig {
             if (obj.has("hapticsLevel")) editor.putInt("hapticsLevel", clampInt(obj.getInt("hapticsLevel"), HAPTICS_OFF, HAPTICS_STRONG));
             if (obj.has("ghostModeEnabled")) editor.putBoolean("ghostModeEnabled", obj.getBoolean("ghostModeEnabled"));
             if (obj.has("ghostDontReadMessages")) editor.putBoolean("ghostDontReadMessages", obj.getBoolean("ghostDontReadMessages"));
+            if (obj.has("ghostDontReadContents")) editor.putBoolean("ghostDontReadContents", obj.getBoolean("ghostDontReadContents"));
             if (obj.has("ghostDontReadStories")) editor.putBoolean("ghostDontReadStories", obj.getBoolean("ghostDontReadStories"));
+            if (obj.has("ghostDontReadReactions")) editor.putBoolean("ghostDontReadReactions", obj.getBoolean("ghostDontReadReactions"));
             if (obj.has("ghostDontSendTyping")) editor.putBoolean("ghostDontSendTyping", obj.getBoolean("ghostDontSendTyping"));
             if (obj.has("ghostDontSendOnline")) editor.putBoolean("ghostDontSendOnline", obj.getBoolean("ghostDontSendOnline"));
+            if (obj.has("ghostDontSendScreenshot")) editor.putBoolean("ghostDontSendScreenshot", obj.getBoolean("ghostDontSendScreenshot"));
+            if (obj.has("ghostDontSendChannelViews")) editor.putBoolean("ghostDontSendChannelViews", obj.getBoolean("ghostDontSendChannelViews"));
+            if (obj.has("ghostSendSilentByDefault")) editor.putBoolean("ghostSendSilentByDefault", obj.getBoolean("ghostSendSilentByDefault"));
             if (obj.has("ghostSendOfflineAfterSend")) editor.putBoolean("ghostSendOfflineAfterSend", obj.getBoolean("ghostSendOfflineAfterSend"));
             if (obj.has("ghostMarkReadOnSend")) editor.putBoolean("ghostMarkReadOnSend", obj.getBoolean("ghostMarkReadOnSend"));
+            if (obj.has("ghostReadOnSendDelaySec")) editor.putInt("ghostReadOnSendDelaySec", clampInt(obj.getInt("ghostReadOnSendDelaySec"), 1, 15));
             if (obj.has("saveDeletedMessages")) editor.putBoolean("saveDeletedMessages", obj.getBoolean("saveDeletedMessages"));
             if (obj.has("saveEditedMessages")) editor.putBoolean("saveEditedMessages", obj.getBoolean("saveEditedMessages"));
+            if (obj.has("keepDisappearingMedia")) editor.putBoolean("keepDisappearingMedia", obj.getBoolean("keepDisappearingMedia"));
             if (obj.has("allowScreenshots")) editor.putBoolean("allowScreenshots", obj.getBoolean("allowScreenshots"));
             if (obj.has("bypassNoForwards")) editor.putBoolean("bypassNoForwards", obj.getBoolean("bypassNoForwards"));
             editor.apply();
@@ -1143,13 +1219,20 @@ public final class LagramConfig {
         hapticsLevel = HAPTICS_NORMAL;
         ghostModeEnabled = false;
         ghostDontReadMessages = true;
+        ghostDontReadContents = false;
         ghostDontReadStories = true;
+        ghostDontReadReactions = true;
         ghostDontSendTyping = true;
         ghostDontSendOnline = true;
+        ghostDontSendScreenshot = true;
+        ghostDontSendChannelViews = false;
+        ghostSendSilentByDefault = false;
         ghostSendOfflineAfterSend = true;
         ghostMarkReadOnSend = false;
+        ghostReadOnSendDelaySec = 3;
         saveDeletedMessages = false;
         saveEditedMessages = false;
+        keepDisappearingMedia = true;
         allowScreenshots = false;
         bypassNoForwards = false;
     }

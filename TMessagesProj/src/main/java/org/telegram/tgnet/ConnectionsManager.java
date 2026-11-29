@@ -423,13 +423,22 @@ public class ConnectionsManager extends BaseController {
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (org.telegram.messenger.LagramConfig.ghostModeEnabled && object != null) {
-            if (org.telegram.messenger.LagramConfig.ghostDontReadMessages && System.currentTimeMillis() > lagramAllowReadUntilMs && (
+            final boolean allowReadNow = System.currentTimeMillis() <= lagramAllowReadUntilMs;
+            if (org.telegram.messenger.LagramConfig.ghostDontReadMessages && !allowReadNow && (
                     object instanceof TLRPC.TL_messages_readHistory ||
                     object instanceof TLRPC.TL_channels_readHistory ||
-                    object instanceof TLRPC.TL_messages_readMessageContents ||
                     object instanceof TLRPC.TL_messages_readEncryptedHistory ||
                     object instanceof TLRPC.TL_messages_readDiscussion ||
-                    object instanceof TLRPC.TL_messages_readSavedHistory ||
+                    object instanceof TLRPC.TL_messages_readSavedHistory)) {
+                return;
+            }
+            if (org.telegram.messenger.LagramConfig.ghostDontReadContents && !allowReadNow && (
+                    object instanceof TLRPC.TL_messages_readMessageContents ||
+                    object instanceof TLRPC.TL_channels_readMessageContents)) {
+                return;
+            }
+            if (org.telegram.messenger.LagramConfig.ghostDontReadReactions && !allowReadNow && (
+                    object instanceof TLRPC.TL_messages_readReactions ||
                     object instanceof TLRPC.TL_messages_readMentions)) {
                 return;
             }
@@ -443,14 +452,33 @@ public class ConnectionsManager extends BaseController {
                     object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
                 return;
             }
+            if (org.telegram.messenger.LagramConfig.ghostDontSendScreenshot &&
+                    object instanceof TLRPC.TL_messages_sendScreenshotNotification) {
+                return;
+            }
+            if (org.telegram.messenger.LagramConfig.ghostDontSendChannelViews &&
+                    object instanceof TLRPC.TL_messages_getMessagesViews) {
+                ((TLRPC.TL_messages_getMessagesViews) object).increment = false;
+            }
             if (org.telegram.messenger.LagramConfig.ghostDontSendOnline && object instanceof org.telegram.tgnet.tl.TL_account.updateStatus) {
                 ((org.telegram.tgnet.tl.TL_account.updateStatus) object).offline = true;
             } else if (object instanceof TLRPC.TL_messages_sendMessage ||
                     object instanceof TLRPC.TL_messages_sendMedia ||
                     object instanceof TLRPC.TL_messages_sendMultiMedia ||
                     object instanceof TLRPC.TL_messages_forwardMessages) {
+                if (org.telegram.messenger.LagramConfig.ghostSendSilentByDefault) {
+                    if (object instanceof TLRPC.TL_messages_sendMessage) {
+                        ((TLRPC.TL_messages_sendMessage) object).silent = true;
+                    } else if (object instanceof TLRPC.TL_messages_sendMedia) {
+                        ((TLRPC.TL_messages_sendMedia) object).silent = true;
+                    } else if (object instanceof TLRPC.TL_messages_sendMultiMedia) {
+                        ((TLRPC.TL_messages_sendMultiMedia) object).silent = true;
+                    } else if (object instanceof TLRPC.TL_messages_forwardMessages) {
+                        ((TLRPC.TL_messages_forwardMessages) object).silent = true;
+                    }
+                }
                 if (org.telegram.messenger.LagramConfig.ghostMarkReadOnSend) {
-                    lagramAllowReadUntilMs = System.currentTimeMillis() + 3000L;
+                    lagramAllowReadUntilMs = System.currentTimeMillis() + (org.telegram.messenger.LagramConfig.ghostReadOnSendDelaySec * 1000L);
                 }
                 if (org.telegram.messenger.LagramConfig.ghostSendOfflineAfterSend) {
                     org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
