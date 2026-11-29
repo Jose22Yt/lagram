@@ -61,7 +61,6 @@ public class MessageDrawable extends Drawable {
     private int lastDirectPathBottom = Integer.MIN_VALUE;
     private int lastDirectPathRad = -1;
     private int lastDirectPathNearRad = -1;
-    private boolean lastDirectPathTails;
     private boolean lastDirectPathTopNear;
     private boolean lastDirectPathBottomNear;
     private int currentColor;

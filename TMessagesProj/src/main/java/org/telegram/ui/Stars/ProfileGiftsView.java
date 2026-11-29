@@ -479,7 +479,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         canvas.restore();
-        if (animateFloating && isAttachedToWindow()) {
+        if (animateFloating && isAttachedToWindow() && hasWindowFocus()
+                && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_ANIMATED_EMOJI_CHAT)) {
             postInvalidateOnAnimation();
         }
     }

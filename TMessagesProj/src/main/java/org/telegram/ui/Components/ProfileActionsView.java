@@ -77,6 +77,7 @@ public class ProfileActionsView extends View {
     @Nullable
     private BlurredBackgroundDrawableViewFactory glassFactory;
     private final ArrayList<BlurredBackgroundDrawable> glass = new ArrayList<>();
+    private final ArrayList<Float> glassRadii = new ArrayList<>();
     private int glassUsed;
 
     private int activeCount = 0;
@@ -157,30 +158,43 @@ public class ProfileActionsView extends View {
     public void setGlassFactory(@Nullable BlurredBackgroundDrawableViewFactory factory) {
         glassFactory = factory;
         glass.clear();
+        glassRadii.clear();
         glassUsed = 0;
         invalidate();
     }
 
     private void drawGlass(Canvas canvas, RectF rect, float radius, float alpha) {
-        if (glassUsed == glass.size()) {
+        final int idx = glassUsed++;
+        if (idx == glass.size()) {
             glass.add(glassFactory.create(this, ProfileButtonsGlass.NO_COLORS).setRadius(radius));
+            glassRadii.add(radius);
         }
-        final BlurredBackgroundDrawable drawable = glass.get(glassUsed++);
-        drawable.setRadius(radius);
-        drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
+        final BlurredBackgroundDrawable drawable = glass.get(idx);
+        if (Math.abs(glassRadii.get(idx) - radius) > 0.25f) {
+            drawable.setRadius(radius);
+            glassRadii.set(idx, radius);
+        }
+        final int l = (int) rect.left;
+        final int t = (int) rect.top;
+        final int r = (int) Math.ceil(rect.right);
+        final int b = (int) Math.ceil(rect.bottom);
+        final Rect curBounds = drawable.getBounds();
+        if (curBounds.left != l || curBounds.top != t || curBounds.right != r || curBounds.bottom != b) {
+            drawable.setBounds(l, t, r, b);
+        }
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
     }
 
     private void computeCircleRect(RectF actionRect, RectF out) {
-        final float labelReserve = dp(16);
+        final float labelReserve = dp(17);
         final float maxDiameter = Math.min(
-                dp(44),
-                Math.min(actionRect.width() - dp(4), Math.max(dp(26), actionRect.height() - labelReserve))
+                dp(40),
+                Math.min(actionRect.width() - dp(4), Math.max(dp(24), actionRect.height() - labelReserve))
         );
         final float half = maxDiameter * 0.5f;
         final float cx = actionRect.centerX();
-        final float topY = actionRect.top + dp(1);
+        final float topY = actionRect.top;
         out.set(cx - half, topY, cx + half, topY + maxDiameter);
     }
 
@@ -432,7 +446,7 @@ public class ProfileActionsView extends View {
 
         updateBounds(action);
 
-        final float textY = circleRectTmp.bottom + dp(3.5f);
+        final float textY = circleRectTmp.bottom + dp(2.5f);
         canvas.save();
         canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() * action.textScale * 0.5f);
         action.text.draw(canvas, cx - action.text.getWidth() / 2f, textY, textColor, alpha);

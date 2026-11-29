@@ -11,6 +11,9 @@ import androidx.palette.graphics.Palette;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Utilities;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * Adaptive iOS-style profile backdrop color extractor & gradient palette resolver.
  * Extracts a harmonious two-tone radial backdrop from the profile avatar asynchronously
@@ -22,12 +25,18 @@ public final class LagramProfileBackdropHelper {
         void onColorsReady(int color1, int color2, int buttonColor);
     }
 
+    private static final int SAMPLE_SIZE_PX = 32;
+    private static final Object CACHE_LOCK = new Object();
     private static final LruCache<Long, Integer> AVATAR_COLOR_CACHE = new LruCache<>(64);
+    private static final Set<Long> IN_FLIGHT_IDS = new HashSet<>();
 
     private LagramProfileBackdropHelper() {}
 
     public static void clearCache() {
-        AVATAR_COLOR_CACHE.evictAll();
+        synchronized (CACHE_LOCK) {
+            AVATAR_COLOR_CACHE.evictAll();
+            IN_FLIGHT_IDS.clear();
+        }
     }
 
     /**
@@ -71,29 +80,52 @@ public final class LagramProfileBackdropHelper {
      * Asynchronously resolves the adaptive backdrop colors for a profile avatar.
      */
     public static void resolveFromAvatar(long dialogId, @Nullable Bitmap bitmap, boolean isDark, @NonNull Callback callback) {
-        final Integer cached = AVATAR_COLOR_CACHE.get(dialogId);
+        final Integer cached;
+        synchronized (CACHE_LOCK) {
+            cached = AVATAR_COLOR_CACHE.get(dialogId);
+        }
         if (cached != null && cached != 0) {
             final int[] colors = buildProfileGradient(cached, isDark);
             callback.onColorsReady(colors[0], colors[1], colors[2]);
             return;
         }
-        if (bitmap == null || bitmap.isRecycled()) {
+        if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) {
+            return;
+        }
+        synchronized (CACHE_LOCK) {
+            if (!IN_FLIGHT_IDS.add(dialogId)) {
+                return;
+            }
+        }
+        final Bitmap sample;
+        try {
+            sample = Bitmap.createScaledBitmap(bitmap, SAMPLE_SIZE_PX, SAMPLE_SIZE_PX, false);
+        } catch (Throwable ignore) {
+            synchronized (CACHE_LOCK) {
+                IN_FLIGHT_IDS.remove(dialogId);
+            }
             return;
         }
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                if (bitmap.isRecycled()) {
-                    return;
-                }
-                final Palette palette = Palette.from(bitmap).maximumColorCount(12).generate();
+                final Palette palette = Palette.from(sample).maximumColorCount(12).generate();
                 final int seed = pickDominantColor(palette);
                 if (seed == 0) {
                     return;
                 }
-                AVATAR_COLOR_CACHE.put(dialogId, seed);
+                synchronized (CACHE_LOCK) {
+                    AVATAR_COLOR_CACHE.put(dialogId, seed);
+                }
                 final int[] colors = buildProfileGradient(seed, isDark);
                 AndroidUtilities.runOnUIThread(() -> callback.onColorsReady(colors[0], colors[1], colors[2]));
             } catch (Throwable ignore) {
+            } finally {
+                if (sample != bitmap && !sample.isRecycled()) {
+                    sample.recycle();
+                }
+                synchronized (CACHE_LOCK) {
+                    IN_FLIGHT_IDS.remove(dialogId);
+                }
             }
         });
     }

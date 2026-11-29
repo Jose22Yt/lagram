@@ -422,6 +422,7 @@ public class ConnectionsManager extends BaseController {
     private volatile long lagramAllowReadUntilMs = 0L;
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        org.telegram.messenger.LagramConfig.ensureLoaded();
         if (org.telegram.messenger.LagramConfig.ghostModeEnabled && object != null) {
             final boolean allowReadNow = System.currentTimeMillis() <= lagramAllowReadUntilMs;
             if (org.telegram.messenger.LagramConfig.ghostDontReadMessages && !allowReadNow && (
