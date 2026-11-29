@@ -33,6 +33,17 @@ import java.util.Arrays;
 
 public class MessageDrawable extends Drawable {
 
+    // Native Telegram iOS (iPhone) compact bubble geometry (ported from ChatMessageBubbleImages.swift)
+    public static final int IOS_BUBBLE_RADIUS_DP = 15;
+    public static final int IOS_MERGED_RADIUS_DP = 7;
+    private static final float IOS_TAIL_BODY_INSET_DP = 7.0f;
+    private static final float IOS_TAIL_TIP_EXTEND_DP = 4.75f;
+    private static final float IOS_TAIL_ARC_START_Y_DP = 8.5f;
+    private static final float IOS_TAIL_ELLIPSE_WIDTH_DP = 23.0f;
+    private static final float IOS_TAIL_ELLIPSE_TOP_DP = 19.0f;
+    private static final float IOS_TAIL_ELLIPSE_BOTTOM_DP = 2.0f;
+    private static final float IOS_TAIL_ARC_SWEEP_DEG = 54.04f;
+
     private Shader gradientShader;
     private int currentBackgroundHeight;
     public Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -366,7 +377,7 @@ public class MessageDrawable extends Drawable {
     }
 
     private int getEffectiveBubbleRadiusPx() {
-        return dp(LagramConfig.getEffectiveBubbleRadiusDp());
+        return dp(IOS_BUBBLE_RADIUS_DP);
     }
 
     public Drawable getBackgroundDrawable() {
@@ -376,7 +387,7 @@ public class MessageDrawable extends Drawable {
         } else if (overrideRounding > 0) {
             newRad = 0;
         } else {
-            newRad = getEffectiveBubbleRadiusPx() + (LagramConfig.showBubbleTails ? 0 : 1000);
+            newRad = getEffectiveBubbleRadiusPx();
         }
         int idx;
         if (isTopNear && isBottomNear) {
@@ -620,24 +631,23 @@ public class MessageDrawable extends Drawable {
             }
         }
 
-        int effectiveBubbleRadDp = LagramConfig.getEffectiveBubbleRadiusDp();
-        int padding = dp(2);
+        int padding = dp(1);
         int rad;
         int nearRad;
         if (overrideRoundRadius != 0) {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(effectiveBubbleRadDp), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, effectiveBubbleRadDp)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(dp(IOS_BUBBLE_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(effectiveBubbleRadDp);
-            nearRad = dp(Math.min(6, effectiveBubbleRadDp));
+            rad = dp(IOS_BUBBLE_RADIUS_DP);
+            nearRad = dp(IOS_MERGED_RADIUS_DP);
         }
-        int smallRad = dp(6);
+        int smallRad = dp(IOS_MERGED_RADIUS_DP);
 
         Paint p = paintToUse == null ? paint : paintToUse;
 
@@ -654,8 +664,8 @@ public class MessageDrawable extends Drawable {
             drawFullBottom = true;
             drawFullTop = true;
         } else {
-            drawFullBottom = true; //currentType == TYPE_MEDIA ? topY + bounds.bottom - smallRad * 2 < currentBackgroundHeight : topY + bounds.bottom - rad < currentBackgroundHeight;
-            drawFullTop = true; // topY + rad * 2 >= 0;
+            drawFullBottom = true;
+            drawFullTop = true;
         }
         Path path;
         boolean invalidatePath;
@@ -667,7 +677,6 @@ public class MessageDrawable extends Drawable {
             invalidatePath = lastDirectPathLeft != bounds.left || lastDirectPathTop != bounds.top
                     || lastDirectPathRight != bounds.right || lastDirectPathBottom != bounds.bottom
                     || lastDirectPathRad != rad || lastDirectPathNearRad != nearRad
-                    || lastDirectPathTails != LagramConfig.showBubbleTails
                     || lastDirectPathTopNear != isTopNear || lastDirectPathBottomNear != isBottomNear;
         }
         if (invalidatePath || overrideRoundRadius != 0 || forceInvalidatePath) {
@@ -679,7 +688,6 @@ public class MessageDrawable extends Drawable {
                 lastDirectPathBottom = bounds.bottom;
                 lastDirectPathRad = rad;
                 lastDirectPathNearRad = nearRad;
-                lastDirectPathTails = LagramConfig.showBubbleTails;
                 lastDirectPathTopNear = isTopNear;
                 lastDirectPathBottomNear = isBottomNear;
             }
@@ -766,24 +774,23 @@ public class MessageDrawable extends Drawable {
 
     public Path makePath(PathDrawParams pathDrawCacheParams) {
         Rect bounds = getBounds();
-        int effectiveBubbleRadDp = LagramConfig.getEffectiveBubbleRadiusDp();
-        int padding = dp(2);
+        int padding = dp(1);
         int rad;
         int nearRad;
         if (overrideRoundRadius != 0) {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(effectiveBubbleRadDp), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, effectiveBubbleRadDp)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(dp(IOS_BUBBLE_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(effectiveBubbleRadDp);
-            nearRad = dp(Math.min(6, effectiveBubbleRadDp));
+            rad = dp(IOS_BUBBLE_RADIUS_DP);
+            nearRad = dp(IOS_MERGED_RADIUS_DP);
         }
-        int smallRad = dp(6);
+        int smallRad = dp(IOS_MERGED_RADIUS_DP);
         int top = Math.max(bounds.top, 0);
         boolean drawFullBottom, drawFullTop;
         if (pathDrawCacheParams != null && bounds.height() < currentBackgroundHeight) {
@@ -810,150 +817,126 @@ public class MessageDrawable extends Drawable {
 
     private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
         path.rewind();
-        int heightHalf = (bounds.height() - padding) >> 1;
+        int heightHalf = Math.max(1, (bounds.height() - padding * 2) >> 1);
         if (rad > heightHalf) {
             rad = heightHalf;
         }
-        boolean noTail = currentType == TYPE_MEDIA || !LagramConfig.showBubbleTails;
+        if (nearRad > heightHalf) {
+            nearRad = heightHalf;
+        }
+        final boolean noTail = currentType == TYPE_MEDIA;
+        final float topEdge = bounds.top + padding;
+        final float bottomEdge = bounds.bottom - padding;
+        final float bodyInset = dp(IOS_TAIL_BODY_INSET_DP);
+
         if (isOut) {
+            final float rightEdge = noTail ? (bounds.right - padding) : (bounds.right - bodyInset);
             // LEFT-BOTTOM <- RIGHT-BOTTOM
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                 int radToUse = botButtonsBottom ? nearRad : rad;
                 if (noTail) {
-                    int rightEdge = currentType == TYPE_MEDIA ? (bounds.right - dp(8)) : (bounds.right - dp(8));
-                    path.moveTo(rightEdge - radToUse, bounds.bottom - padding);
+                    path.moveTo(rightEdge - radToUse, bottomEdge);
                 } else {
-                    path.moveTo(bounds.right - dp(2.6f), bounds.bottom - padding);
+                    path.moveTo(rightEdge + dp(IOS_TAIL_TIP_EXTEND_DP), bottomEdge);
                 }
-                path.lineTo(bounds.left + padding + radToUse, bounds.bottom - padding);
-                rect.set(bounds.left + padding, bounds.bottom - padding - radToUse * 2, bounds.left + padding + radToUse * 2, bounds.bottom - padding);
+                path.lineTo(bounds.left + padding + radToUse, bottomEdge);
+                rect.set(bounds.left + padding, bottomEdge - radToUse * 2, bounds.left + padding + radToUse * 2, bottomEdge);
                 path.arcTo(rect, 90, 90, false);
             } else {
-                path.moveTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
+                path.moveTo(rightEdge, top - topY + currentBackgroundHeight);
                 path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
             }
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullTop) {
                 // LEFT-BOTTOM -> LEFT-TOP
-                path.lineTo(bounds.left + padding, bounds.top + padding + rad);
-                rect.set(bounds.left + padding, bounds.top + padding, bounds.left + padding + rad * 2, bounds.top + padding + rad * 2);
+                path.lineTo(bounds.left + padding, topEdge + rad);
+                rect.set(bounds.left + padding, topEdge, bounds.left + padding + rad * 2, topEdge + rad * 2);
                 path.arcTo(rect, 180, 90, false);
 
                 // LEFT-TOP -> RIGHT-TOP
                 int radToUse = isTopNear ? nearRad : rad;
-                if (currentType == TYPE_MEDIA) {
-                    path.lineTo(bounds.right - padding - radToUse, bounds.top + padding);
-                    rect.set(bounds.right - padding - radToUse * 2, bounds.top + padding, bounds.right - padding, bounds.top + padding + radToUse * 2);
-                } else {
-                    path.lineTo(bounds.right - dp(8) - radToUse, bounds.top + padding);
-                    rect.set(bounds.right - dp(8) - radToUse * 2, bounds.top + padding, bounds.right - dp(8), bounds.top + padding + radToUse * 2);
-                }
+                path.lineTo(rightEdge - radToUse, topEdge);
+                rect.set(rightEdge - radToUse * 2, topEdge, rightEdge, topEdge + radToUse * 2);
                 path.arcTo(rect, 270, 90, false);
             } else {
                 // LEFT-BOTTOM -> LEFT-TOP
                 path.lineTo(bounds.left + padding, top - topY - dp(2));
-
                 // LEFT-TOP -> RIGHT-TOP
-                if (currentType == TYPE_MEDIA) {
-                    path.lineTo(bounds.right - padding, top - topY - dp(2));
-                } else {
-                    path.lineTo(bounds.right - dp(8), top - topY - dp(2));
-                }
+                path.lineTo(rightEdge, top - topY - dp(2));
             }
             // RIGHT-TOP -> RIGHT-BOTTOM
-            if (currentType == TYPE_MEDIA) {
+            if (noTail) {
                 if (customPaint || drawFullBottom) {
-                    int radToUse = isBottomNear ? nearRad : rad;
-
-                    path.lineTo(bounds.right - padding, bounds.bottom - padding - radToUse);
-                    rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
-                    path.arcTo(rect, 0, 90, false);
-                } else {
-                    path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
-                }
-            } else if (!LagramConfig.showBubbleTails) {
-                if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                     int radToUse = isBottomNear || botButtonsBottom ? nearRad : rad;
-                    int rightEdge = bounds.right - dp(8);
-                    path.lineTo(rightEdge, bounds.bottom - padding - radToUse);
-                    rect.set(rightEdge - radToUse * 2, bounds.bottom - padding - radToUse * 2, rightEdge, bounds.bottom - padding);
+                    path.lineTo(rightEdge, bottomEdge - radToUse);
+                    rect.set(rightEdge - radToUse * 2, bottomEdge - radToUse * 2, rightEdge, bottomEdge);
                     path.arcTo(rect, 0, 90, false);
                 } else {
-                    path.lineTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
+                    path.lineTo(rightEdge, top - topY + currentBackgroundHeight);
                 }
             } else {
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    path.lineTo(bounds.right - dp(8), bounds.bottom - padding - smallRad - dp(3));
-                    rect.set(bounds.right - dp(8), bounds.bottom - padding - smallRad * 2 - dp(9), bounds.right - dp(7) + smallRad * 2, bounds.bottom - padding - dp(1));
-                    path.arcTo(rect, 180, -83, false);
+                    path.lineTo(rightEdge, bottomEdge - dp(IOS_TAIL_ARC_START_Y_DP));
+                    rect.set(
+                            rightEdge,
+                            bottomEdge - dp(IOS_TAIL_ELLIPSE_TOP_DP),
+                            rightEdge + dp(IOS_TAIL_ELLIPSE_WIDTH_DP),
+                            bottomEdge + dp(IOS_TAIL_ELLIPSE_BOTTOM_DP)
+                    );
+                    path.arcTo(rect, 180f, -IOS_TAIL_ARC_SWEEP_DEG, false);
                 } else {
-                    path.lineTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
+                    path.lineTo(rightEdge, top - topY + currentBackgroundHeight);
                 }
             }
         } else {
+            final float leftEdge = noTail ? (bounds.left + padding) : (bounds.left + bodyInset);
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                 int radToUse = botButtonsBottom ? nearRad : rad;
-
                 if (noTail) {
-                    path.moveTo(bounds.left + dp(8) + radToUse, bounds.bottom - padding);
+                    path.moveTo(leftEdge + radToUse, bottomEdge);
                 } else {
-                    path.moveTo(bounds.left + dp(2.6f), bounds.bottom - padding);
+                    path.moveTo(leftEdge - dp(IOS_TAIL_TIP_EXTEND_DP), bottomEdge);
                 }
-                path.lineTo(bounds.right - padding - radToUse, bounds.bottom - padding);
-                rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
+                path.lineTo(bounds.right - padding - radToUse, bottomEdge);
+                rect.set(bounds.right - padding - radToUse * 2, bottomEdge - radToUse * 2, bounds.right - padding, bottomEdge);
                 path.arcTo(rect, 90, -90, false);
             } else {
-                path.moveTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
+                path.moveTo(leftEdge, top - topY + currentBackgroundHeight);
                 path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
             }
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullTop) {
-                path.lineTo(bounds.right - padding, bounds.top + padding + rad);
-                rect.set(bounds.right - padding - rad * 2, bounds.top + padding, bounds.right - padding, bounds.top + padding + rad * 2);
+                path.lineTo(bounds.right - padding, topEdge + rad);
+                rect.set(bounds.right - padding - rad * 2, topEdge, bounds.right - padding, topEdge + rad * 2);
                 path.arcTo(rect, 0, -90, false);
 
                 int radToUse = isTopNear ? nearRad : rad;
-                if (currentType == TYPE_MEDIA) {
-                    path.lineTo(bounds.left + padding + radToUse, bounds.top + padding);
-                    rect.set(bounds.left + padding, bounds.top + padding, bounds.left + padding + radToUse * 2, bounds.top + padding + radToUse * 2);
-                } else {
-                    path.lineTo(bounds.left + dp(8) + radToUse, bounds.top + padding);
-                    rect.set(bounds.left + dp(8), bounds.top + padding, bounds.left + dp(8) + radToUse * 2, bounds.top + padding + radToUse * 2);
-                }
+                path.lineTo(leftEdge + radToUse, topEdge);
+                rect.set(leftEdge, topEdge, leftEdge + radToUse * 2, topEdge + radToUse * 2);
                 path.arcTo(rect, 270, -90, false);
             } else {
                 path.lineTo(bounds.right - padding, top - topY - dp(2));
-                if (currentType == TYPE_MEDIA) {
-                    path.lineTo(bounds.left + padding, top - topY - dp(2));
-                } else {
-                    path.lineTo(bounds.left + dp(8), top - topY - dp(2));
-                }
+                path.lineTo(leftEdge, top - topY - dp(2));
             }
-            if (currentType == TYPE_MEDIA) {
+            if (noTail) {
                 if (customPaint || drawFullBottom) {
                     int radToUse = isBottomNear || botButtonsBottom ? nearRad : rad;
-
-                    path.lineTo(bounds.left + padding, bounds.bottom - padding - radToUse);
-                    rect.set(bounds.left + padding, bounds.bottom - padding - radToUse * 2, bounds.left + padding + radToUse * 2, bounds.bottom - padding);
+                    path.lineTo(leftEdge, bottomEdge - radToUse);
+                    rect.set(leftEdge, bottomEdge - radToUse * 2, leftEdge + radToUse * 2, bottomEdge);
                     path.arcTo(rect, 180, -90, false);
                 } else {
-                    path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
-                }
-            } else if (!LagramConfig.showBubbleTails) {
-                if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    int radToUse = isBottomNear || botButtonsBottom ? nearRad : rad;
-                    int leftEdge = bounds.left + dp(8);
-                    path.lineTo(leftEdge, bounds.bottom - padding - radToUse);
-                    rect.set(leftEdge, bounds.bottom - padding - radToUse * 2, leftEdge + radToUse * 2, bounds.bottom - padding);
-                    path.arcTo(rect, 180, -90, false);
-                } else {
-                    path.lineTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
+                    path.lineTo(leftEdge, top - topY + currentBackgroundHeight);
                 }
             } else {
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                    path.lineTo(bounds.left + dp(8), bounds.bottom - padding - smallRad - dp(3));
-                    rect.set(bounds.left + dp(7) - smallRad * 2, bounds.bottom - padding - smallRad * 2 - dp(9), bounds.left + dp(8), bounds.bottom - padding - dp(1));
-                    path.arcTo(rect, 0, 83, false);
+                    path.lineTo(leftEdge, bottomEdge - dp(IOS_TAIL_ARC_START_Y_DP));
+                    rect.set(
+                            leftEdge - dp(IOS_TAIL_ELLIPSE_WIDTH_DP),
+                            bottomEdge - dp(IOS_TAIL_ELLIPSE_TOP_DP),
+                            leftEdge,
+                            bottomEdge + dp(IOS_TAIL_ELLIPSE_BOTTOM_DP)
+                    );
+                    path.arcTo(rect, 0f, IOS_TAIL_ARC_SWEEP_DEG, false);
                 } else {
-                    path.lineTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
+                    path.lineTo(leftEdge, top - topY + currentBackgroundHeight);
                 }
             }
         }
@@ -1021,17 +1004,11 @@ public class MessageDrawable extends Drawable {
         Rect lastRect = new Rect();
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
-        int lastBubbleRad = -1;
-        boolean lastShowTails = true;
 
         public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
-            int curRad = LagramConfig.getEffectiveBubbleRadiusDp();
-            boolean curTails = LagramConfig.showBubbleTails;
-            boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || lastBubbleRad != curRad || lastShowTails != curTails || !drawFullTop || !drawFullBottom;
+            boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || !drawFullTop || !drawFullBottom;
             lastDrawFullTop = drawFullTop;
             lastDrawFullBottom = drawFullBottom;
-            lastBubbleRad = curRad;
-            lastShowTails = curTails;
             lastRect.set(bounds);
             return invalidate;
         }

@@ -85,15 +85,10 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void roundingPresetsReturnExpectedBubbleRadius() {
-        LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_ROUND);
-        assertEquals(24, LagramConfig.getEffectiveBubbleRadiusDp());
-
-        LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_SQUIRCLE);
-        assertEquals(20, LagramConfig.getEffectiveBubbleRadiusDp());
-
+    public void nativeIosBubbleRadiusIsAlwaysFifteenDp() {
+        assertEquals(15, LagramConfig.getEffectiveBubbleRadiusDp());
         LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_SQUARE);
-        assertEquals(8, LagramConfig.getEffectiveBubbleRadiusDp());
+        assertEquals(15, LagramConfig.getEffectiveBubbleRadiusDp());
     }
 
     @Test

@@ -472,18 +472,7 @@ public final class LagramConfig {
     }
 
     public static int getEffectiveBubbleRadiusDp() {
-        ensureLoaded();
-        switch (roundingPreset) {
-            case ROUNDING_ROUND:
-                return 24;
-            case ROUNDING_SQUIRCLE:
-                return 20;
-            case ROUNDING_SQUARE:
-                return 8;
-            case ROUNDING_DEFAULT:
-            default:
-                return SharedConfig.bubbleRadius > 0 ? SharedConfig.bubbleRadius : 17;
-        }
+        return 15;
     }
 
     // --- Chats & Message Focus setters/toggles ---

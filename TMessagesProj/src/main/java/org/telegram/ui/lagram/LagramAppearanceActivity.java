@@ -216,28 +216,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 ));
             }
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_BUBBLE_TAILS,
-                    R.drawable.msg_discussion,
-                    LocaleController.getString(R.string.LagramShowBubbleTails),
-                    "Mostrar la esquina con cola en el último mensaje del grupo",
-                    LagramConfig.showBubbleTails
-            ));
-            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
-                    ID_ROUNDING_PRESET,
-                    LocaleController.getString(R.string.LagramRoundingPreset),
-                    new String[]{
-                            LocaleController.getString(R.string.LagramRoundingDefault),
-                            LocaleController.getString(R.string.LagramRoundingRound),
-                            LocaleController.getString(R.string.LagramRoundingSquircle),
-                            LocaleController.getString(R.string.LagramRoundingSquare)
-                    },
-                    LagramConfig.roundingPreset,
-                    which -> {
-                        LagramConfig.setRoundingPreset(which);
-                        refreshLivePreviews();
-                    }
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_CHAT_EDGE_BLUR,
                     R.drawable.msg_photo_blur,
                     LocaleController.getString(R.string.LagramChatEdgeBlur),
