@@ -1945,15 +1945,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     dt = 18;
                 }
                 lastFrameTime = newTime;
-                LagramConfig.ensureLoaded();
-                float duration;
-                if (LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_NORMAL) {
-                    duration = preview && open ? 190.0f : 150.0f;
-                } else if (LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_INSTANT) {
-                    duration = preview && open ? 45.0f : 35.0f;
-                } else {
-                    duration = preview && open ? 110.0f : 85.0f;
-                }
+                float duration = LagramConfig.getTransitionDurationMs(preview && open);
                 animationProgress += dt / duration;
                 if (animationProgress > 1.0f) {
                     animationProgress = 1.0f;
@@ -2293,9 +2285,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 currentAnimation = new AnimatorSet();
                 currentAnimation.playTogether(animators);
                 currentAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                LagramConfig.ensureLoaded();
-                int animDur = LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_NORMAL ? 200 : (LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_INSTANT ? 45 : 110);
-                currentAnimation.setDuration(animDur);
+                currentAnimation.setDuration(LagramConfig.getFragmentAnimatorDurationMs());
                 currentAnimation.addListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
@@ -2373,9 +2363,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                                     if (delayedAnimationResumed) {
                                         delayedOpenAnimationRunnable.run();
                                     } else {
-                                        LagramConfig.ensureLoaded();
-                                        long delayMs = LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_NORMAL ? 200 : (LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_INSTANT ? 45 : 110);
-                                        AndroidUtilities.runOnUIThread(delayedOpenAnimationRunnable, delayMs);
+                                        AndroidUtilities.runOnUIThread(delayedOpenAnimationRunnable, LagramConfig.getFragmentAnimatorDurationMs());
                                     }
                                 }
                             }

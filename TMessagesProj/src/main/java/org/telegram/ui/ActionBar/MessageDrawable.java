@@ -38,10 +38,10 @@ public class MessageDrawable extends Drawable {
     private Paint selectedPaint;
     private Paint glassSheenPaint;
     private Paint glassBorderPaint;
-    private int lastGlassBoundsTop = Integer.MIN_VALUE;
-    private int lastGlassBoundsBottom = Integer.MIN_VALUE;
-    private int lastGlassBoundsLeft = Integer.MIN_VALUE;
-    private int lastGlassBoundsRight = Integer.MIN_VALUE;
+    private LinearGradient glassSheenShader;
+    private LinearGradient glassBorderShader;
+    private final Matrix glassMatrix = new Matrix();
+    private boolean glassShadersReady;
     private boolean lastGlassDark;
     private int lastDirectPathLeft = Integer.MIN_VALUE;
     private int lastDirectPathTop = Integer.MIN_VALUE;
@@ -706,10 +706,12 @@ public class MessageDrawable extends Drawable {
     }
 
     private void drawLiquidGlassOverlay(Canvas canvas, Path bubblePath, Rect bounds) {
-        if (bounds.width() <= 0 || bounds.height() <= 0) {
+        final int width = bounds.width();
+        final int height = bounds.height();
+        if (width <= 0 || height <= 0) {
             return;
         }
-        boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = Theme.isCurrentThemeDark();
         if (glassSheenPaint == null) {
             glassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             glassSheenPaint.setStyle(Paint.Style.FILL);
@@ -719,34 +721,37 @@ public class MessageDrawable extends Drawable {
             glassBorderPaint.setStyle(Paint.Style.STROKE);
             glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(1.25f));
         }
-        if (bounds.top != lastGlassBoundsTop || bounds.bottom != lastGlassBoundsBottom
-                || bounds.left != lastGlassBoundsLeft || bounds.right != lastGlassBoundsRight
-                || isDark != lastGlassDark) {
-            lastGlassBoundsTop = bounds.top;
-            lastGlassBoundsBottom = bounds.bottom;
-            lastGlassBoundsLeft = bounds.left;
-            lastGlassBoundsRight = bounds.right;
+        if (!glassShadersReady || isDark != lastGlassDark) {
             lastGlassDark = isDark;
+            glassShadersReady = true;
 
             int sheenTopColor = isDark ? 0x2AFFFFFF : 0x48FFFFFF;
             int sheenMidColor = isDark ? 0x08FFFFFF : 0x12FFFFFF;
-            glassSheenPaint.setShader(new LinearGradient(
-                    bounds.left, bounds.top, bounds.left, bounds.bottom,
+            glassSheenShader = new LinearGradient(
+                    0f, 0f, 0f, 1f,
                     new int[]{sheenTopColor, sheenMidColor, 0x00FFFFFF},
                     new float[]{0f, 0.45f, 1f},
                     Shader.TileMode.CLAMP
-            ));
+            );
+            glassSheenPaint.setShader(glassSheenShader);
+
             int borderTopLeft = isDark ? 0x7AFFFFFF : 0xAAFFFFFF;
             int borderBottomRight = isDark ? 0x22FFFFFF : 0x38FFFFFF;
-            glassBorderPaint.setShader(new LinearGradient(
-                    bounds.left, bounds.top, bounds.right, bounds.bottom,
+            glassBorderShader = new LinearGradient(
+                    0f, 0f, 1f, 1f,
                     new int[]{borderTopLeft, borderBottomRight}, null, Shader.TileMode.CLAMP
-            ));
+            );
+            glassBorderPaint.setShader(glassBorderShader);
         }
+        glassMatrix.setScale(width, height);
+        glassMatrix.postTranslate(bounds.left, bounds.top);
+        glassSheenShader.setLocalMatrix(glassMatrix);
+
         int alphaScale = Math.round(alpha);
         glassSheenPaint.setAlpha(alphaScale);
         canvas.drawPath(bubblePath, glassSheenPaint);
         if (LagramConfig.glassMessagesBorder) {
+            glassBorderShader.setLocalMatrix(glassMatrix);
             glassBorderPaint.setAlpha(alphaScale);
             canvas.drawPath(bubblePath, glassBorderPaint);
         }

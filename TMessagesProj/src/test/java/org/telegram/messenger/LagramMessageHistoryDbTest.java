@@ -63,4 +63,12 @@ public class LagramMessageHistoryDbTest {
         assertTrue(LagramMessageHistoryDb.hasEditHistory(0, 2002L, 10));
         assertFalse(LagramMessageHistoryDb.hasEditHistory(0, 2002L, 11));
     }
+
+    @Test
+    public void retentionCutoffNeverUnderflowsAndSubtractsNinetyDays() {
+        long now = 1_800_000_000L;
+        assertEquals(now - LagramMessageHistoryDb.RETENTION_SECONDS,
+                LagramMessageHistoryDb.computeRetentionCutoffSeconds(now));
+        assertEquals(0L, LagramMessageHistoryDb.computeRetentionCutoffSeconds(100L));
+    }
 }

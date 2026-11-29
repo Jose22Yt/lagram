@@ -370,16 +370,20 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             return;
         }
         enterAnimStarted = true;
+        scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         SpringAnimation spring = new SpringAnimation(new FloatValueHolder(0.0f));
         enterSpring = spring;
         SpringForce force = new SpringForce(1.0f);
-        force.setStiffness(450.0f);
-        force.setDampingRatio(0.78f);
+        force.setStiffness(LagramConfig.getFocusSpringStiffness());
+        force.setDampingRatio(LagramConfig.getFocusSpringDamping());
         spring.setSpring(force);
         spring.setMinimumVisibleChange(0.002f);
         spring.addUpdateListener((animation, value, velocity) -> applyEnterProgress(value));
         spring.addEndListener((animation, canceled, value, velocity) -> {
             enterSpring = null;
+            if (scrimPopupContainerLayout.getLayerType() != View.LAYER_TYPE_NONE) {
+                scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
             applyEnterProgress(1.0f);
         });
         spring.start();
@@ -396,6 +400,9 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         if (enterSpring != null) {
             enterSpring.cancel();
             enterSpring = null;
+        }
+        if (scrimPopupContainerLayout.getLayerType() != View.LAYER_TYPE_NONE) {
+            scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_NONE, null);
         }
     }
 

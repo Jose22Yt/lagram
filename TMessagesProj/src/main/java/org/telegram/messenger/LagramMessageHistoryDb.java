@@ -15,6 +15,8 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "lagram_history.db";
     private static final int DB_VERSION = 1;
+    static final long RETENTION_SECONDS = 90L * 24L * 60L * 60L;
+    static final int MAX_CACHED_KEYS = 50_000;
 
     private static volatile LagramMessageHistoryDb instance;
     private static final Set<Long> deletedKeys = Collections.synchronizedSet(new HashSet<>());
@@ -57,6 +59,10 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         cacheLoaded = false;
     }
 
+    static long computeRetentionCutoffSeconds(long nowSeconds) {
+        return Math.max(0L, nowSeconds - RETENTION_SECONDS);
+    }
+
     public static void ensureCacheLoaded() {
         if (cacheLoaded) return;
         final LagramMessageHistoryDb dbHelper = getInstance();
@@ -66,13 +72,20 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
             cacheLoaded = true;
             Utilities.globalQueue.postRunnable(() -> {
                 try {
-                    SQLiteDatabase db = dbHelper.getReadableDatabase();
-                    try (Cursor c = db.rawQuery("SELECT account, dialog_id, msg_id FROM deleted_messages", null)) {
+                    SQLiteDatabase db = dbHelper.getWritableDatabase();
+                    String cutoff = String.valueOf(computeRetentionCutoffSeconds(System.currentTimeMillis() / 1000L));
+                    db.delete("deleted_messages", "deleted_at < ?", new String[]{cutoff});
+                    db.delete("edited_messages", "edit_date < ?", new String[]{cutoff});
+                    try (Cursor c = db.rawQuery(
+                            "SELECT account, dialog_id, msg_id FROM deleted_messages ORDER BY deleted_at DESC LIMIT " + MAX_CACHED_KEYS,
+                            null)) {
                         while (c.moveToNext()) {
                             deletedKeys.add(packKey(c.getInt(0), c.getLong(1), c.getInt(2)));
                         }
                     }
-                    try (Cursor c = db.rawQuery("SELECT DISTINCT account, dialog_id, msg_id FROM edited_messages", null)) {
+                    try (Cursor c = db.rawQuery(
+                            "SELECT DISTINCT account, dialog_id, msg_id FROM edited_messages ORDER BY id DESC LIMIT " + MAX_CACHED_KEYS,
+                            null)) {
                         while (c.moveToNext()) {
                             editedKeys.add(packKey(c.getInt(0), c.getLong(1), c.getInt(2)));
                         }

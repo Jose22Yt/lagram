@@ -299,8 +299,58 @@ public final class LagramConfig {
 
     public static void setAnimationSpeed(int value) {
         ensureLoaded();
-        animationSpeed = value;
+        animationSpeed = clampInt(value, ANIM_SPEED_NORMAL, ANIM_SPEED_INSTANT);
         saveInt("animationSpeed", animationSpeed);
+    }
+
+    public static float getTransitionDurationMs(boolean previewOpen) {
+        ensureLoaded();
+        if (animationSpeed == ANIM_SPEED_NORMAL) {
+            return previewOpen ? 190.0f : 150.0f;
+        } else if (animationSpeed == ANIM_SPEED_INSTANT) {
+            return previewOpen ? 45.0f : 35.0f;
+        }
+        return previewOpen ? 110.0f : 85.0f;
+    }
+
+    public static int getFragmentAnimatorDurationMs() {
+        ensureLoaded();
+        if (animationSpeed == ANIM_SPEED_NORMAL) {
+            return 200;
+        } else if (animationSpeed == ANIM_SPEED_INSTANT) {
+            return 45;
+        }
+        return 110;
+    }
+
+    public static long getScrollEdgeResetDurationMs() {
+        ensureLoaded();
+        if (animationSpeed == ANIM_SPEED_NORMAL) {
+            return 180L;
+        } else if (animationSpeed == ANIM_SPEED_INSTANT) {
+            return 60L;
+        }
+        return 130L;
+    }
+
+    public static float getFocusSpringStiffness() {
+        ensureLoaded();
+        if (animationSpeed == ANIM_SPEED_NORMAL) {
+            return 450.0f;
+        } else if (animationSpeed == ANIM_SPEED_INSTANT) {
+            return 1400.0f;
+        }
+        return 680.0f;
+    }
+
+    public static float getFocusSpringDamping() {
+        ensureLoaded();
+        if (animationSpeed == ANIM_SPEED_NORMAL) {
+            return 0.78f;
+        } else if (animationSpeed == ANIM_SPEED_INSTANT) {
+            return 0.95f;
+        }
+        return 0.82f;
     }
 
     public static boolean toggleHideStories() {

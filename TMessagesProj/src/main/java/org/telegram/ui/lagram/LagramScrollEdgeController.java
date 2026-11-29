@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.Cells.ChatMessageCell;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 
 /**
  * Opexgram-inspired Scroll Edge Scale animation controller (port of gc/j.java).
@@ -26,6 +27,8 @@ public final class LagramScrollEdgeController {
         if (recyclerView == null) {
             return;
         }
+        final boolean[] hasPendingResetAnim = new boolean[1];
+
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
@@ -33,6 +36,10 @@ public final class LagramScrollEdgeController {
                     return;
                 }
                 if (dy != 0) {
+                    if (hasPendingResetAnim[0]) {
+                        cancelActiveResetAnimations(rv);
+                        hasPendingResetAnim[0] = false;
+                    }
                     applyEdgeScale(rv);
                 }
             }
@@ -40,11 +47,15 @@ public final class LagramScrollEdgeController {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
                 if (!LagramConfig.scrollEdgeScale) {
+                    hasPendingResetAnim[0] = false;
                     resetAllChildren(rv);
                     return;
                 }
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    animateResetAllChildren(rv);
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING && hasPendingResetAnim[0]) {
+                    cancelActiveResetAnimations(rv);
+                    hasPendingResetAnim[0] = false;
+                } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    hasPendingResetAnim[0] = animateResetAllChildren(rv);
                 }
             }
         });
@@ -53,10 +64,18 @@ public final class LagramScrollEdgeController {
             @Override
             public void onChildViewAttachedToWindow(@NonNull View view) {
                 if (LagramConfig.scrollEdgeScale && recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
-                    applyChildScale(recyclerView, view);
-                } else {
-                    resetChild(view);
+                    int rvHeight = recyclerView.getHeight();
+                    if (rvHeight > 0) {
+                        int topEdge = recyclerView.getPaddingTop();
+                        int bottomEdge = rvHeight - recyclerView.getPaddingBottom();
+                        float edgeZone = dp(EDGE_ZONE_DP);
+                        if (edgeZone > 0f) {
+                            applyChildScale(view, rvHeight * 0.65f, topEdge, bottomEdge, edgeZone);
+                            return;
+                        }
+                    }
                 }
+                resetChild(view);
             }
 
             @Override
@@ -67,36 +86,42 @@ public final class LagramScrollEdgeController {
     }
 
     private static void applyEdgeScale(RecyclerView rv) {
-        int count = rv.getChildCount();
+        final int rvHeight = rv.getHeight();
+        if (rvHeight <= 0) {
+            return;
+        }
+        final float edgeZone = dp(EDGE_ZONE_DP);
+        if (edgeZone <= 0f) {
+            return;
+        }
+        final int topEdge = rv.getPaddingTop();
+        final int bottomEdge = rvHeight - rv.getPaddingBottom();
+        final float maxChildHeight = rvHeight * 0.65f;
+
+        final int count = rv.getChildCount();
         for (int i = 0; i < count; i++) {
             View child = rv.getChildAt(i);
             if (child != null) {
-                applyChildScale(rv, child);
+                applyChildScale(child, maxChildHeight, topEdge, bottomEdge, edgeZone);
             }
         }
     }
 
-    private static void applyChildScale(RecyclerView rv, View child) {
-        int rvHeight = rv.getHeight();
-        if (rvHeight <= 0 || child.getHeight() <= 0) {
+    private static void applyChildScale(View child, float maxChildHeight, int topEdge, int bottomEdge, float edgeZone) {
+        final int childHeight = child.getHeight();
+        if (childHeight <= 0) {
             return;
         }
-        // Avoid interfering with pinned headers or tall messages larger than half the screen
-        if (child.getHeight() > rvHeight * 0.65f) {
+        // Avoid interfering with pinned headers or tall messages larger than 65% of the screen
+        if (childHeight > maxChildHeight) {
             resetChild(child);
             return;
         }
-        int topEdge = rv.getPaddingTop();
-        int bottomEdge = rvHeight - rv.getPaddingBottom();
-        float edgeZone = dp(EDGE_ZONE_DP);
-        if (edgeZone <= 0) {
-            return;
-        }
 
-        float childCenterY = (child.getTop() + child.getBottom()) * 0.5f;
-        float distFromTop = childCenterY - topEdge;
-        float distFromBottom = bottomEdge - childCenterY;
-        float minDist = Math.min(distFromTop, distFromBottom);
+        final float childCenterY = (child.getTop() + child.getBottom()) * 0.5f;
+        final float distFromTop = childCenterY - topEdge;
+        final float distFromBottom = bottomEdge - childCenterY;
+        final float minDist = Math.min(distFromTop, distFromBottom);
 
         if (minDist >= edgeZone) {
             if (child.getScaleX() != 1f || child.getScaleY() != 1f) {
@@ -106,25 +131,24 @@ public final class LagramScrollEdgeController {
             return;
         }
 
-        float t = Utilities.clamp(minDist / edgeZone, 1f, 0f);
+        final float t = Utilities.clamp(minDist / edgeZone, 1f, 0f);
         // Smooth cubic step t*t*(3 - 2*t)
-        float smooth = t * t * (3f - 2f * t);
-        float scale = MIN_EDGE_SCALE + (1f - MIN_EDGE_SCALE) * smooth;
+        final float smooth = t * t * (3f - 2f * t);
+        final float scale = MIN_EDGE_SCALE + (1f - MIN_EDGE_SCALE) * smooth;
 
+        final float targetPivotX;
         if (child instanceof ChatMessageCell) {
             ChatMessageCell cell = (ChatMessageCell) child;
             boolean isOut = cell.getMessageObject() != null && cell.getMessageObject().isOutOwner();
-            float targetPivotX = isOut ? child.getWidth() * 0.82f : child.getWidth() * 0.18f;
-            if (Math.abs(child.getPivotX() - targetPivotX) > 1f) {
-                child.setPivotX(targetPivotX);
-            }
+            targetPivotX = isOut ? child.getWidth() * 0.82f : child.getWidth() * 0.18f;
         } else {
-            float targetPivotX = child.getWidth() * 0.5f;
-            if (Math.abs(child.getPivotX() - targetPivotX) > 1f) {
-                child.setPivotX(targetPivotX);
-            }
+            targetPivotX = child.getWidth() * 0.5f;
         }
-        float targetPivotY = distFromTop < distFromBottom ? child.getHeight() : 0f;
+        if (Math.abs(child.getPivotX() - targetPivotX) > 1f) {
+            child.setPivotX(targetPivotX);
+        }
+
+        final float targetPivotY = distFromTop < distFromBottom ? childHeight : 0f;
         if (Math.abs(child.getPivotY() - targetPivotY) > 1f) {
             child.setPivotY(targetPivotY);
         }
@@ -134,19 +158,37 @@ public final class LagramScrollEdgeController {
         }
     }
 
-    private static void animateResetAllChildren(RecyclerView rv) {
-        int count = rv.getChildCount();
+    private static void cancelActiveResetAnimations(RecyclerView rv) {
+        final int count = rv.getChildCount();
         for (int i = 0; i < count; i++) {
             View child = rv.getChildAt(i);
-            if (child != null && (Math.abs(child.getScaleX() - 1f) > 0.002f || Math.abs(child.getScaleY() - 1f) > 0.002f)) {
+            if (child != null && (child.getScaleX() != 1f || child.getScaleY() != 1f)) {
                 child.animate().cancel();
-                child.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
             }
         }
     }
 
+    private static boolean animateResetAllChildren(RecyclerView rv) {
+        final int count = rv.getChildCount();
+        final long durationMs = LagramConfig.getScrollEdgeResetDurationMs();
+        boolean startedAny = false;
+        for (int i = 0; i < count; i++) {
+            View child = rv.getChildAt(i);
+            if (child != null && (Math.abs(child.getScaleX() - 1f) > 0.002f || Math.abs(child.getScaleY() - 1f) > 0.002f)) {
+                child.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(durationMs)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                        .start();
+                startedAny = true;
+            }
+        }
+        return startedAny;
+    }
+
     private static void resetAllChildren(RecyclerView rv) {
-        int count = rv.getChildCount();
+        final int count = rv.getChildCount();
         for (int i = 0; i < count; i++) {
             View child = rv.getChildAt(i);
             if (child != null) {
@@ -156,11 +198,9 @@ public final class LagramScrollEdgeController {
     }
 
     private static void resetChild(View child) {
-        child.animate().cancel();
-        if (child.getScaleX() != 1f) {
+        if (child.getScaleX() != 1f || child.getScaleY() != 1f) {
+            child.animate().cancel();
             child.setScaleX(1f);
-        }
-        if (child.getScaleY() != 1f) {
             child.setScaleY(1f);
         }
     }
