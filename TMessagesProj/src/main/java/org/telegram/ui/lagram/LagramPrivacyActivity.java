@@ -175,7 +175,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
                     LagramConfig.ghostMarkReadOnSend
             ));
             if (LagramConfig.ghostMarkReadOnSend) {
-                items.add(LagramSettingsComponents.CompactSliderCell.Factory.of(
+                items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                         ID_GHOST_READ_ON_SEND_DELAY,
                         "Ventana de lectura al enviar",
                         1, 15, LagramConfig.ghostReadOnSendDelaySec, 3, "s",

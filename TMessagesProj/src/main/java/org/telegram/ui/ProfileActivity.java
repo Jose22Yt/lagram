@@ -1301,7 +1301,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(
                             getDialogId(), avatarBmp, Theme.isCurrentThemeDark(),
                             (c1, c2, btn) -> {
-                                if (ProfileActivity.this.peerColor == null && !isFinishing) {
+                                if (ProfileActivity.this.peerColor == null && !isFinishing()) {
                                     setAdaptiveAvatarColors(c1, c2, btn, animated);
                                 }
                             }
@@ -5365,13 +5365,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarImage.createBlurEffect(getActionsExtraHeight());
         avatarImage.getImageReceiver().setAllowDecodeSingleFrame(true);
         avatarImage.getImageReceiver().setDelegate((imageReceiver, set, thumb, memCache) -> {
-            if (set && peerColor == null && topView != null && !isFinishing) {
+            if (set && peerColor == null && topView != null && !isFinishing()) {
                 Bitmap avatarBmp = imageReceiver.getBitmap();
                 if (avatarBmp != null && !avatarBmp.isRecycled()) {
                     org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(
                             getDialogId(), avatarBmp, Theme.isCurrentThemeDark(),
                             (c1, c2, btn) -> {
-                                if (peerColor == null && topView != null && !isFinishing) {
+                                if (peerColor == null && topView != null && !isFinishing()) {
                                     topView.setAdaptiveAvatarColors(c1, c2, btn, true);
                                 }
                             }
