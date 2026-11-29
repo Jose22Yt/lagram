@@ -952,6 +952,10 @@ public final class LagramConfig {
         }
     }
 
+    static int clampInt(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     public static boolean importFromJson(String json) {
         if (json == null || json.trim().isEmpty() || ApplicationLoader.applicationContext == null) {
             return false;
@@ -963,7 +967,7 @@ public final class LagramConfig {
                     .edit();
             if (obj.has("ios27BottomBar")) editor.putBoolean("ios27BottomBar", obj.getBoolean("ios27BottomBar"));
             if (obj.has("amoledSettingsBackdrop")) editor.putBoolean("amoledSettingsBackdrop", obj.getBoolean("amoledSettingsBackdrop"));
-            if (obj.has("animationSpeed")) editor.putInt("animationSpeed", obj.getInt("animationSpeed"));
+            if (obj.has("animationSpeed")) editor.putInt("animationSpeed", clampInt(obj.getInt("animationSpeed"), ANIM_SPEED_NORMAL, ANIM_SPEED_INSTANT));
             if (obj.has("hideStories")) editor.putBoolean("hideStories", obj.getBoolean("hideStories"));
             if (obj.has("hideStoriesInProfile")) editor.putBoolean("hideStoriesInProfile", obj.getBoolean("hideStoriesInProfile"));
             if (obj.has("hideStoryPosting")) editor.putBoolean("hideStoryPosting", obj.getBoolean("hideStoryPosting"));
@@ -976,20 +980,20 @@ public final class LagramConfig {
             if (obj.has("useSystemFonts")) editor.putBoolean("useSystemFonts", obj.getBoolean("useSystemFonts"));
             if (obj.has("showBubbleTails")) editor.putBoolean("showBubbleTails", obj.getBoolean("showBubbleTails"));
             if (obj.has("glassMessages")) editor.putBoolean("glassMessages", obj.getBoolean("glassMessages"));
-            if (obj.has("glassMessagesAlpha")) editor.putInt("glassMessagesAlpha", obj.getInt("glassMessagesAlpha"));
+            if (obj.has("glassMessagesAlpha")) editor.putInt("glassMessagesAlpha", clampInt(obj.getInt("glassMessagesAlpha"), 20, 100));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
             if (obj.has("chatEdgeBlur")) editor.putBoolean("chatEdgeBlur", obj.getBoolean("chatEdgeBlur"));
-            if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", obj.getInt("folderTabsStyle"));
+            if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", clampInt(obj.getInt("folderTabsStyle"), FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY));
             if (obj.has("showFolderCounters")) editor.putBoolean("showFolderCounters", obj.getBoolean("showFolderCounters"));
             if (obj.has("rememberLastFolder")) editor.putBoolean("rememberLastFolder", obj.getBoolean("rememberLastFolder"));
-            if (obj.has("roundingPreset")) editor.putInt("roundingPreset", obj.getInt("roundingPreset"));
+            if (obj.has("roundingPreset")) editor.putInt("roundingPreset", clampInt(obj.getInt("roundingPreset"), ROUNDING_DEFAULT, ROUNDING_SQUARE));
             if (obj.has("scrollEdgeScale")) editor.putBoolean("scrollEdgeScale", obj.getBoolean("scrollEdgeScale"));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
-            if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", obj.getInt("messageFocusStyle"));
-            if (obj.has("doubleTapAction")) editor.putInt("doubleTapAction", obj.getInt("doubleTapAction"));
-            if (obj.has("doubleTapActionOutgoing")) editor.putInt("doubleTapActionOutgoing", obj.getInt("doubleTapActionOutgoing"));
-            if (obj.has("doubleTapActionIncoming")) editor.putInt("doubleTapActionIncoming", obj.getInt("doubleTapActionIncoming"));
+            if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
+            if (obj.has("doubleTapAction")) editor.putInt("doubleTapAction", clampInt(obj.getInt("doubleTapAction"), DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE));
+            if (obj.has("doubleTapActionOutgoing")) editor.putInt("doubleTapActionOutgoing", clampInt(obj.getInt("doubleTapActionOutgoing"), DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE));
+            if (obj.has("doubleTapActionIncoming")) editor.putInt("doubleTapActionIncoming", clampInt(obj.getInt("doubleTapActionIncoming"), DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE));
             if (obj.has("hideKeyboardOnScroll")) editor.putBoolean("hideKeyboardOnScroll", obj.getBoolean("hideKeyboardOnScroll"));
             if (obj.has("disableNextChannelJump")) editor.putBoolean("disableNextChannelJump", obj.getBoolean("disableNextChannelJump"));
             if (obj.has("confirmBeforeCall")) editor.putBoolean("confirmBeforeCall", obj.getBoolean("confirmBeforeCall"));
@@ -998,9 +1002,9 @@ public final class LagramConfig {
             if (obj.has("disableProximitySensor")) editor.putBoolean("disableProximitySensor", obj.getBoolean("disableProximitySensor"));
             if (obj.has("forwardWithoutQuote")) editor.putBoolean("forwardWithoutQuote", obj.getBoolean("forwardWithoutQuote"));
             if (obj.has("hideShareButtonInChannels")) editor.putBoolean("hideShareButtonInChannels", obj.getBoolean("hideShareButtonInChannels"));
-            if (obj.has("stickerSize")) editor.putInt("stickerSize", obj.getInt("stickerSize"));
-            if (obj.has("gifSize")) editor.putInt("gifSize", obj.getInt("gifSize"));
-            if (obj.has("deleteEffect")) editor.putInt("deleteEffect", obj.getInt("deleteEffect"));
+            if (obj.has("stickerSize")) editor.putInt("stickerSize", clampInt(obj.getInt("stickerSize"), 4, 20));
+            if (obj.has("gifSize")) editor.putInt("gifSize", clampInt(obj.getInt("gifSize"), 4, 20));
+            if (obj.has("deleteEffect")) editor.putInt("deleteEffect", clampInt(obj.getInt("deleteEffect"), DELETE_EFFECT_DEFAULT, DELETE_EFFECT_PORTAL));
             if (obj.has("showPageUpButton")) editor.putBoolean("showPageUpButton", obj.getBoolean("showPageUpButton"));
             if (obj.has("unlimitedSelection")) editor.putBoolean("unlimitedSelection", obj.getBoolean("unlimitedSelection"));
             if (obj.has("fastSelection")) editor.putBoolean("fastSelection", obj.getBoolean("fastSelection"));
@@ -1011,7 +1015,7 @@ public final class LagramConfig {
             if (obj.has("showForwardsCounter")) editor.putBoolean("showForwardsCounter", obj.getBoolean("showForwardsCounter"));
             if (obj.has("textAppearAnimation")) editor.putBoolean("textAppearAnimation", obj.getBoolean("textAppearAnimation"));
             if (obj.has("downloadSpeedBoost")) {
-                int boost = obj.getInt("downloadSpeedBoost");
+                int boost = clampInt(obj.getInt("downloadSpeedBoost"), DOWNLOAD_BOOST_OFF, DOWNLOAD_BOOST_EXTREME);
                 editor.putInt("downloadSpeedBoost", boost);
                 editor.putBoolean("turboDownloads", boost > DOWNLOAD_BOOST_OFF);
             }
@@ -1027,10 +1031,10 @@ public final class LagramConfig {
             if (obj.has("highRefreshRateScroll")) editor.putBoolean("highRefreshRateScroll", obj.getBoolean("highRefreshRateScroll"));
             if (obj.has("disableSponsoredMessages")) editor.putBoolean("disableSponsoredMessages", obj.getBoolean("disableSponsoredMessages"));
             if (obj.has("hideSimilarChannels")) editor.putBoolean("hideSimilarChannels", obj.getBoolean("hideSimilarChannels"));
-            if (obj.has("forcePerformanceClass")) editor.putInt("forcePerformanceClass", obj.getInt("forcePerformanceClass"));
+            if (obj.has("forcePerformanceClass")) editor.putInt("forcePerformanceClass", clampInt(obj.getInt("forcePerformanceClass"), -1, 2));
             if (obj.has("showJoinDate")) editor.putBoolean("showJoinDate", obj.getBoolean("showJoinDate"));
             if (obj.has("openArchiveOnPull")) editor.putBoolean("openArchiveOnPull", obj.getBoolean("openArchiveOnPull"));
-            if (obj.has("hapticsLevel")) editor.putInt("hapticsLevel", obj.getInt("hapticsLevel"));
+            if (obj.has("hapticsLevel")) editor.putInt("hapticsLevel", clampInt(obj.getInt("hapticsLevel"), HAPTICS_OFF, HAPTICS_STRONG));
             if (obj.has("ghostModeEnabled")) editor.putBoolean("ghostModeEnabled", obj.getBoolean("ghostModeEnabled"));
             if (obj.has("ghostDontReadMessages")) editor.putBoolean("ghostDontReadMessages", obj.getBoolean("ghostDontReadMessages"));
             if (obj.has("ghostDontReadStories")) editor.putBoolean("ghostDontReadStories", obj.getBoolean("ghostDontReadStories"));
@@ -1052,6 +1056,87 @@ public final class LagramConfig {
         }
     }
 
+    private static void resetFieldsToDefaults() {
+        ios27BottomBar = true;
+        amoledSettingsBackdrop = true;
+        animationSpeed = ANIM_SPEED_FAST;
+        hideStories = false;
+        hideStoriesInProfile = false;
+        hideStoryPosting = false;
+        hideAllChatsFolder = false;
+        hidePhoneNumber = false;
+        hideTelegramBloat = false;
+        showSecondsInTime = false;
+        showIdAndDc = true;
+        idFormatBotApi = false;
+        useSystemFonts = false;
+        showBubbleTails = true;
+        glassMessages = false;
+        glassMessagesAlpha = 75;
+        glassMessagesBorder = true;
+        chatEdgeBlur = true;
+        folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
+        showFolderCounters = true;
+        rememberLastFolder = false;
+        roundingPreset = ROUNDING_DEFAULT;
+        scrollEdgeScale = true;
+        messageFocusEnabled = true;
+        messageFocusBlur = true;
+        messageFocusStyle = FOCUS_STYLE_CAPSULE;
+        doubleTapAction = DOUBLE_TAP_REACTION;
+        doubleTapActionOutgoing = DOUBLE_TAP_REACTION;
+        doubleTapActionIncoming = DOUBLE_TAP_REACTION;
+        hideKeyboardOnScroll = false;
+        disableNextChannelJump = false;
+        confirmBeforeCall = true;
+        confirmBeforeSendSticker = false;
+        disableVoiceVideoToggle = false;
+        disableProximitySensor = false;
+        forwardWithoutQuote = false;
+        hideShareButtonInChannels = false;
+        stickerSize = 14;
+        gifSize = 14;
+        deleteEffect = DELETE_EFFECT_THANOS;
+        showPageUpButton = true;
+        unlimitedSelection = true;
+        fastSelection = true;
+        showWeekdayInDate = true;
+        showForwardTime = true;
+        showPollPreview = true;
+        showStickerPackOwner = true;
+        showForwardsCounter = true;
+        textAppearAnimation = true;
+        turboDownloads = true;
+        downloadSpeedBoost = DOWNLOAD_BOOST_FAST;
+        turboUploads = true;
+        sendPhotosInHd = false;
+        rearCameraForRoundVideo = false;
+        pauseVideoOnMinimize = false;
+        autoplayVoiceInRow = true;
+        autoplayRoundInRow = true;
+        autoplayMusicInRow = true;
+        mediaGlow = true;
+        compactRoundCamera = false;
+        highRefreshRateScroll = true;
+        disableSponsoredMessages = true;
+        hideSimilarChannels = false;
+        forcePerformanceClass = -1;
+        showJoinDate = true;
+        openArchiveOnPull = true;
+        hapticsLevel = HAPTICS_NORMAL;
+        ghostModeEnabled = false;
+        ghostDontReadMessages = true;
+        ghostDontReadStories = true;
+        ghostDontSendTyping = true;
+        ghostDontSendOnline = true;
+        ghostSendOfflineAfterSend = true;
+        ghostMarkReadOnSend = false;
+        saveDeletedMessages = false;
+        saveEditedMessages = false;
+        allowScreenshots = false;
+        bypassNoForwards = false;
+    }
+
     public static void resetToDefaults() {
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext
@@ -1060,6 +1145,7 @@ public final class LagramConfig {
                     .clear()
                     .apply();
         }
+        resetFieldsToDefaults();
         loaded = false;
         ensureLoaded();
     }

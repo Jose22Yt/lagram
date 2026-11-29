@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Fast static consistency & safety checks for Lagram.
+
+Runs in <1 second locally (including Termux without JDK) and in CI before Gradle.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ERRORS: list[str] = []
+
+
+def fail(msg: str) -> None:
+    ERRORS.append(msg)
+    print(f"[FAIL] {msg}")
+
+
+def ok(msg: str) -> None:
+    print(f"[OK]   {msg}")
+
+
+def check_lagram_config_parity() -> None:
+    cfg = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/LagramConfig.java"
+    text = cfg.read_text(encoding="utf-8")
+
+    def extract_method(name: str) -> str:
+        m = re.search(rf"public static [^{{]+ {name}\([^)]*\)\s*\{{", text)
+        if not m:
+            fail(f"Could not find method {name}() in LagramConfig.java")
+            return ""
+        start = m.end()
+        depth = 1
+        i = start
+        while i < len(text) and depth > 0:
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+            i += 1
+        return text[start:i]
+
+    load_body = extract_method("ensureLoaded")
+    export_body = extract_method("exportToJson")
+    import_body = extract_method("importFromJson")
+
+    loaded_keys = set(re.findall(r'prefs\.get(?:Boolean|Int|String)\("([^"]+)"', load_body))
+    exported_keys = set(re.findall(r'obj\.put\("([^"]+)"', export_body))
+    imported_keys = set(re.findall(r'obj\.has\("([^"]+)"\)', import_body))
+
+    # turboDownloads is derived from downloadSpeedBoost during export/import
+    expected_json_keys = loaded_keys - {"turboDownloads"}
+
+    missing_export = sorted(expected_json_keys - exported_keys)
+    missing_import = sorted(expected_json_keys - imported_keys)
+    extra_export = sorted(exported_keys - expected_json_keys)
+    extra_import = sorted(imported_keys - expected_json_keys)
+
+    if missing_export:
+        fail(f"LagramConfig keys missing from exportToJson(): {missing_export}")
+    if missing_import:
+        fail(f"LagramConfig keys missing from importFromJson(): {missing_import}")
+    if extra_export:
+        fail(f"LagramConfig unknown keys in exportToJson(): {extra_export}")
+    if extra_import:
+        fail(f"LagramConfig unknown keys in importFromJson(): {extra_import}")
+
+    if not (missing_export or missing_import or extra_export or extra_import):
+        ok(f"LagramConfig key parity verified ({len(expected_json_keys)} keys)")
+
+
+def check_strings_xml() -> None:
+    xml_files = [
+        ROOT / "TMessagesProj/src/main/res/values/strings.xml",
+        ROOT / "TMessagesProj/src/main/res/values-es/strings.xml",
+    ]
+    for path in xml_files:
+        if not path.exists():
+            continue
+        try:
+            tree = ET.parse(path)
+        except ET.ParseError as exc:
+            fail(f"Invalid XML in {path.relative_to(ROOT)}: {exc}")
+            continue
+
+        seen: set[str] = set()
+        dups: list[str] = []
+        for elem in tree.getroot().findall("string"):
+            name = elem.attrib.get("name")
+            if not name:
+                continue
+            if name in seen:
+                dups.append(name)
+            seen.add(name)
+        if dups:
+            fail(f"Duplicate string keys in {path.relative_to(ROOT)}: {dups[:10]}")
+        else:
+            ok(f"{path.relative_to(ROOT)} valid XML ({len(seen)} strings, 0 duplicates)")
+
+
+def check_build_vars_no_secrets() -> None:
+    bv = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+    if not bv.exists():
+        fail("BuildVars.java not found")
+        return
+    text = bv.read_text(encoding="utf-8")
+    m_hash = re.search(r'public static String APP_HASH = "([^"]*)";', text)
+    allowed_defaults = {
+        "",
+        "014b35b6184100b085b0d0572f9b5103",  # upstream Telegram default (replaced by CI secrets)
+        "obtain your own APP_HASH https://core.telegram.org/api/obtaining_api_id",
+    }
+    if m_hash and m_hash.group(1) not in allowed_defaults:
+        fail("BuildVars.java appears to contain a personal hardcoded APP_HASH secret")
+    else:
+        ok("BuildVars.java contains no personal hardcoded APP_HASH secret")
+
+
+def check_lagram_java_files() -> None:
+    lagram_files = sorted((ROOT / "TMessagesProj/src").rglob("*Lagram*.java"))
+    if not lagram_files:
+        fail("No Lagram Java files found")
+        return
+    for path in lagram_files:
+        text = path.read_text(encoding="utf-8")
+        if not re.search(r"^\s*package\s+org\.telegram\.", text, re.MULTILINE):
+            fail(f"Missing org.telegram package declaration in {path.relative_to(ROOT)}")
+    ok(f"Checked {len(lagram_files)} Lagram Java source/test files")
+
+
+def main() -> int:
+    check_lagram_config_parity()
+    check_strings_xml()
+    check_build_vars_no_secrets()
+    check_lagram_java_files()
+    if ERRORS:
+        print(f"\nLagram check failed with {len(ERRORS)} error(s).")
+        return 1
+    print("\nAll Lagram fast checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

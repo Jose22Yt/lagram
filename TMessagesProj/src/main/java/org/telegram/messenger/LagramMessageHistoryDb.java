@@ -46,9 +46,15 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         return instance;
     }
 
-    private static long packKey(int account, long dialogId, int messageId) {
+    static long packKey(int account, long dialogId, int messageId) {
         long h = ((long) (account & 0xF) << 60) ^ (dialogId * 0x9E3779B97F4A7C15L);
         return h ^ ((long) messageId & 0xFFFFFFFFL);
+    }
+
+    static void clearCacheForTesting() {
+        deletedKeys.clear();
+        editedKeys.clear();
+        cacheLoaded = false;
     }
 
     public static void ensureCacheLoaded() {
