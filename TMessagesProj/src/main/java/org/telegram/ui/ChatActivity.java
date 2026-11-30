@@ -471,6 +471,7 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem topicsPanelItem;
     private TopicsSidePanel topicsPanel;
     private ActionBarMenuItem.Item translateItem;
+    private ActionBarMenuItem ghostShortcutItem;
     private ActionBarMenuItem searchIconItem;
     private ActionBarMenu.LazyItem audioCallIconItem;
     private boolean searchItemVisible;
@@ -1730,6 +1731,7 @@ public class ChatActivity extends BaseFragment implements
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
+    private final static int lagram_ghost_menu = 76;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -4024,10 +4026,13 @@ public class ChatActivity extends BaseFragment implements
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
-                    getMessagesController().getTranslateController().setHideTranslateDialog(getDialogId(), false, true);
-                    if (!getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), true)) {
-                        updateTopPanel(true);
-                    }
+                    TranslateController tc = getMessagesController().getTranslateController();
+                    tc.setHideTranslateDialog(getDialogId(), false, true);
+                    tc.toggleTranslatingDialog(getDialogId());
+                    updateTopPanel(true);
+                    updateTranslateItemVisibility();
+                } else if (id == lagram_ghost_menu) {
+                    openLagramChatGhostSheet();
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -4309,6 +4314,12 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
+            org.telegram.messenger.LagramConfig.ensureLoaded();
+            if (org.telegram.messenger.LagramConfig.ghostShowChatShortcut) {
+                ghostShortcutItem = menu.addItem(lagram_ghost_menu, R.drawable.msg_secret);
+                ghostShortcutItem.setContentDescription("Modo Fantasma del Chat");
+                updateGhostShortcutVisual();
+            }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4437,6 +4448,7 @@ public class ChatActivity extends BaseFragment implements
             }
             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
             updateTranslateItemVisibility();
+            headerItem.lazilyAddSubItem(lagram_ghost_menu, R.drawable.msg_secret, "Modo Fantasma del Chat");
             if (currentChat != null && !currentChat.creator && !ChatObject.hasAdminRights(currentChat)) {
                 headerItem.lazilyAddSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportChat));
             }
@@ -9938,7 +9950,8 @@ public class ChatActivity extends BaseFragment implements
         translateButton = new TranslateButton(getContext(), this, themeDelegate) {
             @Override
             protected void onButtonClick() {
-                if (getUserConfig().isPremium() || currentChat != null && currentChat.autotranslation) {
+                org.telegram.messenger.LagramConfig.ensureLoaded();
+                if (getUserConfig().isPremium() || (currentChat != null && currentChat.autotranslation) || org.telegram.messenger.LagramConfig.fastTranslateUnlockNoPremium) {
                     getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId());
                 } else {
                     MessagesController.getNotificationsSettings(currentAccount).edit().putInt("dialog_show_translate_count" + getDialogId(), 14).commit();
@@ -11809,11 +11822,58 @@ public class ChatActivity extends BaseFragment implements
         getMediaDataController().searchMessagesInChat(searchingQuery = "", dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction);
     }
 
+    private void updateGhostShortcutVisual() {
+        if (ghostShortcutItem == null) {
+            return;
+        }
+        final long did = getDialogId();
+        final boolean active = org.telegram.messenger.LagramConfig.isGhostActiveForDialog(did);
+        final boolean custom = org.telegram.messenger.LagramConfig.hasChatGhostOverride(did);
+        ghostShortcutItem.setAlpha(active ? 1.0f : 0.55f);
+        if (ghostShortcutItem.getIconView() != null) {
+            if (custom && active) {
+                ghostShortcutItem.getIconView().setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF4CAF50, android.graphics.PorterDuff.Mode.MULTIPLY));
+            } else if (active) {
+                ghostShortcutItem.getIconView().setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF64B5F6, android.graphics.PorterDuff.Mode.MULTIPLY));
+            } else {
+                ghostShortcutItem.getIconView().clearColorFilter();
+            }
+        }
+    }
+
+    private void openLagramChatGhostSheet() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        CharSequence title = avatarContainer != null && avatarContainer.getTitleTextView() != null
+                ? avatarContainer.getTitleTextView().getText()
+                : "";
+        showDialog(new org.telegram.ui.lagram.LagramChatGhostSheet(
+                ChatActivity.this,
+                getDialogId(),
+                title,
+                this::updateGhostShortcutVisual
+        ));
+    }
+
     private void updateTranslateItemVisibility() {
         if (translateItem == null) {
             return;
         }
-        translateItem.setVisibility(getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId()) && getMessagesController().getTranslateController().isDialogTranslatable(getDialogId()) ? View.VISIBLE : View.GONE);
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        TranslateController tc = getMessagesController().getTranslateController();
+        long did = getDialogId();
+        boolean eligible = org.telegram.messenger.LagramConfig.fastTranslateUnlockNoPremium
+                && !DialogObject.isEncryptedDialog(did)
+                && did != getUserConfig().getClientUserId()
+                && tc.isChatTranslateEnabled();
+        if (eligible) {
+            translateItem.setVisibility(View.VISIBLE);
+            boolean active = tc.isTranslatingDialog(did);
+            translateItem.setText(active ? LocaleController.getString(R.string.ShowOriginalButton) : LocaleController.getString(R.string.TranslateMessage));
+        } else {
+            translateItem.setVisibility(tc.isTranslateDialogHidden(did) && tc.isDialogTranslatable(did) ? View.VISIBLE : View.GONE);
+        }
     }
 
     private Animator infoTopViewAnimator;
@@ -30720,6 +30780,8 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
+        updateGhostShortcutVisual();
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
@@ -30936,6 +30998,9 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         super.onPause();
+        if (org.telegram.messenger.LagramConfig.activeChatDialogId == dialog_id) {
+            org.telegram.messenger.LagramConfig.setActiveChatDialogId(0L);
+        }
         scrolling = false;
         org.telegram.messenger.LagramConfig.ensureLoaded();
         if (org.telegram.messenger.LagramConfig.pauseVideoOnMinimize) {

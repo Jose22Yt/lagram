@@ -544,6 +544,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    private Paint lagramDeletedTintPaint;
+    private Paint lagramDeletedBorderPaint;
+    private RectF lagramDeletedBorderRect;
+    private android.graphics.DashPathEffect lagramDeletedDashEffect;
+
     public void setSponsoredMessageVisible(boolean isVisible, boolean animated) {
         isSponsoredMessageHidden.setValue(!isVisible, animated);
     }
@@ -15598,7 +15603,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         String formattedTime = LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
         if (org.telegram.messenger.LagramMessageHistoryDb.isMessageDeleted(current.currentAccount, current.getDialogId(), current.getId())) {
-            return getString(R.string.LagramDeletedLabel) + " • " + formattedTime;
+            return org.telegram.messenger.LagramConfig.formatDeletedTimeLabel(formattedTime, getString(R.string.LagramDeletedLabel));
         }
         return formattedTime;
     }
@@ -17567,6 +17572,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
 
+        if ((drawBackground || transitionParams.animateDrawBackground) && currentMessageObject != null &&
+                org.telegram.messenger.LagramMessageHistoryDb.isMessageDeleted(currentMessageObject.currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId()) &&
+                org.telegram.messenger.LagramConfig.deletedBubbleStyle != org.telegram.messenger.LagramConfig.DELETED_BUBBLE_LABEL_ONLY) {
+            drawLagramDeletedBubbleStyle(canvas);
+        }
+
         if ((drawBackground || transitionParams.animateDrawBackground) && shouldDrawSelectionOverlay() && currentMessagesGroup == null && hasSelectionOverlay()) {
             if (selectionOverlayPaint == null) {
                 selectionOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -17593,6 +17604,63 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         canvas.restoreToCount(restore);
+    }
+
+    private void drawLagramDeletedBubbleStyle(Canvas canvas) {
+        if (currentBackgroundDrawable == null) {
+            return;
+        }
+        final int style = org.telegram.messenger.LagramConfig.deletedBubbleStyle;
+        final int tintColor = org.telegram.messenger.LagramConfig.deletedBubbleTintColor;
+        final int tintAlphaPct = org.telegram.messenger.LagramConfig.deletedBubbleTintAlpha;
+
+        if (lagramDeletedTintPaint == null) {
+            lagramDeletedTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        int effectiveAlphaPct = style == org.telegram.messenger.LagramConfig.DELETED_BUBBLE_TRANSLUCENT
+                ? Math.max(tintAlphaPct, 100 - org.telegram.messenger.LagramConfig.deletedBubbleOpacity)
+                : tintAlphaPct;
+        int alphaByte = (int) (255f * (effectiveAlphaPct / 100f) * getAlpha());
+        lagramDeletedTintPaint.setColor(tintColor);
+        lagramDeletedTintPaint.setAlpha(Math.max(0, Math.min(255, alphaByte)));
+        if (lagramDeletedTintPaint.getAlpha() > 0) {
+            canvas.save();
+            canvas.clipRect(0, 0, getMeasuredWidth(), getMeasuredHeight());
+            currentBackgroundDrawable.drawCached(canvas, backgroundCacheParams, lagramDeletedTintPaint);
+            canvas.restore();
+        }
+
+        if (style == org.telegram.messenger.LagramConfig.DELETED_BUBBLE_DASHED_BORDER ||
+                style == org.telegram.messenger.LagramConfig.DELETED_BUBBLE_TRANSLUCENT) {
+            if (lagramDeletedBorderPaint == null) {
+                lagramDeletedBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                lagramDeletedBorderPaint.setStyle(Paint.Style.STROKE);
+            }
+            if (lagramDeletedBorderRect == null) {
+                lagramDeletedBorderRect = new RectF();
+            }
+            if (style == org.telegram.messenger.LagramConfig.DELETED_BUBBLE_DASHED_BORDER) {
+                if (lagramDeletedDashEffect == null) {
+                    lagramDeletedDashEffect = new android.graphics.DashPathEffect(new float[]{dp(5), dp(4)}, 0);
+                }
+                lagramDeletedBorderPaint.setPathEffect(lagramDeletedDashEffect);
+                lagramDeletedBorderPaint.setStrokeWidth(dp(1.4f));
+                lagramDeletedBorderPaint.setColor(tintColor);
+                lagramDeletedBorderPaint.setAlpha((int) (210 * getAlpha()));
+            } else {
+                lagramDeletedBorderPaint.setPathEffect(null);
+                lagramDeletedBorderPaint.setStrokeWidth(dp(1.0f));
+                lagramDeletedBorderPaint.setColor(tintColor);
+                lagramDeletedBorderPaint.setAlpha((int) (130 * getAlpha()));
+            }
+            android.graphics.Rect bounds = currentBackgroundDrawable.getBounds();
+            if (bounds != null && !bounds.isEmpty()) {
+                float inset = dp(1);
+                lagramDeletedBorderRect.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset);
+                float radius = dp(14);
+                canvas.drawRoundRect(lagramDeletedBorderRect, radius, radius, lagramDeletedBorderPaint);
+            }
+        }
     }
 
     public void drawBackgroundInternal(Canvas canvas, boolean fromParent) {

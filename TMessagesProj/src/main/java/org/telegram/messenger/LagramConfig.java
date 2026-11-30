@@ -15,6 +15,10 @@ import androidx.annotation.Nullable;
 
 import org.json.JSONObject;
 
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class LagramConfig {
     private static final String PREFS_NAME = "lagram_config";
     private static volatile boolean loaded;
@@ -65,6 +69,85 @@ public final class LagramConfig {
     public static final int HAPTICS_SOFT = 1;
     public static final int HAPTICS_NORMAL = 2;
     public static final int HAPTICS_STRONG = 3;
+
+    // Per-chat Ghost override tri-state
+    public static final int GHOST_OVERRIDE_INHERIT = -1;
+    public static final int GHOST_OVERRIDE_OFF = 0;
+    public static final int GHOST_OVERRIDE_ON = 1;
+
+    // Deleted message bubble styles
+    public static final int DELETED_BUBBLE_LABEL_ONLY = 0;
+    public static final int DELETED_BUBBLE_TINTED = 1;
+    public static final int DELETED_BUBBLE_DASHED_BORDER = 2;
+    public static final int DELETED_BUBBLE_TRANSLUCENT = 3;
+
+    // Deleted message label styles
+    public static final int DELETED_LABEL_TEXT_TIME = 0;
+    public static final int DELETED_LABEL_TRASH_TEXT = 1;
+    public static final int DELETED_LABEL_GHOST_TEXT = 2;
+    public static final int DELETED_LABEL_ICON_ONLY = 3;
+
+    // Fast translation engines
+    public static final int TRANSLATE_ENGINE_AUTO = 0;
+    public static final int TRANSLATE_ENGINE_TELEGRAM = 1;
+    public static final int TRANSLATE_ENGINE_FAST_ALT = 2;
+
+    public static final class ChatGhostConfig {
+        public int ghostEnabled = GHOST_OVERRIDE_INHERIT;
+        public int dontReadMessages = GHOST_OVERRIDE_INHERIT;
+        public int dontReadContents = GHOST_OVERRIDE_INHERIT;
+        public int dontSendTyping = GHOST_OVERRIDE_INHERIT;
+        public int dontSendOnline = GHOST_OVERRIDE_INHERIT;
+        public int hideIncoming = GHOST_OVERRIDE_INHERIT;
+        public int sendSilent = GHOST_OVERRIDE_INHERIT;
+        public int markReadOnSend = GHOST_OVERRIDE_INHERIT;
+
+        public boolean isAllInherit() {
+            return ghostEnabled == GHOST_OVERRIDE_INHERIT
+                    && dontReadMessages == GHOST_OVERRIDE_INHERIT
+                    && dontReadContents == GHOST_OVERRIDE_INHERIT
+                    && dontSendTyping == GHOST_OVERRIDE_INHERIT
+                    && dontSendOnline == GHOST_OVERRIDE_INHERIT
+                    && hideIncoming == GHOST_OVERRIDE_INHERIT
+                    && sendSilent == GHOST_OVERRIDE_INHERIT
+                    && markReadOnSend == GHOST_OVERRIDE_INHERIT;
+        }
+
+        public JSONObject toJson() {
+            JSONObject o = new JSONObject();
+            try {
+                if (ghostEnabled != GHOST_OVERRIDE_INHERIT) o.put("g", ghostEnabled);
+                if (dontReadMessages != GHOST_OVERRIDE_INHERIT) o.put("r", dontReadMessages);
+                if (dontReadContents != GHOST_OVERRIDE_INHERIT) o.put("c", dontReadContents);
+                if (dontSendTyping != GHOST_OVERRIDE_INHERIT) o.put("t", dontSendTyping);
+                if (dontSendOnline != GHOST_OVERRIDE_INHERIT) o.put("o", dontSendOnline);
+                if (hideIncoming != GHOST_OVERRIDE_INHERIT) o.put("h", hideIncoming);
+                if (sendSilent != GHOST_OVERRIDE_INHERIT) o.put("s", sendSilent);
+                if (markReadOnSend != GHOST_OVERRIDE_INHERIT) o.put("m", markReadOnSend);
+            } catch (Exception ignored) {
+            }
+            return o;
+        }
+
+        public static ChatGhostConfig fromJson(JSONObject o) {
+            ChatGhostConfig cfg = new ChatGhostConfig();
+            if (o == null) return cfg;
+            cfg.ghostEnabled = clampTri(o.optInt("g", GHOST_OVERRIDE_INHERIT));
+            cfg.dontReadMessages = clampTri(o.optInt("r", GHOST_OVERRIDE_INHERIT));
+            cfg.dontReadContents = clampTri(o.optInt("c", GHOST_OVERRIDE_INHERIT));
+            cfg.dontSendTyping = clampTri(o.optInt("t", GHOST_OVERRIDE_INHERIT));
+            cfg.dontSendOnline = clampTri(o.optInt("o", GHOST_OVERRIDE_INHERIT));
+            cfg.hideIncoming = clampTri(o.optInt("h", GHOST_OVERRIDE_INHERIT));
+            cfg.sendSilent = clampTri(o.optInt("s", GHOST_OVERRIDE_INHERIT));
+            cfg.markReadOnSend = clampTri(o.optInt("m", GHOST_OVERRIDE_INHERIT));
+            return cfg;
+        }
+
+        private static int clampTri(int v) {
+            if (v < GHOST_OVERRIDE_INHERIT || v > GHOST_OVERRIDE_ON) return GHOST_OVERRIDE_INHERIT;
+            return v;
+        }
+    }
 
     // Appearance & UI
     public static boolean ios27BottomBar = true;
@@ -154,6 +237,28 @@ public final class LagramConfig {
     public static boolean ghostSendOfflineAfterSend = true;
     public static boolean ghostMarkReadOnSend = false;
     public static int ghostReadOnSendDelaySec = 3;
+    public static boolean ghostStrictOfflineLock = true;
+    public static boolean ghostShowChatShortcut = true;
+    public static boolean ghostHideIncomingPreview = false;
+    public static String ghostChatOverrides = "{}";
+    private static final ConcurrentHashMap<Long, ChatGhostConfig> chatGhostOverridesMap = new ConcurrentHashMap<>();
+    public static volatile long activeChatDialogId = 0L;
+
+    // Deleted Bubble & Label Customization
+    public static int deletedBubbleStyle = DELETED_BUBBLE_TINTED;
+    public static int deletedBubbleTintColor = 0xFFE53935;
+    public static int deletedBubbleTintAlpha = 16;
+    public static int deletedBubbleOpacity = 82;
+    public static String deletedLabelText = "";
+    public static int deletedLabelStyle = DELETED_LABEL_TEXT_TIME;
+    public static boolean deletedLabelColorize = true;
+
+    // Fast & Optimized Full-Chat Translation
+    public static boolean fastChatTranslateEnabled = true;
+    public static int fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
+    public static boolean fastTranslateUnlockNoPremium = true;
+    public static int fastTranslateBatchSize = 30;
+    public static boolean fastTranslateCacheEnabled = true;
 
     // Local History & Anti-Restrictions
     public static boolean saveDeletedMessages = false;
@@ -259,6 +364,27 @@ public final class LagramConfig {
         ghostSendOfflineAfterSend = prefs.getBoolean("ghostSendOfflineAfterSend", true);
         ghostMarkReadOnSend = prefs.getBoolean("ghostMarkReadOnSend", false);
         ghostReadOnSendDelaySec = clampInt(prefs.getInt("ghostReadOnSendDelaySec", 3), 1, 15);
+        ghostStrictOfflineLock = prefs.getBoolean("ghostStrictOfflineLock", true);
+        ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", true);
+        ghostHideIncomingPreview = prefs.getBoolean("ghostHideIncomingPreview", false);
+        ghostChatOverrides = prefs.getString("ghostChatOverrides", "{}");
+        parseChatGhostOverridesLocked(ghostChatOverrides);
+
+        // Deleted Bubble & Label Customization
+        deletedBubbleStyle = clampInt(prefs.getInt("deletedBubbleStyle", DELETED_BUBBLE_TINTED), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
+        deletedBubbleTintColor = prefs.getInt("deletedBubbleTintColor", 0xFFE53935);
+        deletedBubbleTintAlpha = clampInt(prefs.getInt("deletedBubbleTintAlpha", 16), 5, 45);
+        deletedBubbleOpacity = clampInt(prefs.getInt("deletedBubbleOpacity", 82), 40, 100);
+        deletedLabelText = prefs.getString("deletedLabelText", "");
+        deletedLabelStyle = clampInt(prefs.getInt("deletedLabelStyle", DELETED_LABEL_TEXT_TIME), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
+        deletedLabelColorize = prefs.getBoolean("deletedLabelColorize", true);
+
+        // Fast & Optimized Full-Chat Translation
+        fastChatTranslateEnabled = prefs.getBoolean("fastChatTranslateEnabled", true);
+        fastTranslateEngine = clampInt(prefs.getInt("fastTranslateEngine", TRANSLATE_ENGINE_AUTO), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
+        fastTranslateUnlockNoPremium = prefs.getBoolean("fastTranslateUnlockNoPremium", true);
+        fastTranslateBatchSize = clampInt(prefs.getInt("fastTranslateBatchSize", 30), 10, 50);
+        fastTranslateCacheEnabled = prefs.getBoolean("fastTranslateCacheEnabled", true);
 
         // History & Anti-Restrictions
         saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
@@ -291,6 +417,17 @@ public final class LagramConfig {
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putInt(key, value)
+                .apply();
+    }
+
+    private static void saveString(String key, String value) {
+        if (ApplicationLoader.applicationContext == null) {
+            return;
+        }
+        ApplicationLoader.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(key, value != null ? value : "")
                 .apply();
     }
 
@@ -916,6 +1053,300 @@ public final class LagramConfig {
         return ghostModeEnabled && ghostDontSendOnline;
     }
 
+    public static boolean toggleGhostStrictOfflineLock() {
+        ensureLoaded();
+        ghostStrictOfflineLock = !ghostStrictOfflineLock;
+        saveBoolean("ghostStrictOfflineLock", ghostStrictOfflineLock);
+        return ghostStrictOfflineLock;
+    }
+
+    public static boolean toggleGhostShowChatShortcut() {
+        ensureLoaded();
+        ghostShowChatShortcut = !ghostShowChatShortcut;
+        saveBoolean("ghostShowChatShortcut", ghostShowChatShortcut);
+        return ghostShowChatShortcut;
+    }
+
+    public static boolean toggleGhostHideIncomingPreview() {
+        ensureLoaded();
+        ghostHideIncomingPreview = !ghostHideIncomingPreview;
+        saveBoolean("ghostHideIncomingPreview", ghostHideIncomingPreview);
+        return ghostHideIncomingPreview;
+    }
+
+    // --- Per-Chat Ghost Overrides ---
+    private static void parseChatGhostOverridesLocked(String json) {
+        chatGhostOverridesMap.clear();
+        if (json == null || json.trim().isEmpty()) {
+            return;
+        }
+        try {
+            JSONObject root = new JSONObject(json);
+            Iterator<String> keys = root.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                try {
+                    long dialogId = Long.parseLong(k);
+                    ChatGhostConfig cfg = ChatGhostConfig.fromJson(root.optJSONObject(k));
+                    if (!cfg.isAllInherit()) {
+                        chatGhostOverridesMap.put(dialogId, cfg);
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static void persistChatGhostOverrides() {
+        JSONObject root = new JSONObject();
+        for (Map.Entry<Long, ChatGhostConfig> entry : chatGhostOverridesMap.entrySet()) {
+            ChatGhostConfig cfg = entry.getValue();
+            if (cfg != null && !cfg.isAllInherit()) {
+                try {
+                    root.put(String.valueOf(entry.getKey()), cfg.toJson());
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        ghostChatOverrides = root.toString();
+        saveString("ghostChatOverrides", ghostChatOverrides);
+    }
+
+    public static ChatGhostConfig getChatGhostConfig(long dialogId) {
+        ensureLoaded();
+        if (dialogId == 0L) {
+            return new ChatGhostConfig();
+        }
+        ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+        return cfg != null ? cfg : new ChatGhostConfig();
+    }
+
+    public static void setChatGhostConfig(long dialogId, ChatGhostConfig cfg) {
+        ensureLoaded();
+        if (dialogId == 0L) {
+            return;
+        }
+        if (cfg == null || cfg.isAllInherit()) {
+            chatGhostOverridesMap.remove(dialogId);
+        } else {
+            chatGhostOverridesMap.put(dialogId, cfg);
+        }
+        persistChatGhostOverrides();
+    }
+
+    public static void resetChatGhostConfig(long dialogId) {
+        ensureLoaded();
+        if (dialogId == 0L) {
+            return;
+        }
+        if (chatGhostOverridesMap.remove(dialogId) != null) {
+            persistChatGhostOverrides();
+        }
+    }
+
+    public static void clearAllChatGhostOverrides() {
+        ensureLoaded();
+        chatGhostOverridesMap.clear();
+        ghostChatOverrides = "{}";
+        saveString("ghostChatOverrides", ghostChatOverrides);
+    }
+
+    public static boolean hasChatGhostOverride(long dialogId) {
+        ensureLoaded();
+        return dialogId != 0L && chatGhostOverridesMap.containsKey(dialogId);
+    }
+
+    public static int getChatGhostOverrideCount() {
+        ensureLoaded();
+        return chatGhostOverridesMap.size();
+    }
+
+    public static void setActiveChatDialogId(long dialogId) {
+        activeChatDialogId = dialogId;
+    }
+
+    private static boolean resolveTri(int overrideVal, boolean globalVal) {
+        if (overrideVal == GHOST_OVERRIDE_ON) return true;
+        if (overrideVal == GHOST_OVERRIDE_OFF) return false;
+        return globalVal;
+    }
+
+    public static boolean isGhostActiveForDialog(long dialogId) {
+        ensureLoaded();
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null && cfg.ghostEnabled != GHOST_OVERRIDE_INHERIT) {
+                return cfg.ghostEnabled == GHOST_OVERRIDE_ON;
+            }
+        }
+        return ghostModeEnabled;
+    }
+
+    public static boolean shouldSuppressReadMessages(long dialogId) {
+        if (!isGhostActiveForDialog(dialogId)) return false;
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null) return resolveTri(cfg.dontReadMessages, ghostDontReadMessages);
+        }
+        return ghostDontReadMessages;
+    }
+
+    public static boolean shouldSuppressReadContents(long dialogId) {
+        long targetId = dialogId != 0L ? dialogId : activeChatDialogId;
+        if (!isGhostActiveForDialog(targetId)) return false;
+        if (targetId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(targetId);
+            if (cfg != null) return resolveTri(cfg.dontReadContents, ghostDontReadContents);
+        }
+        return ghostDontReadContents;
+    }
+
+    public static boolean shouldSuppressTyping(long dialogId) {
+        if (!isGhostActiveForDialog(dialogId)) return false;
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null) return resolveTri(cfg.dontSendTyping, ghostDontSendTyping);
+        }
+        return ghostDontSendTyping;
+    }
+
+    public static boolean shouldSuppressOnline(long dialogId) {
+        long targetId = dialogId != 0L ? dialogId : activeChatDialogId;
+        if (!isGhostActiveForDialog(targetId)) return false;
+        if (targetId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(targetId);
+            if (cfg != null) return resolveTri(cfg.dontSendOnline, ghostDontSendOnline);
+        }
+        return ghostDontSendOnline;
+    }
+
+    public static boolean shouldHideIncoming(long dialogId) {
+        ensureLoaded();
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null && cfg.hideIncoming != GHOST_OVERRIDE_INHERIT) {
+                return cfg.hideIncoming == GHOST_OVERRIDE_ON;
+            }
+        }
+        return ghostModeEnabled && ghostHideIncomingPreview;
+    }
+
+    public static boolean shouldSendSilent(long dialogId) {
+        if (!isGhostActiveForDialog(dialogId)) return false;
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null) return resolveTri(cfg.sendSilent, ghostSendSilentByDefault);
+        }
+        return ghostSendSilentByDefault;
+    }
+
+    public static boolean shouldMarkReadOnSend(long dialogId) {
+        if (!isGhostActiveForDialog(dialogId)) return true;
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null) return resolveTri(cfg.markReadOnSend, ghostMarkReadOnSend);
+        }
+        return ghostMarkReadOnSend;
+    }
+
+    // --- Deleted Bubble & Label Customization ---
+    public static void setDeletedBubbleStyle(int style) {
+        ensureLoaded();
+        deletedBubbleStyle = clampInt(style, DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
+        saveInt("deletedBubbleStyle", deletedBubbleStyle);
+    }
+
+    public static void setDeletedBubbleTintColor(int color) {
+        ensureLoaded();
+        deletedBubbleTintColor = color;
+        saveInt("deletedBubbleTintColor", deletedBubbleTintColor);
+    }
+
+    public static void setDeletedBubbleTintAlpha(int alphaPercent) {
+        ensureLoaded();
+        deletedBubbleTintAlpha = clampInt(alphaPercent, 5, 45);
+        saveInt("deletedBubbleTintAlpha", deletedBubbleTintAlpha);
+    }
+
+    public static void setDeletedBubbleOpacity(int opacityPercent) {
+        ensureLoaded();
+        deletedBubbleOpacity = clampInt(opacityPercent, 40, 100);
+        saveInt("deletedBubbleOpacity", deletedBubbleOpacity);
+    }
+
+    public static void setDeletedLabelText(String text) {
+        ensureLoaded();
+        deletedLabelText = text != null ? text.trim() : "";
+        saveString("deletedLabelText", deletedLabelText);
+    }
+
+    public static void setDeletedLabelStyle(int style) {
+        ensureLoaded();
+        deletedLabelStyle = clampInt(style, DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
+        saveInt("deletedLabelStyle", deletedLabelStyle);
+    }
+
+    public static boolean toggleDeletedLabelColorize() {
+        ensureLoaded();
+        deletedLabelColorize = !deletedLabelColorize;
+        saveBoolean("deletedLabelColorize", deletedLabelColorize);
+        return deletedLabelColorize;
+    }
+
+    public static String formatDeletedTimeLabel(String formattedTime, String defaultLabel) {
+        ensureLoaded();
+        String baseLabel = (deletedLabelText != null && !deletedLabelText.isEmpty())
+                ? deletedLabelText
+                : (defaultLabel != null ? defaultLabel : "deleted");
+        switch (deletedLabelStyle) {
+            case DELETED_LABEL_TRASH_TEXT:
+                return "\uD83D\uDDD1 " + baseLabel + " • " + formattedTime;
+            case DELETED_LABEL_GHOST_TEXT:
+                return "\uD83D\uDC7B " + baseLabel + " • " + formattedTime;
+            case DELETED_LABEL_ICON_ONLY:
+                return "\uD83D\uDDD1 • " + formattedTime;
+            case DELETED_LABEL_TEXT_TIME:
+            default:
+                return baseLabel + " • " + formattedTime;
+        }
+    }
+
+    // --- Fast & Optimized Full-Chat Translation ---
+    public static boolean toggleFastChatTranslateEnabled() {
+        ensureLoaded();
+        fastChatTranslateEnabled = !fastChatTranslateEnabled;
+        saveBoolean("fastChatTranslateEnabled", fastChatTranslateEnabled);
+        return fastChatTranslateEnabled;
+    }
+
+    public static void setFastTranslateEngine(int engine) {
+        ensureLoaded();
+        fastTranslateEngine = clampInt(engine, TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
+        saveInt("fastTranslateEngine", fastTranslateEngine);
+    }
+
+    public static boolean toggleFastTranslateUnlockNoPremium() {
+        ensureLoaded();
+        fastTranslateUnlockNoPremium = !fastTranslateUnlockNoPremium;
+        saveBoolean("fastTranslateUnlockNoPremium", fastTranslateUnlockNoPremium);
+        return fastTranslateUnlockNoPremium;
+    }
+
+    public static void setFastTranslateBatchSize(int size) {
+        ensureLoaded();
+        fastTranslateBatchSize = clampInt(size, 10, 50);
+        saveInt("fastTranslateBatchSize", fastTranslateBatchSize);
+    }
+
+    public static boolean toggleFastTranslateCacheEnabled() {
+        ensureLoaded();
+        fastTranslateCacheEnabled = !fastTranslateCacheEnabled;
+        saveBoolean("fastTranslateCacheEnabled", fastTranslateCacheEnabled);
+        return fastTranslateCacheEnabled;
+    }
+
     // --- History & Anti-Restrictions setters/toggles ---
     public static boolean toggleSaveDeletedMessages() {
         ensureLoaded();
@@ -1028,6 +1459,22 @@ public final class LagramConfig {
             obj.put("ghostSendOfflineAfterSend", ghostSendOfflineAfterSend);
             obj.put("ghostMarkReadOnSend", ghostMarkReadOnSend);
             obj.put("ghostReadOnSendDelaySec", ghostReadOnSendDelaySec);
+            obj.put("ghostStrictOfflineLock", ghostStrictOfflineLock);
+            obj.put("ghostShowChatShortcut", ghostShowChatShortcut);
+            obj.put("ghostHideIncomingPreview", ghostHideIncomingPreview);
+            obj.put("ghostChatOverrides", ghostChatOverrides);
+            obj.put("deletedBubbleStyle", deletedBubbleStyle);
+            obj.put("deletedBubbleTintColor", deletedBubbleTintColor);
+            obj.put("deletedBubbleTintAlpha", deletedBubbleTintAlpha);
+            obj.put("deletedBubbleOpacity", deletedBubbleOpacity);
+            obj.put("deletedLabelText", deletedLabelText);
+            obj.put("deletedLabelStyle", deletedLabelStyle);
+            obj.put("deletedLabelColorize", deletedLabelColorize);
+            obj.put("fastChatTranslateEnabled", fastChatTranslateEnabled);
+            obj.put("fastTranslateEngine", fastTranslateEngine);
+            obj.put("fastTranslateUnlockNoPremium", fastTranslateUnlockNoPremium);
+            obj.put("fastTranslateBatchSize", fastTranslateBatchSize);
+            obj.put("fastTranslateCacheEnabled", fastTranslateCacheEnabled);
             obj.put("saveDeletedMessages", saveDeletedMessages);
             obj.put("saveEditedMessages", saveEditedMessages);
             obj.put("keepDisappearingMedia", keepDisappearingMedia);
@@ -1135,6 +1582,22 @@ public final class LagramConfig {
             if (obj.has("ghostSendOfflineAfterSend")) editor.putBoolean("ghostSendOfflineAfterSend", obj.getBoolean("ghostSendOfflineAfterSend"));
             if (obj.has("ghostMarkReadOnSend")) editor.putBoolean("ghostMarkReadOnSend", obj.getBoolean("ghostMarkReadOnSend"));
             if (obj.has("ghostReadOnSendDelaySec")) editor.putInt("ghostReadOnSendDelaySec", clampInt(obj.getInt("ghostReadOnSendDelaySec"), 1, 15));
+            if (obj.has("ghostStrictOfflineLock")) editor.putBoolean("ghostStrictOfflineLock", obj.getBoolean("ghostStrictOfflineLock"));
+            if (obj.has("ghostShowChatShortcut")) editor.putBoolean("ghostShowChatShortcut", obj.getBoolean("ghostShowChatShortcut"));
+            if (obj.has("ghostHideIncomingPreview")) editor.putBoolean("ghostHideIncomingPreview", obj.getBoolean("ghostHideIncomingPreview"));
+            if (obj.has("ghostChatOverrides")) editor.putString("ghostChatOverrides", obj.getString("ghostChatOverrides"));
+            if (obj.has("deletedBubbleStyle")) editor.putInt("deletedBubbleStyle", clampInt(obj.getInt("deletedBubbleStyle"), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT));
+            if (obj.has("deletedBubbleTintColor")) editor.putInt("deletedBubbleTintColor", obj.getInt("deletedBubbleTintColor"));
+            if (obj.has("deletedBubbleTintAlpha")) editor.putInt("deletedBubbleTintAlpha", clampInt(obj.getInt("deletedBubbleTintAlpha"), 5, 45));
+            if (obj.has("deletedBubbleOpacity")) editor.putInt("deletedBubbleOpacity", clampInt(obj.getInt("deletedBubbleOpacity"), 40, 100));
+            if (obj.has("deletedLabelText")) editor.putString("deletedLabelText", obj.getString("deletedLabelText"));
+            if (obj.has("deletedLabelStyle")) editor.putInt("deletedLabelStyle", clampInt(obj.getInt("deletedLabelStyle"), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY));
+            if (obj.has("deletedLabelColorize")) editor.putBoolean("deletedLabelColorize", obj.getBoolean("deletedLabelColorize"));
+            if (obj.has("fastChatTranslateEnabled")) editor.putBoolean("fastChatTranslateEnabled", obj.getBoolean("fastChatTranslateEnabled"));
+            if (obj.has("fastTranslateEngine")) editor.putInt("fastTranslateEngine", clampInt(obj.getInt("fastTranslateEngine"), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT));
+            if (obj.has("fastTranslateUnlockNoPremium")) editor.putBoolean("fastTranslateUnlockNoPremium", obj.getBoolean("fastTranslateUnlockNoPremium"));
+            if (obj.has("fastTranslateBatchSize")) editor.putInt("fastTranslateBatchSize", clampInt(obj.getInt("fastTranslateBatchSize"), 10, 50));
+            if (obj.has("fastTranslateCacheEnabled")) editor.putBoolean("fastTranslateCacheEnabled", obj.getBoolean("fastTranslateCacheEnabled"));
             if (obj.has("saveDeletedMessages")) editor.putBoolean("saveDeletedMessages", obj.getBoolean("saveDeletedMessages"));
             if (obj.has("saveEditedMessages")) editor.putBoolean("saveEditedMessages", obj.getBoolean("saveEditedMessages"));
             if (obj.has("keepDisappearingMedia")) editor.putBoolean("keepDisappearingMedia", obj.getBoolean("keepDisappearingMedia"));
@@ -1230,6 +1693,23 @@ public final class LagramConfig {
         ghostSendOfflineAfterSend = true;
         ghostMarkReadOnSend = false;
         ghostReadOnSendDelaySec = 3;
+        ghostStrictOfflineLock = true;
+        ghostShowChatShortcut = true;
+        ghostHideIncomingPreview = false;
+        ghostChatOverrides = "{}";
+        chatGhostOverridesMap.clear();
+        deletedBubbleStyle = DELETED_BUBBLE_TINTED;
+        deletedBubbleTintColor = 0xFFE53935;
+        deletedBubbleTintAlpha = 16;
+        deletedBubbleOpacity = 82;
+        deletedLabelText = "";
+        deletedLabelStyle = DELETED_LABEL_TEXT_TIME;
+        deletedLabelColorize = true;
+        fastChatTranslateEnabled = true;
+        fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
+        fastTranslateUnlockNoPremium = true;
+        fastTranslateBatchSize = 30;
+        fastTranslateCacheEnabled = true;
         saveDeletedMessages = false;
         saveEditedMessages = false;
         keepDisappearingMedia = true;

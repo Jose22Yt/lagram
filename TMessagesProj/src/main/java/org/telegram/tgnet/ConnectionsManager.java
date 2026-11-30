@@ -420,12 +420,73 @@ public class ConnectionsManager extends BaseController {
     }
 
     private volatile long lagramAllowReadUntilMs = 0L;
+    private volatile long lagramAllowReadDialogId = 0L;
+
+    private long extractLagramDialogId(TLObject object) {
+        if (object == null) {
+            return 0L;
+        }
+        TLRPC.InputPeer peer = null;
+        if (object instanceof TLRPC.TL_messages_readHistory) {
+            peer = ((TLRPC.TL_messages_readHistory) object).peer;
+        } else if (object instanceof TLRPC.TL_channels_readHistory) {
+            TLRPC.InputChannel ch = ((TLRPC.TL_channels_readHistory) object).channel;
+            return ch != null ? -ch.channel_id : 0L;
+        } else if (object instanceof TLRPC.TL_channels_readMessageContents) {
+            TLRPC.InputChannel ch = ((TLRPC.TL_channels_readMessageContents) object).channel;
+            return ch != null ? -ch.channel_id : 0L;
+        } else if (object instanceof TLRPC.TL_messages_readReactions) {
+            peer = ((TLRPC.TL_messages_readReactions) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_readMentions) {
+            peer = ((TLRPC.TL_messages_readMentions) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_readDiscussion) {
+            peer = ((TLRPC.TL_messages_readDiscussion) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_readSavedHistory) {
+            peer = ((TLRPC.TL_messages_readSavedHistory) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_readEncryptedHistory) {
+            TLRPC.TL_inputEncryptedChat enc = ((TLRPC.TL_messages_readEncryptedHistory) object).peer;
+            return enc != null ? org.telegram.messenger.DialogObject.makeEncryptedDialogId(enc.chat_id) : 0L;
+        } else if (object instanceof TLRPC.TL_messages_setTyping) {
+            peer = ((TLRPC.TL_messages_setTyping) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_setEncryptedTyping) {
+            TLRPC.TL_inputEncryptedChat enc = ((TLRPC.TL_messages_setEncryptedTyping) object).peer;
+            return enc != null ? org.telegram.messenger.DialogObject.makeEncryptedDialogId(enc.chat_id) : 0L;
+        } else if (object instanceof TLRPC.TL_messages_sendScreenshotNotification) {
+            peer = ((TLRPC.TL_messages_sendScreenshotNotification) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_getMessagesViews) {
+            peer = ((TLRPC.TL_messages_getMessagesViews) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendMessage) {
+            peer = ((TLRPC.TL_messages_sendMessage) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendMedia) {
+            peer = ((TLRPC.TL_messages_sendMedia) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendMultiMedia) {
+            peer = ((TLRPC.TL_messages_sendMultiMedia) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_forwardMessages) {
+            peer = ((TLRPC.TL_messages_forwardMessages) object).to_peer;
+        }
+        if (peer != null) {
+            if (peer instanceof TLRPC.TL_inputPeerUser) {
+                return peer.user_id;
+            } else if (peer instanceof TLRPC.TL_inputPeerChat) {
+                return -peer.chat_id;
+            } else if (peer instanceof TLRPC.TL_inputPeerChannel) {
+                return -peer.channel_id;
+            } else if (peer instanceof TLRPC.TL_inputPeerUserFromMessage) {
+                return peer.user_id;
+            } else if (peer instanceof TLRPC.TL_inputPeerChannelFromMessage) {
+                return -peer.channel_id;
+            }
+        }
+        return org.telegram.messenger.LagramConfig.activeChatDialogId;
+    }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        if (org.telegram.messenger.LagramConfig.ghostModeEnabled && object != null) {
-            final boolean allowReadNow = System.currentTimeMillis() <= lagramAllowReadUntilMs;
-            if (org.telegram.messenger.LagramConfig.ghostDontReadMessages && !allowReadNow && (
+        if (object != null) {
+            final long dialogId = extractLagramDialogId(object);
+            final boolean ghostForDialog = org.telegram.messenger.LagramConfig.isGhostActiveForDialog(dialogId);
+            final boolean allowReadNow = System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
+            if (org.telegram.messenger.LagramConfig.shouldSuppressReadMessages(dialogId) && !allowReadNow && (
                     object instanceof TLRPC.TL_messages_readHistory ||
                     object instanceof TLRPC.TL_channels_readHistory ||
                     object instanceof TLRPC.TL_messages_readEncryptedHistory ||
@@ -433,41 +494,44 @@ public class ConnectionsManager extends BaseController {
                     object instanceof TLRPC.TL_messages_readSavedHistory)) {
                 return;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontReadContents && !allowReadNow && (
+            if (org.telegram.messenger.LagramConfig.shouldSuppressReadContents(dialogId) && !allowReadNow && (
                     object instanceof TLRPC.TL_messages_readMessageContents ||
                     object instanceof TLRPC.TL_channels_readMessageContents)) {
                 return;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontReadReactions && !allowReadNow && (
+            if (ghostForDialog && org.telegram.messenger.LagramConfig.ghostDontReadReactions && !allowReadNow && (
                     object instanceof TLRPC.TL_messages_readReactions ||
                     object instanceof TLRPC.TL_messages_readMentions)) {
                 return;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontReadStories && (
+            if (org.telegram.messenger.LagramConfig.ghostModeEnabled && org.telegram.messenger.LagramConfig.ghostDontReadStories && (
                     object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_readStories ||
                     object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_incrementStoryViews)) {
                 return;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontSendTyping && (
+            if (org.telegram.messenger.LagramConfig.shouldSuppressTyping(dialogId) && (
                     object instanceof TLRPC.TL_messages_setTyping ||
                     object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
                 return;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontSendScreenshot &&
+            if (ghostForDialog && org.telegram.messenger.LagramConfig.ghostDontSendScreenshot &&
                     object instanceof TLRPC.TL_messages_sendScreenshotNotification) {
                 return;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontSendChannelViews &&
+            if (ghostForDialog && org.telegram.messenger.LagramConfig.ghostDontSendChannelViews &&
                     object instanceof TLRPC.TL_messages_getMessagesViews) {
                 ((TLRPC.TL_messages_getMessagesViews) object).increment = false;
             }
-            if (org.telegram.messenger.LagramConfig.ghostDontSendOnline && object instanceof org.telegram.tgnet.tl.TL_account.updateStatus) {
-                ((org.telegram.tgnet.tl.TL_account.updateStatus) object).offline = true;
+            if (object instanceof org.telegram.tgnet.tl.TL_account.updateStatus) {
+                if (org.telegram.messenger.LagramConfig.shouldSuppressOnline(dialogId) ||
+                        (org.telegram.messenger.LagramConfig.ghostModeEnabled && org.telegram.messenger.LagramConfig.ghostDontSendOnline && org.telegram.messenger.LagramConfig.ghostStrictOfflineLock)) {
+                    ((org.telegram.tgnet.tl.TL_account.updateStatus) object).offline = true;
+                }
             } else if (object instanceof TLRPC.TL_messages_sendMessage ||
                     object instanceof TLRPC.TL_messages_sendMedia ||
                     object instanceof TLRPC.TL_messages_sendMultiMedia ||
                     object instanceof TLRPC.TL_messages_forwardMessages) {
-                if (org.telegram.messenger.LagramConfig.ghostSendSilentByDefault) {
+                if (org.telegram.messenger.LagramConfig.shouldSendSilent(dialogId)) {
                     if (object instanceof TLRPC.TL_messages_sendMessage) {
                         ((TLRPC.TL_messages_sendMessage) object).silent = true;
                     } else if (object instanceof TLRPC.TL_messages_sendMedia) {
@@ -478,10 +542,12 @@ public class ConnectionsManager extends BaseController {
                         ((TLRPC.TL_messages_forwardMessages) object).silent = true;
                     }
                 }
-                if (org.telegram.messenger.LagramConfig.ghostMarkReadOnSend) {
+                if (ghostForDialog && org.telegram.messenger.LagramConfig.shouldMarkReadOnSend(dialogId)) {
+                    lagramAllowReadDialogId = dialogId;
                     lagramAllowReadUntilMs = System.currentTimeMillis() + (org.telegram.messenger.LagramConfig.ghostReadOnSendDelaySec * 1000L);
                 }
-                if (org.telegram.messenger.LagramConfig.ghostSendOfflineAfterSend) {
+                if (org.telegram.messenger.LagramConfig.shouldSuppressOnline(dialogId) ||
+                        (ghostForDialog && org.telegram.messenger.LagramConfig.ghostSendOfflineAfterSend)) {
                     org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
                     offlineReq.offline = true;
                     sendRequest(offlineReq, null);

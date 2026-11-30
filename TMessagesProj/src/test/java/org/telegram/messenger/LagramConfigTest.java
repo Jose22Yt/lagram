@@ -172,4 +172,77 @@ public class LagramConfigTest {
         assertFalse(LagramConfig.importFromJson(""));
         assertFalse(LagramConfig.importFromJson("   "));
     }
+
+    @Test
+    public void perChatGhostOverridesWorkIndependentlyOfGlobalMode() {
+        long chatA = 1001L;
+        long chatB = -2002L;
+
+        assertFalse(LagramConfig.isGhostActiveForDialog(chatA));
+        assertFalse(LagramConfig.shouldSuppressReadMessages(chatA));
+        assertFalse(LagramConfig.shouldSuppressTyping(chatA));
+        assertFalse(LagramConfig.shouldSuppressOnline(chatA));
+        assertTrue(LagramConfig.shouldMarkReadOnSend(chatA));
+
+        LagramConfig.ChatGhostConfig cfgA = new LagramConfig.ChatGhostConfig();
+        cfgA.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
+        cfgA.dontReadMessages = LagramConfig.GHOST_OVERRIDE_ON;
+        cfgA.dontSendTyping = LagramConfig.GHOST_OVERRIDE_ON;
+        cfgA.dontSendOnline = LagramConfig.GHOST_OVERRIDE_ON;
+        cfgA.hideIncoming = LagramConfig.GHOST_OVERRIDE_ON;
+        cfgA.markReadOnSend = LagramConfig.GHOST_OVERRIDE_OFF;
+        LagramConfig.setChatGhostConfig(chatA, cfgA);
+
+        assertTrue(LagramConfig.hasChatGhostOverride(chatA));
+        assertEquals(1, LagramConfig.getChatGhostOverrideCount());
+        assertTrue(LagramConfig.isGhostActiveForDialog(chatA));
+        assertTrue(LagramConfig.shouldSuppressReadMessages(chatA));
+        assertTrue(LagramConfig.shouldSuppressTyping(chatA));
+        assertTrue(LagramConfig.shouldSuppressOnline(chatA));
+        assertTrue(LagramConfig.shouldHideIncoming(chatA));
+        assertFalse(LagramConfig.shouldMarkReadOnSend(chatA));
+
+        assertFalse(LagramConfig.isGhostActiveForDialog(chatB));
+        assertFalse(LagramConfig.shouldSuppressReadMessages(chatB));
+
+        LagramConfig.resetChatGhostConfig(chatA);
+        assertFalse(LagramConfig.hasChatGhostOverride(chatA));
+        assertEquals(0, LagramConfig.getChatGhostOverrideCount());
+    }
+
+    @Test
+    public void deletedBubbleAndLabelFormattingWorkAndClamp() {
+        assertEquals("eliminado • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
+
+        LagramConfig.setDeletedLabelText("Borrado");
+        LagramConfig.setDeletedLabelStyle(LagramConfig.DELETED_LABEL_TRASH_TEXT);
+        assertEquals("\uD83D\uDDD1 Borrado • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
+
+        LagramConfig.setDeletedLabelStyle(LagramConfig.DELETED_LABEL_GHOST_TEXT);
+        assertEquals("\uD83D\uDC7B Borrado • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
+
+        LagramConfig.setDeletedLabelStyle(LagramConfig.DELETED_LABEL_ICON_ONLY);
+        assertEquals("\uD83D\uDDD1 • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
+
+        LagramConfig.setDeletedBubbleTintAlpha(999);
+        assertEquals(45, LagramConfig.deletedBubbleTintAlpha);
+        LagramConfig.setDeletedBubbleOpacity(10);
+        assertEquals(40, LagramConfig.deletedBubbleOpacity);
+    }
+
+    @Test
+    public void fastTranslationConfigBoundsAndDefaults() {
+        assertTrue(LagramConfig.fastChatTranslateEnabled);
+        assertTrue(LagramConfig.fastTranslateUnlockNoPremium);
+        assertTrue(LagramConfig.fastTranslateCacheEnabled);
+        assertEquals(30, LagramConfig.fastTranslateBatchSize);
+
+        LagramConfig.setFastTranslateBatchSize(5);
+        assertEquals(10, LagramConfig.fastTranslateBatchSize);
+        LagramConfig.setFastTranslateBatchSize(120);
+        assertEquals(50, LagramConfig.fastTranslateBatchSize);
+
+        LagramConfig.setFastTranslateEngine(99);
+        assertEquals(LagramConfig.TRANSLATE_ENGINE_FAST_ALT, LagramConfig.fastTranslateEngine);
+    }
 }

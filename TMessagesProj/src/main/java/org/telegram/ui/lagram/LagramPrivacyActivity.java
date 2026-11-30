@@ -1,12 +1,17 @@
 package org.telegram.ui.lagram;
 
 import android.content.Context;
+import android.text.InputType;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LagramMessageHistoryDb;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.IconBackgroundColors;
@@ -20,10 +25,12 @@ public class LagramPrivacyActivity extends UniversalFragment {
 
     public static final int SUB_HOME = 0;
     public static final int SUB_GHOST_DETAILS = 1;
+    public static final int SUB_DELETED_STYLE = 2;
 
     private final int subPage;
 
     private static final int ID_NAV_GHOST_DETAILS = 100;
+    private static final int ID_NAV_DELETED_STYLE = 101;
 
     private static final int ID_GHOST_MASTER = 1;
     private static final int ID_GHOST_DONT_READ_MSG = 2;
@@ -38,6 +45,18 @@ public class LagramPrivacyActivity extends UniversalFragment {
     private static final int ID_GHOST_DONT_SEND_VIEWS = 14;
     private static final int ID_GHOST_SEND_SILENT = 15;
     private static final int ID_GHOST_READ_ON_SEND_DELAY = 16;
+    private static final int ID_GHOST_STRICT_OFFLINE = 18;
+    private static final int ID_GHOST_CHAT_SHORTCUT = 19;
+    private static final int ID_GHOST_HIDE_INCOMING_PREVIEW = 22;
+    private static final int ID_GHOST_CLEAR_CHAT_OVERRIDES = 23;
+
+    private static final int ID_DELETED_BUBBLE_STYLE = 30;
+    private static final int ID_DELETED_TINT_COLOR = 31;
+    private static final int ID_DELETED_TINT_ALPHA = 32;
+    private static final int ID_DELETED_OPACITY = 33;
+    private static final int ID_DELETED_LABEL_STYLE = 34;
+    private static final int ID_DELETED_LABEL_TEXT = 35;
+    private static final int ID_DELETED_LABEL_COLORIZE = 36;
 
     private static final int ID_SAVE_DELETED = 10;
     private static final int ID_SAVE_EDITED = 11;
@@ -60,6 +79,8 @@ public class LagramPrivacyActivity extends UniversalFragment {
     protected CharSequence getTitle() {
         if (subPage == SUB_GHOST_DETAILS) {
             return LocaleController.getString(R.string.LagramGhostModeHeader);
+        } else if (subPage == SUB_DELETED_STYLE) {
+            return "Burbujas y etiquetas de borrado";
         }
         return LocaleController.getString(R.string.LagramCategoryPrivacy);
     }
@@ -182,7 +203,102 @@ public class LagramPrivacyActivity extends UniversalFragment {
                         LagramConfig::setGhostReadOnSendDelaySec
                 ));
             }
+            items.add(UItem.asShadow(null));
+            items.add(UItem.asHeader("SISTEMA AVANZADO Y POR CHAT"));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_GHOST_STRICT_OFFLINE,
+                    R.drawable.msg_secret,
+                    LagramConfig.withNewBadge("Bloqueo total de estado en línea"),
+                    "Fuerza estado desconectado incluso al escribir, reconectar o abrir la app",
+                    LagramConfig.ghostStrictOfflineLock
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_GHOST_CHAT_SHORTCUT,
+                    R.drawable.msg_discussion,
+                    "Atajo rápido de Modo Fantasma en cada chat",
+                    "Muestra un botón en la barra superior de cada chat para personalizar sus reglas",
+                    LagramConfig.ghostShowChatShortcut
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_GHOST_HIDE_INCOMING_PREVIEW,
+                    R.drawable.msg_mute,
+                    "Ocultar notificaciones de chats fantasma",
+                    "Silencia alertas y oculta vista previa de mensajes recibidos por defecto",
+                    LagramConfig.ghostHideIncomingPreview
+            ));
+            int overrideCount = LagramConfig.getChatGhostOverrideCount();
+            items.add(UItem.asButton(
+                    ID_GHOST_CLEAR_CHAT_OVERRIDES,
+                    R.drawable.msg_clear,
+                    "Restablecer reglas por chat (" + overrideCount + ")"
+            ).red());
             items.add(UItem.asShadow(LocaleController.getString(R.string.LagramPrivacyInfo)));
+            return;
+        }
+
+        if (subPage == SUB_DELETED_STYLE) {
+            items.add(UItem.asHeader("ESTILO DE BURBUJA BORRADA"));
+            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    ID_DELETED_BUBBLE_STYLE,
+                    "Apariencia de burbuja",
+                    new String[]{"Etiqueta", "Tinte", "Borde", "Translúcido"},
+                    LagramConfig.deletedBubbleStyle,
+                    val -> {
+                        LagramConfig.setDeletedBubbleStyle(val);
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(true);
+                        }
+                    }
+            ));
+            if (LagramConfig.deletedBubbleStyle != LagramConfig.DELETED_BUBBLE_LABEL_ONLY) {
+                items.add(UItem.asButton(
+                        ID_DELETED_TINT_COLOR,
+                        R.drawable.msg_palette,
+                        "Color de resaltado",
+                        getDeletedTintColorName(LagramConfig.deletedBubbleTintColor)
+                ));
+                items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                        ID_DELETED_TINT_ALPHA,
+                        "Intensidad del tinte",
+                        5, 45, LagramConfig.deletedBubbleTintAlpha, 16, "%",
+                        LagramConfig::setDeletedBubbleTintAlpha
+                ));
+                if (LagramConfig.deletedBubbleStyle == LagramConfig.DELETED_BUBBLE_TRANSLUCENT) {
+                    items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                            ID_DELETED_OPACITY,
+                            "Opacidad de burbuja borrada",
+                            40, 100, LagramConfig.deletedBubbleOpacity, 82, "%",
+                            LagramConfig::setDeletedBubbleOpacity
+                    ));
+                }
+            }
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("ETIQUETA DE BORRADO"));
+            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    ID_DELETED_LABEL_STYLE,
+                    "Formato de etiqueta",
+                    new String[]{"Texto", "\uD83D\uDDD1 Texto", "\uD83D\uDC7B Texto", "Solo \uD83D\uDDD1"},
+                    LagramConfig.deletedLabelStyle,
+                    LagramConfig::setDeletedLabelStyle
+            ));
+            String currentLabel = (LagramConfig.deletedLabelText != null && !LagramConfig.deletedLabelText.isEmpty())
+                    ? LagramConfig.deletedLabelText
+                    : LocaleController.getString(R.string.LagramDeletedLabel);
+            items.add(UItem.asButton(
+                    ID_DELETED_LABEL_TEXT,
+                    R.drawable.msg_edit,
+                    "Texto personalizado de etiqueta",
+                    currentLabel
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_DELETED_LABEL_COLORIZE,
+                    R.drawable.msg_palette,
+                    "Resaltar color de etiqueta",
+                    "Destaca la marca de mensaje eliminado",
+                    LagramConfig.deletedLabelColorize
+            ));
+            items.add(UItem.asShadow("Personaliza cómo se ven los mensajes guardados tras ser eliminados por otros usuarios."));
             return;
         }
 
@@ -228,6 +344,14 @@ public class LagramPrivacyActivity extends UniversalFragment {
                 "Guardar todas las versiones anteriores cuando alguien edite un mensaje",
                 LagramConfig.saveEditedMessages
         ));
+        items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                ID_NAV_DELETED_STYLE,
+                IconBackgroundColors.RED,
+                R.drawable.msg_palette,
+                LagramConfig.withNewBadge("Personalizar burbujas y etiquetas de borrado"),
+                "Color, tinte, borde punteado, opacidad y texto de etiqueta",
+                getDeletedStyleShort()
+        ));
         items.add(UItem.asButton(ID_CLEAR_HISTORY_DB, R.drawable.msg_clear, LocaleController.getString(R.string.LagramClearHistoryDb)).red());
         items.add(UItem.asShadow(null));
 
@@ -256,9 +380,29 @@ public class LagramPrivacyActivity extends UniversalFragment {
             presentFragment(new LagramPrivacyActivity(SUB_GHOST_DETAILS));
             return;
         }
+        if (item.id == ID_NAV_DELETED_STYLE) {
+            presentFragment(new LagramPrivacyActivity(SUB_DELETED_STYLE));
+            return;
+        }
         if (item.id == ID_CLEAR_HISTORY_DB) {
             LagramMessageHistoryDb.clearAll();
             BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.LagramHistoryClearedToast)).show();
+            return;
+        }
+        if (item.id == ID_GHOST_CLEAR_CHAT_OVERRIDES) {
+            LagramConfig.clearAllChatGhostOverrides();
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, "Reglas por chat restablecidas").show();
+            return;
+        }
+        if (item.id == ID_DELETED_TINT_COLOR) {
+            showDeletedTintColorDialog();
+            return;
+        }
+        if (item.id == ID_DELETED_LABEL_TEXT) {
+            showDeletedLabelTextDialog();
             return;
         }
         boolean checkChanged = false;
@@ -318,6 +462,22 @@ public class LagramPrivacyActivity extends UniversalFragment {
                     listView.adapter.update(true);
                 }
                 break;
+            case ID_GHOST_STRICT_OFFLINE:
+                newVal = LagramConfig.toggleGhostStrictOfflineLock();
+                checkChanged = true;
+                break;
+            case ID_GHOST_CHAT_SHORTCUT:
+                newVal = LagramConfig.toggleGhostShowChatShortcut();
+                checkChanged = true;
+                break;
+            case ID_GHOST_HIDE_INCOMING_PREVIEW:
+                newVal = LagramConfig.toggleGhostHideIncomingPreview();
+                checkChanged = true;
+                break;
+            case ID_DELETED_LABEL_COLORIZE:
+                newVal = LagramConfig.toggleDeletedLabelColorize();
+                checkChanged = true;
+                break;
             case ID_KEEP_DISAPPEARING:
                 newVal = LagramConfig.toggleKeepDisappearingMedia();
                 checkChanged = true;
@@ -353,5 +513,86 @@ public class LagramPrivacyActivity extends UniversalFragment {
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
+    }
+
+    private String getDeletedStyleShort() {
+        switch (LagramConfig.deletedBubbleStyle) {
+            case LagramConfig.DELETED_BUBBLE_LABEL_ONLY:
+                return "Etiqueta";
+            case LagramConfig.DELETED_BUBBLE_DASHED_BORDER:
+                return "Borde";
+            case LagramConfig.DELETED_BUBBLE_TRANSLUCENT:
+                return "Translúcido";
+            case LagramConfig.DELETED_BUBBLE_TINTED:
+            default:
+                return "Tinte";
+        }
+    }
+
+    private String getDeletedTintColorName(int color) {
+        switch (color) {
+            case 0xFFFF8F00:
+                return "Ámbar";
+            case 0xFF8E24AA:
+                return "Violeta Fantasma";
+            case 0xFF00ACC1:
+                return "Cian";
+            case 0xFF607D8B:
+                return "Gris Pizarra";
+            case 0xFF2E7D32:
+                return "Verde Esmeralda";
+            case 0xFFE53935:
+            default:
+                return "Rojo Rubí";
+        }
+    }
+
+    private void showDeletedTintColorDialog() {
+        if (getParentActivity() == null) return;
+        final String[] names = {"Rojo Rubí", "Ámbar", "Violeta Fantasma", "Cian", "Gris Pizarra", "Verde Esmeralda"};
+        final int[] colors = {0xFFE53935, 0xFFFF8F00, 0xFF8E24AA, 0xFF00ACC1, 0xFF607D8B, 0xFF2E7D32};
+        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle("Color de burbuja borrada")
+                .setItems(names, (d, which) -> {
+                    LagramConfig.setDeletedBubbleTintColor(colors[which]);
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .show();
+    }
+
+    private void showDeletedLabelTextDialog() {
+        if (getParentActivity() == null) return;
+        final EditText input = new EditText(getParentActivity());
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setHint(LocaleController.getString(R.string.LagramDeletedLabel));
+        input.setText(LagramConfig.deletedLabelText != null ? LagramConfig.deletedLabelText : "");
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray3));
+        FrameLayout container = new FrameLayout(getParentActivity());
+        int pad = AndroidUtilities.dp(20);
+        container.setPadding(pad, AndroidUtilities.dp(8), pad, 0);
+        container.addView(input);
+
+        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle("Etiqueta de mensaje borrado")
+                .setView(container)
+                .setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
+                    LagramConfig.setDeletedLabelText(input.getText() != null ? input.getText().toString() : "");
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                })
+                .setNeutralButton("Restablecer", (d, w) -> {
+                    LagramConfig.setDeletedLabelText("");
+                    if (listView != null && listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .show();
     }
 }

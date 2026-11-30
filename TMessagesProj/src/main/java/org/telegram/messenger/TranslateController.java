@@ -91,12 +91,17 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isFeatureAvailable() {
-        return isChatTranslateEnabled() && UserConfig.getInstance(currentAccount).isPremium();
+        LagramConfig.ensureLoaded();
+        return isChatTranslateEnabled() && (UserConfig.getInstance(currentAccount).isPremium() || LagramConfig.fastTranslateUnlockNoPremium);
     }
 
     public boolean isFeatureAvailable(long dialogId) {
         if (!isChatTranslateEnabled()) {
             return false;
+        }
+        LagramConfig.ensureLoaded();
+        if (LagramConfig.fastTranslateUnlockNoPremium) {
+            return true;
         }
         final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
         return (
@@ -109,7 +114,8 @@ public class TranslateController extends BaseController {
     private Boolean contextTranslateEnabled;
 
     public boolean isChatTranslateEnabled() {
-        if (!getMessagesController().isTranslationsAutoEnabled()) {
+        LagramConfig.ensureLoaded();
+        if (!LagramConfig.fastTranslateUnlockNoPremium && !getMessagesController().isTranslationsAutoEnabled()) {
             return false;
         }
         if (chatTranslateEnabled == null) {
@@ -119,11 +125,12 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isContextTranslateEnabled() {
-        if (!getMessagesController().isTranslationsManualEnabled()) {
+        LagramConfig.ensureLoaded();
+        if (!LagramConfig.fastTranslateUnlockNoPremium && !getMessagesController().isTranslationsManualEnabled()) {
             return false;
         }
         if (contextTranslateEnabled == null) {
-            contextTranslateEnabled = messagesController.getMainSettings().getBoolean("translate_button", MessagesController.getGlobalMainSettings().getBoolean("translate_button", false));
+            contextTranslateEnabled = messagesController.getMainSettings().getBoolean("translate_button", MessagesController.getGlobalMainSettings().getBoolean("translate_button", true));
         }
         return contextTranslateEnabled;
     }
@@ -192,13 +199,17 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isDialogTranslatable(long dialogId) {
-        return (
-            translatableDialogs.contains(dialogId) &&
-            isFeatureAvailable(dialogId) &&
+        LagramConfig.ensureLoaded();
+        final boolean baseEligible = isFeatureAvailable(dialogId) &&
             !DialogObject.isEncryptedDialog(dialogId) &&
-            getUserConfig().getClientUserId() != dialogId
-            /* DialogObject.isChatDialog(dialogId) &&*/
-        );
+            getUserConfig().getClientUserId() != dialogId;
+        if (!baseEligible) {
+            return false;
+        }
+        if (translatableDialogs.contains(dialogId)) {
+            return true;
+        }
+        return LagramConfig.fastChatTranslateEnabled && LagramConfig.fastTranslateUnlockNoPremium && translatingDialogs.get(dialogId, false);
     }
 
     public boolean isTranslateDialogHidden(long dialogId) {
@@ -947,11 +958,12 @@ public class TranslateController extends BaseController {
         final int notTranslatableCount = translatableMessages.certainlyNotTranslatable.size();
         final int totalCount = translatableCount + unknownCount + notTranslatableCount;
         final boolean autotranslation = isChatAutoTranslated(dialogId);
+        final int requiredChecked = LagramConfig.fastChatTranslateEnabled ? 2 : REQUIRED_TOTAL_MESSAGES_CHECKED;
         if (
-            totalCount >= (autotranslation ? REQUIRED_TOTAL_MESSAGES_CHECKED_AUTOTRANSLATE : REQUIRED_TOTAL_MESSAGES_CHECKED) &&
+            totalCount >= (autotranslation ? REQUIRED_TOTAL_MESSAGES_CHECKED_AUTOTRANSLATE : requiredChecked) &&
             (autotranslation ?
                 translatableCount >= REQUIRED_MIN_MESSAGES_TRANSLATABLE_AUTOTRANSLATE :
-                (translatableCount / (float) (translatableCount + notTranslatableCount)) >= REQUIRED_PERCENTAGE_MESSAGES_TRANSLATABLE
+                (translatableCount / (float) Math.max(1, translatableCount + notTranslatableCount)) >= REQUIRED_PERCENTAGE_MESSAGES_TRANSLATABLE
             ) &&
             (unknownCount / (float) totalCount) < (autotranslation ? REQUIRED_MIN_PERCENTAGE_MESSAGES_UNKNOWN_AUTOTRANSLATE : REQUIRED_MIN_PERCENTAGE_MESSAGES_UNKNOWN)
         ) {
@@ -1016,7 +1028,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = LagramConfig.fastChatTranslateEnabled ? 25 : GROUPING_TRANSLATIONS_TIMEOUT;
         int symbolsCount;
 
         int reqId = -1;
@@ -1074,8 +1086,9 @@ public class TranslateController extends BaseController {
                 messageSymbolsCount = message.messageText.length();
             }
 
+            final int maxMessagesBatch = LagramConfig.fastChatTranslateEnabled ? LagramConfig.fastTranslateBatchSize : MAX_MESSAGES_PER_REQUEST;
             if (pendingTranslation.symbolsCount + messageSymbolsCount >= MAX_SYMBOLS_PER_REQUEST ||
-                pendingTranslation.messageIds.size() + 1 >= MAX_MESSAGES_PER_REQUEST) {
+                pendingTranslation.messageIds.size() + 1 >= maxMessagesBatch) {
                 AndroidUtilities.cancelRunOnUIThread(pendingTranslation.runnable);
                 AndroidUtilities.runOnUIThread(pendingTranslation.runnable); // without timeout
                 dialogPendingTranslations.add(pendingTranslation = new PendingTranslation());
@@ -1104,23 +1117,49 @@ public class TranslateController extends BaseController {
                 }
 
                 final String method = getMessagesController().translationsAutoEnabled;
-                if ("alternative".equals(method) || "system".equals(method)) {
+                LagramConfig.ensureLoaded();
+                final boolean useFastAlt = LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_FAST_ALT
+                        || (LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_AUTO
+                        && !UserConfig.getInstance(currentAccount).isPremium()
+                        && LagramConfig.fastTranslateUnlockNoPremium);
+                if (useFastAlt || "alternative".equals(method) || "system".equals(method)) {
                     final String toLanguage = pendingTranslation1.language;
-                    for (int i = 0; i < pendingTranslation1.messageIds.size(); ++i) {
-                        final int id = pendingTranslation1.messageIds.get(i);
-                        final Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String> _callback = pendingTranslation1.callbacks.get(i);
-                        final String _text = pendingTranslation1.messageTexts.get(i).text;
-                        TranslateAlert2.alternativeTranslate(_text, null, toLanguage, (result, rateLimit) -> {
-                            if (result != null) {
-                                final TLRPC.TL_textWithEntities resultWithEntities = new TLRPC.TL_textWithEntities();
-                                resultWithEntities.text = result;
-                                _callback.run(isTranscription, id, resultWithEntities, toLanguage);
-                            } else {
-                                toggleTranslatingDialog(dialogId, false);
-                                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(rateLimit ? R.string.TranslationFailedAlert1 : R.string.TranslationFailedAlert2));
-                            }
-                        });
+                    final ArrayList<Integer> batchIds = new ArrayList<>(pendingTranslation1.messageIds);
+                    final ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> batchCallbacks = new ArrayList<>(pendingTranslation1.callbacks);
+                    final ArrayList<TLRPC.TL_textWithEntities> batchSourceEntities = new ArrayList<>(pendingTranslation1.messageTexts);
+                    final ArrayList<String> batchTexts = new ArrayList<>(batchIds.size());
+                    for (int i = 0; i < batchSourceEntities.size(); ++i) {
+                        String raw = batchSourceEntities.get(i) != null && batchSourceEntities.get(i).text != null ? batchSourceEntities.get(i).text : "";
+                        batchTexts.add(raw);
                     }
+                    TranslateAlert2.fastBatchAlternativeTranslate(batchTexts, toLanguage, (results, rateLimit) -> {
+                        synchronized (TranslateController.this) {
+                            for (int i = 0; i < batchIds.size(); ++i) {
+                                loadingTranslations.remove(batchIds.get(i));
+                            }
+                        }
+                        if (results == null) {
+                            toggleTranslatingDialog(dialogId, false);
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(rateLimit ? R.string.TranslationFailedAlert1 : R.string.TranslationFailedAlert2));
+                            return;
+                        }
+                        boolean anySuccess = false;
+                        for (int i = 0; i < batchIds.size(); ++i) {
+                            String translatedStr = i < results.size() ? results.get(i) : null;
+                            if (translatedStr != null) {
+                                anySuccess = true;
+                                TLRPC.TL_textWithEntities resultWithEntities = new TLRPC.TL_textWithEntities();
+                                resultWithEntities.text = translatedStr;
+                                batchCallbacks.get(i).run(isTranscription, batchIds.get(i), TranslateAlert2.preprocess(batchSourceEntities.get(i), resultWithEntities), toLanguage);
+                            } else {
+                                batchCallbacks.get(i).run(isTranscription, batchIds.get(i), null, toLanguage);
+                            }
+                        }
+                        if (!anySuccess && rateLimit) {
+                            toggleTranslatingDialog(dialogId, false);
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
+                        }
+                    });
                     return;
                 }/* else if ("system".equals(method)) {
                     final String toLanguage = pendingTranslation1.language;
@@ -1318,7 +1357,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback3<Integer, PollText, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = LagramConfig.fastChatTranslateEnabled ? 25 : GROUPING_TRANSLATIONS_TIMEOUT;
         int symbolsCount;
 
         int reqId = -1;
@@ -1490,7 +1529,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback3<Integer, TL_iv.RichMessage, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = LagramConfig.fastChatTranslateEnabled ? 25 : GROUPING_TRANSLATIONS_TIMEOUT;
 
         int reqId = -1;
     }
