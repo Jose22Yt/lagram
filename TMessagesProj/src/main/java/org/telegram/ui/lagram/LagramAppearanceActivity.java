@@ -177,10 +177,10 @@ public class LagramAppearanceActivity extends UniversalFragment {
                     ID_NAV_FOLDERS,
                     IconBackgroundColors.BLUE,
                     R.drawable.msg_folders,
-                    "Pestañas de Carpetas",
-                    "Iconos, contadores y vista previa real de FilterTabsView",
+                    "Barra superior de carpetas",
+                    "6 estilos rápidos, vista previa real en vivo y ajustes avanzados",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
-                            : (LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_TEXT_ONLY ? "Texto" : "Ambos")
+                            : (LagramConfig.folderTabsCompact ? "Compacta" : "Personalizada")
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_CLEAN_UI,
@@ -495,7 +495,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 presentFragment(new LagramAppearanceActivity(SUB_BUBBLES_AND_GLASS));
                 return;
             case ID_NAV_FOLDERS:
-                presentFragment(new LagramAppearanceActivity(SUB_FOLDERS));
+                presentFragment(new LagramFolderBarActivity());
                 return;
             case ID_NAV_CLEAN_UI:
                 presentFragment(new LagramAppearanceActivity(SUB_CLEAN_UI));

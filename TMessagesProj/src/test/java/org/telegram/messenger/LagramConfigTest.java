@@ -196,6 +196,32 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void folderTabsCustomizationPresetsAndBoundsWork() {
+        assertEquals(LagramConfig.FOLDER_INDICATOR_GLASS, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_CONTAINER_GLASS, LagramConfig.folderTabsContainer);
+        assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
+
+        LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_MINIMAL);
+        assertEquals(LagramConfig.FOLDER_PRESET_MINIMAL, LagramConfig.getCurrentFolderTabsPreset());
+        assertEquals(LagramConfig.FOLDER_COUNTER_COMPACT, LagramConfig.folderTabsCounter);
+        assertTrue(LagramConfig.folderTabsCompact);
+
+        LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_ICONS_ONLY);
+        assertEquals(LagramConfig.FOLDER_PRESET_ICONS_ONLY, LagramConfig.getCurrentFolderTabsPreset());
+        assertEquals(LagramConfig.FOLDER_TABS_ICON_ONLY, LagramConfig.folderTabsStyle);
+        assertTrue(LagramConfig.folderTabsCentered);
+
+        LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_LINE);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_LINE, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
+
+        LagramConfig.setFolderTabsIndicator(99);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_TEXT, LagramConfig.folderTabsIndicator);
+        LagramConfig.setFolderTabsCounter(-3);
+        assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
+    }
+
+    @Test
     public void importFromJsonRejectsNullAndBlankInput() {
         assertFalse(LagramConfig.importFromJson(null));
         assertFalse(LagramConfig.importFromJson(""));

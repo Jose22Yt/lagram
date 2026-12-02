@@ -6854,28 +6854,33 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         String allTitle = LocaleController.getString(R.string.FilterAllChats);
                         if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
                             allTitle = "💬";
+                        } else if (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
+                            allTitle = "💬 " + allTitle;
                         }
                         filterTabsView.addTab(a, 0, allTitle, null, false, true, filters.get(a).locked);
                     } else {
                         final MessagesController.DialogFilter filter = filters.get(a);
                         String tabName = filter.name;
-                        if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
+                        if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY || tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
                             int fl = filter.flags;
+                            final String icon;
                             if ((fl & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) != 0 && (fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) == 0) {
-                                tabName = "📢";
+                                icon = "📢";
                             } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) != 0) {
-                                tabName = "👥";
+                                icon = "👥";
                             } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
-                                tabName = "👤";
+                                icon = "👤";
                             } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_BOTS) != 0) {
-                                tabName = "🤖";
+                                icon = "🤖";
                             } else {
-                                tabName = "📁";
+                                icon = "📁";
                             }
+                            tabName = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? icon : (icon + " " + filter.name);
                         }
                         filterTabsView.addTab(a, filter.localId, tabName, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
                     }
                 }
+                filterTabsView.applyLagramContainerStyle();
                 if (stableId >= 0) {
                     if (selectWithStableId) {
                         if (!filterTabsView.selectTabWithStableId(stableId)) {
@@ -7052,9 +7057,27 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         listViews.moved();
     }
 
+    private int lastLagramFolderConfigHash = Integer.MIN_VALUE;
+
     @Override
     public void onResume() {
         super.onResume();
+        if (filterTabsView != null) {
+            LagramConfig.ensureLoaded();
+            final int fHash = (LagramConfig.folderTabsStyle & 7)
+                    | ((LagramConfig.folderTabsIndicator & 7) << 3)
+                    | ((LagramConfig.folderTabsContainer & 7) << 6)
+                    | ((LagramConfig.folderTabsCounter & 7) << 9)
+                    | (LagramConfig.folderTabsCompact ? (1 << 12) : 0)
+                    | (LagramConfig.folderTabsCentered ? (1 << 13) : 0)
+                    | (LagramConfig.hideAllChatsFolder ? (1 << 14) : 0);
+            if (lastLagramFolderConfigHash != Integer.MIN_VALUE && lastLagramFolderConfigHash != fHash) {
+                updateFilterTabs(false);
+            } else {
+                filterTabsView.applyLagramContainerStyle();
+            }
+            lastLagramFolderConfigHash = fHash;
+        }
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
