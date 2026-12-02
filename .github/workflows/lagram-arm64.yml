@@ -89,7 +89,7 @@ jobs:
 
       - name: Fast-fail Lagram unit tests
         run: |
-          ./gradlew :TMessagesProj:testStandaloneUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4
+          ./gradlew :TMessagesProj:testDebugUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4
 
       - name: Build afatStandalone APK
         run: |
