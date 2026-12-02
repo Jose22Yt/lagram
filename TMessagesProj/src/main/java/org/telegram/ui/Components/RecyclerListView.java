@@ -3600,18 +3600,40 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 //        }
     }
 
-    int getSectionColorForDecoration() {
+    private boolean hasAmoledBackdropSurface() {
         LagramConfig.ensureLoaded();
-        if (LagramConfig.amoledSettingsBackdrop) {
+        if (!LagramConfig.amoledSettingsBackdrop) {
+            return false;
+        }
+        final int target = Theme.isCurrentThemeDark() ? 0xFF000000 : 0xFFFFFFFF;
+        if (getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+            return ((android.graphics.drawable.ColorDrawable) getBackground()).getColor() == target;
+        }
+        if (getParent() instanceof View) {
+            final Drawable parentBg = ((View) getParent()).getBackground();
+            if (parentBg instanceof android.graphics.drawable.ColorDrawable) {
+                return ((android.graphics.drawable.ColorDrawable) parentBg).getColor() == target;
+            }
+        }
+        return false;
+    }
+
+    int getSectionColorForDecoration() {
+        if (hasAmoledBackdropSurface()) {
             return Theme.isCurrentThemeDark() ? 0xFF1C1F22 : 0xFFF2F4F7;
         }
         return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 
     int getSectionsBackgroundColorForDecoration() {
-        LagramConfig.ensureLoaded();
-        if (LagramConfig.amoledSettingsBackdrop) {
+        if (hasAmoledBackdropSurface()) {
             return Theme.isCurrentThemeDark() ? 0xFF000000 : 0xFFFFFFFF;
+        }
+        if (getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+            final int bg = ((android.graphics.drawable.ColorDrawable) getBackground()).getColor();
+            if ((bg >>> 24) == 0xFF) {
+                return bg;
+            }
         }
         return ColorUtils.setAlphaComponent(Theme.getColor(bitmapSectionsBackgroundColorKey, resourcesProvider), 0xFF);
     }
