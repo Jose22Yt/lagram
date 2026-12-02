@@ -92,7 +92,6 @@ public class LagramSettingsActivity extends UniversalFragment {
         list.add(new SearchEntry(107, R.string.LagramHapticsLevel, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
 
         // Appearance
-        list.add(new SearchEntry(201, R.string.LagramIos27BottomBar, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(202, R.string.LagramAmoledSettings, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(203, R.string.LagramAnimationSpeed, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(204, R.string.LagramUseSystemFonts, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));

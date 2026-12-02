@@ -313,13 +313,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
         if (subPage == SUB_INTERFACE_DETAILS) {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramDetailsHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_IOS27_BOTTOM_BAR,
-                    R.drawable.msg_theme,
-                    LocaleController.getString(R.string.LagramIos27BottomBar),
-                    "Barra inferior flotante estilo cápsula Liquid Glass",
-                    LagramConfig.ios27BottomBar
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_AMOLED_BACKDROP,
                     R.drawable.msg_theme,
                     LocaleController.getString(R.string.LagramAmoledSettings),

@@ -379,12 +379,20 @@ public final class LagramConfig {
         deletedLabelStyle = clampInt(prefs.getInt("deletedLabelStyle", DELETED_LABEL_TEXT_TIME), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
         deletedLabelColorize = prefs.getBoolean("deletedLabelColorize", true);
 
-        // Fast & Optimized Full-Chat Translation
+        // Fast & Optimized Full-Chat Translation (always natively enabled & auto-tuned)
         fastChatTranslateEnabled = prefs.getBoolean("fastChatTranslateEnabled", true);
         fastTranslateEngine = clampInt(prefs.getInt("fastTranslateEngine", TRANSLATE_ENGINE_AUTO), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
         fastTranslateUnlockNoPremium = prefs.getBoolean("fastTranslateUnlockNoPremium", true);
         fastTranslateBatchSize = clampInt(prefs.getInt("fastTranslateBatchSize", 30), 10, 50);
         fastTranslateCacheEnabled = prefs.getBoolean("fastTranslateCacheEnabled", true);
+
+        // Enforce native always-on Lagram defaults (iOS 27 bottom bar & optimized auto translator)
+        ios27BottomBar = true;
+        fastChatTranslateEnabled = true;
+        fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
+        fastTranslateUnlockNoPremium = true;
+        fastTranslateBatchSize = 30;
+        fastTranslateCacheEnabled = true;
 
         // History & Anti-Restrictions
         saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);

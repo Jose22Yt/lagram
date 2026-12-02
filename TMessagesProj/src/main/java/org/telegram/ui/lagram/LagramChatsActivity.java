@@ -215,56 +215,7 @@ public class LagramChatsActivity extends UniversalFragment {
                     "Confirmar llamadas/stickers, hora original de reenvío y día de semana",
                     null
             ));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_NAV_TRANSLATION,
-                    IconBackgroundColors.PURPLE,
-                    R.drawable.msg_translate,
-                    LagramConfig.withNewBadge("Traducción rápida de chats completos"),
-                    "Motor paralelo sin Premium, caché en memoria y tamaño de lote",
-                    LagramConfig.fastChatTranslateEnabled ? "Optimizada" : "Estándar"
-            ));
             items.add(UItem.asShadow(LocaleController.getString(R.string.LagramMessageFocusInfo)));
-            return;
-        }
-
-        if (subPage == SUB_TRANSLATION) {
-            items.add(UItem.asHeader("TRADUCCIÓN AVANZADA DE CHATS"));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FAST_TRANSLATE_ENABLED,
-                    R.drawable.msg_translate,
-                    LagramConfig.withNewBadge("Traducción rápida y paralela"),
-                    "Usa pool de hilos, detección automática y peticiones mínimas para traducir chats 5x más rápido",
-                    LagramConfig.fastChatTranslateEnabled
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FAST_TRANSLATE_UNLOCK,
-                    R.drawable.msg_secret,
-                    "Traducir chats completos sin Premium",
-                    "Habilita el botón de traducir chat completo en cualquier conversación",
-                    LagramConfig.fastTranslateUnlockNoPremium
-            ));
-            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
-                    ID_FAST_TRANSLATE_ENGINE,
-                    "Motor de traducción",
-                    new String[]{"Auto", "Telegram", "Lagram Rápido"},
-                    LagramConfig.fastTranslateEngine,
-                    LagramConfig::setFastTranslateEngine
-            ));
-            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    ID_FAST_TRANSLATE_BATCH,
-                    "Mensajes por lote paralelo",
-                    10, 50, LagramConfig.fastTranslateBatchSize, 30, "",
-                    LagramConfig::setFastTranslateBatchSize
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FAST_TRANSLATE_CACHE,
-                    R.drawable.msg_speed,
-                    "Caché instantánea en memoria",
-                    "Guarda hasta 1,000 traducciones recientes para 0ms al desplazar el chat",
-                    LagramConfig.fastTranslateCacheEnabled
-            ));
-            items.add(UItem.asButton(ID_FAST_TRANSLATE_CLEAR_CACHE, R.drawable.msg_clear, "Limpiar caché de traducciones").red());
-            items.add(UItem.asShadow("La traducción rápida procesa múltiples mensajes en paralelo y evita esperar detección local cuando usas el motor Lagram."));
             return;
         }
 
