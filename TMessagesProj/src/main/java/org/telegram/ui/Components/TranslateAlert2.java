@@ -79,8 +79,12 @@ import org.telegram.ui.Cells.TextSelectionHelper;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.GZIPInputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.util.ArrayList;
@@ -527,11 +531,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     private static final java.util.concurrent.ThreadPoolExecutor FAST_TRANSLATE_EXECUTOR;
-    private static final LruCache<String, String> FAST_TRANSLATE_CACHE = new LruCache<>(1000);
+    private static final LruCache<String, String> FAST_TRANSLATE_CACHE = new LruCache<>(2500);
 
     static {
         java.util.concurrent.ThreadPoolExecutor exec = new java.util.concurrent.ThreadPoolExecutor(
-                5, 5, 30L, java.util.concurrent.TimeUnit.SECONDS,
+                8, 8, 30L, java.util.concurrent.TimeUnit.SECONDS,
                 new java.util.concurrent.LinkedBlockingQueue<>(),
                 r -> {
                     Thread t = new Thread(r, "LagramFastTranslate");
@@ -546,6 +550,261 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     public static void clearFastTranslateCache() {
         synchronized (FAST_TRANSLATE_CACHE) {
             FAST_TRANSLATE_CACHE.evictAll();
+        }
+    }
+
+    private static boolean hasTranslatableLetters(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        for (int i = 0, len = text.length(); i < len; i++) {
+            if (Character.isLetter(text.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String readResponseStream(HttpURLConnection connection) throws IOException {
+        InputStream stream = connection.getInputStream();
+        String encoding = connection.getContentEncoding();
+        if (encoding != null && encoding.toLowerCase().contains("gzip")) {
+            stream = new GZIPInputStream(stream);
+        }
+        StringBuilder sb = new StringBuilder(256);
+        char[] buf = new char[4096];
+        try (Reader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            int n;
+            while ((n = reader.read(buf)) != -1) {
+                sb.append(buf, 0, n);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static ArrayList<String> executeMultiQBatchPost(ArrayList<String> chunkTexts, String toLng, boolean[] outRateLimited) {
+        final String[] endpoints = new String[] {
+                "https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8",
+                "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8"
+        };
+        StringBuilder form = new StringBuilder(chunkTexts.size() * 64);
+        for (int i = 0; i < chunkTexts.size(); i++) {
+            if (i > 0) form.append('&');
+            form.append("q=").append(Uri.encode(chunkTexts.get(i)));
+        }
+        final byte[] payload = form.toString().getBytes(StandardCharsets.UTF_8);
+
+        for (String endpoint : endpoints) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URI(endpoint).toURL().openConnection();
+                connection.setConnectTimeout(4500);
+                connection.setReadTimeout(7500);
+                connection.setRequestMethod("POST");
+                connection.setDoOutput(true);
+                connection.setRequestProperty("User-Agent", userAgents[(int) (Math.random() * userAgents.length)]);
+                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                connection.setRequestProperty("Accept-Encoding", "gzip");
+                connection.setRequestProperty("Connection", "keep-alive");
+                connection.setFixedLengthStreamingMode(payload.length);
+                try (OutputStream os = connection.getOutputStream()) {
+                    os.write(payload);
+                }
+                int code = connection.getResponseCode();
+                if (code == 429) {
+                    if (outRateLimited != null && outRateLimited.length > 0) {
+                        outRateLimited[0] = true;
+                    }
+                    continue;
+                }
+                if (code < 200 || code >= 300) {
+                    continue;
+                }
+                String jsonString = readResponseStream(connection);
+                JSONArray root = new JSONArray(new JSONTokener(jsonString));
+                if (root.length() == chunkTexts.size()) {
+                    ArrayList<String> out = new ArrayList<>(chunkTexts.size());
+                    for (int i = 0; i < root.length(); i++) {
+                        Object item = root.get(i);
+                        if (item instanceof JSONArray) {
+                            out.add(((JSONArray) item).optString(0, ""));
+                        } else if (item instanceof String) {
+                            out.add((String) item);
+                        } else {
+                            out.add(null);
+                        }
+                    }
+                    return out;
+                } else if (chunkTexts.size() == 1 && root.length() >= 1) {
+                    ArrayList<String> out = new ArrayList<>(1);
+                    Object first = root.get(0);
+                    if (first instanceof JSONArray) {
+                        out.add(((JSONArray) first).optString(0, ""));
+                    } else if (first instanceof String) {
+                        out.add((String) first);
+                    } else {
+                        out.add(null);
+                    }
+                    return out;
+                }
+            } catch (Exception ignored) {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Ultra-fast progressive whole-chat batch translator (Nagram-style):
+     * - Returns cached and non-letter messages synchronously in 0ms
+     * - Uses native multi-q HTTP POST + gzip with multi-endpoint failover (zero delimiter corruption)
+     * - Streams each completed chunk to the UI immediately as it arrives
+     */
+    public static void fastStreamBatchAlternativeTranslate(
+            ArrayList<String> texts,
+            String toLng,
+            Utilities.Callback2<Integer, String> onItem,
+            Utilities.Callback2<Boolean, Boolean> onComplete
+    ) {
+        if (texts == null || texts.isEmpty()) {
+            if (onComplete != null) {
+                AndroidUtilities.runOnUIThread(() -> onComplete.run(false, false));
+            }
+            return;
+        }
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        final String targetLang = (toLng == null || toLng.isEmpty()) ? "en" : toLng;
+        final int total = texts.size();
+        final ArrayList<Integer> uncachedIndices = new ArrayList<>();
+        final java.util.concurrent.atomic.AtomicBoolean anySuccess = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.atomic.AtomicBoolean anyRateLimited = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+        final ArrayList<Integer> immediateIndices = new ArrayList<>();
+        final ArrayList<String> immediateValues = new ArrayList<>();
+
+        for (int i = 0; i < total; i++) {
+            String src = texts.get(i);
+            if (src == null || src.isEmpty() || !hasTranslatableLetters(src)) {
+                immediateIndices.add(i);
+                immediateValues.add(src == null ? "" : src);
+                anySuccess.set(true);
+                continue;
+            }
+            String cached = null;
+            if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
+                synchronized (FAST_TRANSLATE_CACHE) {
+                    cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
+                }
+            }
+            if (cached != null) {
+                immediateIndices.add(i);
+                immediateValues.add(cached);
+                anySuccess.set(true);
+            } else {
+                uncachedIndices.add(i);
+            }
+        }
+
+        if (!immediateIndices.isEmpty() && onItem != null) {
+            AndroidUtilities.runOnUIThread(() -> {
+                for (int k = 0; k < immediateIndices.size(); k++) {
+                    onItem.run(immediateIndices.get(k), immediateValues.get(k));
+                }
+            });
+        }
+
+        if (uncachedIndices.isEmpty()) {
+            if (onComplete != null) {
+                AndroidUtilities.runOnUIThread(() -> onComplete.run(anySuccess.get(), false));
+            }
+            return;
+        }
+
+        // Pack into multi-q POST chunks (up to 20 messages or ~7500 chars per request)
+        final ArrayList<ArrayList<Integer>> chunks = new ArrayList<>();
+        ArrayList<Integer> currentChunk = new ArrayList<>();
+        int currentChars = 0;
+        for (int idx : uncachedIndices) {
+            String s = texts.get(idx);
+            if (s.length() > 4000) {
+                if (!currentChunk.isEmpty()) {
+                    chunks.add(currentChunk);
+                    currentChunk = new ArrayList<>();
+                    currentChars = 0;
+                }
+                ArrayList<Integer> single = new ArrayList<>(1);
+                single.add(idx);
+                chunks.add(single);
+                continue;
+            }
+            if (!currentChunk.isEmpty() && (currentChunk.size() >= 20 || currentChars + s.length() > 7500)) {
+                chunks.add(currentChunk);
+                currentChunk = new ArrayList<>();
+                currentChars = 0;
+            }
+            currentChunk.add(idx);
+            currentChars += s.length();
+        }
+        if (!currentChunk.isEmpty()) {
+            chunks.add(currentChunk);
+        }
+
+        final java.util.concurrent.atomic.AtomicInteger remainingChunks = new java.util.concurrent.atomic.AtomicInteger(chunks.size());
+
+        for (ArrayList<Integer> chunk : chunks) {
+            FAST_TRANSLATE_EXECUTOR.execute(() -> {
+                ArrayList<String> chunkTexts = new ArrayList<>(chunk.size());
+                for (int idx : chunk) {
+                    chunkTexts.add(texts.get(idx));
+                }
+                boolean[] rl = new boolean[1];
+                ArrayList<String> translated = executeMultiQBatchPost(chunkTexts, targetLang, rl);
+                if (rl[0]) {
+                    anyRateLimited.set(true);
+                }
+                if (translated != null && translated.size() == chunk.size()) {
+                    final ArrayList<String> ready = translated;
+                    if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
+                        synchronized (FAST_TRANSLATE_CACHE) {
+                            for (int k = 0; k < chunk.size(); k++) {
+                                String t = ready.get(k);
+                                if (t != null && !t.isEmpty()) {
+                                    FAST_TRANSLATE_CACHE.put(targetLang + "\0" + chunkTexts.get(k), t);
+                                }
+                            }
+                        }
+                    }
+                    anySuccess.set(true);
+                    final boolean isLast = remainingChunks.decrementAndGet() == 0;
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (onItem != null) {
+                            for (int k = 0; k < chunk.size(); k++) {
+                                onItem.run(chunk.get(k), ready.get(k));
+                            }
+                        }
+                        if (isLast && onComplete != null) {
+                            onComplete.run(anySuccess.get(), anyRateLimited.get());
+                        }
+                    });
+                } else {
+                    // Fallback to individual fastAlternativeTranslate calls in parallel
+                    final java.util.concurrent.atomic.AtomicInteger subRemaining = new java.util.concurrent.atomic.AtomicInteger(chunk.size());
+                    for (int idx : chunk) {
+                        fastAlternativeTranslate(texts.get(idx), "auto", targetLang, (res, rateLimit) -> {
+                            if (rateLimit) anyRateLimited.set(true);
+                            if (res != null) anySuccess.set(true);
+                            if (onItem != null) {
+                                onItem.run(idx, res);
+                            }
+                            if (subRemaining.decrementAndGet() == 0 && remainingChunks.decrementAndGet() == 0 && onComplete != null) {
+                                onComplete.run(anySuccess.get(), anyRateLimited.get());
+                            }
+                        });
+                    }
+                }
+            });
         }
     }
 
@@ -824,27 +1083,34 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 uri += "ate_a";
                 uri += "/singl";
                 if (fastMinimal) {
-                    uri += "e?client=gtx&sl=" + Uri.encode(fromLng) + "&tl=" + Uri.encode(toLng) + "&dt=t&ie=UTF-8&oe=UTF-8&q=";
+                    uri += "e?client=gtx&sl=" + Uri.encode(fromLng) + "&tl=" + Uri.encode(toLng) + "&dt=t&ie=UTF-8&oe=UTF-8";
+                    connection = (HttpURLConnection) new URI(uri).toURL().openConnection();
+                    connection.setConnectTimeout(4500);
+                    connection.setReadTimeout(7500);
+                    connection.setRequestMethod("POST");
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("User-Agent", userAgents[(int) Math.round(Math.random() * (userAgents.length - 1))]);
+                    connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                    connection.setRequestProperty("Accept-Encoding", "gzip");
+                    connection.setRequestProperty("Connection", "keep-alive");
+                    byte[] bodyBytes = ("q=" + text).getBytes(StandardCharsets.UTF_8);
+                    connection.setFixedLengthStreamingMode(bodyBytes.length);
+                    try (OutputStream os = connection.getOutputStream()) {
+                        os.write(bodyBytes);
+                    }
                 } else {
                     uri += "e?client=gtx&sl=" + Uri.encode(fromLng) + "&tl=" + Uri.encode(toLng) + "&dt=t" + "&ie=UTF-8&oe=UTF-8&otf=1&ssel=0&tsel=0&kc=7&dt=at&dt=bd&dt=ex&dt=ld&dt=md&dt=qca&dt=rw&dt=rm&dt=ss&q=";
+                    uri += text;
+                    connection = (HttpURLConnection) new URI(uri).toURL().openConnection();
+                    connection.setConnectTimeout(5000);
+                    connection.setReadTimeout(8000);
+                    connection.setRequestMethod("GET");
+                    connection.setRequestProperty("User-Agent", userAgents[(int) Math.round(Math.random() * (userAgents.length - 1))]);
+                    connection.setRequestProperty("Content-Type", "application/json");
+                    connection.setRequestProperty("Accept-Encoding", "gzip");
                 }
-                uri += text;
-                connection = (HttpURLConnection) new URI(uri).toURL().openConnection();
-                connection.setConnectTimeout(5000);
-                connection.setReadTimeout(8000);
-                connection.setRequestMethod("GET");
-                connection.setRequestProperty("User-Agent", userAgents[(int) Math.round(Math.random() * (userAgents.length - 1))]);
-                connection.setRequestProperty("Content-Type", "application/json");
 
-                StringBuilder textBuilder = new StringBuilder(256);
-                char[] buf = new char[4096];
-                try (Reader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), Charsets.UTF_8))) {
-                    int n;
-                    while ((n = reader.read(buf)) != -1) {
-                        textBuilder.append(buf, 0, n);
-                    }
-                }
-                String jsonString = textBuilder.toString();
+                String jsonString = readResponseStream(connection);
 
                 JSONTokener tokener = new JSONTokener(jsonString);
                 JSONArray array = new JSONArray(tokener);

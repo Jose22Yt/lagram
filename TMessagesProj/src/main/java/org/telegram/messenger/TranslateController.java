@@ -1028,7 +1028,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = LagramConfig.fastChatTranslateEnabled ? 25 : GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = LagramConfig.fastChatTranslateEnabled ? 12 : GROUPING_TRANSLATIONS_TIMEOUT;
         int symbolsCount;
 
         int reqId = -1;
@@ -1132,34 +1132,37 @@ public class TranslateController extends BaseController {
                         String raw = batchSourceEntities.get(i) != null && batchSourceEntities.get(i).text != null ? batchSourceEntities.get(i).text : "";
                         batchTexts.add(raw);
                     }
-                    TranslateAlert2.fastBatchAlternativeTranslate(batchTexts, toLanguage, (results, rateLimit) -> {
-                        synchronized (TranslateController.this) {
-                            for (int i = 0; i < batchIds.size(); ++i) {
-                                loadingTranslations.remove(batchIds.get(i));
+                    TranslateAlert2.fastStreamBatchAlternativeTranslate(
+                            batchTexts,
+                            toLanguage,
+                            (idx, translatedStr) -> {
+                                if (idx < 0 || idx >= batchIds.size()) {
+                                    return;
+                                }
+                                final int msgId = batchIds.get(idx);
+                                synchronized (TranslateController.this) {
+                                    loadingTranslations.remove(msgId);
+                                }
+                                if (translatedStr != null) {
+                                    TLRPC.TL_textWithEntities resultWithEntities = new TLRPC.TL_textWithEntities();
+                                    resultWithEntities.text = translatedStr;
+                                    batchCallbacks.get(idx).run(isTranscription, msgId, TranslateAlert2.preprocess(batchSourceEntities.get(idx), resultWithEntities), toLanguage);
+                                } else {
+                                    batchCallbacks.get(idx).run(isTranscription, msgId, null, toLanguage);
+                                }
+                            },
+                            (anySuccess, rateLimit) -> {
+                                synchronized (TranslateController.this) {
+                                    for (int i = 0; i < batchIds.size(); ++i) {
+                                        loadingTranslations.remove(batchIds.get(i));
+                                    }
+                                }
+                                if (!anySuccess && rateLimit) {
+                                    toggleTranslatingDialog(dialogId, false);
+                                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
+                                }
                             }
-                        }
-                        if (results == null) {
-                            toggleTranslatingDialog(dialogId, false);
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(rateLimit ? R.string.TranslationFailedAlert1 : R.string.TranslationFailedAlert2));
-                            return;
-                        }
-                        boolean anySuccess = false;
-                        for (int i = 0; i < batchIds.size(); ++i) {
-                            String translatedStr = i < results.size() ? results.get(i) : null;
-                            if (translatedStr != null) {
-                                anySuccess = true;
-                                TLRPC.TL_textWithEntities resultWithEntities = new TLRPC.TL_textWithEntities();
-                                resultWithEntities.text = translatedStr;
-                                batchCallbacks.get(i).run(isTranscription, batchIds.get(i), TranslateAlert2.preprocess(batchSourceEntities.get(i), resultWithEntities), toLanguage);
-                            } else {
-                                batchCallbacks.get(i).run(isTranscription, batchIds.get(i), null, toLanguage);
-                            }
-                        }
-                        if (!anySuccess && rateLimit) {
-                            toggleTranslatingDialog(dialogId, false);
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, getString(R.string.TranslationFailedAlert1));
-                        }
-                    });
+                    );
                     return;
                 }/* else if ("system".equals(method)) {
                     final String toLanguage = pendingTranslation1.language;
@@ -1357,7 +1360,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback3<Integer, PollText, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = LagramConfig.fastChatTranslateEnabled ? 25 : GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = LagramConfig.fastChatTranslateEnabled ? 12 : GROUPING_TRANSLATIONS_TIMEOUT;
         int symbolsCount;
 
         int reqId = -1;
@@ -1529,7 +1532,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback3<Integer, TL_iv.RichMessage, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = LagramConfig.fastChatTranslateEnabled ? 25 : GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = LagramConfig.fastChatTranslateEnabled ? 12 : GROUPING_TRANSLATIONS_TIMEOUT;
 
         int reqId = -1;
     }
