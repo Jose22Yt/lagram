@@ -14861,6 +14861,7 @@ lagramGlassFactory = factory;
                 if (p instanceof ChatInputViewsContainer) {
                     final ChatInputViewsContainer container = (ChatInputViewsContainer) p;
                     container.splitIntoThreePills = isChat && LagramConfig.ios27BottomBar;
+                    container.threePillsSourceView = ChatActivityEnterView.this;
                     container.pillResourcesProvider = (isChat && LagramConfig.ios27BottomBar) ? resourcesProvider : null;
                     parentLinkedToThreePills = true;
                     break;

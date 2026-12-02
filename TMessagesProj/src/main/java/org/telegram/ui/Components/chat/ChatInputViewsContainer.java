@@ -79,6 +79,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     public boolean drawInputBackground = true;
     public boolean splitIntoThreePills = false;
+    public View threePillsSourceView;
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     public Theme.ResourcesProvider pillResourcesProvider;
     private BlurredBackgroundDrawable leftPillDrawable;
@@ -316,8 +317,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
 
         if (drawInputBackground && blurredBackgroundDrawable != null) {
+            final boolean canSplitThreePills = splitIntoThreePills
+                    && (threePillsSourceView == null
+                        || (threePillsSourceView.getVisibility() == VISIBLE && threePillsSourceView.getAlpha() > 0.05f));
             final int pad = dp(7);
-            final int extraInset = splitIntoThreePills ? dp(20) : 0;
+            final int extraInset = canSplitThreePills ? dp(20) : 0;
             final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
             final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
             final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
@@ -326,7 +330,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int visT = visB - compactHeight;
             final int gap = dp(7);
 
-            if (splitIntoThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
+            if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();
                 final float ox = blurredBackgroundDrawable.getSourceOffsetX();
                 final float oy = blurredBackgroundDrawable.getSourceOffsetY();
@@ -368,6 +372,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             } else {
                 if (centerPillGlassConfigured) {
                     centerPillGlassConfigured = false;
+                    lastVisL = -1;
                     blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
                 }
                 tmpRect.set(
