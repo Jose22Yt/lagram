@@ -497,7 +497,7 @@ public class FilterTabsView extends FrameLayout {
                     x = textX + titleWidth + dp(5);
                 }
                 final int counterHeightPx = counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_COMPACT
-                        ? dp(14)
+                        ? dp(15)
                         : dp(TAB_COUNTER_HEIGHT);
                 int countTop = (getMeasuredHeight() - counterHeightPx) / 2;
 
@@ -523,11 +523,13 @@ public class FilterTabsView extends FrameLayout {
                 } else if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_COMPACT && !(showRemove && (isEditing || editingStartAnimationProgress != 0))) {
                     final int savedAlpha = counterPaint.getAlpha();
                     counterPaint.setAlpha((int) (savedAlpha * 0.22f));
-                    canvas.drawRoundRect(rect, dp(7), dp(7), counterPaint);
+                    canvas.drawRoundRect(rect, dp(7.5f), dp(7.5f), counterPaint);
                     counterPaint.setAlpha(savedAlpha);
                     if (counterText != null) {
                         textCounterPaint.setColor(textPaint.getColor());
-                        canvas.drawText(counterText, rect.left + (rect.width() - counterWidth) / 2f, countTop + dp(10.5f), textCounterPaint);
+                        Paint.FontMetrics fm = textCounterPaint.getFontMetrics();
+                        float baseY = rect.centerY() - (fm.ascent + fm.descent) / 2f;
+                        canvas.drawText(counterText, rect.left + (rect.width() - counterWidth) / 2f, baseY, textCounterPaint);
                     }
                 } else {
                 canvas.drawRoundRect(rect, 11.5f * AndroidUtilities.density, 11.5f * AndroidUtilities.density, counterPaint);
@@ -1354,11 +1356,12 @@ public class FilterTabsView extends FrameLayout {
             setBackground(blurredBackgroundDrawable);
         } else {
             final boolean isDark = Theme.isCurrentThemeDark();
+            final int baseBg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             gd.setCornerRadius(dp(22));
-            gd.setColor(isDark ? 0xCC1F2D3D : 0xDDF2F5F9);
-            gd.setStroke(dp(0.8f), isDark ? 0x26FFFFFF : 0x1F000000);
+            gd.setColor(ColorUtils.setAlphaComponent(baseBg, isDark ? 215 : 230));
+            gd.setStroke(dp(0.8f), isDark ? 0x24FFFFFF : 0x1A000000);
             setBackground(gd);
         }
         invalidate();
@@ -1713,32 +1716,33 @@ public class FilterTabsView extends FrameLayout {
                 canvas.translate(listView.getTranslationX(), 0);
                 canvas.scale(listView.getScaleX(), 1f, listView.getPivotX() + listView.getX(), listView.getPivotY());
 
-                final float add = additionalTabWidth / 2f;
                 final boolean compact = org.telegram.messenger.LagramConfig.folderTabsCompact;
-                final int padH = dp(compact ? Math.max(6, TAB_INTERNAL_PADDING - 4) : TAB_INTERNAL_PADDING);
+                final int padH = dp(compact ? 7 : 10);
+                final int pillLeft = Math.max(listView.getLeft() + dp(4), (int) (indicatorX - padH));
+                final int pillRight = Math.min(listView.getRight() - dp(4), (int) (indicatorX + indicatorWidth + padH));
 
                 if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_LINE) {
                     final int lineH = dp(3);
                     final int bottom = listView.getBottom() - dp(3);
                     selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
                     selectorDrawable.setCornerRadius(dp(2));
-                    selectorDrawable.setBounds((int) (indicatorX - dp(2)), bottom - lineH, (int) (indicatorX + indicatorWidth + dp(2)), bottom);
+                    selectorDrawable.setBounds(Math.max(listView.getLeft() + dp(4), (int) (indicatorX - dp(2))), bottom - lineH, Math.min(listView.getRight() - dp(4), (int) (indicatorX + indicatorWidth + dp(2))), bottom);
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                 } else if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL) {
-                    final int pillH = dp(compact ? 24 : 28);
+                    final int pillH = dp(compact ? 25 : 28);
                     final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - pillH / 2;
                     selectorDrawable.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
                     selectorDrawable.setCornerRadius(pillH / 2f);
-                    selectorDrawable.setBounds((int) (indicatorX - padH - add), y, (int) (indicatorX + indicatorWidth + padH + add), y + pillH);
+                    selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (56 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                 } else {
-                    final int pillH = dp(compact ? 24 : 28);
+                    final int pillH = dp(compact ? 25 : 28);
                     final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - pillH / 2;
                     selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
                     selectorDrawable.setCornerRadius(pillH / 2f);
-                    selectorDrawable.setBounds((int) (indicatorX - padH - add), y, (int) (indicatorX + indicatorWidth + padH + add), y + pillH);
+                    selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (31 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                 }
@@ -1836,7 +1840,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int tabsH = org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 6) : TABS_HEIGHT_DP;
+        final int tabsH = org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
         final int height = getPaddingTop() + dp(tabsH) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }

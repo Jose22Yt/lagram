@@ -3,13 +3,14 @@ package org.telegram.ui.lagram;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.GradientDrawable;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -17,287 +18,293 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Switch;
-import org.telegram.ui.Components.glass.GlassTabView;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
 /**
- * Dedicated Main Bottom Bar customizer (Option A):
- * - Real live GlassTabView floating capsule preview pinned at the top (using real Lagram tabs & user avatar)
- * - Horizontal carousel of 4 quick presets
- * - 1 compact settings card (Labels, Badge, and "Visible tabs & advanced" BottomSheet)
+ * Native segmented Main Bottom Bar customizer using UniversalFragment + listView.setSections():
+ * - Real live GlassTabView preview (with user avatar, Noticias/Contactos & proportional sizing)
+ * - Sleek horizontal PresetCarouselCell with 4 one-tap styles
+ * - Colorful modern IconSwitchCell toggles + BottomSheet for visible tabs & width/fade
  */
-public class LagramBottomBarActivity extends BaseFragment {
+public class LagramBottomBarActivity extends UniversalFragment {
 
-    private LinearLayout liveCapsuleRow;
-    private View liveFadeStrip;
-    private final ArrayList<GlassTabView> liveTabViews = new ArrayList<>();
-    private int selectedPreviewTab = 0;
+    private static final int ID_PREVIEW = 1;
+    private static final int ID_PRESETS = 2;
+    private static final int ID_SHOW_LABELS = 3;
+    private static final int ID_SHOW_BADGE = 4;
+    private static final int ID_ADVANCED = 5;
 
-    private final ArrayList<View> presetCards = new ArrayList<>();
-    private final ArrayList<TextView> presetTitles = new ArrayList<>();
-    private final ArrayList<TextView> presetBadges = new ArrayList<>();
+    private static final String[] PRESET_NAMES = new String[] {
+            "Clásico",
+            "Minimalista",
+            "Solo iconos",
+            "Completo"
+    };
 
-    private Switch labelsSwitch;
-    private Switch badgeSwitch;
-    private TextView advancedSummaryView;
+    private static final String[] PRESET_DESCS = new String[] {
+            "4 pestañas estándar",
+            "Compacta sin extra",
+            "Íconos centrados",
+            "6 pestañas + accesos"
+    };
+
+    @Override
+    protected CharSequence getTitle() {
+        return "Barra inferior";
+    }
 
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
-
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle("Barra inferior principal");
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) {
-                    finishFragment();
-                }
-            }
-        });
-
-        final int bgColor = (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark())
-                ? 0xFF000000
-                : Theme.getColor(Theme.key_windowBackgroundGray);
-        final int cardColor = (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark())
-                ? 0xFF1C1F22
-                : Theme.getColor(Theme.key_windowBackgroundWhite);
-
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(bgColor);
-
-        // 1. REAL LIVE PREVIEW CARD (pinned at top)
-        LinearLayout previewCard = new LinearLayout(context);
-        previewCard.setOrientation(LinearLayout.VERTICAL);
-        previewCard.setPadding(dp(12), dp(10), dp(12), dp(12));
-        GradientDrawable previewBg = new GradientDrawable();
-        previewBg.setCornerRadius(dp(20));
-        previewBg.setColor(cardColor);
-        previewBg.setStroke(dp(0.8f), Theme.isCurrentThemeDark() ? 0x18FFFFFF : 0x12000000);
-        previewCard.setBackground(previewBg);
-
-        LinearLayout previewHeader = new LinearLayout(context);
-        previewHeader.setOrientation(LinearLayout.HORIZONTAL);
-        previewHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView previewTitle = new TextView(context);
-        previewTitle.setText("VISTA PREVIA EN VIVO");
-        previewTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-        previewTitle.setTypeface(AndroidUtilities.bold());
-        previewTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
-        previewHeader.addView(previewTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        TextView touchHint = new TextView(context);
-        touchHint.setText("Toca las pestañas");
-        touchHint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-        touchHint.setTypeface(AndroidUtilities.bold());
-        touchHint.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
-        touchHint.setPadding(dp(8), dp(2), dp(8), dp(2));
-        touchHint.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.14f)));
-        previewHeader.addView(touchHint, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-        previewCard.addView(previewHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
-
-        // Stage container showing real GlassTabView capsule over bottom fade
-        FrameLayout stage = new FrameLayout(context);
-        GradientDrawable stageBg = new GradientDrawable();
-        stageBg.setCornerRadius(dp(16));
-        stageBg.setColor(Theme.isCurrentThemeDark() ? 0xFF0E141B : 0xFFEFF3F8);
-        stage.setBackground(stageBg);
-
-        liveFadeStrip = new View(context);
-        GradientDrawable fadeGd = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { 0x00000000, Theme.isCurrentThemeDark() ? 0xCC0A0F15 : 0xBBE2E8F0 }
-        );
-        liveFadeStrip.setBackground(fadeGd);
-        stage.addView(liveFadeStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.BOTTOM));
-
-        liveCapsuleRow = new LinearLayout(context);
-        liveCapsuleRow.setOrientation(LinearLayout.HORIZONTAL);
-        liveCapsuleRow.setGravity(Gravity.CENTER);
-        liveCapsuleRow.setPadding(dp(6), dp(4), dp(6), dp(4));
-        GradientDrawable capsuleBg = new GradientDrawable();
-        capsuleBg.setCornerRadius(dp(30));
-        capsuleBg.setColor(Theme.isCurrentThemeDark() ? 0xDD1C2733 : 0xEEFFFFFF);
-        capsuleBg.setStroke(dp(0.8f), Theme.isCurrentThemeDark() ? 0x26FFFFFF : 0x18000000);
-        liveCapsuleRow.setBackground(capsuleBg);
-
-        stage.addView(liveCapsuleRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 58, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 8, 12, 8, 10));
-        previewCard.addView(stage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 86));
-
-        root.addView(previewCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 14, 12, 14, 8));
-
-        // Scrollable compact body
-        ScrollView scrollView = new ScrollView(context);
-        scrollView.setVerticalScrollBarEnabled(false);
-        LinearLayout body = new LinearLayout(context);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, dp(4), 0, dp(24));
-        scrollView.addView(body, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        root.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
-
-        // 2. HORIZONTAL CAROUSEL OF 4 PRESETS
-        TextView presetsHeader = new TextView(context);
-        presetsHeader.setText("ESTILOS RÁPIDOS (1 TOQUE)");
-        presetsHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
-        presetsHeader.setTypeface(AndroidUtilities.bold());
-        presetsHeader.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
-        body.addView(presetsHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 6, 20, 8));
-
-        HorizontalScrollView carousel = new HorizontalScrollView(context);
-        carousel.setHorizontalScrollBarEnabled(false);
-        carousel.setClipToPadding(false);
-        carousel.setPadding(dp(14), 0, dp(14), 0);
-
-        LinearLayout carouselRow = new LinearLayout(context);
-        carouselRow.setOrientation(LinearLayout.HORIZONTAL);
-        carousel.addView(carouselRow, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-        presetCards.clear();
-        presetTitles.clear();
-        presetBadges.clear();
-
-        final int[] presetIds = new int[] {
-                LagramConfig.MAIN_TABS_PRESET_CLASSIC,
-                LagramConfig.MAIN_TABS_PRESET_MINIMAL,
-                LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY,
-                LagramConfig.MAIN_TABS_PRESET_FULL
-        };
-        final String[] presetNames = new String[] {
-                "Clásico",
-                "Minimalista",
-                "Solo iconos",
-                "Completo"
-        };
-        final String[] presetDescs = new String[] {
-                "4 pestañas estándar",
-                "Compacta sin Contactos",
-                "Íconos centrados",
-                "6 pestañas + accesos"
-        };
-
-        for (int i = 0; i < presetIds.length; i++) {
-            final int pid = presetIds[i];
-            LinearLayout pCard = new LinearLayout(context);
-            pCard.setOrientation(LinearLayout.VERTICAL);
-            pCard.setPadding(dp(13), dp(11), dp(13), dp(11));
-
-            TextView badge = new TextView(context);
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-            badge.setTypeface(AndroidUtilities.bold());
-            pCard.addView(badge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
-
-            TextView title = new TextView(context);
-            title.setText(presetNames[i]);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-            title.setTypeface(AndroidUtilities.bold());
-            title.setSingleLine(true);
-            pCard.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-            TextView desc = new TextView(context);
-            desc.setText(presetDescs[i]);
-            desc.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-            desc.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            desc.setSingleLine(true);
-            pCard.addView(desc, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
-
-            pCard.setOnClickListener(v -> {
-                LagramConfig.applyMainTabsPreset(pid);
-                refreshAll(true);
-            });
-
-            presetCards.add(pCard);
-            presetTitles.add(title);
-            presetBadges.add(badge);
-            carouselRow.addView(pCard, LayoutHelper.createLinear(140, LayoutHelper.WRAP_CONTENT, 0, 0, i == presetIds.length - 1 ? 0 : 10, 0));
-        }
-        body.addView(carousel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
-
-        // 3. SINGLE COMPACT CARD
-        LinearLayout compactCard = new LinearLayout(context);
-        compactCard.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setCornerRadius(dp(18));
-        cardBg.setColor(cardColor);
-        compactCard.setBackground(cardBg);
-
-        labelsSwitch = addSwitchRow(context, compactCard, "Mostrar etiquetas de texto", "Desactívalo para solo iconos centrados", false, checked -> {
-            LagramConfig.toggleMainTabsShowLabels();
-            refreshAll(true);
-        });
-        badgeSwitch = addSwitchRow(context, compactCard, "Contador de no leídos", "Muestra el globo numérico en la pestaña Chats", true, checked -> {
-            LagramConfig.toggleMainTabsShowBadge();
-            refreshAll(true);
-        });
-
-        LinearLayout advRow = new LinearLayout(context);
-        advRow.setOrientation(LinearLayout.HORIZONTAL);
-        advRow.setGravity(Gravity.CENTER_VERTICAL);
-        advRow.setPadding(dp(16), dp(13), dp(16), dp(13));
-        advRow.setBackground(Theme.getSelectorDrawable(false));
-        advRow.setOnClickListener(v -> showAdvancedBottomSheet(context));
-
-        LinearLayout advLeft = new LinearLayout(context);
-        advLeft.setOrientation(LinearLayout.VERTICAL);
-        TextView advTitle = new TextView(context);
-        advTitle.setText("Pestañas visibles y ajustes avanzados");
-        advTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
-        advTitle.setTypeface(AndroidUtilities.bold());
-        advTitle.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
-        advLeft.addView(advTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        advancedSummaryView = new TextView(context);
-        advancedSummaryView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
-        advancedSummaryView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        advancedSummaryView.setSingleLine(true);
-        advancedSummaryView.setEllipsize(TextUtils.TruncateAt.END);
-        advLeft.addView(advancedSummaryView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
-        advRow.addView(advLeft, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        TextView chevron = new TextView(context);
-        chevron.setText("›");
-        chevron.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f);
-        chevron.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
-        advRow.addView(chevron, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 8, 0, 0, 0));
-
-        View div = new View(context);
-        div.setBackgroundColor(Theme.getColor(Theme.key_divider));
-        compactCard.addView(div, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 16, 0, 16, 0));
-        compactCard.addView(advRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        body.addView(compactCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 14, 0, 14, 0));
-
-        fragmentView = root;
-        refreshAll(false);
-        return fragmentView;
+        View view = super.createView(context);
+        listView.setSections();
+        updateBackdropColor();
+        return view;
     }
 
-    private Switch addSwitchRow(Context context, LinearLayout parent, String title, String subtitle, boolean addDivider, java.util.function.Consumer<Boolean> onToggle) {
-        if (addDivider) {
-            View div = new View(context);
-            div.setBackgroundColor(Theme.getColor(Theme.key_divider));
-            parent.addView(div, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 16, 0, 16, 0));
+    private void updateBackdropColor() {
+        if (fragmentView == null || listView == null) {
+            return;
         }
+        if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
+            fragmentView.setBackgroundColor(0xFF000000);
+            listView.setBackgroundColor(0xFF000000);
+        } else {
+            int bg = Theme.getColor(Theme.key_windowBackgroundGray);
+            fragmentView.setBackgroundColor(bg);
+            listView.setBackgroundColor(bg);
+        }
+    }
+
+    private void refreshLivePreview() {
+        if (listView != null) {
+            for (int i = 0, n = listView.getChildCount(); i < n; i++) {
+                View child = listView.getChildAt(i);
+                if (child instanceof LagramSettingsComponents.RealMainTabsPreviewCell) {
+                    ((LagramSettingsComponents.RealMainTabsPreviewCell) child).rebuildPreview();
+                }
+            }
+            if (listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+        }
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        LagramConfig.ensureLoaded();
+
+        items.add(UItem.asHeader("VISTA PREVIA EN VIVO"));
+        items.add(LagramSettingsComponents.RealMainTabsPreviewCell.Factory.of(ID_PREVIEW));
+        items.add(UItem.asShadow(null));
+
+        int activePreset = LagramConfig.MAIN_TABS_PRESET_CLASSIC;
+        if (!LagramConfig.mainTabsShowLabels) {
+            activePreset = LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY;
+        } else if (LagramConfig.mainTabsShowSaved && LagramConfig.mainTabsShowCalls) {
+            activePreset = LagramConfig.MAIN_TABS_PRESET_FULL;
+        } else if (!LagramConfig.mainTabsShowContacts && LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+            activePreset = LagramConfig.MAIN_TABS_PRESET_MINIMAL;
+        }
+
+        items.add(UItem.asHeader("ESTILOS RÁPIDOS (1 TOQUE)"));
+        items.add(LagramSettingsComponents.PresetCarouselCell.Factory.of(
+                ID_PRESETS,
+                PRESET_NAMES,
+                PRESET_DESCS,
+                activePreset,
+                idx -> {
+                    LagramConfig.applyMainTabsPreset(idx);
+                    refreshLivePreview();
+                }
+        ));
+        items.add(UItem.asShadow(null));
+
+        items.add(UItem.asHeader("AJUSTES PRINCIPALES"));
+        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                ID_SHOW_LABELS,
+                IconBackgroundColors.BLUE,
+                R.drawable.msg_edit,
+                "Mostrar etiquetas de texto",
+                "Desactívalo para solo iconos centrados",
+                LagramConfig.mainTabsShowLabels
+        ));
+        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                ID_SHOW_BADGE,
+                IconBackgroundColors.RED,
+                R.drawable.msg_notifications,
+                "Contador de no leídos",
+                "Muestra el globo numérico en la pestaña Chats",
+                LagramConfig.mainTabsShowBadge
+        ));
+        items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                ID_ADVANCED,
+                IconBackgroundColors.PURPLE,
+                R.drawable.msg_settings_old,
+                "Pestañas visibles y estilo",
+                "Ancho " + widthModeName(LagramConfig.mainTabsWidthMode) + (LagramConfig.mainTabsShowBottomFade ? " · Degradado" : ""),
+                LagramConfig.getMainTabsVisibleCount() + " pestañas"
+        ));
+        items.add(UItem.asShadow("La pestaña Chats siempre permanece visible. Los cambios se aplican al volver a la pantalla principal."));
+    }
+
+    @Override
+    protected void onClick(UItem item, View view, int position, float x, float y) {
+        switch (item.id) {
+            case ID_SHOW_LABELS:
+                boolean labels = LagramConfig.toggleMainTabsShowLabels();
+                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(labels);
+                }
+                refreshLivePreview();
+                break;
+            case ID_SHOW_BADGE:
+                boolean badge = LagramConfig.toggleMainTabsShowBadge();
+                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(badge);
+                }
+                refreshLivePreview();
+                break;
+            case ID_ADVANCED:
+                if (getContext() != null) {
+                    showAdvancedBottomSheet(getContext());
+                }
+                break;
+        }
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
+    private void showAdvancedBottomSheet(Context context) {
+        BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourceProvider);
+        ScrollView sv = new ScrollView(context);
+        LinearLayout sheet = new LinearLayout(context);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(12), dp(14), dp(12), dp(20));
+        sv.addView(sheet, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView title = new TextView(context);
+        title.setText("Pestañas visibles y estilo");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        sheet.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 10, 0, 10, 10));
+
+        final TextView[] widthVal = new TextView[1];
+        widthVal[0] = addSheetCycleRow(context, sheet, IconBackgroundColors.CYAN, R.drawable.msg_list, "Ancho de cápsula", widthModeName(LagramConfig.mainTabsWidthMode), () -> {
+            LagramConfig.setMainTabsWidthMode((LagramConfig.mainTabsWidthMode + 1) % 3);
+            widthVal[0].setText(widthModeName(LagramConfig.mainTabsWidthMode));
+            refreshLivePreview();
+        });
+
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.BLUE_DEEP, R.drawable.msg_photo_blur, "Degradado inferior", "Suaviza el borde detrás de la barra flotante", LagramConfig.mainTabsShowBottomFade, () -> {
+            LagramConfig.toggleMainTabsShowBottomFade();
+            refreshLivePreview();
+        });
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.BLUE, R.drawable.msg_contacts, "Contactos / Noticias", "Pestaña principal secundaria", LagramConfig.mainTabsShowContacts, () -> {
+            LagramConfig.toggleMainTabsShowContacts();
+            refreshLivePreview();
+        });
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.GREEN, R.drawable.msg_calls, "Llamadas", "Pestaña de llamadas recientes", LagramConfig.mainTabsShowCalls, () -> {
+            LagramConfig.toggleMainTabsShowCalls();
+            refreshLivePreview();
+        });
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.GRAY, R.drawable.msg_settings_old, "Ajustes", "Acceso a los ajustes principales", LagramConfig.mainTabsShowSettings, () -> {
+            LagramConfig.toggleMainTabsShowSettings();
+            refreshLivePreview();
+        });
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.ORANGE, R.drawable.msg_openprofile, "Perfil", "Tu avatar y perfil personal", LagramConfig.mainTabsShowProfile, () -> {
+            LagramConfig.toggleMainTabsShowProfile();
+            refreshLivePreview();
+        });
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.CYAN, R.drawable.msg_saved, "Mensajes Guardados", "Acceso directo en un toque", LagramConfig.mainTabsShowSaved, () -> {
+            LagramConfig.toggleMainTabsShowSaved();
+            refreshLivePreview();
+        });
+        addSheetSwitchRow(context, sheet, IconBackgroundColors.PURPLE, R.drawable.msg_theme, "Ajustes de Lagram", "Acceso directo al panel de Lagram", LagramConfig.mainTabsShowLagram, () -> {
+            LagramConfig.toggleMainTabsShowLagram();
+            refreshLivePreview();
+        });
+
+        builder.setCustomView(sv);
+        showDialog(builder.create());
+    }
+
+    private View createColoredIconBadge(Context context, IconBackgroundColors colors, int iconRes) {
+        ImageView iv = new ImageView(context);
+        iv.setScaleType(ImageView.ScaleType.CENTER);
+        iv.setImageResource(iconRes);
+        iv.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{colors.top, colors.bottom});
+        bg.setCornerRadius(dp(9));
+        iv.setBackground(bg);
+        return iv;
+    }
+
+    private TextView addSheetCycleRow(Context context, LinearLayout parent, IconBackgroundColors colors, int iconRes, String label, String initialValue, Runnable onClick) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(11), dp(16), dp(11));
+        row.setPadding(dp(10), dp(11), dp(10), dp(11));
         row.setBackground(Theme.getSelectorDrawable(false));
+
+        row.addView(createColoredIconBadge(context, colors, iconRes), LayoutHelper.createLinear(32, 32, 0, 0, 12, 0));
+
+        TextView t = new TextView(context);
+        t.setText(label);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        t.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        row.addView(t, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
+
+        TextView v = new TextView(context);
+        v.setText(initialValue);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+        v.setTypeface(AndroidUtilities.bold());
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        v.setTextColor(accent);
+        v.setPadding(dp(10), dp(4), dp(10), dp(4));
+        v.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.multAlpha(accent, 0.14f)));
+        row.addView(v, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        row.setOnClickListener(view -> {
+            AndroidUtilities.vibrate(view);
+            onClick.run();
+        });
+        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return v;
+    }
+
+    private void addSheetSwitchRow(Context context, LinearLayout parent, IconBackgroundColors colors, int iconRes, String title, String subtitle, boolean initialChecked, Runnable onToggle) {
+        View div = new View(context);
+        div.setBackgroundColor(Theme.getColor(Theme.key_divider));
+        parent.addView(div, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 54, 2, 12, 2));
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(10), dp(10), dp(10));
+        row.setBackground(Theme.getSelectorDrawable(false));
+
+        row.addView(createColoredIconBadge(context, colors, iconRes), LayoutHelper.createLinear(32, 32, 0, 0, 12, 0));
 
         LinearLayout left = new LinearLayout(context);
         left.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(context);
         t.setText(title);
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         left.addView(t, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView s = new TextView(context);
@@ -311,222 +318,14 @@ public class LagramBottomBarActivity extends BaseFragment {
         sw.setClickable(false);
         sw.setFocusable(false);
         sw.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
+        sw.setChecked(initialChecked, false);
         row.addView(sw, LayoutHelper.createLinear(37, 20));
 
         row.setOnClickListener(v -> {
-            boolean next = !sw.isChecked();
-            sw.setChecked(next, true);
-            onToggle.accept(next);
+            sw.setChecked(!sw.isChecked(), true);
+            onToggle.run();
         });
         parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        return sw;
-    }
-
-    private void showAdvancedBottomSheet(Context context) {
-        BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourceProvider);
-        ScrollView sv = new ScrollView(context);
-        LinearLayout sheet = new LinearLayout(context);
-        sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setPadding(dp(12), dp(14), dp(12), dp(18));
-        sv.addView(sheet, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        TextView title = new TextView(context);
-        title.setText("Pestañas visibles y estilo");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f);
-        title.setTypeface(AndroidUtilities.bold());
-        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        sheet.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 0, 12, 10));
-
-        final TextView[] widthVal = new TextView[1];
-        widthVal[0] = addCycleRow(context, sheet, "Ancho de la cápsula", widthModeName(LagramConfig.mainTabsWidthMode), () -> {
-            LagramConfig.setMainTabsWidthMode((LagramConfig.mainTabsWidthMode + 1) % 3);
-            widthVal[0].setText(widthModeName(LagramConfig.mainTabsWidthMode));
-            refreshAll(true);
-        });
-
-        Switch fadeSw = addSwitchRow(context, sheet, "Degradado inferior", "Suaviza el borde debajo de la barra flotante", true, c -> {
-            LagramConfig.toggleMainTabsShowBottomFade();
-            refreshAll(true);
-        });
-        fadeSw.setChecked(LagramConfig.mainTabsShowBottomFade, false);
-
-        Switch contactsSw = addSwitchRow(context, sheet, "Contactos", "Pestaña de contactos", true, c -> {
-            LagramConfig.toggleMainTabsShowContacts();
-            refreshAll(true);
-        });
-        contactsSw.setChecked(LagramConfig.mainTabsShowContacts, false);
-
-        Switch callsSw = addSwitchRow(context, sheet, "Llamadas", "Pestaña de llamadas recientes", true, c -> {
-            LagramConfig.toggleMainTabsShowCalls();
-            refreshAll(true);
-        });
-        callsSw.setChecked(LagramConfig.mainTabsShowCalls, false);
-
-        Switch settingsSw = addSwitchRow(context, sheet, "Ajustes", "Acceso a ajustes principales", true, c -> {
-            LagramConfig.toggleMainTabsShowSettings();
-            refreshAll(true);
-        });
-        settingsSw.setChecked(LagramConfig.mainTabsShowSettings, false);
-
-        Switch profileSw = addSwitchRow(context, sheet, "Perfil", "Tu avatar y perfil", true, c -> {
-            LagramConfig.toggleMainTabsShowProfile();
-            refreshAll(true);
-        });
-        profileSw.setChecked(LagramConfig.mainTabsShowProfile, false);
-
-        Switch savedSw = addSwitchRow(context, sheet, "Mensajes Guardados", "Acceso directo en un toque", true, c -> {
-            LagramConfig.toggleMainTabsShowSaved();
-            refreshAll(true);
-        });
-        savedSw.setChecked(LagramConfig.mainTabsShowSaved, false);
-
-        Switch lagramSw = addSwitchRow(context, sheet, "Ajustes de Lagram", "Acceso directo al panel de Lagram", true, c -> {
-            LagramConfig.toggleMainTabsShowLagram();
-            refreshAll(true);
-        });
-        lagramSw.setChecked(LagramConfig.mainTabsShowLagram, false);
-
-        builder.setCustomView(sv);
-        showDialog(builder.create());
-    }
-
-    private TextView addCycleRow(Context context, LinearLayout parent, String label, String initialValue, Runnable onClick) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(12), dp(16), dp(12));
-        row.setBackground(Theme.getSelectorDrawable(false));
-
-        TextView t = new TextView(context);
-        t.setText(label);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
-        t.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        row.addView(t, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-        TextView v = new TextView(context);
-        v.setText(initialValue);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
-        v.setTypeface(AndroidUtilities.bold());
-        v.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
-        v.setPadding(dp(10), dp(4), dp(10), dp(4));
-        v.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.14f)));
-        row.addView(v, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-        row.setOnClickListener(view -> onClick.run());
-        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        return v;
-    }
-
-    private void refreshAll(boolean animated) {
-        LagramConfig.ensureLoaded();
-        if (labelsSwitch != null) {
-            labelsSwitch.setChecked(LagramConfig.mainTabsShowLabels, animated);
-        }
-        if (badgeSwitch != null) {
-            badgeSwitch.setChecked(LagramConfig.mainTabsShowBadge, animated);
-        }
-        if (advancedSummaryView != null) {
-            advancedSummaryView.setText(
-                    LagramConfig.getMainTabsVisibleCount() + " pestañas · Ancho " + widthModeName(LagramConfig.mainTabsWidthMode)
-                            + (LagramConfig.mainTabsShowBottomFade ? " · Con degradado" : "")
-            );
-        }
-
-        int activePreset = LagramConfig.MAIN_TABS_PRESET_CLASSIC;
-        if (!LagramConfig.mainTabsShowLabels) {
-            activePreset = LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY;
-        } else if (LagramConfig.mainTabsShowSaved && LagramConfig.mainTabsShowCalls) {
-            activePreset = LagramConfig.MAIN_TABS_PRESET_FULL;
-        } else if (!LagramConfig.mainTabsShowContacts && LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-            activePreset = LagramConfig.MAIN_TABS_PRESET_MINIMAL;
-        }
-
-        final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        final int cardColor = (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark())
-                ? 0xFF1C1F22
-                : Theme.getColor(Theme.key_windowBackgroundWhite);
-
-        for (int i = 0; i < presetCards.size(); i++) {
-            final boolean isSelected = i == activePreset;
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(16));
-            bg.setColor(isSelected ? Theme.multAlpha(accent, 0.16f) : cardColor);
-            bg.setStroke(dp(isSelected ? 1.5f : 0.8f), isSelected ? accent : (Theme.isCurrentThemeDark() ? 0x18FFFFFF : 0x14000000));
-            presetCards.get(i).setBackground(bg);
-
-            presetTitles.get(i).setTextColor(isSelected ? accent : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            presetBadges.get(i).setText(isSelected ? "✓ ACTIVO" : "PRESET " + (i + 1));
-            presetBadges.get(i).setTextColor(isSelected ? accent : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        }
-
-        rebuildLiveBottomBarPreview();
-    }
-
-    private void rebuildLiveBottomBarPreview() {
-        if (liveCapsuleRow == null || getContext() == null) {
-            return;
-        }
-        final Context context = getContext();
-        liveFadeStrip.setVisibility(LagramConfig.mainTabsShowBottomFade ? View.VISIBLE : View.GONE);
-        liveCapsuleRow.removeAllViews();
-        liveTabViews.clear();
-
-        addPreviewTab(GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats), true);
-        if (LagramConfig.mainTabsShowContacts) {
-            addPreviewTab(GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts), false);
-        }
-        if (LagramConfig.mainTabsShowCalls) {
-            addPreviewTab(GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls), false);
-        }
-        if (LagramConfig.mainTabsShowSettings) {
-            addPreviewTab(GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings), false);
-        }
-        if (LagramConfig.mainTabsShowProfile) {
-            addPreviewTab(GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile), false);
-        }
-        if (LagramConfig.mainTabsShowSaved) {
-            addPreviewTab(GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages), false);
-        }
-        if (LagramConfig.mainTabsShowLagram) {
-            GlassTabView lTab = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings);
-            lTab.setText("Lagram");
-            addPreviewTab(lTab, false);
-        }
-
-        if (selectedPreviewTab >= liveTabViews.size()) {
-            selectedPreviewTab = 0;
-        }
-        final int count = liveTabViews.size();
-        final boolean showLabels = LagramConfig.mainTabsShowLabels;
-        final int tabW;
-        if (LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-            tabW = showLabels ? 56 : 44;
-        } else if (LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
-            tabW = Math.min(74, Math.max(48, 310 / Math.max(1, count)));
-        } else {
-            tabW = showLabels ? Math.min(68, Math.max(48, 286 / Math.max(1, count))) : 50;
-        }
-
-        for (int i = 0; i < count; i++) {
-            final int idx = i;
-            GlassTabView tab = liveTabViews.get(i);
-            tab.setLabelVisible(showLabels);
-            tab.setSelected(i == selectedPreviewTab, false);
-            tab.setOnClickListener(v -> {
-                selectedPreviewTab = idx;
-                for (int k = 0; k < liveTabViews.size(); k++) {
-                    liveTabViews.get(k).setSelected(k == selectedPreviewTab, true);
-                }
-            });
-            liveCapsuleRow.addView(tab, LayoutHelper.createLinear(tabW, 50));
-        }
-    }
-
-    private void addPreviewTab(GlassTabView tab, boolean isChats) {
-        if (isChats) {
-            tab.setCounter(LagramConfig.mainTabsShowBadge ? "39" : null, false, false);
-        }
-        liveTabViews.add(tab);
     }
 
     private static String widthModeName(int mode) {

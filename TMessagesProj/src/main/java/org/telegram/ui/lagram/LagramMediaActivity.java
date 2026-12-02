@@ -7,6 +7,7 @@ import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -64,6 +65,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_TURBO_UPLOADS,
+                IconBackgroundColors.BLUE,
                 R.drawable.msg_send,
                 LocaleController.getString(R.string.LagramTurboUploads),
                 "Aumentar fragmentos paralelos al subir archivos y videos",
@@ -75,6 +77,7 @@ public class LagramMediaActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramAutoplayHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_AUTOPLAY_VOICE,
+                IconBackgroundColors.PURPLE,
                 R.drawable.msg_filled_data_voice,
                 LocaleController.getString(R.string.LagramAutoplayVoice),
                 "Continuar automáticamente con la siguiente nota de voz del chat",
@@ -82,6 +85,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_AUTOPLAY_ROUND,
+                IconBackgroundColors.GREEN,
                 R.drawable.msg_video,
                 LocaleController.getString(R.string.LagramAutoplayRound),
                 "Reproducir el siguiente videomensaje circular al terminar",
@@ -89,6 +93,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_AUTOPLAY_MUSIC,
+                IconBackgroundColors.ORANGE,
                 R.drawable.msg_filled_data_music,
                 LocaleController.getString(R.string.LagramAutoplayMusic),
                 "Continuar con la siguiente pista de audio en la lista",
@@ -100,6 +105,7 @@ public class LagramMediaActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramMediaHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_SEND_PHOTOS_HD,
+                IconBackgroundColors.CYAN,
                 R.drawable.msg_photos,
                 LocaleController.getString(R.string.LagramSendPhotosHd),
                 "Enviar imágenes en resolución HD (2560px) por defecto",
@@ -107,6 +113,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_REAR_CAMERA_ROUND,
+                IconBackgroundColors.RED,
                 R.drawable.msg_camera,
                 LocaleController.getString(R.string.LagramRearCameraRound),
                 "Iniciar grabación de videomensajes con la cámara trasera",
@@ -114,6 +121,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_COMPACT_ROUND_CAMERA,
+                IconBackgroundColors.BLUE_DEEP,
                 R.drawable.msg_video,
                 LocaleController.getString(R.string.LagramCompactRoundCamera),
                 "Vista previa compacta al grabar videomensajes circulares",
@@ -121,6 +129,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_MEDIA_GLOW,
+                IconBackgroundColors.BLUE,
                 R.drawable.msg_theme,
                 LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramMediaGlow)),
                 "Iluminación ambiental dinámica en el visor de fotos y videos",
@@ -128,6 +137,7 @@ public class LagramMediaActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_PAUSE_VIDEO_MINIMIZE,
+                IconBackgroundColors.PURPLE,
                 R.drawable.msg_played,
                 LocaleController.getString(R.string.LagramPauseVideoMinimize),
                 "Pausar reproducción de video al salir de Lagram",

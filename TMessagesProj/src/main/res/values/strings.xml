@@ -12132,10 +12132,10 @@
     <string name="LagramPerformanceHeader">PERFORMANCE</string>
     <string name="LagramHighRefreshRate">120Hz scroll velocity hints</string>
     <string name="LagramForcePerfClass">Device performance class</string>
-    <string name="LagramPerfAuto">Automatic</string>
+    <string name="LagramPerfAuto">Auto</string>
     <string name="LagramPerfLow">Low</string>
     <string name="LagramPerfAverage">Average</string>
-    <string name="LagramPerfHigh">High (Maximum fluidity)</string>
+    <string name="LagramPerfHigh">High</string>
     <string name="LagramAntiBloatHeader">CLEANUP</string>
     <string name="LagramDisableSponsored">Hide sponsored messages</string>
     <string name="LagramHideSimilarChannels">Hide similar channels recommendations</string>
@@ -12164,7 +12164,7 @@
     <string name="LagramBypassNoForwards">Allow copy &amp; save in restricted chats</string>
     <string name="LagramPrivacyInfo">Ghost Mode intercepts outgoing read, typing, and online status packets locally. Anti-delete keeps messages deleted while Lagram is running.</string>
 
-    <!-- Opexgram-Style Additions -->
+    <!-- Lagram Visual & Focus Additions -->
     <string name="LagramLinksHeader">LINKS &amp; COMMUNITY</string>
     <string name="LagramRepoTitle">Lagram Source Repository</string>
     <string name="LagramDeveloperTitle">Developer</string>
@@ -12176,7 +12176,7 @@
     <string name="LagramShowBubbleTails">Show message bubble tails</string>
     <string name="LagramRoundingPreset">Corner rounding style</string>
     <string name="LagramRoundingDefault">Default (Lagram)</string>
-    <string name="LagramRoundingRound">Extra Round (Opexgram)</string>
+    <string name="LagramRoundingRound">Extra Round</string>
     <string name="LagramRoundingSquircle">iOS Squircle</string>
     <string name="LagramRoundingSquare">Sharp / Compact</string>
 
@@ -12194,9 +12194,9 @@
     <string name="LagramMessageFocus">Message Focus animation on tap</string>
     <string name="LagramMessageFocusBlur">Blur chat background on message tap</string>
     <string name="LagramMessageFocusStyle">Message menu layout style</string>
-    <string name="LagramFocusStyleList">List (Classic)</string>
+    <string name="LagramFocusStyleList">List</string>
     <string name="LagramFocusStyleTiles">Tiles (4 top action cards)</string>
-    <string name="LagramFocusStyleCapsule">Capsule (Icon pill bar + expandable)</string>
+    <string name="LagramFocusStyleCapsule">Capsule</string>
     <string name="LagramMessageFocusInfo">Lifts the tapped message bubble into focus with a spring animation, blurs the chat background, and transforms the popup menu into a Capsule or Tiles bar.</string>
 
     <string name="LagramDoubleTapOutgoing">Double-tap on outgoing message</string>
@@ -12230,7 +12230,7 @@
     <string name="LagramShowJoinDate">Show join date in group profiles</string>
     <string name="LagramOpenArchiveOnPull">Open Archived Chats on pull-down</string>
     <string name="LagramHapticsLevel">Haptic feedback intensity</string>
-    <string name="LagramHapticsOff">Disabled</string>
+    <string name="LagramHapticsOff">Off</string>
     <string name="LagramHapticsSoft">Soft</string>
     <string name="LagramHapticsNormal">Normal</string>
     <string name="LagramHapticsStrong">Strong</string>

@@ -169,6 +169,7 @@ public class LagramChatsActivity extends UniversalFragment {
                     ID_PREVIEW_CHAT_FOCUS, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_STICKER_AND_FOCUS));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FOCUS_ENABLED,
+                    IconBackgroundColors.BLUE,
                     R.drawable.msg_discussion,
                     LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramMessageFocus)),
                     "Eleva la burbuja al tocarla con desenfoque y menú contextual fluido",
@@ -228,6 +229,7 @@ public class LagramChatsActivity extends UniversalFragment {
                     ID_PREVIEW_CHAT_FOCUS, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_STICKER_AND_FOCUS));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FOCUS_ENABLED,
+                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_discussion,
                     LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramMessageFocus)),
                     "Eleva la burbuja con animación spring al tocar un mensaje",
@@ -235,6 +237,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FOCUS_BLUR,
+                    IconBackgroundColors.GREEN,
                     R.drawable.msg_photo_blur,
                     LocaleController.getString(R.string.LagramMessageFocusBlur),
                     "Desenfoque acelerado por hardware detrás del mensaje enfocado",
@@ -277,6 +280,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_SHARE_CHANNELS,
+                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_share,
                     LocaleController.getString(R.string.LagramHideShareInChannels),
                     "Ocultar el botón lateral de compartir en publicaciones de canales",
@@ -284,6 +288,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_UNLIMITED_SELECTION,
+                    IconBackgroundColors.CYAN,
                     R.drawable.msg_check_s,
                     LocaleController.getString(R.string.LagramUnlimitedSelection),
                     "Permite seleccionar más de 100 mensajes simultáneamente",
@@ -291,6 +296,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FAST_SELECTION,
+                    IconBackgroundColors.RED,
                     R.drawable.msg_list,
                     LocaleController.getString(R.string.LagramFastSelection),
                     "Deslizar para seleccionar múltiples mensajes rápidamente",
@@ -322,6 +328,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TEXT_APPEAR_ANIM,
+                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_photo_text2,
                     LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramTextAppearAnimation)),
                     "Animación fluida al escribir y enviar mensajes",
@@ -329,6 +336,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_KEYBOARD_SCROLL,
+                    IconBackgroundColors.BLUE,
                     R.drawable.msg_edit,
                     LocaleController.getString(R.string.LagramHideKeyboardOnScroll),
                     "Ocultar automáticamente el teclado al deslizar la conversación",
@@ -336,6 +344,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_DISABLE_NEXT_CHANNEL,
+                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_channel,
                     LocaleController.getString(R.string.LagramDisableNextChannelJump),
                     "Evitar saltar al siguiente canal no leído al llegar al final",
@@ -343,6 +352,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FORWARD_NO_QUOTE,
+                    IconBackgroundColors.GREEN,
                     R.drawable.msg_forward,
                     LocaleController.getString(R.string.LagramForwardWithoutQuote),
                     "Ocultar el remitente original por defecto al reenviar mensajes",
@@ -350,6 +360,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_PAGE_UP,
+                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_inputarrow,
                     LocaleController.getString(R.string.LagramShowPageUpButton),
                     "Mostrar botón rápido para subir al inicio del chat",
@@ -363,6 +374,7 @@ public class LagramChatsActivity extends UniversalFragment {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatConfirmHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_CONFIRM_CALL,
+                    IconBackgroundColors.CYAN,
                     R.drawable.msg_calls,
                     LocaleController.getString(R.string.LagramConfirmBeforeCall),
                     "Preguntar antes de iniciar una llamada de voz o video",
@@ -370,6 +382,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_CONFIRM_STICKER,
+                    IconBackgroundColors.RED,
                     R.drawable.msg_sticker,
                     LocaleController.getString(R.string.LagramConfirmBeforeSendSticker),
                     "Mostrar confirmación antes de enviar un Sticker o GIF",
@@ -377,6 +390,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_DISABLE_VOICE_VIDEO_TOGGLE,
+                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_filled_data_voice,
                     LocaleController.getString(R.string.LagramDisableVoiceVideoToggle),
                     "Evitar cambiar accidentalmente entre nota de voz y videomensaje",
@@ -384,6 +398,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_DISABLE_PROXIMITY,
+                    IconBackgroundColors.BLUE,
                     R.drawable.msg_calls,
                     LocaleController.getString(R.string.LagramDisableProximitySensor),
                     "Ignorar el sensor de proximidad al escuchar notas de voz",
@@ -394,6 +409,7 @@ public class LagramChatsActivity extends UniversalFragment {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatDetailsHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_WEEKDAY,
+                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_calendar2,
                     LocaleController.getString(R.string.LagramShowWeekdayInDate),
                     "Incluir el día de la semana en las cabeceras de fecha del chat",
@@ -401,6 +417,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_FORWARD_TIME,
+                    IconBackgroundColors.GREEN,
                     R.drawable.msg_recent,
                     LocaleController.getString(R.string.LagramShowForwardTime),
                     "Mostrar la fecha y hora original en el encabezado de reenviados",
@@ -408,6 +425,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_FORWARDS_COUNTER,
+                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_forward,
                     LocaleController.getString(R.string.LagramShowForwardsCounter),
                     "Mostrar cuántas veces fue reenviado un mensaje (↪ N)",
@@ -415,6 +433,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_POLL_PREVIEW,
+                    IconBackgroundColors.CYAN,
                     R.drawable.filled_chatlist_poll,
                     LocaleController.getString(R.string.LagramShowPollPreview),
                     "Ver resultados de encuestas públicas sin necesidad de votar",
@@ -422,6 +441,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_STICKER_OWNER,
+                    IconBackgroundColors.RED,
                     R.drawable.msg_openprofile,
                     LocaleController.getString(R.string.LagramShowStickerPackOwner),
                     "Mostrar información del creador del pack de stickers",

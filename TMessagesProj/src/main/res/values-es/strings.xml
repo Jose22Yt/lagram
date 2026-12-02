@@ -1403,10 +1403,10 @@
     <string name="LagramPerformanceHeader">RENDIMIENTO</string>
     <string name="LagramHighRefreshRate">Hints de 120 Hz en scroll</string>
     <string name="LagramForcePerfClass">Clase de rendimiento forzada</string>
-    <string name="LagramPerfAuto">Automática</string>
+    <string name="LagramPerfAuto">Auto</string>
     <string name="LagramPerfLow">Baja</string>
     <string name="LagramPerfAverage">Media</string>
-    <string name="LagramPerfHigh">Alta (Máxima fluidez)</string>
+    <string name="LagramPerfHigh">Alta</string>
     <string name="LagramAntiBloatHeader">LIMPIEZA</string>
     <string name="LagramDisableSponsored">Ocultar mensajes patrocinados</string>
     <string name="LagramHideSimilarChannels">Ocultar canales similares recomendados</string>
@@ -1435,7 +1435,7 @@
     <string name="LagramBypassNoForwards">Permitir copiar y guardar en chats protegidos</string>
     <string name="LagramPrivacyInfo">El Modo Fantasma bloquea localmente los paquetes de lectura, escritura y conexión. El anti-borrado conserva mensajes eliminados mientras Lagram está activo.</string>
 
-    <!-- Adiciones Estilo Opexgram -->
+    <!-- Adiciones Visuales de Lagram -->
     <string name="LagramLinksHeader">ENLACES Y COMUNIDAD</string>
     <string name="LagramRepoTitle">Repositorio oficial de Lagram</string>
     <string name="LagramDeveloperTitle">Desarrollador</string>
@@ -1447,7 +1447,7 @@
     <string name="LagramShowBubbleTails">Mostrar cola en las burbujas de chat</string>
     <string name="LagramRoundingPreset">Estilo de redondeo de esquinas</string>
     <string name="LagramRoundingDefault">Por defecto (Lagram)</string>
-    <string name="LagramRoundingRound">Extra Redondeado (Opexgram)</string>
+    <string name="LagramRoundingRound">Extra redondeado</string>
     <string name="LagramRoundingSquircle">Squircle iOS</string>
     <string name="LagramRoundingSquare">Compacto / Cuadrado</string>
 
@@ -1465,10 +1465,10 @@
     <string name="LagramMessageFocus">Animación de enfoque al tocar burbuja</string>
     <string name="LagramMessageFocusBlur">Desenfocar fondo del chat al tocar burbuja</string>
     <string name="LagramMessageFocusStyle">Estilo del menú de mensaje</string>
-    <string name="LagramFocusStyleList">Lista (Clásico)</string>
+    <string name="LagramFocusStyleList">Lista</string>
     <string name="LagramFocusStyleTiles">Cuadrícula (4 tarjetas superiores)</string>
-    <string name="LagramFocusStyleCapsule">Cápsula (Barra de iconos + desplegable)</string>
-    <string name="LagramMessageFocusInfo">Eleva la burbuja de mensaje con animación spring al tocarla, desenfoca el fondo del chat y transforma el menú en una barra tipo Cápsula o Cuadrícula como Opexgram.</string>
+    <string name="LagramFocusStyleCapsule">Cápsula</string>
+    <string name="LagramMessageFocusInfo">Eleva la burbuja de mensaje con animación spring al tocarla, desenfoca el fondo del chat y muestra un menú moderno en Cápsula o Cuadrícula.</string>
 
     <string name="LagramDoubleTapOutgoing">Doble toque en mensaje enviado</string>
     <string name="LagramDoubleTapIncoming">Doble toque en mensaje recibido</string>
@@ -1501,7 +1501,7 @@
     <string name="LagramShowJoinDate">Mostrar fecha de unión en perfiles</string>
     <string name="LagramOpenArchiveOnPull">Abrir Archivados al deslizar hacia abajo</string>
     <string name="LagramHapticsLevel">Intensidad de vibración háptica</string>
-    <string name="LagramHapticsOff">Desactivada</string>
+    <string name="LagramHapticsOff">Off</string>
     <string name="LagramHapticsSoft">Suave</string>
     <string name="LagramHapticsNormal">Normal</string>
     <string name="LagramHapticsStrong">Fuerte</string>

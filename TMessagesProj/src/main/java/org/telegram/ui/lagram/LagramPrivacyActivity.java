@@ -113,6 +113,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramGhostModeHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_MASTER,
+                    IconBackgroundColors.BLUE,
                     R.drawable.msg_secret,
                     LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramGhostModeMaster)),
                     "Interruptor maestro que activa las reglas invisibles seleccionadas abajo",
@@ -120,6 +121,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_READ_MSG,
+                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_seen,
                     LocaleController.getString(R.string.LagramGhostDontReadMessages),
                     "Leer chats sin marcar el doble check azul al remitente",
@@ -127,6 +129,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_READ_CONTENTS,
+                    IconBackgroundColors.GREEN,
                     R.drawable.msg_voice_muted,
                     "No marcar audios y temporales como abiertos",
                     "Oculta la reproducción de notas de voz, videomensajes y media temporal",
@@ -134,6 +137,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_READ_STORIES,
+                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_menu_stories,
                     LocaleController.getString(R.string.LagramGhostDontReadStories),
                     "Ver historias de forma anónima sin aparecer en la lista de vistos",
@@ -141,6 +145,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_READ_REACTIONS,
+                    IconBackgroundColors.CYAN,
                     R.drawable.msg_reactions2,
                     "No leer reacciones ni menciones",
                     "Evita enviar confirmación al revisar reacciones o menciones",
@@ -148,6 +153,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_SEND_TYPING,
+                    IconBackgroundColors.RED,
                     R.drawable.msg_edit,
                     LocaleController.getString(R.string.LagramGhostDontSendTyping),
                     "Ocultar indicadores de 'escribiendo...' o 'grabando audio...'",
@@ -155,6 +161,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_SEND_ONLINE,
+                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_contacts,
                     LocaleController.getString(R.string.LagramGhostDontSendOnline),
                     "Mantener estado desconectado incluso con Lagram abierto",
@@ -162,6 +169,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_SEND_SCREENSHOT,
+                    IconBackgroundColors.BLUE,
                     R.drawable.msg_camera,
                     "Bloquear avisos de captura de pantalla",
                     "Evita notificar al otro usuario si tomas una captura",
@@ -169,6 +177,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_SEND_VIEWS,
+                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_channel,
                     "No sumar vistas en canales",
                     "Lee publicaciones de canales sin incrementar el contador de vistas",
@@ -176,6 +185,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_SEND_SILENT,
+                    IconBackgroundColors.GREEN,
                     R.drawable.msg_mute,
                     "Enviar mensajes en silencio",
                     "Envía tus mensajes sin sonido automáticamente en Modo Fantasma",
@@ -183,6 +193,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_OFFLINE_AFTER_SEND,
+                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_send,
                     LocaleController.getString(R.string.LagramGhostOfflineAfterSend),
                     "Enviar paquete de desconexión inmediatamente tras enviar un mensaje",
@@ -190,6 +201,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_MARK_READ_ON_SEND,
+                    IconBackgroundColors.CYAN,
                     R.drawable.msg_check_s,
                     LocaleController.getString(R.string.LagramGhostMarkReadOnSend),
                     "Marcar los mensajes como leídos automáticamente cuando tú respondas",
@@ -207,6 +219,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             items.add(UItem.asHeader("PRIVACIDAD EXTRA"));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_STRICT_OFFLINE,
+                    IconBackgroundColors.RED,
                     R.drawable.msg_secret,
                     LagramConfig.withNewBadge("Bloqueo total de estado en línea"),
                     "Fuerza estado desconectado incluso al escribir, reconectar o abrir la app",
@@ -214,6 +227,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_HIDE_INCOMING_PREVIEW,
+                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_mute,
                     "Ocultar notificaciones de chats fantasma",
                     "Silencia alertas y oculta vista previa de mensajes recibidos por defecto",
@@ -282,6 +296,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_DELETED_LABEL_COLORIZE,
+                    IconBackgroundColors.BLUE,
                     R.drawable.msg_palette,
                     "Resaltar color de etiqueta",
                     "Destaca la marca de mensaje eliminado",
@@ -295,6 +310,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramGhostModeHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_GHOST_MASTER,
+                IconBackgroundColors.PURPLE,
                 R.drawable.msg_secret,
                 LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramGhostModeMaster)),
                 "Navega, lee mensajes y mira historias sin dejar rastro",
@@ -314,6 +330,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramHistoryHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_KEEP_DISAPPEARING,
+                IconBackgroundColors.GREEN,
                 R.drawable.msg_autodelete,
                 LagramConfig.withNewBadge("Ver mensajes temporales ilimitadamente"),
                 "Al remitente le aparece que ya abriste la foto/video y desapareció, pero sigue visible en tu chat",
@@ -321,6 +338,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_SAVE_DELETED,
+                IconBackgroundColors.ORANGE,
                 R.drawable.msg_delete,
                 LocaleController.getString(R.string.LagramSaveDeletedMessages),
                 "Conservar localmente los mensajes que otros usuarios eliminen",
@@ -328,6 +346,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_SAVE_EDITED,
+                IconBackgroundColors.CYAN,
                 R.drawable.msg_edit,
                 LocaleController.getString(R.string.LagramSaveEditedMessages),
                 "Guardar todas las versiones anteriores cuando alguien edite un mensaje",
@@ -348,6 +367,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramAntiRestrictHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_ALLOW_SCREENSHOTS,
+                IconBackgroundColors.RED,
                 R.drawable.msg_camera,
                 LocaleController.getString(R.string.LagramAllowScreenshots),
                 "Permitir capturas de pantalla en chats secretos y contenido restringido",
@@ -355,6 +375,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_BYPASS_NO_FORWARDS,
+                IconBackgroundColors.BLUE_DEEP,
                 R.drawable.msg_copy,
                 LocaleController.getString(R.string.LagramBypassNoForwards),
                 "Permitir copiar texto y guardar multimedia en canales protegidos",

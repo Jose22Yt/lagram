@@ -381,7 +381,7 @@ public class MessageDrawable extends Drawable {
     }
 
     private int getEffectiveBubbleRadiusPx() {
-        return dp(IOS_BUBBLE_RADIUS_DP);
+        return dp(LagramConfig.getEffectiveBubbleRadiusDp());
     }
 
     public Drawable getBackgroundDrawable() {
@@ -635,20 +635,20 @@ public class MessageDrawable extends Drawable {
             }
         }
 
-        int padding = dp(1);
+        int padding = dp(2);
         int rad;
         int nearRad;
         if (overrideRoundRadius != 0) {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(IOS_BUBBLE_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(getEffectiveBubbleRadiusPx(), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
             nearRad = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(IOS_BUBBLE_RADIUS_DP);
+            rad = getEffectiveBubbleRadiusPx();
             nearRad = dp(IOS_MERGED_RADIUS_DP);
         }
         int smallRad = dp(IOS_MERGED_RADIUS_DP);
@@ -778,20 +778,20 @@ public class MessageDrawable extends Drawable {
 
     public Path makePath(PathDrawParams pathDrawCacheParams) {
         Rect bounds = getBounds();
-        int padding = dp(1);
+        int padding = dp(2);
         int rad;
         int nearRad;
         if (overrideRoundRadius != 0) {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(IOS_BUBBLE_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            rad = AndroidUtilities.lerp(getEffectiveBubbleRadiusPx(), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
             nearRad = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(IOS_BUBBLE_RADIUS_DP);
+            rad = getEffectiveBubbleRadiusPx();
             nearRad = dp(IOS_MERGED_RADIUS_DP);
         }
         int smallRad = dp(IOS_MERGED_RADIUS_DP);
@@ -828,9 +828,10 @@ public class MessageDrawable extends Drawable {
         if (nearRad > heightHalf) {
             nearRad = heightHalf;
         }
-        final boolean noTail = currentType == TYPE_MEDIA;
-        final float topEdge = bounds.top + padding;
-        final float bottomEdge = bounds.bottom - padding;
+        final boolean noTail = currentType == TYPE_MEDIA || !LagramConfig.showBubbleTails;
+        final float vPadding = dp(2.5f);
+        final float topEdge = bounds.top + vPadding;
+        final float bottomEdge = bounds.bottom - vPadding;
         final float bodyInset = dp(IOS_TAIL_BODY_INSET_DP);
 
         if (isOut) {

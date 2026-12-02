@@ -7297,9 +7297,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     // (textY is 5 dp from the bubble's top without a name), and the time goes over its corner.
                     totalHeight = messageObject.richLayout.getHeight() + dp(8 + (namesOffset <= 0 ? -3 : 2) + 5) + namesOffset;
                 } else if (messageObject.type == MessageObject.TYPE_ARTICLE) {
-                    totalHeight = messageObject.richLayout.getHeight() + dp(15.5f) + namesOffset;
+                    totalHeight = messageObject.richLayout.getHeight() + dp(19.5f) + namesOffset;
                 } else {
-                    totalHeight = messageObject.textHeight() + dp(13.5f) + namesOffset;
+                    totalHeight = messageObject.textHeight() + dp(19.5f) + namesOffset;
                 }
 
                 if (!reactionsLayoutInBubble.isSmall) {
@@ -12408,7 +12408,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         lastSize = currentSize;
 
         if (currentMessageObject.type == MessageObject.TYPE_TEXT || currentMessageObject.type == MessageObject.TYPE_ARTICLE) {
-            textY = dp(7) + namesOffset;
+            textY = dp(10) + namesOffset;
             if (currentMessageObject.isSponsored()) {
                 linkPreviewY = textY + dp(14);
             } else if (linkPreviewAbove) {

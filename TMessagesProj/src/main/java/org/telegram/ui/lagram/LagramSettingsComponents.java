@@ -26,6 +26,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -38,6 +39,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -57,10 +59,13 @@ import org.telegram.ui.Components.Switch;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
+import org.telegram.ui.Components.glass.GlassTabView;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 
+import java.util.ArrayList;
+
 /**
- * Opexgram-inspired Material 3 Expressive Settings UI Components & Real Lagram Interface Previews.
+ * Modern Material 3 Expressive Settings UI Components & Real Lagram Interface Previews.
  */
 public final class LagramSettingsComponents {
 
@@ -91,19 +96,19 @@ public final class LagramSettingsComponents {
             this.resourcesProvider = resourcesProvider;
             setWillNotDraw(false);
 
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(16), dp(10), dp(12), dp(10));
+            addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.CENTER);
             iconView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
-            addView(iconView, LayoutHelper.createFrame(38, 38,
-                    (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL,
-                    16, 0, 16, 0));
 
             LinearLayout textCol = new LinearLayout(context);
             textCol.setOrientation(LinearLayout.VERTICAL);
             textCol.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            addView(textCol, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.CENTER_VERTICAL,
-                    LocaleController.isRTL ? 92 : 68, 8, LocaleController.isRTL ? 68 : 92, 8));
 
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
@@ -122,20 +127,26 @@ public final class LagramSettingsComponents {
             badgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
             badgeView.setTypeface(AndroidUtilities.bold());
             badgeView.setGravity(Gravity.CENTER);
+            badgeView.setSingleLine(true);
+            badgeView.setEllipsize(TextUtils.TruncateAt.END);
+            badgeView.setMaxWidth(dp(110));
             badgeView.setPadding(dp(8), dp(2), dp(8), dp(2));
-            addView(badgeView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 22,
-                    (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
-                    40, 0, 40, 0));
 
             arrowView = new ImageView(context);
             arrowView.setImageResource(R.drawable.msg_arrowright);
             arrowView.setScaleType(ImageView.ScaleType.CENTER);
             if (LocaleController.isRTL) {
                 arrowView.setScaleX(-1f);
+                row.addView(arrowView, LayoutHelper.createLinear(20, 20, 0, 0, 4, 0));
+                row.addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 22, 0, 0, 8, 0));
+                row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 14, 0));
+                row.addView(iconView, LayoutHelper.createLinear(38, 38));
+            } else {
+                row.addView(iconView, LayoutHelper.createLinear(38, 38, 0, 0, 14, 0));
+                row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
+                row.addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 22, 0, 0, 4, 0));
+                row.addView(arrowView, LayoutHelper.createLinear(20, 20));
             }
-            addView(arrowView, LayoutHelper.createFrame(24, 24,
-                    (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
-                    12, 0, 12, 0));
         }
 
         public void bind(int topGrad, int bottomGrad, int iconResId, CharSequence title, CharSequence subtitle, CharSequence badgeText, boolean divider) {
@@ -187,16 +198,18 @@ public final class LagramSettingsComponents {
         protected void onDraw(@NonNull Canvas canvas) {
             int h = getMeasuredHeight();
             int w = getMeasuredWidth();
-            float cy = h / 2f;
-            float size = dp(38);
-            float left = LocaleController.isRTL ? (w - dp(16) - size) : dp(16);
-            float top = cy - size / 2f;
-            iconRect.set(left, top, left + size, top + size);
-            if (lastShaderHeight != h) {
-                lastShaderHeight = h;
-                iconBgPaint.setShader(new LinearGradient(left, top, left, top + size, topColor, bottomColor, Shader.TileMode.CLAMP));
+            float left = iconView.getLeft();
+            float top = iconView.getTop();
+            float right = iconView.getRight();
+            float bottom = iconView.getBottom();
+            if (right > left && bottom > top) {
+                iconRect.set(left, top, right, bottom);
+                if (lastShaderHeight != h) {
+                    lastShaderHeight = h;
+                    iconBgPaint.setShader(new LinearGradient(left, top, left, bottom, topColor, bottomColor, Shader.TileMode.CLAMP));
+                }
+                canvas.drawRoundRect(iconRect, dp(11), dp(11), iconBgPaint);
             }
-            canvas.drawRoundRect(iconRect, dp(12), dp(12), iconBgPaint);
 
             if (needDivider) {
                 dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
@@ -235,7 +248,7 @@ public final class LagramSettingsComponents {
 
     // =============================================================================================
     // 2. IconSwitchCell
-    // Polished toggle cell with soft tinted icon badge, title, optional subtitle, and Switch.
+    // Modern iOS/Telegram-style switch row with vibrant gradient icon badge, title, subtitle & Switch.
     // =============================================================================================
     public static class IconSwitchCell extends FrameLayout {
 
@@ -248,6 +261,10 @@ public final class LagramSettingsComponents {
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF iconRect = new RectF();
         private boolean needDivider;
+        private boolean hasGradientColor;
+        private int gradTopColor;
+        private int gradBottomColor;
+        private int lastShaderHeight = -1;
 
         public IconSwitchCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
@@ -256,7 +273,7 @@ public final class LagramSettingsComponents {
 
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.CENTER);
-            addView(iconView, LayoutHelper.createFrame(34, 34,
+            addView(iconView, LayoutHelper.createFrame(32, 32,
                     (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL,
                     16, 0, 16, 0));
 
@@ -281,6 +298,8 @@ public final class LagramSettingsComponents {
             textCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
             checkBox = new Switch(context, resourcesProvider);
+            checkBox.setClickable(false);
+            checkBox.setFocusable(false);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
             addView(checkBox, LayoutHelper.createFrame(37, 20,
                     (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
@@ -288,14 +307,28 @@ public final class LagramSettingsComponents {
         }
 
         public void bind(int iconResId, CharSequence title, CharSequence subtitle, boolean checked, boolean divider) {
-            this.needDivider = divider;
-            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-            int grayIcon = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
-            int iconTint = checked ? accent : grayIcon;
+            bind(null, iconResId, title, subtitle, checked, divider);
+        }
 
+        public void bind(IconBackgroundColors colors, int iconResId, CharSequence title, CharSequence subtitle, boolean checked, boolean divider) {
+            this.needDivider = divider;
             iconView.setImageResource(iconResId);
-            iconView.setColorFilter(new PorterDuffColorFilter(iconTint, PorterDuff.Mode.SRC_IN));
-            iconBgPaint.setColor(ColorUtils.setAlphaComponent(iconTint, Theme.isCurrentThemeDark() ? (checked ? 42 : 24) : (checked ? 28 : 18)));
+
+            if (colors != null) {
+                this.hasGradientColor = true;
+                this.gradTopColor = colors.top;
+                this.gradBottomColor = colors.bottom;
+                this.lastShaderHeight = -1;
+                iconView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+            } else {
+                this.hasGradientColor = false;
+                iconBgPaint.setShader(null);
+                int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+                int grayIcon = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
+                int iconTint = checked ? accent : grayIcon;
+                iconView.setColorFilter(new PorterDuffColorFilter(iconTint, PorterDuff.Mode.SRC_IN));
+                iconBgPaint.setColor(ColorUtils.setAlphaComponent(iconTint, Theme.isCurrentThemeDark() ? (checked ? 42 : 24) : (checked ? 28 : 18)));
+            }
 
             titleView.setText(title);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
@@ -314,18 +347,20 @@ public final class LagramSettingsComponents {
 
         public void setChecked(boolean checked) {
             checkBox.setChecked(checked, true);
-            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-            int grayIcon = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
-            int iconTint = checked ? accent : grayIcon;
-            iconView.setColorFilter(new PorterDuffColorFilter(iconTint, PorterDuff.Mode.SRC_IN));
-            iconBgPaint.setColor(ColorUtils.setAlphaComponent(iconTint, Theme.isCurrentThemeDark() ? (checked ? 42 : 24) : (checked ? 28 : 18)));
-            invalidate();
+            if (!hasGradientColor) {
+                int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+                int grayIcon = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
+                int iconTint = checked ? accent : grayIcon;
+                iconView.setColorFilter(new PorterDuffColorFilter(iconTint, PorterDuff.Mode.SRC_IN));
+                iconBgPaint.setColor(ColorUtils.setAlphaComponent(iconTint, Theme.isCurrentThemeDark() ? (checked ? 42 : 24) : (checked ? 28 : 18)));
+                invalidate();
+            }
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             boolean hasSub = subtitleView.getVisibility() == VISIBLE;
-            int h = dp(hasSub ? 64 : 52) + (needDivider ? 1 : 0);
+            int h = dp(hasSub ? 66 : 54) + (needDivider ? 1 : 0);
             super.onMeasure(
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
@@ -336,12 +371,20 @@ public final class LagramSettingsComponents {
         protected void onDraw(@NonNull Canvas canvas) {
             int h = getMeasuredHeight();
             int w = getMeasuredWidth();
-            float cy = h / 2f;
-            float size = dp(34);
-            float left = LocaleController.isRTL ? (w - dp(16) - size) : dp(16);
-            float top = cy - size / 2f;
-            iconRect.set(left, top, left + size, top + size);
-            canvas.drawRoundRect(iconRect, dp(10), dp(10), iconBgPaint);
+            float left = iconView.getLeft();
+            float top = iconView.getTop();
+            float right = iconView.getRight();
+            float bottom = iconView.getBottom();
+            if (right > left && bottom > top) {
+                iconRect.set(left, top, right, bottom);
+                if (hasGradientColor) {
+                    if (lastShaderHeight != h) {
+                        lastShaderHeight = h;
+                        iconBgPaint.setShader(new LinearGradient(left, top, left, bottom, gradTopColor, gradBottomColor, Shader.TileMode.CLAMP));
+                    }
+                }
+                canvas.drawRoundRect(iconRect, dp(9), dp(9), iconBgPaint);
+            }
 
             if (needDivider) {
                 dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
@@ -361,7 +404,8 @@ public final class LagramSettingsComponents {
 
             @Override
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
-                ((IconSwitchCell) view).bind(item.iconResId, item.text, item.subtext, item.checked, divider);
+                IconBackgroundColors colors = item.object instanceof IconBackgroundColors ? (IconBackgroundColors) item.object : null;
+                ((IconSwitchCell) view).bind(colors, item.iconResId, item.text, item.subtext, item.checked, divider);
             }
 
             public static UItem of(int id, int iconResId, CharSequence title, CharSequence subtitle, boolean checked) {
@@ -371,6 +415,12 @@ public final class LagramSettingsComponents {
                 item.text = title;
                 item.subtext = subtitle;
                 item.checked = checked;
+                return item;
+            }
+
+            public static UItem of(int id, IconBackgroundColors colors, int iconResId, CharSequence title, CharSequence subtitle, boolean checked) {
+                UItem item = of(id, iconResId, title, subtitle, checked);
+                item.object = colors;
                 return item;
             }
         }
@@ -584,24 +634,26 @@ public final class LagramSettingsComponents {
                     canvas.drawRoundRect(rect, radius, radius, borderPaint);
                 }
 
-                float iconSpace = dp(16) * progress;
-                float maxTextW = Math.max(dp(20), w - dp(16) - iconSpace);
+                float rawW = textPaint.measureText(text);
+                boolean drawCheck = progress > 0.05f && (rawW + dp(20) <= w);
+                float iconSpace = drawCheck ? dp(14) * progress : 0f;
+                float maxTextW = Math.max(dp(16), w - dp(8) - iconSpace);
                 CharSequence ellipsized = TextUtils.ellipsize(text, textPaint, maxTextW, TextUtils.TruncateAt.END);
                 String drawStr = ellipsized.toString();
                 float textW = textPaint.measureText(drawStr);
                 float totalW = textW + iconSpace;
                 float startX = (w - totalW) / 2f;
 
-                if (progress > 0.05f) {
-                    float cx = startX + dp(6) * progress;
+                if (drawCheck) {
+                    float cx = startX + dp(5) * progress;
                     float cy = h / 2f;
                     canvas.save();
                     canvas.scale(progress, progress, cx, cy);
                     checkPaint.setColor(textColor);
                     checkPath.rewind();
-                    checkPath.moveTo(cx - dp(4.2f), cy + dp(0.2f));
-                    checkPath.lineTo(cx - dp(1.2f), cy + dp(3.2f));
-                    checkPath.lineTo(cx + dp(4.5f), cy - dp(2.8f));
+                    checkPath.moveTo(cx - dp(4.0f), cy + dp(0.2f));
+                    checkPath.lineTo(cx - dp(1.1f), cy + dp(3.0f));
+                    checkPath.lineTo(cx + dp(4.2f), cy - dp(2.6f));
                     canvas.drawPath(checkPath, checkPaint);
                     canvas.restore();
                 }
@@ -1052,8 +1104,8 @@ public final class LagramSettingsComponents {
 
     // =============================================================================================
     // 6. RealFolderTabsPreviewCell
-    // Embeds the REAL Telegram FilterTabsView inside the settings card so folder tabs look &
-    // animate identically to the main chat list header.
+    // Embeds the REAL Telegram FilterTabsView populated with the user's actual DialogFilters &
+    // unread counts so folder tabs look & animate identically to the main chat list header.
     // =============================================================================================
     public static class RealFolderTabsPreviewCell extends FrameLayout {
 
@@ -1062,14 +1114,16 @@ public final class LagramSettingsComponents {
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean needDivider;
 
-        private static final int[] SAMPLE_COUNTS = new int[]{14, 3, 28, 7};
+        private static final int[] SAMPLE_COUNTS = new int[]{39, 187, 127, 405};
 
         public RealFolderTabsPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             this.resourcesProvider = resourcesProvider;
             setWillNotDraw(false);
+            setPadding(dp(8), dp(8), dp(8), dp(8));
 
             filterTabsView = new FilterTabsView(context, resourcesProvider);
+            filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
                 @Override
                 public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {}
@@ -1084,6 +1138,11 @@ public final class LagramSettingsComponents {
                 public int getTabCounter(int tabId) {
                     if (!LagramConfig.showFolderCounters) {
                         return 0;
+                    }
+                    int account = UserConfig.selectedAccount;
+                    ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(account).getDialogFilters();
+                    if (filters != null && filters.size() > 1 && tabId >= 0 && tabId < filters.size()) {
+                        return filters.get(tabId).unreadCount;
                     }
                     if (tabId >= 0 && tabId < SAMPLE_COUNTS.length) {
                         return SAMPLE_COUNTS[tabId];
@@ -1112,45 +1171,85 @@ public final class LagramSettingsComponents {
                     return true;
                 }
             });
-            addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_VERTICAL, 4, 4, 4, 4));
+            addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 10, 0, 10, 0));
             rebuildTabs();
         }
 
         public void rebuildTabs() {
             LagramConfig.ensureLoaded();
+            final int prevSelected = filterTabsView.getCurrentTabId();
             filterTabsView.removeTabs();
-            int style = LagramConfig.folderTabsStyle;
+            final int tabStyle = LagramConfig.folderTabsStyle;
+            final int account = UserConfig.selectedAccount;
+            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(account).getDialogFilters();
 
-            String[] icons = new String[]{"💬", "👤", "👥", "📢"};
-            String[] titles = new String[]{
-                    LocaleController.getString(R.string.FilterAllChats),
-                    LocaleController.getString(R.string.FilterContacts),
-                    LocaleController.getString(R.string.FilterGroups),
-                    LocaleController.getString(R.string.FilterChannels)
-            };
-
-            int sortId = 0;
-            for (int i = 0; i < titles.length; i++) {
-                if (i == 0 && LagramConfig.hideAllChatsFolder) {
-                    continue;
+            if (filters != null && filters.size() > 1) {
+                for (int a = 0; a < filters.size(); a++) {
+                    MessagesController.DialogFilter f = filters.get(a);
+                    if (f.isDefault()) {
+                        if (LagramConfig.hideAllChatsFolder) {
+                            continue;
+                        }
+                        String allTitle = LocaleController.getString(R.string.FilterAllChats);
+                        if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
+                            allTitle = "💬";
+                        } else if (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
+                            allTitle = "💬 " + allTitle;
+                        }
+                        filterTabsView.addTab(a, 0, allTitle, null, false, true, f.locked);
+                    } else {
+                        String icon = iconForFilterFlags(f.flags);
+                        String title = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY
+                                ? icon
+                                : (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT ? (icon + " " + f.name) : f.name);
+                        filterTabsView.addTab(a, f.localId, title, f.entities, f.title_noanimate, false, f.locked);
+                    }
                 }
-                String label;
-                if (style == LagramConfig.FOLDER_TABS_ICON_ONLY) {
-                    label = icons[i];
-                } else if (style == LagramConfig.FOLDER_TABS_TEXT_ONLY) {
-                    label = titles[i];
-                } else {
-                    label = icons[i] + " " + titles[i];
+            } else {
+                String[] icons = new String[]{"💬", "👤", "👥", "📢"};
+                String[] titles = new String[]{
+                        LocaleController.getString(R.string.FilterAllChats),
+                        LocaleController.getString(R.string.FilterContacts),
+                        LocaleController.getString(R.string.FilterGroups),
+                        LocaleController.getString(R.string.FilterChannels)
+                };
+                int sortId = 0;
+                for (int i = 0; i < titles.length; i++) {
+                    if (i == 0 && LagramConfig.hideAllChatsFolder) {
+                        continue;
+                    }
+                    String label;
+                    if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
+                        label = icons[i];
+                    } else if (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
+                        label = icons[i] + " " + titles[i];
+                    } else {
+                        label = titles[i];
+                    }
+                    filterTabsView.addTab(sortId++, i, label, null, false, i == 0, false);
                 }
-                filterTabsView.addTab(sortId++, i, label, null, false, i == 0, false);
             }
             filterTabsView.finishAddingTabs(false);
+            if (prevSelected >= 0 && filterTabsView.hasTab(prevSelected)) {
+                filterTabsView.selectTabWithId(prevSelected, 1.0f);
+            }
+            filterTabsView.applyLagramContainerStyle();
             filterTabsView.requestLayout();
             filterTabsView.invalidate();
-            if (filterTabsView.getListView() != null) {
-                filterTabsView.getListView().invalidateViews();
-            }
             invalidate();
+        }
+
+        private static String iconForFilterFlags(int fl) {
+            if ((fl & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) != 0 && (fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) == 0) {
+                return "📢";
+            } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) != 0) {
+                return "👥";
+            } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
+                return "👤";
+            } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_BOTS) != 0) {
+                return "🤖";
+            }
+            return "📁";
         }
 
         public void setNeedDivider(boolean divider) {
@@ -1162,7 +1261,7 @@ public final class LagramSettingsComponents {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(dp(56) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+                    MeasureSpec.makeMeasureSpec(dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
             );
         }
 
@@ -1196,6 +1295,336 @@ public final class LagramSettingsComponents {
             public static UItem of(int id) {
                 UItem item = UItem.ofFactory(Factory.class);
                 item.id = id;
+                return item;
+            }
+        }
+    }
+
+    // =============================================================================================
+    // 7. RealMainTabsPreviewCell
+    // Embeds REAL GlassTabView tabs (with user's avatar, News/Contacts, unread badge & bottom fade).
+    // =============================================================================================
+    public static class RealMainTabsPreviewCell extends FrameLayout {
+
+        private final Theme.ResourcesProvider resourcesProvider;
+        private final View fadeStrip;
+        private final LinearLayout capsuleRow;
+        private final ArrayList<GlassTabView> tabViews = new ArrayList<>();
+        private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int selectedIndex = 0;
+        private boolean needDivider;
+
+        public RealMainTabsPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+            super(context);
+            this.resourcesProvider = resourcesProvider;
+            setWillNotDraw(false);
+
+            final boolean isDark = Theme.isCurrentThemeDark();
+            FrameLayout stage = new FrameLayout(context);
+            GradientDrawable stageBg = new GradientDrawable();
+            stageBg.setCornerRadius(dp(16));
+            stageBg.setColor(isDark ? 0xFF0E141B : 0xFFEFF3F8);
+            stage.setBackground(stageBg);
+            addView(stage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 86, Gravity.CENTER, 12, 8, 12, 8));
+
+            fadeStrip = new View(context);
+            fadeStrip.setBackground(new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0x00000000, isDark ? 0xCC0A0F15 : 0xBBE2E8F0}
+            ));
+            stage.addView(fadeStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.BOTTOM));
+
+            capsuleRow = new LinearLayout(context);
+            capsuleRow.setOrientation(LinearLayout.HORIZONTAL);
+            capsuleRow.setGravity(Gravity.CENTER_VERTICAL);
+            capsuleRow.setPadding(dp(8), dp(4), dp(8), dp(4));
+            GradientDrawable capsuleBg = new GradientDrawable();
+            capsuleBg.setCornerRadius(dp(30));
+            capsuleBg.setColor(isDark ? 0xDD1C2733 : 0xEEFFFFFF);
+            capsuleBg.setStroke(dp(0.8f), isDark ? 0x26FFFFFF : 0x18000000);
+            capsuleRow.setBackground(capsuleBg);
+            stage.addView(capsuleRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 58, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 14, 12, 14, 10));
+
+            rebuildPreview();
+        }
+
+        public void rebuildPreview() {
+            LagramConfig.ensureLoaded();
+            final Context context = getContext();
+            if (context == null) return;
+            final int currentAccount = UserConfig.selectedAccount;
+
+            fadeStrip.setVisibility(LagramConfig.mainTabsShowBottomFade ? VISIBLE : GONE);
+            final int marginH;
+            if (LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                marginH = dp(34);
+            } else if (LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+                marginH = dp(4);
+            } else {
+                marginH = dp(14);
+            }
+            LayoutParams lp = (LayoutParams) capsuleRow.getLayoutParams();
+            if (lp != null) {
+                lp.leftMargin = marginH;
+                lp.rightMargin = marginH;
+                capsuleRow.setLayoutParams(lp);
+            }
+
+            capsuleRow.removeAllViews();
+            tabViews.clear();
+
+            GlassTabView chatsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
+            chatsTab.setCounter(LagramConfig.mainTabsShowBadge ? "37" : null, false, false);
+            tabViews.add(chatsTab);
+
+            if (LagramConfig.mainTabsShowContacts) {
+                if (MessagesController.getInstance(currentAccount).newsFeedAllowed()) {
+                    tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle));
+                } else {
+                    tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts));
+                }
+            }
+            if (LagramConfig.mainTabsShowCalls) {
+                tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls));
+            }
+            if (LagramConfig.mainTabsShowSettings) {
+                tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings));
+            }
+            if (LagramConfig.mainTabsShowProfile) {
+                GlassTabView profileTab = GlassTabView.createAvatar(context, resourcesProvider, currentAccount, R.string.MainTabsProfile);
+                profileTab.updateUserAvatar(currentAccount);
+                tabViews.add(profileTab);
+            }
+            if (LagramConfig.mainTabsShowSaved) {
+                tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages));
+            }
+            if (LagramConfig.mainTabsShowLagram) {
+                GlassTabView lTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings);
+                lTab.setText("Lagram");
+                tabViews.add(lTab);
+            }
+
+            if (selectedIndex >= tabViews.size()) {
+                selectedIndex = 0;
+            }
+            final boolean showLabels = LagramConfig.mainTabsShowLabels;
+            for (int i = 0; i < tabViews.size(); i++) {
+                final int idx = i;
+                GlassTabView tab = tabViews.get(i);
+                tab.setLabelVisible(showLabels);
+                tab.setSelected(i == selectedIndex, false);
+                tab.setOnClickListener(v -> {
+                    selectedIndex = idx;
+                    for (int k = 0; k < tabViews.size(); k++) {
+                        tabViews.get(k).setSelected(k == selectedIndex, true);
+                    }
+                });
+                capsuleRow.addView(tab, LayoutHelper.createLinear(0, 50, 1f));
+            }
+        }
+
+        public void setNeedDivider(boolean divider) {
+            this.needDivider = divider;
+            rebuildPreview();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(dp(102) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+            );
+        }
+
+        @Override
+        protected void onDraw(@NonNull Canvas canvas) {
+            super.onDraw(canvas);
+            if (needDivider) {
+                dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
+                canvas.drawLine(dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - dp(20), getMeasuredHeight() - 1, dividerPaint);
+            }
+        }
+
+        public static class Factory extends UItem.UItemFactory<RealMainTabsPreviewCell> {
+            static { setup(new Factory()); }
+
+            @Override
+            public RealMainTabsPreviewCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+                return new RealMainTabsPreviewCell(context, resourcesProvider);
+            }
+
+            @Override
+            public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                ((RealMainTabsPreviewCell) view).setNeedDivider(divider);
+            }
+
+            @Override
+            public boolean isClickable() {
+                return false;
+            }
+
+            public static UItem of(int id) {
+                UItem item = UItem.ofFactory(Factory.class);
+                item.id = id;
+                return item;
+            }
+        }
+    }
+
+    // =============================================================================================
+    // 8. PresetCarouselCell
+    // Sleek horizontal preset selector strip compatible with UniversalAdapter & listView.setSections().
+    // =============================================================================================
+    public static class PresetCarouselCell extends FrameLayout {
+
+        private final Theme.ResourcesProvider resourcesProvider;
+        private final LinearLayout row;
+        private final ArrayList<LinearLayout> cards = new ArrayList<>();
+        private final ArrayList<TextView> badges = new ArrayList<>();
+        private final ArrayList<TextView> titles = new ArrayList<>();
+        private final ArrayList<TextView> subtitles = new ArrayList<>();
+        private Utilities.Callback<Integer> onSelectCallback;
+        private int selectedIndex = -1;
+
+        public PresetCarouselCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+            super(context);
+            this.resourcesProvider = resourcesProvider;
+            HorizontalScrollView scroll = new HorizontalScrollView(context);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.setClipToPadding(false);
+            scroll.setPadding(dp(12), dp(8), dp(12), dp(8));
+            row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            scroll.addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            addView(scroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        public void bind(String[] names, String[] descs, int selectedIdx, Utilities.Callback<Integer> callback) {
+            this.onSelectCallback = callback;
+            this.selectedIndex = selectedIdx;
+            final int count = names != null ? names.length : 0;
+
+            if (cards.size() != count) {
+                row.removeAllViews();
+                cards.clear();
+                badges.clear();
+                titles.clear();
+                subtitles.clear();
+
+                final Context context = getContext();
+                for (int i = 0; i < count; i++) {
+                    final int idx = i;
+                    LinearLayout card = new LinearLayout(context);
+                    card.setOrientation(LinearLayout.VERTICAL);
+                    card.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+                    TextView badge = new TextView(context);
+                    badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+                    badge.setTypeface(AndroidUtilities.bold());
+                    badge.setPadding(dp(7), dp(2), dp(7), dp(2));
+                    card.addView(badge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+                    TextView title = new TextView(context);
+                    title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+                    title.setTypeface(AndroidUtilities.bold());
+                    title.setSingleLine(true);
+                    title.setEllipsize(TextUtils.TruncateAt.END);
+                    card.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+                    TextView sub = new TextView(context);
+                    sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+                    sub.setSingleLine(true);
+                    sub.setEllipsize(TextUtils.TruncateAt.END);
+                    card.addView(sub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+
+                    card.setOnClickListener(v -> {
+                        AndroidUtilities.vibrate(v);
+                        this.selectedIndex = idx;
+                        updateSelectionVisuals();
+                        if (onSelectCallback != null) {
+                            onSelectCallback.run(idx);
+                        }
+                    });
+
+                    cards.add(card);
+                    badges.add(badge);
+                    titles.add(title);
+                    subtitles.add(sub);
+                    row.addView(card, LayoutHelper.createLinear(134, LayoutHelper.WRAP_CONTENT, 0, 0, i == count - 1 ? 0 : 8, 0));
+                }
+            }
+
+            for (int i = 0; i < count; i++) {
+                titles.get(i).setText(names[i]);
+                subtitles.get(i).setText(descs != null && i < descs.length ? descs[i] : "");
+            }
+            updateSelectionVisuals();
+        }
+
+        private void updateSelectionVisuals() {
+            final int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+            final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            final int grayText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+            final boolean isDark = Theme.isCurrentThemeDark();
+            final int baseBg = ColorUtils.setAlphaComponent(grayText, isDark ? 24 : 18);
+
+            for (int i = 0; i < cards.size(); i++) {
+                boolean active = i == selectedIndex;
+                GradientDrawable cardBg = new GradientDrawable();
+                cardBg.setCornerRadius(dp(14));
+                cardBg.setColor(active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg);
+                if (active) {
+                    cardBg.setStroke(dpf2(1.4f), ColorUtils.setAlphaComponent(accent, 190));
+                }
+                cards.get(i).setBackground(cardBg);
+
+                TextView badge = badges.get(i);
+                badge.setText(active ? "✓ Activo" : "Estilo " + (i + 1));
+                badge.setTextColor(active ? accent : grayText);
+                badge.setBackground(Theme.createRoundRectDrawable(dp(10),
+                        active ? ColorUtils.setAlphaComponent(accent, isDark ? 56 : 36)
+                               : ColorUtils.setAlphaComponent(grayText, isDark ? 30 : 20)));
+
+                titles.get(i).setTextColor(active ? accent : textColor);
+                subtitles.get(i).setTextColor(grayText);
+            }
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(dp(94), MeasureSpec.EXACTLY)
+            );
+        }
+
+        public static class Factory extends UItem.UItemFactory<PresetCarouselCell> {
+            static { setup(new Factory()); }
+
+            @Override
+            public PresetCarouselCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+                return new PresetCarouselCell(context, resourcesProvider);
+            }
+
+            @Override
+            public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                String[] descs = item.object instanceof String[] ? (String[]) item.object : null;
+                ((PresetCarouselCell) view).bind(item.texts, descs, item.intValue, item.intCallback);
+            }
+
+            @Override
+            public boolean isClickable() {
+                return false;
+            }
+
+            public static UItem of(int id, String[] names, String[] descs, int selectedIndex, Utilities.Callback<Integer> onSelected) {
+                UItem item = UItem.ofFactory(Factory.class);
+                item.id = id;
+                item.texts = names;
+                item.object = descs;
+                item.intValue = selectedIndex;
+                item.textValue = String.valueOf(selectedIndex);
+                item.intCallback = onSelected;
                 return item;
             }
         }
