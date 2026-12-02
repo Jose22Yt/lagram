@@ -1116,7 +1116,7 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                final String method = getMessagesController().translationsAutoEnabled;
+                final String method = getMessagesController().config.translationsAutoEnabled.get();
                 LagramConfig.ensureLoaded();
                 final boolean useFastAlt = LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_FAST_ALT
                         || (LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_AUTO

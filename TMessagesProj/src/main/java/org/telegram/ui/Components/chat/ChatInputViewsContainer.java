@@ -80,6 +80,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public boolean drawInputBackground = true;
     public boolean splitIntoThreePills = false;
     public View threePillsSourceView;
+
+    /** [DICTATION] draws the listening / enhancing glow right above the input island's glass. */
+    public interface IslandDrawer {
+        void draw(Canvas canvas, Rect island);
+    }
+
+    public IslandDrawer dictationDrawer; // [DICTATION]
+    public IslandDrawer voiceRimDrawer; // [VOICE-RIM-WAVES] Night: the recording's light pulses along the island's rim
+    public IslandDrawer aiGlowDrawer; // [AI-ALWAYS] subtle Night glint around the island while the AI rewrite runs
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     public Theme.ResourcesProvider pillResourcesProvider;
     private BlurredBackgroundDrawable leftPillDrawable;
@@ -386,6 +395,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 blurredBackgroundDrawable.setBounds(tmpRect);
                 blurredBackgroundDrawable.draw(canvas);
             }
+            if (dictationDrawer != null) { // [DICTATION] glow above the island's glass, under its content
+                dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+            }
+            if (voiceRimDrawer != null) { // [VOICE-RIM-WAVES] the same slot: above the glass, under the content
+                voiceRimDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+            }
+            if (aiGlowDrawer != null) { // [AI-ALWAYS]
+                aiGlowDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+            }
         }
         if (needDrawInAppKeyboard) {
             underKeyboardBackgroundDrawable.draw(canvas);
@@ -434,9 +452,24 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         invalidate();
     }
 
+    private int inputBubbleBaseAlpha = 255;
+    private float inputBubbleExtraAlpha = 1f;
+
+    /** Extra multiplier for the input island (New Voice preview splits it into separate islands). */
+    public void setInputBubbleExtraAlpha(float extraAlpha) {
+        if (inputBubbleExtraAlpha != extraAlpha) {
+            inputBubbleExtraAlpha = extraAlpha;
+            if (blurredBackgroundDrawable != null) {
+                blurredBackgroundDrawable.setAlpha((int) (inputBubbleBaseAlpha * inputBubbleExtraAlpha));
+            }
+            invalidate();
+        }
+    }
+
     public void setInputBubbleAlpha(int alpha) {
+        inputBubbleBaseAlpha = alpha;
         if (blurredBackgroundDrawable != null) {
-            blurredBackgroundDrawable.setAlpha(alpha);
+            blurredBackgroundDrawable.setAlpha((int) (alpha * inputBubbleExtraAlpha));
         }
 
         if (leftPillDrawable != null) {
