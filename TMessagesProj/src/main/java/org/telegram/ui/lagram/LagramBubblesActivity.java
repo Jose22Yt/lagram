@@ -238,21 +238,21 @@ public class LagramBubblesActivity extends BaseFragment {
             if (!LagramConfig.glassMessagesBorder) LagramConfig.toggleGlassMessagesBorder();
             LagramConfig.setGlassMessagesAlpha(68);
             if (!LagramConfig.showBubbleTails) LagramConfig.toggleShowBubbleTails();
-            LagramConfig.setBubbleRoundingPreset(LagramConfig.ROUNDING_ROUNDED);
+            LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_ROUND);
         } else if (idx == 1) {
             if (!LagramConfig.glassMessages) LagramConfig.toggleGlassMessages();
             if (!LagramConfig.glassMessagesBorder) LagramConfig.toggleGlassMessagesBorder();
             LagramConfig.setGlassMessagesAlpha(48);
             if (!LagramConfig.showBubbleTails) LagramConfig.toggleShowBubbleTails();
-            LagramConfig.setBubbleRoundingPreset(LagramConfig.ROUNDING_ROUNDED);
+            LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_ROUND);
         } else if (idx == 2) {
             if (LagramConfig.glassMessages) LagramConfig.toggleGlassMessages();
             if (!LagramConfig.showBubbleTails) LagramConfig.toggleShowBubbleTails();
-            LagramConfig.setBubbleRoundingPreset(LagramConfig.ROUNDING_ROUNDED);
+            LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_ROUND);
         } else {
             if (LagramConfig.glassMessages) LagramConfig.toggleGlassMessages();
             if (LagramConfig.showBubbleTails) LagramConfig.toggleShowBubbleTails();
-            LagramConfig.setBubbleRoundingPreset(LagramConfig.ROUNDING_SHARP);
+            LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_SQUARE);
         }
         refreshAll(true);
     }
@@ -328,9 +328,9 @@ public class LagramBubblesActivity extends BaseFragment {
         });
 
         final TextView[] roundVal = new TextView[1];
-        roundVal[0] = addCycleRow(context, sheet, "Redondeo de burbujas", roundingName(LagramConfig.bubbleRoundingPreset), () -> {
-            LagramConfig.setBubbleRoundingPreset((LagramConfig.bubbleRoundingPreset + 1) % 4);
-            roundVal[0].setText(roundingName(LagramConfig.bubbleRoundingPreset));
+        roundVal[0] = addCycleRow(context, sheet, "Redondeo de burbujas", roundingName(LagramConfig.roundingPreset), () -> {
+            LagramConfig.setRoundingPreset((LagramConfig.roundingPreset + 1) % 4);
+            roundVal[0].setText(roundingName(LagramConfig.roundingPreset));
             refreshAll(true);
         });
 
@@ -388,7 +388,7 @@ public class LagramBubblesActivity extends BaseFragment {
         if (advancedSummaryView != null) {
             advancedSummaryView.setText(
                     "Opacidad " + LagramConfig.glassMessagesAlpha + "% · "
-                            + roundingName(LagramConfig.bubbleRoundingPreset)
+                            + roundingName(LagramConfig.roundingPreset)
                             + (LagramConfig.showBubbleTails ? " · Con colas" : " · Sin colas")
             );
         }
@@ -429,9 +429,9 @@ public class LagramBubblesActivity extends BaseFragment {
 
     private static String roundingName(int preset) {
         switch (preset) {
-            case LagramConfig.ROUNDING_SHARP: return "Compacto (12dp)";
-            case LagramConfig.ROUNDING_PILL: return "Píldora (22dp)";
-            case LagramConfig.ROUNDING_ROUNDED: return "Suave (18dp)";
+            case LagramConfig.ROUNDING_ROUND: return "Redondeado";
+            case LagramConfig.ROUNDING_SQUIRCLE: return "Squircle";
+            case LagramConfig.ROUNDING_SQUARE: return "Compacto";
             case LagramConfig.ROUNDING_DEFAULT:
             default: return "Estándar";
         }

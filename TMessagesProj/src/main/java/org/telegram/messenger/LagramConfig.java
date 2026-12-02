@@ -855,8 +855,8 @@ public final class LagramConfig {
                 folderTabsCentered = false;
                 break;
         }
-        SharedPreferences prefs = getPrefs();
-        if (prefs != null) {
+        if (ApplicationLoader.applicationContext != null) {
+            SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit()
                     .putInt("folderTabsIndicator", folderTabsIndicator)
                     .putInt("folderTabsContainer", folderTabsContainer)

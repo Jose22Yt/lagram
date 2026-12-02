@@ -1292,7 +1292,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_EDIT_PRICE = 107;
     public final static int OPTION_GIFT = 108;
     public final static int OPTION_EDIT_TODO = 109;
-    public final static int OPTION_EDIT_HISTORY = 119;
+    public final static int OPTION_EDIT_HISTORY = 919;
     public final static int OPTION_ADD_TO_TODO = 110;
 
     public final static int OPTION_SUGGESTION_EDIT_PRICE = 111;
