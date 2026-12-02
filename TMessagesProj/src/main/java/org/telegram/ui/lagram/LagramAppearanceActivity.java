@@ -22,6 +22,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
     public static final int SUB_FOLDERS = 2;
     public static final int SUB_CLEAN_UI = 3;
     public static final int SUB_INTERFACE_DETAILS = 4;
+    public static final int SUB_BOTTOM_BAR = 5;
 
     private final int subPage;
 
@@ -29,6 +30,19 @@ public class LagramAppearanceActivity extends UniversalFragment {
     private static final int ID_NAV_FOLDERS = 101;
     private static final int ID_NAV_CLEAN_UI = 102;
     private static final int ID_NAV_DETAILS = 103;
+    private static final int ID_NAV_BOTTOM_BAR = 104;
+
+    private static final int ID_TABS_PRESET = 60;
+    private static final int ID_TABS_SHOW_LABELS = 61;
+    private static final int ID_TABS_SHOW_BADGE = 62;
+    private static final int ID_TABS_SHOW_FADE = 63;
+    private static final int ID_TABS_WIDTH_MODE = 64;
+    private static final int ID_TABS_CONTACTS = 65;
+    private static final int ID_TABS_CALLS = 66;
+    private static final int ID_TABS_SETTINGS = 67;
+    private static final int ID_TABS_PROFILE = 68;
+    private static final int ID_TABS_SAVED = 69;
+    private static final int ID_TABS_LAGRAM = 70;
 
     private static final int ID_PREVIEW_BUBBLES = 1;
     private static final int ID_GLASS_MESSAGES = 2;
@@ -78,6 +92,8 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 return LocaleController.getString(R.string.LagramUiVisibilityHeader);
             case SUB_INTERFACE_DETAILS:
                 return LocaleController.getString(R.string.LagramDetailsHeader);
+            case SUB_BOTTOM_BAR:
+                return "Barra inferior principal";
             case SUB_HOME:
             default:
                 return LocaleController.getString(R.string.LagramCategoryAppearance);
@@ -175,14 +191,124 @@ public class LagramAppearanceActivity extends UniversalFragment {
                     null
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_BOTTOM_BAR,
+                    IconBackgroundColors.BLUE_DEEP,
+                    R.drawable.msg_folders,
+                    LagramConfig.withNewBadge("Barra inferior principal"),
+                    "Pestañas visibles, etiquetas, contador, ancho y presets",
+                    LagramConfig.getMainTabsVisibleCount() + " pestañas"
+            ));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_DETAILS,
                     IconBackgroundColors.CYAN,
                     R.drawable.msg_info,
-                    "Barra iOS 27, Animaciones y Detalles",
+                    "Animaciones, AMOLED y Detalles",
                     "Fondo AMOLED, segundos en hora, ID/DC y velocidad",
                     null
             ));
             items.add(UItem.asShadow(LocaleController.getString(R.string.LagramAppearanceInfo)));
+            return;
+        }
+
+        if (subPage == SUB_BOTTOM_BAR) {
+            items.add(UItem.asHeader("PRESETS RÁPIDOS"));
+            int activePreset = LagramConfig.MAIN_TABS_PRESET_CLASSIC;
+            if (!LagramConfig.mainTabsShowLabels) {
+                activePreset = LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY;
+            } else if (LagramConfig.mainTabsShowSaved && LagramConfig.mainTabsShowCalls) {
+                activePreset = LagramConfig.MAIN_TABS_PRESET_FULL;
+            } else if (!LagramConfig.mainTabsShowContacts && LagramConfig.mainTabsWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                activePreset = LagramConfig.MAIN_TABS_PRESET_MINIMAL;
+            }
+            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    ID_TABS_PRESET,
+                    "Estilo de barra",
+                    new String[]{"Clásico", "Minimal", "Íconos", "Full"},
+                    activePreset,
+                    which -> {
+                        LagramConfig.applyMainTabsPreset(which);
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(true);
+                        }
+                    }
+            ));
+            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    ID_TABS_WIDTH_MODE,
+                    "Ancho de la cápsula",
+                    new String[]{"Auto", "Compacta", "Ancha"},
+                    LagramConfig.mainTabsWidthMode,
+                    LagramConfig::setMainTabsWidthMode
+            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("ESTILO VISUAL"));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_SHOW_LABELS,
+                    R.drawable.msg_edit,
+                    "Mostrar etiquetas de texto",
+                    "Desactívalo para una barra minimalista de solo íconos centrados",
+                    LagramConfig.mainTabsShowLabels
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_SHOW_BADGE,
+                    R.drawable.msg_notifications,
+                    "Mostrar contador de no leídos",
+                    "Muestra el globo numérico de chats pendientes en la pestaña Chats",
+                    LagramConfig.mainTabsShowBadge
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_SHOW_FADE,
+                    R.drawable.msg_photo_blur,
+                    "Degradado inferior detrás de la barra",
+                    "Suaviza el borde inferior de la lista debajo de la cápsula flotante",
+                    LagramConfig.mainTabsShowBottomFade
+            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("PESTAÑAS VISIBLES (CHATS SIEMPRE ACTIVO)"));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_CONTACTS,
+                    R.drawable.msg_contacts,
+                    "Contactos",
+                    "Mostrar pestaña de contactos en la barra inferior",
+                    LagramConfig.mainTabsShowContacts
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_CALLS,
+                    R.drawable.msg_calls,
+                    "Llamadas",
+                    "Mostrar pestaña de llamadas recientes",
+                    LagramConfig.mainTabsShowCalls
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_SETTINGS,
+                    R.drawable.msg_settings_old,
+                    "Ajustes",
+                    "Mostrar acceso directo a los ajustes de Telegram",
+                    LagramConfig.mainTabsShowSettings
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_PROFILE,
+                    R.drawable.msg_openprofile,
+                    "Perfil",
+                    "Mostrar tu avatar y perfil en la barra inferior",
+                    LagramConfig.mainTabsShowProfile
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_SAVED,
+                    R.drawable.msg_saved,
+                    "Mensajes Guardados",
+                    "Acceso directo en un toque a tus Mensajes Guardados",
+                    LagramConfig.mainTabsShowSaved
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_TABS_LAGRAM,
+                    R.drawable.msg_theme,
+                    "Ajustes de Lagram",
+                    "Acceso directo en un toque al panel de Lagram",
+                    LagramConfig.mainTabsShowLagram
+            ));
+            items.add(UItem.asShadow("Los cambios se aplican automáticamente al volver a la pantalla principal."));
             return;
         }
 
@@ -377,11 +503,50 @@ public class LagramAppearanceActivity extends UniversalFragment {
             case ID_NAV_DETAILS:
                 presentFragment(new LagramAppearanceActivity(SUB_INTERFACE_DETAILS));
                 return;
+            case ID_NAV_BOTTOM_BAR:
+                presentFragment(new LagramAppearanceActivity(SUB_BOTTOM_BAR));
+                return;
         }
 
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
+            case ID_TABS_SHOW_LABELS:
+                newVal = LagramConfig.toggleMainTabsShowLabels();
+                checkChanged = true;
+                break;
+            case ID_TABS_SHOW_BADGE:
+                newVal = LagramConfig.toggleMainTabsShowBadge();
+                checkChanged = true;
+                break;
+            case ID_TABS_SHOW_FADE:
+                newVal = LagramConfig.toggleMainTabsShowBottomFade();
+                checkChanged = true;
+                break;
+            case ID_TABS_CONTACTS:
+                newVal = LagramConfig.toggleMainTabsShowContacts();
+                checkChanged = true;
+                break;
+            case ID_TABS_CALLS:
+                newVal = LagramConfig.toggleMainTabsShowCalls();
+                checkChanged = true;
+                break;
+            case ID_TABS_SETTINGS:
+                newVal = LagramConfig.toggleMainTabsShowSettings();
+                checkChanged = true;
+                break;
+            case ID_TABS_PROFILE:
+                newVal = LagramConfig.toggleMainTabsShowProfile();
+                checkChanged = true;
+                break;
+            case ID_TABS_SAVED:
+                newVal = LagramConfig.toggleMainTabsShowSaved();
+                checkChanged = true;
+                break;
+            case ID_TABS_LAGRAM:
+                newVal = LagramConfig.toggleMainTabsShowLagram();
+                checkChanged = true;
+                break;
             case ID_GLASS_MESSAGES:
                 newVal = LagramConfig.toggleGlassMessages();
                 checkChanged = true;

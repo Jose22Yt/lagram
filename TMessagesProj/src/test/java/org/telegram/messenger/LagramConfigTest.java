@@ -167,6 +167,35 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void mainBottomBarCustomizationPresetsAndBoundsWork() {
+        assertEquals(4, LagramConfig.getMainTabsVisibleCount());
+        assertTrue(LagramConfig.mainTabsShowLabels);
+        assertTrue(LagramConfig.mainTabsShowBadge);
+        assertTrue(LagramConfig.mainTabsShowBottomFade);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_AUTO, LagramConfig.mainTabsWidthMode);
+
+        LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_MINIMAL);
+        assertEquals(3, LagramConfig.getMainTabsVisibleCount());
+        assertFalse(LagramConfig.mainTabsShowContacts);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_COMPACT, LagramConfig.mainTabsWidthMode);
+
+        LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY);
+        assertFalse(LagramConfig.mainTabsShowLabels);
+        assertFalse(LagramConfig.mainTabsShowBottomFade);
+
+        LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_FULL);
+        assertEquals(6, LagramConfig.getMainTabsVisibleCount());
+        assertTrue(LagramConfig.mainTabsShowSaved);
+        assertTrue(LagramConfig.mainTabsShowCalls);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_WIDE, LagramConfig.mainTabsWidthMode);
+
+        LagramConfig.setMainTabsWidthMode(99);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_WIDE, LagramConfig.mainTabsWidthMode);
+        LagramConfig.setMainTabsWidthMode(-5);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_AUTO, LagramConfig.mainTabsWidthMode);
+    }
+
+    @Test
     public void importFromJsonRejectsNullAndBlankInput() {
         assertFalse(LagramConfig.importFromJson(null));
         assertFalse(LagramConfig.importFromJson(""));

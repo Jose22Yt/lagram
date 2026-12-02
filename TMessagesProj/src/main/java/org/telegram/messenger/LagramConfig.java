@@ -173,6 +173,27 @@ public final class LagramConfig {
     public static boolean rememberLastFolder = false;
     public static int roundingPreset = ROUNDING_DEFAULT;
 
+    // Main Bottom Navigation Bar Customization (inspired by Bottom Bar Customizer)
+    public static final int MAIN_TABS_WIDTH_AUTO = 0;
+    public static final int MAIN_TABS_WIDTH_COMPACT = 1;
+    public static final int MAIN_TABS_WIDTH_WIDE = 2;
+
+    public static final int MAIN_TABS_PRESET_CLASSIC = 0;
+    public static final int MAIN_TABS_PRESET_MINIMAL = 1;
+    public static final int MAIN_TABS_PRESET_ICONS_ONLY = 2;
+    public static final int MAIN_TABS_PRESET_FULL = 3;
+
+    public static boolean mainTabsShowContacts = true;
+    public static boolean mainTabsShowCalls = false;
+    public static boolean mainTabsShowSettings = true;
+    public static boolean mainTabsShowProfile = true;
+    public static boolean mainTabsShowSaved = false;
+    public static boolean mainTabsShowLagram = false;
+    public static boolean mainTabsShowLabels = true;
+    public static boolean mainTabsShowBadge = true;
+    public static boolean mainTabsShowBottomFade = true;
+    public static int mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
+
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
     public static boolean messageFocusBlur = true;
@@ -299,6 +320,18 @@ public final class LagramConfig {
         showFolderCounters = prefs.getBoolean("showFolderCounters", true);
         rememberLastFolder = prefs.getBoolean("rememberLastFolder", false);
         roundingPreset = prefs.getInt("roundingPreset", ROUNDING_DEFAULT);
+
+        // Main Bottom Navigation Bar
+        mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", true);
+        mainTabsShowCalls = prefs.getBoolean("mainTabsShowCalls", false);
+        mainTabsShowSettings = prefs.getBoolean("mainTabsShowSettings", true);
+        mainTabsShowProfile = prefs.getBoolean("mainTabsShowProfile", true);
+        mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
+        mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
+        mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
+        mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
+        mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
+        mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
 
         // Chats & Message Focus
         messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -632,6 +665,159 @@ public final class LagramConfig {
 
     public static int getEffectiveBubbleRadiusDp() {
         return 15;
+    }
+
+    // --- Main Bottom Navigation Bar setters/toggles ---
+    public static boolean toggleMainTabsShowContacts() {
+        ensureLoaded();
+        mainTabsShowContacts = !mainTabsShowContacts;
+        saveBoolean("mainTabsShowContacts", mainTabsShowContacts);
+        return mainTabsShowContacts;
+    }
+
+    public static boolean toggleMainTabsShowCalls() {
+        ensureLoaded();
+        mainTabsShowCalls = !mainTabsShowCalls;
+        saveBoolean("mainTabsShowCalls", mainTabsShowCalls);
+        return mainTabsShowCalls;
+    }
+
+    public static boolean toggleMainTabsShowSettings() {
+        ensureLoaded();
+        mainTabsShowSettings = !mainTabsShowSettings;
+        saveBoolean("mainTabsShowSettings", mainTabsShowSettings);
+        return mainTabsShowSettings;
+    }
+
+    public static boolean toggleMainTabsShowProfile() {
+        ensureLoaded();
+        mainTabsShowProfile = !mainTabsShowProfile;
+        saveBoolean("mainTabsShowProfile", mainTabsShowProfile);
+        return mainTabsShowProfile;
+    }
+
+    public static boolean toggleMainTabsShowSaved() {
+        ensureLoaded();
+        mainTabsShowSaved = !mainTabsShowSaved;
+        saveBoolean("mainTabsShowSaved", mainTabsShowSaved);
+        return mainTabsShowSaved;
+    }
+
+    public static boolean toggleMainTabsShowLagram() {
+        ensureLoaded();
+        mainTabsShowLagram = !mainTabsShowLagram;
+        saveBoolean("mainTabsShowLagram", mainTabsShowLagram);
+        return mainTabsShowLagram;
+    }
+
+    public static boolean toggleMainTabsShowLabels() {
+        ensureLoaded();
+        mainTabsShowLabels = !mainTabsShowLabels;
+        saveBoolean("mainTabsShowLabels", mainTabsShowLabels);
+        return mainTabsShowLabels;
+    }
+
+    public static boolean toggleMainTabsShowBadge() {
+        ensureLoaded();
+        mainTabsShowBadge = !mainTabsShowBadge;
+        saveBoolean("mainTabsShowBadge", mainTabsShowBadge);
+        return mainTabsShowBadge;
+    }
+
+    public static boolean toggleMainTabsShowBottomFade() {
+        ensureLoaded();
+        mainTabsShowBottomFade = !mainTabsShowBottomFade;
+        saveBoolean("mainTabsShowBottomFade", mainTabsShowBottomFade);
+        return mainTabsShowBottomFade;
+    }
+
+    public static void setMainTabsWidthMode(int mode) {
+        ensureLoaded();
+        mainTabsWidthMode = clampInt(mode, MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
+        saveInt("mainTabsWidthMode", mainTabsWidthMode);
+    }
+
+    public static int getMainTabsVisibleCount() {
+        ensureLoaded();
+        int count = 1; // Chats is always visible
+        if (mainTabsShowContacts) count++;
+        if (mainTabsShowCalls) count++;
+        if (mainTabsShowSettings) count++;
+        if (mainTabsShowProfile) count++;
+        if (mainTabsShowSaved) count++;
+        if (mainTabsShowLagram) count++;
+        return count;
+    }
+
+    public static void applyMainTabsPreset(int preset) {
+        ensureLoaded();
+        switch (preset) {
+            case MAIN_TABS_PRESET_MINIMAL:
+                mainTabsShowContacts = false;
+                mainTabsShowCalls = false;
+                mainTabsShowSettings = true;
+                mainTabsShowProfile = true;
+                mainTabsShowSaved = false;
+                mainTabsShowLagram = false;
+                mainTabsShowLabels = true;
+                mainTabsShowBadge = true;
+                mainTabsShowBottomFade = true;
+                mainTabsWidthMode = MAIN_TABS_WIDTH_COMPACT;
+                break;
+            case MAIN_TABS_PRESET_ICONS_ONLY:
+                mainTabsShowContacts = true;
+                mainTabsShowCalls = false;
+                mainTabsShowSettings = true;
+                mainTabsShowProfile = true;
+                mainTabsShowSaved = false;
+                mainTabsShowLagram = false;
+                mainTabsShowLabels = false;
+                mainTabsShowBadge = true;
+                mainTabsShowBottomFade = false;
+                mainTabsWidthMode = MAIN_TABS_WIDTH_COMPACT;
+                break;
+            case MAIN_TABS_PRESET_FULL:
+                mainTabsShowContacts = true;
+                mainTabsShowCalls = true;
+                mainTabsShowSettings = true;
+                mainTabsShowProfile = true;
+                mainTabsShowSaved = true;
+                mainTabsShowLagram = false;
+                mainTabsShowLabels = true;
+                mainTabsShowBadge = true;
+                mainTabsShowBottomFade = true;
+                mainTabsWidthMode = MAIN_TABS_WIDTH_WIDE;
+                break;
+            case MAIN_TABS_PRESET_CLASSIC:
+            default:
+                mainTabsShowContacts = true;
+                mainTabsShowCalls = false;
+                mainTabsShowSettings = true;
+                mainTabsShowProfile = true;
+                mainTabsShowSaved = false;
+                mainTabsShowLagram = false;
+                mainTabsShowLabels = true;
+                mainTabsShowBadge = true;
+                mainTabsShowBottomFade = true;
+                mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
+                break;
+        }
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("mainTabsShowContacts", mainTabsShowContacts)
+                    .putBoolean("mainTabsShowCalls", mainTabsShowCalls)
+                    .putBoolean("mainTabsShowSettings", mainTabsShowSettings)
+                    .putBoolean("mainTabsShowProfile", mainTabsShowProfile)
+                    .putBoolean("mainTabsShowSaved", mainTabsShowSaved)
+                    .putBoolean("mainTabsShowLagram", mainTabsShowLagram)
+                    .putBoolean("mainTabsShowLabels", mainTabsShowLabels)
+                    .putBoolean("mainTabsShowBadge", mainTabsShowBadge)
+                    .putBoolean("mainTabsShowBottomFade", mainTabsShowBottomFade)
+                    .putInt("mainTabsWidthMode", mainTabsWidthMode)
+                    .apply();
+        }
     }
 
     // --- Chats & Message Focus setters/toggles ---
@@ -1411,6 +1597,16 @@ public final class LagramConfig {
             obj.put("showFolderCounters", showFolderCounters);
             obj.put("rememberLastFolder", rememberLastFolder);
             obj.put("roundingPreset", roundingPreset);
+            obj.put("mainTabsShowContacts", mainTabsShowContacts);
+            obj.put("mainTabsShowCalls", mainTabsShowCalls);
+            obj.put("mainTabsShowSettings", mainTabsShowSettings);
+            obj.put("mainTabsShowProfile", mainTabsShowProfile);
+            obj.put("mainTabsShowSaved", mainTabsShowSaved);
+            obj.put("mainTabsShowLagram", mainTabsShowLagram);
+            obj.put("mainTabsShowLabels", mainTabsShowLabels);
+            obj.put("mainTabsShowBadge", mainTabsShowBadge);
+            obj.put("mainTabsShowBottomFade", mainTabsShowBottomFade);
+            obj.put("mainTabsWidthMode", mainTabsWidthMode);
             obj.put("messageFocusEnabled", messageFocusEnabled);
             obj.put("messageFocusBlur", messageFocusBlur);
             obj.put("messageFocusStyle", messageFocusStyle);
@@ -1530,6 +1726,16 @@ public final class LagramConfig {
             if (obj.has("showFolderCounters")) editor.putBoolean("showFolderCounters", obj.getBoolean("showFolderCounters"));
             if (obj.has("rememberLastFolder")) editor.putBoolean("rememberLastFolder", obj.getBoolean("rememberLastFolder"));
             if (obj.has("roundingPreset")) editor.putInt("roundingPreset", clampInt(obj.getInt("roundingPreset"), ROUNDING_DEFAULT, ROUNDING_SQUARE));
+            if (obj.has("mainTabsShowContacts")) editor.putBoolean("mainTabsShowContacts", obj.getBoolean("mainTabsShowContacts"));
+            if (obj.has("mainTabsShowCalls")) editor.putBoolean("mainTabsShowCalls", obj.getBoolean("mainTabsShowCalls"));
+            if (obj.has("mainTabsShowSettings")) editor.putBoolean("mainTabsShowSettings", obj.getBoolean("mainTabsShowSettings"));
+            if (obj.has("mainTabsShowProfile")) editor.putBoolean("mainTabsShowProfile", obj.getBoolean("mainTabsShowProfile"));
+            if (obj.has("mainTabsShowSaved")) editor.putBoolean("mainTabsShowSaved", obj.getBoolean("mainTabsShowSaved"));
+            if (obj.has("mainTabsShowLagram")) editor.putBoolean("mainTabsShowLagram", obj.getBoolean("mainTabsShowLagram"));
+            if (obj.has("mainTabsShowLabels")) editor.putBoolean("mainTabsShowLabels", obj.getBoolean("mainTabsShowLabels"));
+            if (obj.has("mainTabsShowBadge")) editor.putBoolean("mainTabsShowBadge", obj.getBoolean("mainTabsShowBadge"));
+            if (obj.has("mainTabsShowBottomFade")) editor.putBoolean("mainTabsShowBottomFade", obj.getBoolean("mainTabsShowBottomFade"));
+            if (obj.has("mainTabsWidthMode")) editor.putInt("mainTabsWidthMode", clampInt(obj.getInt("mainTabsWidthMode"), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
             if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
@@ -1644,6 +1850,16 @@ public final class LagramConfig {
         showFolderCounters = true;
         rememberLastFolder = false;
         roundingPreset = ROUNDING_DEFAULT;
+        mainTabsShowContacts = true;
+        mainTabsShowCalls = false;
+        mainTabsShowSettings = true;
+        mainTabsShowProfile = true;
+        mainTabsShowSaved = false;
+        mainTabsShowLagram = false;
+        mainTabsShowLabels = true;
+        mainTabsShowBadge = true;
+        mainTabsShowBottomFade = true;
+        mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;

@@ -107,6 +107,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int INDEX_CALLS = 3;
     private static final int INDEX_PROFILE = 4;
 
+    private GlassTabView savedTabView;
+    private GlassTabView lagramTabView;
+
     private static int indexToPosition(int index) {
         return index > 2 ? index - 1 : index;
     }
@@ -288,14 +291,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void onResume() {
         super.onResume();
         blur3_updateColors();
+        applyLagramBottomBarConfig(true);
         checkContactsTabBadge();
         checkUnreadCount(true);
+        checkUi_fadeView();
 
         showAccountChangeHint();
     }
 
     private void checkContactsTabBadge() {
         if (tabsView != null && tabs[INDEX_CONTACTS] != null) {
+            org.telegram.messenger.LagramConfig.ensureLoaded();
+            if (!org.telegram.messenger.LagramConfig.mainTabsShowBadge) {
+                tabs[INDEX_CONTACTS].setCounter(null, true, true);
+                return;
+            }
             final boolean hasPermission = Build.VERSION.SDK_INT >= 23 && ContactsController.hasContactsPermission();
             if (hasPermission) {
                 MessagesController.getGlobalNotificationsSettings().edit().putBoolean("askAboutContacts2", true).apply();
@@ -366,7 +376,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.addView(tabs[index]);
             tabsView.setViewVisible(view, true, false);
         }
-        checkUi_callTabVisible(getUserConfig().showCallsTab, false);
+
+        savedTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages);
+        savedTabView.setOnClickListener(v -> {
+            Bundle args = new Bundle();
+            args.putLong("user_id", getUserConfig().getClientUserId());
+            presentFragment(new ChatActivity(args));
+        });
+        tabsView.addView(savedTabView);
+        tabsView.setViewVisible(savedTabView, false, false);
+
+        lagramTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettingsTitle);
+        lagramTabView.setText("Lagram");
+        lagramTabView.setOnClickListener(v -> presentFragment(new LagramSettingsActivity()));
+        tabsView.addView(lagramTabView);
+        tabsView.setViewVisible(lagramTabView, false, false);
+
+        applyLagramBottomBarConfig(false);
 
         selectTab(viewPager.getCurrentPosition(), false);
 
@@ -417,6 +443,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void checkUnreadCount(boolean animated) {
         if (tabsView == null) {
+            return;
+        }
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        if (!org.telegram.messenger.LagramConfig.mainTabsShowBadge) {
+            tabs[INDEX_CHATS].setCounter(null, false, animated);
             return;
         }
 
@@ -1083,7 +1114,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float isProfile = 1f - MathUtils.clamp(Math.abs(POSITION_PROFILE - animatedPosition), 0, 1);
         final float hide = 1f - AndroidUtilities.getNavigationBarThirdButtonsFactor(0, 1f, navigationBarHeight);
         float alpha = (1f - isProfile * hide) * animatorTabsVisible.getFloatValue();
-        if (tabletLayout) {
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        if (tabletLayout || !org.telegram.messenger.LagramConfig.mainTabsShowBottomFade) {
             alpha = 0.0f;
         }
 
@@ -1109,10 +1141,57 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
-        if (tabsView != null) {
-            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callTabsVisible, animated);
-            tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
+        applyLagramBottomBarConfig(animated);
+    }
+
+    private void applyLagramBottomBarConfig(boolean animated) {
+        if (tabsView == null || tabs == null) {
+            return;
         }
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        final boolean showContacts = org.telegram.messenger.LagramConfig.mainTabsShowContacts;
+        final boolean showCalls = org.telegram.messenger.LagramConfig.mainTabsShowCalls;
+        final boolean showSettings = org.telegram.messenger.LagramConfig.mainTabsShowSettings;
+        final boolean showProfile = org.telegram.messenger.LagramConfig.mainTabsShowProfile;
+        final boolean showSaved = org.telegram.messenger.LagramConfig.mainTabsShowSaved;
+        final boolean showLagram = org.telegram.messenger.LagramConfig.mainTabsShowLagram;
+        final boolean showLabels = org.telegram.messenger.LagramConfig.mainTabsShowLabels;
+
+        tabsView.setViewVisible(tabs[INDEX_CHATS], true, animated);
+        tabsView.setViewVisible(tabs[INDEX_CONTACTS], showContacts, animated);
+        tabsView.setViewVisible(tabs[INDEX_SETTINGS], showSettings, animated);
+        tabsView.setViewVisible(tabs[INDEX_CALLS], showCalls, animated);
+        tabsView.setViewVisible(tabs[INDEX_PROFILE], showProfile, animated);
+        if (savedTabView != null) {
+            tabsView.setViewVisible(savedTabView, showSaved, animated);
+        }
+        if (lagramTabView != null) {
+            tabsView.setViewVisible(lagramTabView, showLagram, animated);
+        }
+
+        for (GlassTabView tab : tabs) {
+            if (tab != null) {
+                tab.setLabelVisible(showLabels);
+            }
+        }
+        if (savedTabView != null) {
+            savedTabView.setLabelVisible(showLabels);
+        }
+        if (lagramTabView != null) {
+            lagramTabView.setLabelVisible(showLabels);
+        }
+
+        final int visibleCount = org.telegram.messenger.LagramConfig.getMainTabsVisibleCount();
+        final int maxWidthDp;
+        if (org.telegram.messenger.LagramConfig.mainTabsWidthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+            maxWidthDp = Math.min(268, Math.max(168, visibleCount * (showLabels ? 68 : 58)));
+        } else if (org.telegram.messenger.LagramConfig.mainTabsWidthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+            maxWidthDp = 368;
+        } else {
+            maxWidthDp = Math.min(344, Math.max(180, visibleCount * (showLabels ? 82 : 68)));
+        }
+        tabsView.setMaxWidth(dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        tabsView.requestLayout();
     }
 
     @Override
