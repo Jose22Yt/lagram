@@ -660,10 +660,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             textView.setVisibility(targetVis);
         }
         final float iconTy = visible ? 0f : dp(7.5f);
-        if (imageView != null) {
+        if (imageView != null && imageView.getTranslationY() != iconTy) {
             imageView.setTranslationY(iconTy);
         }
-        if (backupImageView != null) {
+        if (backupImageView != null && backupImageView.getTranslationY() != iconTy) {
             backupImageView.setTranslationY(iconTy);
         }
     }

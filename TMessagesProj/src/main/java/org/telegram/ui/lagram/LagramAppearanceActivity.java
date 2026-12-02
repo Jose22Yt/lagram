@@ -284,7 +284,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
                     ID_TABS_SETTINGS,
                     R.drawable.msg_settings_old,
                     "Ajustes",
-                    "Mostrar acceso directo a los ajustes de Telegram",
+                    "Mostrar acceso directo a los ajustes principales",
                     LagramConfig.mainTabsShowSettings
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(

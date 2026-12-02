@@ -831,7 +831,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         if (!hideBloat) {
-            items.add(UItem.asHeader("TELEGRAM"));
+            items.add(UItem.asHeader("LAGRAM"));
             if (!getMessagesController().premiumFeaturesBlocked()) {
                 items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
             }

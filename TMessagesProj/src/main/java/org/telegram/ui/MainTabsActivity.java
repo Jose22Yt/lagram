@@ -1233,6 +1233,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
     }
 
+    private int lastAppliedBottomBarHash = Integer.MIN_VALUE;
+
     private void applyLagramBottomBarConfig(boolean animated) {
         if (tabsView == null || tabs == null) {
             return;
@@ -1245,6 +1247,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean showSaved = org.telegram.messenger.LagramConfig.mainTabsShowSaved;
         final boolean showLagram = org.telegram.messenger.LagramConfig.mainTabsShowLagram;
         final boolean showLabels = org.telegram.messenger.LagramConfig.mainTabsShowLabels;
+        final int widthMode = org.telegram.messenger.LagramConfig.mainTabsWidthMode;
+
+        final int configHash = (showContacts ? 1 : 0)
+                | (showCalls ? 2 : 0)
+                | (showSettings ? 4 : 0)
+                | (showProfile ? 8 : 0)
+                | (showSaved ? 16 : 0)
+                | (showLagram ? 32 : 0)
+                | (showLabels ? 64 : 0)
+                | (newsTabShown ? 128 : 0)
+                | (widthMode << 8);
+        if (configHash == lastAppliedBottomBarHash) {
+            return;
+        }
+        lastAppliedBottomBarHash = configHash;
 
         tabsView.setViewVisible(tabs[INDEX_CHATS], true, animated);
         tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown && showContacts, animated);
@@ -1273,9 +1290,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         final int visibleCount = org.telegram.messenger.LagramConfig.getMainTabsVisibleCount();
         final int maxWidthDp;
-        if (org.telegram.messenger.LagramConfig.mainTabsWidthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+        if (widthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
             maxWidthDp = Math.min(268, Math.max(168, visibleCount * (showLabels ? 68 : 58)));
-        } else if (org.telegram.messenger.LagramConfig.mainTabsWidthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+        } else if (widthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_WIDE) {
             maxWidthDp = 368;
         } else {
             maxWidthDp = Math.min(344, Math.max(180, visibleCount * (showLabels ? 82 : 68)));

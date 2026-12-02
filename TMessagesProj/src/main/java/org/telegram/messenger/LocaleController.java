@@ -1268,7 +1268,7 @@ public class LocaleController {
                     name = null;
                 }
                 if (name != null && name.equals("string") && value != null && attrName != null && value.length() != 0 && attrName.length() != 0) {
-                    stringMap.put(attrName, value);
+                    stringMap.put(attrName, preserveEscapes ? value : rebrandLagramString(value));
                     name = null;
                     value = null;
                     attrName = null;
@@ -1473,6 +1473,30 @@ public class LocaleController {
         return getStringInternal(key, null, res);
     }
 
+    private static final java.util.regex.Pattern LAGRAM_REBRAND_PATTERN =
+            java.util.regex.Pattern.compile("(?<![@./])\\bTelegram\\b(?!\\.(?:org|me|dog|com))");
+    private static final java.util.regex.Pattern LAGRAM_REBRAND_UPPER_PATTERN =
+            java.util.regex.Pattern.compile("(?<![@./])\\bTELEGRAM\\b(?!\\.(?:ORG|ME|DOG|COM))");
+
+    public static String rebrandLagramString(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        final boolean hasMixed = value.indexOf("Telegram") >= 0;
+        final boolean hasUpper = value.indexOf("TELEGRAM") >= 0;
+        if (!hasMixed && !hasUpper) {
+            return value;
+        }
+        String result = value;
+        if (hasMixed) {
+            result = LAGRAM_REBRAND_PATTERN.matcher(result).replaceAll("Lagram");
+        }
+        if (hasUpper) {
+            result = LAGRAM_REBRAND_UPPER_PATTERN.matcher(result).replaceAll("LAGRAM");
+        }
+        return result;
+    }
+
     private String getStringInternal(String key, String fallback, int res) {
         if (res == R.string.AppName || res == R.string.AppNameBeta || "AppName".equals(key) || "AppNameBeta".equals(key)) {
             return "Lagram";
@@ -1481,10 +1505,7 @@ public class LocaleController {
         if (value == null) {
             return "LOC_ERR:" + key;
         }
-        if (value.contains("Telegram para Android") || value.contains("Telegram for Android")) {
-            return value.replace("Telegram", "Lagram");
-        }
-        return value;
+        return rebrandLagramString(value);
     }
 
     public static String getServerString(String key) {
