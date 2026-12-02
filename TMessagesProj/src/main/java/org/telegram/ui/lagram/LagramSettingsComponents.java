@@ -1574,7 +1574,7 @@ public final class LagramSettingsComponents {
                 cardBg.setCornerRadius(dp(14));
                 cardBg.setColor(active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg);
                 if (active) {
-                    cardBg.setStroke(dpf2(1.4f), ColorUtils.setAlphaComponent(accent, 190));
+                    cardBg.setStroke(dp(1.4f), ColorUtils.setAlphaComponent(accent, 190));
                 }
                 cards.get(i).setBackground(cardBg);
 
