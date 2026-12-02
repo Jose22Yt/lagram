@@ -278,7 +278,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private View findSelectedTab() {
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
-            if (child.getVisibility() != View.VISIBLE) {
+            if (child.getVisibility() != View.VISIBLE || !isViewVisible(child)) {
                 continue;
             }
 
@@ -301,7 +301,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
-            if (child.getVisibility() != View.VISIBLE) {
+            if (child.getVisibility() != View.VISIBLE || !isViewVisible(child)) {
                 continue;
             }
 
@@ -394,7 +394,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         for (int i = parent.getChildCount() - 1; i >= 0; i--) {
             View child = parent.getChildAt(i);
 
-            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) continue;
 
             if (x >= child.getLeft() && x <= child.getRight()
                     && y >= child.getTop() && y <= child.getBottom()) {
@@ -632,7 +632,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         for (int i = 0; i < parent.getChildCount(); i++) {
             View view = parent.getChildAt(i);
-            if (view == null || view.getVisibility() != View.VISIBLE) {
+            if (view == null || view.getVisibility() != View.VISIBLE || view.getWidth() <= 0) {
                 continue;
             }
 
@@ -664,7 +664,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         for (int i = 0; i < parent.getChildCount(); i++) {
             View view = parent.getChildAt(i);
-            if (view == null || view.getVisibility() != View.VISIBLE) {
+            if (view == null || view.getVisibility() != View.VISIBLE || view.getWidth() <= 0) {
                 continue;
             }
 
@@ -690,7 +690,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         for (int i = 0; i < parent.getChildCount(); i++) {
             View view = parent.getChildAt(i);
-            if (view == null || view.getVisibility() != View.VISIBLE) {
+            if (view == null || view.getVisibility() != View.VISIBLE || view.getWidth() <= 0) {
                 continue;
             }
 

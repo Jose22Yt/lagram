@@ -113,6 +113,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private GlassTabView savedTabView;
     private GlassTabView lagramTabView;
 
+    private boolean isTabMappedToPager(int index, int position) {
+        switch (index) {
+            case INDEX_CHATS: return position == POSITION_CHATS;
+            case INDEX_NEWS: return newsTabShown && position == POSITION_NEWS_OR_CONTACTS;
+            case INDEX_CONTACTS: return !newsTabShown && position == POSITION_NEWS_OR_CONTACTS;
+            case INDEX_CALLS: return callsTabShown && position == POSITION_CALLS_OR_SETTINGS;
+            case INDEX_SETTINGS: return !callsTabShown && position == POSITION_CALLS_OR_SETTINGS;
+            case INDEX_PROFILE: return position == POSITION_PROFILE;
+            default: return false;
+        }
+    }
+
     private static int indexToPosition(int index) {
         switch (index) {
             case INDEX_CHATS: return POSITION_CHATS;
@@ -375,6 +387,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CONTACTS]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
 
@@ -388,6 +401,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
 
+                if (tabIndex == INDEX_CONTACTS && newsTabShown) {
+                    presentFragment(new ContactsActivity(null));
+                    return;
+                }
                 if (tabIndex == INDEX_CALLS && !callsTabShown) {
                     Bundle args = new Bundle();
                     args.putBoolean("needFinishFragment", false);
@@ -412,7 +429,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             });
 
             tabsView.addView(tabs[index]);
-            tabsView.setViewVisible(view, true, false);
         }
         savedTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages);
         savedTabView.setOnClickListener(v -> {
@@ -931,15 +947,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void selectTab(int position, boolean animated) {
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
-            tab.setSelected(indexToPosition(a) == position, animated);
+            tab.setSelected(isTabMappedToPager(a, position), animated);
         }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
         for (int index = 0; index < tabs.length; index++) {
             final int position = indexToPosition(index);
-            final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
-            tabs[index].setGestureSelectedOverride(visibility, allow);
+            final boolean mapped = isTabMappedToPager(index, position);
+            final float visibility = mapped ? Math.max(0, 1f - Math.abs(position - animatedPosition)) : 0f;
+            tabs[index].setGestureSelectedOverride(visibility, allow && mapped);
         }
         tabsView.invalidate();
     }
@@ -1257,24 +1274,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (showLagram ? 32 : 0)
                 | (showLabels ? 64 : 0)
                 | (newsTabShown ? 128 : 0)
-                | (widthMode << 8);
+                | (callsTabShown ? 256 : 0)
+                | (org.telegram.messenger.LagramConfig.mainTabsShowBottomFade ? 512 : 0)
+                | (widthMode << 10);
         if (configHash == lastAppliedBottomBarHash) {
             return;
         }
         lastAppliedBottomBarHash = configHash;
 
-        tabsView.setViewVisible(tabs[INDEX_CHATS], true, animated);
-        tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown && showContacts, animated);
-        tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown && showContacts, animated);
-        tabsView.setViewVisible(tabs[INDEX_SETTINGS], showSettings, animated);
-        tabsView.setViewVisible(tabs[INDEX_CALLS], showCalls, animated);
-        tabsView.setViewVisible(tabs[INDEX_PROFILE], showProfile, animated);
-        if (savedTabView != null) {
-            tabsView.setViewVisible(savedTabView, showSaved, animated);
-        }
-        if (lagramTabView != null) {
-            tabsView.setViewVisible(lagramTabView, showLagram, animated);
-        }
+        final boolean anim = animated && fragmentView != null && fragmentView.isAttachedToWindow();
+        setBottomTabVisible(tabs[INDEX_CHATS], true, anim);
+        setBottomTabVisible(tabs[INDEX_NEWS], newsTabShown && showContacts, anim);
+        setBottomTabVisible(tabs[INDEX_CONTACTS], !newsTabShown && showContacts, anim);
+        setBottomTabVisible(tabs[INDEX_SETTINGS], showSettings, anim);
+        setBottomTabVisible(tabs[INDEX_CALLS], showCalls, anim);
+        setBottomTabVisible(tabs[INDEX_PROFILE], showProfile, anim);
+        setBottomTabVisible(savedTabView, showSaved, anim);
+        setBottomTabVisible(lagramTabView, showLagram, anim);
 
         for (GlassTabView tab : tabs) {
             if (tab != null) {
@@ -1305,9 +1321,22 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if ((curPos == POSITION_NEWS_OR_CONTACTS && !showContacts)
                     || (curPos == POSITION_PROFILE && !showProfile)
                     || (curPos == POSITION_CALLS_OR_SETTINGS && !showSettings && !showCalls)) {
-                selectTab(POSITION_CHATS, animated);
+                selectTab(POSITION_CHATS, anim);
                 viewPager.scrollToPosition(POSITION_CHATS);
+            } else {
+                selectTab(curPos, false);
             }
+        }
+        checkUi_fadeView();
+    }
+
+    private void setBottomTabVisible(View tab, boolean visible, boolean animated) {
+        if (tabsView == null || tab == null) {
+            return;
+        }
+        tabsView.setViewVisible(tab, visible, animated);
+        if (!animated) {
+            tab.setVisibility(visible ? View.VISIBLE : View.GONE);
         }
     }
     @Override
