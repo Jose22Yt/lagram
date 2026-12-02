@@ -464,6 +464,7 @@ public class SearchAdapter extends RecyclerListView.SelectionAdapter {
                     if (useUserCell) {
                         UserCell userCell = (UserCell) holder.itemView;
                         userCell.setData(object, name, username, 0);
+                        userCell.setMutualContactBadge(object instanceof TLRPC.User && ((TLRPC.User) object).mutual_contact);
                         userCell.setChecked(selectedUsers.indexOfKey(id) >= 0, false);
                     } else {
                         ProfileSearchCell profileSearchCell = (ProfileSearchCell) holder.itemView;

@@ -1319,6 +1319,7 @@
 
     <!-- Ajustes de Lagram -->
     <string name="LagramSettings">Ajustes de Lagram</string>
+    <string name="LagramMutualContact">Mutuo</string>
     <string name="LagramCategoriesHeader">CATEGORÍAS</string>
     <string name="LagramQuickGhostHeader">PRIVACIDAD RÁPIDA</string>
     <string name="LagramBackupHeader">RESPALDO E INFORMACIÓN</string>

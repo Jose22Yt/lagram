@@ -12048,6 +12048,7 @@
 
     <!-- Lagram Settings -->
     <string name="LagramSettings">Lagram Settings</string>
+    <string name="LagramMutualContact">Mutual</string>
     <string name="LagramCategoriesHeader">CATEGORIES</string>
     <string name="LagramQuickGhostHeader">QUICK PRIVACY</string>
     <string name="LagramBackupHeader">BACKUP &amp; INFO</string>

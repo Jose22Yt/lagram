@@ -74,6 +74,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     private CheckBoxSquare checkBoxBig;
     private ImageView checkBox3;
     private TextView adminTextView;
+    private TextView mutualBadgeView;
     private TextView addButton;
     private Drawable premiumDrawable;
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botVerification;
@@ -314,6 +315,43 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         } else {
             setRightPadding(0, true, false);
         }
+    }
+
+    public void setMutualContactBadge(boolean mutual) {
+        if (!mutual) {
+            if (mutualBadgeView != null && mutualBadgeView.getVisibility() != GONE) {
+                mutualBadgeView.setVisibility(GONE);
+                setRightPadding(0, true, false);
+            }
+            return;
+        }
+        if (mutualBadgeView == null) {
+            mutualBadgeView = new TextView(getContext());
+            mutualBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+            mutualBadgeView.setTypeface(AndroidUtilities.bold());
+            mutualBadgeView.setSingleLine(true);
+            mutualBadgeView.setPadding(dp(8), dp(2), dp(8), dp(2.5f));
+            mutualBadgeView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            final int colorKey = Theme.key_featuredStickers_addButton;
+            final int color = Theme.getColor(colorKey, resourcesProvider);
+            ThemeBind.textColor(mutualBadgeView, colorKey, resourcesProvider);
+            ThemeBind.fillBackground(mutualBadgeView, Theme.createRoundRectDrawable(dp(32), Theme.multAlpha(color, .14f)), ThemeBind.multAlpha(colorKey, .14f), resourcesProvider);
+            addView(mutualBadgeView, LayoutHelper.createFrame(
+                    LayoutHelper.WRAP_CONTENT,
+                    LayoutHelper.WRAP_CONTENT,
+                    (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
+                    LocaleController.isRTL ? 16 : 0, 0, LocaleController.isRTL ? 0 : 16, 0
+            ));
+        }
+        String label = getString(R.string.LagramMutualContact);
+        if (!label.contentEquals(mutualBadgeView.getText())) {
+            mutualBadgeView.setText(label);
+        }
+        if (mutualBadgeView.getVisibility() != VISIBLE) {
+            mutualBadgeView.setVisibility(VISIBLE);
+        }
+        int badgeWidth = (int) Math.ceil(mutualBadgeView.getPaint().measureText(label)) + dp(24);
+        setRightPadding(badgeWidth, true, false);
     }
 
     public void setRightPadding(int pad, boolean top, boolean bottom) {
