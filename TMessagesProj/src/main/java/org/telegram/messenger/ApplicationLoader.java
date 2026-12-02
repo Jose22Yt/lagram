@@ -202,66 +202,71 @@ public class ApplicationLoader extends Application {
             e.printStackTrace();
         }
 
-        try {
-            connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
-            BroadcastReceiver networkStateReceiver = new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    try {
-                        currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
-                    } catch (Throwable ignore) {
+        isScreenOn = true;
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+                BroadcastReceiver networkStateReceiver = new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        try {
+                            currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                        } catch (Throwable ignore) {
 
+                        }
+
+                        boolean isSlow = isConnectionSlow();
+                        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                            if (UserConfig.getInstance(a).isClientActivated()) {
+                                ConnectionsManager.getInstance(a).checkConnection();
+                                FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                            }
+                        }
                     }
-
-                    boolean isSlow = isConnectionSlow();
-                    for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                        ConnectionsManager.getInstance(a).checkConnection();
-                        FileLoader.getInstance(a).onNetworkChanged(isSlow);
-                    }
-                }
-            };
-            IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
-            ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        try {
-            final IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
-            filter.addAction(Intent.ACTION_SCREEN_OFF);
-            final BroadcastReceiver mReceiver = new ScreenReceiver();
-            applicationContext.registerReceiver(mReceiver, filter);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        LiteMode.registerBatteryReceiver();
-
-        try {
-            PowerManager pm = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);
-            isScreenOn = pm.isScreenOn();
-            if (BuildVars.LOGS_ENABLED) {
-                FileLog.d("screen state = " + isScreenOn);
+                };
+                IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
+                ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
+            } catch (Exception e) {
+                e.printStackTrace();
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+
+            try {
+                final IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+                filter.addAction(Intent.ACTION_SCREEN_OFF);
+                final BroadcastReceiver mReceiver = new ScreenReceiver();
+                applicationContext.registerReceiver(mReceiver, filter);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            LiteMode.registerBatteryReceiver();
+
+            try {
+                PowerManager pm = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    isScreenOn = pm.isScreenOn();
+                }
+                if (BuildVars.LOGS_ENABLED) {
+                    FileLog.d("screen state = " + isScreenOn);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
 
         SharedConfig.loadConfig();
         SharedPrefsHelper.init(applicationContext);
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig.getInstance(a).loadConfig();
-            MessagesController.getInstance(a);
-            if (a == 0) {
-                SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
-            } else {
-                ConnectionsManager.getInstance(a);
-            }
-            TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
-            if (user != null) {
-                MessagesController.getInstance(a).putUser(user, true);
-                FeedReports.resume(a);
-            }
+        }
+        final int activeAccount = (UserConfig.selectedAccount >= 0 && UserConfig.selectedAccount < UserConfig.MAX_ACCOUNT_COUNT)
+                ? UserConfig.selectedAccount
+                : 0;
+        MessagesController.getInstance(activeAccount);
+        SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(activeAccount).getCurrentTime() + "__";
+        TLRPC.User activeUser = UserConfig.getInstance(activeAccount).getCurrentUser();
+        if (activeUser != null) {
+            MessagesController.getInstance(activeAccount).putUser(activeUser, true);
         }
 
         ApplicationLoader app = (ApplicationLoader) ApplicationLoader.applicationContext;
@@ -269,15 +274,31 @@ public class ApplicationLoader extends Application {
             FileLog.d("app initied");
         }
         AndroidUtilities.runOnUIThread(() -> {
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (a == activeAccount) {
+                    continue;
+                }
+                TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+                if (user != null) {
+                    MessagesController.getInstance(a);
+                    ConnectionsManager.getInstance(a);
+                    MessagesController.getInstance(a).putUser(user, true);
+                }
+            }
+        }, 250);
+        AndroidUtilities.runOnUIThread(() -> {
             MediaController.getInstance();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                DownloadController.getInstance(a);
+                if (UserConfig.getInstance(a).isClientActivated()) {
+                    DownloadController.getInstance(a);
+                }
             }
             }, 400);
         AndroidUtilities.runOnUIThread(() -> {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 if (UserConfig.getInstance(a).getCurrentUser() != null) {
                     SendMessagesHelper.getInstance(a).checkUnsentMessages();
+                    FeedReports.resume(a);
                 }
             }
             }, 600);
