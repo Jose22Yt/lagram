@@ -223,10 +223,6 @@ public class LagramSettingsActivity extends UniversalFragment {
         if (searchQuery == null) {
             items.add(UItem.asCustomShadow(headerView, 253));
 
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramQuickGhostHeader)));
-            items.add(UItem.asCheck(ID_GHOST_MASTER, LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramGhostModeMaster))).setChecked(LagramConfig.ghostModeEnabled));
-            items.add(UItem.asShadow(null));
-
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramCategoriesHeader)));
             items.add(createCategoryItem(ID_CAT_GENERAL, IconBackgroundColors.BLUE, R.drawable.filled_profile_settings, R.string.LagramCategoryGeneral));
             items.add(createCategoryItem(ID_CAT_APPEARANCE, IconBackgroundColors.PURPLE, R.drawable.msg_theme, R.string.LagramCategoryAppearance));
