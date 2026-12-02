@@ -168,7 +168,7 @@ public class LagramBubblesActivity extends BaseFragment {
             presetCards.add(pCard);
             presetTitles.add(title);
             presetBadges.add(badge);
-            carouselRow.addView(pCard, LayoutHelper.createLinear(dp(146), LayoutHelper.WRAP_CONTENT, 0, 0, i == presetNames.length - 1 ? 0 : 10, 0));
+            carouselRow.addView(pCard, LayoutHelper.createLinear(146, LayoutHelper.WRAP_CONTENT, 0, 0, i == presetNames.length - 1 ? 0 : 10, 0));
         }
         body.addView(carousel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
 
