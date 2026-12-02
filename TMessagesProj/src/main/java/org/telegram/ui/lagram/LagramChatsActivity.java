@@ -171,7 +171,7 @@ public class LagramChatsActivity extends UniversalFragment {
                     ID_FOCUS_ENABLED,
                     R.drawable.msg_discussion,
                     LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramMessageFocus)),
-                    "Eleva la burbuja al tocarla con desenfoque y menú estilo Opexgram",
+                    "Eleva la burbuja al tocarla con desenfoque y menú contextual fluido",
                     LagramConfig.messageFocusEnabled
             ));
             items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
@@ -190,7 +190,7 @@ public class LagramChatsActivity extends UniversalFragment {
             ));
             items.add(UItem.asShadow(null));
 
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramCategoriesHeader)));
+            items.add(UItem.asHeader("MULTIMEDIA Y ENFOQUE"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOCUS_AND_SIZE,
                     IconBackgroundColors.GREEN,
@@ -199,6 +199,9 @@ public class LagramChatsActivity extends UniversalFragment {
                     "Tamaño en vivo de Stickers/GIFs, desenfoque Focus y selección ilimitada",
                     getFocusStyleShort() + " • " + LagramConfig.stickerSize
             ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("GESTOS Y CONFIRMACIONES"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_GESTURES,
                     IconBackgroundColors.BLUE,

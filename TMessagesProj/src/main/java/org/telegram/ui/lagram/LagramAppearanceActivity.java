@@ -151,52 +151,42 @@ public class LagramAppearanceActivity extends UniversalFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            // Compact Hub with Real Live Chat Preview + Grouped Sub-Fragment Cards
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramLiquidGlassHeader)));
-            items.add(LagramSettingsComponents.RealChatMessagesPreviewCell.Factory.of(
-                    ID_PREVIEW_BUBBLES, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_BUBBLES_AND_GLASS));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_GLASS_MESSAGES,
-                    R.drawable.msg_theme,
-                    LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramGlassMessages)),
-                    LocaleController.getString(R.string.LagramGlassMessagesBorder),
-                    LagramConfig.glassMessages
-            ));
-            items.add(UItem.asShadow(null));
-
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramCategoriesHeader)));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_NAV_BUBBLES,
-                    IconBackgroundColors.PURPLE,
-                    R.drawable.msg_theme,
-                    "Burbujas, Liquid Glass y Bordes",
-                    "Opacidad cristalina, borde especular, colas y redondeo",
-                    LagramConfig.glassMessages ? (LagramConfig.glassMessagesAlpha + "%") : (LagramConfig.getEffectiveBubbleRadiusDp() + "dp")
-            ));
+            items.add(UItem.asHeader("INTERFAZ PRINCIPAL"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOLDERS,
                     IconBackgroundColors.BLUE,
                     R.drawable.msg_folders,
                     "Barra superior de carpetas",
-                    "6 estilos rápidos, vista previa real en vivo y ajustes avanzados",
+                    "Vista previa real, 6 estilos rápidos y ajustes avanzados",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Personalizada")
+            ));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_BOTTOM_BAR,
+                    IconBackgroundColors.BLUE_DEEP,
+                    R.drawable.msg_list,
+                    LagramConfig.withNewBadge("Barra inferior principal"),
+                    "Vista previa real, presets, pestañas visibles y ancho",
+                    LagramConfig.getMainTabsVisibleCount() + " pestañas"
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_CLEAN_UI,
                     IconBackgroundColors.ORANGE,
                     R.drawable.msg_menu_stories,
                     "Visibilidad e Interfaz Limpia",
-                    "Ocultar historias, botón de cámara, teléfono y publicidad",
+                    "Ocultar historias, teléfono y elementos promocionales",
                     null
             ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("CHATS Y ESTILO VISUAL"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_NAV_BOTTOM_BAR,
-                    IconBackgroundColors.BLUE_DEEP,
-                    R.drawable.msg_folders,
-                    LagramConfig.withNewBadge("Barra inferior principal"),
-                    "Pestañas visibles, etiquetas, contador, ancho y presets",
-                    LagramConfig.getMainTabsVisibleCount() + " pestañas"
+                    ID_NAV_BUBBLES,
+                    IconBackgroundColors.PURPLE,
+                    R.drawable.msg_theme,
+                    LagramConfig.withNewBadge("Burbujas y Liquid Glass"),
+                    "Vista previa real sobre tu fondo, presets, borde y redondeo",
+                    LagramConfig.glassMessages ? (LagramConfig.glassMessagesAlpha + "%") : (LagramConfig.getEffectiveBubbleRadiusDp() + "dp")
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_DETAILS,
@@ -492,7 +482,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
             case ID_NAV_BUBBLES:
-                presentFragment(new LagramAppearanceActivity(SUB_BUBBLES_AND_GLASS));
+                presentFragment(new LagramBubblesActivity());
                 return;
             case ID_NAV_FOLDERS:
                 presentFragment(new LagramFolderBarActivity());
@@ -504,7 +494,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 presentFragment(new LagramAppearanceActivity(SUB_INTERFACE_DETAILS));
                 return;
             case ID_NAV_BOTTOM_BAR:
-                presentFragment(new LagramAppearanceActivity(SUB_BOTTOM_BAR));
+                presentFragment(new LagramBottomBarActivity());
                 return;
         }
 
