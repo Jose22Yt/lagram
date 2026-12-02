@@ -238,7 +238,7 @@ public final class LagramConfig {
     public static boolean ghostMarkReadOnSend = false;
     public static int ghostReadOnSendDelaySec = 3;
     public static boolean ghostStrictOfflineLock = true;
-    public static boolean ghostShowChatShortcut = true;
+    public static boolean ghostShowChatShortcut = false;
     public static boolean ghostHideIncomingPreview = false;
     public static String ghostChatOverrides = "{}";
     private static final ConcurrentHashMap<Long, ChatGhostConfig> chatGhostOverridesMap = new ConcurrentHashMap<>();
@@ -365,7 +365,7 @@ public final class LagramConfig {
         ghostMarkReadOnSend = prefs.getBoolean("ghostMarkReadOnSend", false);
         ghostReadOnSendDelaySec = clampInt(prefs.getInt("ghostReadOnSendDelaySec", 3), 1, 15);
         ghostStrictOfflineLock = prefs.getBoolean("ghostStrictOfflineLock", true);
-        ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", true);
+        ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", false);
         ghostHideIncomingPreview = prefs.getBoolean("ghostHideIncomingPreview", false);
         ghostChatOverrides = prefs.getString("ghostChatOverrides", "{}");
         parseChatGhostOverridesLocked(ghostChatOverrides);
@@ -1694,7 +1694,7 @@ public final class LagramConfig {
         ghostMarkReadOnSend = false;
         ghostReadOnSendDelaySec = 3;
         ghostStrictOfflineLock = true;
-        ghostShowChatShortcut = true;
+        ghostShowChatShortcut = false;
         ghostHideIncomingPreview = false;
         ghostChatOverrides = "{}";
         chatGhostOverridesMap.clear();

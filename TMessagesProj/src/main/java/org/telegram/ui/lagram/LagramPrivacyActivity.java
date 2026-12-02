@@ -204,7 +204,7 @@ public class LagramPrivacyActivity extends UniversalFragment {
                 ));
             }
             items.add(UItem.asShadow(null));
-            items.add(UItem.asHeader("SISTEMA AVANZADO Y POR CHAT"));
+            items.add(UItem.asHeader("PRIVACIDAD EXTRA"));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_STRICT_OFFLINE,
                     R.drawable.msg_secret,
@@ -213,25 +213,12 @@ public class LagramPrivacyActivity extends UniversalFragment {
                     LagramConfig.ghostStrictOfflineLock
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_GHOST_CHAT_SHORTCUT,
-                    R.drawable.msg_discussion,
-                    "Atajo rápido de Modo Fantasma en cada chat",
-                    "Muestra un botón en la barra superior de cada chat para personalizar sus reglas",
-                    LagramConfig.ghostShowChatShortcut
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_HIDE_INCOMING_PREVIEW,
                     R.drawable.msg_mute,
                     "Ocultar notificaciones de chats fantasma",
                     "Silencia alertas y oculta vista previa de mensajes recibidos por defecto",
                     LagramConfig.ghostHideIncomingPreview
             ));
-            int overrideCount = LagramConfig.getChatGhostOverrideCount();
-            items.add(UItem.asButton(
-                    ID_GHOST_CLEAR_CHAT_OVERRIDES,
-                    R.drawable.msg_clear,
-                    "Restablecer reglas por chat (" + overrideCount + ")"
-            ).red());
             items.add(UItem.asShadow(LocaleController.getString(R.string.LagramPrivacyInfo)));
             return;
         }
@@ -250,13 +237,15 @@ public class LagramPrivacyActivity extends UniversalFragment {
                         }
                     }
             ));
-            if (LagramConfig.deletedBubbleStyle != LagramConfig.DELETED_BUBBLE_LABEL_ONLY) {
+            if (LagramConfig.deletedBubbleStyle != LagramConfig.DELETED_BUBBLE_LABEL_ONLY || LagramConfig.deletedLabelColorize) {
                 items.add(UItem.asButton(
                         ID_DELETED_TINT_COLOR,
                         R.drawable.msg_palette,
-                        "Color de resaltado",
+                        "Color de etiqueta y burbuja",
                         getDeletedTintColorName(LagramConfig.deletedBubbleTintColor)
                 ));
+            }
+            if (LagramConfig.deletedBubbleStyle != LagramConfig.DELETED_BUBBLE_LABEL_ONLY) {
                 items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                         ID_DELETED_TINT_ALPHA,
                         "Intensidad del tinte",
@@ -477,6 +466,9 @@ public class LagramPrivacyActivity extends UniversalFragment {
             case ID_DELETED_LABEL_COLORIZE:
                 newVal = LagramConfig.toggleDeletedLabelColorize();
                 checkChanged = true;
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
                 break;
             case ID_KEEP_DISAPPEARING:
                 newVal = LagramConfig.toggleKeepDisappearingMedia();

@@ -4314,12 +4314,6 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
-            org.telegram.messenger.LagramConfig.ensureLoaded();
-            if (org.telegram.messenger.LagramConfig.ghostShowChatShortcut) {
-                ghostShortcutItem = menu.addItem(lagram_ghost_menu, R.drawable.msg_secret);
-                ghostShortcutItem.setContentDescription("Modo Fantasma del Chat");
-                updateGhostShortcutVisual();
-            }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4448,7 +4442,6 @@ public class ChatActivity extends BaseFragment implements
             }
             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
             updateTranslateItemVisibility();
-            headerItem.lazilyAddSubItem(lagram_ghost_menu, R.drawable.msg_secret, "Modo Fantasma del Chat");
             if (currentChat != null && !currentChat.creator && !ChatObject.hasAdminRights(currentChat)) {
                 headerItem.lazilyAddSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportChat));
             }
