@@ -355,9 +355,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         for (int index = 0; index < tabs.length; index++) {
             final GlassTabView view = tabs[index];
 
+            final int tabIndex = index;
             final int position = indexToPosition(index);
             tabs[index].setOnClickListener(v -> {
                 if (viewPager.isManualScrolling() || viewPager.isTouch()) {
+                    return;
+                }
+
+                if (tabIndex == INDEX_CALLS && !getUserConfig().showCallsTab) {
+                    Bundle args = new Bundle();
+                    args.putBoolean("needFinishFragment", false);
+                    presentFragment(new CallLogActivity(args));
+                    return;
+                }
+                if (tabIndex == INDEX_SETTINGS && getUserConfig().showCallsTab) {
+                    presentFragment(new SettingsActivity());
                     return;
                 }
 
@@ -383,12 +395,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             args.putLong("user_id", getUserConfig().getClientUserId());
             presentFragment(new ChatActivity(args));
         });
+        tabsView.addTabToIgnoreClick(savedTabView);
         tabsView.addView(savedTabView);
         tabsView.setViewVisible(savedTabView, false, false);
 
-        lagramTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettingsTitle);
+        lagramTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings);
         lagramTabView.setText("Lagram");
         lagramTabView.setOnClickListener(v -> presentFragment(new LagramSettingsActivity()));
+        tabsView.addTabToIgnoreClick(lagramTabView);
         tabsView.addView(lagramTabView);
         tabsView.setViewVisible(lagramTabView, false, false);
 
@@ -1192,6 +1206,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         tabsView.setMaxWidth(dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2));
         tabsView.requestLayout();
+
+        if (viewPager != null) {
+            final int curPos = viewPager.getCurrentPosition();
+            if ((curPos == POSITION_CONTACTS && !showContacts)
+                    || (curPos == POSITION_PROFILE && !showProfile)
+                    || (curPos == POSITION_CALLS_OR_SETTINGS && !showSettings && !showCalls)) {
+                selectTab(POSITION_CHATS, animated);
+                viewPager.scrollToPosition(POSITION_CHATS);
+            }
+        }
     }
 
     @Override
@@ -1378,6 +1402,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             for (GlassTabView tabView : tabs) {
                 tabView.updateColorsLottie();
             }
+        }
+        if (savedTabView != null) {
+            savedTabView.updateColorsLottie();
+        }
+        if (lagramTabView != null) {
+            lagramTabView.updateColorsLottie();
         }
     }
 
