@@ -63,7 +63,7 @@ public class LagramFolderBarActivity extends UniversalFragment {
 
     private static final String[] PRESET_DESCS = new String[] {
             "Cápsula + píldora",
-            "Chip azul limpio",
+            "Chip de acento",
             "Compacto + mini nº",
             "Icono y nombre",
             "Centrado compacto",
@@ -335,7 +335,7 @@ public class LagramFolderBarActivity extends UniversalFragment {
 
     private static String indicatorName(int mode) {
         switch (mode) {
-            case LagramConfig.FOLDER_INDICATOR_PILL: return "Chip azul";
+            case LagramConfig.FOLDER_INDICATOR_PILL: return "Chip de acento";
             case LagramConfig.FOLDER_INDICATOR_LINE: return "Línea";
             case LagramConfig.FOLDER_INDICATOR_TEXT: return "Solo texto";
             case LagramConfig.FOLDER_INDICATOR_GLASS:
