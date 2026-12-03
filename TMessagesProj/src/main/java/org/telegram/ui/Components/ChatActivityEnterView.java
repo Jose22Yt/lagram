@@ -4248,9 +4248,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             LagramConfig.ensureLoaded();
         final boolean ios27AttachBar = isChat && LagramConfig.ios27BottomBar;
-        attachButton.setImageResource(ios27AttachBar ? R.drawable.ic_lagram_ios27_attach : R.drawable.msg_input_attach2);
+        attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-            if (ios27AttachBar) { attachButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE); attachButton.setPadding(dp(8.5f), dp(8.5f), dp(8.5f), dp(8.5f)); textFieldContainer.addView(attachButton, LayoutHelper.createFrame(38, 38, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 2)); } else { messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT)); }
+            if (ios27AttachBar) { attachButton.setScaleType(ImageView.ScaleType.CENTER); textFieldContainer.addView(attachButton, LayoutHelper.createFrame(38, 38, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 2)); } else { messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT)); }
             attachButton.setOnClickListener(v -> {
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
@@ -4872,7 +4872,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 //        });
 
         LagramConfig.ensureLoaded();
-        micOutline = getResources().getDrawable(isChat && LagramConfig.ios27BottomBar ? R.drawable.ic_lagram_ios27_mic : R.drawable.input_mic).mutate();
+        micOutline = getResources().getDrawable(R.drawable.input_mic).mutate();
         ThemeBind.drawableColorFilter(this, micOutline, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
 
         cameraOutline = getResources().getDrawable(R.drawable.input_video).mutate();
@@ -4892,7 +4892,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     dictHoldIcon.draw(canvas);
                 } else if (audioVideoButtonContainerForbidden || ios27BottomBar) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                    tmpRectF.inset(dp(ios27BottomBar ? 8.5f : 7.5f), dp(ios27BottomBar ? 8.5f : 7.5f));
+                    tmpRectF.inset(dp(7.5f), dp(7.5f));
                     Drawable d = getCurrentState() == State.VIDEO ? cameraOutline : micOutline;
                     d.setBounds(tmpRectF);
                     d.draw(canvas);
