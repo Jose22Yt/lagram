@@ -143,8 +143,8 @@ public class ProfileActionsView extends View {
         glassRimPaint.setShader(glassRimShader);
 
         xpadding = dpf2(14);
-        ypadding = dpf2(12);
-        top = dpf2(8);
+        ypadding = dpf2(10);
+        top = dpf2(6);
         textPadding = dpf2(4);
 
         this.targetHeight = (int) (targetHeight - ypadding - top);
@@ -187,9 +187,9 @@ public class ProfileActionsView extends View {
     }
 
     private void computeCircleRect(RectF actionRect, RectF out) {
-        final float labelReserve = dp(16);
-        final float targetW = Math.min(dp(64), Math.max(dp(46), actionRect.width() - dp(6)));
-        final float targetH = Math.min(dp(48), Math.max(dp(38), actionRect.height() - labelReserve));
+        final float labelReserve = dp(18);
+        final float targetW = Math.min(dp(64), Math.max(dp(48), actionRect.width() - dp(6)));
+        final float targetH = Math.min(dp(50), Math.max(dp(42), actionRect.height() - labelReserve));
         final float halfW = targetW * 0.5f;
         final float cx = actionRect.centerX();
         final float topY = actionRect.top;

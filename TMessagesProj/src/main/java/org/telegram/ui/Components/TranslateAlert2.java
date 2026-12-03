@@ -556,16 +556,51 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
     }
 
+    private static final java.util.regex.Pattern NON_TRANSLATABLE_TOKEN_PATTERN =
+            java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])(?:/[A-Za-z0-9_]+(?:@[A-Za-z0-9_]+)?|@[A-Za-z0-9_]+|https?://\\S+)");
+
     private static boolean hasTranslatableLetters(String text) {
         if (text == null || text.isEmpty()) {
             return false;
         }
-        for (int i = 0, len = text.length(); i < len; i++) {
-            if (Character.isLetter(text.charAt(i))) {
+        String stripped = NON_TRANSLATABLE_TOKEN_PATTERN.matcher(text).replaceAll("");
+        for (int i = 0, len = stripped.length(); i < len; i++) {
+            if (Character.isLetter(stripped.charAt(i))) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static String maskNonTranslatableTokens(String text, ArrayList<String> tokensOut) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        java.util.regex.Matcher m = NON_TRANSLATABLE_TOKEN_PATTERN.matcher(text);
+        if (!m.find()) {
+            return text;
+        }
+        StringBuffer sb = new StringBuffer(text.length());
+        do {
+            int idx = tokensOut.size();
+            tokensOut.add(m.group());
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement("[[TG" + idx + "]]"));
+        } while (m.find());
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String unmaskNonTranslatableTokens(String translated, ArrayList<String> tokens) {
+        if (translated == null || tokens == null || tokens.isEmpty()) {
+            return translated;
+        }
+        String result = translated;
+        for (int i = 0; i < tokens.size(); i++) {
+            result = result.replace("[[TG" + i + "]]", tokens.get(i))
+                    .replace("[[ TG" + i + " ]]", tokens.get(i))
+                    .replace("[[tg" + i + "]]", tokens.get(i));
+        }
+        return result;
     }
 
     private static String readResponseStream(HttpURLConnection connection) throws IOException {
@@ -779,8 +814,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         for (ArrayList<Integer> chunk : chunks) {
             FAST_TRANSLATE_EXECUTOR.execute(() -> {
                 ArrayList<String> chunkTexts = new ArrayList<>(chunk.size());
+                ArrayList<ArrayList<String>> chunkMasks = new ArrayList<>(chunk.size());
                 for (int idx : chunk) {
-                    chunkTexts.add(texts.get(idx));
+                    ArrayList<String> tokens = new ArrayList<>();
+                    chunkTexts.add(maskNonTranslatableTokens(texts.get(idx), tokens));
+                    chunkMasks.add(tokens);
                 }
                 boolean[] rl = new boolean[1];
                 ArrayList<String> translated = executeMultiQBatchPost(chunkTexts, targetLang, rl);
@@ -788,12 +826,13 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     anyRateLimited.set(true);
                 }
                 if (translated != null && translated.size() == chunk.size()) {
-                    final ArrayList<String> ready = translated;
+                    final ArrayList<String> ready = new ArrayList<>(chunk.size());
                     synchronized (FAST_TRANSLATE_CACHE) {
                         for (int k = 0; k < chunk.size(); k++) {
-                            String t = ready.get(k);
+                            String t = unmaskNonTranslatableTokens(translated.get(k), chunkMasks.get(k));
+                            ready.add(t);
                             if (t != null && !t.isEmpty()) {
-                                FAST_TRANSLATE_CACHE.put(targetLang + "\0" + chunkTexts.get(k), t);
+                                FAST_TRANSLATE_CACHE.put(targetLang + "\0" + texts.get(chunk.get(k)), t);
                             }
                         }
                     }
