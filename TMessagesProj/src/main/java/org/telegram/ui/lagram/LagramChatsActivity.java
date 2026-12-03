@@ -21,21 +21,12 @@ public class LagramChatsActivity extends UniversalFragment {
     public static final int SUB_FOCUS_AND_SIZE = 1;
     public static final int SUB_GESTURES_AND_EFFECTS = 2;
     public static final int SUB_CONFIRM_AND_DETAILS = 3;
-    public static final int SUB_TRANSLATION = 4;
 
     private final int subPage;
 
     private static final int ID_NAV_FOCUS_AND_SIZE = 100;
     private static final int ID_NAV_GESTURES = 101;
     private static final int ID_NAV_CONFIRM_DETAILS = 102;
-    private static final int ID_NAV_TRANSLATION = 103;
-
-    private static final int ID_FAST_TRANSLATE_ENABLED = 50;
-    private static final int ID_FAST_TRANSLATE_UNLOCK = 51;
-    private static final int ID_FAST_TRANSLATE_ENGINE = 52;
-    private static final int ID_FAST_TRANSLATE_BATCH = 53;
-    private static final int ID_FAST_TRANSLATE_CACHE = 54;
-    private static final int ID_FAST_TRANSLATE_CLEAR_CACHE = 55;
 
     private static final int ID_PREVIEW_CHAT_FOCUS = 1;
     private static final int ID_FOCUS_ENABLED = 2;
@@ -86,8 +77,6 @@ public class LagramChatsActivity extends UniversalFragment {
                 return LocaleController.getString(R.string.LagramChatGesturesHeader);
             case SUB_CONFIRM_AND_DETAILS:
                 return LocaleController.getString(R.string.LagramChatDetailsHeader);
-            case SUB_TRANSLATION:
-                return "Traducción rápida de chats";
             case SUB_HOME:
             default:
                 return LocaleController.getString(R.string.LagramCategoryChats);
@@ -492,13 +481,6 @@ public class LagramChatsActivity extends UniversalFragment {
             case ID_NAV_CONFIRM_DETAILS:
                 presentFragment(new LagramChatsActivity(SUB_CONFIRM_AND_DETAILS));
                 return;
-            case ID_NAV_TRANSLATION:
-                presentFragment(new LagramChatsActivity(SUB_TRANSLATION));
-                return;
-            case ID_FAST_TRANSLATE_CLEAR_CACHE:
-                org.telegram.ui.Components.TranslateAlert2.clearFastTranslateCache();
-                org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, "Caché de traducciones limpiada").show();
-                return;
             case ID_DOUBLE_TAP_OUT:
                 showDoubleTapDialog(true);
                 return;
@@ -589,18 +571,6 @@ public class LagramChatsActivity extends UniversalFragment {
                 newVal = LagramConfig.toggleShowForwardsCounter();
                 checkChanged = true;
                 refreshLivePreviews();
-                break;
-            case ID_FAST_TRANSLATE_ENABLED:
-                newVal = LagramConfig.toggleFastChatTranslateEnabled();
-                checkChanged = true;
-                break;
-            case ID_FAST_TRANSLATE_UNLOCK:
-                newVal = LagramConfig.toggleFastTranslateUnlockNoPremium();
-                checkChanged = true;
-                break;
-            case ID_FAST_TRANSLATE_CACHE:
-                newVal = LagramConfig.toggleFastTranslateCacheEnabled();
-                checkChanged = true;
                 break;
         }
         if (checkChanged && view instanceof LagramSettingsComponents.IconSwitchCell) {

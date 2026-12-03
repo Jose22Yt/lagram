@@ -534,8 +534,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     private static final LruCache<String, String> FAST_TRANSLATE_CACHE = new LruCache<>(2500);
 
     static {
+        try {
+            System.setProperty("http.maxConnections", "16");
+        } catch (Throwable ignore) {}
         java.util.concurrent.ThreadPoolExecutor exec = new java.util.concurrent.ThreadPoolExecutor(
-                8, 8, 30L, java.util.concurrent.TimeUnit.SECONDS,
+                10, 10, 30L, java.util.concurrent.TimeUnit.SECONDS,
                 new java.util.concurrent.LinkedBlockingQueue<>(),
                 r -> {
                     Thread t = new Thread(r, "LagramFastTranslate");
@@ -598,8 +601,8 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection) new URI(endpoint).toURL().openConnection();
-                connection.setConnectTimeout(4500);
-                connection.setReadTimeout(7500);
+                connection.setConnectTimeout(3500);
+                connection.setReadTimeout(6000);
                 connection.setRequestMethod("POST");
                 connection.setDoOutput(true);
                 connection.setRequestProperty("User-Agent", userAgents[(int) (Math.random() * userAgents.length)]);
@@ -693,10 +696,8 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 continue;
             }
             String cached = null;
-            if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
-                synchronized (FAST_TRANSLATE_CACHE) {
-                    cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
-                }
+            synchronized (FAST_TRANSLATE_CACHE) {
+                cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
             }
             if (cached != null) {
                 immediateIndices.add(i);
@@ -722,7 +723,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             return;
         }
 
-        // Pack into multi-q POST chunks (up to 20 messages or ~7500 chars per request)
+        // Pack into multi-q POST chunks (up to 30 messages or ~9500 chars per request)
         final ArrayList<ArrayList<Integer>> chunks = new ArrayList<>();
         ArrayList<Integer> currentChunk = new ArrayList<>();
         int currentChars = 0;
@@ -739,7 +740,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 chunks.add(single);
                 continue;
             }
-            if (!currentChunk.isEmpty() && (currentChunk.size() >= 20 || currentChars + s.length() > 7500)) {
+            if (!currentChunk.isEmpty() && (currentChunk.size() >= 30 || currentChars + s.length() > 9500)) {
                 chunks.add(currentChunk);
                 currentChunk = new ArrayList<>();
                 currentChars = 0;
@@ -766,13 +767,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 }
                 if (translated != null && translated.size() == chunk.size()) {
                     final ArrayList<String> ready = translated;
-                    if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
-                        synchronized (FAST_TRANSLATE_CACHE) {
-                            for (int k = 0; k < chunk.size(); k++) {
-                                String t = ready.get(k);
-                                if (t != null && !t.isEmpty()) {
-                                    FAST_TRANSLATE_CACHE.put(targetLang + "\0" + chunkTexts.get(k), t);
-                                }
+                    synchronized (FAST_TRANSLATE_CACHE) {
+                        for (int k = 0; k < chunk.size(); k++) {
+                            String t = ready.get(k);
+                            if (t != null && !t.isEmpty()) {
+                                FAST_TRANSLATE_CACHE.put(targetLang + "\0" + chunkTexts.get(k), t);
                             }
                         }
                     }
@@ -829,10 +828,8 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 continue;
             }
             String cached = null;
-            if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
-                synchronized (FAST_TRANSLATE_CACHE) {
-                    cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
-                }
+            synchronized (FAST_TRANSLATE_CACHE) {
+                cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
             }
             if (cached != null) {
                 results.add(cached);
@@ -1018,55 +1015,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     public static void alternativeTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
-        org.telegram.messenger.LagramConfig.ensureLoaded();
-        if (org.telegram.messenger.LagramConfig.fastChatTranslateEnabled) {
-            fastAlternativeTranslate(text, fromLng, toLng, done);
-            return;
-        }
-        if (done == null) return;
-        if (fromLng == null) {
-            LanguageDetector.detectLanguage(text, lng -> {
-                alternativeTranslate(text, lng, toLng, done);
-            }, e -> {
-                alternativeTranslate(text, "en", toLng, done);
-            });
-            return;
-        }
-        final String etext = Uri.encode(text);
-        if (etext.length() > 5000) {
-            ArrayList<String> parts = cut(etext, 5000);
-            ArrayList<String> results = new ArrayList<>();
-            for (int i = 0; i < parts.size(); ++i) {
-                results.add(null);
-            }
-
-            final boolean[] fullyDone = new boolean[1];
-            for (int i = 0; i < parts.size(); ++i) {
-                final int index = i;
-                alternativeTranslateInternal(parts.get(i), fromLng, toLng, (res, rateLimit) -> {
-                    if (fullyDone[0]) return;
-                    if (res != null) {
-                        results.set(index, res);
-                        boolean allDone = true;
-                        for (int j = 0; j < results.size(); ++j) {
-                            if (results.get(j) == null) {
-                                allDone = false;
-                                break;
-                            }
-                        }
-                        if (allDone) {
-                            fullyDone[0] = true;
-                            done.run(TextUtils.join("", results), false);
-                        }
-                    } else {
-                        fullyDone[0] = true;
-                        done.run(null, rateLimit);
-                    }
-                });
-            }
-        } else {
-            alternativeTranslateInternal(etext, fromLng, toLng, done);
-        }
+        fastAlternativeTranslate(text, fromLng, toLng, done);
     }
     private static void alternativeTranslateInternal(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
         alternativeTranslateInternal(text, fromLng, toLng, false, done);

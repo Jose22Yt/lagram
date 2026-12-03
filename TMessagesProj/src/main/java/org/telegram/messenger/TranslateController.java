@@ -91,33 +91,17 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isFeatureAvailable() {
-        LagramConfig.ensureLoaded();
-        return isChatTranslateEnabled() && (UserConfig.getInstance(currentAccount).isPremium() || LagramConfig.fastTranslateUnlockNoPremium);
+        return isChatTranslateEnabled();
     }
 
     public boolean isFeatureAvailable(long dialogId) {
-        if (!isChatTranslateEnabled()) {
-            return false;
-        }
-        LagramConfig.ensureLoaded();
-        if (LagramConfig.fastTranslateUnlockNoPremium) {
-            return true;
-        }
-        final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
-        return (
-            UserConfig.getInstance(currentAccount).isPremium() ||
-            chat != null && chat.autotranslation
-        );
+        return isChatTranslateEnabled();
     }
 
     private Boolean chatTranslateEnabled;
     private Boolean contextTranslateEnabled;
 
     public boolean isChatTranslateEnabled() {
-        LagramConfig.ensureLoaded();
-        if (!LagramConfig.fastTranslateUnlockNoPremium && !getMessagesController().isTranslationsAutoEnabled()) {
-            return false;
-        }
         if (chatTranslateEnabled == null) {
             chatTranslateEnabled = messagesController.getMainSettings().getBoolean("translate_chat_button", true);
         }
@@ -125,10 +109,6 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isContextTranslateEnabled() {
-        LagramConfig.ensureLoaded();
-        if (!LagramConfig.fastTranslateUnlockNoPremium && !getMessagesController().isTranslationsManualEnabled()) {
-            return false;
-        }
         if (contextTranslateEnabled == null) {
             contextTranslateEnabled = messagesController.getMainSettings().getBoolean("translate_button", MessagesController.getGlobalMainSettings().getBoolean("translate_button", true));
         }
@@ -199,7 +179,6 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isDialogTranslatable(long dialogId) {
-        LagramConfig.ensureLoaded();
         final boolean baseEligible = isFeatureAvailable(dialogId) &&
             !DialogObject.isEncryptedDialog(dialogId) &&
             getUserConfig().getClientUserId() != dialogId;
@@ -209,7 +188,7 @@ public class TranslateController extends BaseController {
         if (translatableDialogs.contains(dialogId)) {
             return true;
         }
-        return LagramConfig.fastChatTranslateEnabled && LagramConfig.fastTranslateUnlockNoPremium && translatingDialogs.get(dialogId, false);
+        return translatingDialogs.get(dialogId, false);
     }
 
     public boolean isTranslateDialogHidden(long dialogId) {
@@ -958,7 +937,7 @@ public class TranslateController extends BaseController {
         final int notTranslatableCount = translatableMessages.certainlyNotTranslatable.size();
         final int totalCount = translatableCount + unknownCount + notTranslatableCount;
         final boolean autotranslation = isChatAutoTranslated(dialogId);
-        final int requiredChecked = LagramConfig.fastChatTranslateEnabled ? 2 : REQUIRED_TOTAL_MESSAGES_CHECKED;
+        final int requiredChecked = 2;
         if (
             totalCount >= (autotranslation ? REQUIRED_TOTAL_MESSAGES_CHECKED_AUTOTRANSLATE : requiredChecked) &&
             (autotranslation ?
@@ -1028,7 +1007,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = LagramConfig.fastChatTranslateEnabled ? 12 : GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = 4;
         int symbolsCount;
 
         int reqId = -1;
@@ -1086,7 +1065,7 @@ public class TranslateController extends BaseController {
                 messageSymbolsCount = message.messageText.length();
             }
 
-            final int maxMessagesBatch = LagramConfig.fastChatTranslateEnabled ? LagramConfig.fastTranslateBatchSize : MAX_MESSAGES_PER_REQUEST;
+            final int maxMessagesBatch = 30;
             if (pendingTranslation.symbolsCount + messageSymbolsCount >= MAX_SYMBOLS_PER_REQUEST ||
                 pendingTranslation.messageIds.size() + 1 >= maxMessagesBatch) {
                 AndroidUtilities.cancelRunOnUIThread(pendingTranslation.runnable);
@@ -1116,13 +1095,8 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                final String method = getMessagesController().config.translationsAutoEnabled.get();
-                LagramConfig.ensureLoaded();
-                final boolean useFastAlt = LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_FAST_ALT
-                        || (LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_AUTO
-                        && !UserConfig.getInstance(currentAccount).isPremium()
-                        && LagramConfig.fastTranslateUnlockNoPremium);
-                if (useFastAlt || "alternative".equals(method) || "system".equals(method)) {
+                // Native Nagram-style fast progressive batch translation for all chats, groups, channels & bots.
+                if (true) {
                     final String toLanguage = pendingTranslation1.language;
                     final ArrayList<Integer> batchIds = new ArrayList<>(pendingTranslation1.messageIds);
                     final ArrayList<Utilities.Callback4<Boolean, Integer, TLRPC.TL_textWithEntities, String>> batchCallbacks = new ArrayList<>(pendingTranslation1.callbacks);
@@ -1360,7 +1334,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback3<Integer, PollText, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = LagramConfig.fastChatTranslateEnabled ? 12 : GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = 4;
         int symbolsCount;
 
         int reqId = -1;
@@ -1532,7 +1506,7 @@ public class TranslateController extends BaseController {
         ArrayList<Utilities.Callback3<Integer, TL_iv.RichMessage, String>> callbacks = new ArrayList<>();
         String language;
 
-        int delay = LagramConfig.fastChatTranslateEnabled ? 12 : GROUPING_TRANSLATIONS_TIMEOUT;
+        int delay = 4;
 
         int reqId = -1;
     }
