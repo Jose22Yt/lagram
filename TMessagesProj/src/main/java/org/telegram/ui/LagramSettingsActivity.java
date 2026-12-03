@@ -156,6 +156,14 @@ public class LagramSettingsActivity extends UniversalFragment {
         headerView = new LagramSettingsHeaderView(context, getResourceProvider());
         View view = super.createView(context);
         listView.setSections();
+        if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
+            fragmentView.setBackgroundColor(0xFF000000);
+            listView.setBackgroundColor(0xFF000000);
+        } else {
+            int bg = Theme.getColor(Theme.key_windowBackgroundGray);
+            fragmentView.setBackgroundColor(bg);
+            listView.setBackgroundColor(bg);
+        }
 
         searchItem = actionBar.createMenu()
                 .addItem(1, R.drawable.outline_header_search)

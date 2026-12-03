@@ -111,8 +111,7 @@ public final class LagramSettingsComponents {
             textCol.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
 
             titleView = new TextView(context);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
-            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
             titleView.setSingleLine(true);
             titleView.setEllipsize(TextUtils.TruncateAt.END);
             textCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -121,30 +120,29 @@ public final class LagramSettingsComponents {
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
             subtitleView.setSingleLine(true);
             subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-            textCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+            textCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
 
             badgeView = new TextView(context);
-            badgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-            badgeView.setTypeface(AndroidUtilities.bold());
-            badgeView.setGravity(Gravity.CENTER);
+            badgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+            badgeView.setGravity(Gravity.CENTER_VERTICAL);
             badgeView.setSingleLine(true);
             badgeView.setEllipsize(TextUtils.TruncateAt.END);
-            badgeView.setMaxWidth(dp(110));
-            badgeView.setPadding(dp(8), dp(2), dp(8), dp(2));
+            badgeView.setMaxWidth(dp(120));
+            badgeView.setPadding(dp(4), 0, dp(4), 0);
 
             arrowView = new ImageView(context);
             arrowView.setImageResource(R.drawable.msg_arrowright);
             arrowView.setScaleType(ImageView.ScaleType.CENTER);
             if (LocaleController.isRTL) {
                 arrowView.setScaleX(-1f);
-                row.addView(arrowView, LayoutHelper.createLinear(20, 20, 0, 0, 4, 0));
-                row.addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 22, 0, 0, 8, 0));
-                row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 14, 0));
-                row.addView(iconView, LayoutHelper.createLinear(38, 38));
+                row.addView(arrowView, LayoutHelper.createLinear(20, 20, 0, 0, 2, 0));
+                row.addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
+                row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 16, 0));
+                row.addView(iconView, LayoutHelper.createLinear(28, 28));
             } else {
-                row.addView(iconView, LayoutHelper.createLinear(38, 38, 0, 0, 14, 0));
-                row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
-                row.addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 22, 0, 0, 4, 0));
+                row.addView(iconView, LayoutHelper.createLinear(28, 28, 0, 0, 16, 0));
+                row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 6, 0));
+                row.addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 2, 0));
                 row.addView(arrowView, LayoutHelper.createLinear(20, 20));
             }
         }
@@ -173,11 +171,7 @@ public final class LagramSettingsComponents {
                 badgeView.setText(badgeText);
                 int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
                 badgeView.setTextColor(accent);
-                android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
-                badgeBg.setCornerRadius(dp(11));
-                badgeBg.setColor(ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 45 : 28));
-                badgeBg.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 72 : 48));
-                badgeView.setBackground(badgeBg);
+                badgeView.setBackground(null);
             } else {
                 badgeView.setVisibility(GONE);
             }
@@ -191,9 +185,10 @@ public final class LagramSettingsComponents {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            boolean hasSub = subtitleView.getVisibility() == VISIBLE;
             super.onMeasure(
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+                    MeasureSpec.makeMeasureSpec(dp(hasSub ? 58 : 50) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
             );
         }
 
@@ -211,13 +206,13 @@ public final class LagramSettingsComponents {
                     lastShaderHeight = h;
                     iconBgPaint.setShader(new LinearGradient(left, top, left, bottom, topColor, bottomColor, Shader.TileMode.CLAMP));
                 }
-                canvas.drawRoundRect(iconRect, dp(11), dp(11), iconBgPaint);
+                canvas.drawRoundRect(iconRect, dp(8), dp(8), iconBgPaint);
             }
 
             if (needDivider) {
                 dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
-                float divLeft = LocaleController.isRTL ? dp(16) : dp(68);
-                float divRight = LocaleController.isRTL ? (w - dp(68)) : (w - dp(16));
+                float divLeft = LocaleController.isRTL ? dp(16) : dp(60);
+                float divRight = LocaleController.isRTL ? (w - dp(60)) : (w - dp(16));
                 canvas.drawLine(divLeft, h - 1, divRight, h - 1, dividerPaint);
             }
         }
@@ -276,7 +271,7 @@ public final class LagramSettingsComponents {
 
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.CENTER);
-            addView(iconView, LayoutHelper.createFrame(32, 32,
+            addView(iconView, LayoutHelper.createFrame(28, 28,
                     (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL,
                     16, 0, 16, 0));
 
@@ -285,20 +280,19 @@ public final class LagramSettingsComponents {
             textCol.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             addView(textCol, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                     Gravity.CENTER_VERTICAL,
-                    LocaleController.isRTL ? 68 : 64, 8, LocaleController.isRTL ? 64 : 68, 8));
+                    LocaleController.isRTL ? 68 : 60, 8, LocaleController.isRTL ? 60 : 68, 8));
 
             titleView = new TextView(context);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
-            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
             titleView.setSingleLine(true);
             titleView.setEllipsize(TextUtils.TruncateAt.END);
             textCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             subtitleView = new TextView(context);
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
             subtitleView.setMaxLines(2);
             subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-            textCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+            textCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
 
             checkBox = new Switch(context, resourcesProvider);
             checkBox.setClickable(false);
@@ -363,7 +357,7 @@ public final class LagramSettingsComponents {
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             boolean hasSub = subtitleView.getVisibility() == VISIBLE;
-            int h = dp(hasSub ? 66 : 54) + (needDivider ? 1 : 0);
+            int h = dp(hasSub ? 60 : 50) + (needDivider ? 1 : 0);
             super.onMeasure(
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
@@ -386,7 +380,7 @@ public final class LagramSettingsComponents {
                         iconBgPaint.setShader(new LinearGradient(left, top, left, bottom, gradTopColor, gradBottomColor, Shader.TileMode.CLAMP));
                     }
                 }
-                canvas.drawRoundRect(iconRect, dp(9), dp(9), iconBgPaint);
+                canvas.drawRoundRect(iconRect, dp(8), dp(8), iconBgPaint);
             }
 
             if (needDivider) {
@@ -451,8 +445,7 @@ public final class LagramSettingsComponents {
             setWillNotDraw(false);
 
             titleView = new TextView(context);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            titleView.setTypeface(AndroidUtilities.bold());
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
             titleView.setSingleLine(true);
             titleView.setEllipsize(TextUtils.TruncateAt.END);
             titleView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
@@ -462,6 +455,7 @@ public final class LagramSettingsComponents {
             pillsContainer = new LinearLayout(context);
             pillsContainer.setOrientation(LinearLayout.HORIZONTAL);
             pillsContainer.setGravity(Gravity.CENTER_VERTICAL);
+            pillsContainer.setPadding(dp(3), dp(3), dp(3), dp(3));
             addView(pillsContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40,
                     Gravity.TOP, 16, 40, 16, 12));
 
@@ -498,6 +492,10 @@ public final class LagramSettingsComponents {
             lp.topMargin = dp(hasTitle ? 38 : 10);
             lp.bottomMargin = dp(10);
             pillsContainer.setLayoutParams(lp);
+            int trackColor = ColorUtils.setAlphaComponent(
+                    Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider),
+                    Theme.isCurrentThemeDark() ? 32 : 20);
+            pillsContainer.setBackground(Theme.createRoundRectDrawable(dp(11), trackColor));
 
             int count = labels != null ? Math.min(labels.length, pillButtons.length) : 0;
             for (int i = 0; i < pillButtons.length; i++) {

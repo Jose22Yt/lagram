@@ -676,6 +676,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private int maxGlassWidth;
+    private int lastNotifiedVisualWidth = -1;
     public void setMaxGlassWidth(int maxGlassWidth) {
         if (this.maxGlassWidth != maxGlassWidth) {
             this.maxGlassWidth = maxGlassWidth;
@@ -732,6 +733,17 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             titleTextLargerCopyView.measure(MeasureSpec.makeMeasureSpec(largerAvailableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.AT_MOST));
         }
         lastWidth = width;
+        if (glassMode && actionBar != null) {
+            final int visualWidth = getVisualWidth();
+            if (lastNotifiedVisualWidth != visualWidth) {
+                lastNotifiedVisualWidth = visualWidth;
+                post(() -> {
+                    if (actionBar != null) {
+                        actionBar.checkAvatarContainerWidth(false);
+                    }
+                });
+            }
+        }
     }
 
     private void fadeOutToLessWidth(int largerWidth) {
