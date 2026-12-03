@@ -139,7 +139,7 @@ public class ProfileActionsView extends View {
         paint.setColor(Color.BLACK);
         paint.setAlpha(40);
         glassRimPaint.setStyle(Paint.Style.STROKE);
-        glassRimPaint.setStrokeWidth(dpf2(1.0f));
+        glassRimPaint.setStrokeWidth(dpf2(1.1f));
         glassRimPaint.setShader(glassRimShader);
 
         xpadding = dpf2(14);
@@ -187,15 +187,13 @@ public class ProfileActionsView extends View {
     }
 
     private void computeCircleRect(RectF actionRect, RectF out) {
-        final float labelReserve = dp(17);
-        final float maxDiameter = Math.min(
-                dp(40),
-                Math.min(actionRect.width() - dp(4), Math.max(dp(24), actionRect.height() - labelReserve))
-        );
-        final float half = maxDiameter * 0.5f;
+        final float labelReserve = dp(16);
+        final float targetW = Math.min(dp(64), Math.max(dp(46), actionRect.width() - dp(6)));
+        final float targetH = Math.min(dp(48), Math.max(dp(38), actionRect.height() - labelReserve));
+        final float halfW = targetW * 0.5f;
         final float cx = actionRect.centerX();
         final float topY = actionRect.top;
-        out.set(cx - half, topY, cx + half, topY + maxDiameter);
+        out.set(cx - halfW, topY, cx + halfW, topY + targetH);
     }
 
     private void drawGlassRim(Canvas canvas, RectF circleRect, float radius, float alpha) {
@@ -355,7 +353,7 @@ public class ProfileActionsView extends View {
                 AndroidUtilities.rectTmp.width() * 0.5f * (1.0f - scale),
                 AndroidUtilities.rectTmp.height() * 0.5f * (1.0f - scale)
             );
-            final float circleRadius = AndroidUtilities.rectTmp.width() * 0.5f;
+            final float circleRadius = Math.min(dp(17), AndroidUtilities.rectTmp.height() * 0.44f);
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
@@ -405,7 +403,7 @@ public class ProfileActionsView extends View {
         final float cx = circleRectTmp.centerX();
         final float cy = circleRectTmp.centerY();
 
-        final int drawableSize = dp(22);
+        final int drawableSize = dp(24);
         final float drawableR = drawableSize * 0.5f;
 
         action.text.setMaxWidth(action.rect.width() - dp(2));
