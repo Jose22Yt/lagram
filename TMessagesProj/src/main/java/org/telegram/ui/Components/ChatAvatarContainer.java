@@ -687,8 +687,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int width = MeasureSpec.getSize(widthMeasureSpec);
         final int textStart = leftPadding + (avatarImageView.getVisibility() == VISIBLE ? dp(glassMode ? 49.66f : 55) : dp(glassMode ? 13 : 1)) + rightAvatarPadding;
-        final boolean hasOutsideRightDrawable = titleTextView.getRightDrawable() != null && titleTextView.getRightDrawableOutside();
-        final int titleRightInset = glassMode ? dp(hasOutsideRightDrawable ? 30 : 16) : dp(hasOutsideRightDrawable ? 20 : 8);
+        int outsideRightWidth = 0;
+        if (titleTextView.getRightDrawableOutside()) {
+            if (titleTextView.getRightDrawable() != null) {
+                outsideRightWidth += titleTextView.getRightDrawable().getIntrinsicWidth() + dp(4);
+            }
+            if (titleTextView.getRightDrawable2() != null) {
+                outsideRightWidth += titleTextView.getRightDrawable2().getIntrinsicWidth() + dp(4);
+            }
+        }
+        final int titleRightInset = glassMode ? (dp(16) + outsideRightWidth) : (dp(8) + (outsideRightWidth > 0 ? dp(12) : 0));
         final int subtitleRightInset = glassMode ? dp(16) : dp(8);
         final int containerLimit = (glassMode && maxGlassWidth > 0)
                 ? Math.min(width, leftPadding - dp(3) + maxGlassWidth)
