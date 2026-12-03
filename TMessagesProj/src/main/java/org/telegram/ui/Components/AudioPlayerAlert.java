@@ -591,8 +591,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 updatePlayerAmbientBackdrop(b);
             }
         };
-        coverContainer.getImageReceiver().setRoundRadius(dp(10));
-        playerLayout.addView(coverContainer, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT, 0, 18, 18, 0));
+        coverContainer.getImageReceiver().setRoundRadius(dp(12));
+        playerLayout.addView(coverContainer, LayoutHelper.createFrame(52, 52, Gravity.TOP | Gravity.RIGHT, 0, 16, 18, 0));
 
         titleTextView = new ClippingTextViewSwitcher(context) {
             @Override
@@ -769,14 +769,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         lyricsButton.setImageResource(R.drawable.msg_list);
         lyricsButton.setContentDescription("Letras");
         ThemeBind.colorFilter(lyricsButton, Theme.key_player_time, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-        ThemeBind.selectorBackground(lyricsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(14)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        lyricsButton.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(0, 14f, Theme.isCurrentThemeDark()));
         lyricsButton.setOnClickListener(v -> {
             MessageObject current = MediaController.getInstance().getPlayingMessageObject();
             if (current != null) {
                 lyricsSheetController.show(getContext(), current, currentAmbientColor, resourcesProvider);
             }
         });
-        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(28, 28, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
+        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(32, 26, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
             playbackSpeedButton.setDimMenu(.15f);
             playbackSpeedButton.toggleSubMenu(speedSlider, null);
             MessagesController.getGlobalNotificationsSettings().edit().putInt("speedhint", -15).apply();
@@ -789,14 +789,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         lyricsButton.setImageResource(R.drawable.msg_list);
         lyricsButton.setContentDescription("Letras");
         ThemeBind.colorFilter(lyricsButton, Theme.key_player_time, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-        ThemeBind.selectorBackground(lyricsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(14)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        lyricsButton.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(0, 14f, Theme.isCurrentThemeDark()));
         lyricsButton.setOnClickListener(v -> {
             MessageObject current = MediaController.getInstance().getPlayingMessageObject();
             if (current != null) {
                 lyricsSheetController.show(getContext(), current, currentAmbientColor, resourcesProvider);
             }
         });
-        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(28, 28, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
+        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(32, 26, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
 
         FrameLayout bottomView = new FrameLayout(context) {
             @Override
@@ -1883,6 +1883,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingPlayStateChanged || id == NotificationCenter.messagePlayingDidReset) {
             updateTitle(id == NotificationCenter.messagePlayingDidReset && (Boolean) args[1]);
+            lyricsSheetController.onPlayStateChanged();
             if (id == NotificationCenter.messagePlayingDidReset || id == NotificationCenter.messagePlayingPlayStateChanged) {
                 int count = listView.getChildCount();
                 for (int a = 0; a < count; a++) {
@@ -1931,7 +1932,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
             if (messageObject != null && messageObject.isMusic()) {
                 updateProgress(messageObject);
-                lyricsSheetController.updateProgress(messageObject.audioProgressSec * 1000L);
+                lyricsSheetController.updateProgress(LagramMusicPlusHelper.getExactPlaybackPositionMs(messageObject));
+                lyricsSheetController.onPlayStateChanged();
             }
         } else if (id == NotificationCenter.messagePlayingSpeedChanged) {
             updatePlaybackButton(true);
@@ -2931,15 +2933,25 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         if (playerLayout == null) return;
         currentAmbientColor = LagramMusicPlusHelper.extractAmbientColor(b);
         int baseBg = getThemedColor(Theme.key_dialogBackground);
+        boolean dark = Theme.isCurrentThemeDark();
         if (currentAmbientColor != 0) {
-            boolean dark = Theme.isCurrentThemeDark();
-            int topTint = androidx.core.graphics.ColorUtils.blendARGB(baseBg, currentAmbientColor, dark ? 0.22f : 0.10f);
+            int topTint = androidx.core.graphics.ColorUtils.blendARGB(baseBg, currentAmbientColor, dark ? 0.28f : 0.12f);
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{topTint, baseBg});
+            gd.setCornerRadii(new float[]{dp(20), dp(20), dp(20), dp(20), 0, 0, 0, 0});
+            gd.setStroke(dp(1f), androidx.core.graphics.ColorUtils.setAlphaComponent(dark ? Color.WHITE : currentAmbientColor, dark ? 34 : 24));
             playerLayout.setBackground(gd);
         } else {
             playerLayout.setBackgroundColor(baseBg);
+        }
+        if (lyricsButton != null) {
+            lyricsButton.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(currentAmbientColor, 14f, dark));
+        }
+        for (int i = 0; i < buttons.length; i++) {
+            if (buttons[i] != null) {
+                buttons[i].setBackground(LagramMusicPlusHelper.createGlassCircleDrawable(currentAmbientColor, dark, i == 2));
+            }
         }
     }
 

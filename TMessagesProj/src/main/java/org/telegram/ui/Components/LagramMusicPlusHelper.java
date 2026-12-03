@@ -76,6 +76,41 @@ public final class LagramMusicPlusHelper {
 
     private static final LruCache<String, LyricsResult> LYRICS_CACHE = new LruCache<>(100);
     private static final Pattern LRC_TIME_PATTERN = Pattern.compile("\\[(\\d{1,3}):(\\d{2})(?:\\.(\\d{1,3}))?]");
+    private static final Pattern LRC_OFFSET_PATTERN = Pattern.compile("\\[offset:([+-]?\\d+)]", Pattern.CASE_INSENSITIVE);
+
+    public static long getExactPlaybackPositionMs(MessageObject msg) {
+        if (msg == null) return 0L;
+        long durMs = MediaController.getInstance().getDuration();
+        if (durMs > 0 && msg.audioProgress >= 0f && msg.audioProgress <= 1f) {
+            return (long) (msg.audioProgress * durMs);
+        }
+        return Math.max(0L, msg.audioProgressSec * 1000L);
+    }
+
+    public static GradientDrawable createGlassCircleDrawable(int ambientColor, boolean isDark, boolean prominent) {
+        int base = ambientColor != 0
+                ? ColorUtils.blendARGB(ambientColor, isDark ? Color.WHITE : Color.BLACK, isDark ? 0.18f : 0.08f)
+                : (isDark ? 0xFFFFFFFF : 0xFF000000);
+        int fillAlpha = prominent ? (isDark ? 48 : 28) : (isDark ? 22 : 14);
+        int strokeAlpha = prominent ? (isDark ? 82 : 48) : (isDark ? 42 : 24);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.OVAL);
+        gd.setColor(ColorUtils.setAlphaComponent(base, fillAlpha));
+        gd.setStroke(dp(1f), ColorUtils.setAlphaComponent(isDark ? Color.WHITE : base, strokeAlpha));
+        return gd;
+    }
+
+    public static GradientDrawable createGlassPillDrawable(int ambientColor, float radiusDp, boolean isDark) {
+        int base = ambientColor != 0
+                ? ColorUtils.blendARGB(ambientColor, Color.WHITE, isDark ? 0.25f : 0.08f)
+                : (isDark ? 0xFFFFFFFF : 0xFF000000);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.RECTANGLE);
+        gd.setCornerRadius(dp(radiusDp));
+        gd.setColor(ColorUtils.setAlphaComponent(base, isDark ? 34 : 18));
+        gd.setStroke(dp(1f), ColorUtils.setAlphaComponent(isDark ? Color.WHITE : base, isDark ? 56 : 32));
+        return gd;
+    }
 
     private static long sleepEndElapsedMs = 0L;
     private static final Runnable SLEEP_STOP_RUNNABLE = () -> {
@@ -250,6 +285,14 @@ public final class LagramMusicPlusHelper {
     }
 
     private static List<LyricLine> parseLrc(String lrc) {
+        long offsetMs = 0L;
+        Matcher offM = LRC_OFFSET_PATTERN.matcher(lrc);
+        if (offM.find()) {
+            try {
+                offsetMs = Long.parseLong(offM.group(1));
+            } catch (NumberFormatException ignored) {
+            }
+        }
         ArrayList<LyricLine> out = new ArrayList<>();
         for (String rawLine : lrc.split("\\r?\\n")) {
             Matcher m = LRC_TIME_PATTERN.matcher(rawLine);
@@ -265,7 +308,7 @@ public final class LagramMusicPlusHelper {
                     else if (msStr.length() == 2) ms = Long.parseLong(msStr) * 10L;
                     else ms = Long.parseLong(msStr.substring(0, 3));
                 }
-                times.add(min * 60_000L + sec * 1000L + ms);
+                times.add(Math.max(0L, min * 60_000L + sec * 1000L + ms + offsetMs));
                 lastEnd = m.end();
             }
             if (!times.isEmpty()) {
@@ -334,6 +377,23 @@ public final class LagramMusicPlusHelper {
         private int activeIndex = -1;
         private int accentColor;
         private int normalTextColor;
+        private TextView syncBadge;
+
+        private final Runnable syncTicker = new Runnable() {
+            @Override
+            public void run() {
+                if (sheet == null || !sheet.isShowing()) {
+                    return;
+                }
+                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                if (playing != null && playing.isMusic()) {
+                    updateProgress(getExactPlaybackPositionMs(playing));
+                    if (!MediaController.getInstance().isMessagePaused()) {
+                        AndroidUtilities.runOnUIThread(this, 120);
+                    }
+                }
+            }
+        };
 
         public void show(Context context, MessageObject msg, int ambientColor, Theme.ResourcesProvider resourcesProvider) {
             if (msg == null || context == null) return;
@@ -341,27 +401,35 @@ public final class LagramMusicPlusHelper {
 
             boolean isDark = Theme.isCurrentThemeDark();
             accentColor = ambientColor != 0
-                    ? ColorUtils.blendARGB(ambientColor, Color.WHITE, isDark ? 0.35f : 0.1f)
+                    ? ColorUtils.blendARGB(ambientColor, Color.WHITE, isDark ? 0.38f : 0.1f)
                     : Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
             normalTextColor = Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider);
 
             BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider);
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setPadding(dp(20), dp(14), dp(20), dp(20));
+            root.setPadding(dp(20), dp(12), dp(20), dp(18));
 
-            if (ambientColor != 0) {
-                int bgBase = Theme.getColor(Theme.key_dialogBackground, resourcesProvider);
-                GradientDrawable gd = new GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{ColorUtils.blendARGB(bgBase, ambientColor, isDark ? 0.24f : 0.10f), bgBase});
-                gd.setCornerRadii(new float[]{dp(20), dp(20), dp(20), dp(20), 0, 0, 0, 0});
-                root.setBackground(gd);
-            }
+            int bgBase = Theme.getColor(Theme.key_dialogBackground, resourcesProvider);
+            int topColor = ambientColor != 0
+                    ? ColorUtils.blendARGB(bgBase, ambientColor, isDark ? 0.28f : 0.12f)
+                    : bgBase;
+            GradientDrawable gd = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{topColor, bgBase});
+            gd.setCornerRadii(new float[]{dp(22), dp(22), dp(22), dp(22), 0, 0, 0, 0});
+            gd.setStroke(dp(1f), ColorUtils.setAlphaComponent(isDark ? Color.WHITE : Color.BLACK, isDark ? 36 : 16));
+            root.setBackground(gd);
 
             View handle = new View(context);
-            handle.setBackground(Theme.createRoundRectDrawable(dp(2), ColorUtils.setAlphaComponent(normalTextColor, 48)));
-            root.addView(handle, LayoutHelper.createLinear(36, 4, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 12));
+            handle.setBackground(Theme.createRoundRectDrawable(dp(2), ColorUtils.setAlphaComponent(normalTextColor, 56)));
+            root.addView(handle, LayoutHelper.createLinear(38, 4, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 12));
+
+            LinearLayout headerRow = new LinearLayout(context);
+            headerRow.setOrientation(LinearLayout.HORIZONTAL);
+            headerRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout headerText = new LinearLayout(context);
+            headerText.setOrientation(LinearLayout.VERTICAL);
 
             TextView titleTv = new TextView(context);
             titleTv.setText(msg.getMusicTitle());
@@ -370,7 +438,7 @@ public final class LagramMusicPlusHelper {
             titleTv.setTextColor(normalTextColor);
             titleTv.setSingleLine(true);
             titleTv.setEllipsize(TextUtils.TruncateAt.END);
-            root.addView(titleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            headerText.addView(titleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             TextView artistTv = new TextView(context);
             artistTv.setText(msg.getMusicAuthor());
@@ -378,7 +446,21 @@ public final class LagramMusicPlusHelper {
             artistTv.setTextColor(ColorUtils.setAlphaComponent(normalTextColor, 165));
             artistTv.setSingleLine(true);
             artistTv.setEllipsize(TextUtils.TruncateAt.END);
-            root.addView(artistTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 14));
+            headerText.addView(artistTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+
+            headerRow.addView(headerText, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+
+            syncBadge = new TextView(context);
+            syncBadge.setText("Sincronizada");
+            syncBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+            syncBadge.setTypeface(AndroidUtilities.bold());
+            syncBadge.setTextColor(accentColor);
+            syncBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+            syncBadge.setBackground(createGlassPillDrawable(ambientColor, 12f, isDark));
+            syncBadge.setVisibility(View.GONE);
+            headerRow.addView(syncBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+            root.addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
             scrollView = new ScrollView(context);
             scrollView.setVerticalScrollBarEnabled(false);
@@ -395,10 +477,11 @@ public final class LagramMusicPlusHelper {
             loadingTv.setPadding(0, dp(36), 0, dp(36));
             linesContainer.addView(loadingTv);
 
-            root.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 340));
+            root.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 360));
             builder.setCustomView(root);
             sheet = builder.create();
             sheet.setOnDismissListener(d -> {
+                AndroidUtilities.cancelRunOnUIThread(syncTicker);
                 lineViews.clear();
                 currentResult = null;
                 activeIndex = -1;
@@ -411,6 +494,7 @@ public final class LagramMusicPlusHelper {
                 lineViews.clear();
                 currentResult = result;
                 if (result == null || result.lines.isEmpty()) {
+                    if (syncBadge != null) syncBadge.setVisibility(View.GONE);
                     TextView emptyTv = new TextView(context);
                     emptyTv.setText("No se encontraron letras para esta pista.");
                     emptyTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -420,20 +504,26 @@ public final class LagramMusicPlusHelper {
                     linesContainer.addView(emptyTv);
                     return;
                 }
+                if (syncBadge != null) {
+                    syncBadge.setText(result.synced ? "Sincronizada" : "Letra");
+                    syncBadge.setVisibility(View.VISIBLE);
+                }
                 for (int i = 0; i < result.lines.size(); i++) {
                     final LyricLine line = result.lines.get(i);
                     TextView tv = new TextView(context);
                     tv.setText(line.text);
-                    tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, result.synced ? 16.5f : 15.5f);
+                    tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, result.synced ? 17f : 15.5f);
                     tv.setTypeface(result.synced ? AndroidUtilities.bold() : null);
-                    tv.setTextColor(ColorUtils.setAlphaComponent(normalTextColor, result.synced ? 115 : 220));
-                    tv.setPadding(dp(4), dp(8), dp(4), dp(8));
+                    tv.setTextColor(ColorUtils.setAlphaComponent(normalTextColor, result.synced ? 110 : 225));
+                    tv.setPadding(dp(4), dp(9), dp(4), dp(9));
                     if (result.synced && line.timeMs >= 0) {
                         tv.setOnClickListener(v -> {
                             MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-                            if (playing != null && playing.getDuration() > 0) {
-                                float progress = Math.min(1f, Math.max(0f, line.timeMs / (float) (playing.getDuration() * 1000f)));
+                            long durMs = MediaController.getInstance().getDuration();
+                            if (playing != null && durMs > 0) {
+                                float progress = Math.min(1f, Math.max(0f, line.timeMs / (float) durMs));
                                 MediaController.getInstance().seekToProgress(playing, progress);
+                                updateProgress(line.timeMs);
                             }
                         });
                     }
@@ -442,9 +532,23 @@ public final class LagramMusicPlusHelper {
                 }
                 MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
                 if (playing != null) {
-                    updateProgress(playing.audioProgressSec * 1000L);
+                    updateProgress(getExactPlaybackPositionMs(playing));
+                    if (result.synced && !MediaController.getInstance().isMessagePaused()) {
+                        AndroidUtilities.cancelRunOnUIThread(syncTicker);
+                        AndroidUtilities.runOnUIThread(syncTicker, 120);
+                    }
                 }
             });
+        }
+
+        public void onPlayStateChanged() {
+            if (sheet == null || !sheet.isShowing() || currentResult == null || !currentResult.synced) {
+                return;
+            }
+            AndroidUtilities.cancelRunOnUIThread(syncTicker);
+            if (!MediaController.getInstance().isMessagePaused()) {
+                AndroidUtilities.runOnUIThread(syncTicker, 120);
+            }
         }
 
         public void updateProgress(long posMs) {
@@ -457,9 +561,8 @@ public final class LagramMusicPlusHelper {
             }
             if (activeIndex >= 0 && activeIndex < lineViews.size()) {
                 TextView prev = lineViews.get(activeIndex);
-                prev.setTextColor(ColorUtils.setAlphaComponent(normalTextColor, 115));
-                prev.setScaleX(1f);
-                prev.setScaleY(1f);
+                prev.setTextColor(ColorUtils.setAlphaComponent(normalTextColor, 110));
+                prev.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
             }
             activeIndex = idx;
             TextView cur = lineViews.get(idx);
@@ -473,6 +576,7 @@ public final class LagramMusicPlusHelper {
         }
 
         public void dismiss() {
+            AndroidUtilities.cancelRunOnUIThread(syncTicker);
             if (sheet != null && sheet.isShowing()) {
                 sheet.dismiss();
             }
