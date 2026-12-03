@@ -212,6 +212,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void setChatAvatarContainer(ChatAvatarContainer chatAvatarContainer) {
         this.chatAvatarContainer = chatAvatarContainer;
+        if (chatAvatarContainer != null) {
+            checkAvatarContainerWidth(false);
+        }
     }
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -2354,18 +2357,34 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private int getMaxAvatarContainerInnerWidth() {
+        final int p = dp(6);
+        final int s = dp(46);
+        final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getToFactor();
+        final int menuWidth = hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), menuWidthA) : menuWidthA;
+        final int menuWidthWithPadding = menuWidth + (menuWidth > 0 ? p : 0);
+        final boolean hasAvatar = chatAvatarContainer != null && chatAvatarContainer.hasVisibleAvatar();
+        final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
+        final int rightOffset = hasAvatar ? menuWidthWithPadding : Math.max(menuWidthWithPadding, p + s);
+        final int leftDefault = hasAvatar ? (hasBackButton ? s + p : 0) : (s + p);
+        final int rightDefault = getMeasuredWidth() - rightOffset;
+        final int widthDefault = rightDefault - leftDefault;
+        return Math.max(dp(72), widthDefault - p * 2);
+    }
+
     public void checkAvatarContainerWidth(boolean animated) {
         if (chatAvatarContainer == null) {
             return;
         }
 
         final boolean hasAvatar = chatAvatarContainer.hasVisibleAvatar();
-        int visualWidth = chatAvatarContainer.getVisualWidth();
-        if (hasAvatar) {
-            //visualWidth = Math.max(visualWidth, dp(168));
-        }
+        final int visualWidth = chatAvatarContainer.getVisualWidth();
+        final int maxInnerWidth = getMeasuredWidth() > 0
+                ? getMaxAvatarContainerInnerWidth()
+                : Math.max(dp(120), AndroidUtilities.displaySize.x - dp(6 + 46 + 6 + 6 + 46 + 6));
+        chatAvatarContainer.setMaxGlassWidth(maxInnerWidth);
 
-        final int width = Math.min(getMeasuredWidth() - dp(6 + 46 + 6 + 6 + 46 + 6), visualWidth);
+        final int width = Math.min(maxInnerWidth, visualWidth);
         if (animated) {
             if (animatorAvatarContainerWidth.getToFactor() != width) {
                 animatorAvatarContainerWidth.animateTo(width);
@@ -2423,6 +2442,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else {
                 animatorMenuItemsWidth.forceFactor(width);
             }
+            checkAvatarContainerWidth(isAnimationsAllowed);
         }
     }
 
