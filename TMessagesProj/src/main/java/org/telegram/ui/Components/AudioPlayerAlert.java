@@ -184,6 +184,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private boolean blurredAnimationInProgress;
     private View[] buttons = new View[5];
     private SpringAnimation seekBarBufferSpring;
+    private ImageView lyricsButton;
+    private int currentAmbientColor;
+    private final LagramMusicPlusHelper.LyricsSheetController lyricsSheetController = new LagramMusicPlusHelper.LyricsSheetController();
 
     private boolean draggingSeekBar;
 
@@ -544,6 +547,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 if (playbackSpeedButton != null && durationTextView != null) {
                     int x = durationTextView.getLeft() - dp(4) - playbackSpeedButton.getMeasuredWidth();
                     playbackSpeedButton.layout(x, playbackSpeedButton.getTop(), x + playbackSpeedButton.getMeasuredWidth(), playbackSpeedButton.getBottom());
+                    if (lyricsButton != null) {
+                        int lx = x - dp(4) - lyricsButton.getMeasuredWidth();
+                        lyricsButton.layout(lx, playbackSpeedButton.getTop(), lx + lyricsButton.getMeasuredWidth(), playbackSpeedButton.getTop() + lyricsButton.getMeasuredHeight());
+                    }
                 }
             }
 
@@ -576,14 +583,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             protected void onImageUpdated(ImageReceiver imageReceiver) {
                 final Bitmap b = imageReceiver.getBitmap();
-                final int padding = (b != null && imageReceiver.hasImageLoaded() || imageReceiver.hasBitmapImage()) ? AndroidUtilities.dp(64) : 0;
+                final int padding = (b != null && imageReceiver.hasImageLoaded() || imageReceiver.hasBitmapImage()) ? AndroidUtilities.dp(68) : 0;
                 setCustomPaddingRight(padding, true);
                 if (blurredView.getTag() != null) {
                     bigAlbumConver.setImageBitmap(b);
                 }
+                updatePlayerAmbientBackdrop(b);
             }
         };
-        playerLayout.addView(coverContainer, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.RIGHT, 0, 20, 20, 0));
+        coverContainer.getImageReceiver().setRoundRadius(dp(10));
+        playerLayout.addView(coverContainer, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT, 0, 18, 18, 0));
 
         titleTextView = new ClippingTextViewSwitcher(context) {
             @Override
@@ -754,12 +763,40 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             speedSlider.setSpeed(speed, false);
             ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
             updatePlaybackButton(false);
+
+        lyricsButton = new ImageView(context);
+        lyricsButton.setScaleType(ImageView.ScaleType.CENTER);
+        lyricsButton.setImageResource(R.drawable.msg_list);
+        lyricsButton.setContentDescription("Letras");
+        ThemeBind.colorFilter(lyricsButton, Theme.key_player_time, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        ThemeBind.selectorBackground(lyricsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(14)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        lyricsButton.setOnClickListener(v -> {
+            MessageObject current = MediaController.getInstance().getPlayingMessageObject();
+            if (current != null) {
+                lyricsSheetController.show(getContext(), current, currentAmbientColor, resourcesProvider);
+            }
+        });
+        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(28, 28, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
             playbackSpeedButton.setDimMenu(.15f);
             playbackSpeedButton.toggleSubMenu(speedSlider, null);
             MessagesController.getGlobalNotificationsSettings().edit().putInt("speedhint", -15).apply();
             return true;
         });
         updatePlaybackButton(false);
+
+        lyricsButton = new ImageView(context);
+        lyricsButton.setScaleType(ImageView.ScaleType.CENTER);
+        lyricsButton.setImageResource(R.drawable.msg_list);
+        lyricsButton.setContentDescription("Letras");
+        ThemeBind.colorFilter(lyricsButton, Theme.key_player_time, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        ThemeBind.selectorBackground(lyricsButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(14)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        lyricsButton.setOnClickListener(v -> {
+            MessageObject current = MediaController.getInstance().getPlayingMessageObject();
+            if (current != null) {
+                lyricsSheetController.show(getContext(), current, currentAmbientColor, resourcesProvider);
+            }
+        });
+        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(28, 28, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
 
         FrameLayout bottomView = new FrameLayout(context) {
             @Override
@@ -1894,6 +1931,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
             if (messageObject != null && messageObject.isMusic()) {
                 updateProgress(messageObject);
+                lyricsSheetController.updateProgress(messageObject.audioProgressSec * 1000L);
             }
         } else if (id == NotificationCenter.messagePlayingSpeedChanged) {
             updatePlaybackButton(true);
@@ -2068,6 +2106,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void dismiss() {
+        lyricsSheetController.dismiss();
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -2869,12 +2908,57 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             castItem.addView(castItemButton, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             updateColors();
         }
+        o.add(R.drawable.msg_list, "Letras sincronizadas", () -> {
+            o.dismiss();
+            lyricsSheetController.show(getContext(), messageObject, currentAmbientColor, resourcesProvider);
+        });
+        String sleepLabel = LagramMusicPlusHelper.isSleepTimerActive()
+                ? "Temporizador (" + LagramMusicPlusHelper.getSleepTimerSubtitle() + ")"
+                : "Temporizador de apagado";
+        o.add(R.drawable.msg_recent, sleepLabel, () -> {
+            o.dismiss();
+            showSleepTimerDialog();
+        });
         o.addIf(isMyList(), R.drawable.msg_delete, getString(R.string.ProfilePlaylistRemoveFromProfile), true, () -> {
             o.dismiss();
             onSubItemClick(7);
         });
         o.setTranslationY(dp(64));
         o.show();
+    }
+
+    private void updatePlayerAmbientBackdrop(Bitmap b) {
+        if (playerLayout == null) return;
+        currentAmbientColor = LagramMusicPlusHelper.extractAmbientColor(b);
+        int baseBg = getThemedColor(Theme.key_dialogBackground);
+        if (currentAmbientColor != 0) {
+            boolean dark = Theme.isCurrentThemeDark();
+            int topTint = androidx.core.graphics.ColorUtils.blendARGB(baseBg, currentAmbientColor, dark ? 0.22f : 0.10f);
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{topTint, baseBg});
+            playerLayout.setBackground(gd);
+        } else {
+            playerLayout.setBackgroundColor(baseBg);
+        }
+    }
+
+    private void showSleepTimerDialog() {
+        if (getContext() == null) return;
+        AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
+        builder.setTitle("Temporizador de apagado");
+        final String[] labels = LagramMusicPlusHelper.isSleepTimerActive()
+                ? new String[]{"15 minutos", "30 minutos", "45 minutos", "60 minutos", "Desactivar temporizador"}
+                : new String[]{"15 minutos", "30 minutos", "45 minutos", "60 minutos"};
+        final int[] mins = new int[]{15, 30, 45, 60, 0};
+        builder.setItems(labels, (dialog, which) -> {
+            int chosen = mins[which];
+            LagramMusicPlusHelper.scheduleSleepTimer(chosen);
+            String msg = chosen > 0 ? ("Temporizador activado: " + chosen + " min") : "Temporizador desactivado";
+            BulletinFactory.of((FrameLayout) containerView, resourcesProvider).createSimpleBulletin(R.raw.ic_mute, msg).show();
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.show();
     }
 
     private ItemOptions buildSaveOptions(ItemOptions o, MessageObject messageObject) {
