@@ -299,8 +299,8 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        LagramConfig.ensureLoaded();
-        if (!forceSmallChunk && (LagramConfig.turboDownloads || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get())) {
+        final boolean slowNetwork = ApplicationLoader.isConnectionSlow();
+        if (!forceSmallChunk && (!slowNetwork || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get())) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 8;
             downloadConnectionsCount = 4;
@@ -860,18 +860,14 @@ public class FileLoadOperation {
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            LagramConfig.ensureLoaded();
-            if (LagramConfig.downloadSpeedBoost == LagramConfig.DOWNLOAD_BOOST_EXTREME) {
-                downloadConnectionsCount = 8;
-                int byteBudget = 16 * 1024 * 1024;
-                currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
-            } else if (LagramConfig.downloadSpeedBoost == LagramConfig.DOWNLOAD_BOOST_FAST) {
-                downloadConnectionsCount = 4;
-                int byteBudget = (premium ? 16 : 8) * 1024 * 1024;
+            boolean slowNetwork = ApplicationLoader.isConnectionSlow();
+            if (slowNetwork) {
+                downloadConnectionsCount = 2;
+                int byteBudget = (premium ? 8 : 4) * 1024 * 1024;
                 currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
             } else {
-                downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-                int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
+                downloadConnectionsCount = 4;
+                int byteBudget = (premium ? 16 : 8) * 1024 * 1024;
                 currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
             }
         }

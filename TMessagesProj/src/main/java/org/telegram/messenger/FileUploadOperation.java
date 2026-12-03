@@ -337,13 +337,10 @@ public class FileUploadOperation {
                     uploadChunkSize = chunkSize;
                 }
                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
-                // TDLib uploads premium files over 8 sessions.
-                LagramConfig.ensureLoaded();
-                if (LagramConfig.turboUploads) {
+                // Native adaptive parallel uploads: full speed on normal networks, conservative on slow networks.
+                if (!slowNetwork) {
                     uploadConnectionsCount = ConnectionsManager.UploadConnectionsCountPremium;
-                    if (!slowNetwork) {
-                        maxRequestsCount = Math.max(maxRequestsCount, 8);
-                    }
+                    maxRequestsCount = Math.max(maxRequestsCount, 8);
                 } else {
                     uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
                 }

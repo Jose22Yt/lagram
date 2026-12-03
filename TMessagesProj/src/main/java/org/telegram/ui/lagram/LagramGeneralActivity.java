@@ -16,7 +16,6 @@ import java.util.ArrayList;
 
 public class LagramGeneralActivity extends UniversalFragment {
 
-    private static final int ID_HIGH_REFRESH = 1;
     private static final int ID_PERF_CLASS = 2;
     private static final int ID_HAPTICS_LEVEL = 3;
 
@@ -47,16 +46,8 @@ public class LagramGeneralActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         LagramConfig.ensureLoaded();
 
-        // Section 1: Performance & Haptics with Segmented Pill Selectors & Icon Switches
+        // Section 1: Performance & Haptics with Segmented Pill Selectors
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramPerformanceHeader)));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_HIGH_REFRESH,
-                IconBackgroundColors.BLUE,
-                R.drawable.msg_speed,
-                LocaleController.getString(R.string.LagramHighRefreshRate),
-                "Sincronización fluida a 120 Hz durante el desplazamiento de listas",
-                LagramConfig.highRefreshRateScroll
-        ));
         items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
                 ID_PERF_CLASS,
                 LocaleController.getString(R.string.LagramForcePerfClass),
@@ -129,10 +120,6 @@ public class LagramGeneralActivity extends UniversalFragment {
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
-            case ID_HIGH_REFRESH:
-                newVal = LagramConfig.toggleHighRefreshRateScroll();
-                checkChanged = true;
-                break;
             case ID_SHOW_JOIN_DATE:
                 newVal = LagramConfig.toggleShowJoinDate();
                 checkChanged = true;

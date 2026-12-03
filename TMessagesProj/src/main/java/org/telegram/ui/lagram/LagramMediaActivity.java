@@ -16,9 +16,6 @@ import java.util.ArrayList;
 
 public class LagramMediaActivity extends UniversalFragment {
 
-    private static final int ID_DOWNLOAD_BOOST = 1;
-    private static final int ID_TURBO_UPLOADS = 2;
-
     private static final int ID_AUTOPLAY_VOICE = 10;
     private static final int ID_AUTOPLAY_ROUND = 11;
     private static final int ID_AUTOPLAY_MUSIC = 12;
@@ -50,30 +47,7 @@ public class LagramMediaActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         LagramConfig.ensureLoaded();
 
-        // Section 1: Network & Turbo Boost
-        items.add(UItem.asHeader(LocaleController.getString(R.string.LagramNetworkHeader)));
-        items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
-                ID_DOWNLOAD_BOOST,
-                LocaleController.getString(R.string.LagramDownloadBoost),
-                new String[]{
-                        LocaleController.getString(R.string.LagramBoostOff),
-                        LocaleController.getString(R.string.LagramBoostFast),
-                        LocaleController.getString(R.string.LagramBoostExtreme)
-                },
-                LagramConfig.downloadSpeedBoost,
-                LagramConfig::setDownloadSpeedBoost
-        ));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_TURBO_UPLOADS,
-                IconBackgroundColors.BLUE,
-                R.drawable.msg_send,
-                LocaleController.getString(R.string.LagramTurboUploads),
-                "Aumentar fragmentos paralelos al subir archivos y videos",
-                LagramConfig.turboUploads
-        ));
-        items.add(UItem.asShadow(null));
-
-        // Section 2: Sequential Autoplay
+        // Section 1: Sequential Autoplay
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramAutoplayHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_AUTOPLAY_VOICE,
@@ -151,10 +125,6 @@ public class LagramMediaActivity extends UniversalFragment {
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
-            case ID_TURBO_UPLOADS:
-                newVal = LagramConfig.toggleTurboUploads();
-                checkChanged = true;
-                break;
             case ID_AUTOPLAY_VOICE:
                 newVal = LagramConfig.toggleAutoplayVoiceInRow();
                 checkChanged = true;
