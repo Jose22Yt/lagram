@@ -619,9 +619,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     if (outRateLimited != null && outRateLimited.length > 0) {
                         outRateLimited[0] = true;
                     }
+                    connection.disconnect();
                     continue;
                 }
                 if (code < 200 || code >= 300) {
+                    connection.disconnect();
                     continue;
                 }
                 String jsonString = readResponseStream(connection);
@@ -629,33 +631,52 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 if (root.length() == chunkTexts.size()) {
                     ArrayList<String> out = new ArrayList<>(chunkTexts.size());
                     for (int i = 0; i < root.length(); i++) {
-                        Object item = root.get(i);
-                        if (item instanceof JSONArray) {
-                            out.add(((JSONArray) item).optString(0, ""));
-                        } else if (item instanceof String) {
-                            out.add((String) item);
-                        } else {
-                            out.add(null);
-                        }
+                        out.add(extractMultiQItem(root.get(i)));
                     }
                     return out;
                 } else if (chunkTexts.size() == 1 && root.length() >= 1) {
                     ArrayList<String> out = new ArrayList<>(1);
-                    Object first = root.get(0);
-                    if (first instanceof JSONArray) {
-                        out.add(((JSONArray) first).optString(0, ""));
-                    } else if (first instanceof String) {
-                        out.add((String) first);
+                    if (root.get(0) instanceof JSONArray) {
+                        StringBuilder joined = new StringBuilder();
+                        for (int i = 0; i < root.length(); i++) {
+                            String part = extractMultiQItem(root.get(i));
+                            if (part != null) joined.append(part);
+                        }
+                        out.add(joined.toString());
                     } else {
-                        out.add(null);
+                        out.add(extractMultiQItem(root.get(0)));
                     }
                     return out;
                 }
+                connection.disconnect();
             } catch (Exception ignored) {
                 if (connection != null) {
                     connection.disconnect();
                 }
             }
+        }
+        return null;
+    }
+
+    private static String extractMultiQItem(Object item) {
+        if (item instanceof JSONArray) {
+            JSONArray arr = (JSONArray) item;
+            if (arr.length() == 0) return "";
+            if (arr.opt(0) instanceof JSONArray) {
+                StringBuilder sb = new StringBuilder();
+                for (int j = 0; j < arr.length(); j++) {
+                    JSONArray sub = arr.optJSONArray(j);
+                    if (sub != null) {
+                        String s = sub.optString(0, "");
+                        if (!"null".equals(s)) sb.append(s);
+                    }
+                }
+                return sb.toString();
+            }
+            String s = arr.optString(0, "");
+            return "null".equals(s) ? "" : s;
+        } else if (item instanceof String) {
+            return (String) item;
         }
         return null;
     }
