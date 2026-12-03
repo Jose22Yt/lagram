@@ -982,7 +982,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         org.telegram.messenger.LagramConfig.ensureLoaded();
         final String targetLang = toLng != null ? toLng : "en";
         final String cacheKey = targetLang + "\0" + text;
-        String cached = null;
+        final String cached;
         synchronized (FAST_TRANSLATE_CACHE) {
             cached = FAST_TRANSLATE_CACHE.get(cacheKey);
         }
