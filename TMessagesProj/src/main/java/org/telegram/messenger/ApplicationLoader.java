@@ -256,12 +256,13 @@ public class ApplicationLoader extends Application {
 
         SharedConfig.loadConfig();
         SharedPrefsHelper.init(applicationContext);
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            UserConfig.getInstance(a).loadConfig();
-        }
+        UserConfig.getInstance(0).loadConfig();
         final int activeAccount = (UserConfig.selectedAccount >= 0 && UserConfig.selectedAccount < UserConfig.MAX_ACCOUNT_COUNT)
                 ? UserConfig.selectedAccount
                 : 0;
+        if (activeAccount != 0) {
+            UserConfig.getInstance(activeAccount).loadConfig();
+        }
         MessagesController.getInstance(activeAccount);
         SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(activeAccount).getCurrentTime() + "__";
         TLRPC.User activeUser = UserConfig.getInstance(activeAccount).getCurrentUser();
@@ -278,6 +279,7 @@ public class ApplicationLoader extends Application {
                 if (a == activeAccount) {
                     continue;
                 }
+                UserConfig.getInstance(a).loadConfig();
                 TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
                 if (user != null) {
                     MessagesController.getInstance(a);
@@ -311,7 +313,9 @@ public class ApplicationLoader extends Application {
            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                ContactsController.getInstance(a).checkAppAccount();
            }
-           BillingController.getInstance().startConnection();
+           if (!ApplicationLoader.isStandaloneBuild()) {
+               BillingController.getInstance().startConnection();
+           }
            }, 1200);
     }
 
@@ -395,9 +399,9 @@ public class ApplicationLoader extends Application {
 
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
-        AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
+        AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService, 500);
 
-        LauncherIconController.tryFixLauncherIconIfNeeded();
+        Utilities.globalQueue.postRunnable(LauncherIconController::tryFixLauncherIconIfNeeded);
         ProxyRotationController.init();
 
         //if (BuildConfig.DEBUG_PRIVATE_VERSION) {
