@@ -588,6 +588,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     private static ArrayList<String> executeMultiQBatchPost(ArrayList<String> chunkTexts, String toLng, boolean[] outRateLimited) {
         final String[] endpoints = new String[] {
                 "https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8",
+                "https://translate.google.com/translate_a/t?client=gtx&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8",
                 "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8"
         };
         StringBuilder form = new StringBuilder(chunkTexts.size() * 64);
@@ -960,15 +961,13 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         org.telegram.messenger.LagramConfig.ensureLoaded();
         final String targetLang = toLng != null ? toLng : "en";
         final String cacheKey = targetLang + "\0" + text;
-        if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
-            String cached;
-            synchronized (FAST_TRANSLATE_CACHE) {
-                cached = FAST_TRANSLATE_CACHE.get(cacheKey);
-            }
-            if (cached != null) {
-                AndroidUtilities.runOnUIThread(() -> done.run(cached, false));
-                return;
-            }
+        String cached = null;
+        synchronized (FAST_TRANSLATE_CACHE) {
+            cached = FAST_TRANSLATE_CACHE.get(cacheKey);
+        }
+        if (cached != null) {
+            AndroidUtilities.runOnUIThread(() -> done.run(cached, false));
+            return;
         }
         final String sourceLang = (fromLng == null || fromLng.isEmpty()) ? "auto" : fromLng;
         final String etext = Uri.encode(text);
@@ -990,10 +989,8 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                         }
                         fullyDone[0] = true;
                         String joined = TextUtils.join("", results);
-                        if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
-                            synchronized (FAST_TRANSLATE_CACHE) {
-                                FAST_TRANSLATE_CACHE.put(cacheKey, joined);
-                            }
+                        synchronized (FAST_TRANSLATE_CACHE) {
+                            FAST_TRANSLATE_CACHE.put(cacheKey, joined);
                         }
                         done.run(joined, false);
                     } else {
@@ -1004,7 +1001,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             }
         } else {
             alternativeTranslateInternal(etext, sourceLang, targetLang, true, (res, rateLimit) -> {
-                if (res != null && org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled) {
+                if (res != null) {
                     synchronized (FAST_TRANSLATE_CACHE) {
                         FAST_TRANSLATE_CACHE.put(cacheKey, res);
                     }

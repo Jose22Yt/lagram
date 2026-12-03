@@ -950,7 +950,7 @@ public class TranslateController extends BaseController {
             translatableDialogMessages.remove((Long) dialogId);
             AndroidUtilities.runOnUIThread(() -> {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogIsTranslatable, dialogId);
-            }, 450);
+            });
         }
     }
 
