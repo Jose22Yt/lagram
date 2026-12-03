@@ -6978,7 +6978,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onStart();
         isStarted = true;
         PipCoordinator.getInstance().onActivityStart(this);
-        Browser.bindCustomTabsService(this);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (isStarted && !isFinishing()) {
+                Browser.bindCustomTabsService(this);
+            }
+        }, 300);
         ApplicationLoader.mainInterfaceStopped = false;
         GroupCallPip.updateVisibility(this);
         if (GroupCallActivity.groupCallInstance != null) {
@@ -7258,8 +7262,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             ApplicationLoader.mainInterfacePausedStageQueue = false;
             ApplicationLoader.mainInterfacePausedStageQueueTime = System.currentTimeMillis();
         });
-        checkFreeDiscSpace(0);
-        MediaController.checkGallery();
         onPasscodeResume();
         if (passcodeDialog == null || passcodeDialog.passcodeView.getVisibility() != View.VISIBLE) {
             actionBarLayout.onResume();
@@ -7298,17 +7300,31 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } else if (SharedConfig.pendingAppUpdate != null && SharedConfig.pendingAppUpdate.can_not_skip) {
             showUpdateActivity(UserConfig.selectedAccount, SharedConfig.pendingAppUpdate, true);
         }
-        checkAppUpdate(false, null);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            ApplicationLoader.canDrawOverlays = Settings.canDrawOverlays(this);
+        if (VoIPFragment.getInstance() != null || VoIPPiPView.getInstance() != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ApplicationLoader.canDrawOverlays = Settings.canDrawOverlays(this);
+            }
+            VoIPPiPView.checkWindowType(this);
         }
-        VoIPPiPView.checkWindowType(this);
         if (VoIPFragment.getInstance() != null) {
             VoIPFragment.onResume();
         } else if (VoIPPiPView.getInstance() != null) {
             VoIPPiPView.getInstance().onResume();
         }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!isResumed || isFinishing()) {
+                return;
+            }
+            checkFreeDiscSpace(0);
+            MediaController.checkGallery();
+            checkAppUpdate(false, null);
+            if (VoIPFragment.getInstance() == null && VoIPPiPView.getInstance() == null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    ApplicationLoader.canDrawOverlays = Settings.canDrawOverlays(this);
+                }
+                VoIPPiPView.checkWindowType(this);
+            }
+        }, 150);
         invalidateTabletMode();
         SpoilerEffect2.pause(false);
 

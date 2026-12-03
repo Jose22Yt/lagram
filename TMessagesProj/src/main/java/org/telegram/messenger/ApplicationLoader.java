@@ -385,7 +385,7 @@ public class ApplicationLoader extends Application {
                 boolean wasInBackground = isBackground();
                 super.onActivityStarted(activity);
                 if (wasInBackground) {
-                    ensureCurrentNetworkGet(true);
+                    Utilities.globalQueue.postRunnable(() -> ensureCurrentNetworkGet(true));
                 }
             }
         };
