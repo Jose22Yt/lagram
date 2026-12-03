@@ -59,7 +59,7 @@ public class LagramSettingsHeaderView extends LinearLayout implements Theme.Colo
             return String.format(Locale.US, "v%s (%d) • Turbo", packageInfo.versionName, packageInfo.versionCode / 10);
         } catch (Exception e) {
             FileLog.e(e);
-            return "v12.6.1 • Turbo";
+            return "v13.4.0 • Turbo";
         }
     }
 

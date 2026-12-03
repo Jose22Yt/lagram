@@ -173,8 +173,11 @@ public final class LagramSettingsComponents {
                 badgeView.setText(badgeText);
                 int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
                 badgeView.setTextColor(accent);
-                badgeView.setBackground(Theme.createRoundRectDrawable(dp(11),
-                        ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 45 : 28)));
+                android.graphics.drawable.GradientDrawable badgeBg = new android.graphics.drawable.GradientDrawable();
+                badgeBg.setCornerRadius(dp(11));
+                badgeBg.setColor(ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 45 : 28));
+                badgeBg.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 72 : 48));
+                badgeView.setBackground(badgeBg);
             } else {
                 badgeView.setVisibility(GONE);
             }
