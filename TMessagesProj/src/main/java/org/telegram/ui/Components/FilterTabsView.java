@@ -1351,7 +1351,7 @@ public class FilterTabsView extends FrameLayout {
             setBackground(null);
         } else if (mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_FLAT) {
             final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
-            setBackground(Theme.createRoundRectDrawable(dp(12), bgColor));
+            setBackground(Theme.createRoundRectDrawable(dp(14), bgColor));
         } else if (blurredBackgroundDrawable != null) {
             setBackground(blurredBackgroundDrawable);
         } else {
@@ -1359,9 +1359,9 @@ public class FilterTabsView extends FrameLayout {
             final int baseBg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-            gd.setCornerRadius(dp(22));
-            gd.setColor(ColorUtils.setAlphaComponent(baseBg, isDark ? 215 : 230));
-            gd.setStroke(dp(0.8f), isDark ? 0x24FFFFFF : 0x1A000000);
+            gd.setCornerRadius(dp(20));
+            gd.setColor(ColorUtils.setAlphaComponent(baseBg, isDark ? 205 : 225));
+            gd.setStroke(dp(1), isDark ? 0x38FFFFFF : 0x26000000);
             setBackground(gd);
         }
         invalidate();
@@ -1730,21 +1730,47 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                 } else if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL) {
-                    final int pillH = dp(compact ? 25 : 28);
+                    final int pillH = dp(compact ? 26 : 29);
                     final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - pillH / 2;
                     selectorDrawable.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
                     selectorDrawable.setCornerRadius(pillH / 2f);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
-                    selectorDrawable.setAlpha((int) (56 * listView.getAlpha()));
+                    selectorDrawable.setAlpha((int) (68 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                 } else {
-                    final int pillH = dp(compact ? 25 : 28);
+                    final int pillH = dp(compact ? 26 : 29);
                     final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - pillH / 2;
+                    final float radius = pillH / 2f;
+                    final boolean isDark = Theme.isCurrentThemeDark();
                     selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
-                    selectorDrawable.setCornerRadius(pillH / 2f);
+                    selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
-                    selectorDrawable.setAlpha((int) (31 * listView.getAlpha()));
+                    selectorDrawable.setAlpha((int) ((isDark ? 52 : 36) * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
+
+                    if (glassPillRimPaint == null) {
+                        glassPillRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        glassPillRimPaint.setStyle(Paint.Style.STROKE);
+                        glassPillRimPaint.setStrokeWidth(dpf2(1.1f));
+                    }
+                    final int rimTop = isDark ? 0x6BFFFFFF : 0x88FFFFFF;
+                    final int rimMid = isDark ? 0x1AFFFFFF : 0x22FFFFFF;
+                    final int rimBot = isDark ? 0x3DFFFFFF : 0x44FFFFFF;
+                    if (glassPillRimShader == null || glassPillRimDark != isDark || glassPillRimHeight != pillH) {
+                        glassPillRimDark = isDark;
+                        glassPillRimHeight = pillH;
+                        glassPillRimShader = new android.graphics.LinearGradient(
+                                0f, 0f, 0f, pillH,
+                                new int[]{rimTop, rimMid, rimBot},
+                                new float[]{0f, 0.55f, 1f},
+                                android.graphics.Shader.TileMode.CLAMP);
+                        glassPillRimPaint.setShader(glassPillRimShader);
+                    }
+                    glassPillRimMatrix.setTranslate(0f, y);
+                    glassPillRimShader.setLocalMatrix(glassPillRimMatrix);
+                    glassPillRimPaint.setAlpha((int) (255 * listView.getAlpha()));
+                    AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, glassPillRimPaint);
                 }
                 canvas.restore();
             }
@@ -1752,6 +1778,11 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private final Path clipPath = new Path();
+    private Paint glassPillRimPaint;
+    private android.graphics.LinearGradient glassPillRimShader;
+    private final android.graphics.Matrix glassPillRimMatrix = new android.graphics.Matrix();
+    private boolean glassPillRimDark;
+    private int glassPillRimHeight = -1;
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {

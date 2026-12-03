@@ -5110,6 +5110,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             });
             contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
+            BlurredBackgroundDrawable filterTabsBg = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+            filterTabsBg.setRadius(dp(18));
+            filterTabsBg.setPadding(dp(6.666f));
+            filterTabsView.setBlurredBackground(filterTabsBg);
         }
 
         if (fragmentSearchField != null) {
