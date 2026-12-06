@@ -51,6 +51,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
@@ -782,6 +783,7 @@ public final class LagramMusicPlusHelper {
         private final float[] speedCycle = new float[]{1f, 1.25f, 1.5f, 2f, 0.75f};
 
         private final Runnable timerTicker = this::updateTimerLabel;
+        private final Runnable artworkLoader = this::loadArtwork;
         private int previousPlaybackOrder;
         private TextView orderButton;
 
@@ -1093,12 +1095,30 @@ public final class LagramMusicPlusHelper {
             updateTimerLabel();
         }
 
-        private void updateArtwork(MessageObject message) {
-            coverImage.clearImage();
+        private void updateArtwork() {
+            removeCallbacks(artworkLoader);
+            coverImage.setImageDrawable(null);
             updateCoverAppearance(null);
-            if (message == null) {
+            if (currentTrack != null) {
+                post(artworkLoader);
+            }
+        }
+
+        private void loadArtwork() {
+            MessageObject message = currentTrack;
+            if (message == null || !isAttachedToWindow()) {
                 return;
             }
+            try {
+                loadArtwork(message);
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+                coverImage.setImageDrawable(null);
+                updateCoverAppearance(null);
+            }
+        }
+
+        private void loadArtwork(MessageObject message) {
             AudioInfo info = MediaController.getInstance().getAudioInfo();
             Bitmap embeddedCover = info != null ? info.getCover() : null;
             if (embeddedCover != null && !embeddedCover.isRecycled()) {
@@ -1142,14 +1162,12 @@ public final class LagramMusicPlusHelper {
                 seekBar.cancelDrag();
                 titleTv.setText(message != null ? trackTitle(message) : "");
                 artistTv.setText(message != null ? trackArtist(message) : "");
-                updateArtwork(message);
+                updateArtwork();
                 refreshQueue();
-            } else if (message != null && lastCoverBitmap == null) {
-                AudioInfo info = MediaController.getInstance().getAudioInfo();
-                if (info != null && info.getCover() != null && !info.getCover().isRecycled()) {
-                    coverImage.setImageBitmap(info.getCover());
-                    updateCoverAppearance(info.getCover());
-                }
+            } else if (message != null && lastCoverBitmap == null
+                    && MediaController.getInstance().getAudioInfo() != null) {
+                removeCallbacks(artworkLoader);
+                post(artworkLoader);
             }
             updateProgress(message);
             syncPlaybackState();
@@ -1485,10 +1503,15 @@ public final class LagramMusicPlusHelper {
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
             updateTimerLabel();
+            if (currentTrack != null && lastCoverBitmap == null) {
+                removeCallbacks(artworkLoader);
+                post(artworkLoader);
+            }
         }
 
         @Override
         protected void onDetachedFromWindow() {
+            removeCallbacks(artworkLoader);
             removeCallbacks(timerTicker);
             seekBar.cancelDrag();
             super.onDetachedFromWindow();
