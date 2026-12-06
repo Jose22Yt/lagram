@@ -1511,13 +1511,10 @@ public final class LagramSettingsComponents {
 
             for (int i = 0; i < cards.size(); i++) {
                 boolean active = i == selectedIndex;
-                GradientDrawable cardBg = new GradientDrawable();
-                cardBg.setCornerRadius(dp(14));
-                cardBg.setColor(active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg);
-                if (active) {
-                    cardBg.setStroke(dp(1.4f), ColorUtils.setAlphaComponent(accent, 190));
-                }
-                cards.get(i).setBackground(cardBg);
+                LagramGlassSurface.apply(cards.get(i),
+                        Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
+                        active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg,
+                        14, true, resourcesProvider, active ? ColorUtils.setAlphaComponent(accent, 190) : 0);
 
                 cards.get(i).setSelected(active);
                 titles.get(i).setTextColor(active ? accent : textColor);

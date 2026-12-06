@@ -3,7 +3,6 @@ package org.telegram.ui.lagram;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -216,7 +215,8 @@ public class LagramChatGhostSheet extends BottomSheet {
         resetBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         resetBtn.setTypeface(AndroidUtilities.bold());
         resetBtn.setTextColor(getThemedColor(Theme.key_text_RedRegular));
-        resetBtn.setBackground(Theme.createRoundRectDrawable(dp(10), Theme.multAlpha(getThemedColor(Theme.key_text_RedRegular), 0.12f)));
+        LagramGlassSurface.apply(resetBtn, getThemedColor(Theme.key_dialogBackground),
+                Theme.multAlpha(getThemedColor(Theme.key_text_RedRegular), 0.12f), 12, true, resourcesProvider);
         resetBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
         resetBtn.setOnClickListener(v -> {
             LagramConfig.resetChatGhostConfig(dialogId);
@@ -234,8 +234,9 @@ public class LagramChatGhostSheet extends BottomSheet {
         settingsBtn.setGravity(Gravity.CENTER);
         settingsBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         settingsBtn.setTypeface(AndroidUtilities.bold());
-        settingsBtn.setTextColor(getThemedColor(Theme.key_featuredStickers_buttonText));
-        settingsBtn.setBackground(Theme.createRoundRectDrawable(dp(10), getThemedColor(Theme.key_featuredStickers_addButton)));
+        settingsBtn.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        LagramGlassSurface.apply(settingsBtn, getThemedColor(Theme.key_dialogBackground),
+                Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.18f), 12, true, resourcesProvider);
         settingsBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
         settingsBtn.setOnClickListener(v -> {
             dismiss();
@@ -273,13 +274,11 @@ public class LagramChatGhostSheet extends BottomSheet {
 
         int accent = getThemedColor(Theme.key_featuredStickers_addButton);
         int badgeBg = ghostActive
-                ? Theme.multAlpha(0xFF4CAF50, 0.16f)
+                ? Theme.multAlpha(accent, 0.16f)
                 : Theme.multAlpha(getThemedColor(Theme.key_dialogTextGray3), 0.14f);
-        int badgeFg = ghostActive ? 0xFF4CAF50 : getThemedColor(Theme.key_dialogTextGray3);
-        GradientDrawable badgeDrawable = new GradientDrawable();
-        badgeDrawable.setCornerRadius(dp(10));
-        badgeDrawable.setColor(badgeBg);
-        statusBadgeView.setBackground(badgeDrawable);
+        int badgeFg = ghostActive ? accent : getThemedColor(Theme.key_dialogTextGray3);
+        LagramGlassSurface.apply(statusBadgeView, getThemedColor(Theme.key_dialogBackground),
+                badgeBg, 10, false, resourcesProvider);
         statusBadgeView.setTextColor(badgeFg);
         statusBadgeView.setText(ghostActive ? (hasOverride ? "FANTASMA (CHAT)" : "FANTASMA ON") : "INACTIVO");
 
@@ -290,12 +289,12 @@ public class LagramChatGhostSheet extends BottomSheet {
         };
         for (int i = 0; i < 3; i++) {
             boolean selected = chatConfig.ghostEnabled == modeValues[i];
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(10));
-            bg.setColor(selected ? accent : Theme.multAlpha(getThemedColor(Theme.key_dialogTextGray3), 0.12f));
-            masterModeButtons[i].setBackground(bg);
+            LagramGlassSurface.apply(masterModeButtons[i], getThemedColor(Theme.key_dialogBackground),
+                    Theme.multAlpha(selected ? accent : getThemedColor(Theme.key_dialogTextGray3), selected ? 0.18f : 0.08f),
+                    12, true, resourcesProvider);
+            masterModeButtons[i].setSelected(selected);
             masterModeButtons[i].setTextColor(selected
-                    ? getThemedColor(Theme.key_featuredStickers_buttonText)
+                    ? accent
                     : getThemedColor(Theme.key_dialogTextBlack));
         }
 

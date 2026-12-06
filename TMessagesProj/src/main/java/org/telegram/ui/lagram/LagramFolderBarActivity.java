@@ -277,7 +277,8 @@ public class LagramFolderBarActivity extends UniversalFragment {
         int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
         v.setTextColor(accent);
         v.setPadding(dp(10), dp(4), dp(10), dp(4));
-        v.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.multAlpha(accent, 0.14f)));
+        LagramGlassSurface.apply(v, Theme.getColor(Theme.key_dialogBackground, resourceProvider),
+                Theme.multAlpha(accent, 0.14f), 12, false, resourceProvider);
         row.addView(v, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         row.setOnClickListener(view -> {
