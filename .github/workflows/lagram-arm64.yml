@@ -8,6 +8,12 @@ on:
       - '**.md'
       - 'docs/**'
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Run compilation and unit tests without generating an APK
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: lagram-arm64-${{ github.ref }}
@@ -92,11 +98,13 @@ jobs:
           ./gradlew :TMessagesProj:testDebugUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4
 
       - name: Build afatStandalone APK
+        if: ${{ !inputs.verify_only }}
         run: |
           ./gradlew :TMessagesProj_App:assembleAfatStandalone -Parm64Only=true -PuseCcache=true --no-daemon --build-cache --parallel --max-workers=4
           ccache --show-stats
 
       - name: Upload APK Artifact
+        if: ${{ !inputs.verify_only }}
         uses: actions/upload-artifact@v4
         with:
           name: lagram-standalone-apk

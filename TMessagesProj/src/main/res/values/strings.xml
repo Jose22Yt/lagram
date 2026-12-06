@@ -12249,4 +12249,6 @@
     <string name="LagramMusicLyrics">Lyrics</string>
     <string name="LagramMusicTimer">Timer</string>
     <string name="LagramMusicReverse">Reverse order</string>
+    <string name="LagramPlayerOpenError">The music player could not be opened. Copy the diagnostics to investigate this error.</string>
+    <string name="LagramCopyDiagnostics">Copy diagnostics</string>
 </resources>

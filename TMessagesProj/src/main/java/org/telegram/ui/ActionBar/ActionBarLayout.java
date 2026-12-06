@@ -1403,6 +1403,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (!backAnimation) {
             if (fragmentsStack.size() < 2) {
                 checkBlackScreen("onSlideAnimationEnd exit");
+                layoutToIgnore = null;
+                resetSlideTracking();
                 return;
             }
             BaseFragment lastFragment = fragmentsStack.get(fragmentsStack.size() - 1);
@@ -1457,9 +1459,17 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             }
             layoutToIgnore = null;
         }
+        resetSlideTracking();
+    }
+
+    private void resetSlideTracking() {
         containerViewBack.setVisibility(View.INVISIBLE);
         startedTracking = false;
+        maybeStartTracking = false;
         animationInProgress = false;
+        predictiveInput = false;
+        predictiveBackInProgress = false;
+        predictiveBackHasProgress = false;
         containerView.setTranslationX(0);
         containerViewBack.setTranslationX(0);
         containerView.setLayerType(LAYER_TYPE_NONE, null);
@@ -1710,7 +1720,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private AnimatorSet backAnimator;
     private void animateBackEndAnimation(boolean backAnimation) {
         final BaseFragment currentFragment = !fragmentsStack.isEmpty() ? fragmentsStack.get(fragmentsStack.size() - 1) : null;
-        if (currentFragment == null) return;
+        if (currentFragment == null || fragmentsStack.size() < 2) {
+            // A button/navigation action may have changed the stack during the gesture.
+            layoutToIgnore = null;
+            resetSlideTracking();
+            return;
+        }
 
         float x = containerView.getX();
         AnimatorSet animatorSet = new AnimatorSet();
@@ -1777,9 +1792,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         });
         backAnimator = animatorSet;
         backAnimatorIsBack = backAnimation;
-        animatorSet.start();
+        // start() may deliver completion immediately (e.g. disabled animations).
+        // Do not restore busy flags after the completion listener has cleared them.
         animationInProgress = true;
         layoutToIgnore = containerViewBack;
+        animatorSet.start();
     }
 
     @Override
@@ -2676,6 +2693,17 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
         if (delegate != null && !delegate.needCloseLastFragment(this) || checkTransitionAnimation() || fragmentsStack.isEmpty()) {
             return;
+        }
+        // A toolbar back press can arrive while Android is previewing a back gesture.
+        // Restore the current/previous containers before starting the regular pop.
+        if (startedTracking || predictiveInput || predictiveBackInProgress || animationInProgress) {
+            if (backAnimator != null) {
+                AnimatorSet gestureAnimator = backAnimator;
+                backAnimator = null;
+                gestureAnimator.cancel();
+            } else {
+                onSlideAnimationEnd(true);
+            }
         }
         if (parentActivity.getCurrentFocus() != null) {
             AndroidUtilities.hideKeyboard(parentActivity.getCurrentFocus());

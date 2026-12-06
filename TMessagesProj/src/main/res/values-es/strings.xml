@@ -1520,4 +1520,6 @@
     <string name="LagramMusicLyrics">Letras</string>
     <string name="LagramMusicTimer">Temporizador</string>
     <string name="LagramMusicReverse">Invertir el orden</string>
+    <string name="LagramPlayerOpenError">No se pudo abrir el reproductor. Copia el diagnóstico para revisar este error.</string>
+    <string name="LagramCopyDiagnostics">Copiar diagnóstico</string>
 </resources>

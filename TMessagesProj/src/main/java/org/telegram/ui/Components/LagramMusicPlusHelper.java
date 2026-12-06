@@ -770,6 +770,7 @@ public final class LagramMusicPlusHelper {
             void onLyricsRequested();
             void onSleepTimerRequested();
             void onMoreOptionsRequested(View anchor);
+            void onRenderFailure(Throwable error);
         }
 
         private final Theme.ResourcesProvider resourcesProvider;
@@ -804,6 +805,7 @@ public final class LagramMusicPlusHelper {
         private final ImageView moreBtn;
 
         private int ambientColor;
+        private boolean renderFailureReported;
         private Bitmap lastCoverBitmap;
         private AudioInfo lastArtworkInfo;
         private final float[] speedCycle = new float[]{1f, 1.25f, 1.5f, 2f, 0.75f};
@@ -1119,6 +1121,19 @@ public final class LagramMusicPlusHelper {
             seekBar.setColors(trackColor, fillColor);
             updateRepeatIcon();
             updateTimerLabel();
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            if (renderFailureReported) return;
+            try {
+                super.dispatchDraw(canvas);
+            } catch (RuntimeException | LinkageError error) {
+                if (callbacks == null) throw error;
+                renderFailureReported = true;
+                // Close/report outside the draw pass, without removing views during traversal.
+                post(() -> callbacks.onRenderFailure(error));
+            }
         }
 
         private void updateArtwork() {

@@ -83,6 +83,59 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     public static AudioPlayerAlert instance;
 
+    /** All entry points share the same lifecycle and contain synchronous opening failures. */
+    public static void open(Context context, Theme.ResourcesProvider resourcesProvider, BaseFragment host) {
+        if (!AndroidUtilities.isSafeToShow(context) || instance != null && instance.isShowing()) return;
+        AudioPlayerAlert player = null;
+        try {
+            player = new AudioPlayerAlert(context, resourcesProvider);
+            player.failureHost = host;
+            if (host != null) {
+                host.showDialog(player);
+                // BaseFragment.showDialog logs and consumes RuntimeExceptions from show().
+                if (player.openingFailure != null) {
+                    reportOpenFailure(player, context, resourcesProvider, host, player.openingFailure);
+                }
+            } else {
+                player.show();
+            }
+        } catch (RuntimeException | LinkageError error) {
+            reportOpenFailure(player, context, resourcesProvider, host, error);
+        }
+    }
+
+    private static void reportOpenFailure(AudioPlayerAlert player, Context context,
+                                          Theme.ResourcesProvider resourcesProvider, BaseFragment host, Throwable error) {
+        FileLog.e(error);
+        if (player != null) {
+            try {
+                player.dismiss();
+            } catch (RuntimeException cleanupError) {
+                FileLog.e(cleanupError);
+            }
+        }
+        final String diagnostic = android.util.Log.getStackTraceString(error);
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(context, resourcesProvider)
+                    .setTitle(getString(R.string.AppName))
+                    .setMessage(getString(R.string.LagramPlayerOpenError))
+                    .setPositiveButton(getString(R.string.LagramCopyDiagnostics),
+                            (d, which) -> AndroidUtilities.addToClipboard(diagnostic))
+                    .setNegativeButton(getString(R.string.OK), null)
+                    .create();
+            if (host != null && !host.isFinished) {
+                host.showDialog(dialog);
+            } else {
+                dialog.show();
+            }
+        } catch (RuntimeException dialogError) {
+            FileLog.e(dialogError);
+        }
+    }
+
+    private Throwable openingFailure;
+    private BaseFragment failureHost;
+
     private final int currentAccount;
     private final LaunchActivity parentActivity;
     private final LagramMusicPlusHelper.FullScreenPlayerView fullScreenPlayer;
@@ -126,6 +179,13 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             public void onDismissRequested() {
                 dismiss();
+            }
+
+            @Override
+            public void onRenderFailure(Throwable error) {
+                if (!isDismissed()) {
+                    reportOpenFailure(AudioPlayerAlert.this, getContext(), resourcesProvider, failureHost, error);
+                }
             }
 
             @Override
@@ -698,10 +758,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void show() {
-        super.show();
-        if (isShowing()) {
-            instance = this;
-            updateTitle(false);
+        openingFailure = null;
+        try {
+            super.show();
+            if (isShowing()) {
+                instance = this;
+                updateTitle(false);
+            }
+        } catch (RuntimeException | LinkageError error) {
+            openingFailure = error;
+            throw error;
         }
     }
 

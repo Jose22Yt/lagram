@@ -3140,7 +3140,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else if (showPlayer) {
                 if (!actionBarLayout.getFragmentStack().isEmpty()) {
                     BaseFragment fragment = actionBarLayout.getFragmentStack().get(0);
-                    fragment.showDialog(new AudioPlayerAlert(this, null));
+                    AudioPlayerAlert.open(this, null, fragment);
                 }
                 pushOpened = false;
             } else if (showLocations) {
