@@ -795,12 +795,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         lyricsButton.setContentDescription("Letras");
         ThemeBind.colorFilter(lyricsButton, Theme.key_player_time, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         lyricsButton.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(0, 14f, Theme.isCurrentThemeDark()));
-        lyricsButton.setOnClickListener(v -> {
-            MessageObject current = MediaController.getInstance().getPlayingMessageObject();
-            if (current != null) {
-                lyricsSheetController.show(getContext(), current, currentAmbientColor, resourcesProvider);
-            }
-        });
         playerLayout.addView(lyricsButton, LayoutHelper.createFrame(32, 26, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
 
         FrameLayout bottomView = new FrameLayout(context) {
