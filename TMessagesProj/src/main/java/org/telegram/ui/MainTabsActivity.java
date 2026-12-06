@@ -1306,15 +1306,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         final int visibleCount = org.telegram.messenger.LagramConfig.getMainTabsVisibleCount();
-        final int maxWidthDp;
-        if (widthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-            maxWidthDp = Math.min(268, Math.max(168, visibleCount * (showLabels ? 68 : 58)));
-        } else if (widthMode == org.telegram.messenger.LagramConfig.MAIN_TABS_WIDTH_WIDE) {
-            maxWidthDp = 368;
-        } else {
-            maxWidthDp = Math.min(344, Math.max(180, visibleCount * (showLabels ? 82 : 68)));
-        }
-        tabsView.setMaxWidth(dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2));
+        tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, showLabels, widthMode));
         tabsView.requestLayout();
 
         if (viewPager != null) {

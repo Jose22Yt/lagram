@@ -12049,14 +12049,14 @@
     <!-- Lagram Settings -->
     <string name="LagramSettings">Lagram Settings</string>
     <string name="LagramMutualContact">Mutual</string>
-    <string name="LagramCategoriesHeader">CATEGORIES</string>
+    <string name="LagramCategoriesHeader">Personalization</string>
     <string name="LagramQuickGhostHeader">QUICK PRIVACY</string>
-    <string name="LagramBackupHeader">BACKUP &amp; INFO</string>
-    <string name="LagramCategoryAppearance">Appearance &amp; UI</string>
-    <string name="LagramCategoryChats">Chats &amp; Messages</string>
-    <string name="LagramCategoryPrivacy">Privacy &amp; Ghost Mode</string>
-    <string name="LagramCategoryMedia">Media &amp; Network</string>
-    <string name="LagramCategoryGeneral">Performance &amp; General</string>
+    <string name="LagramBackupHeader">Backup</string>
+    <string name="LagramCategoryAppearance">Appearance</string>
+    <string name="LagramCategoryChats">Chats</string>
+    <string name="LagramCategoryPrivacy">Privacy</string>
+    <string name="LagramCategoryMedia">Media</string>
+    <string name="LagramCategoryGeneral">Performance</string>
     <string name="LagramExportSettings">Export settings to clipboard</string>
     <string name="LagramImportSettings">Import settings from clipboard</string>
     <string name="LagramResetSettings">Reset Lagram settings</string>
@@ -12165,7 +12165,7 @@
     <string name="LagramPrivacyInfo">Ghost Mode intercepts outgoing read, typing, and online status packets locally. Anti-delete keeps messages deleted while Lagram is running.</string>
 
     <!-- Lagram Visual & Focus Additions -->
-    <string name="LagramLinksHeader">LINKS &amp; COMMUNITY</string>
+    <string name="LagramLinksHeader">About Lagram</string>
     <string name="LagramRepoTitle">Lagram Source Repository</string>
     <string name="LagramDeveloperTitle">Developer</string>
 
@@ -12195,7 +12195,7 @@
     <string name="LagramMessageFocusBlur">Blur chat background on message tap</string>
     <string name="LagramMessageFocusStyle">Message menu layout style</string>
     <string name="LagramFocusStyleList">List</string>
-    <string name="LagramFocusStyleTiles">Tiles (4 top action cards)</string>
+    <string name="LagramFocusStyleTiles">Grid</string>
     <string name="LagramFocusStyleCapsule">Capsule</string>
     <string name="LagramMessageFocusInfo">Lifts the tapped message bubble into focus with a spring animation, blurs the chat background, and transforms the popup menu into a Capsule or Tiles bar.</string>
 
@@ -12234,4 +12234,8 @@
     <string name="LagramHapticsSoft">Soft</string>
     <string name="LagramHapticsNormal">Normal</string>
     <string name="LagramHapticsStrong">Strong</string>
+    <string name="LagramPreviewIncoming">See you at six?</string>
+    <string name="LagramPreviewOutgoing">Yes, see you there.</string>
+    <string name="LagramPreviewMenuMessage">Want me to send you the link?</string>
+    <string name="LagramPreferencesHeader">Preferences</string>
 </resources>

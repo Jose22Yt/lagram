@@ -1320,14 +1320,14 @@
     <!-- Ajustes de Lagram -->
     <string name="LagramSettings">Ajustes de Lagram</string>
     <string name="LagramMutualContact">Mutuo</string>
-    <string name="LagramCategoriesHeader">CATEGORÍAS</string>
+    <string name="LagramCategoriesHeader">Personalización</string>
     <string name="LagramQuickGhostHeader">PRIVACIDAD RÁPIDA</string>
-    <string name="LagramBackupHeader">RESPALDO E INFORMACIÓN</string>
-    <string name="LagramCategoryAppearance">Apariencia e Interfaz</string>
-    <string name="LagramCategoryChats">Chats y Mensajes</string>
-    <string name="LagramCategoryPrivacy">Privacidad y Modo Fantasma</string>
-    <string name="LagramCategoryMedia">Multimedia y Red</string>
-    <string name="LagramCategoryGeneral">Rendimiento y General</string>
+    <string name="LagramBackupHeader">Respaldo</string>
+    <string name="LagramCategoryAppearance">Apariencia</string>
+    <string name="LagramCategoryChats">Chats</string>
+    <string name="LagramCategoryPrivacy">Privacidad</string>
+    <string name="LagramCategoryMedia">Multimedia</string>
+    <string name="LagramCategoryGeneral">Rendimiento</string>
     <string name="LagramExportSettings">Exportar ajustes al portapapeles</string>
     <string name="LagramImportSettings">Importar ajustes desde portapapeles</string>
     <string name="LagramResetSettings">Restablecer ajustes de Lagram</string>
@@ -1436,7 +1436,7 @@
     <string name="LagramPrivacyInfo">El Modo Fantasma bloquea localmente los paquetes de lectura, escritura y conexión. El anti-borrado conserva mensajes eliminados mientras Lagram está activo.</string>
 
     <!-- Adiciones Visuales de Lagram -->
-    <string name="LagramLinksHeader">ENLACES Y COMUNIDAD</string>
+    <string name="LagramLinksHeader">Acerca de Lagram</string>
     <string name="LagramRepoTitle">Repositorio oficial de Lagram</string>
     <string name="LagramDeveloperTitle">Desarrollador</string>
 
@@ -1466,7 +1466,7 @@
     <string name="LagramMessageFocusBlur">Desenfocar fondo del chat al tocar burbuja</string>
     <string name="LagramMessageFocusStyle">Estilo del menú de mensaje</string>
     <string name="LagramFocusStyleList">Lista</string>
-    <string name="LagramFocusStyleTiles">Cuadrícula (4 tarjetas superiores)</string>
+    <string name="LagramFocusStyleTiles">Cuadrícula</string>
     <string name="LagramFocusStyleCapsule">Cápsula</string>
     <string name="LagramMessageFocusInfo">Eleva la burbuja de mensaje con animación spring al tocarla, desenfoca el fondo del chat y muestra un menú moderno en Cápsula o Cuadrícula.</string>
 
@@ -1505,4 +1505,8 @@
     <string name="LagramHapticsSoft">Suave</string>
     <string name="LagramHapticsNormal">Normal</string>
     <string name="LagramHapticsStrong">Fuerte</string>
+    <string name="LagramPreviewIncoming">¿Nos vemos a las seis?</string>
+    <string name="LagramPreviewOutgoing">Sí, nos vemos allá.</string>
+    <string name="LagramPreviewMenuMessage">¿Te paso el enlace?</string>
+    <string name="LagramPreferencesHeader">Preferencias</string>
 </resources>

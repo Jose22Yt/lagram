@@ -22,6 +22,7 @@ import androidx.dynamicanimation.animation.SpringForce;
 import android.util.Log;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -58,6 +59,18 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private static final int[] PASS_PADDINGS_DP = {16, 8, 4};
 
     private int maxWidthPx;
+
+    public static int getLagramMaxWidth(int visibleCount, boolean showLabels, int widthMode) {
+        final int maxWidthDp;
+        if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+            maxWidthDp = Math.min(268, Math.max(168, visibleCount * (showLabels ? 68 : 58)));
+        } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+            maxWidthDp = 368;
+        } else {
+            maxWidthDp = Math.min(344, Math.max(180, visibleCount * (showLabels ? 82 : 68)));
+        }
+        return dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2);
+    }
 
     public void setMaxWidth(int maxWidthPx) {
         if (this.maxWidthPx != maxWidthPx) {

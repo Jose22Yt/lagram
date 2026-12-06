@@ -7,7 +7,6 @@ import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -34,7 +33,7 @@ public class LagramGeneralActivity extends UniversalFragment {
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
-        listView.setSections();
+        listView.setSegmentedSections();
         if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
             fragmentView.setBackgroundColor(0xFF000000);
             listView.setBackgroundColor(0xFF000000);
@@ -78,7 +77,6 @@ public class LagramGeneralActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramBehaviorHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_SHOW_JOIN_DATE,
-                IconBackgroundColors.GREEN,
                 R.drawable.msg_calendar2,
                 LocaleController.getString(R.string.LagramShowJoinDate),
                 "Mostrar fecha de ingreso en perfiles de grupos y canales",
@@ -86,7 +84,6 @@ public class LagramGeneralActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_OPEN_ARCHIVE_PULL,
-                IconBackgroundColors.ORANGE,
                 R.drawable.msg_archive,
                 LocaleController.getString(R.string.LagramOpenArchiveOnPull),
                 "Entrar directamente a Chats Archivados al deslizar hacia abajo",
@@ -98,7 +95,6 @@ public class LagramGeneralActivity extends UniversalFragment {
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramAntiBloatHeader)));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_DISABLE_SPONSORED,
-                IconBackgroundColors.RED,
                 R.drawable.msg_clear,
                 LocaleController.getString(R.string.LagramDisableSponsored),
                 "Bloquear anuncios y mensajes patrocinados en canales y bots",
@@ -106,7 +102,6 @@ public class LagramGeneralActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_HIDE_SIMILAR_CHANNELS,
-                IconBackgroundColors.PURPLE,
                 R.drawable.msg_channel,
                 LocaleController.getString(R.string.LagramHideSimilarChannels),
                 "Ocultar sugerencias de canales similares al unirte",

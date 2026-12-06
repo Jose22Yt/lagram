@@ -6843,41 +6843,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 filterTabsView.removeTabs();
                 LagramConfig.ensureLoaded();
-                int tabStyle = LagramConfig.folderTabsStyle;
-                for (int a = 0, N = filters.size(); a < N; a++) {
-                    if (filters.get(a).isDefault()) {
-                        if (LagramConfig.hideAllChatsFolder && N > 1) {
-                            continue;
-                        }
-                        String allTitle = LocaleController.getString(R.string.FilterAllChats);
-                        if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
-                            allTitle = "💬";
-                        } else if (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
-                            allTitle = "💬 " + allTitle;
-                        }
-                        filterTabsView.addTab(a, 0, allTitle, null, false, true, filters.get(a).locked);
-                    } else {
-                        final MessagesController.DialogFilter filter = filters.get(a);
-                        String tabName = filter.name;
-                        if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY || tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
-                            int fl = filter.flags;
-                            final String icon;
-                            if ((fl & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) != 0 && (fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) == 0) {
-                                icon = "📢";
-                            } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) != 0) {
-                                icon = "👥";
-                            } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
-                                icon = "👤";
-                            } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_BOTS) != 0) {
-                                icon = "🤖";
-                            } else {
-                                icon = "📁";
-                            }
-                            tabName = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? icon : (icon + " " + filter.name);
-                        }
-                        filterTabsView.addTab(a, filter.localId, tabName, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
-                    }
-                }
+                filterTabsView.addLagramFolders(filters);
                 filterTabsView.applyLagramContainerStyle();
                 if (stableId >= 0) {
                     if (selectWithStableId) {

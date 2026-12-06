@@ -21,7 +21,6 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.SettingsSearchCell;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -30,6 +29,7 @@ import org.telegram.ui.lagram.LagramChatsActivity;
 import org.telegram.ui.lagram.LagramGeneralActivity;
 import org.telegram.ui.lagram.LagramMediaActivity;
 import org.telegram.ui.lagram.LagramPrivacyActivity;
+import org.telegram.ui.lagram.LagramSettingsComponents;
 import org.telegram.ui.lagram.LagramSettingsHeaderView;
 
 import java.util.ArrayList;
@@ -51,7 +51,6 @@ public class LagramSettingsActivity extends UniversalFragment {
     private static final int ID_LINK_GITHUB = 30;
     private static final int ID_LINK_DEVELOPER = 31;
 
-    private LagramSettingsHeaderView headerView;
     private ActionBarMenuItem searchItem;
     private String searchQuery;
     private final ArrayList<SearchEntry> searchResults = new ArrayList<>();
@@ -153,9 +152,8 @@ public class LagramSettingsActivity extends UniversalFragment {
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
-        headerView = new LagramSettingsHeaderView(context, getResourceProvider());
         View view = super.createView(context);
-        listView.setSections();
+        listView.setSegmentedSections();
         if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
             fragmentView.setBackgroundColor(0xFF000000);
             listView.setBackgroundColor(0xFF000000);
@@ -216,8 +214,8 @@ public class LagramSettingsActivity extends UniversalFragment {
         }
     }
 
-    private static UItem createCategoryItem(int id, IconBackgroundColors colors, int iconResId, int titleResId) {
-        return SettingsActivity.SettingCell.Factory.of(id, colors.top, colors.bottom, iconResId, LocaleController.getString(titleResId));
+    private static UItem createCategoryItem(int id, int iconResId, int titleResId) {
+        return LagramSettingsComponents.SubCategoryCardCell.Factory.of(id, iconResId, LocaleController.getString(titleResId), null, null);
     }
 
     @Override
@@ -229,25 +227,25 @@ public class LagramSettingsActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         LagramConfig.ensureLoaded();
         if (searchQuery == null) {
-            items.add(UItem.asCustomShadow(headerView, 253));
-
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramCategoriesHeader)));
-            items.add(createCategoryItem(ID_CAT_GENERAL, IconBackgroundColors.BLUE, R.drawable.filled_profile_settings, R.string.LagramCategoryGeneral));
-            items.add(createCategoryItem(ID_CAT_APPEARANCE, IconBackgroundColors.PURPLE, R.drawable.msg_theme, R.string.LagramCategoryAppearance));
-            items.add(createCategoryItem(ID_CAT_CHATS, IconBackgroundColors.GREEN, R.drawable.settings_chat, R.string.LagramCategoryChats));
-            items.add(createCategoryItem(ID_CAT_MEDIA, IconBackgroundColors.ORANGE, R.drawable.filled_widget_music, R.string.LagramCategoryMedia));
-            items.add(createCategoryItem(ID_CAT_PRIVACY, IconBackgroundColors.BLUE_DEEP, R.drawable.msg_secret, R.string.LagramCategoryPrivacy));
+            items.add(createCategoryItem(ID_CAT_APPEARANCE, R.drawable.msg_theme, R.string.LagramCategoryAppearance));
+            items.add(createCategoryItem(ID_CAT_CHATS, R.drawable.settings_chat, R.string.LagramCategoryChats));
+            items.add(createCategoryItem(ID_CAT_MEDIA, R.drawable.filled_widget_music, R.string.LagramCategoryMedia));
+            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramPreferencesHeader)));
+            items.add(createCategoryItem(ID_CAT_PRIVACY, R.drawable.msg_secret, R.string.LagramCategoryPrivacy));
+            items.add(createCategoryItem(ID_CAT_GENERAL, R.drawable.filled_profile_settings, R.string.LagramCategoryGeneral));
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramBackupHeader)));
             items.add(UItem.asButton(ID_BACKUP_EXPORT, R.drawable.msg_copy, LocaleController.getString(R.string.LagramExportSettings)));
             items.add(UItem.asButton(ID_BACKUP_IMPORT, R.drawable.msg_download, LocaleController.getString(R.string.LagramImportSettings)));
-            items.add(UItem.asButton(ID_BACKUP_RESET, R.drawable.msg_reset, LocaleController.getString(R.string.LagramResetSettings)).red());
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramLinksHeader)));
             items.add(UItem.asSettingsCell(ID_LINK_GITHUB, R.drawable.msg_channel, LocaleController.getString(R.string.LagramRepoTitle), "GitHub"));
             items.add(UItem.asSettingsCell(ID_LINK_DEVELOPER, R.drawable.msg_openprofile, LocaleController.getString(R.string.LagramDeveloperTitle), "@Jose22Yt"));
+            items.add(UItem.asShadow(null));
+            items.add(UItem.asButton(ID_BACKUP_RESET, R.drawable.msg_reset, LocaleController.getString(R.string.LagramResetSettings)).red());
             items.add(UItem.asCenterShadow(LagramSettingsHeaderView.getVersionString()));
             return;
         }
@@ -366,21 +364,10 @@ public class LagramSettingsActivity extends UniversalFragment {
     }
 
     @Override
-    public void onPause() {
-        super.onPause();
-        if (headerView != null) {
-            headerView.setPaused(true);
-        }
-    }
-
-    @Override
     public void onResume() {
         super.onResume();
         if (listView != null) {
             listView.adapter.update(true);
-        }
-        if (headerView != null) {
-            headerView.setPaused(false);
         }
     }
 }

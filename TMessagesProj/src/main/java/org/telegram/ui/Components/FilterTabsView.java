@@ -1468,6 +1468,45 @@ public class FilterTabsView extends FrameLayout {
         return title;
     }
 
+    public void addLagramFolders(ArrayList<MessagesController.DialogFilter> filters) {
+        LagramConfig.ensureLoaded();
+        int tabStyle = LagramConfig.folderTabsStyle;
+        for (int a = 0, N = filters.size(); a < N; a++) {
+            if (filters.get(a).isDefault()) {
+                if (LagramConfig.hideAllChatsFolder && N > 1) {
+                    continue;
+                }
+                String allTitle = LocaleController.getString(R.string.FilterAllChats);
+                if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
+                    allTitle = "💬";
+                } else if (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
+                    allTitle = "💬 " + allTitle;
+                }
+                addTab(a, 0, allTitle, null, false, true, filters.get(a).locked);
+            } else {
+                final MessagesController.DialogFilter filter = filters.get(a);
+                String tabName = filter.name;
+                if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY || tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
+                    int fl = filter.flags;
+                    final String icon;
+                    if ((fl & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) != 0 && (fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) == 0) {
+                        icon = "📢";
+                    } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) != 0) {
+                        icon = "👥";
+                    } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
+                        icon = "👤";
+                    } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_BOTS) != 0) {
+                        icon = "🤖";
+                    } else {
+                        icon = "📁";
+                    }
+                    tabName = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? icon : (icon + " " + filter.name);
+                }
+                addTab(a, filter.localId, tabName, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
+            }
+        }
+    }
+
     public void addTab(int id, int stableId, String text, ArrayList<TLRPC.MessageEntity> entities, boolean noanimate, boolean isDefault, boolean isLocked) {
         int position = tabs.size();
         if (position == 0 && selectedTabId == -1) {

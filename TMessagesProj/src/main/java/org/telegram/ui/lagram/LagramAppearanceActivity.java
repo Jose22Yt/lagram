@@ -8,7 +8,6 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
@@ -104,7 +103,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
-        listView.setSections();
+        listView.setSegmentedSections();
         updateBackdropColor();
         return view;
     }
@@ -151,10 +150,9 @@ public class LagramAppearanceActivity extends UniversalFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader("INTERFAZ PRINCIPAL"));
+            items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOLDERS,
-                    IconBackgroundColors.BLUE,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
                     "Vista previa real, 6 estilos rápidos y ajustes avanzados",
@@ -163,15 +161,13 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_BOTTOM_BAR,
-                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_list,
-                    LagramConfig.withNewBadge("Barra inferior"),
+                    "Barra inferior",
                     "Vista previa real, presets, pestañas visibles y ancho",
                     LagramConfig.getMainTabsVisibleCount() + " pestañas"
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_CLEAN_UI,
-                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_menu_stories,
                     "Interfaz limpia",
                     "Ocultar historias, teléfono y elementos promocionales",
@@ -179,18 +175,16 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(UItem.asShadow(null));
 
-            items.add(UItem.asHeader("CHATS Y ESTILO VISUAL"));
+            items.add(UItem.asHeader("Chats y estilo visual"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_BUBBLES,
-                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_theme,
-                    LagramConfig.withNewBadge("Burbujas y Glass"),
+                    "Burbujas y Glass",
                     "Vista previa real sobre tu fondo, presets, borde y redondeo",
                     LagramConfig.glassMessages ? (LagramConfig.glassMessagesAlpha + "%") : (LagramConfig.getEffectiveBubbleRadiusDp() + "dp")
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_DETAILS,
-                    IconBackgroundColors.CYAN,
                     R.drawable.msg_info,
                     "Animaciones y detalles",
                     "Fondo AMOLED, segundos en hora, ID/DC y velocidad",
@@ -201,7 +195,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
         }
 
         if (subPage == SUB_BOTTOM_BAR) {
-            items.add(UItem.asHeader("PRESETS RÁPIDOS"));
+            items.add(UItem.asHeader("Presets rápidos"));
             int activePreset = LagramConfig.MAIN_TABS_PRESET_CLASSIC;
             if (!LagramConfig.mainTabsShowLabels) {
                 activePreset = LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY;
@@ -231,10 +225,9 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(UItem.asShadow(null));
 
-            items.add(UItem.asHeader("ESTILO VISUAL"));
+            items.add(UItem.asHeader("Estilo visual"));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_SHOW_LABELS,
-                    IconBackgroundColors.BLUE,
                     R.drawable.msg_edit,
                     "Mostrar etiquetas de texto",
                     "Desactívalo para una barra minimalista de solo íconos centrados",
@@ -242,7 +235,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_SHOW_BADGE,
-                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_notifications,
                     "Mostrar contador de no leídos",
                     "Muestra el globo numérico de chats pendientes en la pestaña Chats",
@@ -250,7 +242,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_SHOW_FADE,
-                    IconBackgroundColors.GREEN,
                     R.drawable.msg_photo_blur,
                     "Degradado inferior detrás de la barra",
                     "Suaviza el borde inferior de la lista debajo de la cápsula flotante",
@@ -258,10 +249,9 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(UItem.asShadow(null));
 
-            items.add(UItem.asHeader("PESTAÑAS VISIBLES (CHATS SIEMPRE ACTIVO)"));
+            items.add(UItem.asHeader("Pestañas visibles (chats siempre activo)"));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_CONTACTS,
-                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_contacts,
                     "Contactos",
                     "Mostrar pestaña de contactos en la barra inferior",
@@ -269,7 +259,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_CALLS,
-                    IconBackgroundColors.CYAN,
                     R.drawable.msg_calls,
                     "Llamadas",
                     "Mostrar pestaña de llamadas recientes",
@@ -277,7 +266,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_SETTINGS,
-                    IconBackgroundColors.RED,
                     R.drawable.msg_settings_old,
                     "Ajustes",
                     "Mostrar acceso directo a los ajustes principales",
@@ -285,7 +273,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_PROFILE,
-                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_openprofile,
                     "Perfil",
                     "Mostrar tu avatar y perfil en la barra inferior",
@@ -293,7 +280,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_SAVED,
-                    IconBackgroundColors.BLUE,
                     R.drawable.msg_saved,
                     "Mensajes Guardados",
                     "Acceso directo en un toque a tus Mensajes Guardados",
@@ -301,7 +287,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_TABS_LAGRAM,
-                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_theme,
                     "Ajustes de Lagram",
                     "Acceso directo en un toque al panel de Lagram",
@@ -317,9 +302,8 @@ public class LagramAppearanceActivity extends UniversalFragment {
                     ID_PREVIEW_BUBBLES, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_BUBBLES_AND_GLASS));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GLASS_MESSAGES,
-                    IconBackgroundColors.GREEN,
                     R.drawable.msg_theme,
-                    LagramConfig.withNewBadge(LocaleController.getString(R.string.LagramGlassMessages)),
+                    LocaleController.getString(R.string.LagramGlassMessages),
                     "Burbujas traslúcidas reales sobre el fondo del chat",
                     LagramConfig.glassMessages
             ));
@@ -335,7 +319,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 ));
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                         ID_GLASS_BORDER,
-                        IconBackgroundColors.ORANGE,
                         R.drawable.msg_photos,
                         LocaleController.getString(R.string.LagramGlassMessagesBorder),
                         "Reflejo cristalino degradado en el contorno de cada burbuja",
@@ -344,7 +327,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             }
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_CHAT_EDGE_BLUR,
-                    IconBackgroundColors.CYAN,
                     R.drawable.msg_photo_blur,
                     LocaleController.getString(R.string.LagramChatEdgeBlur),
                     "Desenfoque en tiempo real detrás de la barra superior e inferior",
@@ -374,7 +356,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FOLDER_COUNTERS,
-                    IconBackgroundColors.RED,
                     R.drawable.msg_notifications,
                     LocaleController.getString(R.string.LagramShowFolderCounters),
                     "Mostrar burbujas con el número de chats sin leer en cada carpeta",
@@ -382,7 +363,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_ALL_CHATS,
-                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_folders,
                     LocaleController.getString(R.string.LagramHideAllChats),
                     "Ocultar la pestaña 'Todos' cuando tienes carpetas personalizadas",
@@ -390,7 +370,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_REMEMBER_LAST_FOLDER,
-                    IconBackgroundColors.BLUE,
                     R.drawable.msg_pin,
                     LocaleController.getString(R.string.LagramRememberLastFolder),
                     "Abrir Lagram en la última carpeta usada",
@@ -404,7 +383,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramUiVisibilityHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_STORIES,
-                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_menu_stories,
                     LocaleController.getString(R.string.LagramHideStories),
                     "Ocultar la barra superior de historias en la lista de chats",
@@ -412,7 +390,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_STORIES_PROFILE,
-                    IconBackgroundColors.GREEN,
                     R.drawable.msg_openprofile,
                     LocaleController.getString(R.string.LagramHideStoriesProfile),
                     "Desactivar el aro de historias en avatares de perfiles",
@@ -420,7 +397,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_STORY_POSTING,
-                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_camera,
                     LocaleController.getString(R.string.LagramHideStoryPosting),
                     "Ocultar el botón flotante de cámara para publicar historias",
@@ -428,7 +404,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_PHONE_NUMBER,
-                    IconBackgroundColors.CYAN,
                     R.drawable.msg_calls,
                     LocaleController.getString(R.string.LagramHidePhoneNumber),
                     "Ocultar tu número telefónico en ajustes y menú lateral",
@@ -436,7 +411,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_HIDE_TELEGRAM_BLOAT,
-                    IconBackgroundColors.RED,
                     R.drawable.msg_clear,
                     LocaleController.getString(R.string.LagramHideTelegramBloat),
                     "Ocultar secciones promocionales de Estrellas, Regalos y Negocios",
@@ -450,7 +424,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramDetailsHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_AMOLED_BACKDROP,
-                    IconBackgroundColors.BLUE_DEEP,
                     R.drawable.msg_theme,
                     LocaleController.getString(R.string.LagramAmoledSettings),
                     "Usar negro puro (#000000) detrás de las tarjetas en modo oscuro",
@@ -469,7 +442,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SYSTEM_FONTS,
-                    IconBackgroundColors.BLUE,
                     R.drawable.msg_photo_text2,
                     LocaleController.getString(R.string.LagramUseSystemFonts),
                     "Usar la tipografía nativa del sistema Android en toda la app",
@@ -477,7 +449,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_SECONDS,
-                    IconBackgroundColors.PURPLE,
                     R.drawable.msg_recent,
                     LocaleController.getString(R.string.LagramShowSeconds),
                     "Formato HH:mm:ss en las marcas de hora de los mensajes",
@@ -485,7 +456,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_SHOW_ID_DC,
-                    IconBackgroundColors.GREEN,
                     R.drawable.msg_info,
                     LocaleController.getString(R.string.LagramShowIdAndDc),
                     "Mostrar ID de usuario/canal y Datacenter (DC) en perfiles",
@@ -493,7 +463,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_ID_BOT_API,
-                    IconBackgroundColors.ORANGE,
                     R.drawable.msg_bot,
                     LocaleController.getString(R.string.LagramIdFormatBotApi),
                     "Añadir prefijo -100 a los IDs de supergrupos y canales",

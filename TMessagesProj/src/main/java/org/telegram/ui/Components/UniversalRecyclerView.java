@@ -427,6 +427,23 @@ public class UniversalRecyclerView extends RecyclerListView {
         }
     }
 
+    public void setSegmentedSections() {
+        segmentedSections = true;
+        adapter.setApplyBackground(false);
+        setLegacySections(true);
+        super.setSections(
+            view -> view.getParent() == this && !isSegmentBoundary(getChildViewHolder(view).getItemViewType()),
+            UniversalRecyclerView::isSegmentBoundary,
+            AndroidUtilities.dp(12), AndroidUtilities.dp(22), false
+        );
+    }
+
+    private static boolean isSegmentBoundary(int type) {
+        return UniversalAdapter.isShadow(type) || type == UniversalAdapter.VIEW_TYPE_HEADER
+                || type == UniversalAdapter.VIEW_TYPE_BLACK_HEADER || type == UniversalAdapter.VIEW_TYPE_LARGE_HEADER
+                || type == UniversalAdapter.VIEW_TYPE_ANIMATED_HEADER;
+    }
+
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         super.setSections(
             view -> {

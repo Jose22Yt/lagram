@@ -67,7 +67,7 @@ public class LagramBottomBarActivity extends UniversalFragment {
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
-        listView.setSections();
+        listView.setSegmentedSections();
         updateBackdropColor();
         return view;
     }
@@ -105,7 +105,7 @@ public class LagramBottomBarActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         LagramConfig.ensureLoaded();
 
-        items.add(UItem.asHeader("VISTA PREVIA EN VIVO"));
+        items.add(UItem.asHeader("Vista previa en vivo"));
         items.add(LagramSettingsComponents.RealMainTabsPreviewCell.Factory.of(ID_PREVIEW));
         items.add(UItem.asShadow(null));
 
@@ -118,7 +118,7 @@ public class LagramBottomBarActivity extends UniversalFragment {
             activePreset = LagramConfig.MAIN_TABS_PRESET_MINIMAL;
         }
 
-        items.add(UItem.asHeader("ESTILOS RÁPIDOS (1 TOQUE)"));
+        items.add(UItem.asHeader("Estilos rápidos (1 toque)"));
         items.add(LagramSettingsComponents.PresetCarouselCell.Factory.of(
                 ID_PRESETS,
                 PRESET_NAMES,
@@ -131,10 +131,9 @@ public class LagramBottomBarActivity extends UniversalFragment {
         ));
         items.add(UItem.asShadow(null));
 
-        items.add(UItem.asHeader("AJUSTES PRINCIPALES"));
+        items.add(UItem.asHeader("Ajustes principales"));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_SHOW_LABELS,
-                IconBackgroundColors.BLUE,
                 R.drawable.msg_edit,
                 "Mostrar etiquetas de texto",
                 "Desactívalo para solo iconos centrados",
@@ -142,7 +141,6 @@ public class LagramBottomBarActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 ID_SHOW_BADGE,
-                IconBackgroundColors.RED,
                 R.drawable.msg_notifications,
                 "Contador de no leídos",
                 "Muestra el globo numérico en la pestaña Chats",
@@ -150,7 +148,6 @@ public class LagramBottomBarActivity extends UniversalFragment {
         ));
         items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                 ID_ADVANCED,
-                IconBackgroundColors.PURPLE,
                 R.drawable.msg_settings_old,
                 "Pestañas visibles y estilo",
                 "Ancho " + widthModeName(LagramConfig.mainTabsWidthMode) + (LagramConfig.mainTabsShowBottomFade ? " · Degradado" : ""),
