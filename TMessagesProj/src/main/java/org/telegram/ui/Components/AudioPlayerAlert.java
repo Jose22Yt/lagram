@@ -609,7 +609,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         o2.addGap();
         o2.addIf(!musicIds.ids.contains(documentId), R.drawable.left_status_profile, getString(R.string.AudioSaveToMyProfile), () -> {
             saveToProfile(messageObject, true, () -> {
-                setVisibleInProfile(true);
                 BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
                         .createSimpleBulletin(R.raw.saved_messages, getString(R.string.AudioSaveToMyProfileSaved))
                         .show();
