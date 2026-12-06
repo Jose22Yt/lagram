@@ -10,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -768,14 +769,16 @@ public final class LagramSettingsComponents {
     // Embeds REAL Telegram ChatMessageCell instances over the user's actual chat wallpaper
     // (`Theme.getCachedWallpaperNonBlocking()`), rendering through the real `MessageDrawable`.
     // =============================================================================================
-    public static class RealChatMessagesPreviewCell extends LinearLayout {
+    public static class RealChatMessagesPreviewCell extends LinearLayout implements NotificationCenter.NotificationCenterDelegate {
 
         public static final int MODE_BUBBLES_AND_GLASS = 0;
         public static final int MODE_MESSAGE_MENU = 1;
 
         private final Theme.ResourcesProvider resourcesProvider;
         private final ChatMessageCell[] cells = new ChatMessageCell[2];
-        private final MessageObject[] messageObjects = new MessageObject[2];
+        private final Rect wallpaperBounds = new Rect();
+        private final Runnable refreshPreviewOnFrame = this::updatePreview;
+        private BackgroundGradientDrawable gradientWallpaper;
         private BackgroundGradientDrawable.Disposable backgroundGradientDisposable;
         private ColorDrawable fallbackBgDrawable;
         private int mode = -1;
@@ -819,14 +822,14 @@ public final class LagramSettingsComponents {
             long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
 
             boolean focus = targetMode == MODE_MESSAGE_MENU;
-            messageObjects[0] = createMessage(currentAccount, selfId, 1, now - 60,
-                    LocaleController.getString(focus ? R.string.LagramPreviewMenuMessage : R.string.LagramPreviewIncoming), false);
-            messageObjects[1] = createMessage(currentAccount, selfId, 2, now,
-                    LocaleController.getString(R.string.LagramPreviewOutgoing), true);
+            cells[0].setMessageObject(createMessage(currentAccount, selfId, 1, now - 60,
+                    LocaleController.getString(focus ? R.string.LagramPreviewMenuMessage : R.string.LagramPreviewIncoming), false),
+                    null, false, false, false);
             cells[1].setVisibility(focus ? GONE : VISIBLE);
-
-            for (int i = 0; i < cells.length; i++) {
-                cells[i].setMessageObject(messageObjects[i], null, false, false, false);
+            if (!focus) {
+                cells[1].setMessageObject(createMessage(currentAccount, selfId, 2, now,
+                        LocaleController.getString(R.string.LagramPreviewOutgoing), true),
+                        null, false, false, false);
             }
         }
 
@@ -886,19 +889,24 @@ public final class LagramSettingsComponents {
         }
 
         public void refreshPreview() {
+            removeCallbacks(refreshPreviewOnFrame);
+            postOnAnimation(refreshPreviewOnFrame);
+        }
+
+        private void updatePreview() {
             if (mode < 0) {
                 buildMessages(MODE_BUBBLES_AND_GLASS);
             }
             updateMenuPreview();
             for (ChatMessageCell cell : cells) {
-                if (cell != null) {
-                    if (cell.currentBackgroundDrawable != null) {
-                        cell.currentBackgroundDrawable.forceInvalidatePath = true;
-                    }
-                    cell.forceResetMessageObject();
-                    cell.requestLayout();
-                    cell.invalidate();
+                if (cell.getVisibility() != VISIBLE) {
+                    continue;
                 }
+                if (cell.currentBackgroundDrawable != null) {
+                    cell.currentBackgroundDrawable.forceInvalidatePath = true;
+                }
+                cell.forceResetMessageObject();
+                cell.invalidate();
             }
             invalidate();
         }
@@ -906,9 +914,6 @@ public final class LagramSettingsComponents {
         @Override
         protected void onDraw(Canvas canvas) {
             Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
-            if (Theme.wallpaperLoadTask != null) {
-                invalidate();
-            }
             if (SharedConfig.compactMode) {
                 int color = Theme.getColor(Theme.key_chat_compact_background, resourcesProvider);
                 if (fallbackBgDrawable == null || fallbackBgDrawable.getColor() != color) {
@@ -916,21 +921,25 @@ public final class LagramSettingsComponents {
                 }
                 wallpaper = fallbackBgDrawable;
             }
+            BackgroundGradientDrawable gradient = wallpaper instanceof BackgroundGradientDrawable
+                    ? (BackgroundGradientDrawable) wallpaper : null;
+            if (gradient != gradientWallpaper) {
+                releaseGradientWallpaper();
+                gradientWallpaper = gradient;
+            }
             if (wallpaper != null) {
-                wallpaper.setAlpha(255);
+                wallpaper.copyBounds(wallpaperBounds);
                 if (wallpaper instanceof ColorDrawable || wallpaper instanceof GradientDrawable || wallpaper instanceof MotionBackgroundDrawable) {
-                    wallpaper.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                    if (wallpaper instanceof BackgroundGradientDrawable) {
-                        if (backgroundGradientDisposable != null) {
-                            backgroundGradientDisposable.dispose();
-                        }
-                        backgroundGradientDisposable = ((BackgroundGradientDrawable) wallpaper).drawExactBoundsSize(canvas, this);
+                    wallpaper.setBounds(0, 0, getWidth(), getHeight());
+                    if (gradientWallpaper != null) {
+                        backgroundGradientDisposable = gradientWallpaper.drawExactBoundsSize(canvas, this);
                     } else {
                         wallpaper.draw(canvas);
                     }
                 } else {
                     StoryEntry.drawBackgroundDrawable(canvas, wallpaper, getWidth(), getHeight());
                 }
+                wallpaper.setBounds(wallpaperBounds);
             }
             for (ChatMessageCell cell : cells) {
                 if (cell.getVisibility() == VISIBLE && cell.drawBackgroundInParent() && cell.currentBackgroundDrawable != null) {
@@ -952,12 +961,31 @@ public final class LagramSettingsComponents {
         }
 
         @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewWallpapper);
+            refreshPreview();
+        }
+
+        @Override
         protected void onDetachedFromWindow() {
+            NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewWallpapper);
+            removeCallbacks(refreshPreviewOnFrame);
+            releaseGradientWallpaper();
             super.onDetachedFromWindow();
+        }
+
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            refreshPreview();
+        }
+
+        private void releaseGradientWallpaper() {
             if (backgroundGradientDisposable != null) {
                 backgroundGradientDisposable.dispose();
                 backgroundGradientDisposable = null;
             }
+            gradientWallpaper = null;
         }
 
         public static class Factory extends UItem.UItemFactory<RealChatMessagesPreviewCell> {
@@ -998,6 +1026,7 @@ public final class LagramSettingsComponents {
         private final FilterTabsView filterTabsView;
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean needDivider;
+        private final Runnable rebuildTabsOnFrame = this::updateTabs;
 
         private final int currentAccount = UserConfig.selectedAccount;
 
@@ -1059,33 +1088,43 @@ public final class LagramSettingsComponents {
         }
 
         public void rebuildTabs() {
+            removeCallbacks(rebuildTabsOnFrame);
+            postOnAnimation(rebuildTabsOnFrame);
+        }
+
+        private void updateTabs() {
             LagramConfig.ensureLoaded();
-            final int prevSelected = filterTabsView.getCurrentTabId();
+            final int prevSelected = filterTabsView.getCurrentTabStableId();
+            if (filterTabsView.isAnimatingIndicator()) {
+                filterTabsView.stopAnimatingIndicator();
+                filterTabsView.setEnabled(true);
+            }
+            filterTabsView.resetTabId();
             filterTabsView.removeTabs();
             ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
             filterTabsView.addLagramFolders(filters);
             if (filters.isEmpty()) {
                 filterTabsView.addTab(0, 0, LocaleController.getString(R.string.FilterAllChats), null, false, true, false);
             }
-            filterTabsView.finishAddingTabs(false);
-            if (prevSelected >= 0 && filterTabsView.hasTab(prevSelected)) {
-                filterTabsView.selectTabWithId(prevSelected, 1.0f);
+            if (prevSelected >= 0) {
+                filterTabsView.selectTabWithStableId(prevSelected);
             }
+            filterTabsView.finishAddingTabs(false);
+            filterTabsView.selectTabWithId(filterTabsView.getCurrentTabId(), 1.0f);
             filterTabsView.applyLagramContainerStyle();
-            filterTabsView.requestLayout();
-            filterTabsView.invalidate();
-            invalidate();
         }
 
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.dialogFiltersUpdated);
+            rebuildTabs();
         }
 
         @Override
         protected void onDetachedFromWindow() {
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.dialogFiltersUpdated);
+            removeCallbacks(rebuildTabsOnFrame);
             super.onDetachedFromWindow();
         }
 
@@ -1152,10 +1191,17 @@ public final class LagramSettingsComponents {
         private final Theme.ResourcesProvider resourcesProvider;
         private final View fadeStrip;
         private final MainTabsLayout capsuleRow;
-        private final ArrayList<GlassTabView> tabViews = new ArrayList<>();
+        private final GlassTabView chatsTab;
+        private final GlassTabView newsTab;
+        private final GlassTabView contactsTab;
+        private final GlassTabView settingsTab;
+        private final GlassTabView callsTab;
+        private final GlassTabView profileTab;
+        private final GlassTabView savedTab;
+        private final GlassTabView lagramTab;
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private int selectedIndex = 0;
-        private GlassTabView chatsTab;
+        private GlassTabView selectedTab;
+        private int displayedUnreadCount = -1;
         private boolean needDivider;
 
         public RealMainTabsPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -1184,74 +1230,75 @@ public final class LagramSettingsComponents {
             stage.addView(capsuleRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                     DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
+            chatsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats));
+            newsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle));
+            contactsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts));
+            settingsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings));
+            callsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls));
+            profileTab = addTab(GlassTabView.createAvatar(context, resourcesProvider, currentAccount, R.string.MainTabsProfile));
+            profileTab.updateUserAvatar(currentAccount);
+            savedTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages));
+            lagramTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings));
+            lagramTab.setText("Lagram");
+
+            selectedTab = chatsTab;
+            chatsTab.setSelected(true, false);
             rebuildPreview();
+        }
+
+        private GlassTabView addTab(GlassTabView tab) {
+            capsuleRow.addView(tab);
+            tab.setOnClickListener(v -> selectTab(tab, true));
+            return tab;
+        }
+
+        private void selectTab(GlassTabView tab, boolean animated) {
+            if (selectedTab == tab) {
+                return;
+            }
+            selectedTab.setSelected(false, animated);
+            selectedTab = tab;
+            selectedTab.setSelected(true, animated);
+            capsuleRow.invalidate();
+        }
+
+        private void setTabVisible(GlassTabView tab, boolean visible) {
+            capsuleRow.setViewVisible(tab, visible, false);
+            tab.setVisibility(visible ? VISIBLE : GONE);
         }
 
         public void rebuildPreview() {
             LagramConfig.ensureLoaded();
-            final Context context = getContext();
-            if (context == null) return;
-
+            boolean showNews = MessagesController.getInstance(currentAccount).newsFeedAllowed();
             fadeStrip.setVisibility(LagramConfig.mainTabsShowBottomFade ? VISIBLE : GONE);
-            capsuleRow.removeAllViews();
-            tabViews.clear();
+            setTabVisible(chatsTab, true);
+            setTabVisible(newsTab, LagramConfig.mainTabsShowContacts && showNews);
+            setTabVisible(contactsTab, LagramConfig.mainTabsShowContacts && !showNews);
+            setTabVisible(settingsTab, LagramConfig.mainTabsShowSettings);
+            setTabVisible(callsTab, LagramConfig.mainTabsShowCalls);
+            setTabVisible(profileTab, LagramConfig.mainTabsShowProfile);
+            setTabVisible(savedTab, LagramConfig.mainTabsShowSaved);
+            setTabVisible(lagramTab, LagramConfig.mainTabsShowLagram);
 
-            chatsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
+            if (!capsuleRow.isViewVisible(selectedTab)) {
+                selectTab(chatsTab, false);
+            }
+            boolean showLabels = LagramConfig.mainTabsShowLabels;
+            for (int i = 0; i < capsuleRow.getChildCount(); i++) {
+                ((GlassTabView) capsuleRow.getChildAt(i)).setLabelVisible(showLabels);
+            }
+            capsuleRow.setMaxWidth(MainTabsLayout.getLagramMaxWidth(
+                    LagramConfig.getMainTabsVisibleCount(), showLabels, LagramConfig.mainTabsWidthMode));
             updateUnreadCount();
-            tabViews.add(chatsTab);
-
-            if (LagramConfig.mainTabsShowContacts) {
-                if (MessagesController.getInstance(currentAccount).newsFeedAllowed()) {
-                    tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle));
-                } else {
-                    tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts));
-                }
-            }
-            if (LagramConfig.mainTabsShowSettings) {
-                tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings));
-            }
-            if (LagramConfig.mainTabsShowCalls) {
-                tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls));
-            }
-            if (LagramConfig.mainTabsShowProfile) {
-                GlassTabView profileTab = GlassTabView.createAvatar(context, resourcesProvider, currentAccount, R.string.MainTabsProfile);
-                profileTab.updateUserAvatar(currentAccount);
-                tabViews.add(profileTab);
-            }
-            if (LagramConfig.mainTabsShowSaved) {
-                tabViews.add(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages));
-            }
-            if (LagramConfig.mainTabsShowLagram) {
-                GlassTabView lTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings);
-                lTab.setText("Lagram");
-                tabViews.add(lTab);
-            }
-
-            if (selectedIndex >= tabViews.size()) {
-                selectedIndex = 0;
-            }
-            final boolean showLabels = LagramConfig.mainTabsShowLabels;
-            capsuleRow.setMaxWidth(MainTabsLayout.getLagramMaxWidth(tabViews.size(), showLabels, LagramConfig.mainTabsWidthMode));
-            for (int i = 0; i < tabViews.size(); i++) {
-                final int idx = i;
-                GlassTabView tab = tabViews.get(i);
-                tab.setLabelVisible(showLabels);
-                tab.setSelected(i == selectedIndex, false);
-                tab.setOnClickListener(v -> {
-                    selectedIndex = idx;
-                    for (int k = 0; k < tabViews.size(); k++) {
-                        tabViews.get(k).setSelected(k == selectedIndex, true);
-                    }
-                    capsuleRow.invalidate();
-                });
-                capsuleRow.addView(tab);
-                capsuleRow.setViewVisible(tab, true, false);
-            }
         }
 
         private void updateUnreadCount() {
-            int unread = MessagesStorage.getInstance(currentAccount).getMainUnreadCount();
-            chatsTab.setCounter(LagramConfig.mainTabsShowBadge && unread > 0 ? LocaleController.formatNumber(unread, ',') : null, false, false);
+            int unread = LagramConfig.mainTabsShowBadge ? MessagesStorage.getInstance(currentAccount).getMainUnreadCount() : 0;
+            unread = Math.max(0, unread);
+            if (unread != displayedUnreadCount) {
+                displayedUnreadCount = unread;
+                chatsTab.setCounter(unread > 0 ? LocaleController.formatNumber(unread, ',') : null, false, false);
+            }
         }
 
         @Override
@@ -1259,7 +1306,8 @@ public final class LagramSettingsComponents {
             super.onAttachedToWindow();
             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.updateInterfaces);
             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.notificationsCountUpdated);
-            updateUnreadCount();
+            profileTab.updateUserAvatar(currentAccount);
+            rebuildPreview();
         }
 
         @Override
