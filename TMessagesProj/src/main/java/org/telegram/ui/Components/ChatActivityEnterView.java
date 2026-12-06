@@ -8515,7 +8515,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
-        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, isChat ? 14 : 52, 0, isChat ? 48 : 2, isChat ? 3.5f : 1.5f));
+        messageEditTextContainer.addView(messageEditText, isChat ? 0 : 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, isChat ? 14 : 52, 0, isChat ? 48 : 2, isChat ? 3.5f : 1.5f));
 
         richDraftPreview = new RichMessageLayout.PreviewView(getContext(), currentAccount, resourcesProvider);
         richDraftPreview.setAllowActions(false);
@@ -8524,7 +8524,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         richDraftPreview.setVisibility(View.GONE);
         richDraftPreview.setPadding(dp(8), dp(9), dp(8), dp(10));
         richDraftPreview.setOnClickListener(v -> openRichEditor());
-        messageEditTextContainer.addView(richDraftPreview, 2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, isChat ? 6 : 52 - 8, 0, (isChat ? 48 : 2) - 8, isChat ? 3.5f : 1.5f));
+        messageEditTextContainer.addView(richDraftPreview, isChat ? 1 : 2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, isChat ? 6 : 52 - 8, 0, (isChat ? 48 : 2) - 8, isChat ? 3.5f : 1.5f));
         messageEditText.setOnKeyListener(new OnKeyListener() {
 
             @Override
@@ -13364,9 +13364,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         } else {
             if (scheduledButton != null && scheduledButton.getTag() != null) {
-                layoutParams.rightMargin = dp(50);
+                layoutParams.rightMargin = dp(isChat ? 92 : 50);
             } else {
-                layoutParams.rightMargin = dp(2);
+                layoutParams.rightMargin = dp(isChat ? 44 : 2);
             }
         }
         if (dictTypingIntoField() || dictHold() && recordingAudioVideo) {
@@ -15737,53 +15737,12 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void updateGiftButton(boolean animated) {
-
-        final TLRPC.UserFull userInfo = getParentFragment() == null ? null : getParentFragment().getCurrentUserInfo();
-        final TLRPC.UserFull myUserInfo = MessagesController.getInstance(currentAccount).getUserFull(UserConfig.getInstance(currentAccount).getClientUserId());
-        final TLRPC.User user = getParentFragment() == null ? null : getParentFragment().getCurrentUser();
-        final boolean visible =
-            !MessagesController.getInstance(currentAccount).premiumPurchaseBlocked() &&
-            getParentFragment() != null && user != null &&
-            !BuildVars.IS_BILLING_UNAVAILABLE &&
-            (!UserObject.isUserSelf(user) || myUserInfo != null && myUserInfo.display_gifts_button) &&
-            !UserObject.isBot(user) &&
-            !MessagesController.isSupportUser(user) &&
-            userInfo != null &&
-            (
-                (
-                    !user.premium &&
-                    MessagesController.getInstance(currentAccount).config.giftAttachMenuIcon.get() &&
-                    MessagesController.getInstance(currentAccount).config.giftTextFieldIcon.get() &&
-                    MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("show_gift_for_" + parentFragment.getDialogId(), true)
-                ) || (
-                    BirthdayController.isToday(userInfo.birthday) &&
-                    MessagesController.getInstance(currentAccount).getMainSettings().getBoolean(Calendar.getInstance().get(Calendar.YEAR) + "show_gift_for_" + parentFragment.getDialogId(), true)
-                ) ||
-                (userInfo.display_gifts_button || myUserInfo != null && myUserInfo.display_gifts_button) && !(
-                    userInfo.disallowed_stargifts != null &&
-                    userInfo.disallowed_stargifts.disallow_premium_gifts &&
-                    userInfo.disallowed_stargifts.disallow_limited_stargifts &&
-                    userInfo.disallowed_stargifts.disallow_unlimited_stargifts &&
-                    userInfo.disallowed_stargifts.disallow_unique_stargifts
-                )
-            ) &&
-            parentFragment != null && parentFragment.getChatMode() == 0;
-
-        if (!visible && birthdayHint != null) {
+        if (birthdayHint != null) {
             birthdayHint.hide();
         }
-        if (!visible && giftButton == null) {
-            return;
-        }
-        createGiftButton();
-
-        AndroidUtilities.updateViewVisibilityAnimated(giftButton, visible, 1f, true, 1f, animated, a -> {
-            if (scheduledButton != null) {
-                scheduledButton.setTranslationX(scheduledButton.getTranslationX());
-            }
-        });
-        if (visible) {
-            checkBirthdayHint();
+        if (giftButton != null) {
+            giftButton.setVisibility(View.GONE);
+            giftButton.setAlpha(0f);
         }
     }
 
