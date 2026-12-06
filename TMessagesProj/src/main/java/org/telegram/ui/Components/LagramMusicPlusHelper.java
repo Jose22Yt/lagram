@@ -855,7 +855,7 @@ public final class LagramMusicPlusHelper {
 
             FrameLayout pillWrap = new FrameLayout(context);
             queuePill = new TextView(context);
-            queuePill.setText(R.string.LagramMusicQueue);
+            queuePill.setText(LocaleController.getString(R.string.LagramMusicQueue));
             queuePill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
             queuePill.setTypeface(AndroidUtilities.bold());
             queuePill.setTextColor(primaryInk);
@@ -1024,7 +1024,7 @@ public final class LagramMusicPlusHelper {
             actionsRow.setGravity(Gravity.CENTER);
 
             lyricsPill = new TextView(context);
-            lyricsPill.setText(R.string.LagramMusicLyrics);
+            lyricsPill.setText(LocaleController.getString(R.string.LagramMusicLyrics));
             lyricsPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
             lyricsPill.setTypeface(AndroidUtilities.bold());
             lyricsPill.setTextColor(primaryInk);
@@ -1072,7 +1072,7 @@ public final class LagramMusicPlusHelper {
             actionsRow.addView(speedPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40, 0, 0, 10, 0));
 
             timerPill = new TextView(context);
-            timerPill.setText(R.string.LagramMusicTimer);
+            timerPill.setText(LocaleController.getString(R.string.LagramMusicTimer));
             timerPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             timerPill.setTypeface(AndroidUtilities.bold());
             timerPill.setTextColor(primaryInk);
@@ -1313,14 +1313,14 @@ public final class LagramMusicPlusHelper {
             header.addView(back, LayoutHelper.createLinear(44, 44));
 
             TextView title = new TextView(context);
-            title.setText(R.string.LagramMusicQueue);
+            title.setText(LocaleController.getString(R.string.LagramMusicQueue));
             title.setTextColor(ink);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
             title.setTypeface(AndroidUtilities.bold());
             header.addView(title, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 10, 0));
 
             TextView shuffle = new TextView(context);
-            shuffle.setText(R.string.LagramMusicShuffle);
+            shuffle.setText(LocaleController.getString(R.string.LagramMusicShuffle));
             shuffle.setTextColor(SharedConfig.shuffleMusic
                     ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
             shuffle.setGravity(Gravity.CENTER);
@@ -1345,7 +1345,7 @@ public final class LagramMusicPlusHelper {
             content.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
             orderButton = new TextView(context);
-            orderButton.setText(R.string.LagramMusicReverse);
+            orderButton.setText(LocaleController.getString(R.string.LagramMusicReverse));
             orderButton.setGravity(Gravity.CENTER_VERTICAL);
             orderButton.setPadding(dp(14), 0, dp(14), 0);
             orderButton.setBackground(createGlassPillDrawable(ambientColor, 14, dark));
@@ -1363,7 +1363,7 @@ public final class LagramMusicPlusHelper {
             queueList.setAdapter(queueAdapter = new QueueAdapter());
             queueSearch = new EditText(context);
             queueSearch.setSingleLine();
-            queueSearch.setHint(R.string.Search);
+            queueSearch.setHint(LocaleController.getString(R.string.Search));
             queueSearch.setTextColor(ink);
             queueSearch.setHintTextColor(ColorUtils.setAlphaComponent(ink, 168));
             queueSearch.setPadding(dp(14), 0, dp(14), 0);

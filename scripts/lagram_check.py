@@ -132,11 +132,31 @@ def check_lagram_java_files() -> None:
     ok(f"Checked {len(lagram_files)} Lagram Java source/test files")
 
 
+def check_lagram_localized_text() -> None:
+    # Client strings are resolved by LocaleController's localization assets;
+    # TextView's int overload requires an Android table entry that may not exist.
+    ui = ROOT / "TMessagesProj/src/main/java/org/telegram/ui"
+    paths = sorted((ui / "lagram").rglob("*.java"))
+    paths += [ui / "LagramSettingsActivity.java", ui / "Components/AudioPlayerAlert.java",
+              ui / "Components/LagramMusicPlusHelper.java"]
+    direct_lookup = re.compile(r"\.(?:setText|setHint)\s*\(\s*R\.string\.(\w+)")
+    before = len(ERRORS)
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for match in direct_lookup.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            fail(f"Direct Android string lookup in {path.relative_to(ROOT)}:{line}: "
+                 f"{match.group(1)} must use LocaleController")
+    if len(ERRORS) == before:
+        ok("Lagram UI text uses LocaleController instead of Android string lookups")
+
+
 def main() -> int:
     check_lagram_config_parity()
     check_strings_xml()
     check_build_vars_no_secrets()
     check_lagram_java_files()
+    check_lagram_localized_text()
     if ERRORS:
         print(f"\nLagram check failed with {len(ERRORS)} error(s).")
         return 1
