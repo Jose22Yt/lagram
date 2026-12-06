@@ -1816,26 +1816,26 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (s.isEmpty()) {
             return status;
         }
-        s = s.replaceFirst("(?i)^(?:últ\.?\s*vez|última\s+vez|ult\.?\s*vez|last\s+seen)\s+", "");
-        s = s.replaceFirst("(?i)^(?:a\s+las|at|el)\s+", "");
-        s = s.replaceFirst("(?i)^hoy\s+a\s+las\s+", "hoy ");
-        s = s.replaceFirst("(?i)^ayer\s+a\s+las\s+", "ayer ");
-        s = s.replaceFirst("(?i)^today\s+at\s+", "today ");
-        s = s.replaceFirst("(?i)^yesterday\s+at\s+", "yesterday ");
-        s = s.replaceAll("(?i)\s+a\s+las\s+", " ");
-        s = s.replaceAll("(?i)\s+at\s+", " ");
-        s = s.replaceAll("(?i)\bminutos?\b", "min");
-        s = s.replaceAll("(?i)\bminutes?\b", "min");
-        s = s.replaceAll("(?i)\bsegundos?\b", "seg");
-        s = s.replaceAll("(?i)\bseconds?\b", "s");
-        s = s.replaceAll("(?i)\bhoras?\b", "h");
-        s = s.replaceAll("(?i)\bhours?\b", "h");
-        s = s.replaceFirst("(?i)^hace\s+una\s+semana$", "esta semana");
-        s = s.replaceFirst("(?i)^hace\s+un\s+mes$", "este mes");
-        s = s.replaceFirst("(?i)^hace\s+mucho\s+tiempo$", "hace mucho");
-        s = s.replaceFirst("(?i)^a\s+long\s+time\s+ago$", "long ago");
-        s = s.replaceFirst("(?i)^within\s+a\s+week$", "this week");
-        s = s.replaceFirst("(?i)^within\s+a\s+month$", "this month");
+        s = s.replaceFirst("(?i)^(?:últ\\.?\\s*vez|última\\s+vez|ult\\.?\\s*vez|last\\s+seen)\\s+", "");
+        s = s.replaceFirst("(?i)^(?:a\\s+las|at|el)\\s+", "");
+        s = s.replaceFirst("(?i)^hoy\\s+a\\s+las\\s+", "hoy ");
+        s = s.replaceFirst("(?i)^ayer\\s+a\\s+las\\s+", "ayer ");
+        s = s.replaceFirst("(?i)^today\\s+at\\s+", "today ");
+        s = s.replaceFirst("(?i)^yesterday\\s+at\\s+", "yesterday ");
+        s = s.replaceAll("(?i)\\s+a\\s+las\\s+", " ");
+        s = s.replaceAll("(?i)\\s+at\\s+", " ");
+        s = s.replaceAll("(?i)\\bminutos?\\b", "min");
+        s = s.replaceAll("(?i)\\bminutes?\\b", "min");
+        s = s.replaceAll("(?i)\\bsegundos?\\b", "seg");
+        s = s.replaceAll("(?i)\\bseconds?\\b", "s");
+        s = s.replaceAll("(?i)\\bhoras?\\b", "h");
+        s = s.replaceAll("(?i)\\bhours?\\b", "h");
+        s = s.replaceFirst("(?i)^hace\\s+una\\s+semana$", "esta semana");
+        s = s.replaceFirst("(?i)^hace\\s+un\\s+mes$", "este mes");
+        s = s.replaceFirst("(?i)^hace\\s+mucho\\s+tiempo$", "hace mucho");
+        s = s.replaceFirst("(?i)^a\\s+long\\s+time\\s+ago$", "long ago");
+        s = s.replaceFirst("(?i)^within\\s+a\\s+week$", "this week");
+        s = s.replaceFirst("(?i)^within\\s+a\\s+month$", "this month");
         return s.trim();
     }
 
