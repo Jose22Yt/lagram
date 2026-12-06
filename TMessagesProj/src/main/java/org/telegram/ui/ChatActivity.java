@@ -35151,24 +35151,27 @@ public class ChatActivity extends BaseFragment implements
             }
             case OPTION_EDIT_HISTORY: {
                 if (selectedObject != null && getParentActivity() != null) {
-                    ArrayList<org.telegram.messenger.LagramMessageHistoryDb.EditEntry> entries =
-                            org.telegram.messenger.LagramMessageHistoryDb.getEditHistory(currentAccount, selectedObject.getDialogId(), selectedObject.getId());
-                    StringBuilder sb = new StringBuilder();
-                    if (entries.isEmpty()) {
-                        sb.append(LocaleController.getString(R.string.LagramEditHistoryEmpty));
-                    } else {
-                        for (int idx = 0; idx < entries.size(); idx++) {
-                            org.telegram.messenger.LagramMessageHistoryDb.EditEntry entry = entries.get(idx);
-                            if (idx > 0) sb.append("\n\n");
-                            sb.append("[").append(LocaleController.formatDateTime(entry.date, true)).append("]\n");
-                            sb.append(entry.text);
+                    org.telegram.messenger.LagramMessageHistoryDb.getEditHistoryAsync(
+                            currentAccount, selectedObject.getDialogId(), selectedObject.getId(), entries -> {
+                        // The chat may have closed while SQLite was reading the history.
+                        if (isFinished || isFinishing() || isPaused() || getParentActivity() == null) return;
+                        StringBuilder sb = new StringBuilder();
+                        if (entries.isEmpty()) {
+                            sb.append(LocaleController.getString(R.string.LagramEditHistoryEmpty));
+                        } else {
+                            for (int idx = 0; idx < entries.size(); idx++) {
+                                org.telegram.messenger.LagramMessageHistoryDb.EditEntry entry = entries.get(idx);
+                                if (idx > 0) sb.append("\n\n");
+                                sb.append("[").append(LocaleController.formatDateTime(entry.date, true)).append("]\n");
+                                sb.append(entry.text);
+                            }
                         }
-                    }
-                    new AlertDialog.Builder(getParentActivity(), themeDelegate)
-                            .setTitle(LocaleController.getString(R.string.LagramEditHistoryTitle))
-                            .setMessage(sb.toString())
-                            .setPositiveButton(LocaleController.getString(R.string.OK), null)
-                            .show();
+                        showDialog(new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                                .setTitle(LocaleController.getString(R.string.LagramEditHistoryTitle))
+                                .setMessage(sb.toString())
+                                .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                                .create());
+                    });
                 }
                 break;
             }

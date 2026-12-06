@@ -4,11 +4,13 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
@@ -18,6 +20,10 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
     static final long RETENTION_SECONDS = 90L * 24L * 60L * 60L;
     static final int MAX_CACHED_KEYS = 50_000;
 
+    // Start only when database work is needed, not when a chat checks a cached marker.
+    private static final class HistoryQueueHolder {
+        static final DispatchQueue queue = new DispatchQueue("lagramHistoryQueue");
+    }
     private static volatile LagramMessageHistoryDb instance;
     private static final Set<Long> deletedKeys = Collections.synchronizedSet(new HashSet<>());
     private static final Set<Long> editedKeys = Collections.synchronizedSet(new HashSet<>());
@@ -70,7 +76,7 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         synchronized (LagramMessageHistoryDb.class) {
             if (cacheLoaded) return;
             cacheLoaded = true;
-            Utilities.globalQueue.postRunnable(() -> {
+            HistoryQueueHolder.queue.postRunnable(() -> {
                 try {
                     SQLiteDatabase db = dbHelper.getWritableDatabase();
                     String cutoff = String.valueOf(computeRetentionCutoffSeconds(System.currentTimeMillis() / 1000L));
@@ -120,18 +126,38 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
     }
 
     public static void markMessageDeleted(int account, long dialogId, int messageId) {
-        deletedKeys.add(packKey(account, dialogId, messageId));
+        markMessagesDeleted(account, dialogId, Collections.singletonList(messageId));
+    }
+
+    public static void markMessagesDeleted(int account, long dialogId, List<Integer> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) return;
+        // Update the visual markers immediately; never retain a mutable network update list.
+        final ArrayList<Integer> ids = new ArrayList<>(messageIds);
+        for (int messageId : ids) {
+            deletedKeys.add(packKey(account, dialogId, messageId));
+        }
         final LagramMessageHistoryDb dbHelper = getInstance();
         if (dbHelper == null) return;
-        Utilities.globalQueue.postRunnable(() -> {
+        HistoryQueueHolder.queue.postRunnable(() -> {
             try {
                 SQLiteDatabase db = dbHelper.getWritableDatabase();
-                ContentValues cv = new ContentValues();
-                cv.put("account", account);
-                cv.put("dialog_id", dialogId);
-                cv.put("msg_id", messageId);
-                cv.put("deleted_at", (int) (System.currentTimeMillis() / 1000L));
-                db.insertWithOnConflict("deleted_messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                db.beginTransaction();
+                try {
+                    final int deletedAt = (int) (System.currentTimeMillis() / 1000L);
+                    ContentValues cv = new ContentValues();
+                    cv.put("account", account);
+                    cv.put("dialog_id", dialogId);
+                    cv.put("deleted_at", deletedAt);
+                    for (int messageId : ids) {
+                        cv.put("msg_id", messageId);
+                        if (db.insertWithOnConflict("deleted_messages", null, cv, SQLiteDatabase.CONFLICT_REPLACE) == -1) {
+                            throw new SQLiteException("Could not save deleted message marker");
+                        }
+                    }
+                    db.setTransactionSuccessful();
+                } finally {
+                    db.endTransaction();
+                }
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -154,7 +180,7 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         editedKeys.add(packKey(account, dialogId, messageId));
         final LagramMessageHistoryDb dbHelper = getInstance();
         if (dbHelper == null) return;
-        Utilities.globalQueue.postRunnable(() -> {
+        HistoryQueueHolder.queue.postRunnable(() -> {
             try {
                 SQLiteDatabase db = dbHelper.getWritableDatabase();
                 ContentValues cv = new ContentValues();
@@ -178,6 +204,14 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
             return false;
         }
         return editedKeys.contains(packKey(account, dialogId, messageId));
+    }
+
+    public static void getEditHistoryAsync(int account, long dialogId, int messageId,
+                                           Utilities.Callback<ArrayList<EditEntry>> callback) {
+        HistoryQueueHolder.queue.postRunnable(() -> {
+            ArrayList<EditEntry> entries = getEditHistory(account, dialogId, messageId);
+            AndroidUtilities.runOnUIThread(() -> callback.run(entries));
+        });
     }
 
     public static ArrayList<EditEntry> getEditHistory(int account, long dialogId, int messageId) {
@@ -204,7 +238,7 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         editedKeys.clear();
         final LagramMessageHistoryDb dbHelper = getInstance();
         if (dbHelper == null) return;
-        Utilities.globalQueue.postRunnable(() -> {
+        HistoryQueueHolder.queue.postRunnable(() -> {
             try {
                 SQLiteDatabase db = dbHelper.getWritableDatabase();
                 db.delete("deleted_messages", null, null);

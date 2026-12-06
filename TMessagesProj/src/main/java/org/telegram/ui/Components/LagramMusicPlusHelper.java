@@ -73,6 +73,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -109,6 +110,9 @@ public final class LagramMusicPlusHelper {
     }
 
     private static final LruCache<String, LyricsResult> LYRICS_CACHE = new LruCache<>(100);
+    // Reopening lyrics while the same lookup is running must not enqueue another HTTP request.
+    // Guarded by LYRICS_CACHE, including the cache check and completion handoff.
+    private static final HashMap<String, ArrayList<Utilities.Callback<LyricsResult>>> LYRICS_IN_FLIGHT = new HashMap<>();
     private static final ExecutorService LYRICS_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "LagramLyricsNet");
         t.setDaemon(true);
@@ -359,20 +363,41 @@ public final class LagramMusicPlusHelper {
                 AndroidUtilities.runOnUIThread(() -> callback.run(cached));
                 return;
             }
+            ArrayList<Utilities.Callback<LyricsResult>> pending = LYRICS_IN_FLIGHT.get(cacheKey);
+            if (pending != null) {
+                pending.add(callback);
+                return;
+            }
+            pending = new ArrayList<>();
+            pending.add(callback);
+            LYRICS_IN_FLIGHT.put(cacheKey, pending);
         }
 
         LYRICS_EXECUTOR.execute(() -> {
-            LyricsResult res = queryLrclibGet(title, artist, Math.round(durSec));
-            if (res == null) {
-                res = queryLrclibSearch(title, artist);
+            LyricsResult res = null;
+            try {
+                res = queryLrclibGet(title, artist, Math.round(durSec));
+                if (res == null) {
+                    res = queryLrclibSearch(title, artist);
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
             }
-            if (res != null && !res.lines.isEmpty()) {
-                synchronized (LYRICS_CACHE) {
+            final ArrayList<Utilities.Callback<LyricsResult>> pending;
+            synchronized (LYRICS_CACHE) {
+                if (res != null && !res.lines.isEmpty()) {
                     LYRICS_CACHE.put(cacheKey, res);
                 }
+                pending = LYRICS_IN_FLIGHT.remove(cacheKey);
             }
             final LyricsResult finalRes = res;
-            AndroidUtilities.runOnUIThread(() -> callback.run(finalRes));
+            AndroidUtilities.runOnUIThread(() -> {
+                if (pending != null) {
+                    for (Utilities.Callback<LyricsResult> listener : pending) {
+                        listener.run(finalRes);
+                    }
+                }
+            });
         });
     }
 
@@ -780,6 +805,7 @@ public final class LagramMusicPlusHelper {
 
         private int ambientColor;
         private Bitmap lastCoverBitmap;
+        private AudioInfo lastArtworkInfo;
         private final float[] speedCycle = new float[]{1f, 1.25f, 1.5f, 2f, 0.75f};
 
         private final Runnable timerTicker = this::updateTimerLabel;
@@ -1097,6 +1123,7 @@ public final class LagramMusicPlusHelper {
 
         private void updateArtwork() {
             removeCallbacks(artworkLoader);
+            lastArtworkInfo = null;
             coverImage.setImageDrawable(null);
             updateCoverAppearance(null);
             if (currentTrack != null) {
@@ -1120,6 +1147,7 @@ public final class LagramMusicPlusHelper {
 
         private void loadArtwork(MessageObject message) {
             AudioInfo info = MediaController.getInstance().getAudioInfo();
+            lastArtworkInfo = info;
             Bitmap embeddedCover = info != null ? info.getCover() : null;
             if (embeddedCover != null && !embeddedCover.isRecycled()) {
                 coverImage.setImageBitmap(embeddedCover);
@@ -1165,7 +1193,9 @@ public final class LagramMusicPlusHelper {
                 updateArtwork();
                 refreshQueue();
             } else if (message != null && lastCoverBitmap == null
-                    && MediaController.getInstance().getAudioInfo() != null) {
+                    && MediaController.getInstance().getAudioInfo() != null
+                    && MediaController.getInstance().getAudioInfo() != lastArtworkInfo) {
+                // Retry when metadata arrives, not on every unrelated file notification.
                 removeCallbacks(artworkLoader);
                 post(artworkLoader);
             }

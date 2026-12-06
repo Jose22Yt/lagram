@@ -16950,9 +16950,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 TL_update.TL_updateDeleteMessages update = (TL_update.TL_updateDeleteMessages) baseUpdate;
                 LagramConfig.ensureLoaded();
                 if (LagramConfig.saveDeletedMessages) {
-                    for (int mIdx = 0; mIdx < update.messages.size(); mIdx++) {
-                        LagramMessageHistoryDb.markMessageDeleted(currentAccount, 0, update.messages.get(mIdx));
-                    }
+                    LagramMessageHistoryDb.markMessagesDeleted(currentAccount, 0, update.messages);
                     AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT));
                 } else {
                     if (deletedMessages == null) {
@@ -17489,9 +17487,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 long dialogId = -update.channel_id;
                 LagramConfig.ensureLoaded();
                 if (LagramConfig.saveDeletedMessages) {
-                    for (int mIdx = 0; mIdx < update.messages.size(); mIdx++) {
-                        LagramMessageHistoryDb.markMessageDeleted(currentAccount, dialogId, update.messages.get(mIdx));
-                    }
+                    LagramMessageHistoryDb.markMessagesDeleted(currentAccount, dialogId, update.messages);
                     AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT));
                 } else {
                     if (deletedMessages == null) {
