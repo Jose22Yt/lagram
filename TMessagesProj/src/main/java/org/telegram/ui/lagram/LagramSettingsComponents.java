@@ -154,6 +154,14 @@ public final class LagramSettingsComponents {
             }
         }
 
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            // RecyclerView can supply AT_MOST: the segment must fill its available
+            // width, while its height still follows wrapped text and font scaling.
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec),
+                    MeasureSpec.EXACTLY), heightMeasureSpec);
+        }
+
         public void bind(int iconResId, CharSequence title, CharSequence subtitle, CharSequence badgeText) {
             iconView.setImageResource(iconResId);
             titleView.setText(title);
@@ -258,6 +266,14 @@ public final class LagramSettingsComponents {
             addView(checkBox, LayoutHelper.createFrame(37, 20,
                     (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
                     18, 0, 18, 0));
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            // RecyclerView can supply AT_MOST: the segment must fill its available
+            // width, while its height still follows wrapped text and font scaling.
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec),
+                    MeasureSpec.EXACTLY), heightMeasureSpec);
         }
 
         public void bind(int iconResId, CharSequence title, CharSequence subtitle, boolean checked) {

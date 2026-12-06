@@ -432,7 +432,13 @@ public class UniversalRecyclerView extends RecyclerListView {
         adapter.setApplyBackground(false);
         setLegacySections(true);
         super.setSections(
-            view -> view.getParent() == this && !isSegmentBoundary(getChildViewHolder(view).getItemViewType()),
+            view -> {
+                if (view == null || view.getParent() != this
+                        || !(view.getLayoutParams() instanceof RecyclerView.LayoutParams)) return false;
+                // Decorations/transition views do not necessarily have a holder.
+                final ViewHolder holder = getChildViewHolder(view);
+                return holder != null && !isSegmentBoundary(holder.getItemViewType());
+            },
             UniversalRecyclerView::isSegmentBoundary,
             AndroidUtilities.dp(12), AndroidUtilities.dp(22), false
         );
