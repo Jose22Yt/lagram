@@ -1509,4 +1509,15 @@
     <string name="LagramPreviewOutgoing">Sí, nos vemos allá.</string>
     <string name="LagramPreviewMenuMessage">¿Te paso el enlace?</string>
     <string name="LagramPreferencesHeader">Preferencias</string>
+    <string name="LagramMusicQueue">Cola</string>
+    <string name="LagramMusicQueuePosition">Cola · %1$d / %2$d</string>
+    <string name="LagramMusicUnknownTitle">Sin título</string>
+    <string name="LagramMusicUnknownArtist">Artista desconocido</string>
+    <string name="LagramMusicPrevious">Pista anterior</string>
+    <string name="LagramMusicNext">Pista siguiente</string>
+    <string name="LagramMusicOptions">Opciones de la pista</string>
+    <string name="LagramMusicShuffle">Aleatorio</string>
+    <string name="LagramMusicLyrics">Letras</string>
+    <string name="LagramMusicTimer">Temporizador</string>
+    <string name="LagramMusicReverse">Invertir el orden</string>
 </resources>

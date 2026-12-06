@@ -22,7 +22,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -32,6 +34,7 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -41,11 +44,15 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
@@ -200,11 +207,26 @@ public final class LagramMusicPlusHelper {
         return new LagramGlassDrawable(ambientColor, radiusDp, false, isDark, false);
     }
 
+    private static boolean sameTrack(MessageObject first, MessageObject second) {
+        return first == second || (first != null && second != null && first.currentAccount == second.currentAccount
+                && first.getDialogId() == second.getDialogId() && first.getId() == second.getId()
+                && first.eventId == second.eventId);
+    }
+
+    private static String trackTitle(MessageObject message) {
+        String title = message.getMusicTitle();
+        return TextUtils.isEmpty(title) ? LocaleController.getString(R.string.LagramMusicUnknownTitle) : title;
+    }
+
+    private static String trackArtist(MessageObject message) {
+        String artist = message.getMusicAuthor();
+        return TextUtils.isEmpty(artist) ? LocaleController.getString(R.string.LagramMusicUnknownArtist) : artist;
+    }
+
     public static long getExactPlaybackPositionMs(MessageObject msg) {
         if (msg == null) return 0L;
-        long durMs = MediaController.getInstance().getDuration();
-        if (durMs > 0 && msg.audioProgress >= 0f && msg.audioProgress <= 1f) {
-            return (long) (msg.audioProgress * durMs);
+        if (msg.audioPositionMs > 0 || msg.audioDurationMs > 0) {
+            return Math.max(0L, msg.audioPositionMs);
         }
         return Math.max(0L, msg.audioProgressSec * 1000L);
     }
@@ -225,7 +247,7 @@ public final class LagramMusicPlusHelper {
     private static final Runnable SLEEP_STOP_RUNNABLE = () -> {
         sleepEndUptimeMs = 0L;
         MessageObject current = MediaController.getInstance().getPlayingMessageObject();
-        if (current != null && !MediaController.getInstance().isMessagePaused()) {
+        if (current != null && current.isMusic() && !MediaController.getInstance().isMessagePaused()) {
             MediaController.getInstance().pauseMessage(current);
         }
     };
@@ -329,7 +351,7 @@ public final class LagramMusicPlusHelper {
             AndroidUtilities.runOnUIThread(() -> callback.run(null));
             return;
         }
-        final String cacheKey = (artist + "\0" + title).toLowerCase(Locale.ROOT);
+        final String cacheKey = (artist + "\0" + title).toLowerCase(Locale.ROOT) + "\0" + Math.round(durSec);
         synchronized (LYRICS_CACHE) {
             LyricsResult cached = LYRICS_CACHE.get(cacheKey);
             if (cached != null) {
@@ -474,7 +496,6 @@ public final class LagramMusicPlusHelper {
             conn.setRequestProperty("User-Agent", "Lagram-Android/13.4.0");
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
-                conn.disconnect();
                 return null;
             }
             StringBuilder sb = new StringBuilder(1024);
@@ -486,15 +507,18 @@ public final class LagramMusicPlusHelper {
                 }
             }
             return sb.toString();
-        } catch (Throwable ignored) {
-            if (conn != null) conn.disconnect();
+        } catch (Exception ignored) {
             return null;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
         }
     }
 
     public static int findActiveLineIndex(List<LyricLine> lines, long posMs) {
         if (lines == null || lines.isEmpty()) return -1;
-        int lo = 0, hi = lines.size() - 1, ans = 0;
+        int lo = 0, hi = lines.size() - 1, ans = -1;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
             if (lines.get(mid).timeMs <= posMs) {
@@ -612,6 +636,7 @@ public final class LagramMusicPlusHelper {
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private float progress;
+        private float progressBeforeDrag;
         private boolean dragging;
         private Delegate delegate;
 
@@ -635,13 +660,27 @@ public final class LagramMusicPlusHelper {
 
         void setProgress(float p) {
             if (!dragging) {
-                progress = Math.max(0f, Math.min(1f, p));
-                invalidate();
+                float nextProgress = Math.max(0f, Math.min(1f, p));
+                if (progress != nextProgress) {
+                    progress = nextProgress;
+                    invalidate();
+                }
             }
         }
 
         boolean isDragging() {
             return dragging;
+        }
+
+        void cancelDrag() {
+            if (dragging) {
+                dragging = false;
+                progress = progressBeforeDrag;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                invalidate();
+            }
         }
 
         @Override
@@ -665,10 +704,11 @@ public final class LagramMusicPlusHelper {
         public boolean onTouchEvent(MotionEvent event) {
             float pad = dp(8);
             float w = getWidth() - pad * 2;
-            if (w <= 0) return false;
+            if (!isEnabled() || w <= 0) return false;
             float p = Math.max(0f, Math.min(1f, (event.getX() - pad) / w));
             switch (event.getAction()) {
                 case MotionEvent.ACTION_DOWN:
+                    progressBeforeDrag = progress;
                     dragging = true;
                     progress = p;
                     getParent().requestDisallowInterceptTouchEvent(true);
@@ -678,9 +718,12 @@ public final class LagramMusicPlusHelper {
                     progress = p;
                     invalidate();
                     return true;
-                case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    cancelDrag();
+                    return true;
+                case MotionEvent.ACTION_UP:
                     dragging = false;
+                    getParent().requestDisallowInterceptTouchEvent(false);
                     progress = p;
                     invalidate();
                     if (delegate != null) {
@@ -698,7 +741,6 @@ public final class LagramMusicPlusHelper {
     public static final class FullScreenPlayerView extends FrameLayout {
         public interface Callbacks {
             void onDismissRequested();
-            void onTogglePlaylistRequested();
             void onLyricsRequested();
             void onSleepTimerRequested();
             void onMoreOptionsRequested(View anchor);
@@ -711,7 +753,16 @@ public final class LagramMusicPlusHelper {
         private final TextView queuePill;
         private final ImageView playlistBtn;
         private final FrameLayout coverCard;
-        private final ImageView coverImage;
+        private final BackupImageView coverImage;
+        private final ImageView coverPlaceholder;
+        private final ScrollView scroller;
+        private FrameLayout queuePanel;
+        private RecyclerView queueList;
+        private EditText queueSearch;
+        private QueueAdapter queueAdapter;
+        private MessageObject currentTrack;
+        private long displayedElapsed = -1;
+        private long displayedDuration = -1;
         private final TextView titleTv;
         private final TextView artistTv;
         private final GlassSeekBar seekBar;
@@ -730,19 +781,9 @@ public final class LagramMusicPlusHelper {
         private Bitmap lastCoverBitmap;
         private final float[] speedCycle = new float[]{1f, 1.25f, 1.5f, 2f, 0.75f};
 
-        private final Runnable progressTicker = new Runnable() {
-            @Override
-            public void run() {
-                if (getVisibility() != VISIBLE || !isAttachedToWindow()) return;
-                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-                if (playing != null && playing.isMusic()) {
-                    updateProgress(playing);
-                    if (!MediaController.getInstance().isMessagePaused()) {
-                        AndroidUtilities.runOnUIThread(this, 250);
-                    }
-                }
-            }
-        };
+        private final Runnable timerTicker = this::updateTimerLabel;
+        private int previousPlaybackOrder;
+        private TextView orderButton;
 
         public FullScreenPlayerView(Context context, Theme.ResourcesProvider resourcesProvider, Callbacks callbacks) {
             super(context);
@@ -760,7 +801,11 @@ public final class LagramMusicPlusHelper {
             int topInset = AndroidUtilities.statusBarHeight + dp(10);
             int bottomInset = AndroidUtilities.navigationBarHeight + dp(18);
             content.setPadding(dp(22), topInset, dp(22), bottomInset);
-            addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            scroller = new ScrollView(context);
+            scroller.setFillViewport(true);
+            scroller.setVerticalScrollBarEnabled(false);
+            scroller.addView(content, new ScrollView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            addView(scroller, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             // 1. Top bar
             LinearLayout topBar = new LinearLayout(context);
@@ -780,7 +825,7 @@ public final class LagramMusicPlusHelper {
 
             FrameLayout pillWrap = new FrameLayout(context);
             queuePill = new TextView(context);
-            queuePill.setText("Reproduciendo");
+            queuePill.setText(R.string.LagramMusicQueue);
             queuePill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
             queuePill.setTypeface(AndroidUtilities.bold());
             queuePill.setTextColor(primaryInk);
@@ -788,9 +833,7 @@ public final class LagramMusicPlusHelper {
             queuePill.setPadding(dp(14), dp(7), dp(14), dp(7));
             queuePill.setSingleLine(true);
             ScaleStateListAnimator.apply(queuePill, 0.05f, 1.4f);
-            queuePill.setOnClickListener(v -> {
-                if (callbacks != null) callbacks.onTogglePlaylistRequested();
-            });
+            queuePill.setOnClickListener(v -> openQueue());
             pillWrap.addView(queuePill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
             topBar.addView(pillWrap, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
@@ -799,15 +842,23 @@ public final class LagramMusicPlusHelper {
             playlistBtn.setImageResource(R.drawable.msg_list);
             playlistBtn.setColorFilter(new PorterDuffColorFilter(primaryInk, PorterDuff.Mode.SRC_IN));
             ScaleStateListAnimator.apply(playlistBtn, 0.08f, 1.5f);
-            playlistBtn.setOnClickListener(v -> {
-                if (callbacks != null) callbacks.onTogglePlaylistRequested();
-            });
+            playlistBtn.setOnClickListener(v -> openQueue());
             topBar.addView(playlistBtn, LayoutHelper.createLinear(42, 42));
             content.addView(topBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             // 2. Hero album art centered
-            FrameLayout coverStage = new FrameLayout(context);
-            int maxCoverDp = Math.min(286, Math.max(210, (int) (AndroidUtilities.displaySize.x / AndroidUtilities.density) - 68));
+            FrameLayout coverStage = new FrameLayout(context) {
+                @Override
+                protected void onMeasure(int widthSpec, int heightSpec) {
+                    int availableHeight = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
+                            ? dp(120) : MeasureSpec.getSize(heightSpec);
+                    int side = Math.min(dp(286), Math.min(MeasureSpec.getSize(widthSpec), availableHeight));
+                    ViewGroup.LayoutParams artwork = coverCard.getLayoutParams();
+                    artwork.width = artwork.height = side;
+                    super.onMeasure(widthSpec, heightSpec);
+                }
+            };
+            coverStage.setMinimumHeight(dp(120));
             coverCard = new FrameLayout(context);
             coverCard.setElevation(dp(16));
             coverCard.setOutlineProvider(new ViewOutlineProvider() {
@@ -818,9 +869,16 @@ public final class LagramMusicPlusHelper {
             });
             coverCard.setClipToOutline(true);
 
-            coverImage = new ImageView(context);
-            coverImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            coverImage.setImageResource(R.drawable.music_empty);
+            coverPlaceholder = new ImageView(context);
+            coverPlaceholder.setScaleType(ImageView.ScaleType.CENTER);
+            coverPlaceholder.setImageResource(R.drawable.music_empty);
+            coverCard.addView(coverPlaceholder, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            coverImage = new BackupImageView(context);
+            coverImage.getImageReceiver().setDelegate((receiver, set, thumb, fromCache) -> {
+                if (set && receiver.getParentObject() == currentTrack) {
+                    updateCoverAppearance(receiver.getBitmap());
+                }
+            });
             coverCard.addView(coverImage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             View coverRimOverlay = new View(context);
@@ -828,8 +886,8 @@ public final class LagramMusicPlusHelper {
             coverRimOverlay.setAlpha(0.28f);
             coverCard.addView(coverRimOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-            coverStage.addView(coverCard, LayoutHelper.createFrame(maxCoverDp, maxCoverDp, Gravity.CENTER));
-            content.addView(coverStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f, 0, 14, 0, 14));
+            coverStage.addView(coverCard, LayoutHelper.createFrame(0, 0, Gravity.CENTER));
+            content.addView(coverStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f, 0, 14, 0, 14));
 
             // 3. Track title + artist + more menu circle
             LinearLayout metaRow = new LinearLayout(context);
@@ -870,10 +928,9 @@ public final class LagramMusicPlusHelper {
             // 4. SeekBar + timestamps
             seekBar = new GlassSeekBar(context);
             seekBar.setDelegate(p -> {
-                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-                if (playing != null) {
-                    MediaController.getInstance().seekToProgress(playing, p);
-                    updateProgress(playing);
+                MediaController media = MediaController.getInstance();
+                if (currentTrack != null && sameTrack(currentTrack, media.getPlayingMessageObject())) {
+                    media.seekToProgress(currentTrack, p);
                 }
             });
             content.addView(seekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 28));
@@ -937,17 +994,19 @@ public final class LagramMusicPlusHelper {
             actionsRow.setGravity(Gravity.CENTER);
 
             lyricsPill = new TextView(context);
-            lyricsPill.setText("Letras");
+            lyricsPill.setText(R.string.LagramMusicLyrics);
             lyricsPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
             lyricsPill.setTypeface(AndroidUtilities.bold());
             lyricsPill.setTextColor(primaryInk);
             lyricsPill.setGravity(Gravity.CENTER);
-            lyricsPill.setPadding(dp(16), dp(10), dp(16), dp(10));
+            lyricsPill.setSingleLine();
+            lyricsPill.setEllipsize(TextUtils.TruncateAt.END);
+            lyricsPill.setPadding(dp(8), 0, dp(8), 0);
             ScaleStateListAnimator.apply(lyricsPill, 0.06f, 1.4f);
             lyricsPill.setOnClickListener(v -> {
                 if (callbacks != null) callbacks.onLyricsRequested();
             });
-            actionsRow.addView(lyricsPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40, 0, 0, 10, 0));
+            actionsRow.addView(lyricsPill, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 10, 0));
 
             repeatBtn = new ImageView(context);
             repeatBtn.setScaleType(ImageView.ScaleType.CENTER);
@@ -983,22 +1042,28 @@ public final class LagramMusicPlusHelper {
             actionsRow.addView(speedPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40, 0, 0, 10, 0));
 
             timerPill = new TextView(context);
-            timerPill.setText("Timer");
-            timerPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+            timerPill.setText(R.string.LagramMusicTimer);
+            timerPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             timerPill.setTypeface(AndroidUtilities.bold());
             timerPill.setTextColor(primaryInk);
             timerPill.setGravity(Gravity.CENTER);
-            timerPill.setPadding(dp(14), dp(10), dp(14), dp(10));
+            timerPill.setSingleLine();
+            timerPill.setEllipsize(TextUtils.TruncateAt.END);
+            timerPill.setPadding(dp(8), 0, dp(8), 0);
             ScaleStateListAnimator.apply(timerPill, 0.06f, 1.4f);
             timerPill.setOnClickListener(v -> {
                 if (callbacks != null) callbacks.onSleepTimerRequested();
             });
-            actionsRow.addView(timerPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40));
+            actionsRow.addView(timerPill, LayoutHelper.createLinear(0, 44, 1f));
 
             content.addView(actionsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+            closeBtn.setContentDescription(LocaleController.getString(R.string.Close));
+            playlistBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicQueue));
+            prevBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicPrevious));
+            nextBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicNext));
+            moreBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicOptions));
             applyLiquidGlassTheme(0);
-            syncTrackInfo(null);
         }
 
         public void applyLiquidGlassTheme(int newAmbientColor) {
@@ -1028,90 +1093,352 @@ public final class LagramMusicPlusHelper {
             updateTimerLabel();
         }
 
-        public void updateCover(Bitmap b) {
-            lastCoverBitmap = b;
-            if (b != null && !b.isRecycled()) {
-                coverImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                coverImage.setColorFilter(null);
-                coverImage.setImageBitmap(b);
+        private void updateArtwork(MessageObject message) {
+            coverImage.clearImage();
+            updateCoverAppearance(null);
+            if (message == null) {
+                return;
+            }
+            AudioInfo info = MediaController.getInstance().getAudioInfo();
+            Bitmap embeddedCover = info != null ? info.getCover() : null;
+            if (embeddedCover != null && !embeddedCover.isRecycled()) {
+                coverImage.setImageBitmap(embeddedCover);
+                updateCoverAppearance(embeddedCover);
             } else {
-                AudioInfo info = MediaController.getInstance().getAudioInfo();
-                Bitmap fallback = info != null ? info.getCover() : null;
-                if (fallback != null && !fallback.isRecycled()) {
-                    lastCoverBitmap = fallback;
-                    coverImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    coverImage.setColorFilter(null);
-                    coverImage.setImageBitmap(fallback);
-                } else {
-                    coverImage.setScaleType(ImageView.ScaleType.CENTER);
-                    coverImage.setImageResource(R.drawable.music_empty);
-                    coverImage.setColorFilter(new PorterDuffColorFilter(Theme.isCurrentThemeDark() ? 0x66FFFFFF : 0x55000000, PorterDuff.Mode.SRC_IN));
+                String artwork = message.getArtworkUrl(false);
+                ImageLocation primary = TextUtils.isEmpty(artwork) ? null : ImageLocation.getForPath(artwork);
+                ImageLocation thumb = AudioPlayerAlert.getArtworkThumbImageLocation(message);
+                if (primary != null || thumb != null) {
+                    coverImage.setImage(primary, "360_360", thumb, "120_120", 0, message);
+                    updateCoverAppearance(coverImage.getImageReceiver().getBitmap());
                 }
             }
-            applyLiquidGlassTheme(extractAmbientColor(lastCoverBitmap));
+        }
+
+        private void updateCoverAppearance(Bitmap bitmap) {
+            bitmap = bitmap != null && !bitmap.isRecycled() ? bitmap : null;
+            if (bitmap != lastCoverBitmap) {
+                lastCoverBitmap = bitmap;
+                applyLiquidGlassTheme(extractAmbientColor(bitmap));
+                if (queuePanel != null) {
+                    queuePanel.setBackground(createAmbientScreenBackground(ambientColor, Theme.isCurrentThemeDark()));
+                }
+            }
+            coverPlaceholder.setVisibility(bitmap == null ? VISIBLE : INVISIBLE);
         }
 
         public Bitmap getLastCoverBitmap() {
             return lastCoverBitmap;
         }
 
-        public void syncTrackInfo(@Nullable Bitmap optionalCover) {
-            MessageObject msg = MediaController.getInstance().getPlayingMessageObject();
-            if (msg == null) return;
-            String title = msg.getMusicTitle();
-            String author = msg.getMusicAuthor();
-            titleTv.setText(TextUtils.isEmpty(title) ? "Sin título" : title);
-            artistTv.setText(TextUtils.isEmpty(author) ? "Artista desconocido" : author);
+        public int getAmbientColor() {
+            return ambientColor;
+        }
 
-            ArrayList<MessageObject> list = MediaController.getInstance().getPlaylist();
-            if (list != null && list.size() > 1) {
-                int idx = list.indexOf(msg);
-                if (idx >= 0) {
-                    queuePill.setText("Cola · " + (idx + 1) + " / " + list.size());
-                } else {
-                    queuePill.setText("Cola · " + list.size());
-                }
-            } else {
-                queuePill.setText("Reproduciendo");
-            }
-
-            if (optionalCover != null) {
-                updateCover(optionalCover);
-            } else {
+        public void syncTrackInfo(@Nullable MessageObject message) {
+            boolean changed = currentTrack != message;
+            if (changed) {
+                currentTrack = message;
+                seekBar.cancelDrag();
+                titleTv.setText(message != null ? trackTitle(message) : "");
+                artistTv.setText(message != null ? trackArtist(message) : "");
+                updateArtwork(message);
+                refreshQueue();
+            } else if (message != null && lastCoverBitmap == null) {
                 AudioInfo info = MediaController.getInstance().getAudioInfo();
-                if (info != null && info.getCover() != null) {
-                    updateCover(info.getCover());
+                if (info != null && info.getCover() != null && !info.getCover().isRecycled()) {
+                    coverImage.setImageBitmap(info.getCover());
+                    updateCoverAppearance(info.getCover());
                 }
             }
-            updateProgress(msg);
+            updateProgress(message);
             syncPlaybackState();
             updateSpeedLabel();
             updateRepeatIcon();
             updateTimerLabel();
+            moreBtn.setVisibility(message != null && message.eventId == 0 && message.getId() > -2000000000 ? VISIBLE : INVISIBLE);
+            lyricsPill.setEnabled(message != null);
+            prevBtn.setEnabled(message != null);
+            nextBtn.setEnabled(message != null);
         }
 
-        public void syncPlaybackState() {
-            boolean paused = MediaController.getInstance().isMessagePaused();
+        private void syncPlaybackState() {
+            MediaController media = MediaController.getInstance();
+            boolean canPlay = currentTrack != null && !media.isDownloadingCurrentMessage();
+            boolean paused = !canPlay || media.isMessagePaused();
+            playPauseBtn.setEnabled(canPlay);
             playPauseBtn.setPaused(paused);
+            playPauseBtn.setContentDescription(LocaleController.getString(paused ? R.string.AccActionPlay : R.string.AccActionPause));
             float targetScale = paused ? 0.92f : 1.0f;
-            coverCard.animate().scaleX(targetScale).scaleY(targetScale).setDuration(240).start();
-            AndroidUtilities.cancelRunOnUIThread(progressTicker);
-            if (!paused && getVisibility() == VISIBLE) {
-                AndroidUtilities.runOnUIThread(progressTicker, 250);
+            if (coverScale != targetScale) {
+                coverScale = targetScale;
+                coverCard.animate().scaleX(targetScale).scaleY(targetScale).setDuration(240).start();
             }
         }
 
-        public void updateProgress(MessageObject msg) {
-            if (msg == null) return;
-            long durMs = MediaController.getInstance().getDuration();
-            if (durMs <= 0) {
-                durMs = (long) (msg.getDuration() * 1000.0);
+        private float coverScale = 1f;
+
+        public void updateProgress(MessageObject message) {
+            long duration = message == null ? 0L : message.audioDurationMs > 0 ? message.audioDurationMs
+                    : Math.max(0L, (long) (message.getDuration() * 1000.0));
+            long position = Math.min(duration, getExactPlaybackPositionMs(message));
+            if (displayedElapsed != position / 1000) {
+                displayedElapsed = position / 1000;
+                elapsedTv.setText(formatDurationMs(position));
             }
-            long posMs = getExactPlaybackPositionMs(msg);
-            elapsedTv.setText(formatDurationMs(posMs));
-            durationTv.setText(formatDurationMs(durMs));
-            if (durMs > 0 && !seekBar.isDragging()) {
-                seekBar.setProgress(posMs / (float) durMs);
+            if (displayedDuration != duration / 1000) {
+                displayedDuration = duration / 1000;
+                durationTv.setText(formatDurationMs(duration));
+            }
+            boolean seekable = duration > 0 && !MediaController.getInstance().isDownloadingCurrentMessage();
+            if (!seekable) {
+                seekBar.cancelDrag();
+            }
+            seekBar.setEnabled(seekable);
+            seekBar.setProgress(duration > 0 ? position / (float) duration : 0f);
+        }
+
+        private void openQueue() {
+            if (queuePanel == null) {
+                createQueue();
+            }
+            queuePanel.setVisibility(VISIBLE);
+            queuePanel.requestFocus();
+            scroller.setVisibility(INVISIBLE);
+            refreshQueue();
+            int index = queueAdapter.indexOfCurrent();
+            if (index >= 0) {
+                queueList.scrollToPosition(index);
+            }
+        }
+
+        public boolean closeQueue() {
+            if (queuePanel == null || queuePanel.getVisibility() != VISIBLE) {
+                return false;
+            }
+            if (queueSearch.hasFocus()) {
+                AndroidUtilities.hideKeyboard(queueSearch);
+                queueSearch.clearFocus();
+            }
+            queuePanel.setVisibility(GONE);
+            queueSearch.setText("");
+            scroller.setVisibility(VISIBLE);
+            return true;
+        }
+
+        private void createQueue() {
+            Context context = getContext();
+            boolean dark = Theme.isCurrentThemeDark();
+            int ink = dark ? Color.WHITE : 0xFF121418;
+            queuePanel = new FrameLayout(context);
+            queuePanel.setFocusableInTouchMode(true);
+            queuePanel.setBackground(createAmbientScreenBackground(ambientColor, dark));
+            LinearLayout content = new LinearLayout(context);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(22), AndroidUtilities.statusBarHeight + dp(10), dp(22), AndroidUtilities.navigationBarHeight + dp(18));
+            queuePanel.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+            LinearLayout header = new LinearLayout(context);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView back = new ImageView(context);
+            back.setScaleType(ImageView.ScaleType.CENTER);
+            back.setImageResource(R.drawable.ic_ab_back);
+            back.setColorFilter(ink);
+            back.setBackground(createGlassCircleDrawable(ambientColor, dark, false));
+            back.setContentDescription(LocaleController.getString(R.string.Back));
+            back.setOnClickListener(v -> closeQueue());
+            header.addView(back, LayoutHelper.createLinear(44, 44));
+
+            TextView title = new TextView(context);
+            title.setText(R.string.LagramMusicQueue);
+            title.setTextColor(ink);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+            title.setTypeface(AndroidUtilities.bold());
+            header.addView(title, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 10, 0));
+
+            TextView shuffle = new TextView(context);
+            shuffle.setText(R.string.LagramMusicShuffle);
+            shuffle.setTextColor(SharedConfig.shuffleMusic
+                    ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
+            shuffle.setGravity(Gravity.CENTER);
+            shuffle.setPadding(dp(12), 0, dp(12), 0);
+            shuffle.setSelected(SharedConfig.shuffleMusic);
+            shuffle.setBackground(createGlassPillDrawable(ambientColor, 18, dark));
+            shuffle.setOnClickListener(v -> {
+                MediaController media = MediaController.getInstance();
+                if (SharedConfig.shuffleMusic) {
+                    media.setPlaybackOrderType(previousPlaybackOrder);
+                } else {
+                    previousPlaybackOrder = SharedConfig.playOrderReversed ? 1 : 0;
+                    media.setPlaybackOrderType(2);
+                }
+                shuffle.setSelected(SharedConfig.shuffleMusic);
+                shuffle.setTextColor(SharedConfig.shuffleMusic
+                        ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
+                updateQueueOrderButton();
+                refreshQueue();
+            });
+            header.addView(shuffle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44));
+            content.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+            orderButton = new TextView(context);
+            orderButton.setText(R.string.LagramMusicReverse);
+            orderButton.setGravity(Gravity.CENTER_VERTICAL);
+            orderButton.setPadding(dp(14), 0, dp(14), 0);
+            orderButton.setBackground(createGlassPillDrawable(ambientColor, 14, dark));
+            updateQueueOrderButton();
+            orderButton.setOnClickListener(v -> {
+                MediaController.getInstance().setPlaybackOrderType(SharedConfig.playOrderReversed ? 0 : 1);
+                updateQueueOrderButton();
+                refreshQueue();
+            });
+            content.addView(orderButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0, 0, 0, 12));
+
+            queueList = new RecyclerView(context);
+            queueList.setLayoutManager(new LinearLayoutManager(context));
+            queueList.setItemAnimator(null);
+            queueList.setAdapter(queueAdapter = new QueueAdapter());
+            queueSearch = new EditText(context);
+            queueSearch.setSingleLine();
+            queueSearch.setHint(R.string.Search);
+            queueSearch.setTextColor(ink);
+            queueSearch.setHintTextColor(ColorUtils.setAlphaComponent(ink, 168));
+            queueSearch.setPadding(dp(14), 0, dp(14), 0);
+            queueSearch.setBackground(createGlassPillDrawable(ambientColor, 14, dark));
+            queueSearch.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence text, int start, int before, int count) {
+                    if (queuePanel.getVisibility() == VISIBLE) {
+                        queueAdapter.refresh();
+                    }
+                }
+
+                @Override
+                public void afterTextChanged(Editable text) {}
+            });
+            content.addView(queueSearch, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0, 0, 0, 12));
+            content.addView(queueList, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
+            addView(queuePanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
+
+        private void updateQueueOrderButton() {
+            orderButton.setVisibility(SharedConfig.shuffleMusic ? GONE : VISIBLE);
+            orderButton.setSelected(SharedConfig.playOrderReversed);
+            orderButton.setTextColor(SharedConfig.playOrderReversed
+                    ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider)
+                    : Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
+        }
+
+        public void refreshQueue() {
+            MediaController media = MediaController.getInstance();
+            int count = media.getActiveMusicQueue().size();
+            int playingIndex = media.getPlayingMessageObjectNum();
+            if (!media.isMusicQueueForward()) {
+                playingIndex = count - playingIndex - 1;
+            }
+            queuePill.setText(count > 1 && playingIndex >= 0 && playingIndex < count
+                    ? LocaleController.formatString(R.string.LagramMusicQueuePosition, playingIndex + 1, count)
+                    : LocaleController.getString(R.string.LagramMusicQueue));
+            if (queuePanel != null && queuePanel.getVisibility() == VISIBLE) {
+                updateQueueOrderButton();
+                queueAdapter.refresh();
+            }
+        }
+
+        private final class QueueAdapter extends RecyclerView.Adapter<QueueHolder> {
+            private final ArrayList<MessageObject> tracks = new ArrayList<>();
+
+            void refresh() {
+                MediaController media = MediaController.getInstance();
+                String query = queueSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
+                List<MessageObject> queue = media.getActiveMusicQueue();
+                if (queue.isEmpty() && currentTrack != null) {
+                    queue = Collections.singletonList(currentTrack);
+                }
+                tracks.clear();
+                for (MessageObject track : queue) {
+                    if (query.isEmpty() || trackTitle(track).toLowerCase(Locale.ROOT).contains(query)
+                            || trackArtist(track).toLowerCase(Locale.ROOT).contains(query)) {
+                        tracks.add(track);
+                    }
+                }
+                if (!media.isMusicQueueForward()) {
+                    Collections.reverse(tracks);
+                }
+                notifyDataSetChanged();
+            }
+
+            int indexOfCurrent() {
+                for (int i = 0; i < tracks.size(); i++) {
+                    if (sameTrack(tracks.get(i), currentTrack)) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+
+            @Override
+            public int getItemCount() {
+                return tracks.size();
+            }
+
+            @NonNull
+            @Override
+            public QueueHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                return new QueueHolder(parent.getContext());
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull QueueHolder holder, int position) {
+                MessageObject track = tracks.get(position);
+                holder.bind(track, sameTrack(currentTrack, track));
+            }
+        }
+
+        private final class QueueHolder extends RecyclerView.ViewHolder {
+            private final TextView title;
+            private final TextView artist;
+
+            QueueHolder(Context context) {
+                super(new LinearLayout(context));
+                LinearLayout row = (LinearLayout) itemView;
+                row.setOrientation(LinearLayout.VERTICAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight(dp(60));
+                row.setPadding(dp(14), dp(8), dp(14), dp(8));
+                RecyclerView.LayoutParams layoutParams = new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
+                layoutParams.bottomMargin = dp(4);
+                row.setLayoutParams(layoutParams);
+                title = new TextView(context);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+                title.setTypeface(AndroidUtilities.bold());
+                title.setSingleLine();
+                title.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                artist = new TextView(context);
+                artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+                artist.setSingleLine();
+                artist.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(artist, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            }
+
+            void bind(MessageObject message, boolean active) {
+                boolean dark = Theme.isCurrentThemeDark();
+                int ink = dark ? Color.WHITE : 0xFF121418;
+                title.setText(trackTitle(message));
+                title.setTextColor(ink);
+                artist.setText(trackArtist(message));
+                artist.setTextColor(ColorUtils.setAlphaComponent(ink, 175));
+                itemView.setSelected(active);
+                itemView.setBackground(new LagramGlassDrawable(ambientColor, 14f, false, dark, active));
+                itemView.setOnClickListener(v -> {
+                    if (sameTrack(message, currentTrack) || MediaController.getInstance().playMusicQueueItem(message)) {
+                        closeQueue();
+                    }
+                });
             }
         }
 
@@ -1141,30 +1468,36 @@ public final class LagramMusicPlusHelper {
         }
 
         public void updateTimerLabel() {
-            String sub = getSleepTimerSubtitle();
-            if (sub != null) {
-                timerPill.setText(sub);
-                timerPill.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider));
-            } else {
-                timerPill.setText("Timer");
-                timerPill.setTextColor(Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
+            removeCallbacks(timerTicker);
+            String remaining = getSleepTimerSubtitle();
+            CharSequence label = remaining == null ? LocaleController.getString(R.string.LagramMusicTimer) : remaining;
+            if (!TextUtils.equals(timerPill.getText(), label)) {
+                timerPill.setText(label);
+            }
+            timerPill.setTextColor(remaining != null ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider)
+                    : Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
+            if (remaining != null && isAttachedToWindow()) {
+                postDelayed(timerTicker, 1000);
             }
         }
 
-        public void stopTicker() {
-            AndroidUtilities.cancelRunOnUIThread(progressTicker);
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            updateTimerLabel();
         }
 
         @Override
         protected void onDetachedFromWindow() {
+            removeCallbacks(timerTicker);
+            seekBar.cancelDrag();
             super.onDetachedFromWindow();
-            stopTicker();
         }
     }
 
     /**
      * Full-screen synced LRC lyrics viewer with ambient album-art gradient, Lagram Liquid Glass
-     * header/mini-controls, tap-to-seek, and 120ms high-precision sync.
+     * header and controls, with seeking synced to the player clock.
      */
     public static final class LyricsSheetController {
         private Dialog dialog;
@@ -1179,29 +1512,27 @@ public final class LagramMusicPlusHelper {
         private TransportGlyphView miniPlayPause;
         private final AtomicInteger requestGeneration = new AtomicInteger(0);
 
-        private final Runnable syncTicker = new Runnable() {
-            @Override
-            public void run() {
-                if (dialog == null || !dialog.isShowing()) {
-                    return;
-                }
-                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-                if (playing != null && playing.isMusic()) {
-                    updateProgress(getExactPlaybackPositionMs(playing));
-                    if (!MediaController.getInstance().isMessagePaused()) {
-                        AndroidUtilities.runOnUIThread(this, 120);
-                    }
-                }
-            }
-        };
+        private MessageObject lyricsTrack;
 
-        public void show(Context context, MessageObject msg, int ambientColor, Theme.ResourcesProvider resourcesProvider) {
-            show(context, msg, ambientColor, null, resourcesProvider);
+        public void onTrackChanged(Context context, MessageObject message, int ambientColor,
+                                   Bitmap cover, Theme.ResourcesProvider resourcesProvider) {
+            if (dialog == null || !dialog.isShowing()) {
+                return;
+            }
+            if (message == null) {
+                dismiss();
+            } else if (!sameTrack(lyricsTrack, message)) {
+                show(context, message, ambientColor, cover, resourcesProvider);
+            } else {
+                onPlayStateChanged();
+                updateProgress(getExactPlaybackPositionMs(message));
+            }
         }
 
         public void show(Context context, MessageObject msg, int ambientColor, @Nullable Bitmap coverBitmap, Theme.ResourcesProvider resourcesProvider) {
             if (msg == null || context == null) return;
             dismiss();
+            lyricsTrack = msg;
 
             final int gen = requestGeneration.incrementAndGet();
             boolean isDark = Theme.isCurrentThemeDark();
@@ -1362,11 +1693,10 @@ public final class LagramMusicPlusHelper {
                 }
             }
             dialog.setOnDismissListener(d -> {
-                AndroidUtilities.cancelRunOnUIThread(syncTicker);
-                requestGeneration.incrementAndGet();
-                lineViews.clear();
-                currentResult = null;
-                activeIndex = -1;
+                if (dialog == d) {
+                    dialog = null;
+                    clearLyrics();
+                }
             });
             dialog.show();
 
@@ -1406,8 +1736,9 @@ public final class LagramMusicPlusHelper {
                             long durMs = MediaController.getInstance().getDuration();
                             if (playing != null && durMs > 0) {
                                 float progress = Math.min(1f, Math.max(0f, line.timeMs / (float) durMs));
-                                MediaController.getInstance().seekToProgress(playing, progress);
-                                updateProgress(line.timeMs);
+                                if (sameTrack(lyricsTrack, playing)) {
+                                    MediaController.getInstance().seekToProgress(playing, progress);
+                                }
                             }
                         });
                     }
@@ -1415,16 +1746,12 @@ public final class LagramMusicPlusHelper {
                     linesContainer.addView(tv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
                 }
                 MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-                if (playing != null) {
-                    final long initialPos = getExactPlaybackPositionMs(playing);
+                if (sameTrack(lyricsTrack, playing)) {
                     linesContainer.post(() -> {
-                        activeIndex = -1;
-                        updateProgress(initialPos);
+                        if (gen == requestGeneration.get()) {
+                            updateProgress(getExactPlaybackPositionMs(MediaController.getInstance().getPlayingMessageObject()));
+                        }
                     });
-                    if (result.synced && !MediaController.getInstance().isMessagePaused()) {
-                        AndroidUtilities.cancelRunOnUIThread(syncTicker);
-                        AndroidUtilities.runOnUIThread(syncTicker, 120);
-                    }
                 }
             });
         }
@@ -1436,13 +1763,6 @@ public final class LagramMusicPlusHelper {
             if (miniPlayPause != null) {
                 miniPlayPause.setPaused(MediaController.getInstance().isMessagePaused());
             }
-            if (currentResult == null || !currentResult.synced) {
-                return;
-            }
-            AndroidUtilities.cancelRunOnUIThread(syncTicker);
-            if (!MediaController.getInstance().isMessagePaused()) {
-                AndroidUtilities.runOnUIThread(syncTicker, 120);
-            }
         }
 
         public void updateProgress(long posMs) {
@@ -1450,7 +1770,7 @@ public final class LagramMusicPlusHelper {
                 return;
             }
             int idx = findActiveLineIndex(currentResult.lines, posMs);
-            if (idx == activeIndex || idx < 0 || idx >= lineViews.size()) {
+            if (idx == activeIndex || idx >= lineViews.size()) {
                 return;
             }
             if (activeIndex >= 0 && activeIndex < lineViews.size()) {
@@ -1459,6 +1779,9 @@ public final class LagramMusicPlusHelper {
                 prev.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
             }
             activeIndex = idx;
+            if (idx < 0) {
+                return;
+            }
             TextView cur = lineViews.get(idx);
             cur.setTextColor(accentColor);
             cur.setPivotX(0f);
@@ -1470,12 +1793,24 @@ public final class LagramMusicPlusHelper {
         }
 
         public void dismiss() {
-            AndroidUtilities.cancelRunOnUIThread(syncTicker);
-            requestGeneration.incrementAndGet();
-            if (dialog != null && dialog.isShowing()) {
-                dialog.dismiss();
-            }
+            Dialog dismissed = dialog;
             dialog = null;
+            clearLyrics();
+            if (dismissed != null) {
+                dismissed.dismiss();
+            }
+        }
+
+        private void clearLyrics() {
+            requestGeneration.incrementAndGet();
+            lyricsTrack = null;
+            lineViews.clear();
+            currentResult = null;
+            activeIndex = -1;
+            linesContainer = null;
+            scrollView = null;
+            syncBadge = null;
+            miniPlayPause = null;
         }
     }
 }

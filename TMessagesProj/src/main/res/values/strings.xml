@@ -12238,4 +12238,15 @@
     <string name="LagramPreviewOutgoing">Yes, see you there.</string>
     <string name="LagramPreviewMenuMessage">Want me to send you the link?</string>
     <string name="LagramPreferencesHeader">Preferences</string>
+    <string name="LagramMusicQueue">Queue</string>
+    <string name="LagramMusicQueuePosition">Queue · %1$d / %2$d</string>
+    <string name="LagramMusicUnknownTitle">Unknown track</string>
+    <string name="LagramMusicUnknownArtist">Unknown artist</string>
+    <string name="LagramMusicPrevious">Previous track</string>
+    <string name="LagramMusicNext">Next track</string>
+    <string name="LagramMusicOptions">Track options</string>
+    <string name="LagramMusicShuffle">Shuffle</string>
+    <string name="LagramMusicLyrics">Lyrics</string>
+    <string name="LagramMusicTimer">Timer</string>
+    <string name="LagramMusicReverse">Reverse order</string>
 </resources>

@@ -131,6 +131,7 @@ import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Timer;
@@ -3075,8 +3076,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 return;
             }
             MessageObject messageObject = currentPlayList.get(currentPlaylistNum);
-            messageObject.audioProgress = 0;
-            messageObject.audioProgressSec = 0;
+            messageObject.resetPlayingProgress();
             playMessage(messageObject);
             return;
         }
@@ -3115,8 +3115,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 stopProgressTimer();
                 lastProgress = 0;
                 isPaused = true;
-                playingMessageObject.audioProgress = 0.0f;
-                playingMessageObject.audioProgressSec = 0;
+                playingMessageObject.resetPlayingProgress();
                 NotificationCenter.getInstance(playingMessageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, playingMessageObject.getId(), 0);
                 NotificationCenter.getInstance(playingMessageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingPlayStateChanged, playingMessageObject.getId());
             }
@@ -4523,6 +4522,35 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     public ArrayList<MessageObject> getPlaylist() {
         return playlist;
+    }
+
+    public List<MessageObject> getActiveMusicQueue() {
+        return Collections.unmodifiableList(SharedConfig.shuffleMusic ? shuffledPlaylist : playlist);
+    }
+
+    public boolean isMusicQueueForward() {
+        return isPlaylistOrderReversed();
+    }
+
+    public boolean playMusicQueueItem(MessageObject message) {
+        ArrayList<MessageObject> queue = SharedConfig.shuffleMusic ? shuffledPlaylist : playlist;
+        int index = queue.indexOf(message);
+        if (index < 0 || !message.isMusic()) {
+            return false;
+        }
+        int previousIndex = currentPlaylistNum;
+        boolean previousPlayMusicAgain = playMusicAgain;
+        currentPlaylistNum = index;
+        playMusicAgain = true;
+        if (playingMessageObject != null && !isSamePlayingMessage(message)) {
+            playingMessageObject.resetPlayingProgress();
+        }
+        if (!playMessage(message)) {
+            currentPlaylistNum = previousIndex;
+            playMusicAgain = previousPlayMusicAgain;
+            return false;
+        }
+        return true;
     }
 
     public MessagesController.SavedMusicList getMusicList() {

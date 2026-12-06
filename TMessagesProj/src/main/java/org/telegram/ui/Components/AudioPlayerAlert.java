@@ -19,6 +19,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -188,7 +189,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private int currentAmbientColor;
     private final LagramMusicPlusHelper.LyricsSheetController lyricsSheetController = new LagramMusicPlusHelper.LyricsSheetController();
     private LagramMusicPlusHelper.FullScreenPlayerView fullScreenPlayer;
-    private TextView returnToPlayerPill;
 
     private boolean draggingSeekBar;
 
@@ -290,6 +290,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     public AudioPlayerAlert(final Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context, true, resourcesProvider);
         doNotOverlayNavigationBar = true;
+        fullWidth = true;
         fixNavigationBar();
 
         MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
@@ -299,18 +300,20 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             currentAccount = UserConfig.selectedAccount;
         }
 
-        parentActivity = (LaunchActivity) context;
+        Activity activity = AndroidUtilities.findActivity(context);
+        parentActivity = activity instanceof LaunchActivity ? (LaunchActivity) activity : LaunchActivity.instance;
 
         TAG = DownloadController.getInstance(currentAccount).generateObserverTag();
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidStart);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidSeek);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.fileLoaded);
-        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.fileLoadProgressChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.musicDidLoad);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.moreMusicDidLoad);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.musicIdsLoaded);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.musicListLoaded);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.messagePlayingSpeedChanged);
 
         containerView = new FrameLayout(context) {
@@ -327,6 +330,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (fullScreenPlayer != null) {
+                    super.onMeasure(widthMeasureSpec,
+                            MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec), MeasureSpec.EXACTLY));
+                    return;
+                }
                 int totalHeight = MeasureSpec.getSize(heightMeasureSpec);
                 int w = MeasureSpec.getSize(widthMeasureSpec);
                 if (totalHeight != lastMeasturedHeight || w != lastMeasturedWidth) {
@@ -383,12 +391,18 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
+                if (fullScreenPlayer != null) {
+                    return;
+                }
                 updateLayout();
                 updateEmptyViewPosition();
             }
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (fullScreenPlayer != null) {
+                    return super.onInterceptTouchEvent(ev);
+                }
                 if (ev.getAction() == MotionEvent.ACTION_DOWN && scrollOffsetY != 0 && actionBar.getAlpha() == 0.0f) {
                     boolean dismiss;
                     if (listAdapter.getItemCount() > 0) {
@@ -414,6 +428,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             @Override
             protected void onDraw(Canvas canvas) {
+                if (fullScreenPlayer != null) {
+                    return;
+                }
                 if (playlist.size() <= 1) {
                     shadowDrawable.setBounds(0, getMeasuredHeight() - playerLayout.getMeasuredHeight() - backgroundPaddingTop, getMeasuredWidth(), getMeasuredHeight());
                     shadowDrawable.draw(canvas);
@@ -1505,22 +1522,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         bigAlbumConver.setScaleY(0.9f);
         blurredView.addView(bigAlbumConver, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 30, 30, 30, 30));
 
-        updateTitle(false);
-        updateRepeatButton();
-        updateEmptyView();
-
-        returnToPlayerPill = new TextView(context);
-        returnToPlayerPill.setText("Reproductor");
-        returnToPlayerPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
-        returnToPlayerPill.setTypeface(AndroidUtilities.bold());
-        returnToPlayerPill.setTextColor(Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
-        returnToPlayerPill.setPadding(dp(14), dp(8), dp(14), dp(8));
-        returnToPlayerPill.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(currentAmbientColor, 18f, Theme.isCurrentThemeDark()));
-        returnToPlayerPill.setVisibility(View.GONE);
-        ScaleStateListAnimator.apply(returnToPlayerPill, 0.06f, 1.4f);
-        returnToPlayerPill.setOnClickListener(v -> setFullScreenPlayerVisible(true, true));
-        getContainer().addView(returnToPlayerPill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, AndroidUtilities.statusBarHeight / AndroidUtilities.density + 8, 0, 0));
-
+        // Keep the existing action and playback integrations private to the host.
+        // Lagram owns the visible player and its queue.
+        AndroidUtilities.removeFromParent(blurredView);
+        containerView.removeAllViews();
+        containerView.setPadding(0, 0, 0, 0);
         fullScreenPlayer = new LagramMusicPlusHelper.FullScreenPlayerView(context, resourcesProvider, new LagramMusicPlusHelper.FullScreenPlayerView.Callbacks() {
             @Override
             public void onDismissRequested() {
@@ -1528,16 +1534,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             }
 
             @Override
-            public void onTogglePlaylistRequested() {
-                setFullScreenPlayerVisible(false, true);
-            }
-
-            @Override
             public void onLyricsRequested() {
                 MessageObject current = MediaController.getInstance().getPlayingMessageObject();
-                if (current != null) {
-                    Bitmap cover = fullScreenPlayer != null ? fullScreenPlayer.getLastCoverBitmap() : null;
-                    lyricsSheetController.show(getContext(), current, currentAmbientColor, cover, resourcesProvider);
+                if (current != null && current.isMusic()) {
+                    lyricsSheetController.show(getContext(), current, fullScreenPlayer.getAmbientColor(),
+                            fullScreenPlayer.getLastCoverBitmap(), resourcesProvider);
                 }
             }
 
@@ -1548,72 +1549,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             @Override
             public void onMoreOptionsRequested(View anchor) {
-                setFullScreenPlayerVisible(false, true);
-                if (optionsButton != null) {
-                    optionsButton.performClick();
-                }
+                showMenuOptions(anchor);
             }
         });
-        getContainer().addView(fullScreenPlayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        fullScreenPlayer.syncTrackInfo(coverContainer != null && coverContainer.getImageReceiver() != null ? coverContainer.getImageReceiver().getBitmap() : null);
-    }
-
-    private void setFullScreenPlayerVisible(boolean visible, boolean animated) {
-        if (fullScreenPlayer == null) return;
-        if (visible) {
-            fullScreenPlayer.setVisibility(View.VISIBLE);
-            fullScreenPlayer.syncTrackInfo(coverContainer != null && coverContainer.getImageReceiver() != null ? coverContainer.getImageReceiver().getBitmap() : null);
-            if (returnToPlayerPill != null) {
-                returnToPlayerPill.setVisibility(View.GONE);
-            }
-            if (animated) {
-                fullScreenPlayer.setAlpha(0f);
-                fullScreenPlayer.setTranslationY(dp(24));
-                fullScreenPlayer.animate().alpha(1f).translationY(0f).setDuration(220).start();
-            } else {
-                fullScreenPlayer.setAlpha(1f);
-                fullScreenPlayer.setTranslationY(0f);
-            }
-        } else {
-            fullScreenPlayer.stopTicker();
-            if (returnToPlayerPill != null) {
-                returnToPlayerPill.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(currentAmbientColor, 18f, Theme.isCurrentThemeDark()));
-                returnToPlayerPill.setVisibility(View.VISIBLE);
-            }
-            if (animated) {
-                fullScreenPlayer.animate().alpha(0f).translationY(dp(24)).setDuration(180).withEndAction(() -> fullScreenPlayer.setVisibility(View.GONE)).start();
-            } else {
-                fullScreenPlayer.setVisibility(View.GONE);
-            }
-        }
+        containerView.addView(fullScreenPlayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        updateTitle(false);
     }
 
     @Override
     public int getContainerViewHeight() {
-        if (playerLayout == null) {
-            return 0;
-        }
-        if (playlist.size() <= 1) {
-            return playerLayout.getMeasuredHeight() + backgroundPaddingTop;
-        } else {
-            int offset = dp(13);
-            int top = scrollOffsetY - backgroundPaddingTop - offset;
-//            if (currentSheetAnimationType == 1) {
-                top += listView.getTranslationY();
-//            }
-            if (top + backgroundPaddingTop < ActionBar.getCurrentActionBarHeight()) {
-                float toMove = offset + dp(11 - 7);
-                float moveProgress = Math.min(1.0f, (ActionBar.getCurrentActionBarHeight() - top - backgroundPaddingTop) / toMove);
-                float availableToMove = ActionBar.getCurrentActionBarHeight() - toMove;
-
-                int diff = (int) (availableToMove * moveProgress);
-                top -= diff;
-            }
-
-            top += AndroidUtilities.statusBarHeight;
-
-            return container.getMeasuredHeight() - top;
-        }
+        return fullScreenPlayer != null ? fullScreenPlayer.getMeasuredHeight() : 0;
     }
 
     private void startForwardRewindingSeek() {
@@ -1947,120 +1892,27 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingPlayStateChanged || id == NotificationCenter.messagePlayingDidReset) {
-            updateTitle(id == NotificationCenter.messagePlayingDidReset && (Boolean) args[1]);
-            lyricsSheetController.onPlayStateChanged();
-            if (fullScreenPlayer != null) {
-                fullScreenPlayer.syncTrackInfo(coverContainer != null && coverContainer.getImageReceiver() != null ? coverContainer.getImageReceiver().getBitmap() : null);
-            }
-            if (id == NotificationCenter.messagePlayingDidReset || id == NotificationCenter.messagePlayingPlayStateChanged) {
-                int count = listView.getChildCount();
-                for (int a = 0; a < count; a++) {
-                    View view = listView.getChildAt(a);
-                    if (view instanceof AudioPlayerCell) {
-                        AudioPlayerCell cell = (AudioPlayerCell) view;
-                        MessageObject messageObject = cell.getMessageObject();
-                        if (messageObject != null && (messageObject.isVoice() || messageObject.isMusic())) {
-                            cell.updateButtonState(false, true);
-                        }
-                    }
-                }
-                if (id == NotificationCenter.messagePlayingPlayStateChanged) {
-                    if (MediaController.getInstance().getPlayingMessageObject() != null) {
-                        if (MediaController.getInstance().isMessagePaused()) {
-                            startForwardRewindingSeek();
-                        } else if (rewindingState == 1 && rewindingProgress != -1f) {
-                            AndroidUtilities.cancelRunOnUIThread(forwardSeek);
-                            lastUpdateRewindingPlayerTime = 0;
-                            forwardSeek.run();
-                            rewindingProgress = -1f;
-                        }
-                    }
-                }
-            } else {
-                MessageObject messageObject = (MessageObject) args[0];
-                if (messageObject.eventId != 0) {
-                    return;
-                }
-                int count = listView.getChildCount();
-                for (int a = 0; a < count; a++) {
-                    View view = listView.getChildAt(a);
-                    if (view instanceof AudioPlayerCell) {
-                        AudioPlayerCell cell = (AudioPlayerCell) view;
-                        MessageObject messageObject1 = cell.getMessageObject();
-                        if (messageObject1 != null && (messageObject1.isVoice() || messageObject1.isMusic())) {
-                            cell.updateButtonState(false, true);
-                        }
-                    }
-                }
-            }
-            if (optionsIcon != null) {
-                optionsIcon.setCasting(CastSync.isActive(), true);
-            }
-        } else if (id == NotificationCenter.messagePlayingProgressDidChanged) {
-            MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
-            if (messageObject != null && messageObject.isMusic()) {
-                updateProgress(messageObject);
-                lyricsSheetController.updateProgress(LagramMusicPlusHelper.getExactPlaybackPositionMs(messageObject));
-                lyricsSheetController.onPlayStateChanged();
-                if (fullScreenPlayer != null) {
-                    fullScreenPlayer.updateProgress(messageObject);
-                }
+        if (isDismissed() || fullScreenPlayer == null) {
+            return;
+        }
+        if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingPlayStateChanged
+                || id == NotificationCenter.messagePlayingDidReset) {
+            updateTitle(id == NotificationCenter.messagePlayingDidReset && args.length > 1 && Boolean.TRUE.equals(args[1]));
+        } else if (id == NotificationCenter.messagePlayingProgressDidChanged || id == NotificationCenter.messagePlayingDidSeek) {
+            MessageObject message = MediaController.getInstance().getPlayingMessageObject();
+            if (message != null && message.isMusic() && message.currentAccount == account && args.length > 0
+                    && args[0] instanceof Integer && message.getId() == (Integer) args[0]) {
+                fullScreenPlayer.updateProgress(message);
+                lyricsSheetController.updateProgress(LagramMusicPlusHelper.getExactPlaybackPositionMs(message));
             }
         } else if (id == NotificationCenter.messagePlayingSpeedChanged) {
-            updatePlaybackButton(true);
-        } else if (id == NotificationCenter.musicDidLoad) {
+            fullScreenPlayer.updateSpeedLabel();
+        } else if (id == NotificationCenter.musicDidLoad || id == NotificationCenter.moreMusicDidLoad
+                || id == NotificationCenter.musicListLoaded) {
             savedMusicList = MediaController.getInstance().currentSavedMusicList;
             playlist = MediaController.getInstance().getPlaylist();
-            listAdapter.notifyDataSetChanged();
-        } else if (id == NotificationCenter.moreMusicDidLoad) {
-            savedMusicList = MediaController.getInstance().currentSavedMusicList;
-            playlist = MediaController.getInstance().getPlaylist();
-            listAdapter.notifyDataSetChanged();
-            if (SharedConfig.playOrderReversed) {
-                listView.stopScroll();
-                int addedCount = (Integer) args[0];
-                int firstVisibleItem = layoutManager.findFirstVisibleItemPosition();
-                int position = layoutManager.findLastVisibleItemPosition();
-                if (position != RecyclerView.NO_POSITION) {
-                    View firstVisView = layoutManager.findViewByPosition(position);
-                    int offset = firstVisView == null ? 0 : firstVisView.getTop();
-                    layoutManager.scrollToPositionWithOffset(position + addedCount, offset);
-                }
-            }
-        } else if (id == NotificationCenter.fileLoaded) {
-            String name = (String) args[0];
-            if (name.equals(currentFile)) {
-                updateTitle(false);
-                currentAudioFinishedLoading = true;
-            }
-        } else if (id == NotificationCenter.fileLoadProgressChanged) {
-            String name = (String) args[0];
-            if (name.equals(currentFile)) {
-                MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
-                if (messageObject == null) {
-                    return;
-                }
-                Long loadedSize = (Long) args[1];
-                Long totalSize = (Long) args[2];
-                float bufferedProgress;
-                if (currentAudioFinishedLoading) {
-                    bufferedProgress = 1.0f;
-                } else {
-                    long newTime = SystemClock.elapsedRealtime();
-                    if (Math.abs(newTime - lastBufferedPositionCheck) >= 500) {
-                        bufferedProgress = MediaController.getInstance().isStreamingCurrentAudio() ? FileLoader.getInstance(currentAccount).getBufferedProgressFromPosition(messageObject.audioProgress, currentFile) : 1.0f;
-                        lastBufferedPositionCheck = newTime;
-                    } else {
-                        bufferedProgress = -1;
-                    }
-                }
-                if (bufferedProgress != -1) {
-                    seekBarBufferSpring.getSpring().setFinalPosition(bufferedProgress * 1000);
-                    seekBarBufferSpring.start();
-                }
-            }
-        } else if (id == NotificationCenter.musicIdsLoaded) {
+            fullScreenPlayer.refreshQueue();
+        } else if (id == NotificationCenter.fileLoaded || id == NotificationCenter.musicIdsLoaded) {
             updateTitle(false);
         }
     }
@@ -2181,19 +2033,17 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     @Override
     public void dismiss() {
         lyricsSheetController.dismiss();
-        if (fullScreenPlayer != null) {
-            fullScreenPlayer.stopTicker();
-        }
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidStart);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidSeek);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.fileLoaded);
-        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.fileLoadProgressChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.musicDidLoad);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.moreMusicDidLoad);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.musicIdsLoaded);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.musicListLoaded);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.messagePlayingSpeedChanged);
         DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
         if (instance == this) {
@@ -2203,15 +2053,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void onBackPressed() {
-        if (actionBar != null && actionBar.isSearchFieldVisible()) {
-            actionBar.closeSearchField();
-            return;
+        if (fullScreenPlayer == null || !fullScreenPlayer.closeQueue()) {
+            super.onBackPressed();
         }
-        if (blurredView.getTag() != null) {
-            showAlbumCover(false, true);
-            return;
-        }
-        super.onBackPressed();
     }
 
     @Override
@@ -2362,88 +2206,18 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     }
 
     private void updateTitle(boolean shutdown) {
-        MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
-        if (messageObject == null && shutdown || messageObject != null && !messageObject.isMusic()) {
+        MessageObject message = MediaController.getInstance().getPlayingMessageObject();
+        if ((message == null && shutdown) || (message != null && (!message.isMusic() || message.currentAccount != currentAccount))) {
             dismiss();
-        } else {
-            if (messageObject == null) {
-                lastMessageObject = null;
-                return;
-            }
-            final boolean sameMessageObject = messageObject == lastMessageObject;
-            lastMessageObject = messageObject;
-            if (messageObject.eventId != 0 || messageObject.getId() <= -2000000000) {
-                optionsButton.setVisibility(View.INVISIBLE);
-            } else {
-                optionsButton.setVisibility(View.VISIBLE);
-            }
-            final long dialogId = messageObject.getDialogId();
-            final long docId = messageObject.getDocument() != null ? messageObject.getDocument().id : 0L;
-            final boolean noforwards = (
-                dialogId < 0 && MessagesController.getInstance(currentAccount).isPeerNoForwards(dialogId) ||
-                MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) ||
-                messageObject.messageOwner.noforwards
-            );
-            if (noforwards != this.noforwards) {
-                this.noforwards = noforwards;
-
-                FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) playerLayout.getLayoutParams();
-                layoutParams.height = dp(179 + (!noforwards && !isMyList() ? 52 : 0));
-                playerLayout.setLayoutParams(layoutParams);
-
-                layoutParams = (FrameLayout.LayoutParams) playerShadow.getLayoutParams();
-                layoutParams.bottomMargin = dp(179 + (!isMyList() && !noforwards ? 52 : 0));
-                playerShadow.setLayoutParams(layoutParams);
-            }
-            if (noforwards) {
-                optionsButton.hideSubItem(1);
-                optionsButton.hideSubItem(2);
-                optionsButton.hideSubItem(5);
-                optionsButton.hideSubItem(6);
-                optionsButton.setAdditionalYOffset(-dp(16));
-            } else {
-                optionsButton.showSubItem(1);
-                optionsButton.showSubItem(2);
-                optionsButton.showSubItem(5);
-                optionsButton.setAdditionalYOffset(-dp(157 + 40));
-            }
-
-            checkIfMusicDownloaded(messageObject);
-            updateProgress(messageObject, !sameMessageObject);
-            updateCover(messageObject, !sameMessageObject);
-
-            if (MediaController.getInstance().isMessagePaused()) {
-                playPauseDrawable.setPause(false);
-                playButton.setContentDescription(LocaleController.getString(R.string.AccActionPlay));
-            } else {
-                playPauseDrawable.setPause(true);
-                playButton.setContentDescription(LocaleController.getString(R.string.AccActionPause));
-            }
-            String title = messageObject.getMusicTitle();
-            String author = messageObject.getMusicAuthor();
-            titleTextView.setText(title);
-            authorTextView.setText(author);
-
-            final MessagesController.SavedMusicIds musicIds = MessagesController.getInstance(currentAccount).getSavedMusicIds();
-            saveToProfileButton.setLoading(musicIds.loading);
-            setVisibleInProfile(musicIds.ids.contains(docId));
-
-            int duration = lastDuration = (int) messageObject.getDuration();
-
-            if (durationTextView != null) {
-                durationTextView.setText(duration != 0 ? AndroidUtilities.formatShortDuration(duration) : "-:--");
-            }
-
-            if (duration > 60 * 10) {
-                playbackSpeedButton.setVisibility(View.VISIBLE);
-            } else {
-                playbackSpeedButton.setVisibility(View.GONE);
-            }
-
-            if (!sameMessageObject) {
-                preloadNeighboringThumbs();
-            }
+            return;
         }
+        if (message != null) {
+            noforwards = message.messageOwner.noforwards
+                    || MessagesController.getInstance(currentAccount).isPeerNoForwards(message.getDialogId());
+        }
+        fullScreenPlayer.syncTrackInfo(message);
+        lyricsSheetController.onTrackChanged(getContext(), message, fullScreenPlayer.getAmbientColor(),
+                fullScreenPlayer.getLastCoverBitmap(), resourcesProvider);
     }
 
     private void updateCover(MessageObject messageObject, boolean animated) {
@@ -2473,7 +2247,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
     }
 
-    private ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
+    static ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
         final TLRPC.Document document = messageObject.getDocument();
         TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
         if (!(thumb instanceof TLRPC.TL_photoSize) && !(thumb instanceof TLRPC.TL_photoSizeProgressive)) {
@@ -2953,7 +2727,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             return;
         }
 
-        final ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, v, true);
+        final ItemOptions o = ItemOptions.makeOptions(getContainer(), resourcesProvider, v, true);
         ItemOptions o2 = buildSaveOptions(o, messageObject);
         if (!isMyList()) {
             o.addIf(!noforwards, R.drawable.msg_stories_save, getString(R.string.AudioSaveTo), () -> o.openSwipeback(o2));
@@ -2985,10 +2759,12 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             castItem.addView(castItemButton, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             updateColors();
         }
-        o.add(R.drawable.msg_list, "Letras sincronizadas", () -> {
-            o.dismiss();
-            lyricsSheetController.show(getContext(), messageObject, currentAmbientColor, resourcesProvider);
-        });
+        if (isMyList()) {
+            o.add(R.drawable.msg_add, getString(R.string.MessageAddMusic), () -> {
+                o.dismiss();
+                onSubItemClick(8);
+            });
+        }
         String sleepLabel = LagramMusicPlusHelper.isSleepTimerActive()
                 ? "Temporizador (" + LagramMusicPlusHelper.getSleepTimerSubtitle() + ")"
                 : "Temporizador de apagado";
@@ -3000,7 +2776,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             o.dismiss();
             onSubItemClick(7);
         });
-        o.setTranslationY(dp(64));
         o.show();
     }
 
@@ -3027,9 +2802,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             if (buttons[i] != null) {
                 buttons[i].setBackground(LagramMusicPlusHelper.createGlassCircleDrawable(currentAmbientColor, dark, i == 2));
             }
-        }
-        if (fullScreenPlayer != null) {
-            fullScreenPlayer.updateCover(b);
         }
     }
 

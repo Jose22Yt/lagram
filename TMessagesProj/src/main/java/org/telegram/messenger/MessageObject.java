@@ -8203,6 +8203,7 @@ public class MessageObject {
     public void resetPlayingProgress() {
         audioProgress = 0.0f;
         audioProgressSec = 0;
+        audioPositionMs = 0;
         bufferedProgress = 0.0f;
     }
 
