@@ -187,6 +187,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private ImageView lyricsButton;
     private int currentAmbientColor;
     private final LagramMusicPlusHelper.LyricsSheetController lyricsSheetController = new LagramMusicPlusHelper.LyricsSheetController();
+    private LagramMusicPlusHelper.FullScreenPlayerView fullScreenPlayer;
+    private TextView returnToPlayerPill;
 
     private boolean draggingSeekBar;
 
@@ -763,20 +765,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             speedSlider.setSpeed(speed, false);
             ThemeBind.backgroundColor(speedSlider, Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
             updatePlaybackButton(false);
-
-        lyricsButton = new ImageView(context);
-        lyricsButton.setScaleType(ImageView.ScaleType.CENTER);
-        lyricsButton.setImageResource(R.drawable.msg_list);
-        lyricsButton.setContentDescription("Letras");
-        ThemeBind.colorFilter(lyricsButton, Theme.key_player_time, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-        lyricsButton.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(0, 14f, Theme.isCurrentThemeDark()));
-        lyricsButton.setOnClickListener(v -> {
-            MessageObject current = MediaController.getInstance().getPlayingMessageObject();
-            if (current != null) {
-                lyricsSheetController.show(getContext(), current, currentAmbientColor, resourcesProvider);
-            }
-        });
-        playerLayout.addView(lyricsButton, LayoutHelper.createFrame(32, 26, Gravity.TOP | Gravity.RIGHT, 0, 90, 20, 0));
             playbackSpeedButton.setDimMenu(.15f);
             playbackSpeedButton.toggleSubMenu(speedSlider, null);
             MessagesController.getGlobalNotificationsSettings().edit().putInt("speedhint", -15).apply();
@@ -1520,6 +1508,84 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         updateTitle(false);
         updateRepeatButton();
         updateEmptyView();
+
+        returnToPlayerPill = new TextView(context);
+        returnToPlayerPill.setText("Reproductor");
+        returnToPlayerPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+        returnToPlayerPill.setTypeface(AndroidUtilities.bold());
+        returnToPlayerPill.setTextColor(Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
+        returnToPlayerPill.setPadding(dp(14), dp(8), dp(14), dp(8));
+        returnToPlayerPill.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(currentAmbientColor, 18f, Theme.isCurrentThemeDark()));
+        returnToPlayerPill.setVisibility(View.GONE);
+        ScaleStateListAnimator.apply(returnToPlayerPill, 0.06f, 1.4f);
+        returnToPlayerPill.setOnClickListener(v -> setFullScreenPlayerVisible(true, true));
+        getContainer().addView(returnToPlayerPill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, AndroidUtilities.statusBarHeight / AndroidUtilities.density + 8, 0, 0));
+
+        fullScreenPlayer = new LagramMusicPlusHelper.FullScreenPlayerView(context, resourcesProvider, new LagramMusicPlusHelper.FullScreenPlayerView.Callbacks() {
+            @Override
+            public void onDismissRequested() {
+                dismiss();
+            }
+
+            @Override
+            public void onTogglePlaylistRequested() {
+                setFullScreenPlayerVisible(false, true);
+            }
+
+            @Override
+            public void onLyricsRequested() {
+                MessageObject current = MediaController.getInstance().getPlayingMessageObject();
+                if (current != null) {
+                    Bitmap cover = fullScreenPlayer != null ? fullScreenPlayer.getLastCoverBitmap() : null;
+                    lyricsSheetController.show(getContext(), current, currentAmbientColor, cover, resourcesProvider);
+                }
+            }
+
+            @Override
+            public void onSleepTimerRequested() {
+                showSleepTimerDialog();
+            }
+
+            @Override
+            public void onMoreOptionsRequested(View anchor) {
+                setFullScreenPlayerVisible(false, true);
+                if (optionsButton != null) {
+                    optionsButton.performClick();
+                }
+            }
+        });
+        getContainer().addView(fullScreenPlayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        fullScreenPlayer.syncTrackInfo(coverContainer != null && coverContainer.getImageReceiver() != null ? coverContainer.getImageReceiver().getBitmap() : null);
+    }
+
+    private void setFullScreenPlayerVisible(boolean visible, boolean animated) {
+        if (fullScreenPlayer == null) return;
+        if (visible) {
+            fullScreenPlayer.setVisibility(View.VISIBLE);
+            fullScreenPlayer.syncTrackInfo(coverContainer != null && coverContainer.getImageReceiver() != null ? coverContainer.getImageReceiver().getBitmap() : null);
+            if (returnToPlayerPill != null) {
+                returnToPlayerPill.setVisibility(View.GONE);
+            }
+            if (animated) {
+                fullScreenPlayer.setAlpha(0f);
+                fullScreenPlayer.setTranslationY(dp(24));
+                fullScreenPlayer.animate().alpha(1f).translationY(0f).setDuration(220).start();
+            } else {
+                fullScreenPlayer.setAlpha(1f);
+                fullScreenPlayer.setTranslationY(0f);
+            }
+        } else {
+            fullScreenPlayer.stopTicker();
+            if (returnToPlayerPill != null) {
+                returnToPlayerPill.setBackground(LagramMusicPlusHelper.createGlassPillDrawable(currentAmbientColor, 18f, Theme.isCurrentThemeDark()));
+                returnToPlayerPill.setVisibility(View.VISIBLE);
+            }
+            if (animated) {
+                fullScreenPlayer.animate().alpha(0f).translationY(dp(24)).setDuration(180).withEndAction(() -> fullScreenPlayer.setVisibility(View.GONE)).start();
+            } else {
+                fullScreenPlayer.setVisibility(View.GONE);
+            }
+        }
     }
 
     @Override
@@ -1884,6 +1950,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingPlayStateChanged || id == NotificationCenter.messagePlayingDidReset) {
             updateTitle(id == NotificationCenter.messagePlayingDidReset && (Boolean) args[1]);
             lyricsSheetController.onPlayStateChanged();
+            if (fullScreenPlayer != null) {
+                fullScreenPlayer.syncTrackInfo(coverContainer != null && coverContainer.getImageReceiver() != null ? coverContainer.getImageReceiver().getBitmap() : null);
+            }
             if (id == NotificationCenter.messagePlayingDidReset || id == NotificationCenter.messagePlayingPlayStateChanged) {
                 int count = listView.getChildCount();
                 for (int a = 0; a < count; a++) {
@@ -1934,6 +2003,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 updateProgress(messageObject);
                 lyricsSheetController.updateProgress(LagramMusicPlusHelper.getExactPlaybackPositionMs(messageObject));
                 lyricsSheetController.onPlayStateChanged();
+                if (fullScreenPlayer != null) {
+                    fullScreenPlayer.updateProgress(messageObject);
+                }
             }
         } else if (id == NotificationCenter.messagePlayingSpeedChanged) {
             updatePlaybackButton(true);
@@ -2109,6 +2181,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     @Override
     public void dismiss() {
         lyricsSheetController.dismiss();
+        if (fullScreenPlayer != null) {
+            fullScreenPlayer.stopTicker();
+        }
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -2953,6 +3028,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 buttons[i].setBackground(LagramMusicPlusHelper.createGlassCircleDrawable(currentAmbientColor, dark, i == 2));
             }
         }
+        if (fullScreenPlayer != null) {
+            fullScreenPlayer.updateCover(b);
+        }
     }
 
     private void showSleepTimerDialog() {
@@ -2966,6 +3044,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         builder.setItems(labels, (dialog, which) -> {
             int chosen = mins[which];
             LagramMusicPlusHelper.scheduleSleepTimer(chosen);
+            if (fullScreenPlayer != null) {
+                fullScreenPlayer.updateTimerLabel();
+            }
             String msg = chosen > 0 ? ("Temporizador activado: " + chosen + " min") : "Temporizador desactivado";
             BulletinFactory.of((FrameLayout) containerView, resourcesProvider).createSimpleBulletin(R.raw.ic_mute, msg).show();
         });

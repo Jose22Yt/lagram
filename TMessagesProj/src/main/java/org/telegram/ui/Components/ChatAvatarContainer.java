@@ -1817,7 +1817,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             return status;
         }
         s = s.replaceFirst("(?i)^(?:últ\.?\s*vez|última\s+vez|ult\.?\s*vez|last\s+seen)\s+", "");
-        s = s.replaceFirst("(?i)^el\s+", "");
+        s = s.replaceFirst("(?i)^(?:a\s+las|at|el)\s+", "");
         s = s.replaceFirst("(?i)^hoy\s+a\s+las\s+", "hoy ");
         s = s.replaceFirst("(?i)^ayer\s+a\s+las\s+", "ayer ");
         s = s.replaceFirst("(?i)^today\s+at\s+", "today ");
