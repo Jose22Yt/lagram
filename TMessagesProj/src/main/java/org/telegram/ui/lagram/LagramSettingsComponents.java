@@ -466,6 +466,11 @@ public final class LagramSettingsComponents {
             private final RectF rect = new RectF();
             private final Path checkPath = new Path();
             private String text = "";
+            private float rawTextWidth;
+            private float cachedEllipsizeWidth = Float.NaN;
+            private String cachedDrawText = "";
+            private float cachedDrawTextWidth;
+            private final Paint.FontMetrics fontMetrics = new Paint.FontMetrics();
             private boolean selected;
             private float progress;
             private ValueAnimator animator;
@@ -475,6 +480,7 @@ public final class LagramSettingsComponents {
                 this.resourcesProvider = resourcesProvider;
                 textPaint.setTextSize(dp(12.5f));
                 textPaint.setTypeface(AndroidUtilities.bold());
+                textPaint.getFontMetrics(fontMetrics);
                 borderPaint.setStyle(Paint.Style.STROKE);
                 borderPaint.setStrokeWidth(dpf2(1f));
                 checkPaint.setStyle(Paint.Style.STROKE);
@@ -484,7 +490,11 @@ public final class LagramSettingsComponents {
             }
 
             void setText(String label) {
-                this.text = label != null ? label : "";
+                String next = label != null ? label : "";
+                if (TextUtils.equals(text, next)) return;
+                text = next;
+                rawTextWidth = textPaint.measureText(text);
+                cachedEllipsizeWidth = Float.NaN;
                 invalidate();
             }
 
@@ -511,6 +521,16 @@ public final class LagramSettingsComponents {
                     invalidate();
                 });
                 animator.start();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                if (animator != null) {
+                    animator.cancel();
+                    animator = null;
+                }
+                progress = selected ? 1f : 0f;
+                super.onDetachedFromWindow();
             }
 
             @Override
@@ -542,13 +562,16 @@ public final class LagramSettingsComponents {
                     canvas.drawRoundRect(rect, radius, radius, borderPaint);
                 }
 
-                float rawW = textPaint.measureText(text);
-                boolean drawCheck = progress > 0.05f && (rawW + dp(20) <= w);
+                boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
                 float iconSpace = drawCheck ? dp(14) * progress : 0f;
                 float maxTextW = Math.max(dp(16), w - dp(8) - iconSpace);
-                CharSequence ellipsized = TextUtils.ellipsize(text, textPaint, maxTextW, TextUtils.TruncateAt.END);
-                String drawStr = ellipsized.toString();
-                float textW = textPaint.measureText(drawStr);
+                if (cachedEllipsizeWidth != maxTextW) {
+                    cachedEllipsizeWidth = maxTextW;
+                    cachedDrawText = TextUtils.ellipsize(text, textPaint, maxTextW, TextUtils.TruncateAt.END).toString();
+                    cachedDrawTextWidth = textPaint.measureText(cachedDrawText);
+                }
+                String drawStr = cachedDrawText;
+                float textW = cachedDrawTextWidth;
                 float totalW = textW + iconSpace;
                 float startX = (w - totalW) / 2f;
 
@@ -567,8 +590,7 @@ public final class LagramSettingsComponents {
                 }
 
                 textPaint.setColor(textColor);
-                Paint.FontMetrics fm = textPaint.getFontMetrics();
-                float textY = h / 2f - (fm.ascent + fm.descent) / 2f;
+                float textY = h / 2f - (fontMetrics.ascent + fontMetrics.descent) / 2f;
                 canvas.drawText(drawStr, startX + iconSpace, textY, textPaint);
             }
         }
@@ -623,6 +645,9 @@ public final class LagramSettingsComponents {
         private String suffix = "";
         private boolean needDivider;
         private Utilities.Callback<Integer> onChangeCallback;
+
+        private boolean valueColorsSet, resetColorsSet;
+        private int lastValueAccent, lastValueFill, lastResetGray;
 
         public InlineSliderCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
@@ -698,18 +723,28 @@ public final class LagramSettingsComponents {
 
         private void updateBadges() {
             int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+            int fill = ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 45 : 30);
             valueBadgeView.setText(currentValue + suffix);
-            valueBadgeView.setTextColor(accent);
-            valueBadgeView.setBackground(Theme.createRoundRectDrawable(dp(11),
-                    ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 45 : 30)));
+            // Dragging changes the label, not its theme-colored rounded surface.
+            if (!valueColorsSet || accent != lastValueAccent || fill != lastValueFill) {
+                valueColorsSet = true;
+                lastValueAccent = accent;
+                lastValueFill = fill;
+                valueBadgeView.setTextColor(accent);
+                valueBadgeView.setBackground(Theme.createRoundRectDrawable(dp(11), fill));
+            }
 
             boolean modified = currentValue != defaultValue;
             resetBadgeView.setVisibility(modified ? VISIBLE : GONE);
             if (modified) {
                 int gray = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-                resetBadgeView.setTextColor(gray);
-                resetBadgeView.setBackground(Theme.createRoundRectDrawable(dp(11),
-                        ColorUtils.setAlphaComponent(gray, 28)));
+                if (!resetColorsSet || gray != lastResetGray) {
+                    resetColorsSet = true;
+                    lastResetGray = gray;
+                    resetBadgeView.setTextColor(gray);
+                    resetBadgeView.setBackground(Theme.createRoundRectDrawable(dp(11),
+                            ColorUtils.setAlphaComponent(gray, 28)));
+                }
             }
         }
 
