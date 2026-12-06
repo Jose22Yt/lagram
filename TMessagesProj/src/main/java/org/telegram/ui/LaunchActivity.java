@@ -696,7 +696,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         MediaController.getInstance().setBaseActivity(this, true);
         ApplicationLoader.startAppCenter(this);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        // A locked app still prepares its key immediately. Without a passcode,
+        // defer keystore access until the user opens passcode setup.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !TextUtils.isEmpty(SharedConfig.passcodeHash)) {
             FingerprintController.checkKeyReady();
         }
 

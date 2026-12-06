@@ -255,7 +255,6 @@ public class ApplicationLoader extends Application {
         });
 
         SharedConfig.loadConfig();
-        SharedPrefsHelper.init(applicationContext);
         UserConfig.getInstance(0).loadConfig();
         final int activeAccount = (UserConfig.selectedAccount >= 0 && UserConfig.selectedAccount < UserConfig.MAX_ACCOUNT_COUNT)
                 ? UserConfig.selectedAccount
@@ -311,7 +310,11 @@ public class ApplicationLoader extends Application {
             }, 800);
        AndroidUtilities.runOnUIThread(() -> {
            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-               ContactsController.getInstance(a).checkAppAccount();
+               // Account 0 also owns the contacts observer and stale-account cleanup.
+               // Empty additional slots do not need a contacts controller at startup.
+               if (a == 0 || UserConfig.getInstance(a).isClientActivated()) {
+                   ContactsController.getInstance(a).checkAppAccount();
+               }
            }
            if (!ApplicationLoader.isStandaloneBuild()) {
                BillingController.getInstance().startConnection();

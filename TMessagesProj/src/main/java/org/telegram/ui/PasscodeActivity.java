@@ -51,6 +51,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.FingerprintController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -179,6 +180,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            FingerprintController.checkKeyReady();
+        }
         updateRows();
         if (type == TYPE_MANAGE_CODE_SETTINGS) {
             NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.didSetPasscode);
