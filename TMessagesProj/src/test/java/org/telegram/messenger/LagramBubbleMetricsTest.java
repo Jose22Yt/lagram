@@ -2,6 +2,8 @@ package org.telegram.messenger;
 
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class LagramBubbleMetricsTest {
     @Test public void phoneAndWideWindowWidthsFollowUpstreamBranches() {
@@ -21,4 +23,11 @@ public class LagramBubbleMetricsTest {
         assertEquals(17, LagramBubbleMetrics.textSizeForSystemScale(Float.NaN));
         assertEquals(17, LagramBubbleMetrics.textSizeForSystemScale(Float.POSITIVE_INFINITY));
     }
+    @Test public void mergeBoundaryIsStrictAndSymmetricWithoutOverflow() {
+        assertTrue(LagramBubbleMetrics.withinMergeInterval(1000, 1599));
+        assertTrue(LagramBubbleMetrics.withinMergeInterval(1599, 1000));
+        assertFalse(LagramBubbleMetrics.withinMergeInterval(1000, 1600));
+        assertFalse(LagramBubbleMetrics.withinMergeInterval(Integer.MIN_VALUE, Integer.MAX_VALUE));
+    }
+
 }

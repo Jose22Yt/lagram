@@ -17,6 +17,11 @@ public final class LagramBubbleMetrics {
 
     private LagramBubbleMetrics() {}
 
+    // ChatMessageMergeFingerprint: strict ten-minute boundary, in either chronological order.
+    public static boolean withinMergeInterval(int firstTimestamp, int secondTimestamp) {
+        return Math.abs((long) firstTimestamp - secondTimestamp) < 10 * 60;
+    }
+
     // ChatMessageItemWidthFill.widthFor, compact layout (also the upstream default).
     public static float maximumBubbleWidth(float availableWidth) {
         return Math.max(1f, availableWidth <= 500f

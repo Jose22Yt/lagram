@@ -11,6 +11,8 @@ This is the official iPhone client source inspected for this port; “iOS 27” 
 - `submodules/TelegramPresentationData/Sources/ChatMessageBubbleImages.swift`: 33-point body seed; quadratic lower tail from ellipse `(24,16,27,17)` and subtraction of ellipse `(33,14,23,21)`; incoming mirrors outgoing. The neighbor cases set near corners and suppress the tail within a run.
 - `submodules/TelegramUI/Components/Chat/ChatMessageTextBubbleContentNode/Sources/ChatMessageTextBubbleContentNode.swift`: line spacing factor .12.
 
+- `submodules/TelegramUI/Components/Chat/ChatMessageItemCommon/Sources/ChatMessageMergeFingerprint.swift`: strict `< 10 minutes` merge interval; both imported messages use their original forward timestamps.
+
 ## Android integration
 
 `LagramBubbleMetrics` is the immutable layout contract. Logical points map to density-independent Android units. Physical display DPI is never overwritten. Android's system font scale remains supported; old per-app `fons_size`, `bubbleRadius`, `roundingPreset` and `showBubbleTails` values do not override the native contract. Shape preferences are no longer imported/exported and the customization screen and upstream sliders are removed.
