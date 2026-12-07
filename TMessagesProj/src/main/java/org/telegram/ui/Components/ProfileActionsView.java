@@ -187,13 +187,7 @@ public class ProfileActionsView extends View {
     }
 
     private void computeCircleRect(RectF actionRect, RectF out) {
-        final float labelReserve = dp(18);
-        final float targetW = Math.min(dp(64), Math.max(dp(48), actionRect.width() - dp(6)));
-        final float targetH = Math.min(dp(50), Math.max(dp(42), actionRect.height() - labelReserve));
-        final float halfW = targetW * 0.5f;
-        final float cx = actionRect.centerX();
-        final float topY = actionRect.top;
-        out.set(cx - halfW, topY, cx + halfW, topY + targetH);
+        org.telegram.ui.lagram.LagramProfileLayout.actionCircle(actionRect, out, AndroidUtilities.density);
     }
 
     private void drawGlassRim(Canvas canvas, RectF circleRect, float radius, float alpha) {
@@ -274,7 +268,7 @@ public class ProfileActionsView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         setMeasuredDimension(
                 MeasureSpec.getSize(widthMeasureSpec),
-                MeasureSpec.makeMeasureSpec((int) (targetHeight + top + ypadding), MeasureSpec.EXACTLY)
+                (int) (targetHeight + top + ypadding)
         );
     }
 
@@ -287,7 +281,7 @@ public class ProfileActionsView extends View {
     private float getItemWidth() {
         int w = getMeasuredWidth();
         float betweenPadding = xpadding / 2f;
-        return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
+        return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / Math.max(1, activeCount);
     }
 
     @Override
@@ -353,7 +347,10 @@ public class ProfileActionsView extends View {
                 AndroidUtilities.rectTmp.width() * 0.5f * (1.0f - scale),
                 AndroidUtilities.rectTmp.height() * 0.5f * (1.0f - scale)
             );
-            final float circleRadius = Math.min(dp(17), AndroidUtilities.rectTmp.height() * 0.44f);
+            if (AndroidUtilities.rectTmp.isEmpty()) {
+                continue;
+            }
+            final float circleRadius = AndroidUtilities.rectTmp.width() * 0.5f;
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
