@@ -71,7 +71,6 @@ public final class LagramGlassSurface {
             super(source);
             this.source = source;
             setHasPadding(false);
-            setLiquidGlassEffectAllowed();
             setColorProvider(new BlurredBackgroundColorProvider() {
                 @Override public int getShadowColor() { return 0; }
                 @Override public int getBackgroundColor() { return tint; }

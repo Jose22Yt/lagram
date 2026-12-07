@@ -13,7 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
-import org.telegram.messenger.LiteMode;
+import org.telegram.ui.lagram.LagramGlassPolicy;
 import org.telegram.messenger.postdrawcompat.OnPostDrawListener;
 import org.telegram.messenger.postdrawcompat.ViewOnPostDrawListener;
 import org.telegram.ui.ActionBar.Theme;
@@ -614,7 +614,7 @@ public class GlassEngine {
     private static int glassSettingsGenerationId;
 
     private static void checkGlassSettings() {
-        final boolean isBlurEnabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        final boolean isBlurEnabled = LagramGlassPolicy.supportsBackdropBlur(android.os.Build.VERSION.SDK_INT);
         final boolean isLiquidGlassEnabled = false;
 
         final boolean glassSettingsInvalidated = glassSettings == null
@@ -632,7 +632,7 @@ public class GlassEngine {
         return glassSettings;
     }
 
-    /** Changes with the glass settings (LiteMode reports its changes here): a cheap check for drawables drawn by hand. */
+    /** Changes with native glass capabilities: a cheap check for drawables drawn by hand. */
     public static int getGlassSettingsGenerationId() {
         return glassSettingsGenerationId;
     }

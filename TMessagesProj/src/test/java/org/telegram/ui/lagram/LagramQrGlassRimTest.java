@@ -1,0 +1,101 @@
+package org.telegram.ui.lagram;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.RectF;
+import android.util.LruCache;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.QrShare.QrGlass;
+import java.lang.reflect.Field;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, sdk = 35, shadows = LagramQrGlassRimTest.DisplayBootstrap.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class LagramQrGlassRimTest {
+    @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
+    public static class DisplayBootstrap {
+        @Implementation protected static void __staticInitializer__() {}
+    }
+
+    @Test public void darkSidesTouchTheBodyWithoutAnEmptyGutterAtEveryDensity() {
+        for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
+            AndroidUtilities.density = density;
+            for (float width : new float[]{40, 144, 280}) {
+                for (int group : new int[]{QrGlass.RIM_BIG, QrGlass.RIM_SHEET}) {
+                    RectF body = new RectF(16 * density, 16 * density,
+                            (16 + width) * density, 56 * density);
+                    Bitmap bitmap = Bitmap.createBitmap((int) Math.ceil(body.right + 16 * density),
+                            (int) Math.ceil(body.bottom + 16 * density), Bitmap.Config.ARGB_8888);
+                    assertTrue(QrGlass.drawRim(new Canvas(bitmap), body, 20 * density, group, 1));
+                    int y = Math.round(body.centerY());
+                    int adjacentLeft = (int) Math.ceil(body.left) - 1;
+                    int adjacentRight = (int) Math.floor(body.right);
+                    assertTrue("left gutter at density=" + density + " width=" + width,
+                            Color.alpha(bitmap.getPixel(adjacentLeft, y)) > 4);
+                    assertTrue("right gutter at density=" + density + " width=" + width,
+                            Color.alpha(bitmap.getPixel(adjacentRight, y)) > 4);
+                    int beyondRim = (int) Math.floor(body.left - 2.5f * density);
+                    assertEquals("detached outer ring", 0, Color.alpha(bitmap.getPixel(beyondRim, y)));
+                    bitmap.recycle();
+                }
+            }
+        }
+    }
+
+    @Test public void cardsAndSmallControlsKeepTheSameAttachedEdgeAndFadeWithTheSurface() {
+        AndroidUtilities.density = 3;
+        for (int height : new int[]{40, 180}) {
+            RectF body = new RectF(24, 24, 624, 24 + height * 3);
+            Bitmap full = Bitmap.createBitmap(648, (int) body.bottom + 24, Bitmap.Config.ARGB_8888);
+            Bitmap faded = Bitmap.createBitmap(full.getWidth(), full.getHeight(), Bitmap.Config.ARGB_8888);
+            int group = height > 68 ? QrGlass.RIM_SHEET : QrGlass.RIM_BIG;
+            assertTrue(QrGlass.drawRim(new Canvas(full), body, 48, group, 1));
+            assertTrue(QrGlass.drawRim(new Canvas(faded), body, 48, group, .5f));
+            int a = Color.alpha(full.getPixel(23, (int) body.centerY()));
+            int b = Color.alpha(faded.getPixel(23, (int) body.centerY()));
+            assertTrue(a > 0);
+            assertEquals(a * .5f, b, 1);
+            full.recycle(); faded.recycle();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void rimCacheReusesFramesIncludesStrokeDensityAndStaysBounded() throws Exception {
+        Field field = QrGlass.class.getDeclaredField("rimBakes"); field.setAccessible(true);
+        LruCache<Long, Bitmap> cache = (LruCache<Long, Bitmap>) field.get(null);
+        cache.evictAll();
+        Bitmap image = Bitmap.createBitmap(280, 280, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        RectF body = new RectF(16, 16, 216, 56);
+        AndroidUtilities.density = 1;
+        QrGlass.drawRim(canvas, body, 20, QrGlass.RIM_BIG, 1);
+        int misses = cache.missCount();
+        for (int i = 0; i < 30; i++) QrGlass.drawRim(canvas, body, 20, QrGlass.RIM_BIG, 1);
+        assertEquals(misses, cache.missCount());
+        AndroidUtilities.density = 2;
+        QrGlass.drawRim(canvas, body, 20, QrGlass.RIM_BIG, 1);
+        assertEquals(misses + 1, cache.missCount());
+        for (int i = 40; i <= 230; i += 2) {
+            body.set(16, 16, i, i);
+            QrGlass.drawRim(canvas, body, i / 2f, QrGlass.RIM_BIG, 1);
+        }
+        assertTrue(cache.size() <= 2 * 1024 * 1024);
+        assertTrue(cache.evictionCount() > 0);
+        image.recycle();
+    }
+
+    @Test public void nativeBlurCapabilityIsIndependentOfTelegramPreferences() {
+        for (int sdk = 23; sdk <= 36; sdk++) {
+            assertEquals(sdk >= 31, LagramGlassPolicy.supportsBackdropBlur(sdk));
+        }
+    }
+}

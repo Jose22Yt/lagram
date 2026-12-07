@@ -22,11 +22,13 @@ final class RimTune {
      * Top crescent dp, top white %, bottom crescent dp, bottom white %, dark line dp, dark % (sides), dark falloff
      * exponent, dark tint, outer inset dp, stroke dp, white tint, dark at top %, dark at bottom %.
      */
+    // Lagram: the glass body and its rim share one boundary. A negative inset grew only
+    // the rim, exposing a strip of raw backdrop between the fill and the dark sides.
     static final float[][] g = {
-        {1.1f, 27, 1.05f, 23, 1.15f, 33, 3.8f, 1, -1, 1, 1, 2, 3},  // Big
-        {0.83f, 27, 0.79f, 23, 0.86f, 33, 3.8f, 1, -1, 0.6f, 1, 2, 3}, // Small
-        {1.1f, 27, 1.05f, 23, 1.15f, 18, 3.8f, 1, -1, 1.2f, 1, 2, 3},  // Sheet: subtler dark sides (18%)
-        {0.83f, 13, 0.79f, 11, 0.86f, 16, 3.8f, 1, -1, 0.6f, 1, 1, 1.5f}, // Swatch: Small lines, about half the strength
+        {1.1f, 27, 1.05f, 23, 1.15f, 33, 3.8f, 1, 0, 1, 1, 2, 3},  // Big
+        {0.83f, 27, 0.79f, 23, 0.86f, 33, 3.8f, 1, 0, 0.6f, 1, 2, 3}, // Small
+        {1.1f, 27, 1.05f, 23, 1.15f, 18, 3.8f, 1, 0, 1.2f, 1, 2, 3},  // Sheet: subtler dark sides (18%)
+        {0.83f, 13, 0.79f, 11, 0.86f, 16, 3.8f, 1, 0, 0.6f, 1, 1, 1.5f}, // Swatch: Small lines, about half the strength
     };
 
     // global parameters

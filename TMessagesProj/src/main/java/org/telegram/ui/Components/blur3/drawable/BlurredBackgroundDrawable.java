@@ -433,7 +433,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (qrActive && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
             final float radius = Math.min(boundProps.radii[0], Math.min(boundProps.body.width(), boundProps.body.height()) / 2f);
             QrGlass.drawSheenRound(canvas, boundProps.body, radius, !Theme.isCurrentThemeDark(), alpha);
-            if (boundProps.body.height() <= dp(68) && QrGlass.drawRim(canvas, boundProps.body, radius, QrGlass.RIM_BIG, alpha)) {
+            // Native round controls and sheets use the same attached QR edge. Explicit
+            // custom rims keep their own colors/angle through GlassRimRenderer below.
+            final int group = boundProps.body.height() > dp(68) ? QrGlass.RIM_SHEET : QrGlass.RIM_BIG;
+            if (usesLagramQrGlassRim() && QrGlass.drawRim(canvas, boundProps.body, radius, group, alpha)) {
                 return;
             }
         }

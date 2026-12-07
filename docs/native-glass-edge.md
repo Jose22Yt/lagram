@@ -1,0 +1,19 @@
+# Native Lagram QR Glass: attached edge
+
+Based on the self-sufficient Glass update `613b9fa8`.
+
+## Cause and correction
+
+QR's `RimTune` used an inset of -1 dp: it expanded the rim while most controls filled only their original body. This exposed raw backdrop between the fill and the dark side ring. All four QR rim groups now use zero inset, so the inner highlight and outer dark ring meet the surface's actual boundary. The stroke strength and fill recipe are unchanged.
+
+`BlurredBackgroundDrawable` uses this same cached QR painter for both small rounded controls and larger rounded cards/sheets. Explicit custom rims, uneven corners and arrow shapes retain their existing path renderer and selection colors. `LagramMusicPlusHelper.LagramGlassDrawable` uses the same QR rim for player controls and queue search, with its existing path renderer as the older-Android fallback. This covers the common drawables used by search, folders, navigation, chat header/input controls and menus rather than duplicating an effect per screen.
+
+The QR bitmap cache is bounded to 2 MiB and includes stroke density in its key. Normal frames reuse the bitmap; a density change cannot reuse a rim with the wrong dp thickness. No new capture, blur pass or shader is created per control/frame.
+
+## Independence
+
+`LagramGlassPolicy` derives backdrop-blur capability from Android RenderEffect support (API 31+), without Telegram power-saving flags. GlassEngine, QR screen and the shared surface color providers use this policy. Provider opacity no longer follows Telegram's Liquid Glass switch. Below API 31 the existing static/frosted background and rim fallback remain; this does not enable an unsupported RenderEffect. The user's global disabling of the legacy Liquid Glass lens remains intact.
+
+## Verification
+
+`LagramQrGlassRimTest` draws the production QR painter with native Robolectric graphics: attached sides at densities 1, 1.5, 2.625, 3 and 4; circles, pills and cards; alpha transitions; cache reuse, density invalidation and memory bound; native platform capability. The pre-fix tuning reproduces a detached outer ring in the pixel regression test. With the correction all four tests pass locally. The full Android Java/unit-test workflow must also pass before delivery. Device-level visual confirmation remains necessary; no APK is requested for this change.
