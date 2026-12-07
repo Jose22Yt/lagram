@@ -22,9 +22,7 @@ import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Matrix;
-import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -3795,18 +3793,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 if (child.getVisibility() == View.VISIBLE && child.getAlpha() > 0 && sectionsItemDecoration.isSectionItem.run(child)) {
-                    if (lagramProfileGlassSections) {
-                        int position = getChildAdapterPosition(child);
-                        float topRadius = hasSegmentNeighbour(position, -1) ? dp(6) : sectionRadius;
-                        float bottomRadius = hasSegmentNeighbour(position, 1) ? dp(6) : sectionRadius;
-                        AndroidUtilities.rectTmp.set(child.getX(), top(child), child.getX() + child.getWidth(), bottom(child));
-                        drawLagramProfileGlassRect(canvas, AndroidUtilities.rectTmp, topRadius, bottomRadius, child.getAlpha());
-                    } else {
-                        setSegmentPath(child);
-                        sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-                        sectionBackgroundPaint.setColor(multAlpha(background, child.getAlpha()));
-                        canvas.drawPath(clipPath, sectionBackgroundPaint);
-                    }
+                    setSegmentPath(child);
+                    sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
+                    sectionBackgroundPaint.setColor(multAlpha(background, child.getAlpha()));
+                    canvas.drawPath(clipPath, sectionBackgroundPaint);
                 }
             }
             return;
@@ -3940,96 +3930,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
         }
     }
-    private boolean lagramProfileGlassSections;
-    private int lagramProfileGlassBgColor;
-    private boolean lagramProfileGlassIsLight;
-    private int lagramProfileGlassFillBase;
-    private Paint lagramGlassRimPaint;
-    private LinearGradient lagramGlassRimShader;
-    private final Matrix lagramGlassRimMatrix = new Matrix();
-    private final RectF lagramGlassStrokeRect = new RectF();
-    private boolean lagramGlassRimLight;
-
-    public void setLagramProfileGlassSections(boolean enabled, int profileBgColor) {
-        if (lagramProfileGlassSections == enabled && lagramProfileGlassBgColor == profileBgColor) {
-            return;
-        }
-        lagramProfileGlassSections = enabled;
-        lagramProfileGlassBgColor = profileBgColor;
-        lagramProfileGlassIsLight = enabled && AndroidUtilities.computePerceivedBrightness(profileBgColor) > 0.72f;
-        lagramProfileGlassFillBase = lagramProfileGlassIsLight
-                ? ColorUtils.setAlphaComponent(Color.WHITE, 96)
-                : ColorUtils.setAlphaComponent(Color.BLACK, 44);
-        invalidate();
-    }
-
-    private void drawLagramProfileGlassRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
-        if (rect.width() <= 0f || rect.height() <= 0f || alpha <= 0.01f) {
-            return;
-        }
-        final boolean isLightBg = lagramProfileGlassIsLight;
-        final int fillBase = lagramProfileGlassFillBase;
-        sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        sectionBackgroundPaint.setColor(multAlpha(fillBase, alpha));
-        if (topRadius <= 0 && bottomRadius <= 0) {
-            canvas.drawRect(rect, sectionBackgroundPaint);
-        } else if (topRadius == bottomRadius) {
-            canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
-        } else {
-            sectionBackgroundPath.rewind();
-            radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
-            radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
-            sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
-            canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
-        }
-
-        if (lagramGlassRimPaint == null) {
-            lagramGlassRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            lagramGlassRimPaint.setStyle(Paint.Style.STROKE);
-            lagramGlassRimPaint.setStrokeWidth(dpf2(1.1f));
-        }
-        if (lagramGlassRimShader == null || lagramGlassRimLight != isLightBg) {
-            lagramGlassRimLight = isLightBg;
-            lagramGlassRimShader = new LinearGradient(
-                    0f, 0f, 0f, 1f,
-                    isLightBg
-                            ? new int[]{0xD8FFFFFF, 0x44FFFFFF, 0x88FFFFFF}
-                            : new int[]{0x7AFFFFFF, 0x16FFFFFF, 0x38FFFFFF},
-                    new float[]{0f, 0.55f, 1f},
-                    Shader.TileMode.CLAMP
-            );
-            lagramGlassRimPaint.setShader(lagramGlassRimShader);
-        }
-        final float inset = dpf2(0.55f);
-        lagramGlassStrokeRect.set(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset);
-        if (lagramGlassStrokeRect.width() <= 0f || lagramGlassStrokeRect.height() <= 0f) {
-            return;
-        }
-        lagramGlassRimMatrix.setScale(lagramGlassStrokeRect.width(), lagramGlassStrokeRect.height());
-        lagramGlassRimMatrix.postTranslate(lagramGlassStrokeRect.left, lagramGlassStrokeRect.top);
-        lagramGlassRimShader.setLocalMatrix(lagramGlassRimMatrix);
-        lagramGlassRimPaint.setAlpha(Math.round(255f * alpha));
-        if (topRadius <= 0 && bottomRadius <= 0) {
-            canvas.drawRect(lagramGlassStrokeRect, lagramGlassRimPaint);
-        } else if (topRadius == bottomRadius) {
-            float r = Math.max(0f, topRadius - inset);
-            canvas.drawRoundRect(lagramGlassStrokeRect, r, r, lagramGlassRimPaint);
-        } else {
-            sectionBackgroundPath.rewind();
-            float tr = Math.max(0f, topRadius - inset);
-            float br = Math.max(0f, bottomRadius - inset);
-            radii[0] = radii[1] = radii[2] = radii[3] = tr;
-            radii[4] = radii[5] = radii[6] = radii[7] = br;
-            sectionBackgroundPath.addRoundRect(lagramGlassStrokeRect, radii, Path.Direction.CW);
-            canvas.drawPath(sectionBackgroundPath, lagramGlassRimPaint);
-        }
-    }
-
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
-        if (lagramProfileGlassSections) {
-            drawLagramProfileGlassRect(canvas, rect, topRadius, bottomRadius, alpha);
-            return;
-        }
         drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);
     }
 

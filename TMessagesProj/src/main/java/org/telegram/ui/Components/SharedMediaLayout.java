@@ -576,7 +576,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 wallpaper.draw(canvas);
                 canvas.restore();
             } else if (drawPageBackground) {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+                backgroundPaint.setColor(lagramProfileBgColor != 0 ? lagramProfileBgColor : Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
                 canvas.drawRect(-side, top, getWidth() + side, bottom, backgroundPaint);
             }
         }
@@ -780,6 +780,18 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private int maximumVelocity;
 
     private Paint backgroundPaint = new Paint();
+    private int lagramProfileBgColor;
+
+    public void setLagramProfileBgColor(int color) {
+        if (lagramProfileBgColor == color) return;
+        lagramProfileBgColor = color;
+        invalidate();
+        if (mediaPages != null) {
+            for (MediaPage page : mediaPages) {
+                if (page != null) page.invalidate();
+            }
+        }
+    }
 
     private boolean searchWas;
     private boolean searching;
@@ -3433,7 +3445,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
                 @Override
                 protected void onDraw(Canvas canvas) {
-                    backgroundPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                    backgroundPaint.setColor(lagramProfileBgColor != 0 ? lagramProfileBgColor : getThemedColor(Theme.key_windowBackgroundWhite));
                     canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), backgroundPaint);
                     super.onDraw(canvas);
                 }
