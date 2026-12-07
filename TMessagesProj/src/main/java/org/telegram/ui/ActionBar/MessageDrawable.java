@@ -60,6 +60,8 @@ public class MessageDrawable extends Drawable {
     private boolean lastDirectPathButtonsBottom;
     private float lastDirectPathDensity = Float.NaN;
     private float bitmapCacheDensity = Float.NaN;
+    private boolean lastDirectTailsVisible;
+    private boolean bitmapTailsVisible;
     private int currentColor;
     private int currentGradientColor1;
     private int currentGradientColor2;
@@ -749,19 +751,20 @@ public class MessageDrawable extends Drawable {
             nearRadius = dp(IOS_MERGED_RADIUS_DP);
         }
         final float density = geometryDensity();
+        final boolean tailsVisible = currentType != TYPE_MEDIA && LagramConfig.showBubbleTails;
         final Path result = cache == null ? path : cache.path;
         boolean changed;
         if (cache != null) {
             changed = cache.invalidatePath(bounds, true, true, radius, nearRadius,
                     currentType, isOut, isTopNear, isBottomNear, botButtonsBottom);
-            changed |= Float.compare(cache.lastDensity, density) != 0;
+            changed |= Float.compare(cache.lastDensity, density) != 0 || cache.lastTailsVisible != tailsVisible;
         } else {
             changed = lastDirectPathLeft != bounds.left || lastDirectPathTop != bounds.top
                     || lastDirectPathRight != bounds.right || lastDirectPathBottom != bounds.bottom
                     || lastDirectPathRad != radius || lastDirectPathNearRad != nearRadius
                     || lastDirectPathTopNear != isTopNear || lastDirectPathBottomNear != isBottomNear
                     || lastDirectPathButtonsBottom != botButtonsBottom
-                    || Float.compare(lastDirectPathDensity, density) != 0;
+                    || Float.compare(lastDirectPathDensity, density) != 0 || lastDirectTailsVisible != tailsVisible;
         }
         if (changed || forceInvalidatePath) {
             final int padding = dp(2);
@@ -770,10 +773,11 @@ public class MessageDrawable extends Drawable {
             bubbleGeometry.build(result, bounds.left + padding, bounds.top + topInset,
                     bounds.right - padding, bounds.bottom - bottomInset,
                     radius, nearRadius, density, isOut, isTopNear, isBottomNear,
-                    currentType != TYPE_MEDIA, botButtonsBottom);
+                    currentType != TYPE_MEDIA, botButtonsBottom, tailsVisible);
             forceInvalidatePath = false;
             if (cache != null) {
                 cache.lastDensity = density;
+                cache.lastTailsVisible = tailsVisible;
             } else {
                 lastDirectPathLeft = bounds.left;
                 lastDirectPathTop = bounds.top;
@@ -785,6 +789,7 @@ public class MessageDrawable extends Drawable {
                 lastDirectPathBottomNear = isBottomNear;
                 lastDirectPathButtonsBottom = botButtonsBottom;
                 lastDirectPathDensity = density;
+                lastDirectTailsVisible = tailsVisible;
             }
         }
         return result;
@@ -797,8 +802,10 @@ public class MessageDrawable extends Drawable {
 
     private void checkBitmapCacheDensity() {
         float density = geometryDensity();
-        if (Float.compare(bitmapCacheDensity, density) != 0) {
+        boolean tailsVisible = currentType != TYPE_MEDIA && LagramConfig.showBubbleTails;
+        if (Float.compare(bitmapCacheDensity, density) != 0 || bitmapTailsVisible != tailsVisible) {
             bitmapCacheDensity = density;
+            bitmapTailsVisible = tailsVisible;
             for (int[] radii : currentBackgroundDrawableRadius) {
                 Arrays.fill(radii, -1);
             }
@@ -869,6 +876,7 @@ public class MessageDrawable extends Drawable {
         boolean lastDrawFullBottom;
         int lastRadius = -1, lastNearRadius = -1, lastType = -1;
         float lastDensity = Float.NaN;
+        boolean lastTailsVisible;
         boolean lastOut, lastTopNear, lastBottomNear, lastButtonsBottom;
 
         boolean invalidatePath(Rect bounds, boolean bottom, boolean top, int radius, int nearRadius,

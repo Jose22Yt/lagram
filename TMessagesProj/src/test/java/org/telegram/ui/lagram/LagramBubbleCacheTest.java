@@ -23,15 +23,18 @@ import static org.junit.Assert.*;
 @Config(manifest = Config.NONE, sdk = 35)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LagramBubbleCacheTest {
-    private boolean previousGlass;
+    private boolean previousGlass, previousTails;
 
     @Before public void prepare() {
         previousGlass = LagramConfig.glassMessages;
+        previousTails = LagramConfig.showBubbleTails;
+        LagramConfig.showBubbleTails = true;
         LagramConfig.glassMessages = false;
     }
 
     @After public void restore() {
         LagramConfig.glassMessages = previousGlass;
+        LagramConfig.showBubbleTails = previousTails;
     }
 
     public static class CountingPath extends Path {
@@ -142,4 +145,28 @@ public class LagramBubbleCacheTest {
         assertNull(cache.get(originalCrossfade));
         assertNull(cache.get(replacement));
     }
+    @Test public void changingTailsInvalidatesDirectAndSharedOutlinesWithoutMovingTextSide() throws Exception {
+        MessageDrawable drawable = preview(true);
+        CountingPath path = new CountingPath();
+        field(drawable, MessageDrawable.class, "path", path);
+        android.graphics.RectF tailed = new android.graphics.RectF(), plain = new android.graphics.RectF();
+        drawable.makePath().computeBounds(tailed, true);
+        LagramConfig.showBubbleTails = false;
+        drawable.makePath().computeBounds(plain, true);
+        drawable.makePath();
+        assertEquals(2, path.rebuilds);
+        assertEquals(tailed.left, plain.left, 0f);
+        assertEquals(tailed.top, plain.top, 0f);
+        assertEquals(tailed.bottom, plain.bottom, 0f);
+        assertTrue(plain.right < tailed.right);
+        MessageDrawable.PathDrawParams shared = new MessageDrawable.PathDrawParams();
+        CountingPath sharedPath = new CountingPath();
+        field(shared, MessageDrawable.PathDrawParams.class, "path", sharedPath);
+        drawable.makePath(shared);
+        LagramConfig.showBubbleTails = true;
+        drawable.makePath(shared);
+        drawable.makePath(shared);
+        assertEquals(2, sharedPath.rebuilds);
+    }
+
 }

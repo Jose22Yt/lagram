@@ -174,6 +174,25 @@ def check_original_chat_controls() -> None:
         ok("Original Telegram text-size/radius controls, preferences, search and links preserved")
 
 
+def check_lagram_glass_controls() -> None:
+    ui = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/lagram"
+    page = ui / "LagramBubblesActivity.java"
+    if not page.exists():
+        fail("Lagram bubble Glass controls page is missing")
+        return
+    text = page.read_text(encoding="utf-8")
+    before = len(ERRORS)
+    for binding in ["RealChatMessagesPreviewCell", "PresetCarouselCell", "setGlassMessagesAlpha",
+                    "toggleGlassMessages", "toggleGlassMessagesBorder", "toggleShowBubbleTails",
+                    "SharedConfig.bubbleRadius", "toggleChatEdgeBlur"]:
+        if binding not in text:
+            fail(f"Lagram bubble Glass control missing: {binding}")
+    if "new LagramBubblesActivity()" not in (ui / "LagramAppearanceActivity.java").read_text(encoding="utf-8"):
+        fail("Lagram bubble Glass page is not reachable from Appearance")
+    if len(ERRORS) == before:
+        ok("Lagram bubble Glass controls and real preview remain available")
+
+
 def main() -> int:
     check_lagram_config_parity()
     check_strings_xml()
@@ -181,6 +200,7 @@ def main() -> int:
     check_lagram_java_files()
     check_lagram_localized_text()
     check_original_chat_controls()
+    check_lagram_glass_controls()
     if ERRORS:
         print(f"\nLagram check failed with {len(ERRORS)} error(s).")
         return 1

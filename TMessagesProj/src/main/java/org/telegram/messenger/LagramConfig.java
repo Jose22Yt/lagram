@@ -157,6 +157,7 @@ public final class LagramConfig {
     public static boolean showIdAndDc = true;
     public static boolean idFormatBotApi = false;
     public static boolean useSystemFonts = false;
+    public static boolean showBubbleTails = true;
     public static boolean glassMessages = false;
     public static int glassMessagesAlpha = 75;
     public static boolean glassMessagesBorder = true;
@@ -331,6 +332,7 @@ public final class LagramConfig {
         showIdAndDc = prefs.getBoolean("showIdAndDc", true);
         idFormatBotApi = prefs.getBoolean("idFormatBotApi", false);
         useSystemFonts = prefs.getBoolean("useSystemFonts", false);
+        showBubbleTails = prefs.getBoolean("showBubbleTails", true);
         glassMessages = prefs.getBoolean("glassMessages", false);
         glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
         glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
@@ -624,6 +626,39 @@ public final class LagramConfig {
         useSystemFonts = !useSystemFonts;
         saveBoolean("useSystemFonts", useSystemFonts);
         return useSystemFonts;
+    }
+
+    public static boolean toggleShowBubbleTails() {
+        ensureLoaded();
+        showBubbleTails = !showBubbleTails;
+        saveBoolean("showBubbleTails", showBubbleTails);
+        return showBubbleTails;
+    }
+
+    // These finishes intentionally do not change the user's original text-size/radius preferences.
+    public static boolean applyBubbleGlassPreset(int preset) {
+        if (preset < 0 || preset > 3) return false;
+        ensureLoaded();
+        glassMessages = preset < 2;
+        if (glassMessages) {
+            glassMessagesBorder = true;
+            glassMessagesAlpha = preset == 1 ? 48 : 68;
+        }
+        showBubbleTails = preset != 3;
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit().putBoolean("glassMessages", glassMessages)
+                    .putInt("glassMessagesAlpha", glassMessagesAlpha)
+                    .putBoolean("glassMessagesBorder", glassMessagesBorder)
+                    .putBoolean("showBubbleTails", showBubbleTails).apply();
+        }
+        return true;
+    }
+
+    public static int getBubbleGlassPreset() {
+        if (!glassMessages) return showBubbleTails ? 2 : 3;
+        if (!glassMessagesBorder || !showBubbleTails) return -1;
+        return glassMessagesAlpha == 68 ? 0 : glassMessagesAlpha == 48 ? 1 : -1;
     }
 
     public static boolean toggleGlassMessages() {
@@ -1731,6 +1766,7 @@ public final class LagramConfig {
             obj.put("showIdAndDc", showIdAndDc);
             obj.put("idFormatBotApi", idFormatBotApi);
             obj.put("useSystemFonts", useSystemFonts);
+            obj.put("showBubbleTails", showBubbleTails);
             obj.put("glassMessages", glassMessages);
             obj.put("glassMessagesAlpha", glassMessagesAlpha);
             obj.put("glassMessagesBorder", glassMessagesBorder);
@@ -1863,6 +1899,7 @@ public final class LagramConfig {
             if (obj.has("showIdAndDc")) editor.putBoolean("showIdAndDc", obj.getBoolean("showIdAndDc"));
             if (obj.has("idFormatBotApi")) editor.putBoolean("idFormatBotApi", obj.getBoolean("idFormatBotApi"));
             if (obj.has("useSystemFonts")) editor.putBoolean("useSystemFonts", obj.getBoolean("useSystemFonts"));
+            if (obj.has("showBubbleTails")) editor.putBoolean("showBubbleTails", obj.getBoolean("showBubbleTails"));
             if (obj.has("glassMessages")) editor.putBoolean("glassMessages", obj.getBoolean("glassMessages"));
             if (obj.has("glassMessagesAlpha")) editor.putInt("glassMessagesAlpha", clampInt(obj.getInt("glassMessagesAlpha"), 20, 100));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
@@ -1990,6 +2027,7 @@ public final class LagramConfig {
         showIdAndDc = true;
         idFormatBotApi = false;
         useSystemFonts = false;
+        showBubbleTails = true;
         glassMessages = false;
         glassMessagesAlpha = 75;
         glassMessagesBorder = true;

@@ -1522,4 +1522,25 @@
     <string name="LagramMusicReverse">Invertir el orden</string>
     <string name="LagramPlayerOpenError">No se pudo abrir el reproductor. Copia el diagnóstico para revisar este error.</string>
     <string name="LagramCopyDiagnostics">Copiar diagnóstico</string>
+    <string name="LagramBubbleGlassTitle">Burbujas y Glass</string>
+    <string name="LagramBubbleGlassSummary">Vista previa real, estilos, opacidad y detalles</string>
+    <string name="LagramBubbleGlassStyles">Estilos rápidos</string>
+    <string name="LagramBubbleGlassControls">Acabado Glass</string>
+    <string name="LagramBubbleGlassGeometry">Forma de las burbujas</string>
+    <string name="LagramBubbleGlassLiveInfo">Mensajes reales de Lagram sobre tu fondo actual. Los estilos conservan el tamaño de texto y el radio que elegiste.</string>
+    <string name="LagramBubbleGlassRadiusInfo">Este radio es el mismo que usan los ajustes originales de chats de Telegram.</string>
+    <string name="LagramBubbleGlassClear">Cristalino</string>
+    <string name="LagramBubbleGlassSolid">Sólido iOS</string>
+    <string name="LagramBubbleGlassCompact">Compacto</string>
+    <string name="LagramBubbleGlassLiquidDesc">68% de opacidad · con colas</string>
+    <string name="LagramBubbleGlassClearDesc">48% de opacidad · con colas</string>
+    <string name="LagramBubbleGlassSolidDesc">Sólido · con colas</string>
+    <string name="LagramBubbleGlassCompactDesc">Sólido · sin colas</string>
+    <string name="LagramBubbleGlassPreview">Vista previa real</string>
+    <string name="LagramBubbleGlassGlassSwitch">Efecto Glass</string>
+    <string name="LagramBubbleGlassOpacity">Opacidad</string>
+    <string name="LagramBubbleGlassBorder">Borde brillante</string>
+    <string name="LagramBubbleGlassTails">Colas de burbuja</string>
+    <string name="LagramBubbleGlassRadius">Redondeo</string>
+    <string name="LagramBubbleGlassBars">Glass en barras</string>
 </resources>

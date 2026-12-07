@@ -24,6 +24,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
 
     private final int subPage;
 
+    private static final int ID_NAV_BUBBLES = 100;
     private static final int ID_NAV_FOLDERS = 101;
     private static final int ID_NAV_CLEAN_UI = 102;
     private static final int ID_NAV_DETAILS = 103;
@@ -165,6 +166,12 @@ public class LagramAppearanceActivity extends UniversalFragment {
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader("Chats y estilo visual"));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_BUBBLES, R.drawable.msg_theme,
+                    LocaleController.getString(R.string.LagramBubbleGlassTitle),
+                    LocaleController.getString(R.string.LagramBubbleGlassSummary),
+                    LagramConfig.glassMessages ? LagramConfig.glassMessagesAlpha + "%" : null
+            ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_DETAILS,
                     R.drawable.msg_info,
@@ -417,7 +424,9 @@ public class LagramAppearanceActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-
+            case ID_NAV_BUBBLES:
+                presentFragment(new LagramBubblesActivity());
+                return;
             case ID_NAV_FOLDERS:
                 presentFragment(new LagramFolderBarActivity());
                 return;

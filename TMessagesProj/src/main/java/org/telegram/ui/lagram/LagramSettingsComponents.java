@@ -829,6 +829,7 @@ public final class LagramSettingsComponents {
         private final ChatMessageCell[] cells = new ChatMessageCell[2];
         private final Rect wallpaperBounds = new Rect();
         private final Runnable refreshPreviewOnFrame = this::updatePreview;
+        private boolean previewLayoutPending;
         private BackgroundGradientDrawable gradientWallpaper;
         private BackgroundGradientDrawable.Disposable backgroundGradientDisposable;
         private ColorDrawable fallbackBgDrawable;
@@ -940,6 +941,11 @@ public final class LagramSettingsComponents {
         }
 
         public void refreshPreview() {
+            previewLayoutPending = true;
+            refreshBubbleEffect();
+        }
+
+        public void refreshBubbleEffect() {
             removeCallbacks(refreshPreviewOnFrame);
             postOnAnimation(refreshPreviewOnFrame);
         }
@@ -949,14 +955,18 @@ public final class LagramSettingsComponents {
                 buildMessages(MODE_BUBBLES_AND_GLASS);
             }
             updateMenuPreview();
+            boolean resetLayout = previewLayoutPending;
+            previewLayoutPending = false;
             for (ChatMessageCell cell : cells) {
                 if (cell.getVisibility() != VISIBLE) {
                     continue;
                 }
-                if (cell.currentBackgroundDrawable != null) {
-                    cell.currentBackgroundDrawable.forceInvalidatePath = true;
+                if (resetLayout) {
+                    if (cell.currentBackgroundDrawable != null) {
+                        cell.currentBackgroundDrawable.forceInvalidatePath = true;
+                    }
+                    cell.forceResetMessageObject();
                 }
-                cell.forceResetMessageObject();
                 cell.invalidate();
             }
             invalidate();
@@ -1499,6 +1509,12 @@ public final class LagramSettingsComponents {
                 titles.get(i).setText(names[i]);
                 subtitles.get(i).setText(descs != null && i < descs.length ? descs[i] : "");
             }
+            updateSelectionVisuals();
+        }
+
+        public void setSelectedIndex(int index) {
+            if (selectedIndex == index) return;
+            selectedIndex = index;
             updateSelectionVisuals();
         }
 

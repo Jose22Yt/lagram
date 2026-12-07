@@ -85,13 +85,14 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void nativeBubbleGeometryIgnoresObsoleteBackupCustomization() throws Exception {
+    public void originalRadiusIsIndependentOfLegacyRoundingAndTailPreferenceIsRestored() throws Exception {
         assertEquals(16, LagramConfig.getEffectiveBubbleRadiusDp());
         LagramConfig.importFromJson("{\"roundingPreset\":3,\"showBubbleTails\":false}");
         assertEquals(16, LagramConfig.getEffectiveBubbleRadiusDp());
         JSONObject backup = new JSONObject(LagramConfig.exportToJson());
         assertFalse(backup.has("roundingPreset"));
-        assertFalse(backup.has("showBubbleTails"));
+        assertTrue(backup.has("showBubbleTails"));
+        assertFalse(LagramConfig.showBubbleTails);
     }
 
     @Test
@@ -303,4 +304,26 @@ public class LagramConfigTest {
         LagramConfig.setFastTranslateEngine(99);
         assertEquals(LagramConfig.TRANSLATE_ENGINE_FAST_ALT, LagramConfig.fastTranslateEngine);
     }
+    @Test
+    public void restoredGlassPresetsAndCustomOpacityHaveConsistentSelection() {
+        for (int preset = 0; preset < 4; preset++) {
+            assertTrue(LagramConfig.applyBubbleGlassPreset(preset));
+            assertEquals(preset, LagramConfig.getBubbleGlassPreset());
+            assertEquals(preset < 2, LagramConfig.glassMessages);
+            assertEquals(preset != 3, LagramConfig.showBubbleTails);
+            assertTrue(LagramConfig.glassMessagesBorder);
+        }
+        LagramConfig.applyBubbleGlassPreset(0);
+        LagramConfig.setGlassMessagesAlpha(69);
+        assertEquals(-1, LagramConfig.getBubbleGlassPreset());
+        assertFalse(LagramConfig.applyBubbleGlassPreset(99));
+        assertEquals(69, LagramConfig.glassMessagesAlpha);
+        assertTrue(LagramConfig.glassMessages);
+        assertTrue(LagramConfig.showBubbleTails);
+        LagramConfig.toggleGlassMessagesBorder();
+        LagramConfig.applyBubbleGlassPreset(3);
+        assertEquals(69, LagramConfig.glassMessagesAlpha);
+        assertFalse(LagramConfig.glassMessagesBorder);
+    }
+
 }

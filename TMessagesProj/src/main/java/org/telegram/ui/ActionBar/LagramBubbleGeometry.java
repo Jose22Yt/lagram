@@ -21,6 +21,14 @@ public final class LagramBubbleGeometry {
     public void build(Path result, float left, float top, float right, float bottom,
                       float radius, float nearRadius, float density, boolean outgoing,
                       boolean mergedTop, boolean mergedBottom, boolean hasTail, boolean buttonsBottom) {
+        build(result, left, top, right, bottom, radius, nearRadius, density, outgoing,
+                mergedTop, mergedBottom, hasTail, buttonsBottom, true);
+    }
+
+    public void build(Path result, float left, float top, float right, float bottom,
+                      float radius, float nearRadius, float density, boolean outgoing,
+                      boolean mergedTop, boolean mergedBottom, boolean hasTail, boolean buttonsBottom,
+                      boolean showTail) {
         result.rewind();
         if (right <= left || bottom <= top || density <= 0) return;
         // Work in outgoing coordinates; the final mirror preserves all four neighbor cases.
@@ -36,7 +44,7 @@ public final class LagramBubbleGeometry {
         rect.set(left, top, bodyRight, bottom);
         result.addRoundRect(rect, corners, Path.Direction.CW);
 
-        if (hasTail && !mergedBottom && !buttonsBottom) {
+        if (hasTail && showTail && !mergedBottom && !buttonsBottom) {
             tail.rewind();
             if (radius >= 14f * density) {
                 tail.moveTo(bodyRight - 9f * density, bottom - 8.5f * density);

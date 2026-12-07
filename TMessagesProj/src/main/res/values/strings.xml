@@ -12251,4 +12251,25 @@
     <string name="LagramMusicReverse">Reverse order</string>
     <string name="LagramPlayerOpenError">The music player could not be opened. Copy the diagnostics to investigate this error.</string>
     <string name="LagramCopyDiagnostics">Copy diagnostics</string>
+    <string name="LagramBubbleGlassTitle">Bubbles and Glass</string>
+    <string name="LagramBubbleGlassSummary">Live preview, finishes, opacity and bubble details</string>
+    <string name="LagramBubbleGlassStyles">Quick finishes</string>
+    <string name="LagramBubbleGlassControls">Glass appearance</string>
+    <string name="LagramBubbleGlassGeometry">Bubble shape</string>
+    <string name="LagramBubbleGlassLiveInfo">Real Lagram messages on your current wallpaper. Finishes keep your text size and bubble radius.</string>
+    <string name="LagramBubbleGlassRadiusInfo">This is the same radius used in the original Telegram chat settings.</string>
+    <string name="LagramBubbleGlassClear">Crystal</string>
+    <string name="LagramBubbleGlassSolid">Solid iOS</string>
+    <string name="LagramBubbleGlassCompact">Compact</string>
+    <string name="LagramBubbleGlassLiquidDesc">68% opacity · with tails</string>
+    <string name="LagramBubbleGlassClearDesc">48% opacity · with tails</string>
+    <string name="LagramBubbleGlassSolidDesc">Solid · with tails</string>
+    <string name="LagramBubbleGlassCompactDesc">Solid · without tails</string>
+    <string name="LagramBubbleGlassPreview">Live preview</string>
+    <string name="LagramBubbleGlassGlassSwitch">Glass effect</string>
+    <string name="LagramBubbleGlassOpacity">Opacity</string>
+    <string name="LagramBubbleGlassBorder">Border highlight</string>
+    <string name="LagramBubbleGlassTails">Bubble tails</string>
+    <string name="LagramBubbleGlassRadius">Rounding</string>
+    <string name="LagramBubbleGlassBars">Glass on chat bars</string>
 </resources>
