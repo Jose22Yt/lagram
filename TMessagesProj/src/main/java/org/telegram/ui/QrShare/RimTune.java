@@ -1,5 +1,7 @@
 package org.telegram.ui.QrShare;
 
+import org.telegram.ui.lagram.LagramGlassEdgeStyle;
+
 /**
  * The values of the glass, the light band and the QR intro, as tuned by the designer ("Dark out" rim, Glass Lab).
  * Four element groups for the rim (Big: close, bottom buttons, tab island; Small: chip, badge; Sheet: layers and
@@ -25,11 +27,17 @@ final class RimTune {
     // Lagram: the glass body and its rim share one boundary. A negative inset grew only
     // the rim, exposing a strip of raw backdrop between the fill and the dark sides.
     static final float[][] g = {
-        {1.1f, 27, 1.05f, 23, 1.15f, 33, 3.8f, 1, 0, 1, 1, 2, 3},  // Big
-        {0.83f, 27, 0.79f, 23, 0.86f, 33, 3.8f, 1, 0, 0.6f, 1, 2, 3}, // Small
-        {1.1f, 27, 1.05f, 23, 1.15f, 18, 3.8f, 1, 0, 1.2f, 1, 2, 3},  // Sheet: subtler dark sides (18%)
-        {0.83f, 13, 0.79f, 11, 0.86f, 16, 3.8f, 1, 0, 0.6f, 1, 1, 1.5f}, // Swatch: Small lines, about half the strength
+        edge(LagramGlassEdgeStyle.CONTROLS),
+        edge(LagramGlassEdgeStyle.SMALL),
+        edge(LagramGlassEdgeStyle.SHEETS),
+        edge(LagramGlassEdgeStyle.SWATCHES),
     };
+
+    private static float[] edge(LagramGlassEdgeStyle.Rim rim) {
+        return new float[]{rim.topWidthDp, rim.topWhitePercent, rim.bottomWidthDp, rim.bottomWhitePercent,
+                rim.ringWidthDp, rim.sideDarkPercent, 3.8f, 1, 0, rim.ringWidthDp, 1,
+                rim.topDarkPercent, rim.bottomDarkPercent};
+    }
 
     // global parameters
     static final int TILT_DEG = 0, TILT_BAL = 1, BLUR = 2, FILL = 3, V_TOP = 4, V_BOTTOM = 5, V_SIDE = 6, V_WHITE_HALF = 7, V_DARK_HALF = 8,
@@ -38,5 +46,5 @@ final class RimTune {
     static final float[] v = {20, 10, 17.5f, 6, 85, 55, 26, 50, 40, 5, 7, 9, 33, 46, 24, 0, 30, 45, 67, 15, 70, 139, 100, 61, 193, 4, 2, 100, 55, 0.3f, 100, 30, 1.5f, 2.5f, 0, 1, 1.3f, 200, 0.7f, 207, 0, 0, 3.5f, 0, 1.5f, 2.5f, 34, 27, 360, 780, 1.1f, 920, 1, 10};
 
     /** The values never change; shaders built from them are built once. */
-    static final int version = 1;
+    static final int version = 2;
 }

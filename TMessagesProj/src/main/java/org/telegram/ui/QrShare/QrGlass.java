@@ -30,7 +30,9 @@ public final class QrGlass {
 
     /** The rim of the big controls (close, bottom buttons): for glass drawn outside the QR screen (the passcode keys). */
     public static final int RIM_BIG = RimTune.BIG;
+    public static final int RIM_SMALL = RimTune.SMALL;
     public static final int RIM_SHEET = RimTune.SHEET;
+    public static final int RIM_SWATCH = RimTune.SWATCH;
 
     /** The white fill of the controls' glass on a dark scene. */
     public static int controlFill() {

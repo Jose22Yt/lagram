@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 import androidx.annotation.ColorInt;
 import androidx.annotation.Px;
 import androidx.core.graphics.ColorUtils;
+import org.telegram.ui.lagram.LagramGlassEdgeStyle;
 
 /**
  * How the edge of a glass shape catches the light. Inside: two crescents, each the shape minus its own copy shifted along
@@ -110,31 +111,32 @@ public final class GlassRim {
 
     /** Close, bottom buttons, tab island. */
     public static GlassRim qrBig() {
-        return qr(1.1f, 27, 1.05f, 23, 1.15f, 33, 2, 3);
+        return qr(LagramGlassEdgeStyle.CONTROLS);
     }
 
     /** Chips, badges. */
     public static GlassRim qrSmall() {
-        return qr(0.83f, 27, 0.79f, 23, 0.86f, 33, 2, 3);
+        return qr(LagramGlassEdgeStyle.SMALL);
     }
 
     /** Sheets and islands: subtler dark sides. */
     public static GlassRim qrSheet() {
-        return qr(1.1f, 27, 1.05f, 23, 1.15f, 18, 2, 3);
+        return qr(LagramGlassEdgeStyle.SHEETS);
     }
 
     /** Swatches: the small lines at about half the strength. */
     public static GlassRim qrSwatch() {
-        return qr(0.83f, 13, 0.79f, 11, 0.86f, 16, 1, 1.5f);
+        return qr(LagramGlassEdgeStyle.SWATCHES);
     }
 
-    private static GlassRim qr(float topDp, int topWhite, float bottomDp, int bottomWhite, float ringDp, int ringSides, float ringTop, float ringBottom) {
+    private static GlassRim qr(LagramGlassEdgeStyle.Rim rim) {
         return new GlassRim(LIGHT_TOP,
-            dpf2(topDp), white(topWhite), dpf2(bottomDp), white(bottomWhite),
-            dpf2(ringDp), 0xFF000000, ringTop / 100f, ringBottom / 100f, ringSides / 100f, 3.8f);
+            dpf2(rim.topWidthDp), white(rim.topWhitePercent), dpf2(rim.bottomWidthDp), white(rim.bottomWhitePercent),
+            dpf2(rim.ringWidthDp), 0xFF000000, rim.topDarkPercent / 100f, rim.bottomDarkPercent / 100f,
+            rim.sideDarkPercent / 100f, 3.8f);
     }
 
-    private static int white(int percent) {
+    private static int white(float percent) {
         return (Math.round(255 * percent / 100f) << 24) | 0xFFFFFF;
     }
 }

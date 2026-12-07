@@ -16,6 +16,9 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LagramMusicPlusHelper;
+import org.telegram.ui.Components.blur3.drawable.GlassRim;
+import org.telegram.ui.Components.blur3.drawable.GlassRimRenderer;
+import java.util.Arrays;
 import java.lang.reflect.Field;
 import static org.junit.Assert.*;
 
@@ -57,7 +60,7 @@ public class LagramQrGlassRimTest {
         for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
             AndroidUtilities.density = density;
             for (float width : new float[]{40, 144, 280}) {
-                for (int group : new int[]{QrGlass.RIM_BIG, QrGlass.RIM_SHEET}) {
+                for (int group : new int[]{QrGlass.RIM_BIG, QrGlass.RIM_SMALL, QrGlass.RIM_SHEET, QrGlass.RIM_SWATCH}) {
                     RectF body = new RectF(16 * density, 16 * density,
                             (16 + width) * density, 56 * density);
                     Bitmap bitmap = Bitmap.createBitmap((int) Math.ceil(body.right + 16 * density),
@@ -67,9 +70,9 @@ public class LagramQrGlassRimTest {
                     int adjacentLeft = (int) Math.ceil(body.left) - 1;
                     int adjacentRight = (int) Math.floor(body.right);
                     assertTrue("left gutter at density=" + density + " width=" + width,
-                            Color.alpha(bitmap.getPixel(adjacentLeft, y)) > 4);
+                            Color.alpha(bitmap.getPixel(adjacentLeft, y)) > (group == QrGlass.RIM_SWATCH ? 0 : 4));
                     assertTrue("right gutter at density=" + density + " width=" + width,
-                            Color.alpha(bitmap.getPixel(adjacentRight, y)) > 4);
+                            Color.alpha(bitmap.getPixel(adjacentRight, y)) > (group == QrGlass.RIM_SWATCH ? 0 : 4));
                     int beyondRim = (int) Math.floor(body.left - 2.5f * density);
                     assertEquals("detached outer ring", 0, Color.alpha(bitmap.getPixel(beyondRim, y)));
                     bitmap.recycle();
@@ -118,6 +121,41 @@ public class LagramQrGlassRimTest {
         assertTrue(cache.size() <= 2 * 1024 * 1024);
         assertTrue(cache.evictionCount() > 0);
         image.recycle();
+    }
+
+    @Test public void fineEdgeKeepsBrightCrestsAndLowSideInkInBothPainters() {
+        for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
+            AndroidUtilities.density = density;
+            RectF body = new RectF(16 * density, 16 * density, 216 * density, 56 * density);
+            for (boolean pathPainter : new boolean[]{false, true}) {
+                Bitmap image = Bitmap.createBitmap((int) Math.ceil(232 * density),
+                        (int) Math.ceil(72 * density), Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(image);
+                if (pathPainter) {
+                    float[] radii = new float[8]; Arrays.fill(radii, 20 * density);
+                    new GlassRimRenderer().draw(canvas, body.left, body.top, body.right, body.bottom,
+                            radii, GlassRim.qrBig(), 1);
+                } else {
+                    assertTrue(QrGlass.drawRim(canvas, body, 20 * density, QrGlass.RIM_BIG, 1));
+                }
+                float sideInk = 0;
+                int peakSide = 0;
+                for (int x = (int) Math.floor(body.left - 4 * density); x < body.left; x++) {
+                    int alpha = Color.alpha(image.getPixel(x, (int) body.centerY()));
+                    sideInk += alpha / 255f;
+                    peakSide = Math.max(peakSide, alpha);
+                }
+                // Integrated coverage rejects the old wide 1.15dp/33% dark side ring.
+                assertTrue("side contour too heavy: " + sideInk / density + " path=" + pathPainter + " density=" + density, sideInk / density < .17f);
+                assertTrue("side contour disappeared", sideInk / density > .025f);
+                if (density >= 2.625f) {
+                    int x = (int) body.centerX();
+                    assertTrue("top crest lost its light", Color.alpha(image.getPixel(x, (int) body.top)) > peakSide);
+                    assertTrue("bottom crest lost its light", Color.alpha(image.getPixel(x, (int) body.bottom - 1)) > peakSide);
+                }
+                image.recycle();
+            }
+        }
     }
 
     @Test public void nativeBlurCapabilityIsIndependentOfTelegramPreferences() {
