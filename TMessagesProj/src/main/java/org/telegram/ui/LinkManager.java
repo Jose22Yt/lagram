@@ -1164,10 +1164,7 @@ public class LinkManager {
 //                scrollTo("nightmode?") // TODO
             if ("auto-night-mode".equalsIgnoreCase(second))
                 scrollTo("nightThemeRow");
-            if ("text-size".equalsIgnoreCase(second))
-                scrollTo("textSizeRow");
-            if ("message-corners".equalsIgnoreCase(second))
-                scrollTo("bubbleRadiusRow");
+            // Legacy text-size/message-corners links open Appearance without targeting removed controls.
             if ("animations".equalsIgnoreCase(second))
                 scrollTo("liteModeRow");
             if ("stickers-and-emoji".equalsIgnoreCase(second))
