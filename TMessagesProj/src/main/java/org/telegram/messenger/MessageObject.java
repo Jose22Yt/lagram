@@ -8805,7 +8805,10 @@ public class MessageObject {
             }
         } else if (maxWidth == 0) {
             final boolean needDrawAvatarInternal = needDrawAvatarInternal();
-            maxWidth = generatedWithMinSize - dp(type == TYPE_ARTICLE ? 40 : 80);
+            maxWidth = type == TYPE_TEXT
+                    ? (int) (LagramBubbleMetrics.maximumBubbleWidth(generatedWithMinSize / AndroidUtilities.density)
+                            * AndroidUtilities.density) - dp(2 * LagramBubbleMetrics.TEXT_SIDE_INSET + LagramBubbleMetrics.TAIL_WIDTH)
+                    : generatedWithMinSize - dp(type == TYPE_ARTICLE ? 40 : 80);
             if (sideMenuEnabled) {
                 // A rich message fills this width: the side menu shifts its bubble as far as the cell
                 // does (ChatMessageCell#getBackgroundDrawableLeft), one dp more as for the avatar.
@@ -8918,6 +8921,9 @@ public class MessageObject {
 
     public static StaticLayout makeStaticLayout(CharSequence text_, TextPaint paint, int width, float lineSpacingMult, float lineSpacingAdd, boolean dontIncludePad, Layout.Alignment alignment) {
         if (width <= 0) width = 1;
+        if (paint == Theme.chat_msgTextPaint && lineSpacingAdd == 0f && !dontIncludePad) {
+            lineSpacingAdd = paint.getTextSize() * LagramBubbleMetrics.TEXT_LINE_SPACING;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             final CharSequence text = /* Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ?
                 PrecomputedText.create(text_, new PrecomputedText.Params.Builder(paint).build()) :*/ text_;

@@ -1,0 +1,30 @@
+package org.telegram.messenger;
+
+/**
+ * Lagram's native bubble contract. Logical iOS points map to Android density-independent
+ * units, never to physical display DPI. See docs/native-bubbles.md for pinned upstream sources.
+ */
+public final class LagramBubbleMetrics {
+    public static final int TEXT_SIZE = 17;
+    public static final int CORNER_RADIUS = 16;
+    public static final int MERGED_RADIUS = 8;
+    public static final int MEDIA_RADIUS = 15;
+    public static final int TEXT_SIDE_INSET = 11;
+    public static final int TAIL_WIDTH = 6;
+    public static final int MIN_BODY_WIDTH = 40;
+    public static final int MIN_BODY_HEIGHT = 35;
+    public static final float TEXT_LINE_SPACING = 0.12f;
+
+    private LagramBubbleMetrics() {}
+
+    // ChatMessageItemWidthFill.widthFor, compact layout (also the upstream default).
+    public static float maximumBubbleWidth(float availableWidth) {
+        return Math.max(1f, availableWidth <= 500f
+                ? availableWidth - 36f : (float) Math.floor(availableWidth * 0.85f));
+    }
+
+    public static int textSizeForSystemScale(float scale) {
+        if (Float.isNaN(scale) || Float.isInfinite(scale) || scale <= 0) scale = 1f;
+        return Math.max(1, Math.round(TEXT_SIZE * scale));
+    }
+}

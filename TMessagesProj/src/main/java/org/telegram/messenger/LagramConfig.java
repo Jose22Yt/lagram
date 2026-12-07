@@ -52,12 +52,6 @@ public final class LagramConfig {
     public static final int FOLDER_TABS_ICON_ONLY = 1;
     public static final int FOLDER_TABS_TEXT_ONLY = 2;
 
-    // Corner rounding presets
-    public static final int ROUNDING_DEFAULT = 0;
-    public static final int ROUNDING_ROUND = 1;
-    public static final int ROUNDING_SQUIRCLE = 2;
-    public static final int ROUNDING_SQUARE = 3;
-
     // Delete message effects
     public static final int DELETE_EFFECT_DEFAULT = 0;
     public static final int DELETE_EFFECT_THANOS = 1;
@@ -163,7 +157,6 @@ public final class LagramConfig {
     public static boolean showIdAndDc = true;
     public static boolean idFormatBotApi = false;
     public static boolean useSystemFonts = false;
-    public static boolean showBubbleTails = true;
     public static boolean glassMessages = false;
     public static int glassMessagesAlpha = 75;
     public static boolean glassMessagesBorder = true;
@@ -171,7 +164,6 @@ public final class LagramConfig {
     public static int folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
     public static boolean showFolderCounters = true;
     public static boolean rememberLastFolder = false;
-    public static int roundingPreset = ROUNDING_DEFAULT;
 
     // Main Bottom Navigation Bar Customization (inspired by Bottom Bar Customizer)
     public static final int MAIN_TABS_WIDTH_AUTO = 0;
@@ -339,7 +331,6 @@ public final class LagramConfig {
         showIdAndDc = prefs.getBoolean("showIdAndDc", true);
         idFormatBotApi = prefs.getBoolean("idFormatBotApi", false);
         useSystemFonts = prefs.getBoolean("useSystemFonts", false);
-        showBubbleTails = prefs.getBoolean("showBubbleTails", true);
         glassMessages = prefs.getBoolean("glassMessages", false);
         glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
         glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
@@ -347,7 +338,6 @@ public final class LagramConfig {
         folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
         showFolderCounters = prefs.getBoolean("showFolderCounters", true);
         rememberLastFolder = prefs.getBoolean("rememberLastFolder", false);
-        roundingPreset = prefs.getInt("roundingPreset", ROUNDING_DEFAULT);
 
         // Main Bottom Navigation Bar
         mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", true);
@@ -636,13 +626,6 @@ public final class LagramConfig {
         return useSystemFonts;
     }
 
-    public static boolean toggleShowBubbleTails() {
-        ensureLoaded();
-        showBubbleTails = !showBubbleTails;
-        saveBoolean("showBubbleTails", showBubbleTails);
-        return showBubbleTails;
-    }
-
     public static boolean toggleGlassMessages() {
         ensureLoaded();
         glassMessages = !glassMessages;
@@ -690,14 +673,8 @@ public final class LagramConfig {
         return rememberLastFolder;
     }
 
-    public static void setRoundingPreset(int preset) {
-        ensureLoaded();
-        roundingPreset = preset;
-        saveInt("roundingPreset", roundingPreset);
-    }
-
     public static int getEffectiveBubbleRadiusDp() {
-        return 15;
+        return LagramBubbleMetrics.CORNER_RADIUS;
     }
 
     // --- Main Bottom Navigation Bar setters/toggles ---
@@ -1754,7 +1731,6 @@ public final class LagramConfig {
             obj.put("showIdAndDc", showIdAndDc);
             obj.put("idFormatBotApi", idFormatBotApi);
             obj.put("useSystemFonts", useSystemFonts);
-            obj.put("showBubbleTails", showBubbleTails);
             obj.put("glassMessages", glassMessages);
             obj.put("glassMessagesAlpha", glassMessagesAlpha);
             obj.put("glassMessagesBorder", glassMessagesBorder);
@@ -1762,7 +1738,6 @@ public final class LagramConfig {
             obj.put("folderTabsStyle", folderTabsStyle);
             obj.put("showFolderCounters", showFolderCounters);
             obj.put("rememberLastFolder", rememberLastFolder);
-            obj.put("roundingPreset", roundingPreset);
             obj.put("mainTabsShowContacts", mainTabsShowContacts);
             obj.put("mainTabsShowCalls", mainTabsShowCalls);
             obj.put("mainTabsShowSettings", mainTabsShowSettings);
@@ -1888,7 +1863,6 @@ public final class LagramConfig {
             if (obj.has("showIdAndDc")) editor.putBoolean("showIdAndDc", obj.getBoolean("showIdAndDc"));
             if (obj.has("idFormatBotApi")) editor.putBoolean("idFormatBotApi", obj.getBoolean("idFormatBotApi"));
             if (obj.has("useSystemFonts")) editor.putBoolean("useSystemFonts", obj.getBoolean("useSystemFonts"));
-            if (obj.has("showBubbleTails")) editor.putBoolean("showBubbleTails", obj.getBoolean("showBubbleTails"));
             if (obj.has("glassMessages")) editor.putBoolean("glassMessages", obj.getBoolean("glassMessages"));
             if (obj.has("glassMessagesAlpha")) editor.putInt("glassMessagesAlpha", clampInt(obj.getInt("glassMessagesAlpha"), 20, 100));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
@@ -1896,7 +1870,6 @@ public final class LagramConfig {
             if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", clampInt(obj.getInt("folderTabsStyle"), FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY));
             if (obj.has("showFolderCounters")) editor.putBoolean("showFolderCounters", obj.getBoolean("showFolderCounters"));
             if (obj.has("rememberLastFolder")) editor.putBoolean("rememberLastFolder", obj.getBoolean("rememberLastFolder"));
-            if (obj.has("roundingPreset")) editor.putInt("roundingPreset", clampInt(obj.getInt("roundingPreset"), ROUNDING_DEFAULT, ROUNDING_SQUARE));
             if (obj.has("mainTabsShowContacts")) editor.putBoolean("mainTabsShowContacts", obj.getBoolean("mainTabsShowContacts"));
             if (obj.has("mainTabsShowCalls")) editor.putBoolean("mainTabsShowCalls", obj.getBoolean("mainTabsShowCalls"));
             if (obj.has("mainTabsShowSettings")) editor.putBoolean("mainTabsShowSettings", obj.getBoolean("mainTabsShowSettings"));
@@ -2017,7 +1990,6 @@ public final class LagramConfig {
         showIdAndDc = true;
         idFormatBotApi = false;
         useSystemFonts = false;
-        showBubbleTails = true;
         glassMessages = false;
         glassMessagesAlpha = 75;
         glassMessagesBorder = true;
@@ -2025,7 +1997,6 @@ public final class LagramConfig {
         folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
         showFolderCounters = true;
         rememberLastFolder = false;
-        roundingPreset = ROUNDING_DEFAULT;
         mainTabsShowContacts = true;
         mainTabsShowCalls = false;
         mainTabsShowSettings = true;

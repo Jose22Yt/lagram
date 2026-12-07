@@ -17,7 +17,6 @@ import java.util.ArrayList;
 public class LagramAppearanceActivity extends UniversalFragment {
 
     public static final int SUB_HOME = 0;
-    public static final int SUB_BUBBLES_AND_GLASS = 1;
     public static final int SUB_FOLDERS = 2;
     public static final int SUB_CLEAN_UI = 3;
     public static final int SUB_INTERFACE_DETAILS = 4;
@@ -25,7 +24,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
 
     private final int subPage;
 
-    private static final int ID_NAV_BUBBLES = 100;
     private static final int ID_NAV_FOLDERS = 101;
     private static final int ID_NAV_CLEAN_UI = 102;
     private static final int ID_NAV_DETAILS = 103;
@@ -43,13 +41,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
     private static final int ID_TABS_SAVED = 69;
     private static final int ID_TABS_LAGRAM = 70;
 
-    private static final int ID_PREVIEW_BUBBLES = 1;
-    private static final int ID_GLASS_MESSAGES = 2;
-    private static final int ID_GLASS_ALPHA = 3;
-    private static final int ID_GLASS_BORDER = 4;
-    private static final int ID_BUBBLE_TAILS = 5;
-    private static final int ID_ROUNDING_PRESET = 6;
-    private static final int ID_CHAT_EDGE_BLUR = 7;
     private static final int ID_IOS27_BOTTOM_BAR = 9;
     private static final int ID_AMOLED_BACKDROP = 10;
     private static final int ID_ANIM_SPEED = 11;
@@ -83,8 +74,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
     @Override
     protected CharSequence getTitle() {
         switch (subPage) {
-            case SUB_BUBBLES_AND_GLASS:
-                return LocaleController.getString(R.string.LagramLiquidGlassHeader);
             case SUB_FOLDERS:
                 return LocaleController.getString(R.string.LagramFoldersHeader);
             case SUB_CLEAN_UI:
@@ -176,13 +165,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader("Chats y estilo visual"));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_NAV_BUBBLES,
-                    R.drawable.msg_theme,
-                    "Burbujas y Glass",
-                    "Vista previa real sobre tu fondo, presets, borde y redondeo",
-                    LagramConfig.glassMessages ? (LagramConfig.glassMessagesAlpha + "%") : (LagramConfig.getEffectiveBubbleRadiusDp() + "dp")
-            ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_DETAILS,
                     R.drawable.msg_info,
@@ -293,46 +275,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
                     LagramConfig.mainTabsShowLagram
             ));
             items.add(UItem.asShadow("Los cambios se aplican automáticamente al volver a la pantalla principal."));
-            return;
-        }
-
-        if (subPage == SUB_BUBBLES_AND_GLASS) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramLiquidGlassHeader)));
-            items.add(LagramSettingsComponents.RealChatMessagesPreviewCell.Factory.of(
-                    ID_PREVIEW_BUBBLES, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_BUBBLES_AND_GLASS));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_GLASS_MESSAGES,
-                    R.drawable.msg_theme,
-                    LocaleController.getString(R.string.LagramGlassMessages),
-                    "Burbujas traslúcidas reales sobre el fondo del chat",
-                    LagramConfig.glassMessages
-            ));
-            if (LagramConfig.glassMessages) {
-                items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                        ID_GLASS_ALPHA,
-                        LocaleController.getString(R.string.LagramGlassMessagesAlpha),
-                        25, 100, LagramConfig.glassMessagesAlpha, 75, "%",
-                        val -> {
-                            LagramConfig.setGlassMessagesAlpha(val);
-                            refreshLivePreviews();
-                        }
-                ));
-                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                        ID_GLASS_BORDER,
-                        R.drawable.msg_photos,
-                        LocaleController.getString(R.string.LagramGlassMessagesBorder),
-                        "Reflejo cristalino degradado en el contorno de cada burbuja",
-                        LagramConfig.glassMessagesBorder
-                ));
-            }
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_CHAT_EDGE_BLUR,
-                    R.drawable.msg_photo_blur,
-                    LocaleController.getString(R.string.LagramChatEdgeBlur),
-                    "Desenfoque en tiempo real detrás de la barra superior e inferior",
-                    LagramConfig.chatEdgeBlur
-            ));
-            items.add(UItem.asShadow(null));
             return;
         }
 
@@ -475,9 +417,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-            case ID_NAV_BUBBLES:
-                presentFragment(new LagramBubblesActivity());
-                return;
+
             case ID_NAV_FOLDERS:
                 presentFragment(new LagramFolderBarActivity());
                 return;
@@ -529,28 +469,6 @@ public class LagramAppearanceActivity extends UniversalFragment {
                 break;
             case ID_TABS_LAGRAM:
                 newVal = LagramConfig.toggleMainTabsShowLagram();
-                checkChanged = true;
-                break;
-            case ID_GLASS_MESSAGES:
-                newVal = LagramConfig.toggleGlassMessages();
-                checkChanged = true;
-                if (listView != null && listView.adapter != null) {
-                    listView.adapter.update(true);
-                }
-                refreshLivePreviews();
-                break;
-            case ID_GLASS_BORDER:
-                newVal = LagramConfig.toggleGlassMessagesBorder();
-                checkChanged = true;
-                refreshLivePreviews();
-                break;
-            case ID_BUBBLE_TAILS:
-                newVal = LagramConfig.toggleShowBubbleTails();
-                checkChanged = true;
-                refreshLivePreviews();
-                break;
-            case ID_CHAT_EDGE_BLUR:
-                newVal = LagramConfig.toggleChatEdgeBlur();
                 checkChanged = true;
                 break;
             case ID_IOS27_BOTTOM_BAR:

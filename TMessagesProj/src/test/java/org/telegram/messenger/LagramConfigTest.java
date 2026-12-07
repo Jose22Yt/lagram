@@ -85,10 +85,13 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void nativeIosBubbleRadiusIsAlwaysFifteenDp() {
-        assertEquals(15, LagramConfig.getEffectiveBubbleRadiusDp());
-        LagramConfig.setRoundingPreset(LagramConfig.ROUNDING_SQUARE);
-        assertEquals(15, LagramConfig.getEffectiveBubbleRadiusDp());
+    public void nativeBubbleGeometryIgnoresObsoleteBackupCustomization() throws Exception {
+        assertEquals(16, LagramConfig.getEffectiveBubbleRadiusDp());
+        LagramConfig.importFromJson("{\"roundingPreset\":3,\"showBubbleTails\":false}");
+        assertEquals(16, LagramConfig.getEffectiveBubbleRadiusDp());
+        JSONObject backup = new JSONObject(LagramConfig.exportToJson());
+        assertFalse(backup.has("roundingPreset"));
+        assertFalse(backup.has("showBubbleTails"));
     }
 
     @Test

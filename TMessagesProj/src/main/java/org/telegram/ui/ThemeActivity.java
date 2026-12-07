@@ -570,66 +570,12 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private boolean setBubbleRadius(int size, boolean layout) {
-        if (size != SharedConfig.bubbleRadius) {
-            SharedConfig.bubbleRadius = size;
-            SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-            SharedPreferences.Editor editor = preferences.edit();
-            editor.putInt("bubbleRadius", SharedConfig.bubbleRadius);
-            editor.commit();
-
-            RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(textSizeRow);
-            if (holder != null && holder.itemView instanceof TextSizeCell) {
-                TextSizeCell cell = (TextSizeCell) holder.itemView;
-                ChatMessageCell[] cells = cell.messagesCell.getCells();
-                for (int a = 0; a < cells.length; a++) {
-                    cells[a].getMessageObject().resetLayout();
-                    cells[a].requestLayout();
-                }
-                cell.invalidate();
-            }
-
-            holder = listView.findViewHolderForAdapterPosition(bubbleRadiusRow);
-            if (holder != null && holder.itemView instanceof BubbleRadiusCell) {
-                BubbleRadiusCell cell = (BubbleRadiusCell) holder.itemView;
-                if (layout) {
-                    cell.requestLayout();
-                } else {
-                    cell.invalidate();
-                }
-            }
-
-            updateMenuItem();
-            return true;
-        }
+        // Bubble geometry and typography are native Lagram invariants.
         return false;
     }
 
     private boolean setFontSize(int size) {
-        if (size != SharedConfig.fontSize) {
-            SharedConfig.fontSize = size;
-            SharedConfig.fontSizeIsDefault = false;
-            SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-            if (preferences == null) {
-                return false;
-            }
-            SharedPreferences.Editor editor = preferences.edit();
-            editor.putInt("fons_size", SharedConfig.fontSize);
-            editor.commit();
-
-            Theme.createCommonMessageResources();
-
-            RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(textSizeRow);
-            if (holder != null && holder.itemView instanceof TextSizeCell) {
-                TextSizeCell cell = (TextSizeCell) holder.itemView;
-                ChatMessageCell[] cells = cell.messagesCell.getCells();
-                for (int a = 0; a < cells.length; a++) {
-                    cells[a].getMessageObject().resetLayout();
-                    cells[a].requestLayout();
-                }
-            }
-            updateMenuItem();
-            return true;
-        }
+        // Bubble geometry and typography are native Lagram invariants.
         return false;
     }
 
@@ -763,8 +709,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             createNewThemeRow = rowCount++;
             lastShadowRow = rowCount++;
         } else if (currentType == THEME_TYPE_BASIC) {
-            textSizeHeaderRow = rowCount++;
-            textSizeRow = rowCount++;
             backgroundRow = rowCount++;
             changeUserColor = rowCount++;
             newThemeInfoRow = rowCount++;
@@ -772,10 +716,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
             themeListRow2 = rowCount++;
             themeInfoRow = rowCount++;
-
-            bubbleRadiusHeaderRow = rowCount++;
-            bubbleRadiusRow = rowCount++;
-            bubbleRadiusInfoRow = rowCount++;
 
             chatListHeaderRow = rowCount++;
             chatListRow = rowCount++;
@@ -1789,9 +1729,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             menuItem.hideSubItem(share_theme);
             menuItem.hideSubItem(edit_theme);
         }
-        int fontSize = AndroidUtilities.isTablet() ? 18 : 16;
         Theme.ThemeInfo currentTheme = Theme.getCurrentTheme();
-        if (SharedConfig.fontSize != fontSize || SharedConfig.bubbleRadius != 17 || !currentTheme.firstAccentIsDefault || currentTheme.currentAccentId != Theme.DEFALT_THEME_ACCENT_ID || accent != null && accent.overrideWallpaper != null && !Theme.DEFAULT_BACKGROUND_SLUG.equals(accent.overrideWallpaper.slug)) {
+        if (!currentTheme.firstAccentIsDefault || currentTheme.currentAccentId != Theme.DEFALT_THEME_ACCENT_ID || accent != null && accent.overrideWallpaper != null && !Theme.DEFAULT_BACKGROUND_SLUG.equals(accent.overrideWallpaper.slug)) {
             menuItem.showSubItem(reset_settings);
         } else {
             menuItem.hideSubItem(reset_settings);
