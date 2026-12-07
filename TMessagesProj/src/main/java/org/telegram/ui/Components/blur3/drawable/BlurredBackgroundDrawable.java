@@ -30,6 +30,7 @@ import androidx.core.math.MathUtils;
 
 import org.telegram.messenger.utils.RadiiUtils;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.Components.blur3.Blur3HashImpl;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
@@ -384,9 +385,25 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return this;
     }
 
+    private boolean lastQrSheetRim;
+
+    private boolean usesLagramQrGlassRim() {
+        return rim == null && !evenRim && (outlineColor == 0 || outlineWidth <= 0f)
+                && (strokeColorTop != 0 || strokeColorBottom != 0);
+    }
+
     private GlassRim getRim() {
         if (rim != null) {
             return rim;
+        }
+        if (usesLagramQrGlassRim()) {
+            final boolean sheetSized = boundProps.boundsWithPadding.height() > dp(68);
+            if (rimFromColors == null || lastQrSheetRim != sheetSized) {
+                lastQrSheetRim = sheetSized;
+                GlassRim base = sheetSized ? GlassRim.qrSheet() : GlassRim.qrBig();
+                rimFromColors = base.withLightAngle(lightAngle);
+            }
+            return rimFromColors;
         }
         if (rimFromColors == null) {
             rimFromColors = evenRim
@@ -404,6 +421,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private void drawRim(Canvas canvas, float alpha) {
         final Rect r = boundProps.boundsWithPadding;
+        if (usesLagramQrGlassRim() && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
+            final float radius = Math.min(boundProps.radii[0], Math.min(boundProps.body.width(), boundProps.body.height()) / 2f);
+            QrGlass.drawSheenRound(canvas, boundProps.body, radius, !Theme.isCurrentThemeDark(), alpha);
+        }
         if (boundProps.hasArrow()) {
             rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha);
         } else {

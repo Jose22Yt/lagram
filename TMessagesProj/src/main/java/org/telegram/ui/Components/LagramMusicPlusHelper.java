@@ -63,6 +63,7 @@ import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.drawable.GlassRim;
 import org.telegram.ui.Components.blur3.drawable.GlassRimRenderer;
+import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 
 import java.io.BufferedReader;
@@ -160,9 +161,7 @@ public final class LagramMusicPlusHelper {
             }
             fillPaint.setColor(baseSurface);
 
-            int topStroke = isDark ? (prominent ? 0x5CFFFFFF : 0x46FFFFFF) : 0xFFFFFFFF;
-            int bottomStroke = isDark ? (prominent ? 0x42FFFFFF : 0x32FFFFFF) : 0xE6FFFFFF;
-            rim = GlassRim.of(GlassRim.LIGHT_TOP, dpf2(0.75f), topStroke, dpf2(0.65f), bottomStroke, 0f, 0);
+            rim = (isCircle || radiusPx <= dp(22)) ? GlassRim.qrBig() : GlassRim.qrSheet();
             invalidateSelf();
         }
 
@@ -181,6 +180,7 @@ public final class LagramMusicPlusHelper {
             }
             canvas.drawRoundRect(rect, r, r, fillPaint);
             fillPaint.setAlpha(prevAlpha);
+            QrGlass.drawSheenRound(canvas, rect, r, !Theme.isCurrentThemeDark(), drawAlpha / 255f);
             if (rim != null) {
                 rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, drawAlpha / 255f);
             }

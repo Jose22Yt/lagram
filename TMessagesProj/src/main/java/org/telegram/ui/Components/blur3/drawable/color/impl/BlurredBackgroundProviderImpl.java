@@ -212,7 +212,7 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
                     }
                     if (isDark) {
-                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.74f));
+                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.44f));
                     }
                     final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.82f : 0.76f;
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
@@ -275,7 +275,7 @@ public class BlurredBackgroundProviderImpl {
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                     }
                     if (isDark) {
-                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.74f));
+                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.44f));
                     }
                     final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
