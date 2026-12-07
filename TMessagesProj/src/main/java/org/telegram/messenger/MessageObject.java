@@ -7079,9 +7079,10 @@ public class MessageObject {
         if (layoutCreated) {
             int newMinSize = AndroidUtilities.isTablet() && eventId != 0 ? dp(530) : getParentWidth();
             float newFontSize = Theme.chat_msgTextPaint != null ? Theme.chat_msgTextPaint.getTextSize() : 0;
-            // A rich message fills its max width, so any change of it must regenerate the layout
-            // (e.g. a Fold's inner tablet chat pane is only ~18dp wider than its cover screen).
-            final int tolerance = type == TYPE_ARTICLE ? 0 : dp(52);
+            // Native text bubbles and rich messages must track every width change. In particular,
+            // the native width policy switches branches at 500 logical units; even 1px can rewrap text.
+            // Retain the older tolerance only for standalone emoji layouts.
+            final int tolerance = type == TYPE_EMOJIS ? dp(52) : 0;
             if (Math.abs(generatedWithMinSize - newMinSize) > tolerance || generatedWithDensity != AndroidUtilities.density || generatedWithFontSize != newFontSize || generatedWithCompactMode != isCompactMode()) {
                 layoutCreated = false;
             }

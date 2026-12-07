@@ -22,3 +22,11 @@ This is the official iPhone client source inspected for this port; “iOS 27” 
 `ChatMessageCell` keeps native Android text selection, timestamp placement, replies, reactions, albums, voice/audio controls and Lagram's existing media behavior. Its text-body width adapter includes Android's 3-unit cell inset and 4 units of drawable padding; these are not new iPhone measurements. Existing Glass rendering/theme colors remain supported. The independent compact/bubble-free mode remains a distinct existing presentation.
 
 The regular body size is 17 at system scale 1; font rasterization and emoji stay with Android. This port does not bundle Apple's system font or claim pixel identity with a specific iPhone. Pixel-level comparison with the requested iPhone build and testing of long messages, RTL, replies, reactions and albums on a device are still required before declaring visual parity.
+
+## Integration regression checks
+
+Clipping and vector drawing share the same complete cached outline. Scroll/shader offsets do not invalidate its geometry; bounds, grouping, keyboard rows, radii, explicit invalidation and density do. Bitmap/shadow caches also invalidate on density changes even when rounded radii stay identical. Shared cache references are released in `finally`, including the original crossfade drawable if a draw swaps it before failing.
+
+`LagramBubbleCacheTest` exercises these lifecycle and reuse rules on Android paths. In the controlled 100-frame clipping/vector-drawing case, the previous code rebuilt the outline 200 times; the corrected code rebuilds it once. This is a geometry-rebuild count, not a device frame-rate measurement.
+
+Plain text layout now invalidates on every available-width change, including the native width policy's 500-unit boundary. Standalone emoji retain their existing tolerance. Isolated tests of the production invalidation block check that boundary as well as font, density and compact-mode changes.

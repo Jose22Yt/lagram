@@ -58,6 +58,8 @@ public class MessageDrawable extends Drawable {
     private boolean lastDirectPathTopNear;
     private boolean lastDirectPathBottomNear;
     private boolean lastDirectPathButtonsBottom;
+    private float lastDirectPathDensity = Float.NaN;
+    private float bitmapCacheDensity = Float.NaN;
     private int currentColor;
     private int currentGradientColor1;
     private int currentGradientColor2;
@@ -380,6 +382,7 @@ public class MessageDrawable extends Drawable {
     }
 
     public Drawable getBackgroundDrawable() {
+        checkBitmapCacheDensity();
         int newRad;
         if (overrideRoundRadius != 0) {
             newRad = overrideRoundRadius;
@@ -504,6 +507,7 @@ public class MessageDrawable extends Drawable {
     }
 
     public Drawable getShadowDrawable() {
+        checkBitmapCacheDensity();
         if (isCrossfadeBackground || isCompact() || LagramConfig.glassMessages) {
             return null;
         }
@@ -589,13 +593,17 @@ public class MessageDrawable extends Drawable {
 
     public void drawCached(Canvas canvas, PathDrawParams patchDrawCacheParams, Paint paintToUse) {
         this.pathDrawCacheParams = patchDrawCacheParams;
-        if (crossfadeFromDrawable != null) {
-            crossfadeFromDrawable.pathDrawCacheParams = patchDrawCacheParams;
+        final MessageDrawable crossfade = crossfadeFromDrawable;
+        if (crossfade != null) {
+            crossfade.pathDrawCacheParams = patchDrawCacheParams;
         }
-        draw(canvas, paintToUse);
-        this.pathDrawCacheParams = null;
-        if (crossfadeFromDrawable != null) {
-            crossfadeFromDrawable.pathDrawCacheParams = null;
+        try {
+            draw(canvas, paintToUse);
+        } finally {
+            this.pathDrawCacheParams = null;
+            if (crossfade != null) {
+                crossfade.pathDrawCacheParams = null;
+            }
         }
     }
 
@@ -630,24 +638,6 @@ public class MessageDrawable extends Drawable {
             }
         }
 
-        int padding = dp(2);
-        int rad;
-        int nearRad;
-        if (overrideRoundRadius != 0) {
-            rad = overrideRoundRadius;
-            nearRad = overrideRoundRadius;
-        } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(getEffectiveBubbleRadiusPx(), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-        } else if (currentType == TYPE_PREVIEW) {
-            rad = dp(6);
-            nearRad = dp(6);
-        } else {
-            rad = getEffectiveBubbleRadiusPx();
-            nearRad = dp(IOS_MERGED_RADIUS_DP);
-        }
-        int smallRad = dp(IOS_MERGED_RADIUS_DP);
-
         Paint p = paintToUse == null ? paint : paintToUse;
 
         if (paintToUse == null && gradientShader != null) {
@@ -657,44 +647,7 @@ public class MessageDrawable extends Drawable {
             gradientShader.setLocalMatrix(matrix);
         }
 
-        int top = Math.max(bounds.top, 0);
-        boolean drawFullBottom, drawFullTop;
-        if (pathDrawCacheParams != null && bounds.height() < currentBackgroundHeight) {
-            drawFullBottom = true;
-            drawFullTop = true;
-        } else {
-            drawFullBottom = true;
-            drawFullTop = true;
-        }
-        Path path;
-        boolean invalidatePath;
-        if (pathDrawCacheParams != null) {
-            path = pathDrawCacheParams.path;
-            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop, rad, nearRad,
-                    currentType, isOut, isTopNear, isBottomNear, botButtonsBottom);
-        } else {
-            path = this.path;
-            invalidatePath = lastDirectPathLeft != bounds.left || lastDirectPathTop != bounds.top
-                    || lastDirectPathRight != bounds.right || lastDirectPathBottom != bounds.bottom
-                    || lastDirectPathRad != rad || lastDirectPathNearRad != nearRad
-                    || lastDirectPathTopNear != isTopNear || lastDirectPathBottomNear != isBottomNear
-                    || lastDirectPathButtonsBottom != botButtonsBottom;
-        }
-        if (invalidatePath || overrideRoundRadius != 0 || forceInvalidatePath) {
-            forceInvalidatePath = false;
-            if (path == this.path) {
-                lastDirectPathLeft = bounds.left;
-                lastDirectPathTop = bounds.top;
-                lastDirectPathRight = bounds.right;
-                lastDirectPathBottom = bounds.bottom;
-                lastDirectPathRad = rad;
-                lastDirectPathNearRad = nearRad;
-                lastDirectPathTopNear = isTopNear;
-                lastDirectPathBottomNear = isBottomNear;
-                lastDirectPathButtonsBottom = botButtonsBottom;
-            }
-            generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, paintToUse != null);
-        }
+        Path path = obtainPath(pathDrawCacheParams);
 
         int savedPaintAlpha = p.getAlpha();
         if (useGlass && paintToUse == null) {
@@ -775,61 +728,81 @@ public class MessageDrawable extends Drawable {
     }
 
     public Path makePath(PathDrawParams pathDrawCacheParams) {
-        Rect bounds = getBounds();
-        int padding = dp(2);
-        int rad;
-        int nearRad;
-        if (overrideRoundRadius != 0) {
-            rad = overrideRoundRadius;
-            nearRad = overrideRoundRadius;
-        } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(getEffectiveBubbleRadiusPx(), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-        } else if (currentType == TYPE_PREVIEW) {
-            rad = dp(6);
-            nearRad = dp(6);
-        } else {
-            rad = getEffectiveBubbleRadiusPx();
-            nearRad = dp(IOS_MERGED_RADIUS_DP);
-        }
-        int smallRad = dp(IOS_MERGED_RADIUS_DP);
-        int top = Math.max(bounds.top, 0);
-        boolean drawFullBottom, drawFullTop;
-        if (pathDrawCacheParams != null && bounds.height() < currentBackgroundHeight) {
-            drawFullBottom = true;
-            drawFullTop = true;
-        } else {
-            drawFullBottom = currentType == TYPE_MEDIA ? topY + bounds.bottom - smallRad * 2 < currentBackgroundHeight : topY + bounds.bottom - rad < currentBackgroundHeight;
-            drawFullTop = topY + rad * 2 >= 0;
-        }
-        Path path;
-        boolean invalidatePath;
-        if (pathDrawCacheParams != null) {
-            path = pathDrawCacheParams.path;
-            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop, rad, nearRad,
-                    currentType, isOut, isTopNear, isBottomNear, botButtonsBottom);
-        } else {
-            path = this.path;
-            invalidatePath = true;
-        }
-        if (invalidatePath || overrideRoundRadius != 0) {
-            generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, true);
-            lastDirectPathLeft = Integer.MIN_VALUE;
-        }
-        return path;
+        return obtainPath(pathDrawCacheParams);
     }
 
-    private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
-        // ChatMessageCell already removes the tail column on TYPE_MEDIA/merged rows.
-        // The source uses zero spacing within a run and 2pt + one screen pixel between runs.
-        final float topInset = isTopNear ? 0f : 0.5f;
-        final float bottomInset = isBottomNear ? 0f : 0.5f;
+    private Path obtainPath(PathDrawParams cache) {
+        Rect bounds = getBounds();
+        int radius;
+        int nearRadius;
+        if (overrideRoundRadius != 0) {
+            radius = nearRadius = overrideRoundRadius;
+        } else if (overrideRounding > 0) {
+            int half = Math.min(bounds.width(), bounds.height()) / 2;
+            radius = AndroidUtilities.lerp(getEffectiveBubbleRadiusPx(), half, overrideRounding);
+            nearRadius = AndroidUtilities.lerp(dp(IOS_MERGED_RADIUS_DP), half, overrideRounding);
+        } else if (currentType == TYPE_PREVIEW) {
+            radius = nearRadius = dp(6);
+        } else {
+            radius = getEffectiveBubbleRadiusPx();
+            nearRadius = dp(IOS_MERGED_RADIUS_DP);
+        }
+        final float density = geometryDensity();
+        final Path result = cache == null ? path : cache.path;
+        boolean changed;
+        if (cache != null) {
+            changed = cache.invalidatePath(bounds, true, true, radius, nearRadius,
+                    currentType, isOut, isTopNear, isBottomNear, botButtonsBottom);
+            changed |= Float.compare(cache.lastDensity, density) != 0;
+        } else {
+            changed = lastDirectPathLeft != bounds.left || lastDirectPathTop != bounds.top
+                    || lastDirectPathRight != bounds.right || lastDirectPathBottom != bounds.bottom
+                    || lastDirectPathRad != radius || lastDirectPathNearRad != nearRadius
+                    || lastDirectPathTopNear != isTopNear || lastDirectPathBottomNear != isBottomNear
+                    || lastDirectPathButtonsBottom != botButtonsBottom
+                    || Float.compare(lastDirectPathDensity, density) != 0;
+        }
+        if (changed || forceInvalidatePath) {
+            final int padding = dp(2);
+            final float topInset = isTopNear ? 0f : 0.5f;
+            final float bottomInset = isBottomNear ? 0f : 0.5f;
+            bubbleGeometry.build(result, bounds.left + padding, bounds.top + topInset,
+                    bounds.right - padding, bounds.bottom - bottomInset,
+                    radius, nearRadius, density, isOut, isTopNear, isBottomNear,
+                    currentType != TYPE_MEDIA, botButtonsBottom);
+            forceInvalidatePath = false;
+            if (cache != null) {
+                cache.lastDensity = density;
+            } else {
+                lastDirectPathLeft = bounds.left;
+                lastDirectPathTop = bounds.top;
+                lastDirectPathRight = bounds.right;
+                lastDirectPathBottom = bounds.bottom;
+                lastDirectPathRad = radius;
+                lastDirectPathNearRad = nearRadius;
+                lastDirectPathTopNear = isTopNear;
+                lastDirectPathBottomNear = isBottomNear;
+                lastDirectPathButtonsBottom = botButtonsBottom;
+                lastDirectPathDensity = density;
+            }
+        }
+        return result;
+    }
+
+    private float geometryDensity() {
         // Theme preview assets use a fixed 3x canvas, independently of device density.
-        final float geometryDensity = currentType == TYPE_PREVIEW ? 3f : AndroidUtilities.density;
-        bubbleGeometry.build(path, bounds.left + padding, bounds.top + topInset,
-                bounds.right - padding, bounds.bottom - bottomInset,
-                rad, nearRad, geometryDensity, isOut, isTopNear, isBottomNear,
-                currentType != TYPE_MEDIA, botButtonsBottom);
+        return currentType == TYPE_PREVIEW ? 3f : AndroidUtilities.density;
+    }
+
+    private void checkBitmapCacheDensity() {
+        float density = geometryDensity();
+        if (Float.compare(bitmapCacheDensity, density) != 0) {
+            bitmapCacheDensity = density;
+            for (int[] radii : currentBackgroundDrawableRadius) {
+                Arrays.fill(radii, -1);
+            }
+            Arrays.fill(currentShadowDrawableRadius, -1);
+        }
     }
 
     public void setDrawFullBubble(boolean drawFullBuble) {
@@ -894,6 +867,7 @@ public class MessageDrawable extends Drawable {
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
         int lastRadius = -1, lastNearRadius = -1, lastType = -1;
+        float lastDensity = Float.NaN;
         boolean lastOut, lastTopNear, lastBottomNear, lastButtonsBottom;
 
         boolean invalidatePath(Rect bounds, boolean bottom, boolean top, int radius, int nearRadius,
