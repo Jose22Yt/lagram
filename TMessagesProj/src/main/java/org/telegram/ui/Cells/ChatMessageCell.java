@@ -6440,6 +6440,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             sideButtonPressed = false;
             pressedSideButton = 0;
             hasNewLineForTime = false;
+            singleLineTextTop = -1;
             flipImage = false;
             isThreadPost = isThreadChat && messageObject.messageOwner.fwd_from != null && messageObject.messageOwner.fwd_from.channel_post != 0 && messageObject.messageOwner.reply_to == null;
             isAvatarVisible = needDrawAvatar() && (currentPosition == null || currentPosition.edge);
@@ -10195,7 +10196,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     totalHeight -= dp(1);
                 }
             }
-            if (messageObject.type == MessageObject.TYPE_TEXT && !isCompactIn()) {
+            if (canUseCompactSingleLineHeight(messageObject)) {
+                int textHeight = messageObject.textHeight();
+                int metadataHeight = Math.max(dp(14), (int) Math.ceil(Theme.chat_timePaint.getFontSpacing()));
+                totalHeight = org.telegram.ui.lagram.LagramBubbleLayout.singleLineCellHeight(
+                        textHeight, metadataHeight, AndroidUtilities.density, drawPinnedTop, drawPinnedBottom);
+                singleLineTextTop = org.telegram.ui.lagram.LagramBubbleLayout.singleLineTextTop(
+                        textHeight, metadataHeight, AndroidUtilities.density, drawPinnedTop);
+            } else if (messageObject.type == MessageObject.TYPE_TEXT && !isCompactIn()) {
                 totalHeight = Math.max(totalHeight, dp(LagramBubbleMetrics.MIN_BODY_HEIGHT + 2) + 1);
             }
             if (messageObject.type != MessageObject.TYPE_EMOJIS) {
@@ -12291,6 +12299,23 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return 0;
     }
 
+    private int singleLineTextTop = -1;
+
+    private boolean canUseCompactSingleLineHeight(MessageObject message) {
+        if (message.type != MessageObject.TYPE_TEXT || isCompactLayout() || mediaBackground
+                || currentPosition != null || (namesOffset != 0 && (!drawPinnedTop || namesOffset != -dp(1)))
+                || hasNewLineForTime
+                || hasLinkPreview || hasOldCaptionPreview || hasGamePreview || hasInvoicePreview
+                || hasFactCheck() || drawCommentButton || keyboardHeight != 0
+                || !reactionsLayoutInBubble.isEmpty || message.isSponsored()
+                || message.textLayoutBlocks == null || message.textLayoutBlocks.size() != 1) {
+            return false;
+        }
+        MessageObject.TextLayoutBlock block = message.textLayoutBlocks.get(0);
+        return block.textLayout != null && block.textLayout.getLineCount() == 1
+                && !block.code && !block.quote && block.padTop == 0 && block.padBottom == 0;
+    }
+
     int getExtraTimeX() {
         if (isCompactIn()) {
             // no bubble corner to clear: the time keeps the same 16dp edge as the text
@@ -12425,7 +12450,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         lastSize = currentSize;
 
         if (currentMessageObject.type == MessageObject.TYPE_TEXT || currentMessageObject.type == MessageObject.TYPE_ARTICLE) {
-            textY = dp(10) + namesOffset;
+            textY = singleLineTextTop >= 0 ? singleLineTextTop : dp(10) + namesOffset;
             if (currentMessageObject.isSponsored()) {
                 linkPreviewY = textY + dp(14);
             } else if (linkPreviewAbove) {
@@ -13845,7 +13870,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 textX -= dp(4);
             }
         } else {
-            textY = (currentMessageObject.type == MessageObject.TYPE_TEXT ? dp(7) + 1 : dp(8)) + namesOffset;
+            textY = singleLineTextTop >= 0 ? singleLineTextTop
+                    : (currentMessageObject.type == MessageObject.TYPE_TEXT ? dp(7) + 1 : dp(8)) + namesOffset;
             if (currentMessageObject.type == MessageObject.TYPE_ARTICLE) {
                 if (captionAbove && captionLayout != null && isWidgetMessage()) {
                     // The caption from 9 dp (updateCaptionLayout), the widget 6 dp under it.

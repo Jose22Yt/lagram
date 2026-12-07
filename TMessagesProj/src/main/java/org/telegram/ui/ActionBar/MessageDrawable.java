@@ -631,7 +631,9 @@ public class MessageDrawable extends Drawable {
         }
         Rect bounds = getBounds();
         boolean useGlass = LagramConfig.glassMessages && !renderingBackgroundCache;
-        if (!useGlass && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        // The 40dp nine-patch seed compresses its fixed corners and outer padding
+        // below this height. Short bubbles instead reuse their actual cached outline.
+        if (!useGlass && bounds.height() >= dp(40) && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -768,8 +770,10 @@ public class MessageDrawable extends Drawable {
         }
         if (changed || forceInvalidatePath) {
             final int padding = dp(2);
-            final float topInset = isTopNear ? dp(1.5f) : dp(2f);
-            final float bottomInset = isBottomNear ? dp(1.5f) : dp(2f);
+            // Joined cells may overlap their drawable bounds by 1dp on each side.
+            // Insets of 2dp keep a visible gap even at that shared edge.
+            final float topInset = org.telegram.messenger.LagramBubbleMetrics.verticalDrawInsetPx(density);
+            final float bottomInset = topInset;
             bubbleGeometry.build(result, bounds.left + padding, bounds.top + topInset,
                     bounds.right - padding, bounds.bottom - bottomInset,
                     radius, nearRadius, density, isOut, isTopNear, isBottomNear,

@@ -14,9 +14,18 @@ public final class LagramBubbleMetrics {
     public static final int TAIL_WIDTH = 6;
     public static final int MIN_BODY_WIDTH = 40;
     public static final int MIN_BODY_HEIGHT = 32;
+    public static final int SINGLE_LINE_MIN_BODY_HEIGHT = 24;
+    public static final int SINGLE_LINE_VERTICAL_PADDING = 3;
+    public static final float VERTICAL_DRAW_INSET = 2f;
     public static final float TEXT_LINE_SPACING = 0.06f;
 
     private LagramBubbleMetrics() {}
+
+    public static int verticalDrawInsetPx(float density) {
+        // Joined cells expand by ceil(1dp), so round each half of the inset
+        // separately to preserve the gap at fractional densities too.
+        return (int) (VERTICAL_DRAW_INSET * Math.ceil(density));
+    }
 
     public static int defaultTextSize(boolean tablet, boolean fold) {
         return tablet && !fold ? TABLET_TEXT_SIZE : TEXT_SIZE;
