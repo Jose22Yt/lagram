@@ -608,9 +608,9 @@ public class SharedConfig {
             inappCamera = preferences.getBoolean("inappCamera", true);
             hasCameraCache = preferences.contains("cameraCache");
             repeatMode = preferences.getInt("repeatMode", 0);
-            fontSize = LagramBubbleMetrics.textSizeForSystemScale(ApplicationLoader.applicationContext.getResources().getConfiguration().fontScale);
-            fontSizeIsDefault = true; // Native typography follows Android accessibility scale, not old per-app sliders.
-            bubbleRadius = LagramBubbleMetrics.CORNER_RADIUS;
+            fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 17 : LagramBubbleMetrics.TEXT_SIZE);
+            fontSizeIsDefault = !preferences.contains("fons_size");
+            bubbleRadius = preferences.getInt("bubbleRadius", LagramBubbleMetrics.CORNER_RADIUS);
             ivFontSize = preferences.getInt("iv_font_size", fontSize);
             allowBigEmoji = preferences.getBoolean("allowBigEmoji", true);
             useSystemEmoji = preferences.getBoolean("useSystemEmoji", false);
@@ -705,7 +705,7 @@ public class SharedConfig {
     public static void updateTabletConfig() {
         if (fontSizeIsDefault) {
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-            fontSize = LagramBubbleMetrics.textSizeForSystemScale(ApplicationLoader.applicationContext.getResources().getConfiguration().fontScale);
+            fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 17 : LagramBubbleMetrics.TEXT_SIZE);
             ivFontSize = preferences.getInt("iv_font_size", fontSize);
         }
     }

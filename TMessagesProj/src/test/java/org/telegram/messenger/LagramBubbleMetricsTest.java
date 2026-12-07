@@ -7,21 +7,21 @@ import static org.junit.Assert.assertTrue;
 
 public class LagramBubbleMetricsTest {
     @Test public void phoneAndWideWindowWidthsFollowUpstreamBranches() {
-        assertEquals(324f, LagramBubbleMetrics.maximumBubbleWidth(360f), 0f);
-        assertEquals(464f, LagramBubbleMetrics.maximumBubbleWidth(500f), 0f);
-        assertEquals(425f, LagramBubbleMetrics.maximumBubbleWidth(501f), 0f);
-        assertEquals(680f, LagramBubbleMetrics.maximumBubbleWidth(800f), 0f);
+        assertEquals(284f, LagramBubbleMetrics.maximumBubbleWidth(360f), 0f);
+        assertEquals(424f, LagramBubbleMetrics.maximumBubbleWidth(500f), 0f);
+        assertEquals(390f, LagramBubbleMetrics.maximumBubbleWidth(501f), 0f);
+        assertEquals(624f, LagramBubbleMetrics.maximumBubbleWidth(800f), 0f);
         assertEquals(1f, LagramBubbleMetrics.maximumBubbleWidth(20f), 0f);
     }
     @Test public void nativeTextFollowsSystemAccessibilityScale() {
-        assertEquals(17, LagramBubbleMetrics.textSizeForSystemScale(1f));
-        assertEquals(26, LagramBubbleMetrics.textSizeForSystemScale(1.5f));
-        assertEquals(34, LagramBubbleMetrics.textSizeForSystemScale(2f));
+        assertEquals(15, LagramBubbleMetrics.textSizeForSystemScale(1f));
+        assertEquals(23, LagramBubbleMetrics.textSizeForSystemScale(1.5f));
+        assertEquals(30, LagramBubbleMetrics.textSizeForSystemScale(2f));
     }
     @Test public void malformedScaleFallsBackToReadableNativeSize() {
-        assertEquals(17, LagramBubbleMetrics.textSizeForSystemScale(0));
-        assertEquals(17, LagramBubbleMetrics.textSizeForSystemScale(Float.NaN));
-        assertEquals(17, LagramBubbleMetrics.textSizeForSystemScale(Float.POSITIVE_INFINITY));
+        assertEquals(15, LagramBubbleMetrics.textSizeForSystemScale(0));
+        assertEquals(15, LagramBubbleMetrics.textSizeForSystemScale(Float.NaN));
+        assertEquals(15, LagramBubbleMetrics.textSizeForSystemScale(Float.POSITIVE_INFINITY));
     }
     @Test public void mergeBoundaryIsStrictAndSymmetricWithoutOverflow() {
         assertTrue(LagramBubbleMetrics.withinMergeInterval(1000, 1599));

@@ -11475,7 +11475,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private void calcBackgroundWidth(int maxWidth, int timeMore, int maxChildWidth) {
-        final int horizontalPadding = dp(currentMessageObject.type == MessageObject.TYPE_TEXT && !isCompactIn() ? 35 : 31);
+        final int horizontalPadding = dp(31);
         if (currentMessageObject.isSponsored()) {
             backgroundWidth = maxChildWidth + horizontalPadding;
             return;

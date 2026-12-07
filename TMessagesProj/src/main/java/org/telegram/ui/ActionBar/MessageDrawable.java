@@ -378,7 +378,7 @@ public class MessageDrawable extends Drawable {
     }
 
     private int getEffectiveBubbleRadiusPx() {
-        return dp(LagramBubbleMetrics.CORNER_RADIUS);
+        return dp(Math.max(2, Math.min(20, SharedConfig.bubbleRadius)));
     }
 
     public Drawable getBackgroundDrawable() {
@@ -764,8 +764,8 @@ public class MessageDrawable extends Drawable {
         }
         if (changed || forceInvalidatePath) {
             final int padding = dp(2);
-            final float topInset = isTopNear ? 0f : 0.5f;
-            final float bottomInset = isBottomNear ? 0f : 0.5f;
+            final float topInset = isTopNear ? dp(1.5f) : dp(2f);
+            final float bottomInset = isBottomNear ? dp(1.5f) : dp(2f);
             bubbleGeometry.build(result, bounds.left + padding, bounds.top + topInset,
                     bounds.right - padding, bounds.bottom - bottomInset,
                     radius, nearRadius, density, isOut, isTopNear, isBottomNear,
