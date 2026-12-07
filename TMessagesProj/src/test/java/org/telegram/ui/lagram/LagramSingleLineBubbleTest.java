@@ -27,7 +27,10 @@ import org.telegram.ui.ActionBar.Theme;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE, sdk = 35, shadows = LagramSingleLineBubbleTest.ShadowDisplayBootstrap.class)
+@Config(manifest = Config.NONE, sdk = 35, shadows = {
+        LagramSingleLineBubbleTest.ShadowDisplayBootstrap.class,
+        LagramSingleLineBubbleTest.ShadowThemeBootstrap.class
+})
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LagramSingleLineBubbleTest {
     @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
@@ -35,6 +38,14 @@ public class LagramSingleLineBubbleTest {
         // The renderer needs dp/dpf2 and a controlled density, not the app's
         // display/services bootstrap. All other methods execute their real code.
         @Implementation protected static void __staticInitializer__() {}
+    }
+
+    @Implements(value = Theme.class, isInAndroidSdk = false)
+    public static class ShadowThemeBootstrap {
+        // Colors come from COLORS below; the renderer needs no theme files,
+        // preferences or signed-in accounts for these geometry checks.
+        @Implementation protected static void __staticInitializer__() {}
+        @Implementation protected static boolean isCurrentThemeDark() { return false; }
     }
 
     private static final Theme.ResourcesProvider COLORS = new Theme.ResourcesProvider() {
