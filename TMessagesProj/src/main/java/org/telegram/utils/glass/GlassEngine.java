@@ -615,6 +615,7 @@ public class GlassEngine {
 
     private static void checkGlassSettings() {
         final boolean isBlurEnabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        // Lagram uses Telegram's self-sufficient QR glass (frosted blur + Dark out rim + sheen) without AGSL LiquidGlass.
         final boolean isLiquidGlassEnabled = false;
 
         final boolean glassSettingsInvalidated = glassSettings == null
