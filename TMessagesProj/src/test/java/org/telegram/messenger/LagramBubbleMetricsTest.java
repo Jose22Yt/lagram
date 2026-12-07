@@ -37,4 +37,15 @@ public class LagramBubbleMetricsTest {
         assertEquals(15, LagramBubbleMetrics.defaultTextSize(false, true));
     }
 
+    @Test public void timestampsFollowTheUpstreamRatioAndOriginalTextControl() {
+        assertEquals(9, LagramBubbleMetrics.timestampTextSize(15));
+        assertEquals(11, LagramBubbleMetrics.timestampTextSize(17));
+        assertEquals(12, LagramBubbleMetrics.timestampTextSize(20));
+        assertEquals(19, LagramBubbleMetrics.timestampTextSize(30));
+        assertEquals(9, LagramBubbleMetrics.timestampTextSize(0));
+        for (int size = 12; size <= 30; size++) {
+            assertTrue(LagramBubbleMetrics.timestampTextSize(size) < size);
+        }
+    }
+
 }

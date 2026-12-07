@@ -22,6 +22,12 @@ public final class LagramBubbleMetrics {
         return tablet && !fold ? TABLET_TEXT_SIZE : TEXT_SIZE;
     }
 
+    // Telegram-iOS ChatMessageDateAndStatusNode: regular floor(baseDisplaySize * 11 / 17).
+    public static int timestampTextSize(int bodyTextSize) {
+        int size = bodyTextSize > 0 ? bodyTextSize : TEXT_SIZE;
+        return Math.max(1, (int) ((long) size * 11 / 17));
+    }
+
     // ChatMessageMergeFingerprint: strict ten-minute boundary, in either chronological order.
     public static boolean withinMergeInterval(int firstTimestamp, int secondTimestamp) {
         return Math.abs((long) firstTimestamp - secondTimestamp) < 10 * 60;

@@ -44,3 +44,11 @@ Regression coverage includes radius 0–17 at multiple densities, clear gaps bet
 ## Restored Lagram Glass controls
 
 Appearance → Bubbles and Glass provides real ChatMessageCell previews over the current wallpaper, Liquid Glass / Crystal / Solid iOS / Compact finishes, continuous 20–100% opacity, an inner specular rim, tails, the shared original radius control, and chat-bar blur. Finishes do not change text size or radius; solid finishes preserve the previous opacity and border preference. Tail visibility keeps the original body/text column and invalidates both vector and bitmap caches. Paint-only preview updates are coalesced per frame without resetting message layout; radius changes still update actual media masks. All labels resolve through LocaleController.
+
+## Native compact timestamps
+
+The official [ChatMessageDateAndStatusNode](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift#L620) uses `Font.regular(floor(baseDisplaySize * 11 / 17))`. Lagram now applies that ratio to the original selected message font size: 15 → 9 logical units, 17 → 11, 30 → 19. Android renders the regular platform font; no Apple font is bundled. No extra setting or preference is introduced.
+
+`LagramMessageTimeStyle` configures the shared timestamp paint both when common message fonts refresh and when chat resources recreate it. The same paint measures timestamp widths and draws real messages and previews, so short bubbles reserve the smaller measured width naturally. The compact maximum-width policy, original text/radius controls, Glass finishes, checkmarks and sending/error animations are preserved. This change does not force all bubbles to a fixed narrow width.
+
+Additional timestamp lines in text, captions and reaction layouts reserve at least the existing 14 logical units, expanding from the actual regular font metrics at larger text settings. Matching caption-height bookkeeping uses the same value. Native Android text-layout tests cover localized 12/24-hour labels, edited labels and seconds, fractional densities, font changes and large original text-size settings. Visual comparison on a phone is still required for final spacing and font-rasterization assessment.

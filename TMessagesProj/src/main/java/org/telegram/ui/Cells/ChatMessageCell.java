@@ -8570,8 +8570,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             additionHeight += addedCaptionHeight;
                             int widthToCheck = Math.max(captionWidth, backgroundWidth - dp(20));
                             if ((reactionsLayoutInBubble.isEmpty || reactionsLayoutInBubble.isSmall) && !shouldDrawTimeOnMedia() && !isCompactTimeInName() && widthToCheck + dp(2) - captionLayout.lastLineWidth < timeWidthTotal + getExtraTimeX() && !hasFactCheck()) {
-                                additionHeight += dp(14);
-                                addedCaptionHeight += dp(14);
+                                additionHeight += getAdditionalTimeLineHeight();
+                                addedCaptionHeight += getAdditionalTimeLineHeight();
                                 captionNewLine = 1;
                             }
                         } else {
@@ -9571,8 +9571,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 additionHeight += addedCaptionHeight;
                                 int widthToCheck = Math.max(captionWidth, photoWidth - dp(10));
                                 if ((reactionsLayoutInBubble.isEmpty || reactionsLayoutInBubble.isSmall) && !shouldDrawTimeOnMedia() && !isCompactTimeInName() && widthToCheck + dp(2) - captionLayout.lastLineWidth < timeWidthTotal + getExtraTimeX() && !hasFactCheck()) {
-                                    additionHeight += dp(14);
-                                    addedCaptionHeight += dp(14);
+                                    additionHeight += getAdditionalTimeLineHeight();
+                                    addedCaptionHeight += getAdditionalTimeLineHeight();
                                     captionNewLine = 1;
                                 }
                             } else {
@@ -9619,9 +9619,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                 int widthToCheck = Math.min(maxWidth, reactionsLayoutInBubble.width + timeWidthTotal + getExtraTimeX() + dp(2));
                                 float lastLineWidth = reactionsLayoutInBubble.lastLineX;
                                 if (!shouldDrawTimeOnMedia() && !isCompactTimeInName() && widthToCheck - lastLineWidth < timeWidthTotal + getExtraTimeX()) {
-                                    additionHeight += dp(14);
-                                    reactionsLayoutInBubble.totalHeight += dp(14);
-                                    reactionsLayoutInBubble.positionOffsetY -= dp(14);
+                                    int timeLineHeight = getAdditionalTimeLineHeight();
+                                    additionHeight += timeLineHeight;
+                                    reactionsLayoutInBubble.totalHeight += timeLineHeight;
+                                    reactionsLayoutInBubble.positionOffsetY -= timeLineHeight;
                                     captionNewLine = 1;
                                     if (!useBackgroundWidth && captionWidth < reactionsLayoutInBubble.width) {
                                         captionWidth = reactionsLayoutInBubble.width;
@@ -10038,9 +10039,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             if (!widgetCaptionAbove && currentMessageObject.type != MessageObject.TYPE_POLL && (reactionsLayoutInBubble.isEmpty || reactionsLayoutInBubble.isSmall) && (currentPosition == null || (currentPosition.flags & captionFlag()) != 0)) {
                                 int timeWidthTotal = timeWidth + (messageObject.isOutOwner() ? dp(20) : 0) + getExtraTimeX();
                                 if (!isCompactTimeInName() && width2 - dp(8) - lastCaptionLineWidth < timeWidthTotal || hasFactCheck()) {
-                                    totalHeight += dp(14);
+                                    totalHeight += getAdditionalTimeLineHeight();
                                     if (captionLayout != null) {
-                                        captionHeight += dp(14);
+                                        captionHeight += getAdditionalTimeLineHeight();
                                         captionNewLine = 2;
                                     }
                                 }
@@ -10123,9 +10124,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                 totalHeight += dp(17);
                 if (captionNewLine != 0) {
-                    totalHeight -= dp(14);
+                    totalHeight -= getAdditionalTimeLineHeight();
                     if (captionNewLine == 2) {
-                        captionHeight -= dp(14);
+                        captionHeight -= getAdditionalTimeLineHeight();
                     }
                 }
             }
@@ -11474,6 +11475,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    private int getAdditionalTimeLineHeight() {
+        return org.telegram.ui.lagram.LagramMessageTimeStyle.lineHeight(Theme.chat_timePaint, AndroidUtilities.density, 14);
+    }
+
     private void calcBackgroundWidth(int maxWidth, int timeMore, int maxChildWidth) {
         final int horizontalPadding = dp(31);
         if (currentMessageObject.isSponsored()) {
@@ -11496,7 +11501,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             newLineForTime = !linkPreviewAbove && (hasLinkPreview && !currentMessageObject.isSponsored() || hasFactCheck() || hasOldCaptionPreview || hasGamePreview || hasInvoicePreview) || maxWidth - lastLineWidth < timeMore || currentMessageObject.hasRtl;
         }
 
-        int newLineForTimeDp = 14;
+        int newLineForTimeHeight = getAdditionalTimeLineHeight();
         if (currentMessageObject.isUnsupported()) {
             newLineForTime = true;
         }
@@ -11509,7 +11514,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             || currentMessageObject.isGiveawayOrGiveawayResults()
         ) {
             newLineForTime = true;
-            newLineForTimeDp = 18;
+            newLineForTimeHeight = Math.max(newLineForTimeHeight, dp(18));
         }
         // The time goes into the caption under a widget: its line, or one of its own that the caption's layout
         // adds (captionNewLine). The widget's end takes no time line, only its width stays as for one.
@@ -11522,7 +11527,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
         if (newLineForTime) {
             if (!timeInWidgetCaption) {
-                totalHeight += dp(newLineForTimeDp);
+                totalHeight += newLineForTimeHeight;
                 hasNewLineForTime = true;
             }
             backgroundWidth = Math.max(maxChildWidth, lastLineWidth) + horizontalPadding;
