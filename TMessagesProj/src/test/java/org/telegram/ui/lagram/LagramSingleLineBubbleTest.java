@@ -16,17 +16,32 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.MessageDrawable;
+import org.telegram.ui.ActionBar.Theme;
 
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE, sdk = 35)
+@Config(manifest = Config.NONE, sdk = 35, shadows = LagramSingleLineBubbleTest.ShadowDisplayBootstrap.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LagramSingleLineBubbleTest {
+    @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
+    public static class ShadowDisplayBootstrap {
+        // The renderer needs dp/dpf2 and a controlled density, not the app's
+        // display/services bootstrap. All other methods execute their real code.
+        @Implementation protected static void __staticInitializer__() {}
+    }
+
+    private static final Theme.ResourcesProvider COLORS = new Theme.ResourcesProvider() {
+        @Override public int getColor(int key) { return 0xFF8AD1DB; }
+        @Override public int getCurrentColor(int key) { return 0; }
+        @Override public boolean isCompactMode() { return false; }
+    };
     private float oldDensity;
     private int oldRadius;
     private boolean oldGlass, oldBorder, oldTails;
@@ -56,7 +71,7 @@ public class LagramSingleLineBubbleTest {
         int height = rowHeight - offsetBottom;
         if (top) { y -= dp(1); height += dp(1); }
         if (bottom) height += dp(1);
-        MessageDrawable drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, outgoing, false);
+        MessageDrawable drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, outgoing, false, COLORS);
         drawable.shadow = false;
         drawable.setTop(0, dp(180), rowHeight, top, bottom);
         drawable.setBounds(dp(4), rowY + y, dp(176), rowY + y + height);
