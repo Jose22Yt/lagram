@@ -515,7 +515,15 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         /** The opaque background of a fullscreen page whose list has no sections to draw it. */
         private boolean drawPageBackground;
+        private int lagramProfileBgColor;
         private final Paint backgroundPaint = new Paint();
+
+        void setLagramProfileBgColor(int color) {
+            if (lagramProfileBgColor != color) {
+                lagramProfileBgColor = color;
+                invalidate();
+            }
+        }
         private Theme.ResourcesProvider resourcesProvider;
 
 
@@ -788,7 +796,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         invalidate();
         if (mediaPages != null) {
             for (MediaPage page : mediaPages) {
-                if (page != null) page.invalidate();
+                if (page != null) page.setLagramProfileBgColor(color);
             }
         }
     }
