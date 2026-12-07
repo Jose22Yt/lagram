@@ -824,9 +824,11 @@ public class MessageDrawable extends Drawable {
         // The source uses zero spacing within a run and 2pt + one screen pixel between runs.
         final float topInset = isTopNear ? 0f : 0.5f;
         final float bottomInset = isBottomNear ? 0f : 0.5f;
+        // Theme preview assets use a fixed 3x canvas, independently of device density.
+        final float geometryDensity = currentType == TYPE_PREVIEW ? 3f : AndroidUtilities.density;
         bubbleGeometry.build(path, bounds.left + padding, bounds.top + topInset,
                 bounds.right - padding, bounds.bottom - bottomInset,
-                rad, nearRad, AndroidUtilities.density, isOut, isTopNear, isBottomNear,
+                rad, nearRad, geometryDensity, isOut, isTopNear, isBottomNear,
                 currentType != TYPE_MEDIA, botButtonsBottom);
     }
 
