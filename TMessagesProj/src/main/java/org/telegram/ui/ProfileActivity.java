@@ -1301,6 +1301,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 color1Animated.set(color1, true);
                 color2Animated.set(color2, true);
             }
+            updateLagramProfileSurfaceColors();
             invalidate();
         }
 
@@ -1441,7 +1442,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 // the pages reach up past their top by their overscan, the gap is only above it
                 final float mediaTop = listView.getY() + sharedMediaLayout.getY() - pagesOverscanTop;
                 if (mediaTop > y1) {
-                    gapPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
+                    gapPaint.setColor(hasColorById && color1 != 0 ? color1 : getThemedColor(Theme.key_windowBackgroundGray));
                     canvas.drawRect(0, y1, getMeasuredWidth(), Math.min(v, mediaTop), gapPaint);
                 }
             }
@@ -4204,6 +4205,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // the rows above the list's top go under the header's blur, with their cards
         listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());
         ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, resourcesProvider);
+        updateLagramProfileSurfaceColors();
         listView.setVerticalScrollBarEnabled(false);
         listView.setItemViewCacheSize(8);
         final IBlur3Capture listViewCapture = new ViewGroupPartRenderer(listView, (ViewGroup) fragmentView, (canvas, child, drawingTime) -> {
@@ -12713,6 +12715,28 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         updateAutoDeleteItem();
     }
 
+    private void updateLagramProfileSurfaceColors() {
+        if (listView == null) {
+            return;
+        }
+        final boolean hasProfileColor = topView != null && topView.hasColorById && topView.color1 != 0;
+        if (hasProfileColor) {
+            final int bgColor = topView.color1;
+            listView.setBackgroundColor(bgColor);
+            if (fragmentView != null) {
+                fragmentView.setBackgroundColor(bgColor);
+            }
+            listView.setLagramProfileGlassSections(true, bgColor);
+        } else {
+            final int fallbackBg = getThemedColor(Theme.key_windowBackgroundGray);
+            listView.setBackgroundColor(fallbackBg);
+            if (fragmentView != null) {
+                fragmentView.setBackgroundColor(fallbackBg);
+            }
+            listView.setLagramProfileGlassSections(false, 0);
+        }
+    }
+
     @Override
     public Theme.ResourcesProvider getResourceProvider() {
         return resourcesProvider;
@@ -13528,7 +13552,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 case VIEW_TYPE_LOCATION:
                     view = new ProfileLocationCell(mContext, resourcesProvider);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (topView == null || !topView.hasColorById) { ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider); }
                     break;
                 case VIEW_TYPE_HOURS:
                     view = new ProfileHoursCell(mContext, resourcesProvider) {
@@ -13537,7 +13561,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             return dontApplyPeerColor(color, false);
                         }
                     };
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (topView == null || !topView.hasColorById) { ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider); }
                     break;
                 case VIEW_TYPE_VERSION:
                 default: {
@@ -13581,7 +13605,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_PREMIUM_TEXT_CELL:
                 case VIEW_TYPE_STARS_TEXT_CELL:
                     view = new ProfilePremiumCell(mContext, viewType == VIEW_TYPE_PREMIUM_TEXT_CELL ? 0 : 1, resourcesProvider);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (topView == null || !topView.hasColorById) { ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider); }
                     break;
                 case VIEW_TYPE_CHANNEL:
                     view = new ProfileChannelCell(ProfileActivity.this) {
@@ -13602,7 +13626,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     });
                     frameLayout.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL, 18, 14, 18, 14));
                     view = frameLayout;
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (topView == null || !topView.hasColorById) { ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider); }
                     break;
             }
             if (viewType != VIEW_TYPE_SHARED_MEDIA) {
