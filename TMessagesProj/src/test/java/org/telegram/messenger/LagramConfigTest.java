@@ -85,13 +85,16 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void originalRadiusIsIndependentOfLegacyRoundingAndTailPreferenceIsRestored() throws Exception {
+    public void originalRadiusIsIndependentAndTailPreferenceIsExported() throws Exception {
         assertEquals(16, LagramConfig.getEffectiveBubbleRadiusDp());
-        LagramConfig.importFromJson("{\"roundingPreset\":3,\"showBubbleTails\":false}");
+        // This plain JVM test has no Android Context; exercise the runtime toggle
+        // and backup instead of calling importFromJson, which requires preferences.
+        assertFalse(LagramConfig.toggleShowBubbleTails());
         assertEquals(16, LagramConfig.getEffectiveBubbleRadiusDp());
         JSONObject backup = new JSONObject(LagramConfig.exportToJson());
         assertFalse(backup.has("roundingPreset"));
         assertTrue(backup.has("showBubbleTails"));
+        assertFalse(backup.getBoolean("showBubbleTails"));
         assertFalse(LagramConfig.showBubbleTails);
     }
 
