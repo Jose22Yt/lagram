@@ -608,7 +608,7 @@ public class SharedConfig {
             inappCamera = preferences.getBoolean("inappCamera", true);
             hasCameraCache = preferences.contains("cameraCache");
             repeatMode = preferences.getInt("repeatMode", 0);
-            fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 17 : LagramBubbleMetrics.TEXT_SIZE);
+            fontSize = preferences.getInt("fons_size", getDefaultFontSize());
             fontSizeIsDefault = !preferences.contains("fons_size");
             bubbleRadius = preferences.getInt("bubbleRadius", LagramBubbleMetrics.CORNER_RADIUS);
             ivFontSize = preferences.getInt("iv_font_size", fontSize);
@@ -702,10 +702,15 @@ public class SharedConfig {
         }
     }
 
+    public static int getDefaultFontSize() {
+        boolean tablet = AndroidUtilities.isTablet();
+        return LagramBubbleMetrics.defaultTextSize(tablet, tablet && AndroidUtilities.isFold());
+    }
+
     public static void updateTabletConfig() {
         if (fontSizeIsDefault) {
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-            fontSize = preferences.getInt("fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 17 : LagramBubbleMetrics.TEXT_SIZE);
+            fontSize = preferences.getInt("fons_size", getDefaultFontSize());
             ivFontSize = preferences.getInt("iv_font_size", fontSize);
         }
     }

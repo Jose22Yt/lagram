@@ -71,4 +71,19 @@ public class LagramMessageHistoryDbTest {
                 LagramMessageHistoryDb.computeRetentionCutoffSeconds(now));
         assertEquals(0L, LagramMessageHistoryDb.computeRetentionCutoffSeconds(100L));
     }
+    @Test
+    public void clearingHistoryRejectsRowsFromAnOlderCacheLoad() throws Exception {
+        var generation = LagramMessageHistoryDb.class.getDeclaredField("cacheGeneration");
+        generation.setAccessible(true);
+        int beforeClear = generation.getInt(null);
+        Set<Long> loaded = new HashSet<>();
+        assertTrue(LagramMessageHistoryDb.cacheLoadedKey(loaded, 11L, beforeClear));
+        loaded.clear();
+        LagramMessageHistoryDb.clearAll();
+        assertFalse(LagramMessageHistoryDb.cacheLoadedKey(loaded, 22L, beforeClear));
+        assertTrue(loaded.isEmpty());
+        assertTrue(LagramMessageHistoryDb.cacheLoadedKey(loaded, 33L, generation.getInt(null)));
+        assertTrue(loaded.contains(33L));
+    }
+
 }

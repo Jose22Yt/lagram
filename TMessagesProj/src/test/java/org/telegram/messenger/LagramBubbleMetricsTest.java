@@ -30,4 +30,11 @@ public class LagramBubbleMetricsTest {
         assertFalse(LagramBubbleMetrics.withinMergeInterval(Integer.MIN_VALUE, Integer.MAX_VALUE));
     }
 
+    @Test public void defaultSizeMatchesPhoneTabletAndFoldResetRules() {
+        assertEquals(15, LagramBubbleMetrics.defaultTextSize(false, false));
+        assertEquals(17, LagramBubbleMetrics.defaultTextSize(true, false));
+        assertEquals(15, LagramBubbleMetrics.defaultTextSize(true, true));
+        assertEquals(15, LagramBubbleMetrics.defaultTextSize(false, true));
+    }
+
 }

@@ -151,12 +151,36 @@ def check_lagram_localized_text() -> None:
         ok("Lagram UI text uses LocaleController instead of Android string lookups")
 
 
+def check_original_chat_controls() -> None:
+    ui = ROOT / "TMessagesProj/src/main/java/org/telegram/ui"
+    theme = (ui / "ThemeActivity.java").read_text(encoding="utf-8")
+    profile = (ui / "ProfileActivity.java").read_text(encoding="utf-8")
+    links = (ui / "LinkManager.java").read_text(encoding="utf-8")
+    config = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java").read_text(encoding="utf-8")
+    before = len(ERRORS)
+    for row, setting, key in [("textSizeRow", "fontSize", "fons_size"), ("bubbleRadiusRow", "bubbleRadius", "bubbleRadius")]:
+        if not re.search(rf"\b{row}\s*=\s*rowCount\+\+", theme):
+            fail(f"Original Telegram chat control missing: {row}")
+        if not re.search(rf"SharedConfig\.{setting}\s*=\s*size", theme):
+            fail(f"Original Telegram chat control does not update {setting}")
+        if not re.search(rf'preferences\.getInt\("{key}"', config):
+            fail(f"Original Telegram preference is not loaded: {key}")
+        if f'scrollTo("{row}")' not in links:
+            fail(f"Original Telegram deep link missing: {row}")
+    for anchor in ["textSizeHeaderRow", "bubbleRadiusHeaderRow"]:
+        if f'"{anchor}"' not in profile:
+            fail(f"Original Telegram setting not searchable: {anchor}")
+    if len(ERRORS) == before:
+        ok("Original Telegram text-size/radius controls, preferences, search and links preserved")
+
+
 def main() -> int:
     check_lagram_config_parity()
     check_strings_xml()
     check_build_vars_no_secrets()
     check_lagram_java_files()
     check_lagram_localized_text()
+    check_original_chat_controls()
     if ERRORS:
         print(f"\nLagram check failed with {len(ERRORS)} error(s).")
         return 1

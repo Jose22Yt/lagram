@@ -1,6 +1,8 @@
 package org.telegram.ui.ActionBar;
 
 import android.graphics.Matrix;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 
@@ -26,7 +28,7 @@ public final class LagramBubbleGeometry {
         float bodyRight = right - tailWidth;
         float limit = Math.max(0, Math.min(bodyRight - left, bottom - top) / 2f);
         float far = Math.max(0, Math.min(radius, limit));
-        float near = Math.max(0, Math.min(nearRadius, limit));
+        float near = Math.max(0, Math.min(nearRadius, far));
         corners[0] = corners[1] = far;
         corners[2] = corners[3] = mergedTop ? near : far;
         corners[4] = corners[5] = mergedBottom || buttonsBottom ? near : far;
@@ -69,4 +71,15 @@ public final class LagramBubbleGeometry {
             result.transform(mirror);
         }
     }
+    /** A centered stroke must not escape into the gap between adjacent bubbles. */
+    public static void drawInnerStroke(Canvas canvas, Path outline, Paint paint) {
+        int save = canvas.save();
+        try {
+            canvas.clipPath(outline);
+            canvas.drawPath(outline, paint);
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
+
 }

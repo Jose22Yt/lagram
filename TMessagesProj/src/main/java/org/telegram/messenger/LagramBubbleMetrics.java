@@ -6,6 +6,7 @@ package org.telegram.messenger;
  */
 public final class LagramBubbleMetrics {
     public static final int TEXT_SIZE = 15;
+    public static final int TABLET_TEXT_SIZE = 17;
     public static final int CORNER_RADIUS = 16;
     public static final int MERGED_RADIUS = 8;
     public static final int MEDIA_RADIUS = 15;
@@ -16,6 +17,10 @@ public final class LagramBubbleMetrics {
     public static final float TEXT_LINE_SPACING = 0.06f;
 
     private LagramBubbleMetrics() {}
+
+    public static int defaultTextSize(boolean tablet, boolean fold) {
+        return tablet && !fold ? TABLET_TEXT_SIZE : TEXT_SIZE;
+    }
 
     // ChatMessageMergeFingerprint: strict ten-minute boundary, in either chronological order.
     public static boolean withinMergeInterval(int firstTimestamp, int secondTimestamp) {

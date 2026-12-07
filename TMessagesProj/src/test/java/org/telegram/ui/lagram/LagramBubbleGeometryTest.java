@@ -83,4 +83,33 @@ public class LagramBubbleGeometryTest {
   return (Boolean)method.invoke(cache,bounds,bottom,top,radius,nearRadius,type,out,topNear,bottomNear,buttonsBottom);
  }
 
+ @Test public void groupedCornersNeverExceedTheSelectedRadius() {
+  for(float density:new float[]{1,1.5f,2.625f,3})for(float radius:new float[]{0,1,2,4,7,8,12,17})for(boolean out:new boolean[]{false,true}) {
+   Path actual=new Path();geometry.build(actual,0,0,100*density,50*density,radius*density,8*density,density,out,true,true,false,false);
+   float far=radius*density,near=Math.min(radius,8)*density;
+   Path expected=new Path();expected.addRoundRect(new RectF(0,0,100*density,50*density),new float[]{far,far,near,near,near,near,far,far},Path.Direction.CW);
+   if(!out){Matrix mirror=new Matrix();mirror.setScale(-1,1,50*density,0);expected.transform(mirror);}
+   expected.op(actual,Path.Op.XOR);
+   assertTrue("radius="+radius+" density="+density+" out="+out,expected.isEmpty());
+  }
+ }
+
+ @Test public void glassRimsLeaveTheCompactGapClearAndRestoreCanvasState() {
+  for(float density:new float[]{1,1.5f,2,2.625f,3,4}) {
+   Bitmap bitmap=Bitmap.createBitmap((int)Math.ceil(100*density),(int)Math.ceil(75*density),Bitmap.Config.ARGB_8888);
+   try {
+    Canvas canvas=new Canvas(bitmap);int saveCount=canvas.getSaveCount();
+    Paint rim=new Paint(Paint.ANTI_ALIAS_FLAG);rim.setColor(Color.WHITE);rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(2.5f*density);
+    for(float top:new float[]{4,35}) {
+     Path path=new Path();geometry.build(path,4*density,top*density,96*density,(top+30)*density,16*density,8*density,density,true,true,true,false,false);
+     LagramBubbleGeometry.drawInnerStroke(canvas,path,rim);
+    }
+    assertEquals(saveCount,canvas.getSaveCount());
+    assertEquals("Glass rim bridges gap at density "+density,0,Color.alpha(bitmap.getPixel((int)(50*density),(int)(34.5f*density))));
+    Paint after=new Paint();after.setColor(Color.RED);canvas.drawRect(0,0,2*density,2*density,after);
+    assertEquals("Bubble clipping leaked into later drawing",Color.RED,bitmap.getPixel(0,0));
+   }finally{bitmap.recycle();}
+  }
+ }
+
 }

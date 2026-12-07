@@ -378,7 +378,7 @@ public class MessageDrawable extends Drawable {
     }
 
     private int getEffectiveBubbleRadiusPx() {
-        return dp(Math.max(2, Math.min(20, SharedConfig.bubbleRadius)));
+        return dp(Math.max(0, Math.min(20, SharedConfig.bubbleRadius)));
     }
 
     public Drawable getBackgroundDrawable() {
@@ -685,7 +685,8 @@ public class MessageDrawable extends Drawable {
         if (glassBorderPaint == null) {
             glassBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             glassBorderPaint.setStyle(Paint.Style.STROKE);
-            glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(1.25f));
+            // Clip the outer half, retaining a 1.25dp visible rim entirely inside the bubble.
+            glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(2.5f));
         }
         if (!glassShadersReady || isDark != lastGlassDark) {
             lastGlassDark = isDark;
@@ -719,7 +720,7 @@ public class MessageDrawable extends Drawable {
         if (LagramConfig.glassMessagesBorder) {
             glassBorderShader.setLocalMatrix(glassMatrix);
             glassBorderPaint.setAlpha(alphaScale);
-            canvas.drawPath(bubblePath, glassBorderPaint);
+            LagramBubbleGeometry.drawInnerStroke(canvas, bubblePath, glassBorderPaint);
         }
     }
 

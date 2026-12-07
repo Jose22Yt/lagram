@@ -28,6 +28,7 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
     private static final Set<Long> deletedKeys = Collections.synchronizedSet(new HashSet<>());
     private static final Set<Long> editedKeys = Collections.synchronizedSet(new HashSet<>());
     private static volatile boolean cacheLoaded = false;
+    private static int cacheGeneration; // guarded by the class monitor
 
     public static final class EditEntry {
         public final String text;
@@ -59,10 +60,17 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         return h ^ ((long) messageId & 0xFFFFFFFFL);
     }
 
-    static void clearCacheForTesting() {
+    static synchronized void clearCacheForTesting() {
+        cacheGeneration++;
         deletedKeys.clear();
         editedKeys.clear();
         cacheLoaded = false;
+    }
+
+    static synchronized boolean cacheLoadedKey(Set<Long> keys, long key, int generation) {
+        if (generation != cacheGeneration) return false;
+        keys.add(key);
+        return true;
     }
 
     static long computeRetentionCutoffSeconds(long nowSeconds) {
@@ -76,6 +84,7 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         synchronized (LagramMessageHistoryDb.class) {
             if (cacheLoaded) return;
             cacheLoaded = true;
+            final int generation = cacheGeneration;
             HistoryQueueHolder.queue.postRunnable(() -> {
                 try {
                     SQLiteDatabase db = dbHelper.getWritableDatabase();
@@ -86,14 +95,14 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
                             "SELECT account, dialog_id, msg_id FROM deleted_messages ORDER BY deleted_at DESC LIMIT " + MAX_CACHED_KEYS,
                             null)) {
                         while (c.moveToNext()) {
-                            deletedKeys.add(packKey(c.getInt(0), c.getLong(1), c.getInt(2)));
+                            if (!cacheLoadedKey(deletedKeys, packKey(c.getInt(0), c.getLong(1), c.getInt(2)), generation)) return;
                         }
                     }
                     try (Cursor c = db.rawQuery(
                             "SELECT DISTINCT account, dialog_id, msg_id FROM edited_messages ORDER BY id DESC LIMIT " + MAX_CACHED_KEYS,
                             null)) {
                         while (c.moveToNext()) {
-                            editedKeys.add(packKey(c.getInt(0), c.getLong(1), c.getInt(2)));
+                            if (!cacheLoadedKey(editedKeys, packKey(c.getInt(0), c.getLong(1), c.getInt(2)), generation)) return;
                         }
                     }
                 } catch (Exception e) {
@@ -234,8 +243,13 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
     }
 
     public static void clearAll() {
-        deletedKeys.clear();
-        editedKeys.clear();
+        // Cancel publication of rows from an older queued/in-flight cache load.
+        // No database I/O runs while holding this monitor.
+        synchronized (LagramMessageHistoryDb.class) {
+            cacheGeneration++;
+            deletedKeys.clear();
+            editedKeys.clear();
+        }
         final LagramMessageHistoryDb dbHelper = getInstance();
         if (dbHelper == null) return;
         HistoryQueueHolder.queue.postRunnable(() -> {

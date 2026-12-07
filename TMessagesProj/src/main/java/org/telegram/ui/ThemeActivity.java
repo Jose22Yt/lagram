@@ -1123,7 +1123,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     builder1.setMessage(getString("ThemeResetToDefaultsText", R.string.ThemeResetToDefaultsText));
                     builder1.setPositiveButton(getString("Reset", R.string.Reset), (dialogInterface, i) -> {
                         boolean changed = false;
-                        if (setFontSize(AndroidUtilities.isTablet() ? 17 : org.telegram.messenger.LagramBubbleMetrics.TEXT_SIZE)) {
+                        if (setFontSize(SharedConfig.getDefaultFontSize())) {
                             changed = true;
                         }
                         if (setBubbleRadius(org.telegram.messenger.LagramBubbleMetrics.CORNER_RADIUS, true)) {
@@ -1789,7 +1789,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             menuItem.hideSubItem(share_theme);
             menuItem.hideSubItem(edit_theme);
         }
-        int fontSize = AndroidUtilities.isTablet() ? 17 : org.telegram.messenger.LagramBubbleMetrics.TEXT_SIZE;
+        int fontSize = SharedConfig.getDefaultFontSize();
         Theme.ThemeInfo currentTheme = Theme.getCurrentTheme();
         if (SharedConfig.fontSize != fontSize || SharedConfig.bubbleRadius != org.telegram.messenger.LagramBubbleMetrics.CORNER_RADIUS || !currentTheme.firstAccentIsDefault || currentTheme.currentAccentId != Theme.DEFALT_THEME_ACCENT_ID || accent != null && accent.overrideWallpaper != null && !Theme.DEFAULT_BACKGROUND_SLUG.equals(accent.overrideWallpaper.slug)) {
             menuItem.showSubItem(reset_settings);

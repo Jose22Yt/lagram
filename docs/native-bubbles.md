@@ -15,13 +15,15 @@ This is the official iPhone client source inspected for this port; “iOS 27” 
 
 ## Android integration
 
-`LagramBubbleMetrics` is the immutable layout contract. Logical points map to density-independent Android units. Physical display DPI is never overwritten. Android's system font scale remains supported; old per-app `fons_size`, `bubbleRadius`, `roundingPreset` and `showBubbleTails` values do not override the native contract. Shape preferences are no longer imported/exported and the customization screen and upstream sliders are removed.
+`LagramBubbleMetrics` supplies Lagram's compact defaults. The current user-selected baseline is text 15 on phones/foldables and 17 on ordinary tablets, body minimum height 32, line spacing factor .06, and width fill `width - 76` up to 500 units / `floor(width * .78)` above it. These are Lagram adaptations; the upstream values above remain source provenance, not the active text defaults.
+
+Compatibility requirement: preserve the original Telegram settings, including text size and bubble radius, their persistence, reset behavior, search entries and deep links. `fons_size` and `bubbleRadius` remain authoritative. Phone/tablet/fold reset defaults share one policy. Radius zero remains valid and grouped corners cannot exceed the chosen radius. The older Lagram-only `roundingPreset`/`showBubbleTails` presets remain retired; they are separate from the original Telegram controls. Physical display DPI is never overwritten.
 
 `LagramBubbleGeometry` ports the tail composition to reusable Android paths, including all four vertical neighbor cases and media/button rows. Shared draw-path caches include geometry and direction so selection and run changes do not reuse the wrong outline. Paths are rebuilt on geometry changes, not for every progress/frame update.
 
-`ChatMessageCell` keeps native Android text selection, timestamp placement, replies, reactions, albums, voice/audio controls and Lagram's existing media behavior. Its text-body width adapter includes Android's 3-unit cell inset and 4 units of drawable padding; these are not new iPhone measurements. Existing Glass rendering/theme colors remain supported. The independent compact/bubble-free mode remains a distinct existing presentation.
+`ChatMessageCell` keeps native Android text selection, timestamp placement, replies, reactions, albums, voice/audio controls and Lagram's existing media behavior. Its compact text-body width adapter retains the user-selected 31-unit cell padding and the original aligned text, author and reaction offsets; these are Android integration values, not new iPhone measurements. Existing Glass rendering/theme colors remain supported. The independent compact/bubble-free mode remains a distinct existing presentation.
 
-The regular body size is 17 at system scale 1; font rasterization and emoji stay with Android. This port does not bundle Apple's system font or claim pixel identity with a specific iPhone. Pixel-level comparison with the requested iPhone build and testing of long messages, RTL, replies, reactions and albums on a device are still required before declaring visual parity.
+The text-size setting controls the body font; font rasterization and emoji stay with Android. This port does not bundle Apple's system font or claim pixel identity with a specific iPhone. Pixel-level comparison with the requested iPhone build and testing of long messages, RTL, replies, reactions and albums on a device are still required before declaring visual parity.
 
 ## Integration regression checks
 
@@ -30,3 +32,11 @@ Clipping and vector drawing share the same complete cached outline. Scroll/shade
 `LagramBubbleCacheTest` exercises these lifecycle and reuse rules on Android paths. In the controlled 100-frame clipping/vector-drawing case, the previous code rebuilt the outline 200 times; the corrected code rebuilds it once. This is a geometry-rebuild count, not a device frame-rate measurement.
 
 Plain text layout now invalidates on every available-width change, including the native width policy's 500-unit boundary. Standalone emoji retain their existing tolerance. Isolated tests of the production invalidation block check that boundary as well as font, density and compact-mode changes.
+
+Original Telegram text/radius settings are guarded by `scripts/lagram_check.py`. Clearing local history invalidates pending cache-load publications by generation so deleted cache rows cannot reappear after a purge; newer message markers remain intact.
+
+## Compact-bubble polishing after the user corrections
+
+The user-selected vertical insets and compact dimensions remain intact. Text, author labels and reactions use the original aligned offsets with the 31-unit compact width adapter. The Glass rim keeps its visible 1.25-unit width but is clipped inside the cached outline, so its stroke cannot bridge adjacent bubbles. Radius zero is honored; joined corners are capped by the selected outer radius. Native path caches continue to be reused.
+
+Regression coverage includes radius 0–17 at multiple densities, clear gaps between Glass rims, canvas-state restoration, original control/search/link presence, and phone/tablet/fold reset consistency. Local-history tests also reproduce a queued load followed by clearing and a new marker: rows from the canceled load are discarded while the newer marker survives. The complete app still needs visual/device testing; isolated renderer tests use controlled app-service dependencies.
