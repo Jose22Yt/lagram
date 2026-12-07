@@ -145,7 +145,7 @@ public final class LagramMusicPlusHelper {
         }
 
         public void updateStyle(int ambientColor, boolean isDark, boolean prominent) {
-            fillPaint.setColor(QrGlass.controlFill());
+            fillPaint.setColor(isDark ? QrGlass.controlFill() : 0x12000000);
 
             rim = (isCircle || radiusPx <= dp(22)) ? GlassRim.qrBig() : GlassRim.qrSheet();
             invalidateSelf();
