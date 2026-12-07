@@ -342,6 +342,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
         rimFromColors = null;
+        if (isLagramQrGlassActive()) {
+            shadowColor = 0;
+            outlineShadowColor = 0;
+        }
         if (renderNodeImpl != null) {
             renderNodeImpl.onColorsChanged();
         }
@@ -392,6 +396,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 && (strokeColorTop != 0 || strokeColorBottom != 0);
     }
 
+    private boolean isLagramQrGlassActive() {
+        return usesLagramQrGlassRim() || (rim != null && rim.hasRing());
+    }
+
     private GlassRim getRim() {
         if (rim != null) {
             return rim;
@@ -421,9 +429,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private void drawRim(Canvas canvas, float alpha) {
         final Rect r = boundProps.boundsWithPadding;
-        if ((usesLagramQrGlassRim() || (rim != null && rim.hasRing())) && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
+        final boolean qrActive = isLagramQrGlassActive();
+        if (qrActive && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
             final float radius = Math.min(boundProps.radii[0], Math.min(boundProps.body.width(), boundProps.body.height()) / 2f);
             QrGlass.drawSheenRound(canvas, boundProps.body, radius, !Theme.isCurrentThemeDark(), alpha);
+            if (boundProps.body.height() <= dp(68) && QrGlass.drawRim(canvas, boundProps.body, radius, QrGlass.RIM_BIG, alpha)) {
+                return;
+            }
         }
         if (boundProps.hasArrow()) {
             rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha);
@@ -763,6 +775,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isLiquidGlassEffectEnabled() {
+        if (isLagramQrGlassActive()) {
+            return false;
+        }
         return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
     }
 
