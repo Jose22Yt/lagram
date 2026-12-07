@@ -300,10 +300,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
                     return;
                 }
+                final String localPath = audio.messageOwner != null ? audio.messageOwner.attachPath : null;
+                final File localFile = TextUtils.isEmpty(localPath) ? null : new File(localPath);
+                if (localFile == null || !localFile.isFile()) {
+                    BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
+                            .createSimpleBulletin(R.raw.ic_mute, getString(R.string.PleaseDownload)).show();
+                    return;
+                }
+                // Validate before scheduling the spinner: a missing file must not leave it open.
                 final AlertDialog progressDialog = new AlertDialog(getContext(), AlertDialog.ALERT_TYPE_SPINNER);
                 progressDialog.showDelayed(180);
-                final File localFile = new File(audio.messageOwner.attachPath);
-                if (!localFile.exists()) return;
                 FileLoader.getInstance(currentAccount).uploadFile(localFile.getAbsolutePath(), file -> {
                     if (file == null) {
                         progressDialog.dismiss();

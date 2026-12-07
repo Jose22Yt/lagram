@@ -790,6 +790,9 @@ public final class LagramMusicPlusHelper {
         private MessageObject currentTrack;
         private long displayedElapsed = -1;
         private long displayedDuration = -1;
+        private float displayedSpeed = Float.NaN;
+        private int displayedRepeatMode = Integer.MIN_VALUE;
+        private int displayedRepeatColor;
         private final TextView titleTv;
         private final TextView artistTv;
         private final GlassSeekBar seekBar;
@@ -812,6 +815,11 @@ public final class LagramMusicPlusHelper {
 
         private final Runnable timerTicker = this::updateTimerLabel;
         private final Runnable artworkLoader = this::loadArtwork;
+        private final Runnable queueSearchUpdater = () -> {
+            if (queuePanel != null && queuePanel.getVisibility() == VISIBLE && queueAdapter != null) {
+                queueAdapter.refresh();
+            }
+        };
         private int previousPlaybackOrder;
         private TextView orderButton;
 
@@ -1283,6 +1291,7 @@ public final class LagramMusicPlusHelper {
                 AndroidUtilities.hideKeyboard(queueSearch);
                 queueSearch.clearFocus();
             }
+            removeCallbacks(queueSearchUpdater);
             queuePanel.setVisibility(GONE);
             queueSearch.setText("");
             scroller.setVisibility(VISIBLE);
@@ -1338,7 +1347,6 @@ public final class LagramMusicPlusHelper {
                 shuffle.setSelected(SharedConfig.shuffleMusic);
                 shuffle.setTextColor(SharedConfig.shuffleMusic
                         ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
-                updateQueueOrderButton();
                 refreshQueue();
             });
             header.addView(shuffle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44));
@@ -1352,7 +1360,6 @@ public final class LagramMusicPlusHelper {
             updateQueueOrderButton();
             orderButton.setOnClickListener(v -> {
                 MediaController.getInstance().setPlaybackOrderType(SharedConfig.playOrderReversed ? 0 : 1);
-                updateQueueOrderButton();
                 refreshQueue();
             });
             content.addView(orderButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0, 0, 0, 12));
@@ -1374,8 +1381,9 @@ public final class LagramMusicPlusHelper {
 
                 @Override
                 public void onTextChanged(CharSequence text, int start, int before, int count) {
+                    removeCallbacks(queueSearchUpdater);
                     if (queuePanel.getVisibility() == VISIBLE) {
-                        queueAdapter.refresh();
+                        postDelayed(queueSearchUpdater, 120);
                     }
                 }
 
@@ -1396,6 +1404,7 @@ public final class LagramMusicPlusHelper {
         }
 
         public void refreshQueue() {
+            removeCallbacks(queueSearchUpdater);
             MediaController media = MediaController.getInstance();
             int count = media.getActiveMusicQueue().size();
             int playingIndex = media.getPlayingMessageObjectNum();
@@ -1507,27 +1516,27 @@ public final class LagramMusicPlusHelper {
 
         public void updateSpeedLabel() {
             float speed = MediaController.getInstance().getPlaybackSpeed(true);
-            if (Math.abs(speed - Math.round(speed)) < 0.05f) {
-                speedPill.setText(Math.round(speed) + "x");
-            } else {
-                speedPill.setText(String.format(Locale.US, "%.2gx", speed));
-            }
+            if (Float.compare(displayedSpeed, speed) == 0) return;
+            // Two significant figures turned 1.25x into 1.3x; preserve preset precision.
+            String label = String.format(Locale.US, "%.2f", speed);
+            while (label.endsWith("0")) label = label.substring(0, label.length() - 1);
+            if (label.endsWith(".")) label = label.substring(0, label.length() - 1);
+            speedPill.setText(label + "x");
+            displayedSpeed = speed;
         }
 
         public void updateRepeatIcon() {
             boolean isDark = Theme.isCurrentThemeDark();
             int baseInk = isDark ? Color.WHITE : 0xFF121418;
-            int activeInk = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-            if (SharedConfig.repeatMode == 2) {
-                repeatBtn.setImageResource(R.drawable.player_new_repeatone);
-                repeatBtn.setColorFilter(new PorterDuffColorFilter(activeInk, PorterDuff.Mode.SRC_IN));
-            } else if (SharedConfig.repeatMode == 1) {
-                repeatBtn.setImageResource(R.drawable.player_new_repeatall);
-                repeatBtn.setColorFilter(new PorterDuffColorFilter(activeInk, PorterDuff.Mode.SRC_IN));
-            } else {
-                repeatBtn.setImageResource(R.drawable.player_new_repeatall);
-                repeatBtn.setColorFilter(new PorterDuffColorFilter(ColorUtils.setAlphaComponent(baseInk, 150), PorterDuff.Mode.SRC_IN));
-            }
+            int mode = SharedConfig.repeatMode;
+            int color = mode == 1 || mode == 2
+                    ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider)
+                    : ColorUtils.setAlphaComponent(baseInk, 150);
+            if (displayedRepeatMode == mode && displayedRepeatColor == color) return;
+            repeatBtn.setImageResource(mode == 2 ? R.drawable.player_new_repeatone : R.drawable.player_new_repeatall);
+            repeatBtn.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            displayedRepeatMode = mode;
+            displayedRepeatColor = color;
         }
 
         public void updateTimerLabel() {
@@ -1558,6 +1567,7 @@ public final class LagramMusicPlusHelper {
         protected void onDetachedFromWindow() {
             removeCallbacks(artworkLoader);
             removeCallbacks(timerTicker);
+            removeCallbacks(queueSearchUpdater);
             seekBar.cancelDrag();
             super.onDetachedFromWindow();
         }
