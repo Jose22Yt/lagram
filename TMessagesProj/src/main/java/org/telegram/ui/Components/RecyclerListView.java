@@ -3942,6 +3942,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
     private boolean lagramProfileGlassSections;
     private int lagramProfileGlassBgColor;
+    private boolean lagramProfileGlassIsLight;
+    private int lagramProfileGlassFillBase;
     private Paint lagramGlassRimPaint;
     private LinearGradient lagramGlassRimShader;
     private final Matrix lagramGlassRimMatrix = new Matrix();
@@ -3954,6 +3956,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
         lagramProfileGlassSections = enabled;
         lagramProfileGlassBgColor = profileBgColor;
+        lagramProfileGlassIsLight = enabled && AndroidUtilities.computePerceivedBrightness(profileBgColor) > 0.72f;
+        lagramProfileGlassFillBase = lagramProfileGlassIsLight
+                ? ColorUtils.setAlphaComponent(Color.WHITE, 96)
+                : ColorUtils.setAlphaComponent(Color.BLACK, 44);
         invalidate();
     }
 
@@ -3961,10 +3967,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (rect.width() <= 0f || rect.height() <= 0f || alpha <= 0.01f) {
             return;
         }
-        final boolean isLightBg = AndroidUtilities.computePerceivedBrightness(lagramProfileGlassBgColor) > 0.72f;
-        final int fillBase = isLightBg
-                ? ColorUtils.setAlphaComponent(Color.WHITE, 96)
-                : ColorUtils.setAlphaComponent(Color.BLACK, 44);
+        final boolean isLightBg = lagramProfileGlassIsLight;
+        final int fillBase = lagramProfileGlassFillBase;
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(fillBase, alpha));
         if (topRadius <= 0 && bottomRadius <= 0) {

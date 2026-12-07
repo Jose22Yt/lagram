@@ -12714,26 +12714,27 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         updateAutoDeleteItem();
     }
 
+    private boolean lagramProfileSurfaceInitialized;
+    private boolean lastLagramProfileGlass;
+    private int lastLagramProfileBgColor;
+
     private void updateLagramProfileSurfaceColors() {
         if (listView == null) {
             return;
         }
         final boolean hasProfileColor = topView != null && topView.hasColorById && topView.color1 != 0;
-        if (hasProfileColor) {
-            final int bgColor = topView.color1;
-            listView.setBackgroundColor(bgColor);
-            if (fragmentView != null) {
-                fragmentView.setBackgroundColor(bgColor);
-            }
-            listView.setLagramProfileGlassSections(true, bgColor);
-        } else {
-            final int fallbackBg = getThemedColor(Theme.key_windowBackgroundGray);
-            listView.setBackgroundColor(fallbackBg);
-            if (fragmentView != null) {
-                fragmentView.setBackgroundColor(fallbackBg);
-            }
-            listView.setLagramProfileGlassSections(false, 0);
+        final int targetBg = hasProfileColor ? topView.color1 : getThemedColor(Theme.key_windowBackgroundGray);
+        if (lagramProfileSurfaceInitialized && lastLagramProfileGlass == hasProfileColor && lastLagramProfileBgColor == targetBg) {
+            return;
         }
+        lagramProfileSurfaceInitialized = true;
+        lastLagramProfileGlass = hasProfileColor;
+        lastLagramProfileBgColor = targetBg;
+        listView.setBackgroundColor(targetBg);
+        if (fragmentView != null) {
+            fragmentView.setBackgroundColor(targetBg);
+        }
+        listView.setLagramProfileGlassSections(hasProfileColor, hasProfileColor ? targetBg : 0);
     }
 
     @Override
