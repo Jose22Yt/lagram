@@ -4204,7 +4204,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         listView.applyPaddingToSections = false;
         // the rows above the list's top go under the header's blur, with their cards
         listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());
-        ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, resourcesProvider);
         updateLagramProfileSurfaceColors();
         listView.setVerticalScrollBarEnabled(false);
         listView.setItemViewCacheSize(8);
@@ -17211,6 +17210,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             themeDelegateThemeColors();
             updateThemeColorsExtra();
             applyProfileHeaderColors();
+            updateLagramProfileSurfaceColors();
     
         } catch (Exception e) {
             FileLog.e(e);
