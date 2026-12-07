@@ -14,16 +14,43 @@ import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.QrShare.QrGlass;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.LagramMusicPlusHelper;
 import java.lang.reflect.Field;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE, sdk = 35, shadows = LagramQrGlassRimTest.DisplayBootstrap.class)
+@Config(manifest = Config.NONE, sdk = 35, shadows = {LagramQrGlassRimTest.DisplayBootstrap.class, LagramQrGlassRimTest.ThemeBootstrap.class})
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LagramQrGlassRimTest {
     @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
     public static class DisplayBootstrap {
         @Implementation protected static void __staticInitializer__() {}
+    }
+
+    @Implements(value = Theme.class, isInAndroidSdk = false)
+    public static class ThemeBootstrap {
+        @Implementation protected static void __staticInitializer__() {}
+        @Implementation protected static boolean isCurrentThemeDark() { return false; }
+    }
+
+    @Test public void realPlayerCirclesAndQueueSearchUseTheAttachedRimAndHonorAlpha() {
+        AndroidUtilities.density = 3;
+        for (boolean circle : new boolean[]{true, false}) {
+            LagramMusicPlusHelper.LagramGlassDrawable drawable = new LagramMusicPlusHelper.LagramGlassDrawable(
+                    0, 14, circle, false, false);
+            drawable.setBounds(24, 24, circle ? 144 : 624, 144);
+            Bitmap image = Bitmap.createBitmap(648, 168, Bitmap.Config.ARGB_8888);
+            drawable.draw(new Canvas(image));
+            assertTrue(Color.alpha(image.getPixel(23, 84)) > 4);
+            assertTrue(Color.alpha(image.getPixel(60, 84)) > 0);
+            image.eraseColor(Color.TRANSPARENT);
+            drawable.setAlpha(0);
+            drawable.draw(new Canvas(image));
+            assertEquals(0, Color.alpha(image.getPixel(23, 84)));
+            assertEquals(0, Color.alpha(image.getPixel(60, 84)));
+            image.recycle();
+        }
     }
 
     @Test public void darkSidesTouchTheBodyWithoutAnEmptyGutterAtEveryDensity() {
