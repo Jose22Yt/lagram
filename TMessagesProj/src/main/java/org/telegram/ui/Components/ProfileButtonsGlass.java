@@ -18,6 +18,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.GlassRim;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
@@ -257,7 +258,7 @@ public final class ProfileButtonsGlass {
 
         @Override
         public BlurredBackgroundDrawable createDrawable() {
-            return new BlurredBackgroundDrawable(this);
+            return new BlurredBackgroundDrawable(this).setRim(GlassRim.qrBig());
         }
 
         @Override

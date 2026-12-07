@@ -362,7 +362,6 @@ public class ProfileActionsView extends View {
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
-                drawGlassRim(canvas, AndroidUtilities.rectTmp, circleRadius, drawAlpha);
                 continue;
             }
             int wasAlpha = paint.getAlpha();
