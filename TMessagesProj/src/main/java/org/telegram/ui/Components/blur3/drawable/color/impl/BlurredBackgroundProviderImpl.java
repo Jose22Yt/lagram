@@ -16,6 +16,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
+import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 
 public class BlurredBackgroundProviderImpl {
@@ -211,12 +212,7 @@ public class BlurredBackgroundProviderImpl {
                     if (!checkBlurEnabled(resourcesProvider)) {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
                     }
-                    if (isDark) {
-                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.44f));
-                    }
-                    final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.82f : 0.76f;
-                    final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(colorBg, alpha));
+                    return QrGlass.controlFill();
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
@@ -274,12 +270,7 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(isDark ?
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                     }
-                    if (isDark) {
-                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.44f));
-                    }
-                    final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
-                    final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(colorBg, alpha));
+                    return QrGlass.controlFill();
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)

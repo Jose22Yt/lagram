@@ -145,21 +145,7 @@ public final class LagramMusicPlusHelper {
         }
 
         public void updateStyle(int ambientColor, boolean isDark, boolean prominent) {
-            int baseSurface;
-            if (isDark) {
-                int charcoal = 0xFF23252A;
-                if (ambientColor != 0) {
-                    charcoal = ColorUtils.blendARGB(charcoal, ambientColor, prominent ? 0.22f : 0.10f);
-                }
-                baseSurface = LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(charcoal, prominent ? 0.84f : 0.74f));
-            } else {
-                int light = 0xFFF4F6FA;
-                if (ambientColor != 0) {
-                    light = ColorUtils.blendARGB(light, ambientColor, prominent ? 0.14f : 0.06f);
-                }
-                baseSurface = LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(light, prominent ? 0.90f : 0.82f));
-            }
-            fillPaint.setColor(baseSurface);
+            fillPaint.setColor(QrGlass.controlFill());
 
             rim = (isCircle || radiusPx <= dp(22)) ? GlassRim.qrBig() : GlassRim.qrSheet();
             invalidateSelf();
