@@ -193,6 +193,24 @@ def check_lagram_glass_controls() -> None:
         ok("Lagram bubble Glass controls and real preview remain available")
 
 
+def check_native_glass_independence() -> None:
+    java = ROOT / "TMessagesProj/src/main/java"
+    before = len(ERRORS)
+    for path in ["org/telegram/utils/glass/GlassEngine.java",
+                 "org/telegram/ui/QrShare/QrShareView.java",
+                 "org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java",
+                 "org/telegram/ui/Components/blur3/drawable/color/BlurredBackgroundColorProviderThemed.java",
+                 "org/telegram/ui/lagram/LagramGlassSurface.java"]:
+        text = (java / path).read_text(encoding="utf-8")
+        if re.search(r"FLAG_(?:CHAT_BLUR|LIQUID_GLASS)|SharedConfig\.chatBlurEnabled|disableBlurIn(?:Light|Dark)Theme", text):
+            fail(f"Native Lagram Glass depends on Telegram power-saving preferences: {path}")
+    dialogs = (java / "org/telegram/ui/DialogsActivity.java").read_text(encoding="utf-8")
+    if "FLAG_LIQUID_GLASS" in dialogs:
+        fail("Native header capture bounds depend on Telegram Liquid Glass")
+    if len(ERRORS) == before:
+        ok("Native Lagram Glass and header captures are independent of Telegram power-saving switches")
+
+
 def main() -> int:
     check_lagram_config_parity()
     check_strings_xml()
@@ -201,6 +219,7 @@ def main() -> int:
     check_lagram_localized_text()
     check_original_chat_controls()
     check_lagram_glass_controls()
+    check_native_glass_independence()
     if ERRORS:
         print(f"\nLagram check failed with {len(ERRORS)} error(s).")
         return 1

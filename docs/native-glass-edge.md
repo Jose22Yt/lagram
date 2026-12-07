@@ -12,7 +12,7 @@ The QR bitmap cache is bounded to 2 MiB and includes stroke density in its key. 
 
 ## Independence
 
-`LagramGlassPolicy` derives backdrop-blur capability from Android RenderEffect support (API 31+), without Telegram power-saving flags. GlassEngine, QR screen and the shared surface color providers use this policy. Provider opacity no longer follows Telegram's Liquid Glass switch. Below API 31 the existing static/frosted background and rim fallback remain; this does not enable an unsupported RenderEffect. The user's global disabling of the legacy Liquid Glass lens remains intact.
+`LagramGlassPolicy` derives backdrop-blur capability from Android RenderEffect support (API 31+), without Telegram power-saving flags. GlassEngine, QR screen and the shared surface color providers use this policy. Provider opacity and header capture padding no longer follow Telegram's Liquid Glass switch; chat capture offsets and message visibility use native capability consistently. Below API 31 the existing static/frosted background and rim fallback remain; this does not enable an unsupported RenderEffect. The user's global disabling of the legacy Liquid Glass lens remains intact.
 
 ## Verification
 
