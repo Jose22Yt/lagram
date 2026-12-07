@@ -1123,10 +1123,10 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     builder1.setMessage(getString("ThemeResetToDefaultsText", R.string.ThemeResetToDefaultsText));
                     builder1.setPositiveButton(getString("Reset", R.string.Reset), (dialogInterface, i) -> {
                         boolean changed = false;
-                        if (setFontSize(AndroidUtilities.isTablet() ? 18 : 16)) {
+                        if (setFontSize(AndroidUtilities.isTablet() ? 17 : org.telegram.messenger.LagramBubbleMetrics.TEXT_SIZE)) {
                             changed = true;
                         }
-                        if (setBubbleRadius(17, true)) {
+                        if (setBubbleRadius(org.telegram.messenger.LagramBubbleMetrics.CORNER_RADIUS, true)) {
                             changed = true;
                         }
                         if (changed) {
