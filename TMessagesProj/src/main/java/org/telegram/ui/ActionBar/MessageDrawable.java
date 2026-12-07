@@ -475,7 +475,11 @@ public class MessageDrawable extends Drawable {
         }
         lastDrawWithShadow = drawWithShadow;
         backgroundDrawableColor[idx2][idx] = color;
-        return backgroundDrawable[idx2][idx];
+        Drawable background = backgroundDrawable[idx2][idx];
+        if (background != null && background.getAlpha() != alpha) {
+            background.setAlpha(alpha);
+        }
+        return background;
     }
 
     public Drawable getTransitionDrawable(int color) {
@@ -830,12 +834,8 @@ public class MessageDrawable extends Drawable {
                 selectedPaint.setAlpha((int) (Color.alpha(getColor(Theme.key_chat_outBubbleGradientSelectedOverlay)) * (alpha / 255.0f)));
             }
         }
-        if (gradientShader == null) {
-            Drawable background = getBackgroundDrawable();
-            if (background.getAlpha() != alpha) {
-                background.setAlpha(alpha);
-            }
-        }
+        // Cached textures acquire this alpha when actually requested. Glass and
+        // short vector bubbles must not allocate an unused bitmap during fades.
     }
 
     @Override

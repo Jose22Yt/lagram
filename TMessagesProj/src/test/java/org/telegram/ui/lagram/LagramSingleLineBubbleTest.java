@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -74,6 +75,46 @@ public class LagramSingleLineBubbleTest {
     }
 
     private int dp(float value) { return (int) Math.ceil(value * AndroidUtilities.density); }
+
+    private static class CountingDrawable extends MessageDrawable {
+        int bitmapRequests;
+        CountingDrawable() { super(TYPE_TEXT, true, false, COLORS); shadow = false; }
+        @Override public Drawable getBackgroundDrawable() {
+            bitmapRequests++;
+            return super.getBackgroundDrawable();
+        }
+    }
+
+    @Test public void alphaUpdatesDoNotPrepareUnusedBitmapsAndDeferredCachesKeepTheAlpha() {
+        AndroidUtilities.density = 1;
+        Bitmap bitmap = Bitmap.createBitmap(180, 90, Bitmap.Config.ARGB_8888);
+        try {
+            for (boolean glass : new boolean[]{false, true}) {
+                LagramConfig.glassMessages = glass;
+                CountingDrawable drawable = new CountingDrawable();
+                drawable.setTop(0, 180, 30, false, false);
+                drawable.setBounds(0, 0, 180, 30);
+                for (int frame = 0; frame < 100; frame++) {
+                    drawable.setAlpha(64 + frame);
+                    drawable.draw(new Canvas(bitmap));
+                }
+                assertEquals("Unused bitmap prepared during alpha animation", 0, drawable.bitmapRequests);
+                LagramConfig.glassMessages = false;
+                drawable.setTop(0, 180, 80, false, false);
+                drawable.setBounds(0, 0, 180, 80);
+                drawable.setAlpha(77);
+                assertEquals(0, drawable.bitmapRequests);
+                bitmap.eraseColor(Color.TRANSPARENT);
+                drawable.draw(new Canvas(bitmap));
+                assertEquals(1, drawable.bitmapRequests);
+                assertEquals(77, Color.alpha(bitmap.getPixel(90, 40)), 1);
+                Drawable cached = drawable.getBackgroundDrawable();
+                drawable.setAlpha(112);
+                assertSame(cached, drawable.getBackgroundDrawable());
+                assertEquals(112, cached.getAlpha());
+            }
+        } finally { bitmap.recycle(); }
+    }
 
     // ChatMessageCell's ordinary text drawable bounds, including joined-edge expansion.
     private MessageDrawable bubble(int rowHeight, int rowY, boolean outgoing, boolean top, boolean bottom) {

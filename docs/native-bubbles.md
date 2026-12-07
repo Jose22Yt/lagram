@@ -60,3 +60,9 @@ Plain, one-line text with an inline timestamp now measures the visible bubble fr
 Every drawable edge reserves two separately rounded one-unit insets, ensuring a gap of at least two logical units between ordinary adjacent text contours even at fractional display densities. Tails are clipped to the outline and the Glass rim remains inside it. Short solid bubbles reuse the cached vector path instead of compressing the fixed-corner 40-unit nine-patch seed; taller solid bubbles keep their bitmap path. No per-frame path allocation is added.
 
 Native renderer tests cover regular and large fonts, all four grouping cases, incoming/outgoing shapes, densities 1/1.5/2.625/3/4, radii 0/8/16/17, tails on/off, solid/Glass and short/tall draw paths. The tests compare visible body bounds with the text and inspect the rendered gap for non-transparent pixels. These are geometry/rendering checks; final visual assessment on a phone remains pending.
+
+## Combined-change audit
+
+Timestamp alpha updates no longer generate unused solid bitmap textures for Glass or short vector bubbles. Cached drawables synchronize their alpha when requested, and the cell's background getter no longer eagerly builds a bitmap. A native 100-frame alpha regression check exercises both Glass and short solid paths with zero bitmap requests, then verifies the correct opacity and cache reuse after switching to a tall solid bubble.
+
+Profile actions now reuse label layout at unchanged widths and invalidate it when the title changes. Multi-line captions reserve their measured height below the circular Glass surface, and loading indicators follow that same circle. Clearing an explicit/fallback gradient releases its shader. Finishing a media pinch restores the theme header (or the expanded photo's black backdrop), avoiding a leftover photo tint. These fixes preserve the shared native Glass engine, original text/radius controls and the segmented settings.

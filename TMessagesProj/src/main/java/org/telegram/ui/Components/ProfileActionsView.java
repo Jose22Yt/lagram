@@ -186,8 +186,15 @@ public class ProfileActionsView extends View {
         drawable.draw(canvas);
     }
 
-    private void computeCircleRect(RectF actionRect, RectF out) {
-        org.telegram.ui.lagram.LagramProfileLayout.actionCircle(actionRect, out, AndroidUtilities.density);
+    private void computeCircleRect(Action action, RectF out) {
+        float labelWidth = Math.max(1f, action.rect.width() - dp(2));
+        if (Float.compare(action.labelWidth, labelWidth) != 0) {
+            action.text.setMaxWidth(labelWidth);
+            action.labelWidth = labelWidth;
+        }
+        action.textScale = action.text.getLineCount() >= 3 ? 0.72f : action.text.getLineCount() >= 2 ? 0.82f : 0.94f;
+        org.telegram.ui.lagram.LagramProfileLayout.actionCircle(action.rect, out, AndroidUtilities.density,
+                action.text.getHeight() * action.textScale);
     }
 
     private void drawGlassRim(Canvas canvas, RectF circleRect, float radius, float alpha) {
@@ -224,7 +231,7 @@ public class ProfileActionsView extends View {
     }
 
     public void setActionsColor(int color, boolean hasColorById) {
-        if (radialGradient == null || this.color != color || this.hasColorById != hasColorById) {
+        if (this.color != color || this.hasColorById != hasColorById || (hasColorById && radialGradient == null)) {
             this.color = color;
             this.hasColorById = hasColorById;
             createColorShader();
@@ -241,8 +248,9 @@ public class ProfileActionsView extends View {
     }
 
     private void createColorShader() {
-        if (color == 0) return;
-        if (!hasColorById) {
+        if (!hasColorById || color == 0) {
+            radialGradient = null;
+            shaderPaint.setShader(null);
             paint.setColor(color);
 //            paint.setAlpha(40);
             return;
@@ -341,7 +349,7 @@ public class ProfileActionsView extends View {
             if (action.isDeleted) {
                 continue;
             }
-            computeCircleRect(action.rect, AndroidUtilities.rectTmp);
+            computeCircleRect(action, AndroidUtilities.rectTmp);
             final float scale = action.getScale();
             AndroidUtilities.rectTmp.inset(
                 AndroidUtilities.rectTmp.width() * 0.5f * (1.0f - scale),
@@ -396,15 +404,13 @@ public class ProfileActionsView extends View {
     }
 
     private void updateBounds(Action action) {
-        computeCircleRect(action.rect, circleRectTmp);
+        computeCircleRect(action, circleRectTmp);
         final float cx = circleRectTmp.centerX();
         final float cy = circleRectTmp.centerY();
 
         final int drawableSize = dp(24);
         final float drawableR = drawableSize * 0.5f;
 
-        action.text.setMaxWidth(action.rect.width() - dp(2));
-        action.textScale = action.text.getLineCount() >= 3 ? 0.72f : action.text.getLineCount() >= 2 ? 0.82f : 0.94f;
         action.setBounds(
             (int) (cx - drawableR),
             (int) (cy - drawableR),
@@ -440,10 +446,14 @@ public class ProfileActionsView extends View {
         canvas.clipRect(action.rect);
 
         updateBounds(action);
+        if (circleRectTmp.isEmpty()) {
+            canvas.restore();
+            return;
+        }
 
         final float textY = circleRectTmp.bottom + dp(2.5f);
         canvas.save();
-        canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() * action.textScale * 0.5f);
+        canvas.scale(action.textScale, action.textScale, cx, textY);
         action.text.draw(canvas, cx - action.text.getWidth() / 2f, textY, textColor, alpha);
         canvas.restore();
 
@@ -512,8 +522,8 @@ public class ProfileActionsView extends View {
         }
 
         if (action.loadingDrawable != null) {
-            action.loadingDrawable.setBounds(action.rect);
-            action.loadingDrawable.setRadii(getRoundRadius());
+            action.loadingDrawable.setBounds(circleRectTmp);
+            action.loadingDrawable.setRadii(circleRectTmp.width() * .5f);
             action.loadingDrawable.setAlpha((int) (0xFF * alpha));
             action.loadingDrawable.draw(canvas);
         }
@@ -1018,6 +1028,7 @@ public class ProfileActionsView extends View {
         private RLottieDrawable drawableAnimated;
         private Text text;
         private float textScale = 1.0f;
+        private float labelWidth = Float.NaN;
 
         public void setBounds(int l, int t, int r, int b) {
             bounds.set(l, t, r, b);
@@ -1037,6 +1048,7 @@ public class ProfileActionsView extends View {
         }
 
         public void setText(CharSequence cs) {
+            labelWidth = Float.NaN;
             this.text = new Text(cs, 11, AndroidUtilities.bold())
                 .multiline(3)
                 .align(Layout.Alignment.ALIGN_CENTER);

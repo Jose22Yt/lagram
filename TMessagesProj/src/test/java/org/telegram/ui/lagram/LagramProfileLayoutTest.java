@@ -12,6 +12,17 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = 35)
 public class LagramProfileLayoutTest {
+    @Test public void longCaptionsFitBelowCircularGlassWithoutClipping() {
+        for (float density : new float[]{1f, 1.5f, 2.625f, 3f, 4f}) {
+            for (float captionHeight : new float[]{12, 22, 29}) {
+                RectF slot = new RectF(0, 6 * density, 72 * density, 74 * density);
+                RectF circle = new RectF();
+                LagramProfileLayout.actionCircle(slot, circle, density, captionHeight * density);
+                assertEquals(circle.width(), circle.height(), .001f);
+                assertTrue(circle.bottom + 3 * density + captionHeight * density <= slot.bottom + .001f);
+            }
+        }
+    }
     @Test public void circlesStayRoundAndInsideTheirSlotsAcrossDensitiesAndCollapse() {
         for (float density : new float[]{1f, 1.5f, 2.625f, 3f, 4f}) {
             for (int count : new int[]{3, 4, 5, 6}) {

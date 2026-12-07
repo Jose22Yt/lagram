@@ -5844,6 +5844,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public void onZoomFinished(MessageObject messageObject) {
+                if (topView != null) {
+                    // A media pinch temporarily tints the backdrop from the photo.
+                    // Restore the normal header when returning to the profile.
+                    topView.setBackgroundColor(isPulledDown ? Color.BLACK : getThemedColor(Theme.key_windowBackgroundGray));
+                }
                 if (avatarsBlurView != null) {
                     avatarsBlurView.restartAlpha();
                 }

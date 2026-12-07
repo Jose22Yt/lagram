@@ -20767,7 +20767,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
         }
-        currentBackgroundDrawable.getBackgroundDrawable();
         return currentBackgroundDrawable;
     }
 
