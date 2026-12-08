@@ -1588,7 +1588,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
-            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54), MeasureSpec.EXACTLY), actionBarHeightSpec);
+            int extra = chatHeaderBackExtraWidth();
+            backButtonImageView.setPadding(dp(1), 0, extra, 0);
+            backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54) + extra, MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
@@ -2357,6 +2359,25 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private final org.telegram.ui.lagram.LagramChatHeaderBadge chatHeaderBadge = new org.telegram.ui.lagram.LagramChatHeaderBadge();
+    private boolean separatedChatHeader;
+    private int separatedChatHeaderUnread = -1;
+
+    public void setSeparatedChatHeader(boolean enabled, int unreadChats) {
+        unreadChats = enabled ? Math.max(0, unreadChats) : 0;
+        if (separatedChatHeader == enabled && separatedChatHeaderUnread == unreadChats) return;
+        separatedChatHeader = enabled;
+        separatedChatHeaderUnread = unreadChats;
+        chatHeaderBadge.setCount(unreadChats);
+        requestLayout();
+        checkAvatarContainerWidth(false);
+        invalidate();
+    }
+
+    private int chatHeaderBackExtraWidth() {
+        return separatedChatHeader && !isSearchFieldVisible && !actionModeVisible ? chatHeaderBadge.getExtraWidth() : 0;
+    }
+
     private int getMaxAvatarContainerInnerWidth() {
         final int p = dp(6);
         final int s = dp(46);
@@ -2366,7 +2387,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean hasAvatar = chatAvatarContainer != null && chatAvatarContainer.hasVisibleAvatar();
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
         final int rightOffset = hasAvatar ? menuWidthWithPadding : Math.max(menuWidthWithPadding, p + s);
-        final int leftDefault = hasAvatar ? (hasBackButton ? s + p : 0) : (s + p);
+        final int leftDefault = (hasAvatar ? (hasBackButton ? s + p : 0) : (s + p)) + chatHeaderBackExtraWidth();
         final int rightDefault = getMeasuredWidth() - rightOffset;
         final int widthDefault = rightDefault - leftDefault;
         return Math.max(dp(72), widthDefault - p * 2);
@@ -2522,7 +2543,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
                 final int rightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, p + s), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
 
-                final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
+                final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue()) + chatHeaderBackExtraWidth();
                 final int rightDefault = getWidth() - rightOffset;
                 final int widthDefault = rightDefault - leftDefault;
                 final int left, right;
@@ -2549,7 +2570,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         if (glassDrawableBack != null && hasBackButton) {
-            glassDrawableBack.setBounds(0, t, s + p * 2, b);
+            glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
             glassDrawableBack.draw(canvas);
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
@@ -2578,6 +2599,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+        if (hasBackButton && chatHeaderBackExtraWidth() > 0) {
+            chatHeaderBadge.draw(canvas, (t + b) / 2f, Theme.isCurrentThemeDark(), (1f - searchFactor) * (1f - actionModeFactor));
+        }
     }
 
     private int customHeaderAlpha = 255;

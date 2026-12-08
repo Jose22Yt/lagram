@@ -638,6 +638,16 @@ public class ActionBarMenu extends LinearLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (isCompactChatHeader()) {
+            int height = MeasureSpec.getSize(heightMeasureSpec);
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                child.measure(MeasureSpec.makeMeasureSpec(child == compactChatHeaderItem ? dp(48) : 0, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(child == compactChatHeaderItem ? height : 0, MeasureSpec.EXACTLY));
+            }
+            setMeasuredDimension(dp(48), height);
+            return;
+        }
         if (glassMode) {
             for (int a = 0, N = getChildCount(); a < N; a++) {
                 final View view = getChildAt(a);
@@ -676,7 +686,22 @@ public class ActionBarMenu extends LinearLayout {
         return width;
     }
 
+    private ActionBarMenuItem compactChatHeaderItem;
+
+    public void setCompactChatHeaderItem(ActionBarMenuItem item) {
+        if (compactChatHeaderItem == item) return;
+        compactChatHeaderItem = item;
+        setClipChildren(item == null);
+        requestLayout();
+    }
+
+    private boolean isCompactChatHeader() {
+        return compactChatHeaderItem != null && !searchFieldVisible()
+                && !parentActionBar.isSearchFieldVisible() && !parentActionBar.isActionModeShowed();
+    }
+
     public int getItemsWidth() {
+        if (isCompactChatHeader()) return dp(48);
         float mLeft = Float.POSITIVE_INFINITY;
         float mRight = Float.NEGATIVE_INFINITY;
         boolean found = false;
@@ -698,7 +723,15 @@ public class ActionBarMenu extends LinearLayout {
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        super.onLayout(changed, l, t, r, b);
+        if (isCompactChatHeader()) {
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child == compactChatHeaderItem) child.layout(dp(5), 0, dp(53), b - t);
+                else child.layout(0, 0, 0, 0);
+            }
+        } else {
+            super.onLayout(changed, l, t, r, b);
+        }
         if (onLayoutListener != null) {
             onLayoutListener.run();
         }

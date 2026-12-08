@@ -182,6 +182,9 @@ public final class LagramConfig {
     public static boolean mainTabsShowProfile = true;
     public static boolean mainTabsShowSaved = false;
     public static boolean mainTabsShowLagram = false;
+    public static int chatHeaderStyle = 0;
+    public static boolean chatHeaderUnreadCounter = true;
+
     public static boolean mainTabsShowLabels = true;
     public static boolean mainTabsShowBadge = true;
     public static boolean mainTabsShowBottomFade = true;
@@ -348,6 +351,8 @@ public final class LagramConfig {
         mainTabsShowProfile = prefs.getBoolean("mainTabsShowProfile", true);
         mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
         mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
+        chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 0)));
+        chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
         mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
         mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
         mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
@@ -937,7 +942,9 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
-                mainTabsShowLabels = true;
+                chatHeaderStyle = 0;
+        chatHeaderUnreadCounter = true;
+        mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_COMPACT;
@@ -1749,6 +1756,18 @@ public final class LagramConfig {
     }
 
     // --- Export / Import / Reset ---
+    public static void setChatHeaderStyle(int value) {
+        ensureLoaded();
+        chatHeaderStyle = Math.max(0, Math.min(1, value));
+        saveInt("chatHeaderStyle", chatHeaderStyle);
+    }
+
+    public static void toggleChatHeaderUnreadCounter() {
+        ensureLoaded();
+        chatHeaderUnreadCounter = !chatHeaderUnreadCounter;
+        saveBoolean("chatHeaderUnreadCounter", chatHeaderUnreadCounter);
+    }
+
     public static String exportToJson() {
         ensureLoaded();
         try {
@@ -1780,6 +1799,8 @@ public final class LagramConfig {
             obj.put("mainTabsShowProfile", mainTabsShowProfile);
             obj.put("mainTabsShowSaved", mainTabsShowSaved);
             obj.put("mainTabsShowLagram", mainTabsShowLagram);
+            obj.put("chatHeaderStyle", chatHeaderStyle);
+            obj.put("chatHeaderUnreadCounter", chatHeaderUnreadCounter);
             obj.put("mainTabsShowLabels", mainTabsShowLabels);
             obj.put("mainTabsShowBadge", mainTabsShowBadge);
             obj.put("mainTabsShowBottomFade", mainTabsShowBottomFade);
@@ -1913,6 +1934,8 @@ public final class LagramConfig {
             if (obj.has("mainTabsShowProfile")) editor.putBoolean("mainTabsShowProfile", obj.getBoolean("mainTabsShowProfile"));
             if (obj.has("mainTabsShowSaved")) editor.putBoolean("mainTabsShowSaved", obj.getBoolean("mainTabsShowSaved"));
             if (obj.has("mainTabsShowLagram")) editor.putBoolean("mainTabsShowLagram", obj.getBoolean("mainTabsShowLagram"));
+            if (obj.has("chatHeaderStyle")) editor.putInt("chatHeaderStyle", Math.max(0, Math.min(1, obj.getInt("chatHeaderStyle"))));
+            if (obj.has("chatHeaderUnreadCounter")) editor.putBoolean("chatHeaderUnreadCounter", obj.getBoolean("chatHeaderUnreadCounter"));
             if (obj.has("mainTabsShowLabels")) editor.putBoolean("mainTabsShowLabels", obj.getBoolean("mainTabsShowLabels"));
             if (obj.has("mainTabsShowBadge")) editor.putBoolean("mainTabsShowBadge", obj.getBoolean("mainTabsShowBadge"));
             if (obj.has("mainTabsShowBottomFade")) editor.putBoolean("mainTabsShowBottomFade", obj.getBoolean("mainTabsShowBottomFade"));

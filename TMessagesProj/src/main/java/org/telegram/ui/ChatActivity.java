@@ -2976,6 +2976,8 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.updateInterfaces)
+            .add(NotificationCenter.dialogsUnreadCounterChanged)
+            .add(NotificationCenter.dialogFiltersUpdated)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
             .add(NotificationCenter.didLoadSendAsPeers)
@@ -4687,6 +4689,8 @@ public class ChatActivity extends BaseFragment implements
             actionBar.setChatAvatarContainer(avatarContainer);
             avatarContainer.setActionBar(actionBar);
         }
+
+        applyLagramChatHeader();
 
         chatInputViewsContainer = new ChatInputViewsContainer(context);
         chatInputViewsContainer.setClipChildren(false);
@@ -13577,6 +13581,28 @@ public class ChatActivity extends BaseFragment implements
     public long getDialogId() {
         return dialog_id;
     }
+    private boolean lagramSeparatedChatHeader;
+
+    private void applyLagramChatHeader() {
+        if (actionBar == null || avatarContainer == null || headerItem == null
+                || avatarContainer.getParent() != actionBar) return;
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        boolean enabled = org.telegram.messenger.LagramConfig.chatHeaderStyle == 1
+                && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
+        avatarContainer.setSeparatedAvatar(enabled, headerItem);
+        headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);
+        actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null);
+        lagramSeparatedChatHeader = enabled;
+        updateLagramChatHeaderCounter();
+    }
+
+    private void updateLagramChatHeaderCounter() {
+        if (actionBar == null) return;
+        int count = org.telegram.messenger.LagramConfig.chatHeaderUnreadCounter
+                ? org.telegram.ui.lagram.LagramChatHeaderCounter.get(currentAccount, dialogFolderId, dialogFilterId) : 0;
+        actionBar.setSeparatedChatHeader(lagramSeparatedChatHeader, count);
+    }
+
     public int getDialogFolderId() {
         return dialogFolderId;
     }
@@ -21881,6 +21907,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.dialogsUnreadCounterChanged || id == NotificationCenter.dialogFiltersUpdated) {
+            updateLagramChatHeaderCounter();
+            return;
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -31384,6 +31414,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        applyLagramChatHeader();
         org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
         updateGhostShortcutVisual();
         checkShowBlur(false);

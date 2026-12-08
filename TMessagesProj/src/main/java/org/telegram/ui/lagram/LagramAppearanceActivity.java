@@ -29,6 +29,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
     private static final int ID_NAV_CLEAN_UI = 102;
     private static final int ID_NAV_DETAILS = 103;
     private static final int ID_NAV_BOTTOM_BAR = 104;
+    private static final int ID_NAV_CHAT_HEADER = 105;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -141,6 +142,11 @@ public class LagramAppearanceActivity extends UniversalFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader("Interfaz principal"));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_CHAT_HEADER, R.drawable.msg_discussion,
+                    LocaleController.getString(R.string.LagramChatHeaderTitle),
+                    LocaleController.getString(R.string.LagramChatHeaderSummary),
+                    LocaleController.getString(LagramConfig.chatHeaderStyle == 1 ? R.string.LagramChatHeaderSeparated : R.string.LagramChatHeaderClassic)));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
@@ -424,6 +430,9 @@ public class LagramAppearanceActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_NAV_CHAT_HEADER:
+                presentFragment(new LagramChatHeaderActivity());
+                return;
             case ID_NAV_BUBBLES:
                 presentFragment(new LagramBubblesActivity());
                 return;
