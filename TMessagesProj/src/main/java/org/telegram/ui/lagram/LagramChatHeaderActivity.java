@@ -157,6 +157,10 @@ public class LagramChatHeaderActivity extends UniversalFragment implements Notif
                 }
                 if (previewDialogId == 0) previewDialogId = getUserConfig().getClientUserId();
             }
+            boolean separated = LagramConfig.chatHeaderStyle == 1;
+            avatar.setSeparatedAvatar(separated, more);
+            more.getIconView().setVisibility(separated ? GONE : VISIBLE);
+            bar.createMenu().setCompactChatHeaderItem(separated ? more : null);
             if (DialogObject.isUserDialog(previewDialogId) || DialogObject.isEncryptedDialog(previewDialogId)) {
                 long userId = previewDialogId;
                 if (DialogObject.isEncryptedDialog(previewDialogId)) {
@@ -177,10 +181,6 @@ public class LagramChatHeaderActivity extends UniversalFragment implements Notif
                     avatar.setSubtitle(LocaleController.formatPluralString(ChatObject.isChannelAndNotMegaGroup(chat) ? "Subscribers" : "Members", chat.participants_count));
                 }
             }
-            boolean separated = LagramConfig.chatHeaderStyle == 1;
-            avatar.setSeparatedAvatar(separated, more);
-            more.getIconView().setVisibility(separated ? GONE : VISIBLE);
-            bar.createMenu().setCompactChatHeaderItem(separated ? more : null);
             bar.setSeparatedChatHeader(separated, LagramConfig.chatHeaderUnreadCounter ? LagramChatHeaderCounter.get(currentAccount, 0, 0) : 0);
             updateColors();
         }
