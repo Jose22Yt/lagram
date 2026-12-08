@@ -5,6 +5,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.RectF;
 import org.junit.Test;
+import org.junit.Before;
+import org.robolectric.RuntimeEnvironment;
+import org.telegram.messenger.ApplicationLoader;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.*;
@@ -22,9 +25,19 @@ import java.util.ArrayList;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(manifest=Config.NONE, sdk=35, shadows={LagramTelegramGlassTest.Display.class, LagramTelegramGlassTest.Palette.class, LagramTelegramGlassTest.Preferences.class})
+@Config(manifest=Config.NONE, sdk=35, shadows={LagramTelegramGlassTest.Display.class, LagramTelegramGlassTest.Palette.class, LagramTelegramGlassTest.Preferences.class, LagramTelegramGlassTest.Application.class})
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LagramTelegramGlassTest {
+    @Implements(value=ApplicationLoader.class, isInAndroidSdk=false)
+    public static class Application { @Implementation protected static void __staticInitializer__() {} }
+
+    @Before public void bootstrapAndroidContext() {
+        ApplicationLoader.applicationContext = RuntimeEnvironment.getApplication();
+        AndroidUtilities.density = 3;
+        Preferences.blur = false;
+        Preferences.liquid = false;
+    }
+
     @Implements(value=AndroidUtilities.class, isInAndroidSdk=false)
     public static class Display { @Implementation protected static void __staticInitializer__() {} }
     @Implements(value=Theme.class, isInAndroidSdk=false)

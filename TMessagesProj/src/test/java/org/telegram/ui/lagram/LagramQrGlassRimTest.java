@@ -13,6 +13,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LiteMode;
 import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LagramMusicPlusHelper;
@@ -23,7 +24,7 @@ import java.lang.reflect.Field;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(manifest = Config.NONE, sdk = 35, shadows = {LagramQrGlassRimTest.DisplayBootstrap.class, LagramQrGlassRimTest.ThemeBootstrap.class})
+@Config(manifest = Config.NONE, sdk = 35, shadows = {LagramQrGlassRimTest.DisplayBootstrap.class, LagramQrGlassRimTest.ThemeBootstrap.class, LagramQrGlassRimTest.PreferencesBootstrap.class})
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LagramQrGlassRimTest {
     @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
@@ -35,6 +36,13 @@ public class LagramQrGlassRimTest {
     public static class ThemeBootstrap {
         @Implementation protected static void __staticInitializer__() {}
         @Implementation protected static boolean isCurrentThemeDark() { return false; }
+        @Implementation protected static int getColor(int key) { return 0xffececec; }
+    }
+
+    @Implements(value = LiteMode.class, isInAndroidSdk = false)
+    public static class PreferencesBootstrap {
+        @Implementation protected static void __staticInitializer__() {}
+        @Implementation protected static boolean isEnabled(int flag) { return false; }
     }
 
     @Test public void realPlayerCirclesAndQueueSearchUseTheAttachedRimAndHonorAlpha() {
