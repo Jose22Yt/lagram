@@ -10223,7 +10223,8 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSidebarAttach() {
-        return topicsPanelItem != null && isTopicsSidebarEnabled();
+        // Both layouts keep attachments beside the input, so typing never replaces the avatar/menu.
+        return lagramSeparatedChatHeader || topicsPanelItem != null && isTopicsSidebarEnabled();
     }
 
     private boolean lastSidebarAttach;
