@@ -123,7 +123,7 @@ public class LagramQrGlassRimTest {
         image.recycle();
     }
 
-    @Test public void fineEdgeKeepsBrightCrestsAndLowSideInkInBothPainters() {
+    @Test public void attachedEdgeRemainsVisibleWithoutAHeavyFrameInBothPainters() {
         for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
             AndroidUtilities.density = density;
             RectF body = new RectF(16 * density, 16 * density, 216 * density, 56 * density);
@@ -145,15 +145,50 @@ public class LagramQrGlassRimTest {
                     sideInk += alpha / 255f;
                     peakSide = Math.max(peakSide, alpha);
                 }
-                // Integrated coverage rejects the old wide 1.15dp/33% dark side ring.
-                assertTrue("side contour too heavy: " + sideInk / density + " path=" + pathPainter + " density=" + density, sideInk / density < .17f);
-                assertTrue("side contour disappeared", sideInk / density > .025f);
+                // Raster coverage catches the washed-out half-dp edge while bounding the strengthened contour.
+                assertTrue("side contour too heavy: " + sideInk / density + " path=" + pathPainter + " density=" + density, sideInk / density < .42f);
+                assertTrue("side contour disappeared", sideInk / density > .22f);
                 if (density >= 2.625f) {
                     int x = (int) body.centerX();
                     assertTrue("top crest lost its light", Color.alpha(image.getPixel(x, (int) body.top)) > peakSide);
                     assertTrue("bottom crest lost its light", Color.alpha(image.getPixel(x, (int) body.bottom - 1)) > peakSide);
                 }
                 image.recycle();
+            }
+        }
+    }
+
+    @Test public void whiteBackdropKeepsDarkAnchorsAndBrightInnerCrestsOnCirclesAndPills() {
+        for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
+            AndroidUtilities.density = density;
+            for (float width : new float[]{40, 144, 280}) {
+                for (boolean pathPainter : new boolean[]{false, true}) {
+                    RectF body = new RectF(16 * density, 16 * density, (16 + width) * density, 56 * density);
+                    Bitmap image = Bitmap.createBitmap((int) Math.ceil(body.right + 16 * density),
+                            (int) Math.ceil(body.bottom + 16 * density), Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(image);
+                    canvas.drawColor(Color.WHITE);
+                    android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    fill.setColor(0xffececec);
+                    canvas.drawRoundRect(body, 20 * density, 20 * density, fill);
+                    if (pathPainter) {
+                        float[] radii = new float[8]; Arrays.fill(radii, 20 * density);
+                        new GlassRimRenderer().draw(canvas, body.left, body.top, body.right, body.bottom,
+                                radii, GlassRim.qrBig(), 1);
+                    } else {
+                        assertTrue(QrGlass.drawRim(canvas, body, 20 * density, QrGlass.RIM_BIG, 1));
+                    }
+                    int x = (int) body.centerX(), y = (int) body.centerY();
+                    assertTrue("left side washed out", 255 - Color.red(image.getPixel((int) body.left - 1, y)) >= 45);
+                    assertTrue("right side washed out", 255 - Color.red(image.getPixel((int) body.right, y)) >= 45);
+                    assertTrue("top outline invisible on white", 255 - Color.red(image.getPixel(x, (int) body.top - 1)) >= 9);
+                    assertTrue("bottom outline invisible on white", 255 - Color.red(image.getPixel(x, (int) body.bottom)) >= 14);
+                    assertTrue("top highlight merged into body", Color.red(image.getPixel(x, (int) body.top)) - 236 >= 6);
+                    assertTrue("bottom highlight merged into body", Color.red(image.getPixel(x, (int) body.bottom - 1)) - 236 >= 4);
+                    // Beyond the attached contour there must be no second, separated outline.
+                    assertEquals(Color.WHITE, image.getPixel((int) Math.floor(body.left - 2.5f * density), y));
+                    image.recycle();
+                }
             }
         }
     }

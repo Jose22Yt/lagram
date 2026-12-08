@@ -4,10 +4,12 @@ package org.telegram.ui.lagram;
 public final class LagramGlassEdgeStyle {
     private LagramGlassEdgeStyle() {}
 
-    public static final Rim CONTROLS = new Rim(.45f, 46, .40f, 38, .45f, 22, 2, 3);
-    public static final Rim SMALL = new Rim(.40f, 40, .35f, 34, .40f, 22, 2, 3);
-    public static final Rim SHEETS = new Rim(.45f, 40, .40f, 34, .45f, 14, 2, 3);
-    public static final Rim SWATCHES = new Rim(.35f, 20, .30f, 18, .35f, 12, 1, 1.5f);
+    // Keep one attached edge: bright inner crests, dark outer sides, and a faint
+    // top/bottom outline so white-on-white controls retain a readable silhouette.
+    public static final Rim CONTROLS = new Rim(.90f, 64, .80f, 56, .90f, 36, 8, 12);
+    public static final Rim SMALL = new Rim(.75f, 58, .65f, 52, .80f, 34, 8, 11);
+    public static final Rim SHEETS = new Rim(.90f, 58, .80f, 52, .85f, 30, 8, 11);
+    public static final Rim SWATCHES = new Rim(.55f, 38, .50f, 32, .60f, 22, 6, 8);
 
     public static final class Rim {
         public final float topWidthDp, topWhitePercent, bottomWidthDp, bottomWhitePercent;
