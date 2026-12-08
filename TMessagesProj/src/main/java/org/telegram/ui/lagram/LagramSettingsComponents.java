@@ -78,7 +78,7 @@ public final class LagramSettingsComponents {
 
     private LagramSettingsComponents() {}
 
-    private static BlurredBackgroundDrawableViewFactory previewGlassFactory(FrameLayout root, Theme.ResourcesProvider resourcesProvider) {
+    static BlurredBackgroundDrawableViewFactory previewGlassFactory(FrameLayout root, Theme.ResourcesProvider resourcesProvider) {
         GlassSourceColor source = new GlassSourceColor();
         source.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
         BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(source);

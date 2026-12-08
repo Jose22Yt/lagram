@@ -10613,10 +10613,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
      * The header of the topics lays them out other than the chat's, so they are measured instead of {@code fallback}.
      */
     private float getPreviousHeaderTranslationX(View view, int which, float fallback) {
-        if (previousTransitionFragment == null || previousTransitionFragment instanceof ChatActivity || fragmentView == null || !(view.getParent() instanceof View)) {
+        if (previousTransitionFragment == null || fragmentView == null || !(view.getParent() instanceof View)) {
             return fallback;
         }
         final ChatAvatarContainer previousAvatarContainer = previousTransitionFragment.getAvatarContainer();
+        final boolean separatedHeader = previousAvatarContainer != null && previousAvatarContainer.hasSeparatedAvatar();
+        if (previousTransitionFragment instanceof ChatActivity && !separatedHeader) return fallback;
         final ActionBar previousActionBar = previousTransitionFragment.getActionBar();
         final View previousView;
         if (which == PREVIOUS_HEADER_TITLE) {
@@ -10629,7 +10631,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (previousView == null || !ViewPositionWatcher.computeRectInParent(previousView, getPreviousTransitionRoot(), previousAvatarRect)) {
             return fallback;
         }
-        final float previousX = previousAvatarRect.left;
+        float previousX = previousAvatarRect.left;
+        if (separatedHeader && previousView instanceof SimpleTextView) {
+            // The new chat header centers text independently of the avatar's position.
+            previousX += ((SimpleTextView) previousView).getTextStartX() - previousView.getX() - previousView.getPaddingLeft();
+        }
         if (!ViewPositionWatcher.computeRectInParent((View) view.getParent(), fragmentView, previousAvatarRect)) {
             return fallback;
         }

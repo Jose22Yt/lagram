@@ -12272,4 +12272,15 @@
     <string name="LagramBubbleGlassTails">Bubble tails</string>
     <string name="LagramBubbleGlassRadius">Rounding</string>
     <string name="LagramBubbleGlassBars">Glass on chat bars</string>
+    <string name="LagramChatHeaderTitle">Chat header</string>
+    <string name="LagramChatHeaderSummary">Choose a layout with a live chat preview</string>
+    <string name="LagramChatHeaderClassic">Lagram classic</string>
+    <string name="LagramChatHeaderSeparated">Avatar on the right</string>
+    <string name="LagramChatHeaderCounter">Unread chats in back button</string>
+    <string name="LagramChatHeaderCounterInfo">Counts unread chats in the folder where you opened the conversation. Uses neutral colors. Without the badge, the back button is circular.</string>
+    <string name="LagramChatHeaderPreview">Live preview</string>
+    <string name="LagramChatHeaderSelectChat">Choose preview chat</string>
+    <string name="LagramChatHeaderInfo">Tap the name to open the profile. Tap the right avatar to open the chat menu. Both layouts use native Lagram Glass.</string>
+    <string name="LagramChatHeaderPreviewInfo">Real chat data and native header components. Tap the preview to open this conversation. The preview badge shows unread chats in your main folder.</string>
+    <string name="LagramChatHeaderUnreadAccessibility">%1$d unread chats in this folder</string>
 </resources>

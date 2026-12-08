@@ -2976,6 +2976,8 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.loadingMessagesFailed)
             .add(NotificationCenter.didUpdateConnectionState)
             .add(NotificationCenter.updateInterfaces)
+            .add(NotificationCenter.dialogsUnreadCounterChanged)
+            .add(NotificationCenter.dialogFiltersUpdated)
             .add(NotificationCenter.updateDefaultSendAsPeer)
             .add(NotificationCenter.userIsPremiumBlockedUpadted)
             .add(NotificationCenter.didLoadSendAsPeers)
@@ -4509,6 +4511,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            headerItem.lazilyAddSubItem(chat_menu_topics_panel, R.drawable.menu_sidebar_right, getString(R.string.Topics)).setVisibility(View.GONE);
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
             }
@@ -4687,6 +4690,8 @@ public class ChatActivity extends BaseFragment implements
             actionBar.setChatAvatarContainer(avatarContainer);
             avatarContainer.setActionBar(actionBar);
         }
+
+        applyLagramChatHeader();
 
         chatInputViewsContainer = new ChatInputViewsContainer(context);
         chatInputViewsContainer.setClipChildren(false);
@@ -10208,6 +10213,7 @@ public class ChatActivity extends BaseFragment implements
         final boolean visible = isTopicsSidebarEnabled() && !searchItemVisible && (actionBar == null || !actionBar.isActionModeShowed());
         topicsPanelItem.setVisibility(visible ? View.VISIBLE : View.GONE);
         updateHeaderItemCollapsed(visible);
+        if (headerItem != null) headerItem.setSubItemShown(chat_menu_topics_panel, lagramSeparatedChatHeader && visible);
         updateSideButtonsForAttach();
     }
 
@@ -10217,7 +10223,8 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean isSidebarAttach() {
-        return topicsPanelItem != null && isTopicsSidebarEnabled();
+        // Both layouts keep attachments beside the input, so typing never replaces the avatar/menu.
+        return lagramSeparatedChatHeader || topicsPanelItem != null && isTopicsSidebarEnabled();
     }
 
     private boolean lastSidebarAttach;
@@ -10239,6 +10246,7 @@ public class ChatActivity extends BaseFragment implements
      * at its right edge for the menu to drop from (its visibility is toggled in many places).
      */
     private void updateHeaderItemCollapsed(boolean collapsed) {
+        collapsed = collapsed && !lagramSeparatedChatHeader;
         if (headerItem == null || !(headerItem.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
         final ViewGroup.LayoutParams lp = headerItem.getLayoutParams();
         final int width = collapsed ? 0 : dp(48);
@@ -13577,6 +13585,29 @@ public class ChatActivity extends BaseFragment implements
     public long getDialogId() {
         return dialog_id;
     }
+    private boolean lagramSeparatedChatHeader;
+
+    private void applyLagramChatHeader() {
+        if (actionBar == null || avatarContainer == null || headerItem == null
+                || avatarContainer.getParent() != actionBar) return;
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        boolean enabled = org.telegram.messenger.LagramConfig.chatHeaderStyle == 1
+                && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
+        lagramSeparatedChatHeader = enabled;
+        avatarContainer.setSeparatedAvatar(enabled, headerItem);
+        updateTopicsPanelItem();
+        headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);
+        actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null);
+        updateLagramChatHeaderCounter();
+    }
+
+    private void updateLagramChatHeaderCounter() {
+        if (actionBar == null) return;
+        int count = lagramSeparatedChatHeader && org.telegram.messenger.LagramConfig.chatHeaderUnreadCounter
+                ? org.telegram.ui.lagram.LagramChatHeaderCounter.get(currentAccount, dialogFolderId, dialogFilterId) : 0;
+        actionBar.setSeparatedChatHeader(lagramSeparatedChatHeader, count);
+    }
+
     public int getDialogFolderId() {
         return dialogFolderId;
     }
@@ -21881,6 +21912,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.dialogsUnreadCounterChanged || id == NotificationCenter.dialogFiltersUpdated) {
+            updateLagramChatHeaderCounter();
+            return;
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -31384,6 +31419,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        applyLagramChatHeader();
         org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
         updateGhostShortcutVisual();
         checkShowBlur(false);

@@ -1543,4 +1543,15 @@
     <string name="LagramBubbleGlassTails">Colas de burbuja</string>
     <string name="LagramBubbleGlassRadius">Redondeo</string>
     <string name="LagramBubbleGlassBars">Glass en barras</string>
+    <string name="LagramChatHeaderTitle">Cabecera del chat</string>
+    <string name="LagramChatHeaderSummary">Elige un diseño con vista previa real</string>
+    <string name="LagramChatHeaderClassic">Lagram clásico</string>
+    <string name="LagramChatHeaderSeparated">Avatar a la derecha</string>
+    <string name="LagramChatHeaderCounter">Chats sin leer al retroceder</string>
+    <string name="LagramChatHeaderCounterInfo">Cuenta chats sin leer en la carpeta desde la que abriste la conversación. Usa colores neutros. Sin contador, el botón de retroceder es circular.</string>
+    <string name="LagramChatHeaderPreview">Vista previa en vivo</string>
+    <string name="LagramChatHeaderSelectChat">Elegir chat de la vista previa</string>
+    <string name="LagramChatHeaderInfo">Toca el nombre para abrir el perfil y el avatar derecho para abrir el menú del chat. Ambos diseños usan el Glass nativo de Lagram.</string>
+    <string name="LagramChatHeaderPreviewInfo">Datos reales y componentes nativos de la cabecera. Toca la vista previa para abrir esta conversación. El contador de la vista previa muestra los chats sin leer de tu carpeta principal.</string>
+    <string name="LagramChatHeaderUnreadAccessibility">%1$d chats sin leer en esta carpeta</string>
 </resources>
