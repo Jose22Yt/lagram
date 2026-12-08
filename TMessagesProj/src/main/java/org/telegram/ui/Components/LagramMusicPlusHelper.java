@@ -165,9 +165,9 @@ public final class LagramMusicPlusHelper {
             effectGeneration = generation;
             final boolean liquid = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
             final int glassTint = isDarkSurface
-                    ? ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.WHITE, 0.32f)
+                    ? ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.WHITE, 0.22f)
                     : ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.BLACK, 0.08f);
-            final float alpha = isDarkSurface ? (liquid ? 0.12f : 0.16f) : (liquid ? 0.14f : 0.20f);
+            final float alpha = isDarkSurface ? (liquid ? 0.18f : 0.24f) : (liquid ? 0.14f : 0.20f);
             fillPaint.setColor(Theme.multAlpha(glassTint, alpha));
         }
 
@@ -188,9 +188,15 @@ public final class LagramMusicPlusHelper {
             canvas.drawRoundRect(rect, r, r, fillPaint);
             fillPaint.setAlpha(prevAlpha);
             final float alphaF = drawAlpha / 255f;
-            QrGlass.drawTopSheen(canvas, rect, r, isDarkSurface, alphaF);
-            if (!QrGlass.drawRim(canvas, rect, r, rimGroup, alphaF) && rim != null) {
-                rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, alphaF);
+            if (isDarkSurface) {
+                if (!QrGlass.drawDarkRim(canvas, rect, r, alphaF) && rim != null) {
+                    rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, alphaF);
+                }
+            } else {
+                QrGlass.drawTopSheen(canvas, rect, r, false, alphaF);
+                if (!QrGlass.drawRim(canvas, rect, r, rimGroup, alphaF) && rim != null) {
+                    rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, alphaF);
+                }
             }
         }
 

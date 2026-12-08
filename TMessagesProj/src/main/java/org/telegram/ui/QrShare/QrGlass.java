@@ -87,9 +87,9 @@ public final class QrGlass {
         return glassSheenRamp;
     }
 
-    /** Quadratic top/bottom glass sheen (38% top, 22% bottom) with clean crystal center for iOS 27 Glass. */
+    /** Quadratic top/bottom glass sheen for light surfaces; dark glass stays pure smoked graphite (iOS 27/28). */
     public static void drawTopSheen(Canvas c, RectF r, float radius, boolean isDark, float alpha) {
-        if (r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
+        if (isDark || r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
         final Bitmap ramp = glassSheenRamp();
         if (glassSheenShader == null) {
             glassSheenShader = new BitmapShader(ramp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -139,6 +139,7 @@ public final class QrGlass {
     };
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
     private static final SweepGradient[] rimLightSweeps = new SweepGradient[RimTune.NG];
+    private static SweepGradient darkGlassSweep;
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private static final Rect rimSrc = new Rect();
@@ -215,6 +216,99 @@ public final class QrGlass {
         return true;
     }
 
+    /**
+     * Dedicated iOS 27/28 Dark Glass rim: single ultra-thin (0.55dp) continuous hairline
+     * (24% white top, 20% bottom, 10% sides) + subtle 0.45dp outer dark anchor, 9-patch cached.
+     */
+    public static boolean drawDarkRim(Canvas c, RectF r, float radius, float alpha) {
+        if (!QrRender.hasNodes()) return false;
+        if (alpha <= 0.004f) return true;
+        ensureRims();
+        final float gl = r.left, gt = r.top, gr = r.right, gbt = r.bottom;
+        final float w = gr - gl, h = gbt - gt;
+        if (w < 1f || h < 1f) return true;
+        final float rg = Math.min(Math.max(0f, radius), Math.min(w, h) / 2f);
+        final float strokeW = dpf2(0.55f);
+        final float outerW = dpf2(0.45f);
+        final int pad = (int) Math.ceil(outerW) + 2;
+        final int corner = (int) Math.ceil(rg + strokeW) + 1;
+        final int rw = Math.round(w), rh = Math.round(h);
+        final boolean sliceX = rw >= 2 * corner + 2, sliceY = rh >= 2 * corner + 2;
+        final int ew = sliceX ? 2 * corner + 2 : rw, eh = sliceY ? 2 * corner + 2 : rh;
+        long key = 0x517cc1b727220a95L;
+        key = mix(key, 99);
+        key = mix(key, Math.round(rg * 4));
+        key = mix(key, ew);
+        key = mix(key, eh);
+        key = mix(key, Float.floatToIntBits(strokeW));
+        Bitmap b = rimBakes.get(key);
+        if (b == null) {
+            b = bakeDarkRim(rg, ew, eh, pad, strokeW, outerW);
+            rimBakes.put(key, b);
+        }
+        final int nw = b.getWidth(), nh = b.getHeight();
+        final int nx = sliceX ? 3 : 1, ny = sliceY ? 3 : 1;
+        rimSx[0] = 0;
+        rimDx[0] = gl - pad;
+        if (sliceX) {
+            rimSx[1] = pad + corner;
+            rimSx[2] = nw - pad - corner;
+            rimDx[1] = gl + corner;
+            rimDx[2] = gr - corner;
+        }
+        rimSx[nx] = nw;
+        rimDx[nx] = gr + pad;
+        rimSy[0] = 0;
+        rimDy[0] = gt - pad;
+        if (sliceY) {
+            rimSy[1] = pad + corner;
+            rimSy[2] = nh - pad - corner;
+            rimDy[1] = gt + corner;
+            rimDy[2] = gbt - corner;
+        }
+        rimSy[ny] = nh;
+        rimDy[ny] = gbt + pad;
+        rimPaint.setAlpha((int) (255 * Math.min(1f, alpha)));
+        for (int j = 0; j < ny; j++) {
+            for (int i = 0; i < nx; i++) {
+                rimSrc.set(rimSx[i], rimSy[j], rimSx[i + 1], rimSy[j + 1]);
+                rimDst.set(rimDx[i], rimDy[j], rimDx[i + 1], rimDy[j + 1]);
+                c.drawBitmap(b, rimSrc, rimDst, rimPaint);
+            }
+        }
+        return true;
+    }
+
+    private static Bitmap bakeDarkRim(float rg, int ew, int eh, int pad, float strokeW, float outerW) {
+        final Bitmap b = Bitmap.createBitmap(ew + 2 * pad, eh + 2 * pad, Bitmap.Config.ARGB_8888);
+        final Canvas cv = new Canvas(b);
+        final RectF e = new RectF(pad, pad, pad + ew, pad + eh);
+        // 1) subtle outer dark hairline so dark glass still separates cleanly over bright photos
+        final Paint outer = new Paint(Paint.ANTI_ALIAS_FLAG);
+        outer.setStyle(Paint.Style.STROKE);
+        outer.setStrokeWidth(outerW);
+        outer.setColor(0x2E000000);
+        final RectF rr = new RectF(e);
+        rr.inset(-outerW / 2f, -outerW / 2f);
+        cv.drawRoundRect(rr, rg + outerW / 2f, rg + outerW / 2f, outer);
+
+        // 2) single razor-fine continuous inner hairline (24% top, 20% bottom, 10% sides)
+        final Matrix lm = new Matrix();
+        lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
+        lm.postTranslate(e.centerX(), e.centerY());
+        darkGlassSweep.setLocalMatrix(lm);
+        final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
+        inner.setStyle(Paint.Style.STROKE);
+        inner.setStrokeWidth(strokeW);
+        inner.setShader(darkGlassSweep);
+        final RectF ir = new RectF(e);
+        ir.inset(strokeW / 2f, strokeW / 2f);
+        cv.drawRoundRect(ir, Math.max(0f, rg - strokeW / 2f), Math.max(0f, rg - strokeW / 2f), inner);
+
+        b.prepareToDraw();
+        return b;
+    }
+
     private static long mix(long key, int value) {
         return (key ^ value) * 0x100000001b3L;
     }
@@ -246,6 +340,19 @@ public final class QrGlass {
             rimSweeps[k] = new SweepGradient(0, 0, cols, pos);
             rimLightSweeps[k] = new SweepGradient(0, 0, lightCols, pos);
         }
+        // iOS 27/28 dark glass hairline: continuous 10% sides -> 24% top / 20% bottom (never neon, never cut open)
+        final int[] darkCols = new int[n];
+        final float[] darkPos = new float[n];
+        for (int i = 0; i < n; i++) {
+            final double th = Math.toRadians(i * 5);
+            final float sn = (float) Math.sin(th);
+            final float edgePeak = sn < 0 ? 0.24f : 0.20f;
+            final float sideBase = 0.10f;
+            final float a = sideBase + (edgePeak - sideBase) * (float) Math.pow(Math.abs(sn), 1.8);
+            darkCols[i] = (((int) (255 * a + 0.5f)) << 24) | 0xFFFFFF;
+            darkPos[i] = i / (float) (n - 1);
+        }
+        darkGlassSweep = new SweepGradient(0, 0, darkCols, darkPos);
     }
 
     /** The outline of a rounded rect ew × eh (radius rg), with pad px around for the ring outside. */
