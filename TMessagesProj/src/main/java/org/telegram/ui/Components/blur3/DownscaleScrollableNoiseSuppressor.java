@@ -445,12 +445,12 @@ public class DownscaleScrollableNoiseSuppressor {
             if (isLiquidGlassEnabled) {
                 if (simpleMode) {
                     renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
-                    renderNodesForGlass.setScale(4, 4);
-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());
+                    renderNodesForGlass.setScale(2, 2);
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(5.2f), RenderNodeEffects.getSaturationX3RenderEffect());
                 } else {
                     renderNodesForGlass = new DownscaledRenderNode("glass", 1, true);
-                    renderNodesForGlass.setScale(4, 4);
-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f));
+                    renderNodesForGlass.setScale(2, 2);
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(5.2f));
                     renderNodesForGlass.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
                 }
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
