@@ -110,6 +110,7 @@ public class LagramChatHeaderActivity extends UniversalFragment implements Notif
         Bundle args = new Bundle();
         if (DialogObject.isUserDialog(previewDialogId)) args.putLong("user_id", previewDialogId);
         else if (DialogObject.isChatDialog(previewDialogId)) args.putLong("chat_id", -previewDialogId);
+        else if (DialogObject.isEncryptedDialog(previewDialogId)) args.putInt("enc_id", DialogObject.getEncryptedChatId(previewDialogId));
         else return;
         presentFragment(new ChatActivity(args));
     }
@@ -156,8 +157,13 @@ public class LagramChatHeaderActivity extends UniversalFragment implements Notif
                 }
                 if (previewDialogId == 0) previewDialogId = getUserConfig().getClientUserId();
             }
-            if (DialogObject.isUserDialog(previewDialogId)) {
-                TLRPC.User user = getMessagesController().getUser(previewDialogId);
+            if (DialogObject.isUserDialog(previewDialogId) || DialogObject.isEncryptedDialog(previewDialogId)) {
+                long userId = previewDialogId;
+                if (DialogObject.isEncryptedDialog(previewDialogId)) {
+                    TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(previewDialogId));
+                    userId = encryptedChat != null ? encryptedChat.user_id : 0;
+                }
+                TLRPC.User user = getMessagesController().getUser(userId);
                 if (user != null) {
                     avatar.setUserAvatar(user);
                     avatar.setTitle(UserObject.getUserName(user));
