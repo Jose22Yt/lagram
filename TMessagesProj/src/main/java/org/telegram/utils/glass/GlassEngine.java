@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
+import org.telegram.ui.lagram.LagramGlassPolicy;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.postdrawcompat.OnPostDrawListener;
 import org.telegram.messenger.postdrawcompat.ViewOnPostDrawListener;
@@ -284,10 +285,16 @@ public class GlassEngine {
     private int onDrawUpdateFlags;
 
     private void onDraw() {
+        checkGlassSettings();
         int flags = 0;
         if (lastGlassSettingsGenerationId != glassSettingsGenerationId) {
             lastGlassSettingsGenerationId = glassSettingsGenerationId;
-            flags |= FLAG_INVALIDATED_LITE_MODE;
+            flags |= FLAG_INVALIDATED_LITE_MODE | FLAG_INVALIDATED_POSITIONS;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                for (DownscaleScrollableNoiseSuppressor suppressor : downscaleScrollableNoiseSuppressors) {
+                    suppressor.updateGlassSettings(glassSettings.isLiquidGlassEnabled);
+                }
+            }
             // a glass may go over to a source without a capture and back
             externalCapturePositionInvalidated = true;
         }
@@ -614,8 +621,8 @@ public class GlassEngine {
     private static int glassSettingsGenerationId;
 
     private static void checkGlassSettings() {
-        final boolean isBlurEnabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
-        final boolean isLiquidGlassEnabled = false;
+        final boolean isBlurEnabled = LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR));
+        final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, isBlurEnabled, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
 
         final boolean glassSettingsInvalidated = glassSettings == null
             || glassSettings.isBlurEnabled != isBlurEnabled
@@ -632,8 +639,9 @@ public class GlassEngine {
         return glassSettings;
     }
 
-    /** Changes with the glass settings (LiteMode reports its changes here): a cheap check for drawables drawn by hand. */
+    /** Refreshes both directions of Telegram effect toggles, including drawables drawn by hand. */
     public static int getGlassSettingsGenerationId() {
+        checkGlassSettings();
         return glassSettingsGenerationId;
     }
 }

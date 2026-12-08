@@ -26,25 +26,36 @@ import java.util.List;
 
 @RequiresApi(api = Build.VERSION_CODES.S)
 public class DownscaleScrollableNoiseSuppressor {
-    public final boolean isLiquidGlassEnabled;
+    public boolean isLiquidGlassEnabled;
     public final boolean allowNoiseSuppress;
     private final boolean simpleMode;
-    private final int k;
+    private int k;
 
     public DownscaleScrollableNoiseSuppressor() {
         this(true, false);
     }
 
     public DownscaleScrollableNoiseSuppressor(boolean simple, boolean allowNoiseSuppress) {
-        isLiquidGlassEnabled = false;
         simpleMode = simple;
-        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 8; // 1
-
         this.allowNoiseSuppress = allowNoiseSuppress;
-        resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
-        for (int a = 0; a < resultRenderNodes.length; a++) {
-            resultRenderNodes[a] = new RenderNode(null);
+        updateGlassSettings(org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled);
+    }
+
+    /** Rebuilds only when the Telegram surface mode changes, never for ordinary frames. */
+    public void updateGlassSettings(boolean liquidEnabled) {
+        if (resultRenderNodes != null && isLiquidGlassEnabled == liquidEnabled) return;
+        if (resultRenderNodes != null) {
+            for (RenderNode node : resultRenderNodes) node.discardDisplayList();
+            for (SourcePart part : rectRenderNodes) part.discard();
         }
+        isLiquidGlassEnabled = liquidEnabled;
+        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 8;
+        resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
+        for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode(null);
+        rectRenderNodes.clear();
+        rectRenderNodesCount = 0;
+        lastHash = 0;
+        hasLostDisplayLists = true;
     }
 
     public static final int DRAW_GLASS = -2;
@@ -253,6 +264,12 @@ public class DownscaleScrollableNoiseSuppressor {
             this.scaleY = scaleY;
         }
 
+        private void discard() {
+            renderNodeOriginalWithOffset.discardDisplayList();
+            for (RenderNode node : renderNodeDownsampled) node.discardDisplayList();
+            for (RenderNode node : renderNodeRestored) node.discardDisplayList();
+        }
+
         public void onScrolled(float dx, float dy) {
             scrollX = scaleX >= 2 ? ((scrollX + dx) % scaleX) : 0;
             scrollY = scaleY >= 2 ? ((scrollY + dy) % scaleY) : 0;
@@ -309,7 +326,7 @@ public class DownscaleScrollableNoiseSuppressor {
      * Glass Mode: [0] - weak blur, saturation up.      [1] - strong blur, saturation up
      * Blur Mode:  [0] - strong blur, no color matrix.  [1] - strong blur, saturation up
      * */
-    private final RenderNode[] resultRenderNodes;
+    private RenderNode[] resultRenderNodes;
 
     long lastHash;
 
@@ -453,6 +470,12 @@ public class DownscaleScrollableNoiseSuppressor {
             }
         }
 
+
+        private void discard() {
+            renderNode.discardDisplayList();
+            renderNodesForBlur.discard();
+            if (renderNodesForGlass != null) renderNodesForGlass.discard();
+        }
 
         private void setPosition(RectF position) {
             this.position.left = roundDown(position.left, 16);

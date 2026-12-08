@@ -16,6 +16,26 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void chatHeaderDefaultsAndStyleBoundsPreserveClassicLayout() throws Exception {
+        assertEquals(0, LagramConfig.chatHeaderStyle);
+        assertTrue(LagramConfig.chatHeaderUnreadCounter);
+        LagramConfig.setChatHeaderStyle(99);
+        assertEquals(1, LagramConfig.chatHeaderStyle);
+        LagramConfig.toggleChatHeaderUnreadCounter();
+        JSONObject exported = new JSONObject(LagramConfig.exportToJson());
+        assertEquals(1, exported.getInt("chatHeaderStyle"));
+        assertFalse(exported.getBoolean("chatHeaderUnreadCounter"));
+        LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_MINIMAL);
+        assertEquals(1, LagramConfig.chatHeaderStyle);
+        assertFalse(LagramConfig.chatHeaderUnreadCounter);
+        LagramConfig.setChatHeaderStyle(-1);
+        assertEquals(0, LagramConfig.chatHeaderStyle);
+        LagramConfig.resetToDefaults();
+        assertEquals(0, LagramConfig.chatHeaderStyle);
+        assertTrue(LagramConfig.chatHeaderUnreadCounter);
+    }
+
+    @Test
     public void defaultsAreStableAndSafe() {
         assertTrue(LagramConfig.ios27BottomBar);
         assertTrue(LagramConfig.amoledSettingsBackdrop);

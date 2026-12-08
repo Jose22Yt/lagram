@@ -1,0 +1,117 @@
+package org.telegram.ui.lagram;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.view.View;
+import android.widget.FrameLayout;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.telegram.messenger.AndroidUtilities;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(manifest = Config.NONE, sdk = 35, shadows = LagramChatHeaderTest.DisplayBootstrap.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class LagramChatHeaderTest {
+    @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
+    public static class DisplayBootstrap {
+        @Implementation protected static void __staticInitializer__() {}
+    }
+
+    @Test public void badgeUsesNeutralThemeColorsAndRemainsInsideBackPillAtEveryDensity() {
+        for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
+            AndroidUtilities.density = density;
+            for (int count : new int[]{1, 9, 79, 999, Integer.MAX_VALUE}) {
+                LagramChatHeaderBadge badge = new LagramChatHeaderBadge();
+                badge.setCount(count);
+                int width = AndroidUtilities.dp(58) + badge.getExtraWidth();
+                for (boolean dark : new boolean[]{false, true}) {
+                    Bitmap bitmap = Bitmap.createBitmap(width, AndroidUtilities.dp(56), Bitmap.Config.ARGB_8888);
+                    badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 1);
+                    // Interior away from glyphs: pure neutral fill, no theme accent.
+                    int pixel = bitmap.getPixel(AndroidUtilities.dp(45), AndroidUtilities.dp(20));
+                    assertEquals(dark ? Color.WHITE : 0xff202020, pixel);
+                    for (int y = 0; y < bitmap.getHeight(); y++) {
+                        assertEquals(0, Color.alpha(bitmap.getPixel(width - 1, y)));
+                        assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(35), y)));
+                    }
+                    bitmap.eraseColor(Color.TRANSPARENT);
+                    badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 0);
+                    assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(45), AndroidUtilities.dp(20))));
+                    bitmap.recycle();
+                }
+            }
+        }
+    }
+
+    @Test public void noUnreadChatsRemovesBadgeAndRestoresCircleWidth() {
+        AndroidUtilities.density = 3;
+        LagramChatHeaderBadge badge = new LagramChatHeaderBadge();
+        assertEquals(0, badge.getExtraWidth());
+        badge.setCount(79);
+        assertTrue(badge.getExtraWidth() > 0);
+        badge.setCount(-1);
+        assertEquals(0, badge.getExtraWidth());
+    }
+
+    @Test public void switchingStylesPreservesSameAvatarItsListenerAndOriginalLayout() {
+        AndroidUtilities.density = 2;
+        FrameLayout home = new FrameLayout(RuntimeEnvironment.getApplication());
+        FrameLayout menu = new FrameLayout(home.getContext());
+        View avatar = new View(home.getContext());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(84, 84);
+        home.addView(avatar, params);
+        final int[] profileClicks = {0};
+        avatar.setOnClickListener(v -> profileClicks[0]++);
+        avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LagramChatHeaderLayout.AvatarPlacement placement = new LagramChatHeaderLayout.AvatarPlacement();
+        for (int i = 0; i < 5; i++) {
+            placement.apply(avatar, home, menu, true);
+            placement.apply(avatar, home, menu, true);
+            assertSame(menu, avatar.getParent());
+            assertEquals(1, menu.getChildCount());
+            assertFalse(avatar.isClickable());
+            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, avatar.getImportantForAccessibility());
+            placement.apply(avatar, home, menu, false);
+            assertSame(home, avatar.getParent());
+            assertSame(params, avatar.getLayoutParams());
+            assertTrue(avatar.isClickable());
+            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, avatar.getImportantForAccessibility());
+            avatar.performClick();
+        }
+        assertEquals(5, profileClicks[0]);
+    }
+
+    @Test public void compactMenuRetainsNativeVisibilityAndClickHandlersAndRestoresAccessibility() {
+        AndroidUtilities.density = 2;
+        FrameLayout menu = new FrameLayout(RuntimeEnvironment.getApplication());
+        View search = new View(menu.getContext()), call = new View(menu.getContext()), more = new View(menu.getContext());
+        menu.addView(search); menu.addView(call); menu.addView(more);
+        call.setVisibility(View.GONE);
+        final int[] menuClicks = {0};
+        more.setOnClickListener(v -> menuClicks[0]++);
+        LagramChatHeaderLayout.MenuPlacement placement = new LagramChatHeaderLayout.MenuPlacement();
+        placement.updateAccessibility(menu, more, true);
+        LagramChatHeaderLayout.measureCompactMenu(menu, more, 112);
+        LagramChatHeaderLayout.layoutCompactMenu(menu, more, 112);
+        assertEquals(96, more.getWidth());
+        assertEquals(0, search.getWidth());
+        assertEquals(View.VISIBLE, search.getVisibility());
+        assertEquals(View.GONE, call.getVisibility());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, search.getImportantForAccessibility());
+        more.performClick();
+        assertEquals(1, menuClicks[0]);
+        // Simulate native call-availability update while the compact header is active.
+        call.setVisibility(View.VISIBLE);
+        placement.updateAccessibility(menu, more, false);
+        assertEquals(View.VISIBLE, call.getVisibility());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, search.getImportantForAccessibility());
+    }
+}

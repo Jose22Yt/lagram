@@ -38,7 +38,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.LiteMode;
+import org.telegram.ui.lagram.LagramGlassPolicy;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
@@ -571,11 +571,10 @@ public class QrShareView extends View {
     void setImmediateOnOpen(boolean immediate) {immediateOnOpen = immediate;}
 
     /**
-     * The glass blur at all: Android 12+ (render effects) and blur on in the power saving settings (LiteMode). Without
-     * it the glass keeps the backdrop picture it shows during the open.
+     * QR's local scene follows Telegram's blur switch too; its border remains independent.
      */
     private static boolean blurAllowed() {
-        return QrRender.hasEffects() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        return org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled;
     }
 
     /** No blur (yet, during the open; or none at all): the glass shows the backdrop picture (a blur of the gradient ≈ itself). */

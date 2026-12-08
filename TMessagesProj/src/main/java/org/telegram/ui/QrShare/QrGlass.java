@@ -15,7 +15,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
 
-import java.util.HashMap;
+import android.util.LruCache;
 
 /**
  * The parts of the QR glass shared by every view that draws it (the QR screen, the scanner, the emoji islands): the top
@@ -30,6 +30,9 @@ public final class QrGlass {
 
     /** The rim of the big controls (close, bottom buttons): for glass drawn outside the QR screen (the passcode keys). */
     public static final int RIM_BIG = RimTune.BIG;
+    public static final int RIM_SMALL = RimTune.SMALL;
+    public static final int RIM_SHEET = RimTune.SHEET;
+    public static final int RIM_SWATCH = RimTune.SWATCH;
 
     /** The white fill of the controls' glass on a dark scene. */
     public static int controlFill() {
@@ -86,7 +89,11 @@ public final class QrGlass {
     // radius / size into a bitmap and drawn in 9 slices (the corners as they are, the straight parts stretched). The
     // light is from above (no tilt), the crescents plain white at their level (the Plus of a grey of it, over the glass)
 
-    private static final HashMap<Long, Bitmap> rimBakes = new HashMap<>();
+    private static final LruCache<Long, Bitmap> rimBakes = new LruCache<Long, Bitmap>(2 * 1024 * 1024) {
+        @Override protected int sizeOf(Long key, Bitmap value) {
+            return value.getByteCount();
+        }
+    };
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -116,7 +123,16 @@ public final class QrGlass {
         final int rw = Math.round(w), rh = Math.round(h);
         final boolean sliceX = rw >= 2 * corner + 2, sliceY = rh >= 2 * corner + 2;
         final int ew = sliceX ? 2 * corner + 2 : rw, eh = sliceY ? 2 * corner + 2 : rh;
-        final long key = ((long) grp << 56) ^ ((long) Math.round(rg * 4) << 32) ^ ((long) ew << 16) ^ eh;
+        // Density/stroke geometry is part of the cache identity too: two controls with
+        // equal pixel bounds can have different dp widths after a density change.
+        long key = 0xcbf29ce484222325L;
+        key = mix(key, grp);
+        key = mix(key, Math.round(rg * 4));
+        key = mix(key, ew);
+        key = mix(key, eh);
+        key = mix(key, Float.floatToIntBits(dw));
+        key = mix(key, Float.floatToIntBits(dpf2(gk[RimTune.T_TOP])));
+        key = mix(key, Float.floatToIntBits(dpf2(gk[RimTune.T_BOT])));
         Bitmap b = rimBakes.get(key);
         if (b == null) {
             b = bakeRim(grp, rg, ew, eh, pad);
@@ -155,11 +171,15 @@ public final class QrGlass {
         return true;
     }
 
+    private static long mix(long key, int value) {
+        return (key ^ value) * 0x100000001b3L;
+    }
+
     /** The dark ring's sweeps a(θ) = tb + (dA − tb)·|cos θ|^exp (73 stops, every 5°), black at that alpha; per group. */
     private static void ensureRims() {
         if (rimVersion == RimTune.version) return;
         rimVersion = RimTune.version;
-        rimBakes.clear();
+        rimBakes.evictAll();
         final int n = 73;
         for (int k = 0; k < RimTune.NG; k++) {
             final float[] gk = RimTune.g[k];

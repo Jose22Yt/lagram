@@ -193,6 +193,29 @@ def check_lagram_glass_controls() -> None:
         ok("Lagram bubble Glass controls and real preview remain available")
 
 
+def check_native_glass_composition() -> None:
+    java = ROOT / "TMessagesProj/src/main/java"
+    before = len(ERRORS)
+    for path in ["org/telegram/ui/lagram/LagramGlassEdgeStyle.java",
+                 "org/telegram/ui/QrShare/QrGlass.java",
+                 "org/telegram/ui/QrShare/RimTune.java"]:
+        text = (java / path).read_text(encoding="utf-8")
+        if re.search(r"LiteMode|FLAG_(?:CHAT_BLUR|LIQUID_GLASS)", text):
+            fail(f"Native Lagram border depends on Telegram effects: {path}")
+    engine = (java / "org/telegram/utils/glass/GlassEngine.java").read_text(encoding="utf-8")
+    for binding in ["LiteMode.FLAG_CHAT_BLUR", "LiteMode.FLAG_LIQUID_GLASS", "LagramGlassPolicy.blurEnabled", "LagramGlassPolicy.liquidEnabled", "suppressor.updateGlassSettings"]:
+        if binding not in engine:
+            fail(f"Telegram effect integration missing: {binding}")
+    drawable = (java / "org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java").read_text(encoding="utf-8")
+    if "QrGlass.drawRim" not in drawable or "QrGlass.drawSheenRound" in drawable:
+        fail("Shared surfaces must keep the native rim without the QR sheen")
+    provider = (java / "org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java").read_text(encoding="utf-8")
+    if "QrGlass.controlFill" in provider or "SharedConfig.chatBlurEnabled()" not in provider:
+        fail("Surface fill must follow Telegram blur and theme rules")
+    if len(ERRORS) == before:
+        ok("Native Lagram borders remain independent; Telegram controls blur and Liquid Glass")
+
+
 def main() -> int:
     check_lagram_config_parity()
     check_strings_xml()
@@ -201,6 +224,7 @@ def main() -> int:
     check_lagram_localized_text()
     check_original_chat_controls()
     check_lagram_glass_controls()
+    check_native_glass_composition()
     if ERRORS:
         print(f"\nLagram check failed with {len(ERRORS)} error(s).")
         return 1
