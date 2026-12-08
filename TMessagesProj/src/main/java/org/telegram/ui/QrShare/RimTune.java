@@ -46,5 +46,5 @@ final class RimTune {
     static final float[] v = {20, 10, 17.5f, 6, 85, 55, 26, 50, 40, 5, 7, 9, 33, 46, 24, 0, 30, 45, 67, 15, 70, 139, 100, 61, 193, 4, 2, 100, 55, 0.3f, 100, 30, 1.5f, 2.5f, 0, 1, 1.3f, 200, 0.7f, 207, 0, 0, 3.5f, 0, 1.5f, 2.5f, 34, 27, 360, 780, 1.1f, 920, 1, 10};
 
     /** The values never change; shaders built from them are built once. */
-    static final int version = 2;
+    static final int version = 3;
 }
