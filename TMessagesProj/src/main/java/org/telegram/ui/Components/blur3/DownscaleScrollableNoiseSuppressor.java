@@ -446,7 +446,7 @@ public class DownscaleScrollableNoiseSuppressor {
                 // iOS 27 Liquid Glass crisp 2x2 capture without SaturationX3 (avoids torch/neon color blowout)
                 renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
                 renderNodesForGlass.setScale(2, 2);
-                renderNodesForGlass.setPrimaryEffectBlur(dpf2(3.2f));
+                renderNodesForGlass.setPrimaryEffectBlur(dpf2(1.6f));
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(8, 8);
                 renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
