@@ -437,10 +437,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final int group = boundProps.body.height() > dp(68) ? QrGlass.RIM_SHEET : QrGlass.RIM_BIG;
             final boolean explicitQrRim = rim != null && rim.hasRing();
             final boolean hasBg = Color.alpha(backgroundColor) > 0;
-            final boolean isDarkSurface = hasBg
-                    ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
-                    : Theme.isCurrentThemeDark();
             if ((usesLagramQrGlassRim() && hasBg) || explicitQrRim) {
+                final boolean isDarkSurface = hasBg
+                        ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
+                        : (Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark());
                 if (isDarkSurface && QrGlass.drawDarkRim(canvas, boundProps.body, radius, alpha)) {
                     return;
                 }
