@@ -164,8 +164,10 @@ public final class LagramMusicPlusHelper {
             if (effectGeneration == generation) return;
             effectGeneration = generation;
             final boolean liquid = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-            final int glassTint = ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.WHITE, isDarkSurface ? 0.12f : 0.24f);
-            final float alpha = isDarkSurface ? (liquid ? 0.30f : 0.38f) : (liquid ? 0.42f : 0.52f);
+            final int glassTint = isDarkSurface
+                    ? ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.WHITE, 0.32f)
+                    : ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.BLACK, 0.08f);
+            final float alpha = isDarkSurface ? (liquid ? 0.12f : 0.16f) : (liquid ? 0.14f : 0.20f);
             fillPaint.setColor(Theme.multAlpha(glassTint, alpha));
         }
 

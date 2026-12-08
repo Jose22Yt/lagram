@@ -71,7 +71,7 @@ public final class QrGlass {
         c.drawBitmap(sheenRamp(), null, sheenDst, sheenPaint);
     }
 
-    /** Top white glass sheen tuned for Lagram pills and circles (visible over both dark and light backdrops). */
+    /** Top white glass sheen + subtle bottom reflection tuned for Lagram pills and circles. */
     public static void drawTopSheen(Canvas c, RectF r, float radius, boolean isDark, float alpha) {
         if (r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
         final Bitmap ramp = sheenRamp();
@@ -79,13 +79,22 @@ public final class QrGlass {
             sheenShader = new BitmapShader(ramp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             sheenRoundPaint.setShader(sheenShader);
         }
-        final float sheenHeight = Math.min(r.height() * 0.72f, dp(32));
-        sheenMatrix.setScale(r.width() / ramp.getWidth(), Math.max(1f, sheenHeight) / ramp.getHeight());
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
+
+        // 1) Upper glass highlight (25% ramp -> ~22% on light, ~14% on dark)
+        final float topHeight = Math.min(r.height() * 0.68f, dp(30));
+        sheenMatrix.setScale(r.width() / ramp.getWidth(), Math.max(1f, topHeight) / ramp.getHeight());
         sheenMatrix.postTranslate(r.left, r.top);
         sheenShader.setLocalMatrix(sheenMatrix);
-        // 25% max in ramp -> scale to ~22% on light scenes and ~14% on dark scenes for a crisp top highlight
-        final float strength = isDark ? 0.56f : 0.88f;
-        sheenRoundPaint.setAlpha((int) (255 * Math.max(0f, Math.min(1f, alpha)) * strength));
+        sheenRoundPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.56f : 0.88f)));
+        c.drawRoundRect(r, radius, radius, sheenRoundPaint);
+
+        // 2) Subtle lower inner reflection (~10.5% on light, ~7% on dark)
+        final float bottomHeight = Math.min(r.height() * 0.34f, dp(14));
+        sheenMatrix.setScale(r.width() / ramp.getWidth(), -Math.max(1f, bottomHeight) / ramp.getHeight());
+        sheenMatrix.postTranslate(r.left, r.bottom);
+        sheenShader.setLocalMatrix(sheenMatrix);
+        sheenRoundPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.28f : 0.42f)));
         c.drawRoundRect(r, radius, radius, sheenRoundPaint);
     }
 
