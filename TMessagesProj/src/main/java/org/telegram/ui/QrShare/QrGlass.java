@@ -71,31 +71,48 @@ public final class QrGlass {
         c.drawBitmap(sheenRamp(), null, sheenDst, sheenPaint);
     }
 
-    /** Top white glass sheen + subtle bottom reflection tuned for Lagram pills and circles. */
+    private static Bitmap glassSheenRamp;
+    private static BitmapShader glassSheenShader;
+    private static final Paint glassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    private static Bitmap glassSheenRamp() {
+        if (glassSheenRamp == null) {
+            final int n = 64;
+            final int[] px = new int[n];
+            for (int j = 0; j < n; j++) {
+                final float t = 1f - (j + 0.5f) / n;
+                px[j] = ((int) (0x40 * t * t + 0.5f) << 24) | 0xFFFFFF;
+            }
+            glassSheenRamp = Bitmap.createBitmap(px, 1, n, Bitmap.Config.ARGB_8888);
+        }
+        return glassSheenRamp;
+    }
+
+    /** Quadratic top/bottom glass sheen (38% top, 22% bottom) leaving a clean crystal center. */
     public static void drawTopSheen(Canvas c, RectF r, float radius, boolean isDark, float alpha) {
         if (r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
-        final Bitmap ramp = sheenRamp();
-        if (sheenShader == null) {
-            sheenShader = new BitmapShader(ramp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            sheenRoundPaint.setShader(sheenShader);
+        final Bitmap ramp = glassSheenRamp();
+        if (glassSheenShader == null) {
+            glassSheenShader = new BitmapShader(ramp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            glassSheenPaint.setShader(glassSheenShader);
         }
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
 
-        // 1) Upper glass highlight (25% ramp -> ~22% on light, ~14% on dark)
-        final float topHeight = Math.min(r.height() * 0.68f, dp(30));
+        // 1) Upper glass highlight (quadratic t^2 falloff over top 38%, max 16dp)
+        final float topHeight = Math.min(r.height() * 0.38f, dp(16));
         sheenMatrix.setScale(r.width() / ramp.getWidth(), Math.max(1f, topHeight) / ramp.getHeight());
         sheenMatrix.postTranslate(r.left, r.top);
-        sheenShader.setLocalMatrix(sheenMatrix);
-        sheenRoundPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.56f : 0.88f)));
-        c.drawRoundRect(r, radius, radius, sheenRoundPaint);
+        glassSheenShader.setLocalMatrix(sheenMatrix);
+        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.56f : 0.88f)));
+        c.drawRoundRect(r, radius, radius, glassSheenPaint);
 
-        // 2) Subtle lower inner reflection (~10.5% on light, ~7% on dark)
-        final float bottomHeight = Math.min(r.height() * 0.34f, dp(14));
+        // 2) Subtle lower inner reflection (quadratic t^2 falloff over bottom 22%, max 9dp)
+        final float bottomHeight = Math.min(r.height() * 0.22f, dp(9));
         sheenMatrix.setScale(r.width() / ramp.getWidth(), -Math.max(1f, bottomHeight) / ramp.getHeight());
         sheenMatrix.postTranslate(r.left, r.bottom);
-        sheenShader.setLocalMatrix(sheenMatrix);
-        sheenRoundPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.28f : 0.42f)));
-        c.drawRoundRect(r, radius, radius, sheenRoundPaint);
+        glassSheenShader.setLocalMatrix(sheenMatrix);
+        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.26f : 0.38f)));
+        c.drawRoundRect(r, radius, radius, glassSheenPaint);
     }
 
     /** The sheen of a rounded rect without a clip: the ramp as a shader of the rounded rect itself. */
@@ -122,6 +139,7 @@ public final class QrGlass {
         }
     };
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
+    private static final SweepGradient[] rimLightSweeps = new SweepGradient[RimTune.NG];
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private static final Rect rimSrc = new Rect();
@@ -211,6 +229,7 @@ public final class QrGlass {
         for (int k = 0; k < RimTune.NG; k++) {
             final float[] gk = RimTune.g[k];
             final int[] cols = new int[n];
+            final int[] lightCols = new int[n];
             final float[] pos = new float[n];
             for (int i = 0; i < n; i++) {
                 final double th = Math.toRadians(i * 5);
@@ -219,9 +238,14 @@ public final class QrGlass {
                 final float tb = (sn < 0 ? gk[RimTune.D_TOP] : gk[RimTune.D_BOT]) / 100f;
                 final float a = Math.max(0f, Math.min(1f, tb + (gk[RimTune.D_A] / 100f - tb) * side));
                 cols[i] = ((int) (255 * a + 0.5f)) << 24;
+                // Smooth angular fade |sin θ|^2.4 on top/bottom white rims so tips melt into sides without sharp moons
+                final float crestFade = (float) Math.pow(Math.abs(sn), 2.4);
+                final float la = Math.max(0f, Math.min(1f, ((sn < 0 ? gk[RimTune.A_TOP] : gk[RimTune.A_BOT]) / 100f) * crestFade));
+                lightCols[i] = (((int) (255 * la + 0.5f)) << 24) | 0xFFFFFF;
                 pos[i] = i / (float) (n - 1);
             }
             rimSweeps[k] = new SweepGradient(0, 0, cols, pos);
+            rimLightSweeps[k] = new SweepGradient(0, 0, lightCols, pos);
         }
     }
 
@@ -247,25 +271,31 @@ public final class QrGlass {
             rr.inset(-dw / 2f, -dw / 2f);
             cv.drawRoundRect(rr, rg + dw / 2f, rg + dw / 2f, ring);
         }
-        // 2) the white crescents inside: the shape minus itself shifted along the light (down for the top one)
-        final Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
-        white.setColor(Color.WHITE);
-        final Path a = new Path(), cut = new Path();
-        final RectF shifted = new RectF();
-        for (int pass = 0; pass < 2; pass++) {
-            final float off = pass == 0 ? dpf2(gk[RimTune.T_TOP]) : -dpf2(gk[RimTune.T_BOT]);
-            final float alpha = (pass == 0 ? gk[RimTune.A_TOP] : gk[RimTune.A_BOT]) / 100f;
-            if (alpha <= 0.004f || Math.abs(off) < 0.1f) continue;
-            a.rewind();
-            a.addRoundRect(e, rg, rg, Path.Direction.CW);
-            shifted.set(e);
-            shifted.offset(0, off);
-            cut.rewind();
-            cut.addRoundRect(shifted, rg, rg, Path.Direction.CW);
+        // 2) feathered inner white top/bottom highlights faded angularly (|sin θ|^2.4 -> 0 at sides, no sharp moon tips)
+        final float maxCrestW = Math.max(dpf2(gk[RimTune.T_TOP]), dpf2(gk[RimTune.T_BOT]));
+        if (maxCrestW > 0.1f && (gk[RimTune.A_TOP] > 0.4f || gk[RimTune.A_BOT] > 0.4f)) {
+            final Matrix lm = new Matrix();
+            lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
+            lm.postTranslate(e.centerX(), e.centerY());
+            final SweepGradient lightSweep = rimLightSweeps[grp];
+            lightSweep.setLocalMatrix(lm);
+
+            final Path clip = new Path();
+            clip.addRoundRect(e, rg, rg, Path.Direction.CW);
+            final Paint lightStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lightStroke.setStyle(Paint.Style.STROKE);
+            lightStroke.setShader(lightSweep);
+
             cv.save();
-            QrRender.clipOut(cv, cut);
-            white.setAlpha(Math.round(255 * Math.min(1f, alpha)));
-            cv.drawPath(a, white);
+            cv.clipPath(clip);
+            // Soft outer-to-inner feather: wider subtle band + tighter bright edge inside the clip
+            lightStroke.setStrokeWidth(maxCrestW * 2.1f);
+            lightStroke.setAlpha(140);
+            cv.drawRoundRect(e, rg, rg, lightStroke);
+
+            lightStroke.setStrokeWidth(maxCrestW * 1.05f);
+            lightStroke.setAlpha(210);
+            cv.drawRoundRect(e, rg, rg, lightStroke);
             cv.restore();
         }
         b.prepareToDraw();
