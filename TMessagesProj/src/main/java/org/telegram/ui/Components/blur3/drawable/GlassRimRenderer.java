@@ -362,17 +362,19 @@ public final class GlassRimRenderer {
             shape.addRoundRect(e, radii, Path.Direction.CW);
             drawInnerStroke(c, shape, rim.strokeWidth, p);
         } else {
-            // Clean razor-thin specular crescent: max at top/bottom crests, mathematically 0 at vertical sides
+            // Smooth angularly-faded inner crest (|sin θ|^2.4 -> 0 at sides) with soft inward feather, no sharp moon tips
             final Path shape = new Path();
             shape.addRoundRect(e, radii, Path.Direction.CW);
-            final Path shifted = new Path();
-            shifted.addRoundRect(e.left + g.offsetX, e.top + g.offsetY, e.right + g.offsetX, e.bottom + g.offsetY, radii, Path.Direction.CW);
+            final float cw = layer == TOP ? rim.topWidth : rim.bottomWidth;
+            p.setStyle(Paint.Style.STROKE);
+            p.setShader(crestSweep(rim, e, layer == TOP));
             c.save();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                c.clipOutPath(shifted);
-            } else {
-                c.clipPath(shifted, Region.Op.DIFFERENCE);
-            }
+            c.clipPath(shape);
+            p.setStrokeWidth(cw * 2.1f);
+            p.setAlpha(140);
+            c.drawPath(shape, p);
+            p.setStrokeWidth(cw * 1.05f);
+            p.setAlpha(210);
             c.drawPath(shape, p);
             c.restore();
         }
@@ -402,6 +404,28 @@ public final class GlassRimRenderer {
         final SweepGradient sweep = new SweepGradient(0, 0, colors, positions);
         final Matrix m = new Matrix();
         // up to the light: the light from the top-left turns the axis to the left
+        m.setRotate(-rim.lightAngle);
+        m.postScale(e.width() / Math.max(1f, e.height()), 1f);
+        m.postTranslate(e.centerX(), e.centerY());
+        sweep.setLocalMatrix(m);
+        return sweep;
+    }
+
+    /** Angular fade |sin θ|^2.4 for the top or bottom white inner crest so its tips dissolve cleanly into the sides. */
+    private static SweepGradient crestSweep(GlassRim rim, RectF e, boolean isTop) {
+        final int n = 73;
+        final int[] colors = new int[n];
+        final float[] positions = new float[n];
+        for (int i = 0; i < n; i++) {
+            final double th = Math.toRadians(i * 5);
+            final float sn = (float) Math.sin(th); // - = top, + = bottom
+            final boolean active = isTop ? sn < 0 : sn > 0;
+            final float a = active ? (float) Math.pow(Math.abs(sn), 2.4) : 0f;
+            colors[i] = (Math.round(255 * a) << 24) | 0xFFFFFF;
+            positions[i] = i / (float) (n - 1);
+        }
+        final SweepGradient sweep = new SweepGradient(0, 0, colors, positions);
+        final Matrix m = new Matrix();
         m.setRotate(-rim.lightAngle);
         m.postScale(e.width() / Math.max(1f, e.height()), 1f);
         m.postTranslate(e.centerX(), e.centerY());
