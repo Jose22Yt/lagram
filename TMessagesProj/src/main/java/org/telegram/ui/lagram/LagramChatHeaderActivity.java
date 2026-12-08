@@ -70,7 +70,7 @@ public class LagramChatHeaderActivity extends UniversalFragment implements Notif
     @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (preview == null) preview = new HeaderPreview(getContext());
         items.add(UItem.asHeader(getString(R.string.LagramChatHeaderPreview)));
-        items.add(UItem.asCustom(10, preview));
+        items.add(UItem.asCustom(preview, 96));
         items.add(UItem.asButton(PICK_CHAT, R.drawable.msg_discussion, getString(R.string.LagramChatHeaderSelectChat)));
         items.add(UItem.asShadow(getString(R.string.LagramChatHeaderPreviewInfo)));
         items.add(UItem.asRadio(CLASSIC, getString(R.string.LagramChatHeaderClassic)).setChecked(LagramConfig.chatHeaderStyle == 0));

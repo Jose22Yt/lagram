@@ -1387,7 +1387,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         alphaUpdate.addUpdateListener(anm -> {
             searchFieldVisibleAlpha = (float) anm.getAnimatedValue();
 
-            if (glassDrawable != null && glassModeIsForum) {
+            if (glassDrawable != null && glassModeIsForum && !separatedChatHeader) {
                 final float r1 = dp(23);
                 final float r2 = lerp(dp(18.33f), dp(23), searchFieldVisibleAlpha);
                 glassDrawable.setRadius(r2, r1, r1, r2);
@@ -2369,6 +2369,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         separatedChatHeader = enabled;
         separatedChatHeaderUnread = unreadChats;
         chatHeaderBadge.setCount(unreadChats);
+        if (glassDrawable != null) {
+            if (enabled || !glassModeIsForum) glassDrawable.setRadius(dp(23));
+            else glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
+        }
+        if (backButtonImageView != null) {
+            String description = LocaleController.getString(R.string.AccDescrGoBack);
+            if (unreadChats > 0) description += ", " + LocaleController.formatString(R.string.LagramChatHeaderUnreadAccessibility, unreadChats);
+            backButtonImageView.setContentDescription(description);
+        }
         requestLayout();
         checkAvatarContainerWidth(false);
         invalidate();

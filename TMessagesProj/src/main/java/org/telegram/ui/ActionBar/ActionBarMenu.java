@@ -638,13 +638,10 @@ public class ActionBarMenu extends LinearLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        compactChatHeaderPlacement.updateAccessibility(this, compactChatHeaderItem, isCompactChatHeader());
         if (isCompactChatHeader()) {
             int height = MeasureSpec.getSize(heightMeasureSpec);
-            for (int i = 0; i < getChildCount(); i++) {
-                View child = getChildAt(i);
-                child.measure(MeasureSpec.makeMeasureSpec(child == compactChatHeaderItem ? dp(48) : 0, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(child == compactChatHeaderItem ? height : 0, MeasureSpec.EXACTLY));
-            }
+            org.telegram.ui.lagram.LagramChatHeaderLayout.measureCompactMenu(this, compactChatHeaderItem, height);
             setMeasuredDimension(dp(48), height);
             return;
         }
@@ -687,11 +684,16 @@ public class ActionBarMenu extends LinearLayout {
     }
 
     private ActionBarMenuItem compactChatHeaderItem;
+    private boolean compactChatHeaderOriginalClipChildren;
+    private final org.telegram.ui.lagram.LagramChatHeaderLayout.MenuPlacement compactChatHeaderPlacement =
+            new org.telegram.ui.lagram.LagramChatHeaderLayout.MenuPlacement();
 
     public void setCompactChatHeaderItem(ActionBarMenuItem item) {
         if (compactChatHeaderItem == item) return;
+        if (compactChatHeaderItem == null && item != null) compactChatHeaderOriginalClipChildren = getClipChildren();
         compactChatHeaderItem = item;
-        setClipChildren(item == null);
+        setClipChildren(item == null ? compactChatHeaderOriginalClipChildren : false);
+        compactChatHeaderPlacement.updateAccessibility(this, item, isCompactChatHeader());
         requestLayout();
     }
 
@@ -724,11 +726,7 @@ public class ActionBarMenu extends LinearLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         if (isCompactChatHeader()) {
-            for (int i = 0; i < getChildCount(); i++) {
-                View child = getChildAt(i);
-                if (child == compactChatHeaderItem) child.layout(dp(5), 0, dp(53), b - t);
-                else child.layout(0, 0, 0, 0);
-            }
+            org.telegram.ui.lagram.LagramChatHeaderLayout.layoutCompactMenu(this, compactChatHeaderItem, b - t);
         } else {
             super.onLayout(changed, l, t, r, b);
         }

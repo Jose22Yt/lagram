@@ -12282,4 +12282,5 @@
     <string name="LagramChatHeaderSelectChat">Choose preview chat</string>
     <string name="LagramChatHeaderInfo">Tap the name to open the profile. Tap the right avatar to open the chat menu. Both layouts use native Lagram Glass.</string>
     <string name="LagramChatHeaderPreviewInfo">Real chat data and native header components. Tap the preview to open this conversation. The preview badge shows unread chats in your main folder.</string>
+    <string name="LagramChatHeaderUnreadAccessibility">%1$d unread chats in this folder</string>
 </resources>

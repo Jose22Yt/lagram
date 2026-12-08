@@ -1553,4 +1553,5 @@
     <string name="LagramChatHeaderSelectChat">Elegir chat de la vista previa</string>
     <string name="LagramChatHeaderInfo">Toca el nombre para abrir el perfil y el avatar derecho para abrir el menú del chat. Ambos diseños usan el Glass nativo de Lagram.</string>
     <string name="LagramChatHeaderPreviewInfo">Datos reales y componentes nativos de la cabecera. Toca la vista previa para abrir esta conversación. El contador de la vista previa muestra los chats sin leer de tu carpeta principal.</string>
+    <string name="LagramChatHeaderUnreadAccessibility">%1$d chats sin leer en esta carpeta</string>
 </resources>

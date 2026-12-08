@@ -1575,7 +1575,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (avatarImageView != null) {
                 avatarImageView.setAnimatedEmojiDrawable(null);
                 avatarImageView.setForUserOrChat(chat, avatarDrawable);
-                avatarImageView.setRoundRadius(chat.forum ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21));
+                avatarImageView.setRoundRadius(!separatedAvatar && chat.forum ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21));
             }
         }
     }
@@ -1824,9 +1824,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private boolean separatedAvatar;
-    private android.view.ViewGroup.LayoutParams originalAvatarLayoutParams;
-    private int originalAvatarAccessibility;
-    private boolean originalAvatarClickable;
+    private final org.telegram.ui.lagram.LagramChatHeaderLayout.AvatarPlacement avatarPlacement =
+            new org.telegram.ui.lagram.LagramChatHeaderLayout.AvatarPlacement();
 
     private boolean isAvatarAccessory(View view) {
         return view != null && (view == timeItem || view == communityItem || view == starBgItem || view == starFgItem);
@@ -1835,25 +1834,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public void setSeparatedAvatar(boolean enabled, FrameLayout menuItem) {
         if (separatedAvatar == enabled) return;
         separatedAvatar = enabled;
-        if (enabled) {
-            originalAvatarLayoutParams = avatarImageView.getLayoutParams();
-            originalAvatarClickable = avatarImageView.isClickable();
-            originalAvatarAccessibility = avatarImageView.getImportantForAccessibility();
-            removeView(avatarImageView);
-            avatarImageView.setClickable(false);
-            avatarImageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            avatarImageView.setRoundRadius(dp(21));
-            menuItem.addView(avatarImageView, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
-        } else {
-            if (avatarImageView.getParent() instanceof android.view.ViewGroup) {
-                ((android.view.ViewGroup) avatarImageView.getParent()).removeView(avatarImageView);
-            }
-            addView(avatarImageView, 0, originalAvatarLayoutParams);
-            avatarImageView.setClickable(originalAvatarClickable);
-            avatarImageView.setImportantForAccessibility(originalAvatarAccessibility);
-            if (parentFragment != null && parentFragment.getCurrentChat() != null) setChatAvatar(parentFragment.getCurrentChat());
-        }
-        titleTextView.setGravity(enabled ? Gravity.CENTER : Gravity.LEFT);
+        avatarPlacement.apply(avatarImageView, this, menuItem, enabled);
+        if (enabled) avatarImageView.setRoundRadius(dp(21));
+        else if (parentFragment != null && parentFragment.getCurrentChat() != null) setChatAvatar(parentFragment.getCurrentChat());
+        titleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
         requestLayout();
         checkActionBar(false);
     }
