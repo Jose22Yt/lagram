@@ -87,7 +87,7 @@ public final class QrGlass {
         return glassSheenRamp;
     }
 
-    /** Quadratic top/bottom glass sheen (38% top, 22% bottom) leaving a clean crystal center. */
+    /** Quadratic top/bottom glass sheen (38% top, 22% bottom) with clean crystal center for iOS 27 Glass. */
     public static void drawTopSheen(Canvas c, RectF r, float radius, boolean isDark, float alpha) {
         if (r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
         final Bitmap ramp = glassSheenRamp();
