@@ -428,6 +428,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
+        // When the iOS 27 Liquid Glass AGSL shader is active on standard pills/circles, the shader itself renders
+        // the seamless 3D dome, top/bottom inward feather, and outer anchor hairline (avoid double-stacking rims).
+        final boolean shaderGlassActive = Build.VERSION.SDK_INT >= 33
+                && isLiquidGlassEffectEnabled()
+                && Color.alpha(backgroundColor) < 255
+                && impl == renderNodeImpl
+                && renderNodeImpl != null
+                && !(rim != null && rim.hasRing());
+        if (shaderGlassActive && !boundProps.hasArrow()) {
+            return;
+        }
         final Rect r = boundProps.boundsWithPadding;
         final boolean qrActive = isLagramQrGlassActive();
         if (qrActive && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {

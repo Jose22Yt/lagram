@@ -15,12 +15,6 @@ half sdfRect(half2 p, half4 r) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
 }
 
-half4 srcOver(half4 src, half4 dst) {
-  half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
-  float outA = src.a + (1.0 - src.a) * dst.a;
-  return half4(outRGB, outA);
-}
-
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
   half sdRaw = sdfRect(half2(p), radius);
@@ -28,7 +22,7 @@ half4 main(in float2 fragCoord) {
   half sdX = sdfRect(half2(p) + half2(1.0, 0.0), radius);
   half sdY = sdfRect(half2(p) + half2(0.0, 1.0), radius);
 
-  // 1) Subtle convex body lens (~1.04x) + crisp iOS 27 meniscus edge refraction/fold.
+  // 1) Subtle convex body lens (~1.04x) + crisp iOS 27 meniscus edge refraction/fold (1.48x at defaults).
   float2 pn = p / max(size, float2(1.0));
   float lensFactor = 0.042 * (1.0 - 0.35 * clamp(dot(pn, pn), 0.0, 1.0));
   float2 baseUv = fragCoord - p * lensFactor;
@@ -45,8 +39,9 @@ half4 main(in float2 fragCoord) {
   float t2 = t * t;
   float meniscus = t2 * (0.25 + 0.75 * t);
 
-  float indexScale = clamp((refract_index - 1.0) * 1.65, 0.45, 1.25);
-  float intensityScale = clamp(refract_intensity, 0.35, 1.0);
+  // Normalized around defaults (refract_index=1.42, refract_intensity=0.78) so shift == 1.48 * glassBand.
+  float indexScale = clamp((refract_index - 1.0) / 0.42, 0.55, 1.35);
+  float intensityScale = clamp(refract_intensity / 0.78, 0.35, 1.25);
   float glassShift = glassBand * 1.48 * intensityScale * indexScale;
 
   float margin = min(glassBand * 0.25, 3.0);
@@ -75,10 +70,12 @@ half4 main(in float2 fragCoord) {
   float satFactor = 0.93 - 0.27 * clamp(chroma * 1.4, 0.0, 1.0);
   float3 bgCalm = clamp(mix(float3(luma), bgRgb, satFactor), 0.0, 1.0);
 
-  // Infer dark vs light glass from foreground tint luminance (zero extra uniforms).
-  float safeFgA = max(foreground_color_premultiplied.a, 0.001);
-  float3 fgUnpremul = clamp(foreground_color_premultiplied.rgb / safeFgA, 0.0, 1.0);
-  float fgLuma = dot(fgUnpremul, float3(0.299, 0.587, 0.114));
+  // Infer dark vs light glass from foreground tint (fallback to background luma if fully transparent).
+  float fgA = clamp(foreground_color_premultiplied.a, 0.0, 1.0);
+  float3 fgRgb = fgA > 0.005
+      ? clamp(foreground_color_premultiplied.rgb / fgA, 0.0, 1.0)
+      : float3(luma < 0.45 ? 0.13 : 0.98);
+  float fgLuma = dot(fgRgb, float3(0.299, 0.587, 0.114));
   bool isDark = fgLuma < 0.45;
 
   // Seamless angular weight (top/bottom soft catchlight, quiet sides, zero inverted moons).
@@ -92,33 +89,38 @@ half4 main(in float2 fragCoord) {
   float topY = 1.0 - yNorm;
   float lumaC = clamp(luma, 0.0, 1.0);
 
+  // 3) Tint FIRST, then apply seamless whole-pill 3D surface light ON TOP (matches approved 55202.jpg).
+  float3 col;
   if (isDark) {
-    // Strong soft-knee highlight compression: pure white cards & bright bubbles stay serene smoked glass.
-    bgCalm = bgCalm / (1.0 + 0.88 * lumaC);
+    float3 bgToned = bgCalm / (1.0 + 0.88 * lumaC);
+    float ta = clamp(fgA + 0.14 * lumaC + 0.03 * (1.0 - t), fgA, 0.88);
+    col = mix(bgToned, fgRgb, ta);
 
-    // Seamless whole-pill 3D dark crystal dome (zero button frame, zero border seam).
     float wholeDome = (topY * topY) * 0.064 + (yNorm * yNorm * yNorm) * 0.030;
     float brightAdapt = 1.0 + 0.42 * lumaC;
     float seamlessGlow = (exp(-distIn / max(glassBand * 0.78, 1.0)) * 0.060
-                        + exp(-distIn / max(glassBand * 0.22, 1.0)) * 0.085) * angSoft * brightAdapt;
+                        + exp(-distIn / max(glassBand * 0.21, 1.0)) * 0.085) * angSoft * brightAdapt;
     float centerDepth = depthNorm * (0.042 + 0.032 * lumaC);
-
     float3 rimTint = mix(float3(1.0), bgCalm, 0.12);
-    bgCalm = clamp(bgCalm * (1.0 - centerDepth) + rimTint * (wholeDome + seamlessGlow), 0.0, 1.0);
-  } else {
-    // Light mode: smooth black-lift over dark content + highlight calm.
-    bgCalm = 0.22 + 0.78 * bgCalm;
-    bgCalm = bgCalm / (1.0 + 0.08 * lumaC);
+    col = col * (1.0 - centerDepth) + rimTint * (wholeDome + seamlessGlow);
 
-    // Seamless whole-pill 3D crystal dome (matches approved 55190.jpg).
+    float outerAnchor = exp(-distIn / max(glassBand * 0.055, 0.55)) * (0.14 + 0.12 * lumaC);
+    col = clamp(col * (1.0 - outerAnchor), 0.0, 1.0);
+  } else {
+    float3 bgLifted = 0.22 + 0.78 * bgCalm;
+    float ta = clamp(fgA + 0.14 * (1.0 - lumaC) + 0.03 * (1.0 - t), fgA, 0.88);
+    col = mix(bgLifted, fgRgb, ta);
+
     float wholeDome = (topY * topY) * 0.10 + (yNorm * yNorm * yNorm) * 0.042;
     float seamlessGlow = (exp(-distIn / max(glassBand * 0.76, 1.0)) * 0.090
                         + exp(-distIn / max(glassBand * 0.21, 1.0)) * 0.115) * angSoft;
     float centerDepth = depthNorm * (0.028 + 0.025 * lumaC);
+    col = col * (1.0 - centerDepth) + float3(wholeDome + seamlessGlow);
 
-    bgCalm = clamp(bgCalm * (1.0 - centerDepth) + float3(wholeDome + seamlessGlow), 0.0, 1.0);
+    float outerWhisper = exp(-distIn / max(glassBand * 0.055, 0.55)) * (0.025 + 0.030 * lumaC);
+    col = clamp(col * (1.0 - outerWhisper), 0.0, 1.0);
   }
 
-  bg.rgb = half3(clamp(bgCalm * float(bg.a), 0.0, float(bg.a)));
-  return srcOver(half4(foreground_color_premultiplied), bg);
+  float outA = fgA + (1.0 - fgA) * float(bg.a);
+  return half4(half3(col * outA), half(outA));
 }
