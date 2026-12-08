@@ -139,6 +139,7 @@ public final class LagramMusicPlusHelper {
         private int rimGroup;
         private int drawAlpha = 255;
         private int surfaceColor;
+        private boolean hasAmbientColor;
         private boolean isDarkSurface = true;
         private int effectGeneration = -1;
 
@@ -149,7 +150,8 @@ public final class LagramMusicPlusHelper {
         }
 
         public void updateStyle(int ambientColor, boolean isDark, boolean prominent) {
-            surfaceColor = Color.alpha(ambientColor) == 0 ? Theme.getColor(Theme.key_dialogBackground) : ambientColor;
+            hasAmbientColor = Color.alpha(ambientColor) != 0;
+            surfaceColor = hasAmbientColor ? ambientColor : Theme.getColor(Theme.key_dialogBackground);
             isDarkSurface = isDark;
             effectGeneration = -1;
             updateSurfaceColor();
@@ -164,11 +166,18 @@ public final class LagramMusicPlusHelper {
             if (effectGeneration == generation) return;
             effectGeneration = generation;
             final boolean liquid = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-            final int glassTint = isDarkSurface
-                    ? ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.WHITE, 0.22f)
-                    : ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.BLACK, 0.08f);
-            final float alpha = isDarkSurface ? (liquid ? 0.18f : 0.24f) : (liquid ? 0.14f : 0.20f);
-            fillPaint.setColor(Theme.multAlpha(glassTint, alpha));
+            if (isDarkSurface) {
+                final int darkBase = hasAmbientColor
+                        ? ColorUtils.blendARGB(0xFF44464C, surfaceColor | 0xFF000000, 0.26f)
+                        : 0xFF44464C;
+                fillPaint.setColor(Theme.multAlpha(darkBase, liquid ? 0.44f : 0.52f));
+            } else {
+                // Light mode: crisp luminous white glass with a subtle hint of cover art, never muddy dark/invisible
+                final int lightBase = hasAmbientColor
+                        ? ColorUtils.blendARGB(Color.WHITE, surfaceColor | 0xFF000000, 0.07f)
+                        : Color.WHITE;
+                fillPaint.setColor(Theme.multAlpha(lightBase, liquid ? 0.62f : 0.72f));
+            }
         }
 
         @Override
