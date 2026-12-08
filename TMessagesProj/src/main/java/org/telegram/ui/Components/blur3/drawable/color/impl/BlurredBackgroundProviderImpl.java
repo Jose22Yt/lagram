@@ -210,11 +210,11 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
                     }
                     if (isDark) {
-                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.44f));
+                        return Theme.multAlpha(0xFF1E2025, 0.36f);
                     }
-                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.82f : 0.76f;
+                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.46f : 0.56f;
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(colorBg, alpha));
+                    return Theme.multAlpha(colorBg, alpha);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
@@ -273,11 +273,11 @@ public class BlurredBackgroundProviderImpl {
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                     }
                     if (isDark) {
-                        return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(0xFF23252A, 0.44f));
+                        return Theme.multAlpha(0xFF1E2025, 0.36f);
                     }
-                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.85f : 0.76f;
+                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.46f : 0.56f;
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return LagramGlassContrastPolicy.frostedSurface(Theme.multAlpha(colorBg, alpha));
+                    return Theme.multAlpha(colorBg, alpha);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)

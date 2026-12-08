@@ -139,6 +139,7 @@ public final class LagramMusicPlusHelper {
         private int rimGroup;
         private int drawAlpha = 255;
         private int surfaceColor;
+        private boolean isDarkSurface = true;
         private int effectGeneration = -1;
 
         public LagramGlassDrawable(int ambientColor, float radiusDp, boolean isCircle, boolean isDark, boolean prominent) {
@@ -149,6 +150,7 @@ public final class LagramMusicPlusHelper {
 
         public void updateStyle(int ambientColor, boolean isDark, boolean prominent) {
             surfaceColor = Color.alpha(ambientColor) == 0 ? Theme.getColor(Theme.key_dialogBackground) : ambientColor;
+            isDarkSurface = isDark;
             effectGeneration = -1;
             updateSurfaceColor();
 
@@ -161,8 +163,10 @@ public final class LagramMusicPlusHelper {
             int generation = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
             if (effectGeneration == generation) return;
             effectGeneration = generation;
-            fillPaint.setColor(Theme.multAlpha(surfaceColor,
-                    org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? .85f : .76f));
+            final boolean liquid = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
+            final int glassTint = ColorUtils.blendARGB(surfaceColor | 0xFF000000, Color.WHITE, isDarkSurface ? 0.12f : 0.24f);
+            final float alpha = isDarkSurface ? (liquid ? 0.30f : 0.38f) : (liquid ? 0.42f : 0.52f);
+            fillPaint.setColor(Theme.multAlpha(glassTint, alpha));
         }
 
         @Override
@@ -181,8 +185,10 @@ public final class LagramMusicPlusHelper {
             }
             canvas.drawRoundRect(rect, r, r, fillPaint);
             fillPaint.setAlpha(prevAlpha);
-            if (!QrGlass.drawRim(canvas, rect, r, rimGroup, drawAlpha / 255f) && rim != null) {
-                rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, drawAlpha / 255f);
+            final float alphaF = drawAlpha / 255f;
+            QrGlass.drawTopSheen(canvas, rect, r, isDarkSurface, alphaF);
+            if (!QrGlass.drawRim(canvas, rect, r, rimGroup, alphaF) && rim != null) {
+                rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, alphaF);
             }
         }
 
