@@ -370,11 +370,11 @@ public final class GlassRimRenderer {
             p.setShader(crestSweep(rim, e, layer == TOP));
             c.save();
             c.clipPath(shape);
-            p.setStrokeWidth(cw * 2.1f);
-            p.setAlpha(140);
+            p.setStrokeWidth(cw * 2.2f);
+            p.setAlpha(155);
             c.drawPath(shape, p);
-            p.setStrokeWidth(cw * 1.05f);
-            p.setAlpha(210);
+            p.setStrokeWidth(cw * 1.35f);
+            p.setAlpha(205);
             c.drawPath(shape, p);
             c.restore();
         }

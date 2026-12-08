@@ -438,7 +438,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final boolean explicitQrRim = rim != null && rim.hasRing();
             if ((usesLagramQrGlassRim() && Color.alpha(backgroundColor) > 0) || explicitQrRim) {
                 final boolean isDarkSurface = Color.alpha(backgroundColor) > 0
-                        ? ColorUtils.calculateLuminance(backgroundColor | 0xFF000000) < 0.35
+                        ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
                         : Theme.isCurrentThemeDark();
                 QrGlass.drawTopSheen(canvas, boundProps.body, radius, isDarkSurface, alpha);
             }

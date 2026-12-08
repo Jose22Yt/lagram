@@ -6,7 +6,6 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -289,12 +288,12 @@ public final class QrGlass {
             cv.save();
             cv.clipPath(clip);
             // Soft outer-to-inner feather: wider subtle band + tighter bright edge inside the clip
-            lightStroke.setStrokeWidth(maxCrestW * 2.1f);
-            lightStroke.setAlpha(140);
+            lightStroke.setStrokeWidth(maxCrestW * 2.2f);
+            lightStroke.setAlpha(155);
             cv.drawRoundRect(e, rg, rg, lightStroke);
 
-            lightStroke.setStrokeWidth(maxCrestW * 1.05f);
-            lightStroke.setAlpha(210);
+            lightStroke.setStrokeWidth(maxCrestW * 1.35f);
+            lightStroke.setAlpha(205);
             cv.drawRoundRect(e, rg, rg, lightStroke);
             cv.restore();
         }
