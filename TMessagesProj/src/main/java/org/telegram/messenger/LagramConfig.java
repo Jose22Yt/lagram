@@ -942,9 +942,7 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
-                chatHeaderStyle = 0;
-        chatHeaderUnreadCounter = true;
-        mainTabsShowLabels = true;
+                mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_COMPACT;
@@ -2037,6 +2035,8 @@ public final class LagramConfig {
     }
 
     private static void resetFieldsToDefaults() {
+        chatHeaderStyle = 0;
+        chatHeaderUnreadCounter = true;
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         animationSpeed = ANIM_SPEED_FAST;

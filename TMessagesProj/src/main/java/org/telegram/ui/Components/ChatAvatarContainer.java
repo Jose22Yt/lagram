@@ -1842,6 +1842,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         checkActionBar(false);
     }
 
+    public boolean hasSeparatedAvatar() {
+        return separatedAvatar;
+    }
+
     public boolean hasVisibleAvatar() {
         return !separatedAvatar && avatarImageView != null && avatarImageView.getVisibility() == VISIBLE;
     }

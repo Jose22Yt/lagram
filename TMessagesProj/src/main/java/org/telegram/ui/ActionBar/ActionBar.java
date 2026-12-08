@@ -2399,7 +2399,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int leftDefault = (hasAvatar ? (hasBackButton ? s + p : 0) : (s + p)) + chatHeaderBackExtraWidth();
         final int rightDefault = getMeasuredWidth() - rightOffset;
         final int widthDefault = rightDefault - leftDefault;
-        return Math.max(dp(72), widthDefault - p * 2);
+        return Math.max(separatedChatHeader ? 0 : dp(72), widthDefault - p * 2);
     }
 
     public void checkAvatarContainerWidth(boolean animated) {
@@ -2609,7 +2609,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         super.dispatchDraw(canvas);
         if (hasBackButton && chatHeaderBackExtraWidth() > 0) {
-            chatHeaderBadge.draw(canvas, (t + b) / 2f, Theme.isCurrentThemeDark(), (1f - searchFactor) * (1f - actionModeFactor));
+            chatHeaderBadge.draw(canvas, (t + b) / 2f, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(), (1f - searchFactor) * (1f - actionModeFactor));
         }
     }
 
