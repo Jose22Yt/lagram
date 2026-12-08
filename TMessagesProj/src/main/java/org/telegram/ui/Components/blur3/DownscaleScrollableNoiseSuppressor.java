@@ -447,11 +447,11 @@ public class DownscaleScrollableNoiseSuppressor {
                     // iOS 27 Liquid Glass crisp 2x2 capture for AGSL bevel refraction
                     renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
                     renderNodesForGlass.setScale(2, 2);
-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(5.2f), RenderNodeEffects.getSaturationX3RenderEffect());
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(2.6f), RenderNodeEffects.getSaturationX3RenderEffect());
                 } else {
                     renderNodesForGlass = new DownscaledRenderNode("glass", 1, true);
                     renderNodesForGlass.setScale(2, 2);
-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(5.2f));
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(2.6f));
                     renderNodesForGlass.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
                 }
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);

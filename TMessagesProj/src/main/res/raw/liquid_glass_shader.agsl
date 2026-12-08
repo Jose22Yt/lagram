@@ -22,39 +22,41 @@ half4 srcOver(half4 src, half4 dst) {
 }
 
 half4 main(in float2 fragCoord) {
-  half2 p = fragCoord - center;
-  half sdRaw = sdfRect(p, radius);
-  // Past the edge the lens continues cleanly for upscaled/downsampled nodes.
+  float2 p = fragCoord - center;
+  half sdRaw = sdfRect(half2(p), radius);
   half sd = min(sdRaw, 0.0);
-  half sdX = sdfRect(p + half2(1.0, 0.0), radius);
-  half sdY = sdfRect(p + half2(0.0, 1.0), radius);
+  half sdX = sdfRect(half2(p) + half2(1.0, 0.0), radius);
+  half sdY = sdfRect(half2(p) + half2(0.0, 1.0), radius);
 
-  // iOS 27 Liquid Glass bevel refraction (inspired by LiquidGlassShapes.metal):
-  // inwardNormal * glassShift * falloff^2 with glassShift > glassBand/2 creates
-  // the authentic edge fold/mirroring while keeping the center 100% undistorted.
+  // 1) Gentle body lens magnification (~1.06x) matching iOS 27 optical depth.
+  float2 pn = p / max(size, float2(1.0));
+  float lensFactor = 0.055 * (1.0 - 0.35 * clamp(dot(pn, pn), 0.0, 1.0));
+  float2 uvLens = fragCoord - p * lensFactor;
+
+  // 2) Continuous meniscus bezel refraction (quadratic+cubic profile with edge fold).
   float2 grad = float2(sdX - sdRaw, sdY - sdRaw);
   float gradLen = max(length(grad), 0.001);
   float2 inwardNormal = -grad / gradLen;
 
   float distIn = max(float(-sd), 0.0);
-  float glassBand = max(thickness * 1.35, 1.0);
-  float falloff = clamp(1.0 - distIn / glassBand, 0.0, 1.0);
-  float falloff2 = falloff * falloff;
+  float minHalf = min(size.x, size.y);
+  float glassBand = max(min(thickness * 1.30, minHalf * 0.96), 1.0);
+  float t = clamp(1.0 - distIn / glassBand, 0.0, 1.0);
+  float meniscus = t * t * (0.45 + 0.55 * t);
 
-  float indexScale = clamp((refract_index - 1.0) * 1.8, 0.45, 1.6);
-  float intensityScale = max(refract_intensity, 0.35);
-  float glassShift = glassBand * 0.72 * intensityScale * indexScale;
+  float indexScale = clamp((refract_index - 1.0) * 1.75, 0.45, 1.5);
+  float intensityScale = max(refract_intensity, 0.40);
+  float glassShift = glassBand * 0.95 * intensityScale * indexScale;
 
-  float2 uv = fragCoord + inwardNormal * (glassShift * falloff2);
-  // Keep sampling safely bounded while allowing subtle rim color absorption near edges.
+  float2 uv = uvLens + inwardNormal * (glassShift * meniscus);
   float margin = min(glassBand * 0.25, 4.0);
   uv = clamp(uv, center - size - margin + 0.5, center + size + margin - 0.5);
 
   half4 bg = img.eval(uv);
-  // Preserve vivid backdrop colors (avoid muddy gray) + subtle optical bevel brightness lift.
+  // Preserve vivid backdrop colors + subtle optical bevel brightness lift (premultiplied-safe).
   half luma = dot(bg.rgb, half3(0.299, 0.587, 0.114));
-  bg.rgb = clamp(mix(half3(luma), bg.rgb, half(1.14)), half3(0.0), half3(bg.a));
-  bg.rgb = clamp(bg.rgb + bg.rgb * half(falloff2 * 0.08), half3(0.0), half3(bg.a));
+  bg.rgb = clamp(mix(half3(luma), bg.rgb, half(1.15)), half3(0.0), half3(bg.a));
+  bg.rgb = clamp(bg.rgb + bg.rgb * half(t * t * 0.10), half3(0.0), half3(bg.a));
 
   return srcOver(half4(foreground_color_premultiplied), bg);
 }
