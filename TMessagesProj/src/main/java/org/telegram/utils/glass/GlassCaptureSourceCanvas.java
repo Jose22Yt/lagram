@@ -48,7 +48,7 @@ public class GlassCaptureSourceCanvas {
             GlassFadeBlurredDrawable.GlassFadeDownsampledSource {
     }
 
-    private static final int GLASS_DOWNSAMPLE = 2; // iOS 27 unified 2x2 crisp frost
+    private static final int GLASS_DOWNSAMPLE = 2;
     private static final ColorFilter IDENTITY_FILTER = new ColorMatrixColorFilter(new ColorMatrix());
     private static final int FROSTED_GLASS_DOWNSAMPLE = 10;
 
@@ -422,7 +422,7 @@ public class GlassCaptureSourceCanvas {
         ) {
             if (this.glassDownsample != glassDownsample) {
                 this.glassDownsample = glassDownsample;
-                glassRadius = blurRadiusForDownsample(dpf2(2.6f), glassDownsample);
+                glassRadius = blurRadiusForDownsample(dpf2(3.2f), glassDownsample);
                 renderNode.setRenderEffect(RenderEffect.createBlurEffect(
                         glassRadius, glassRadius, Shader.TileMode.CLAMP));
             }

@@ -214,16 +214,16 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF44464C, 0.48f);
+                        return Theme.multAlpha(0xFF242427, 0.38f);
                     }
-                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.28f : 0.36f;
+                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.38f : 0.42f;
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x20000000, 0)
-                //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
+                .setShadowColor(0x18000000, 0x30000000)
+                .setShadowLayer(dpf2(4.5f), 0, dpf2(1.5f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
     }
@@ -277,16 +277,16 @@ public class BlurredBackgroundProviderImpl {
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF44464C, 0.48f);
+                        return Theme.multAlpha(0xFF242427, 0.38f);
                     }
-                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.28f : 0.36f;
+                    final float alpha = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.38f : 0.42f;
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x20000000, 0)
-                //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
+                .setShadowColor(0x18000000, 0x30000000)
+                .setShadowLayer(dpf2(4.5f), 0, dpf2(1.5f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
     }

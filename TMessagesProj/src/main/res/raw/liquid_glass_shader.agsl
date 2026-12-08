@@ -16,9 +16,9 @@ half sdfRect(half2 p, half4 r) {
 }
 
 half4 srcOver(half4 src, half4 dst) {
-    half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
-    float outA = src.a + (1.0 - src.a) * dst.a;
-    return half4(outRGB, outA);
+  half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
+  float outA = src.a + (1.0 - src.a) * dst.a;
+  return half4(outRGB, outA);
 }
 
 half4 main(in float2 fragCoord) {
@@ -28,35 +28,71 @@ half4 main(in float2 fragCoord) {
   half sdX = sdfRect(half2(p) + half2(1.0, 0.0), radius);
   half sdY = sdfRect(half2(p) + half2(0.0, 1.0), radius);
 
-  // 1) Gentle body lens magnification (~1.06x) matching iOS 27 optical depth.
-  float2 pn = p / max(size, float2(1.0));
-  float lensFactor = 0.055 * (1.0 - 0.35 * clamp(dot(pn, pn), 0.0, 1.0));
-  float2 uvLens = fragCoord - p * lensFactor;
-
-  // 2) Continuous meniscus bezel refraction (quadratic+cubic profile with edge fold).
+  // 1) Calm, undistorted center + narrow disciplined iOS 27 meniscus edge refraction.
   float2 grad = float2(sdX - sdRaw, sdY - sdRaw);
   float gradLen = max(length(grad), 0.001);
-  float2 inwardNormal = -grad / gradLen;
+  float2 outwardNormal = grad / gradLen;
+  float2 inwardNormal = -outwardNormal;
 
   float distIn = max(float(-sd), 0.0);
-  float minHalf = min(size.x, size.y);
-  float glassBand = max(min(thickness * 1.30, minHalf * 0.96), 1.0);
+  float minHalf = max(min(size.x, size.y), 1.0);
+  float glassBand = max(min(thickness * 0.90, minHalf * 0.38), 1.0);
   float t = clamp(1.0 - distIn / glassBand, 0.0, 1.0);
-  float meniscus = t * t * (0.45 + 0.55 * t);
+  float meniscus = t * t * (0.28 + 0.72 * t);
 
-  float indexScale = clamp((refract_index - 1.0) * 1.75, 0.45, 1.5);
-  float intensityScale = max(refract_intensity, 0.40);
-  float glassShift = glassBand * 0.95 * intensityScale * indexScale;
+  float indexScale = clamp((refract_index - 1.0) * 1.45, 0.35, 1.15);
+  float intensityScale = clamp(refract_intensity, 0.30, 1.0);
+  float glassShift = glassBand * 1.06 * intensityScale * indexScale;
 
-  float2 uv = uvLens + inwardNormal * (glassShift * meniscus);
-  float margin = min(glassBand * 0.25, 4.0);
+  float2 uv = fragCoord + inwardNormal * (glassShift * meniscus);
+  float margin = min(glassBand * 0.25, 3.0);
   uv = clamp(uv, center - size - margin + 0.5, center + size + margin - 0.5);
 
   half4 bg = img.eval(uv);
-  // Preserve vivid backdrop colors + subtle optical bevel brightness lift (premultiplied-safe).
-  half luma = dot(bg.rgb, half3(0.299, 0.587, 0.114));
-  bg.rgb = clamp(mix(half3(luma), bg.rgb, half(1.15)), half3(0.0), half3(bg.a));
-  bg.rgb = clamp(bg.rgb + bg.rgb * half(t * t * 0.10), half3(0.0), half3(bg.a));
+  float safeBgA = max(float(bg.a), 0.001);
+  float3 bgRgb = clamp(float3(bg.rgb) / safeBgA, 0.0, 1.0);
 
+  // 2) Anti-torch adaptive color & luminance handling (never glows/blows out on pure white or loud colors).
+  float luma = dot(bgRgb, float3(0.299, 0.587, 0.114));
+  float cMax = max(bgRgb.r, max(bgRgb.g, bgRgb.b));
+  float cMin = min(bgRgb.r, min(bgRgb.g, bgRgb.b));
+  float chroma = cMax - cMin;
+  float satFactor = 0.94 - 0.26 * clamp(chroma * 1.4, 0.0, 1.0);
+  float3 bgCalm = clamp(mix(float3(luma), bgRgb, satFactor), 0.0, 1.0);
+
+  // Detect dark vs light glass from foreground tint luminance (no extra uniform required).
+  float safeFgA = max(foreground_color_premultiplied.a, 0.001);
+  float3 fgUnpremul = clamp(foreground_color_premultiplied.rgb / safeFgA, 0.0, 1.0);
+  float fgLuma = dot(fgUnpremul, float3(0.299, 0.587, 0.114));
+  bool isDark = fgLuma < 0.45;
+
+  float sinA = abs(outwardNormal.y);
+  float topBias = (outwardNormal.y < 0.0) ? 1.04 : 0.80;
+  float angSoft = (0.05 + 0.95 * pow(sinA, 2.2)) * topBias;
+
+  if (isDark) {
+    // Soft-knee highlight compression: pure white cards & neon bubbles stay calm, never act like a flashlight.
+    bgCalm = bgCalm / (1.0 + 0.72 * clamp(luma, 0.0, 1.0));
+
+    // Seamless adaptive 3D inward-feathered top/bottom bevel (no solid white line, never vanishes on bright bubbles).
+    float brightAdapt = 1.0 + 0.55 * clamp(luma, 0.0, 1.0);
+    float featherDeep = exp(-distIn / max(glassBand * 0.52, 1.0)) * 0.068 * angSoft * brightAdapt;
+    float featherMid  = exp(-distIn / max(glassBand * 0.21, 1.0)) * 0.095 * angSoft * brightAdapt;
+    float3 rimTint = mix(float3(1.0), bgCalm, 0.14);
+    bgCalm = clamp(bgCalm + rimTint * (featherDeep + featherMid), 0.0, 1.0);
+  } else {
+    // Light mode: smooth black-lift over dark content + highlight calm so neither black nor pure white clashes.
+    bgCalm = 0.22 + 0.78 * bgCalm;
+    bgCalm = bgCalm / (1.0 + 0.08 * clamp(luma, 0.0, 1.0));
+
+    // Seamless whole-pill 3D crystal dome (zero button frame, zero border seam).
+    float yNorm = clamp((p.y + size.y) / max(size.y * 2.0, 1.0), 0.0, 1.0);
+    float wholeDome = pow(1.0 - yNorm, 2.0) * 0.085 + pow(yNorm, 2.8) * 0.035;
+    float seamlessGlow = (exp(-distIn / max(glassBand * 0.85, 1.0)) * 0.075
+                        + exp(-distIn / max(glassBand * 0.24, 1.0)) * 0.085) * angSoft;
+    bgCalm = clamp(bgCalm + float3(wholeDome + seamlessGlow), 0.0, 1.0);
+  }
+
+  bg.rgb = half3(clamp(bgCalm * float(bg.a), 0.0, float(bg.a)));
   return srcOver(half4(foreground_color_premultiplied), bg);
 }

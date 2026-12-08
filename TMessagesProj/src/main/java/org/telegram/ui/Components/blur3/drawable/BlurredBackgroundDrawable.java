@@ -471,8 +471,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         boolean hasPadding;
 
         int liquidThickness;
-        float liquidIntensity = 0.92f;
-        float liquidIndex = 1.58f;
+        float liquidIntensity = 0.62f;
+        float liquidIndex = 1.32f;
 
         float strokeWidthTop;
         float strokeWidthBottom;
@@ -1311,7 +1311,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33) {
                 final RectF body = boundProps.body;
                 final int thickness = Math.max(Math.min(
-                    boundProps.liquidThickness <= 0 ? dp(14) : boundProps.liquidThickness,
+                    boundProps.liquidThickness <= 0 ? dp(8.5f) : boundProps.liquidThickness,
                     (int) (Math.min(body.width(), body.height()) / 2.6f)), 1);
 
                 if (boundProps.hasArrow()) {
