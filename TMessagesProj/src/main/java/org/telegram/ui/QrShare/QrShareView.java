@@ -571,11 +571,10 @@ public class QrShareView extends View {
     void setImmediateOnOpen(boolean immediate) {immediateOnOpen = immediate;}
 
     /**
-     * Native Lagram blur capability. Telegram power-saving switches do not change this
-     * material; older platforms keep the backdrop picture, fill and attached rim.
+     * QR's local scene follows Telegram's blur switch too; its border remains independent.
      */
     private static boolean blurAllowed() {
-        return LagramGlassPolicy.supportsBackdropBlur(android.os.Build.VERSION.SDK_INT);
+        return org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled;
     }
 
     /** No blur (yet, during the open; or none at all): the glass shows the backdrop picture (a blur of the gradient ≈ itself). */

@@ -104,7 +104,7 @@ public final class ProfileButtonsGlass {
 
     public ProfileButtonsGlass(@NonNull GlassEngine engine, @NonNull BaseFragmentSimpleGlass simpleGlass) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            simpleGlass.setCaptureIgnoresBlurSetting(true);
+            simpleGlass.setCaptureIgnoresBlurSetting(false);
             captureCanvas = simpleGlass.getCaptureSourceCanvas();
             photoSource = captureCanvas != null ? getFilteredSource(captureCanvas) : null;
         } else {
@@ -265,8 +265,8 @@ public final class ProfileButtonsGlass {
         public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
             final float simple = simpleSource != null ? simpleProgress : 0f;
             if (simple < 1f) {
-                // the photo ignores the blur setting: the button color over the photo is a blot (white in the light theme)
-                final boolean photo = photoSource != null && canvas.isHardwareAccelerated();
+                // without blur, retain the transparent dim/tint fallback over the real photo
+                final boolean photo = GlassEngine.getCurrentGlassSettings().isBlurEnabled && photoSource != null && canvas.isHardwareAccelerated();
                 if (photo) {
                     photoSource.draw(canvas, left, top, right, bottom);
                 } else if (photoProgress > 0) {
