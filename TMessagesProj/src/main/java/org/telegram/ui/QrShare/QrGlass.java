@@ -218,8 +218,8 @@ public final class QrGlass {
     }
 
     /**
-     * Dedicated iOS 27/28 Dark Glass rim: single ultra-thin (0.55dp) continuous hairline
-     * (24% white top, 20% bottom, 10% sides) + subtle 0.45dp outer dark anchor, 9-patch cached.
+     * Dedicated iOS 27 Dark Glass rim: 3D molded inner bevel (4.5dp/2.4dp/1.1dp) + crisp 0.55dp hairline
+     * concentrated top/bottom (~8-deg subtle diagonal, quiet dark sides) + 0.45dp outer dark anchor, 9-patch cached.
      */
     public static boolean drawDarkRim(Canvas c, RectF r, float radius, float alpha) {
         if (!QrRender.hasNodes()) return false;
