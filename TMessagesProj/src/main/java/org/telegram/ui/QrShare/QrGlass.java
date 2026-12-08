@@ -139,7 +139,8 @@ public final class QrGlass {
     };
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
     private static final SweepGradient[] rimLightSweeps = new SweepGradient[RimTune.NG];
-    private static SweepGradient darkGlassSweep;
+    private static SweepGradient darkBevelSweep;
+    private static SweepGradient darkHairlineSweep;
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private static final Rect rimSrc = new Rect();
@@ -231,7 +232,7 @@ public final class QrGlass {
         final float strokeW = dpf2(0.55f);
         final float outerW = dpf2(0.45f);
         final int pad = (int) Math.ceil(outerW) + 2;
-        final int corner = (int) Math.ceil(rg + strokeW) + 1;
+        final int corner = (int) Math.ceil(rg + dpf2(4.8f)) + 1;
         final int rw = Math.round(w), rh = Math.round(h);
         final boolean sliceX = rw >= 2 * corner + 2, sliceY = rh >= 2 * corner + 2;
         final int ew = sliceX ? 2 * corner + 2 : rw, eh = sliceY ? 2 * corner + 2 : rh;
@@ -292,18 +293,41 @@ public final class QrGlass {
         rr.inset(-outerW / 2f, -outerW / 2f);
         cv.drawRoundRect(rr, rg + outerW / 2f, rg + outerW / 2f, outer);
 
-        // 2) single razor-fine continuous inner hairline (24% top, 20% bottom, 10% sides)
+        // 2) 3D molded inner bevel glow + refraction shoulder + crisp 0.55dp hairline (matched to iOS 27 dark glass)
         final Matrix lm = new Matrix();
         lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
         lm.postTranslate(e.centerX(), e.centerY());
-        darkGlassSweep.setLocalMatrix(lm);
+        darkBevelSweep.setLocalMatrix(lm);
+        darkHairlineSweep.setLocalMatrix(lm);
+
+        final Path clip = new Path();
+        clip.addRoundRect(e, rg, rg, Path.Direction.CW);
         final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
         inner.setStyle(Paint.Style.STROKE);
-        inner.setStrokeWidth(strokeW);
-        inner.setShader(darkGlassSweep);
-        final RectF ir = new RectF(e);
-        ir.inset(strokeW / 2f, strokeW / 2f);
-        cv.drawRoundRect(ir, Math.max(0f, rg - strokeW / 2f), Math.max(0f, rg - strokeW / 2f), inner);
+
+        cv.save();
+        cv.clipPath(clip);
+        // Wide soft 3D bevel (~4.5dp & ~2.4dp inward, drops to 6% on sides)
+        inner.setShader(darkBevelSweep);
+        inner.setStrokeWidth(dpf2(9.0f));
+        inner.setAlpha(12);
+        cv.drawRoundRect(e, rg, rg, inner);
+
+        inner.setStrokeWidth(dpf2(4.8f));
+        inner.setAlpha(13);
+        cv.drawRoundRect(e, rg, rg, inner);
+
+        // Inner refraction shoulder (~1.1dp inward)
+        inner.setStrokeWidth(dpf2(2.2f));
+        inner.setAlpha(24);
+        cv.drawRoundRect(e, rg, rg, inner);
+
+        // Crisp 0.55dp edge hairline (quiet 14% whisper on sides, full glow top & bottom)
+        inner.setShader(darkHairlineSweep);
+        inner.setStrokeWidth(strokeW * 2f);
+        inner.setAlpha(34);
+        cv.drawRoundRect(e, rg, rg, inner);
+        cv.restore();
 
         b.prepareToDraw();
         return b;
@@ -340,19 +364,25 @@ public final class QrGlass {
             rimSweeps[k] = new SweepGradient(0, 0, cols, pos);
             rimLightSweeps[k] = new SweepGradient(0, 0, lightCols, pos);
         }
-        // iOS 27/28 dark glass hairline: continuous 10% sides -> 24% top / 20% bottom (never neon, never cut open)
-        final int[] darkCols = new int[n];
+        // iOS 27 dark glass sweeps: top/bottom concentrated glow with subtle ~8° diagonal lean, quiet dark sides
+        final int[] bevelCols = new int[n];
+        final int[] hlCols = new int[n];
         final float[] darkPos = new float[n];
         for (int i = 0; i < n; i++) {
             final double th = Math.toRadians(i * 5);
-            final float sn = (float) Math.sin(th);
-            final float edgePeak = sn < 0 ? 0.24f : 0.20f;
-            final float sideBase = 0.10f;
-            final float a = sideBase + (edgePeak - sideBase) * (float) Math.pow(Math.abs(sn), 1.8);
-            darkCols[i] = (((int) (255 * a + 0.5f)) << 24) | 0xFFFFFF;
+            final float cs = (float) Math.cos(th);
+            final float sn = (float) Math.sin(th); // - = top, + = bottom
+            final float topLobe = (float) Math.pow(Math.max(0f, -sn * 0.96f - cs * 0.14f), 1.9);
+            final float botLobe = (float) Math.pow(Math.max(0f, sn * 0.96f + cs * 0.14f), 1.9);
+            final float crest = Math.max(topLobe, 0.82f * botLobe);
+            final float bevelA = Math.min(1f, 0.06f + 0.94f * crest);
+            final float hlA = Math.min(1f, 0.14f + 0.86f * crest);
+            bevelCols[i] = (((int) (255 * bevelA + 0.5f)) << 24) | 0xFFFFFF;
+            hlCols[i] = (((int) (255 * hlA + 0.5f)) << 24) | 0xFFFFFF;
             darkPos[i] = i / (float) (n - 1);
         }
-        darkGlassSweep = new SweepGradient(0, 0, darkCols, darkPos);
+        darkBevelSweep = new SweepGradient(0, 0, bevelCols, darkPos);
+        darkHairlineSweep = new SweepGradient(0, 0, hlCols, darkPos);
     }
 
     /** The outline of a rounded rect ew × eh (radius rg), with pad px around for the ring outside. */
