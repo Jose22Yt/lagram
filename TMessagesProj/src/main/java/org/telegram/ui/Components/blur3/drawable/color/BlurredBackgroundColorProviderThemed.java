@@ -6,6 +6,7 @@ import org.telegram.messenger.AndroidUtilities;
 import android.graphics.Color;
 
 import org.telegram.messenger.SharedConfig;
+import org.telegram.utils.glass.GlassEngine;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 
@@ -14,9 +15,13 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     private final Theme.ResourcesProvider resourcesProvider;
     private final int backgroundColorId;
     private float alpha;
+    private boolean automaticAlpha;
+    private int effectGeneration = -1;
 
     public BlurredBackgroundColorProviderThemed(Theme.ResourcesProvider resourcesProvider, int backgroundColorId) {
         this(resourcesProvider, backgroundColorId, 0.76f);
+        automaticAlpha = true;
+        updateColors();
     }
 
     public BlurredBackgroundColorProviderThemed(Theme.ResourcesProvider resourcesProvider, int backgroundColorId, float alpha) {
@@ -29,6 +34,7 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
 
     public void setAlpha(float alpha) {
         this.alpha = alpha;
+        automaticAlpha = false;
         updateColors();
     }
 
@@ -86,13 +92,15 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     // not a view: nothing dispatches updateColors() on theme switches for every owner, so the getters refresh lazily
     private void checkThemeGeneration() {
         final int generation = ThemeBind.generation();
-        if (themeGeneration != generation) {
+        if (themeGeneration != generation || effectGeneration != GlassEngine.getGlassSettingsGenerationId()) {
             updateColors();
         }
     }
 
     public void updateColors() {
         themeGeneration = ThemeBind.generation();
+        effectGeneration = GlassEngine.getGlassSettingsGenerationId();
+        if (automaticAlpha) alpha = GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.85f : 0.76f;
         final int color = Theme.getColor(backgroundColorId, resourcesProvider);
         backgroundColor = Theme.multAlpha(color, alpha);
 

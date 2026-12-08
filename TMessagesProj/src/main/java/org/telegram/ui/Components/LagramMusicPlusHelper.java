@@ -125,7 +125,7 @@ public final class LagramMusicPlusHelper {
     private static final Pattern CLEAN_BRACKETS = Pattern.compile("(?i)\\s*\\[[^\\]]*(?:official|video|audio|lyrics|hd|hq|remaster|visualizer|clip)[^\\]]*]");
 
     /**
-     * Native Lagram QR Glass fill, sheen and attached rim. The same painter is used by
+     * Telegram-themed static surface with the native Lagram attached rim. The same rim is used by
      * search, chat controls, sheets and this player's circles, pills and queue search.
      */
     public static final class LagramGlassDrawable extends Drawable {
@@ -138,6 +138,8 @@ public final class LagramMusicPlusHelper {
         private GlassRim rim;
         private int rimGroup;
         private int drawAlpha = 255;
+        private int surfaceColor;
+        private int effectGeneration = -1;
 
         public LagramGlassDrawable(int ambientColor, float radiusDp, boolean isCircle, boolean isDark, boolean prominent) {
             this.isCircle = isCircle;
@@ -146,15 +148,26 @@ public final class LagramMusicPlusHelper {
         }
 
         public void updateStyle(int ambientColor, boolean isDark, boolean prominent) {
-            fillPaint.setColor(isDark ? QrGlass.controlFill() : 0x12000000);
+            surfaceColor = Color.alpha(ambientColor) == 0 ? Theme.getColor(Theme.key_dialogBackground) : ambientColor;
+            effectGeneration = -1;
+            updateSurfaceColor();
 
             rimGroup = (isCircle || radiusPx <= dp(22)) ? QrGlass.RIM_BIG : QrGlass.RIM_SHEET;
             rim = rimGroup == QrGlass.RIM_BIG ? GlassRim.qrBig() : GlassRim.qrSheet();
             invalidateSelf();
         }
 
+        private void updateSurfaceColor() {
+            int generation = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
+            if (effectGeneration == generation) return;
+            effectGeneration = generation;
+            fillPaint.setColor(Theme.multAlpha(surfaceColor,
+                    org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? .85f : .76f));
+        }
+
         @Override
         public void draw(@NonNull Canvas canvas) {
+            updateSurfaceColor();
             Rect b = getBounds();
             if (b.isEmpty() || drawAlpha <= 0) return;
             rect.set(b);
@@ -168,7 +181,6 @@ public final class LagramMusicPlusHelper {
             }
             canvas.drawRoundRect(rect, r, r, fillPaint);
             fillPaint.setAlpha(prevAlpha);
-            QrGlass.drawSheenRound(canvas, rect, r, !Theme.isCurrentThemeDark(), drawAlpha / 255f);
             if (!QrGlass.drawRim(canvas, rect, r, rimGroup, drawAlpha / 255f) && rim != null) {
                 rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, drawAlpha / 255f);
             }

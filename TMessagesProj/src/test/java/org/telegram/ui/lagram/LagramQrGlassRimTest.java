@@ -193,7 +193,7 @@ public class LagramQrGlassRimTest {
         }
     }
 
-    @Test public void nativeBlurCapabilityIsIndependentOfTelegramPreferences() {
+    @Test public void backdropCapabilityRetainsSafePlatformFallback() {
         for (int sdk = 23; sdk <= 36; sdk++) {
             assertEquals(sdk >= 31, LagramGlassPolicy.supportsBackdropBlur(sdk));
         }
