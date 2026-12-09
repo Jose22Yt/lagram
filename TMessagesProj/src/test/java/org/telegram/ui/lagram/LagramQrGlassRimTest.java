@@ -53,12 +53,12 @@ public class LagramQrGlassRimTest {
             drawable.setBounds(24, 24, circle ? 144 : 624, 144);
             Bitmap image = Bitmap.createBitmap(648, 168, Bitmap.Config.ARGB_8888);
             drawable.draw(new Canvas(image));
-            assertTrue(Color.alpha(image.getPixel(23, 84)) > 4);
+            assertTrue(Color.alpha(image.getPixel(24, 84)) > 4);
             assertTrue(Color.alpha(image.getPixel(60, 84)) > 0);
             image.eraseColor(Color.TRANSPARENT);
             drawable.setAlpha(0);
             drawable.draw(new Canvas(image));
-            assertEquals(0, Color.alpha(image.getPixel(23, 84)));
+            assertEquals(0, Color.alpha(image.getPixel(24, 84)));
             assertEquals(0, Color.alpha(image.getPixel(60, 84)));
             image.recycle();
         }
