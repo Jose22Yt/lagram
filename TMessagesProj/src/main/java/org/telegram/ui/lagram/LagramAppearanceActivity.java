@@ -10,11 +10,10 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class LagramAppearanceActivity extends UniversalFragment {
+public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
 
     public static final int SUB_HOME = 0;
     public static final int SUB_FOLDERS = 2;
@@ -120,6 +119,7 @@ public class LagramAppearanceActivity extends UniversalFragment {
             fragmentView.setBackgroundColor(bg);
             listView.setBackgroundColor(bg);
         }
+        glassEngine.invalidateThemedColors();
     }
 
     private void refreshLivePreviews() {

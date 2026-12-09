@@ -94,6 +94,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     private BlurredBackgroundDrawable glassBack;
     private BlurredBackgroundDrawable glassTitle;
+    private boolean drawTitlePill = true;
     private final RectF titlePillRect = new RectF();
     private BlurredBackgroundDrawable glassMenu;
     private BlurredBackgroundDrawable glassDone;
@@ -237,6 +238,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** Without the stroke of the menus' glass, e.g. over a colored header, where it would vanish at once on closing. */
     public void setMenuGlassStroke(boolean stroke) {
         menuGlassStroke = stroke;
+    }
+
+    /** Controls whether the centered title draws a Liquid Glass pill behind it (true by default). */
+    public void setDrawTitlePill(boolean draw) {
+        if (drawTitlePill != draw) {
+            drawTitlePill = draw;
+            invalidate();
+        }
     }
 
     @Override
@@ -486,7 +495,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      * Returns the pill alpha; a pill narrower than a single button shrinks as a circle.
      */
     private float computeTitlePill(RectF rect) {
-        if (titleLayout == null || titleLayout.getVisibility() != VISIBLE || titleLayout.getAlpha() <= 0.01f) {
+        if (!drawTitlePill || titleLayout == null || titleLayout.getVisibility() != VISIBLE || titleLayout.getAlpha() <= 0.01f) {
             return 0f;
         }
         final float alpha = titleLayout.getAlpha() * (1f - Math.max(getSearchFactor(), getActionModeFactor()));

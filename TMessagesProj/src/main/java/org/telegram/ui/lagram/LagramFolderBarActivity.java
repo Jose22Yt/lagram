@@ -25,7 +25,6 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Switch;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
@@ -35,7 +34,7 @@ import java.util.ArrayList;
  * - Sleek horizontal PresetCarouselCell with 6 one-tap styles
  * - Colorful modern IconSwitchCell toggles + BottomSheet for advanced customization
  */
-public class LagramFolderBarActivity extends UniversalFragment {
+public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_PREVIEW = 1;
     private static final int ID_PRESETS = 2;

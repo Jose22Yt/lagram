@@ -10,11 +10,10 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class LagramChatsActivity extends UniversalFragment {
+public class LagramChatsActivity extends LagramUniversalSettingsFragment {
 
     public static final int SUB_HOME = 0;
     public static final int SUB_FOCUS_AND_SIZE = 1;

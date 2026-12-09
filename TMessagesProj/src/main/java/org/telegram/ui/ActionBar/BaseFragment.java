@@ -1544,9 +1544,13 @@ public abstract class BaseFragment {
 
     private @Nullable BaseFragmentSimpleGlass simpleGlass;
 
+    protected int getSimpleGlassBackgroundColor() {
+        return getThemedColor(Theme.key_windowBackgroundGray);
+    }
+
     protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
         if (simpleGlass == null) {
-            simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));
+            simpleGlass = new BaseFragmentSimpleGlass(glassEngine, this::getSimpleGlassBackgroundColor);
         }
         return simpleGlass;
     }

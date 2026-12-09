@@ -26,12 +26,11 @@ import org.telegram.ui.Components.ChatAvatarContainer;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import java.util.ArrayList;
 
 /** Uses the same ActionBar, avatar receiver, Glass factory and badge as actual conversations. */
-public class LagramChatHeaderActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
+public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment implements NotificationCenter.NotificationCenterDelegate {
     private static final int CLASSIC = 1, SEPARATED = 2, COUNTER = 3, PICK_CHAT = 4;
     private HeaderPreview preview;
     private long previewDialogId;

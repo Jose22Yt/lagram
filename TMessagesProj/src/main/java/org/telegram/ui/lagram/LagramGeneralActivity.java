@@ -9,11 +9,10 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class LagramGeneralActivity extends UniversalFragment {
+public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_PERF_CLASS = 2;
     private static final int ID_HAPTICS_LEVEL = 3;

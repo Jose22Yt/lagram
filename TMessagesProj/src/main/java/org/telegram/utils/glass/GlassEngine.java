@@ -272,6 +272,11 @@ public class GlassEngine {
         }
     }
 
+    public void invalidateThemedColors() {
+        lastThemeGenerationId = -1;
+        invalidate();
+    }
+
     public void invalidateScroll() {
         scrollGenerationId++;
     }

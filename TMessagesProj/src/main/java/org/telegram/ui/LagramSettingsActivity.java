@@ -23,7 +23,7 @@ import org.telegram.ui.Cells.SettingsSearchCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
+import org.telegram.ui.lagram.LagramUniversalSettingsFragment;
 import org.telegram.ui.lagram.LagramAppearanceActivity;
 import org.telegram.ui.lagram.LagramChatsActivity;
 import org.telegram.ui.lagram.LagramGeneralActivity;
@@ -35,7 +35,7 @@ import org.telegram.ui.lagram.LagramSettingsHeaderView;
 import java.util.ArrayList;
 import java.util.Locale;
 
-public class LagramSettingsActivity extends UniversalFragment {
+public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_CAT_GENERAL = 1;
     private static final int ID_CAT_APPEARANCE = 2;
@@ -163,7 +163,7 @@ public class LagramSettingsActivity extends UniversalFragment {
             listView.setBackgroundColor(bg);
         }
 
-        searchItem = actionBar.createMenu()
+        searchItem = simpleActionBar.createMenu()
                 .addItem(1, R.drawable.outline_header_search)
                 .setIsSearchField(true)
                 .setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
@@ -220,7 +220,7 @@ public class LagramSettingsActivity extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return LocaleController.getString(R.string.LagramSettings);
+        return "Lagram";
     }
 
     @Override
@@ -354,9 +354,9 @@ public class LagramSettingsActivity extends UniversalFragment {
 
     @Override
     public boolean onBackPressed(boolean invoked) {
-        if (actionBar != null && actionBar.isSearchFieldVisible()) {
+        if (simpleActionBar != null && simpleActionBar.isSearchFieldVisible()) {
             if (invoked) {
-                actionBar.closeSearchField();
+                simpleActionBar.closeSearchField();
             }
             return false;
         }

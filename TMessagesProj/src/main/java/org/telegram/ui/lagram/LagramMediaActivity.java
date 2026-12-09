@@ -9,11 +9,10 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
-public class LagramMediaActivity extends UniversalFragment {
+public class LagramMediaActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_AUTOPLAY_VOICE = 10;
     private static final int ID_AUTOPLAY_ROUND = 11;

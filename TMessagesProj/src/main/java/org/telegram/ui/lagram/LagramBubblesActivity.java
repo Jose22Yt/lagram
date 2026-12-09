@@ -12,12 +12,11 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
-import org.telegram.ui.Components.UniversalFragment;
 
 import java.util.ArrayList;
 
 /** Glass finishes over the real compact-bubble renderer, sharing Telegram's original radius preference. */
-public class LagramBubblesActivity extends UniversalFragment {
+public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     private static final int PREVIEW = 1, PRESETS = 2, GLASS = 3, ALPHA = 4,
             BORDER = 5, TAILS = 6, RADIUS = 7, EDGE_BLUR = 8;
     private UItem presetsItem, alphaItem, radiusItem;
