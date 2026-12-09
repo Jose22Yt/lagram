@@ -13,7 +13,7 @@ import org.telegram.messenger.R;
 import java.util.Arrays;
 
 @RequiresApi(api = 33)
-/** iOS 27 Liquid Glass runtime shader controller (120Hz FP16 color + FP32 optical meniscus, Build #144). */
+/** iOS 27 Liquid Glass runtime shader controller (120Hz precomputed uniforms + FP16 color + FP32 optical meniscus). */
 public class LiquidGlassEffect {
 
     private static String plainShaderCode;
@@ -54,6 +54,10 @@ public class LiquidGlassEffect {
     private float arrowHeight, arrowTipRadius, arrowFilletRadius, arrowStripe;
     private float arrowAxisX, arrowAxisY, arrowDirX, arrowDirY;
     private boolean arrowChanged;
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
 
     /**
      * An arrow on a side of the shape (a hint), see {@link org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable#setArrow}.
@@ -150,9 +154,9 @@ public class LiquidGlassEffect {
             this.foregroundColor = foregroundColor;
 
             final float a = Color.alpha(foregroundColor) / 255f;
-            final float r = Color.red(foregroundColor) / 255f * a;
-            final float g = Color.green(foregroundColor) / 255f * a;
-            final float b = Color.blue(foregroundColor) / 255f * a;
+            final float r = Color.red(foregroundColor) / 255f;
+            final float g = Color.green(foregroundColor) / 255f;
+            final float b = Color.blue(foregroundColor) / 255f;
             final float scale = 1f / downsample;
 
             this.downsample = downsample;
@@ -163,16 +167,53 @@ public class LiquidGlassEffect {
             this.radiusLeftBottom = radiusLeftBottom;
             this.radiusLeftTop = radiusLeftTop;
             this.thickness = thickness;
+            this.intensity = intensity;
+            this.index = index;
 
-            shader.setFloatUniform("size", width / 2 * scale, height / 2 * scale);
+            final float halfW = width * 0.5f * scale;
+            final float halfH = height * 0.5f * scale;
+            final float scaledThickness = thickness * scale;
+
+            // Precompute all shape-constant optical parameters once on CPU instead of per-fragment on GPU.
+            final float minHalf = Math.max(Math.min(halfW, halfH), 1.0f);
+            final float maxHalf = Math.max(Math.max(halfW, halfH), 1.0f);
+            final float circleFactor = clamp(1.0f - (maxHalf / minHalf - 1.0f) * 1.25f, 0.0f, 1.0f);
+            final float glassBand = Math.max(Math.min(scaledThickness * 1.05f, minHalf * (0.54f - 0.14f * circleFactor)), 1.0f);
+            final float invBand = 1.0f / glassBand;
+            final float invMinHalf = 1.0f / minHalf;
+            final float lensBase = 0.085f + 0.065f * circleFactor;
+            final float indexScale = clamp((index - 1.0f) * 2.25f, 0.65f, 1.45f);
+            final float intensityScale = clamp(intensity * 1.15f, 0.45f, 1.35f);
+            final float shiftScale = Math.min(
+                glassBand * (2.15f - 0.90f * circleFactor) * intensityScale * indexScale,
+                minHalf * (0.95f - 0.41f * circleFactor)
+            );
+
+            final float invSizeX = 1.0f / Math.max(halfW, 1.0f);
+            final float invSizeY = 1.0f / Math.max(halfH, 1.0f);
+            final float dispScale = Math.min(glassBand * (0.14f - 0.04f * circleFactor), minHalf * 0.09f);
+            final float marginMinusHalf = Math.min(glassBand * 0.40f, minHalf * 0.50f) - 0.5f;
+
+            final float clarityBoost = 1.0f + 0.45f * clamp(1.0f - a * 1.6f, 0.0f, 1.0f);
+            final float darkFlag;
+            if (a > 0.005f) {
+                final float fgLuma = r * 0.299f + g * 0.587f + b * 0.114f;
+                darkFlag = fgLuma < 0.45f ? 1.0f : 0.0f;
+            } else {
+                darkFlag = -1.0f;
+            }
+
+            shader.setFloatUniform("size", halfW, halfH);
             shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
-            shader.setFloatUniform("thickness", thickness * scale);
-            shader.setFloatUniform("refract_intensity", this.intensity = intensity);
-            shader.setFloatUniform("refract_index", this.index = index);
-            shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
+            shader.setFloatUniform("opt_geom", invBand, invMinHalf, lensBase, shiftScale);
+            shader.setFloatUniform("opt_extra", invSizeX, invSizeY, dispScale, marginMinusHalf);
+            shader.setFloatUniform("fg_color", r, g, b, a);
+            shader.setFloatUniform("opt_tone", clarityBoost, darkFlag);
             if (shader == arrowShader) {
-                shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
+                final float scaledArrowH = arrowHeight * scale;
+                shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
                 shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
+                shader.setFloatUniform("arrow_e", (scaledArrowH + scaledThickness + 2.0f) * 0.5f);
             }
 
             // and the last one for a node off the grid of the screen, e.g. a view on its way
@@ -186,14 +227,16 @@ public class LiquidGlassEffect {
             }
         }
 
-        final float centerX = (bodyX + width / 2 - nodeOffsetX) / downsample;
-        final float centerY = (bodyY + height / 2 - nodeOffsetY) / downsample;
+        final float centerX = (bodyX + width * 0.5f - nodeOffsetX) / downsample;
+        final float centerY = (bodyY + height * 0.5f - nodeOffsetY) / downsample;
         final boolean onGrid = nodeOffsetX == (int) nodeOffsetX && nodeOffsetY == (int) nodeOffsetY;
         final int effectIndex = onGrid
             ? Math.floorMod((int) -nodeOffsetY, downsample) * downsample + Math.floorMod((int) -nodeOffsetX, downsample)
             : effectPool.length - 1;
         RenderEffect phaseEffect = effectPool[effectIndex];
-        if (phaseEffect == null || effectPoolCenterX[effectIndex] != centerX || effectPoolCenterY[effectIndex] != centerY) {
+        if (phaseEffect == null
+                || Math.abs(effectPoolCenterX[effectIndex] - centerX) > 0.01f
+                || Math.abs(effectPoolCenterY[effectIndex] - centerY) > 0.01f) {
             shader.setFloatUniform("center", centerX, centerY);
             phaseEffect = RenderEffect.createRuntimeShaderEffect(shader, "img");
             effectPool[effectIndex] = phaseEffect;

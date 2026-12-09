@@ -189,8 +189,11 @@ public class DownscaleScrollableNoiseSuppressor {
         public void invalidateRenderNodes(RenderNode renderNode) {
             final int originalWidth = renderNode.getWidth();
             final int originalHeight = renderNode.getHeight();
-            final int downsampledWidth = Math.round((float) originalWidth * k / scaleX);
-            final int downsampledHeight = Math.round((float) originalHeight * k / scaleY);
+            if (originalWidth <= 0 || originalHeight <= 0) {
+                return;
+            }
+            final int downsampledWidth = Math.max(1, Math.round((float) originalWidth * k / scaleX));
+            final int downsampledHeight = Math.max(1, Math.round((float) originalHeight * k / scaleY));
 
             final float scaleX = (float) downsampledWidth / originalWidth;
             final float scaleY = (float) downsampledHeight / originalHeight;
@@ -265,8 +268,13 @@ public class DownscaleScrollableNoiseSuppressor {
         }
 
         public void onScrolled(float dx, float dy) {
-            scrollX = scaleX >= 2 ? ((scrollX + dx) % scaleX) : 0;
-            scrollY = scaleY >= 2 ? ((scrollY + dy) % scaleY) : 0;
+            final float newScrollX = scaleX >= 2 ? ((scrollX + dx) % scaleX) : 0;
+            final float newScrollY = scaleY >= 2 ? ((scrollY + dy) % scaleY) : 0;
+            if (newScrollX == scrollX && newScrollY == scrollY) {
+                return;
+            }
+            scrollX = newScrollX;
+            scrollY = newScrollY;
 
             if (allowNoiseSuppress) {
                 renderNodeOriginalWithOffset.setTranslationX(scrollX);

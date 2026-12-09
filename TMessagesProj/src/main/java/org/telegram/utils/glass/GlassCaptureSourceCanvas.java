@@ -155,18 +155,27 @@ public class GlassCaptureSourceCanvas {
     private int scrollOffsetY;
 
     public void setOffset(int dx, int dy) {
+        if (scrollOffsetX == dx && scrollOffsetY == dy) {
+            return;
+        }
         scrollOffsetX = dx;
         scrollOffsetY = dy;
         updateOffsets();
     }
 
     private void updateOffsets() {
-        glassDownsampleOffsetX = -centeredRemainder(scrollOffsetX, glassDownsample);
-        glassDownsampleOffsetY = -centeredRemainder(scrollOffsetY, glassDownsample);
-        frostedGlassDownsampleOffsetX = -centeredRemainder(
-                scrollOffsetX, frostedGlassDownsample);
-        frostedGlassDownsampleOffsetY = -centeredRemainder(
-                scrollOffsetY, frostedGlassDownsample);
+        final int newGlassX = -centeredRemainder(scrollOffsetX, glassDownsample);
+        final int newGlassY = -centeredRemainder(scrollOffsetY, glassDownsample);
+        final int newFrostedX = -centeredRemainder(scrollOffsetX, frostedGlassDownsample);
+        final int newFrostedY = -centeredRemainder(scrollOffsetY, frostedGlassDownsample);
+        if (newGlassX == glassDownsampleOffsetX && newGlassY == glassDownsampleOffsetY
+                && newFrostedX == frostedGlassDownsampleOffsetX && newFrostedY == frostedGlassDownsampleOffsetY) {
+            return;
+        }
+        glassDownsampleOffsetX = newGlassX;
+        glassDownsampleOffsetY = newGlassY;
+        frostedGlassDownsampleOffsetX = newFrostedX;
+        frostedGlassDownsampleOffsetY = newFrostedY;
         for (int a = 0; a < positionsCount; a++) {
             positions.get(a).setOffsets(
                     glassDownsampleOffsetX,
@@ -373,6 +382,10 @@ public class GlassCaptureSourceCanvas {
         public int glassHeight;
         public int frostedGlassWidth;
         public int frostedGlassHeight;
+        private int lastNodeGlassW = -1, lastNodeGlassH = -1;
+        private int lastNodeFrostedW = -1, lastNodeFrostedH = -1;
+        private int lastNodeFilteredW = -1, lastNodeFilteredH = -1;
+        private int lastNodeFrostedFilteredW = -1, lastNodeFrostedFilteredH = -1;
 
         public int glassDownsample;
         public int frostedGlassDownsample;
@@ -491,7 +504,11 @@ public class GlassCaptureSourceCanvas {
             frostedGlassWidth = Math.max(1, Math.round(normalizedPositionFrostedGlassWithOffset.width() / frostedGlassDownsample));
             frostedGlassHeight = Math.max(1, Math.round(normalizedPositionFrostedGlassWithOffset.height() / frostedGlassDownsample));
 
-            renderNode.setPosition(0, 0, glassWidth, glassHeight);
+            if (glassWidth != lastNodeGlassW || glassHeight != lastNodeGlassH) {
+                lastNodeGlassW = glassWidth;
+                lastNodeGlassH = glassHeight;
+                renderNode.setPosition(0, 0, glassWidth, glassHeight);
+            }
             RecordingCanvas recordingCanvas = renderNode.beginRecording();
             recordingCanvas.save();
             recordingCanvas.scale(
@@ -503,8 +520,11 @@ public class GlassCaptureSourceCanvas {
             recordingCanvas.restore();
             renderNode.endRecording();
 
-            renderNodeGlassFrosted.setPosition(
-                    0, 0, frostedGlassWidth, frostedGlassHeight);
+            if (frostedGlassWidth != lastNodeFrostedW || frostedGlassHeight != lastNodeFrostedH) {
+                lastNodeFrostedW = frostedGlassWidth;
+                lastNodeFrostedH = frostedGlassHeight;
+                renderNodeGlassFrosted.setPosition(0, 0, frostedGlassWidth, frostedGlassHeight);
+            }
             recordingCanvas = renderNodeGlassFrosted.beginRecording();
             recordingCanvas.translate(
                     (normalizedPositionGlassWithOffset.left
@@ -521,13 +541,20 @@ public class GlassCaptureSourceCanvas {
             renderNodeGlassFrosted.endRecording();
 
             if (frostedFiltered) {
-                renderNodeFiltered.setPosition(0, 0, glassWidth, glassHeight);
+                if (glassWidth != lastNodeFilteredW || glassHeight != lastNodeFilteredH) {
+                    lastNodeFilteredW = glassWidth;
+                    lastNodeFilteredH = glassHeight;
+                    renderNodeFiltered.setPosition(0, 0, glassWidth, glassHeight);
+                }
                 recordingCanvas = renderNodeFiltered.beginRecording();
                 recordingCanvas.drawRenderNode(renderNode);
                 renderNodeFiltered.endRecording();
 
-                renderNodeFrostedFiltered.setPosition(
-                        0, 0, frostedGlassWidth, frostedGlassHeight);
+                if (frostedGlassWidth != lastNodeFrostedFilteredW || frostedGlassHeight != lastNodeFrostedFilteredH) {
+                    lastNodeFrostedFilteredW = frostedGlassWidth;
+                    lastNodeFrostedFilteredH = frostedGlassHeight;
+                    renderNodeFrostedFiltered.setPosition(0, 0, frostedGlassWidth, frostedGlassHeight);
+                }
                 recordingCanvas = renderNodeFrostedFiltered.beginRecording();
                 recordingCanvas.translate(
                         (normalizedPositionGlassWithOffset.left
