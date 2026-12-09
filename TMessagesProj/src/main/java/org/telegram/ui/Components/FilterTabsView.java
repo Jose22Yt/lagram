@@ -140,7 +140,7 @@ public class FilterTabsView extends FrameLayout {
         public int getWidth(boolean store) {
             int width = titleWidth = (int) Math.ceil(HintView2.measureCorrectly(title, textPaint));
             int c;
-            if (!org.telegram.messenger.LagramConfig.showFolderCounters) {
+            if (org.telegram.messenger.LagramConfig.folderTabsCounter == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_NONE) {
                 c = 0;
                 if (store) {
                     counter = 0;
@@ -1469,41 +1469,88 @@ public class FilterTabsView extends FrameLayout {
         return title;
     }
 
+    private static int resolveLagramFolderIconRes(MessagesController.DialogFilter filter, boolean isDefault) {
+        if (isDefault || filter == null) {
+            return R.drawable.msg_discussion;
+        }
+        final int fl = filter.flags;
+        final int includeFlags = fl & MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS;
+        if ((fl & MessagesController.DIALOG_FILTER_FLAG_ONLY_ARCHIVED) != 0) {
+            return R.drawable.msg_folders_archive;
+        }
+        if (includeFlags == MessagesController.DIALOG_FILTER_FLAG_ALL_CHATS) {
+            if ((fl & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
+                return R.drawable.msg_folders_read;
+            }
+            if ((fl & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0) {
+                return R.drawable.msg_folders_muted;
+            }
+            return R.drawable.msg_discussion;
+        }
+        if (includeFlags == MessagesController.DIALOG_FILTER_FLAG_BOTS) {
+            return R.drawable.msg_folders_bots;
+        }
+        if (includeFlags == MessagesController.DIALOG_FILTER_FLAG_GROUPS) {
+            return R.drawable.msg_folders_groups;
+        }
+        if (includeFlags == MessagesController.DIALOG_FILTER_FLAG_CHANNELS) {
+            return R.drawable.msg_folders_channels;
+        }
+        if (includeFlags == MessagesController.DIALOG_FILTER_FLAG_CONTACTS
+                || includeFlags == MessagesController.DIALOG_FILTER_FLAG_NON_CONTACTS
+                || includeFlags == (MessagesController.DIALOG_FILTER_FLAG_CONTACTS | MessagesController.DIALOG_FILTER_FLAG_NON_CONTACTS)) {
+            return R.drawable.msg_folders_private;
+        }
+        if ((fl & MessagesController.DIALOG_FILTER_FLAG_BOTS) != 0
+                && (fl & (MessagesController.DIALOG_FILTER_FLAG_GROUPS | MessagesController.DIALOG_FILTER_FLAG_CHANNELS)) == 0) {
+            return R.drawable.msg_folders_bots;
+        }
+        if ((fl & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) != 0
+                && (fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) == 0) {
+            return R.drawable.msg_folders_channels;
+        }
+        if ((fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) != 0) {
+            return R.drawable.msg_folders_groups;
+        }
+        if ((fl & (MessagesController.DIALOG_FILTER_FLAG_CONTACTS | MessagesController.DIALOG_FILTER_FLAG_NON_CONTACTS)) != 0) {
+            return R.drawable.msg_folders_private;
+        }
+        return R.drawable.msg_folders;
+    }
+
+    private CharSequence buildLagramFolderTitle(int iconRes, CharSequence baseTitle, int tabStyle) {
+        if (tabStyle == LagramConfig.FOLDER_TABS_TEXT_ONLY) {
+            return baseTitle;
+        }
+        final boolean iconOnly = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY;
+        final SpannableStringBuilder sb = new SpannableStringBuilder(" ");
+        final ColoredImageSpan span = new ColoredImageSpan(iconRes, ColoredImageSpan.ALIGN_CENTER);
+        span.setSize(dp(iconOnly ? 19 : 17));
+        span.setTranslateY(dp(0.5f));
+        sb.setSpan(span, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!iconOnly) {
+            sb.append(" ");
+            sb.append(baseTitle);
+        }
+        return sb;
+    }
+
     public void addLagramFolders(ArrayList<MessagesController.DialogFilter> filters) {
         LagramConfig.ensureLoaded();
         int tabStyle = LagramConfig.folderTabsStyle;
         for (int a = 0, N = filters.size(); a < N; a++) {
-            if (filters.get(a).isDefault()) {
+            final MessagesController.DialogFilter filter = filters.get(a);
+            if (filter.isDefault()) {
                 if (LagramConfig.hideAllChatsFolder && N > 1) {
                     continue;
                 }
-                String allTitle = LocaleController.getString(R.string.FilterAllChats);
-                if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY) {
-                    allTitle = "💬";
-                } else if (tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
-                    allTitle = "💬 " + allTitle;
-                }
-                addTab(a, 0, allTitle, null, false, true, filters.get(a).locked);
+                CharSequence baseTitle = LocaleController.getString(R.string.FilterAllChats);
+                CharSequence title = buildLagramFolderTitle(resolveLagramFolderIconRes(filter, true), baseTitle, tabStyle);
+                addTab(a, 0, title, false, true, filter.locked);
             } else {
-                final MessagesController.DialogFilter filter = filters.get(a);
-                String tabName = filter.name;
-                if (tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY || tabStyle == LagramConfig.FOLDER_TABS_ICON_AND_TEXT) {
-                    int fl = filter.flags;
-                    final String icon;
-                    if ((fl & MessagesController.DIALOG_FILTER_FLAG_CHANNELS) != 0 && (fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) == 0) {
-                        icon = "📢";
-                    } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_GROUPS) != 0) {
-                        icon = "👥";
-                    } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_CONTACTS) != 0) {
-                        icon = "👤";
-                    } else if ((fl & MessagesController.DIALOG_FILTER_FLAG_BOTS) != 0) {
-                        icon = "🤖";
-                    } else {
-                        icon = "📁";
-                    }
-                    tabName = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? icon : (icon + " " + filter.name);
-                }
-                addTab(a, filter.localId, tabName, filter.entities, filter.title_noanimate, false, filters.get(a).locked);
+                CharSequence baseTitle = text(filter.name, filter.entities);
+                CharSequence title = buildLagramFolderTitle(resolveLagramFolderIconRes(filter, false), baseTitle, tabStyle);
+                addTab(a, filter.localId, title, filter.title_noanimate, false, filter.locked);
             }
         }
     }

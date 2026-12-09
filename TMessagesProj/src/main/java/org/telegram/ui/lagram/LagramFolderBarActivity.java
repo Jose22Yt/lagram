@@ -41,7 +41,8 @@ public class LagramFolderBarActivity extends UniversalFragment {
     private static final int ID_PRESETS = 2;
     private static final int ID_COMPACT = 3;
     private static final int ID_HIDE_ALL = 4;
-    private static final int ID_ADVANCED = 5;
+    private static final int ID_REMEMBER_LAST = 5;
+    private static final int ID_ADVANCED = 6;
 
     private static final int[] PRESET_IDS = new int[] {
             LagramConfig.FOLDER_PRESET_GLASS,
@@ -160,6 +161,13 @@ public class LagramFolderBarActivity extends UniversalFragment {
                 "Empieza directamente en tu primera carpeta",
                 LagramConfig.hideAllChatsFolder
         ));
+        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                ID_REMEMBER_LAST,
+                R.drawable.msg_pin,
+                "Recordar última carpeta",
+                "Abrir Lagram en la última carpeta que usaste",
+                LagramConfig.rememberLastFolder
+        ));
         items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                 ID_ADVANCED,
                 R.drawable.msg_customize,
@@ -186,6 +194,12 @@ public class LagramFolderBarActivity extends UniversalFragment {
                     ((LagramSettingsComponents.IconSwitchCell) view).setChecked(hideAll);
                 }
                 refreshLivePreview();
+                break;
+            case ID_REMEMBER_LAST:
+                boolean remember = LagramConfig.toggleRememberLastFolder();
+                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(remember);
+                }
                 break;
             case ID_ADVANCED:
                 if (getContext() != null) {

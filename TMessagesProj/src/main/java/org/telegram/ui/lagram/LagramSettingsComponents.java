@@ -1111,7 +1111,7 @@ public final class LagramSettingsComponents {
 
                 @Override
                 public int getTabCounter(int tabId) {
-                    if (!LagramConfig.showFolderCounters) {
+                    if (LagramConfig.folderTabsCounter == LagramConfig.FOLDER_COUNTER_NONE) {
                         return 0;
                     }
                     ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
