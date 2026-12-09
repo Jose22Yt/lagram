@@ -16,7 +16,7 @@ public class RenderNodeEffects {
     private static RenderEffect saturationUpX4Effect;
     private static RenderEffect iosMaterialSaturationEffect;
 
-    /** Apple iOS CABackdropLayer standard material colorSaturate boost (~1.8x). */
+    /** Apple iOS 26/27 CABackdropLayer standard material colorSaturate boost (~1.8x). */
     public static RenderEffect getIosMaterialSaturationRenderEffect() {
         if (iosMaterialSaturationEffect == null) {
             final ColorMatrix colorMatrix = new ColorMatrix();
