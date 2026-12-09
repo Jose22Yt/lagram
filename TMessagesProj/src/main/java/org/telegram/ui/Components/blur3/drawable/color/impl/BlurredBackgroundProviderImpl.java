@@ -20,15 +20,18 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                if (gs.isBlurEnabled && gs.isLiquidGlassEnabled) {
+                    return isDark ? Theme.multAlpha(0xFF202124, 0.34f) : Theme.multAlpha(0xFFF6F7F9, 0.34f);
+                }
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? 0.56f : 0.44f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTabs, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
             .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
             .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
-            .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
+            .setShadowColor(0x24000000, 0x30000000)
+            .setShadowLayer(dpf2(4.5f), 0, dpf2(1.5f))
             .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
             .build();
     }
@@ -37,15 +40,18 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                if (gs.isBlurEnabled && gs.isLiquidGlassEnabled) {
+                    return isDark ? Theme.multAlpha(0xFF202124, 0.34f) : Theme.multAlpha(0xFFF6F7F9, 0.34f);
+                }
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? 0.56f : 0.44f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
             .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
             .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
-            .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
+            .setShadowColor(0x24000000, 0x30000000)
+            .setShadowLayer(dpf2(4.5f), 0, dpf2(1.5f))
             .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
             .build();
     }
@@ -55,15 +61,18 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                if (gs.isBlurEnabled && gs.isLiquidGlassEnabled) {
+                    return isDark ? Theme.multAlpha(0xFF202124, 0.34f) : Theme.multAlpha(0xFFF6F7F9, 0.34f);
+                }
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? 0.56f : 0.44f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
             .setStrokeColorTop(0x11000000, 0x06FFFFFF)
             .setStrokeColorBottom(0x20000000, 0x11FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
-            .setShadowLayer(dpf2(1.75f), 0, dpf2(0.6f))
+            .setShadowColor(0x22000000, 0x30000000)
+            .setShadowLayer(dpf2(3.5f), 0, dpf2(1.2f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
     }

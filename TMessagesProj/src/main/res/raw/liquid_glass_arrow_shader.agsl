@@ -151,17 +151,20 @@ half4 main(in float2 fragCoord) {
     half outerAnchor = exp(-half(distIn / max(glassBand * 0.055, 0.55))) * (half(0.14) + half(0.12) * lumaC);
     col = clamp(col * (half(1.0) - outerAnchor), half(0.0), half(1.0));
   } else {
-    half3 bgLifted = half(0.22) + half(0.78) * bgCalm;
-    half ta = clamp(fgA + half(0.14) * (half(1.0) - lumaC) + half(0.03) * (half(1.0) - hT), fgA, half(0.88));
+    half3 bgLifted = half(0.20) + half(0.80) * bgCalm;
+    half ta = clamp(fgA + half(0.12) * (half(1.0) - lumaC) + half(0.03) * (half(1.0) - hT), fgA, half(0.82));
     col = mix(bgLifted, fgRgb, ta);
 
-    half wholeDome = (topY * topY) * half(0.10) + (yNorm * yNorm * yNorm) * half(0.042);
-    half seamlessGlow = (exp(-distBand * half(1.316)) * half(0.090)
-                       + exp(-distBand * half(4.762)) * half(0.115)) * angSoft;
-    half centerDepth = depthNorm * (half(0.028) + half(0.025) * lumaC);
+    // Damp additive white glow on already-bright/white backgrounds so Light Mode stays 3D and never washes out.
+    half brightDamp = half(1.0) - half(0.58) * lumaC * lumaC;
+    half wholeDome = ((topY * topY) * half(0.085) + (yNorm * yNorm * yNorm) * half(0.036)) * brightDamp;
+    half seamlessGlow = (exp(-distBand * half(1.316)) * half(0.072)
+                       + exp(-distBand * half(4.762)) * half(0.090)) * angSoft * brightDamp;
+    half centerDepth = depthNorm * (half(0.030) + half(0.055) * lumaC);
     col = col * (half(1.0) - centerDepth) + half3(wholeDome + seamlessGlow);
 
-    half outerWhisper = exp(-half(distIn / max(glassBand * 0.055, 0.55))) * (half(0.025) + half(0.030) * lumaC);
+    // Crisp molded glass edge contour against pure white screens (zero hard line, clean 3D separation).
+    half outerWhisper = exp(-half(distIn / max(glassBand * 0.068, 0.65))) * (half(0.045) + half(0.090) * lumaC);
     col = clamp(col * (half(1.0) - outerWhisper), half(0.0), half(1.0));
   }
 

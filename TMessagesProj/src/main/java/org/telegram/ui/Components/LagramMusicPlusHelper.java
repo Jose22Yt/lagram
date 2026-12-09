@@ -129,23 +129,27 @@ public final class LagramMusicPlusHelper {
      * search, chat controls, sheets and this player's circles, pills and queue search.
      */
     public static final class LagramGlassDrawable extends Drawable {
-        private final GlassRimRenderer rimRenderer = new GlassRimRenderer();
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint domePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final float[] radii = new float[8];
+        private final RectF edgeRect = new RectF();
         private final boolean isCircle;
         private final float radiusPx;
-        private GlassRim rim;
-        private int rimGroup;
         private int drawAlpha = 255;
         private int surfaceColor;
         private boolean hasAmbientColor;
         private boolean isDarkSurface = true;
         private int effectGeneration = -1;
+        private float lastShaderTop = Float.NaN;
+        private float lastShaderBottom = Float.NaN;
+        private boolean lastShaderDark;
 
         public LagramGlassDrawable(int ambientColor, float radiusDp, boolean isCircle, boolean isDark, boolean prominent) {
             this.isCircle = isCircle;
             this.radiusPx = dp(radiusDp);
+            edgePaint.setStyle(Paint.Style.STROKE);
+            edgePaint.setStrokeWidth(dpf2(0.75f));
             updateStyle(ambientColor, isDark, prominent);
         }
 
@@ -154,10 +158,8 @@ public final class LagramMusicPlusHelper {
             surfaceColor = hasAmbientColor ? ambientColor : Theme.getColor(Theme.key_dialogBackground);
             isDarkSurface = isDark;
             effectGeneration = -1;
+            lastShaderTop = Float.NaN;
             updateSurfaceColor();
-
-            rimGroup = (isCircle || radiusPx <= dp(22)) ? QrGlass.RIM_BIG : QrGlass.RIM_SHEET;
-            rim = rimGroup == QrGlass.RIM_BIG ? GlassRim.qrBig() : GlassRim.qrSheet();
             invalidateSelf();
         }
 
@@ -168,16 +170,31 @@ public final class LagramMusicPlusHelper {
             final boolean liquid = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
             if (isDarkSurface) {
                 final int darkBase = hasAmbientColor
-                        ? ColorUtils.blendARGB(0xFF44464C, surfaceColor | 0xFF000000, 0.26f)
-                        : 0xFF44464C;
-                fillPaint.setColor(Theme.multAlpha(darkBase, liquid ? 0.44f : 0.52f));
+                        ? ColorUtils.blendARGB(0xFF282A2F, surfaceColor | 0xFF000000, 0.22f)
+                        : 0xFF282A2F;
+                fillPaint.setColor(Theme.multAlpha(darkBase, liquid ? 0.56f : 0.64f));
+                edgePaint.setColor(0x28FFFFFF);
             } else {
-                // Light mode: crisp luminous white glass with a subtle hint of cover art, never muddy dark/invisible
                 final int lightBase = hasAmbientColor
-                        ? ColorUtils.blendARGB(Color.WHITE, surfaceColor | 0xFF000000, 0.07f)
-                        : Color.WHITE;
-                fillPaint.setColor(Theme.multAlpha(lightBase, liquid ? 0.62f : 0.72f));
+                        ? ColorUtils.blendARGB(0xFFF3F5F8, surfaceColor | 0xFF000000, 0.06f)
+                        : 0xFFF3F5F8;
+                fillPaint.setColor(Theme.multAlpha(lightBase, liquid ? 0.72f : 0.82f));
+                edgePaint.setColor(0x1C000000);
             }
+        }
+
+        private void ensureDomeShader(float top, float bottom) {
+            if (lastShaderTop == top && lastShaderBottom == bottom && lastShaderDark == isDarkSurface) {
+                return;
+            }
+            lastShaderTop = top;
+            lastShaderBottom = bottom;
+            lastShaderDark = isDarkSurface;
+            final int[] colors = isDarkSurface
+                    ? new int[]{0x2EFFFFFF, 0x0AFFFFFF, 0x00000000, 0x16FFFFFF}
+                    : new int[]{0x58FFFFFF, 0x18FFFFFF, 0x0A000000, 0x26FFFFFF};
+            final float[] stops = new float[]{0f, 0.26f, 0.68f, 1f};
+            domePaint.setShader(new android.graphics.LinearGradient(0f, top, 0f, bottom, colors, stops, android.graphics.Shader.TileMode.CLAMP));
         }
 
         @Override
@@ -186,27 +203,26 @@ public final class LagramMusicPlusHelper {
             Rect b = getBounds();
             if (b.isEmpty() || drawAlpha <= 0) return;
             rect.set(b);
-            float r = isCircle ? Math.min(rect.width(), rect.height()) / 2f : Math.min(radiusPx, Math.min(rect.width(), rect.height()) / 2f);
-            for (int i = 0; i < 8; i++) {
-                radii[i] = r;
-            }
-            int prevAlpha = fillPaint.getAlpha();
+            final float r = isCircle ? Math.min(rect.width(), rect.height()) / 2f
+                    : Math.min(radiusPx, Math.min(rect.width(), rect.height()) / 2f);
+            ensureDomeShader(rect.top, rect.bottom);
+
+            final int prevFillAlpha = fillPaint.getAlpha();
+            final int prevEdgeAlpha = edgePaint.getAlpha();
             if (drawAlpha < 255) {
-                fillPaint.setAlpha((prevAlpha * drawAlpha) / 255);
+                fillPaint.setAlpha((prevFillAlpha * drawAlpha) / 255);
+                edgePaint.setAlpha((prevEdgeAlpha * drawAlpha) / 255);
             }
+            domePaint.setAlpha(drawAlpha);
+
             canvas.drawRoundRect(rect, r, r, fillPaint);
-            fillPaint.setAlpha(prevAlpha);
-            final float alphaF = drawAlpha / 255f;
-            if (isDarkSurface) {
-                if (!QrGlass.drawDarkRim(canvas, rect, r, alphaF) && rim != null) {
-                    rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, alphaF);
-                }
-            } else {
-                QrGlass.drawTopSheen(canvas, rect, r, false, alphaF);
-                if (!QrGlass.drawRim(canvas, rect, r, rimGroup, alphaF) && rim != null) {
-                    rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, alphaF);
-                }
-            }
+            canvas.drawRoundRect(rect, r, r, domePaint);
+            final float halfStroke = edgePaint.getStrokeWidth() * 0.5f;
+            edgeRect.set(rect.left + halfStroke, rect.top + halfStroke, rect.right - halfStroke, rect.bottom - halfStroke);
+            canvas.drawRoundRect(edgeRect, Math.max(0f, r - halfStroke), Math.max(0f, r - halfStroke), edgePaint);
+
+            fillPaint.setAlpha(prevFillAlpha);
+            edgePaint.setAlpha(prevEdgeAlpha);
         }
 
         @Override
