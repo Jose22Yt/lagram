@@ -2623,15 +2623,16 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (glassBackgroundSourceFrostedRenderNode != null) {
-            final GlassSourceCrossfade menuSource = new GlassSourceCrossfade(
-                glassBackgroundSourceRenderNode != null ? glassBackgroundSourceRenderNode : glassBackgroundSourceFrostedRenderNode,
-                glassBackgroundSourceFrostedRenderNode);
-            final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(menuSource, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
-            menuFactory.setLiquidGlassEffectAllowed(true);
+            // Chat top 3-dots menu uses frosted blur only (no Liquid Glass refraction/shader).
+            final BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(
+                glassBackgroundSourceFrostedRenderNode,
+                glassBackgroundSourceFrostedRenderNode,
+                navbarContentSourceWallpaper);
+            menuFactory.setLiquidGlassEffectAllowed(false);
             menuFactory.setGlassEngine(getGlassEngine());
             menuFactory.setSourceRootView(viewPositionWatcher, parentView);
             menuFactory.setLinkedViewsRef(glassAttachedViews);
-            actionBar.setMenuGlass(menuFactory, menuSource);
+            actionBar.setMenuGlass(menuFactory, null);
         }
         actionBar.setMenuRise(dp(8));
         headerItem.setSubMenuOverlayProvider(this::getSimpleMenuOverlay);
