@@ -707,8 +707,21 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         titleTextView.measure(MeasureSpec.makeMeasureSpec(titleAvailableWidth, separatedAvatar ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24 + 8), MeasureSpec.AT_MOST));
         if (subtitleTextView != null) {
+            if (glassMode) {
+                final boolean overflow = subtitleTextView.getExactWidth() > subtitleAvailableWidth + 1;
+                subtitleTextView.setGravity(overflow ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
+                subtitleTextView.setEllipsizeByGradient(overflow);
+            }
             subtitleTextView.measure(MeasureSpec.makeMeasureSpec(subtitleAvailableWidth, separatedAvatar ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
         } else if (animatedSubtitleTextView != null) {
+            if (glassMode) {
+                final float subW = Math.max(
+                        animatedSubtitleTextView.getDrawable().getWidth(),
+                        animatedSubtitleTextView.getDrawable().getCurrentWidth());
+                final boolean overflow = subW > subtitleAvailableWidth + 1;
+                animatedSubtitleTextView.setGravity(overflow ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
+                animatedSubtitleTextView.setEllipsizeByGradient(overflow);
+            }
             animatedSubtitleTextView.measure(MeasureSpec.makeMeasureSpec(subtitleAvailableWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
         }
         if (communityItem != null) {
@@ -1895,8 +1908,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (hasTitle && titleTextView.getSideDrawablesSize() > 0) {
                 titleWidth += dp(4);
             }
+            float glassContentWidth = titleWidth;
+            if (subtitleTextView != null && subtitleTextView.getVisibility() == VISIBLE) {
+                glassContentWidth = Math.max(glassContentWidth, subtitleTextView.getExactWidth());
+            } else if (animatedSubtitleTextView != null && animatedSubtitleTextView.getVisibility() == VISIBLE) {
+                glassContentWidth = Math.max(glassContentWidth, Math.max(
+                        animatedSubtitleTextView.getDrawable().getWidth(),
+                        animatedSubtitleTextView.getDrawable().getCurrentWidth()));
+            }
             return dp(3) + getTextStart() - leftPadding + dp(GLASS_TEXT_END_PADDING_DP)
-                    + Math.max(dp(GLASS_MIN_TEXT_WIDTH_DP), (int) Math.ceil(titleWidth));
+                    + Math.max(dp(GLASS_MIN_TEXT_WIDTH_DP), (int) Math.ceil(glassContentWidth));
         }
 
         float contentWidth = titleWidth;

@@ -91,7 +91,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.28f : 0.44f));
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -154,7 +154,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.28f : 0.44f));
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -309,7 +309,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.84f : (gs.isLiquidGlassEnabled ? 0.36f : 0.46f);
+                final float alpha = !gs.isBlurEnabled ? 0.84f : (gs.isLiquidGlassEnabled ? 0.28f : 0.46f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundGray, r);
                 final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
@@ -343,7 +343,7 @@ public class BlurredBackgroundProviderImpl {
                 }
 
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.28f : 0.44f));
                 final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                 return Theme.multAlpha(colorBg, alpha);
             })
@@ -374,7 +374,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.28f : 0.44f));
                 final int colorBg = Theme.getColor(Theme.key_undo_background, r);
                 return Theme.multAlpha(colorBg, alpha);
             })
@@ -412,7 +412,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.28f : 0.44f));
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     final int colorTarget = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                     return solveSrcColor(colorBg, colorTarget, alpha);
@@ -429,7 +429,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.38f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.34f : 0.44f));
+                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.56f) : (gs.isLiquidGlassEnabled ? 0.28f : 0.44f));
                     final int colorBg = 0xFF000000;
                     final int colorTarget = 0xFF1A1A1A;
                     return 0; // solveSrcColor(colorBg, colorTarget, alpha);

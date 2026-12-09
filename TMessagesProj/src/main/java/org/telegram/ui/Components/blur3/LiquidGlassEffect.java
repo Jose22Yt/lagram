@@ -110,6 +110,16 @@ public class LiquidGlassEffect {
             radiusRightTop = height * a;
             radiusRightBottom = height * (1.0f - a);
         }
+        if (radiusLeftTop + radiusRightTop > width) {
+            float a = radiusLeftTop / (radiusLeftTop + radiusRightTop);
+            radiusLeftTop = width * a;
+            radiusRightTop = width * (1.0f - a);
+        }
+        if (radiusLeftBottom + radiusRightBottom > width) {
+            float a = radiusLeftBottom / (radiusLeftBottom + radiusRightBottom);
+            radiusLeftBottom = width * a;
+            radiusRightBottom = width * (1.0f - a);
+        }
 
         if (
             this.downsample != downsample ||

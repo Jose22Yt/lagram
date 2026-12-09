@@ -94,14 +94,14 @@ half4 main(in float2 fragCoord) {
   float shiftMeniscus = glassBand * 2.15 * intensityScale * indexScale * meniscus;
 
   float2 tip = arrow_axis.zw * arrow.x;
-  float margin = min(glassBand * 0.45, 6.0);
+  float margin = min(glassBand * 0.40, minHalf * 0.50);
   float2 uvMin = center - size - margin + 0.5 + min(tip, 0.0);
   float2 uvMax = center + size + margin - 0.5 + max(tip, 0.0);
   float2 uvG = clamp(baseUv + inwardNormal * shiftMeniscus, uvMin, uvMax);
 
   half4 bg = img.eval(uvG);
   if (t > 0.28) {
-    float disp = 2.15 * t2 * t;
+    float disp = glassBand * 0.14 * t2 * t;
     float2 uvR = clamp(baseUv + inwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
     float2 uvB = clamp(baseUv + inwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
     bg.r = img.eval(uvR).r;

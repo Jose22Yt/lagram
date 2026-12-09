@@ -44,7 +44,7 @@ half4 main(in float2 fragCoord) {
   float intensityScale = clamp(refract_intensity * 1.15, 0.45, 1.35);
   float shiftMeniscus = glassBand * 2.15 * intensityScale * indexScale * meniscus;
 
-  float margin = min(glassBand * 0.45, 6.0);
+  float margin = min(glassBand * 0.40, minHalf * 0.50);
   float2 uvMin = center - size - margin + 0.5;
   float2 uvMax = center + size + margin - 0.5;
   float2 uvG = clamp(baseUv + inwardNormal * shiftMeniscus, uvMin, uvMax);
@@ -52,7 +52,7 @@ half4 main(in float2 fragCoord) {
   // 120Hz fast path: 1 texture fetch in calm center; crisp prismatic RGB dispersion strictly on outer meniscus lip.
   half4 bg = img.eval(uvG);
   if (t > 0.28) {
-    float disp = 2.15 * t2 * t;
+    float disp = glassBand * 0.14 * t2 * t;
     float2 uvR = clamp(baseUv + inwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
     float2 uvB = clamp(baseUv + inwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
     bg.r = img.eval(uvR).r;
