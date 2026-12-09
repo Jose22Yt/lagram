@@ -7038,6 +7038,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             lastLagramFolderConfigHash = fHash;
         }
+        checkUi_searchFieldStyle();
+        glassEngine.invalidate();
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -14160,7 +14162,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
         }
-        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        final boolean updated = scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        if (parentGlassOnCaptured != null && (updated || BitwiseUtils.hasFlag(flags,
+                GlassEngine.FLAG_INVALIDATED_POSITIONS
+                | GlassEngine.FLAG_INVALIDATED_OTHER
+                | GlassEngine.FLAG_INVALIDATED_LITE_MODE
+                | GlassEngine.FLAG_INVALIDATED_THEMED))) {
+            parentGlassOnCaptured.run();
+        }
+    }
+
+    private @Nullable Runnable parentGlassOnCaptured;
+
+    @Override
+    public void setParentGlass(@Nullable RectF position, @Nullable Runnable onCaptured) {
+        super.setParentGlass(position, onCaptured);
+        final boolean changed = parentGlassOnCaptured != onCaptured;
+        parentGlassOnCaptured = onCaptured;
+        if (changed && onCaptured != null) {
+            glassEngine.invalidate();
+        }
     }
 
     private int calculateListViewPaddingBottom() {

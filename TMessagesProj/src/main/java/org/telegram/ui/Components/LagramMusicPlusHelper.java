@@ -61,7 +61,17 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
+import org.telegram.utils.glass.GlassCaptureSourceCanvas;
+import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.positions.GlassPositionsMerger;
+import org.telegram.utils.glass.source.GlassSourceColor;
+import org.telegram.utils.glass.source.GlassSourceRenderNode;
+
+import me.vkryl.core.BitwiseUtils;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -843,6 +853,13 @@ public final class LagramMusicPlusHelper {
         private final TextView timerPill;
         private final ImageView moreBtn;
 
+        private final GlassEngine playerGlassEngine = new GlassEngine();
+        private final GlassSourceColor playerColorSource = new GlassSourceColor();
+        private final BlurredBackgroundDrawableViewFactory playerGlassFactory;
+        private @Nullable GlassCaptureSourceCanvas playerCaptureCanvas;
+        private final ArrayList<BlurredBackgroundDrawable> playerGlassDrawables = new ArrayList<>();
+        private @Nullable Drawable ambientBackgroundDrawable;
+
         private int ambientColor;
         private boolean renderFailureReported;
         private Bitmap lastCoverBitmap;
@@ -865,6 +882,49 @@ public final class LagramMusicPlusHelper {
             this.callbacks = callbacks;
             setClickable(true);
             setFocusable(true);
+            setClipChildren(false);
+            setClipToPadding(false);
+
+            playerGlassEngine.setRoot(this);
+            playerGlassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
+            playerColorSource.setColor(Theme.isCurrentThemeDark() ? 0xFF161920 : 0xFFF7F9FC);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                playerCaptureCanvas = new GlassCaptureSourceCanvas();
+                GlassSourceRenderNode glassNode = new GlassSourceRenderNode(playerColorSource);
+                glassNode.setUnderSource(playerColorSource);
+                glassNode.setGlassCaptureSourceCanvas(playerCaptureCanvas, GlassCaptureSourceCanvas.SourceIndex.GLASS);
+                GlassSourceRenderNode frostedNode = new GlassSourceRenderNode(playerColorSource);
+                frostedNode.setUnderSource(playerColorSource);
+                frostedNode.setGlassCaptureSourceCanvas(playerCaptureCanvas, GlassCaptureSourceCanvas.SourceIndex.FROSTED_GLASS);
+                playerGlassFactory = new BlurredBackgroundDrawableViewFactory(glassNode, frostedNode, playerColorSource);
+                playerGlassFactory.setGlassEngine(playerGlassEngine);
+                playerGlassFactory.setLiquidGlassEffectAllowed(true);
+                playerGlassEngine.setGlassInvalidationListener(flags -> {
+                    if (playerCaptureCanvas == null || getWidth() <= 0 || getHeight() <= 0) {
+                        return;
+                    }
+                    if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                        return;
+                    }
+                    if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)
+                            || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
+                        playerCaptureCanvas.setPositions(playerGlassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged());
+                    }
+                    playerCaptureCanvas.setCapture((canvas, position) -> {
+                        if (ambientBackgroundDrawable != null) {
+                            ambientBackgroundDrawable.setBounds(0, 0, getWidth(), getHeight());
+                            ambientBackgroundDrawable.draw(canvas);
+                        }
+                    });
+                    playerCaptureCanvas.setRootView(this);
+                    playerCaptureCanvas.setAllowDownsample(true);
+                    playerCaptureCanvas.setOffset(playerGlassEngine.getScrollOffsetX(), playerGlassEngine.getScrollOffsetY());
+                    playerCaptureCanvas.invalidate();
+                });
+            } else {
+                playerGlassFactory = new BlurredBackgroundDrawableViewFactory(playerColorSource);
+                playerGlassFactory.setGlassEngine(playerGlassEngine);
+            }
 
             boolean isDark = Theme.isCurrentThemeDark();
             int primaryInk = isDark ? Color.WHITE : 0xFF121418;
@@ -872,18 +932,28 @@ public final class LagramMusicPlusHelper {
 
             LinearLayout content = new LinearLayout(context);
             content.setOrientation(LinearLayout.VERTICAL);
+            content.setClipChildren(false);
+            content.setClipToPadding(false);
             int topInset = AndroidUtilities.statusBarHeight + dp(10);
             int bottomInset = AndroidUtilities.navigationBarHeight + dp(18);
             content.setPadding(dp(22), topInset, dp(22), bottomInset);
             scroller = new ScrollView(context);
             scroller.setFillViewport(true);
             scroller.setVerticalScrollBarEnabled(false);
+            scroller.setClipChildren(false);
+            scroller.setClipToPadding(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                scroller.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) ->
+                        playerGlassEngine.onScrolled(scrollX - oldScrollX, scrollY - oldScrollY));
+            }
             scroller.addView(content, new ScrollView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             addView(scroller, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             // 1. Top bar
             LinearLayout topBar = new LinearLayout(context);
             topBar.setOrientation(LinearLayout.HORIZONTAL);
+            topBar.setClipChildren(false);
+            topBar.setClipToPadding(false);
             topBar.setGravity(Gravity.CENTER_VERTICAL);
 
             closeBtn = new ImageView(context);
@@ -898,6 +968,8 @@ public final class LagramMusicPlusHelper {
             topBar.addView(closeBtn, LayoutHelper.createLinear(42, 42));
 
             FrameLayout pillWrap = new FrameLayout(context);
+            pillWrap.setClipChildren(false);
+            pillWrap.setClipToPadding(false);
             queuePill = new TextView(context);
             queuePill.setText(LocaleController.getString(R.string.LagramMusicQueue));
             queuePill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
@@ -955,10 +1027,7 @@ public final class LagramMusicPlusHelper {
             });
             coverCard.addView(coverImage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-            View coverRimOverlay = new View(context);
-            coverRimOverlay.setBackground(new LagramGlassDrawable(0, 24f, false, isDark, false));
-            coverRimOverlay.setAlpha(0.28f);
-            coverCard.addView(coverRimOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            // Keep album artwork crisp without milky overlay.
 
             coverStage.addView(coverCard, LayoutHelper.createFrame(0, 0, Gravity.CENTER));
             content.addView(coverStage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f, 0, 14, 0, 14));
@@ -966,6 +1035,8 @@ public final class LagramMusicPlusHelper {
             // 3. Track title + artist + more menu circle
             LinearLayout metaRow = new LinearLayout(context);
             metaRow.setOrientation(LinearLayout.HORIZONTAL);
+            metaRow.setClipChildren(false);
+            metaRow.setClipToPadding(false);
             metaRow.setGravity(Gravity.CENTER_VERTICAL);
 
             LinearLayout metaText = new LinearLayout(context);
@@ -1030,6 +1101,8 @@ public final class LagramMusicPlusHelper {
             // 5. Transport controls (Liquid Glass circles)
             LinearLayout transportRow = new LinearLayout(context);
             transportRow.setOrientation(LinearLayout.HORIZONTAL);
+            transportRow.setClipChildren(false);
+            transportRow.setClipToPadding(false);
             transportRow.setGravity(Gravity.CENTER);
 
             prevBtn = new TransportGlyphView(context, TransportGlyphView.TYPE_PREV);
@@ -1065,6 +1138,8 @@ public final class LagramMusicPlusHelper {
             // 6. Bottom Liquid Glass action pills
             LinearLayout actionsRow = new LinearLayout(context);
             actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+            actionsRow.setClipChildren(false);
+            actionsRow.setClipToPadding(false);
             actionsRow.setGravity(Gravity.CENTER);
 
             lyricsPill = new TextView(context);
@@ -1137,26 +1212,57 @@ public final class LagramMusicPlusHelper {
             prevBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicPrevious));
             nextBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicNext));
             moreBtn.setContentDescription(LocaleController.getString(R.string.LagramMusicOptions));
+
+            bindNativeGlass(closeBtn, 21f);
+            bindNativeGlass(queuePill, 18f);
+            bindNativeGlass(playlistBtn, 21f);
+            bindNativeGlass(moreBtn, 19f);
+            bindNativeGlass(prevBtn, 27f);
+            bindNativeGlass(playPauseBtn, 37f);
+            bindNativeGlass(nextBtn, 27f);
+            bindNativeGlass(lyricsPill, 22f);
+            bindNativeGlass(repeatBtn, 20f);
+            bindNativeGlass(speedPill, 20f);
+            bindNativeGlass(timerPill, 22f);
+
             applyLiquidGlassTheme(0);
+        }
+
+        private void bindNativeGlass(View view, float radiusDp) {
+            BlurredBackgroundDrawable d = playerGlassFactory.create(view, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
+            d.setRadius(dp(radiusDp));
+            view.setBackground(d);
+            playerGlassDrawables.add(d);
         }
 
         public void applyLiquidGlassTheme(int newAmbientColor) {
             ambientColor = newAmbientColor;
             boolean isDark = Theme.isCurrentThemeDark();
             int primaryInk = isDark ? Color.WHITE : 0xFF121418;
-            setBackground(createAmbientScreenBackground(ambientColor, isDark));
+            int secondaryInk = ColorUtils.setAlphaComponent(primaryInk, 168);
+            ambientBackgroundDrawable = createAmbientScreenBackground(ambientColor, isDark);
+            setBackground(ambientBackgroundDrawable);
+            playerColorSource.setColor(isDark ? 0xFF161920 : 0xFFF7F9FC);
 
-            closeBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
-            queuePill.setBackground(createGlassPillDrawable(ambientColor, 18f, isDark));
-            playlistBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
-            moreBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
-            prevBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
-            playPauseBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, true));
-            nextBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
-            lyricsPill.setBackground(createGlassPillDrawable(ambientColor, 20f, isDark));
-            repeatBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
-            speedPill.setBackground(createGlassPillDrawable(ambientColor, 20f, isDark));
-            timerPill.setBackground(createGlassPillDrawable(ambientColor, 20f, isDark));
+            closeBtn.setColorFilter(new PorterDuffColorFilter(primaryInk, PorterDuff.Mode.SRC_IN));
+            playlistBtn.setColorFilter(new PorterDuffColorFilter(primaryInk, PorterDuff.Mode.SRC_IN));
+            moreBtn.setColorFilter(new PorterDuffColorFilter(primaryInk, PorterDuff.Mode.SRC_IN));
+            prevBtn.setIconColor(primaryInk);
+            playPauseBtn.setIconColor(primaryInk);
+            nextBtn.setIconColor(primaryInk);
+            queuePill.setTextColor(primaryInk);
+            lyricsPill.setTextColor(primaryInk);
+            speedPill.setTextColor(primaryInk);
+            timerPill.setTextColor(primaryInk);
+            titleTv.setTextColor(primaryInk);
+            artistTv.setTextColor(secondaryInk);
+            elapsedTv.setTextColor(secondaryInk);
+            durationTv.setTextColor(secondaryInk);
+
+            for (int i = 0; i < playerGlassDrawables.size(); i++) {
+                playerGlassDrawables.get(i).updateColors();
+            }
+            playerGlassEngine.invalidate();
 
             int trackColor = ColorUtils.setAlphaComponent(primaryInk, isDark ? 56 : 40);
             int fillColor = ambientColor != 0
@@ -1352,7 +1458,7 @@ public final class LagramMusicPlusHelper {
             back.setScaleType(ImageView.ScaleType.CENTER);
             back.setImageResource(R.drawable.ic_ab_back);
             back.setColorFilter(ink);
-            back.setBackground(createGlassCircleDrawable(ambientColor, dark, false));
+            bindNativeGlass(back, 20f);
             back.setContentDescription(LocaleController.getString(R.string.Back));
             back.setOnClickListener(v -> closeQueue());
             header.addView(back, LayoutHelper.createLinear(44, 44));
@@ -1371,7 +1477,7 @@ public final class LagramMusicPlusHelper {
             shuffle.setGravity(Gravity.CENTER);
             shuffle.setPadding(dp(12), 0, dp(12), 0);
             shuffle.setSelected(SharedConfig.shuffleMusic);
-            shuffle.setBackground(createGlassPillDrawable(ambientColor, 18, dark));
+            bindNativeGlass(shuffle, 18f);
             shuffle.setOnClickListener(v -> {
                 MediaController media = MediaController.getInstance();
                 if (SharedConfig.shuffleMusic) {
@@ -1392,7 +1498,7 @@ public final class LagramMusicPlusHelper {
             orderButton.setText(LocaleController.getString(R.string.LagramMusicReverse));
             orderButton.setGravity(Gravity.CENTER_VERTICAL);
             orderButton.setPadding(dp(14), 0, dp(14), 0);
-            orderButton.setBackground(createGlassPillDrawable(ambientColor, 14, dark));
+            bindNativeGlass(orderButton, 14f);
             updateQueueOrderButton();
             orderButton.setOnClickListener(v -> {
                 MediaController.getInstance().setPlaybackOrderType(SharedConfig.playOrderReversed ? 0 : 1);
@@ -1410,7 +1516,7 @@ public final class LagramMusicPlusHelper {
             queueSearch.setTextColor(ink);
             queueSearch.setHintTextColor(ColorUtils.setAlphaComponent(ink, 168));
             queueSearch.setPadding(dp(14), 0, dp(14), 0);
-            queueSearch.setBackground(createGlassPillDrawable(ambientColor, 14, dark));
+            bindNativeGlass(queueSearch, 14f);
             queueSearch.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -1541,7 +1647,10 @@ public final class LagramMusicPlusHelper {
                 artist.setText(trackArtist(message));
                 artist.setTextColor(ColorUtils.setAlphaComponent(ink, 175));
                 itemView.setSelected(active);
-                itemView.setBackground(new LagramGlassDrawable(ambientColor, 14f, false, dark, active));
+                int rowColor = dark
+                        ? ColorUtils.setAlphaComponent(active ? 0xFFFFFFFF : 0xFF282A2F, active ? 36 : 115)
+                        : ColorUtils.setAlphaComponent(active ? 0xFF000000 : 0xFFFFFFFF, active ? 18 : 165);
+                itemView.setBackground(Theme.createRoundRectDrawable(dp(14), rowColor));
                 itemView.setOnClickListener(v -> {
                     if (sameTrack(message, currentTrack) || MediaController.getInstance().playMusicQueueItem(message)) {
                         closeQueue();
@@ -1592,6 +1701,8 @@ public final class LagramMusicPlusHelper {
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            playerGlassEngine.setRoot(this);
+            playerGlassEngine.invalidate();
             updateTimerLabel();
             if (currentTrack != null && lastCoverBitmap == null) {
                 removeCallbacks(artworkLoader);
@@ -1601,6 +1712,7 @@ public final class LagramMusicPlusHelper {
 
         @Override
         protected void onDetachedFromWindow() {
+            playerGlassEngine.setRoot(null);
             removeCallbacks(artworkLoader);
             removeCallbacks(timerTicker);
             removeCallbacks(queueSearchUpdater);
@@ -1657,15 +1769,59 @@ public final class LagramMusicPlusHelper {
 
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setBackground(createAmbientScreenBackground(ambientColor, isDark));
+            root.setClipChildren(false);
+            root.setClipToPadding(false);
+            final Drawable lyricsAmbientBg = createAmbientScreenBackground(ambientColor, isDark);
+            root.setBackground(lyricsAmbientBg);
             int topInset = AndroidUtilities.statusBarHeight + dp(12);
             int bottomInset = AndroidUtilities.navigationBarHeight + dp(18);
             root.setPadding(dp(20), topInset, dp(20), bottomInset);
+
+            final GlassEngine lyricsGlassEngine = new GlassEngine();
+            lyricsGlassEngine.setRoot(root);
+            lyricsGlassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
+            final GlassSourceColor lyricsColorSource = new GlassSourceColor();
+            lyricsColorSource.setColor(isDark ? 0xFF161920 : 0xFFF7F9FC);
+            final BlurredBackgroundDrawableViewFactory lyricsGlassFactory;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                final GlassCaptureSourceCanvas lyricsCapture = new GlassCaptureSourceCanvas();
+                GlassSourceRenderNode gNode = new GlassSourceRenderNode(lyricsColorSource);
+                gNode.setUnderSource(lyricsColorSource);
+                gNode.setGlassCaptureSourceCanvas(lyricsCapture, GlassCaptureSourceCanvas.SourceIndex.GLASS);
+                GlassSourceRenderNode fNode = new GlassSourceRenderNode(lyricsColorSource);
+                fNode.setUnderSource(lyricsColorSource);
+                fNode.setGlassCaptureSourceCanvas(lyricsCapture, GlassCaptureSourceCanvas.SourceIndex.FROSTED_GLASS);
+                lyricsGlassFactory = new BlurredBackgroundDrawableViewFactory(gNode, fNode, lyricsColorSource);
+                lyricsGlassFactory.setGlassEngine(lyricsGlassEngine);
+                lyricsGlassFactory.setLiquidGlassEffectAllowed(true);
+                lyricsGlassEngine.setGlassInvalidationListener(flags -> {
+                    if (root.getWidth() <= 0 || root.getHeight() <= 0 || !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                        return;
+                    }
+                    if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)
+                            || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
+                        lyricsCapture.setPositions(lyricsGlassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged());
+                    }
+                    lyricsCapture.setCapture((canvas, position) -> {
+                        lyricsAmbientBg.setBounds(0, 0, root.getWidth(), root.getHeight());
+                        lyricsAmbientBg.draw(canvas);
+                    });
+                    lyricsCapture.setRootView(root);
+                    lyricsCapture.setAllowDownsample(true);
+                    lyricsCapture.setOffset(lyricsGlassEngine.getScrollOffsetX(), lyricsGlassEngine.getScrollOffsetY());
+                    lyricsCapture.invalidate();
+                });
+            } else {
+                lyricsGlassFactory = new BlurredBackgroundDrawableViewFactory(lyricsColorSource);
+                lyricsGlassFactory.setGlassEngine(lyricsGlassEngine);
+            }
 
             // Header bar with mini cover + title/artist + sync badge + close Liquid Glass circle
             LinearLayout headerRow = new LinearLayout(context);
             headerRow.setOrientation(LinearLayout.HORIZONTAL);
             headerRow.setGravity(Gravity.CENTER_VERTICAL);
+            headerRow.setClipChildren(false);
+            headerRow.setClipToPadding(false);
 
             ImageView miniCover = new ImageView(context);
             miniCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1686,7 +1842,7 @@ public final class LagramMusicPlusHelper {
             } else {
                 miniCover.setImageResource(R.drawable.music_empty);
                 miniCover.setScaleType(ImageView.ScaleType.CENTER);
-                miniCover.setBackground(createGlassPillDrawable(ambientColor, 10f, isDark));
+                miniCover.setBackground(lyricsGlassFactory.create(miniCover, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(10)));
             }
             headerRow.addView(miniCover, LayoutHelper.createLinear(44, 44, 0, 0, 12, 0));
 
@@ -1718,7 +1874,7 @@ public final class LagramMusicPlusHelper {
             syncBadge.setTypeface(AndroidUtilities.bold());
             syncBadge.setTextColor(normalTextColor);
             syncBadge.setPadding(dp(10), dp(5), dp(10), dp(5));
-            syncBadge.setBackground(createGlassPillDrawable(ambientColor, 14f, isDark));
+            syncBadge.setBackground(lyricsGlassFactory.create(syncBadge, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(14)));
             syncBadge.setVisibility(View.GONE);
             headerRow.addView(syncBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
 
@@ -1727,7 +1883,7 @@ public final class LagramMusicPlusHelper {
             closeBtn.setImageResource(R.drawable.ic_ab_back);
             closeBtn.setRotation(-90f);
             closeBtn.setColorFilter(new PorterDuffColorFilter(normalTextColor, PorterDuff.Mode.SRC_IN));
-            closeBtn.setBackground(createGlassCircleDrawable(ambientColor, isDark, false));
+            closeBtn.setBackground(lyricsGlassFactory.create(closeBtn, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(19)));
             ScaleStateListAnimator.apply(closeBtn, 0.08f, 1.5f);
             closeBtn.setOnClickListener(v -> dismiss());
             headerRow.addView(closeBtn, LayoutHelper.createLinear(38, 38));
@@ -1757,7 +1913,7 @@ public final class LagramMusicPlusHelper {
             miniControls.setOrientation(LinearLayout.HORIZONTAL);
             miniControls.setGravity(Gravity.CENTER);
             miniControls.setPadding(dp(18), dp(8), dp(18), dp(8));
-            miniControls.setBackground(createGlassPillDrawable(ambientColor, 28f, isDark));
+            miniControls.setBackground(lyricsGlassFactory.create(miniControls, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(28)));
 
             TransportGlyphView miniPrev = new TransportGlyphView(context, TransportGlyphView.TYPE_PREV);
             miniPrev.setIconColor(normalTextColor);
@@ -1789,6 +1945,8 @@ public final class LagramMusicPlusHelper {
             miniControls.addView(miniNext, LayoutHelper.createLinear(44, 44, 18, 0, 0, 0));
 
             FrameLayout bottomBarWrap = new FrameLayout(context);
+            bottomBarWrap.setClipChildren(false);
+            bottomBarWrap.setClipToPadding(false);
             bottomBarWrap.addView(miniControls, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
             root.addView(bottomBarWrap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 0));
 
@@ -1807,6 +1965,7 @@ public final class LagramMusicPlusHelper {
                 }
             }
             dialog.setOnDismissListener(d -> {
+                lyricsGlassEngine.setRoot(null);
                 if (dialog == d) {
                     dialog = null;
                     clearLyrics();

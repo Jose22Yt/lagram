@@ -171,6 +171,8 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         addView(searchFilterLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 4, 0, 4, 0));
 
         setWillNotDraw(false);
+        setClipChildren(false);
+        setClipToPadding(false);
         checkUi_editTextPaddings();
         updateColors();
     }
@@ -213,6 +215,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
         blurredBackgroundDrawable = drawable;
+        if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
+            setBlurredBackgroundVisibility(1f);
+        }
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {

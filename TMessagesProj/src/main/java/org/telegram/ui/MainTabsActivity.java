@@ -1449,6 +1449,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             iBlur3SourceTabGlass.invalidateRenderer();
             iBlur3SourceTabFrosted.invalidateRenderer();
             blur3_invalidateBlur();
+            if (tabsViewBackground != null) {
+                tabsViewBackground.invalidateDisplayList();
+            }
+            if (tabsView != null) {
+                tabsView.invalidate();
+            }
         }
     }
 
@@ -1488,8 +1494,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         blur3_updateFragmentsGlass();
         final GlassSourceRenderNode source = getActiveTabSource();
         if (source != null) {
+            final boolean neededUpdate = source.needUpdateDisplayList(width, height);
             source.setSize(width, height);
             source.updateDisplayListIfNeeded();
+            if (neededUpdate) {
+                if (tabsViewBackground != null) {
+                    tabsViewBackground.invalidateDisplayList();
+                }
+                if (tabsView != null) {
+                    tabsView.invalidate();
+                }
+            }
         }
     }
 

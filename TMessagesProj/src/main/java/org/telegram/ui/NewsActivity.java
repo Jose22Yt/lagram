@@ -367,10 +367,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         simpleActionBar.addView(tabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         GlassSourceColor source = saveInterestsBlurSource = new GlassSourceColor();
         source.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-        BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(source);
         saveInterestsPill = new ProfileActivity.Button2(context);
-        BlurredBackgroundDrawable background = factory.create(saveInterestsPill,
-                new BlurredBackgroundColorProviderThemed(resourceProvider, Theme.key_windowBackgroundWhite));
+        BlurredBackgroundDrawable background = getBaseSimpleGlass().factory.create(saveInterestsPill,
+                BlurredBackgroundProviderImpl.topPanel(resourceProvider));
         background.setPadding(dp(8));
         background.setRadius(dp(22));
         saveInterestsPill.setBackground(background);
@@ -446,6 +445,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         });
         list.setClipToPadding(false);
         list.setPadding(0, getHeaderHeight(), 0, getListBottomPadding(page));
+        glassEngine.addScrolledView(list);
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
                 if (newState != RecyclerView.SCROLL_STATE_DRAGGING) return;
@@ -721,6 +721,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     private void update(FeedState state) {
         if (state.list != null) state.list.adapter.update(true);
+        glassEngine.invalidate();
     }
 
     private void loadFeed(int page, boolean refresh) {
@@ -1872,7 +1873,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         field.editText.setContentDescription(getString(R.string.Search));
         // As on the chat list, the pill is the field: focusing it opens search, typing searches.
         field.setupBlurredBackground(getBaseSimpleGlass().factory.create(field).setColorProvider(BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
-        field.setBlurredBackgroundVisibility(0f);
+        field.setBlurredBackgroundVisibility(org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 1f : 0f);
         field.editText.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) openSearch();
         });
@@ -1931,7 +1932,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         float alpha = AndroidUtilities.lerp(1f - collapse / height, 1f, searchFieldOpen);
         searchField.setAlpha(alpha);
         searchField.setVisibility(alpha > 0 ? View.VISIBLE : View.INVISIBLE);
-        searchField.setBlurredBackgroundVisibility(searchFieldOpen);
+        searchField.setBlurredBackgroundVisibility(org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 1f : searchFieldOpen);
         // In the header row it sits above the header, so its X and its text take the touches there.
         searchField.setTranslationZ(searchFieldOpen > 0 ? dp(1) : 0);
         float header = 1f - searchFieldOpen;
