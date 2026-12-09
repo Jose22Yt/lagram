@@ -14,6 +14,18 @@ public class RenderNodeEffects {
     private static RenderEffect saturationUpX2Effect;
     private static RenderEffect saturationUpX3Effect;
     private static RenderEffect saturationUpX4Effect;
+    private static RenderEffect iosMaterialSaturationEffect;
+
+    /** Apple iOS CABackdropLayer standard material colorSaturate boost (~1.8x). */
+    public static RenderEffect getIosMaterialSaturationRenderEffect() {
+        if (iosMaterialSaturationEffect == null) {
+            final ColorMatrix colorMatrix = new ColorMatrix();
+            colorMatrix.setSaturation(1.8f);
+            iosMaterialSaturationEffect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(colorMatrix));
+        }
+
+        return iosMaterialSaturationEffect;
+    }
 
     public static RenderEffect getSaturationX2RenderEffect() {
         if (saturationUpX2Effect == null) {

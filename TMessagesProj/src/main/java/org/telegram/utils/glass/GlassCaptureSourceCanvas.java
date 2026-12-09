@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
@@ -49,7 +50,7 @@ public class GlassCaptureSourceCanvas {
 
     private static final int GLASS_DOWNSAMPLE = 2;
     private static final ColorFilter IDENTITY_FILTER = new ColorMatrixColorFilter(new ColorMatrix());
-    private static final int FROSTED_GLASS_DOWNSAMPLE = 10;
+    private static final int FROSTED_GLASS_DOWNSAMPLE = 4;
 
     private final ArrayList<Position> positions = new ArrayList<>();
 
@@ -453,11 +454,13 @@ public class GlassCaptureSourceCanvas {
             if (this.frostedGlassDownsample != frostedGlassDownsample) {
                 this.frostedGlassDownsample = frostedGlassDownsample;
                 frostedGlassRadius = blurRadiusForDownsample(
-                        dpf2(36), frostedGlassDownsample);
-                renderNodeGlassFrosted.setRenderEffect(RenderEffect.createBlurEffect(
-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
-                renderNodeFrostedFiltered.setRenderEffect(RenderEffect.createBlurEffect(
-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
+                        dpf2(28f), frostedGlassDownsample);
+                final RenderEffect frostedBlur = RenderEffect.createBlurEffect(
+                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP);
+                renderNodeGlassFrosted.setRenderEffect(RenderEffect.createChainEffect(
+                        RenderNodeEffects.getIosMaterialSaturationRenderEffect(),
+                        frostedBlur));
+                renderNodeFrostedFiltered.setRenderEffect(frostedBlur);
             }
             this.normalizationDownsample = normalizationDownsample;
         }

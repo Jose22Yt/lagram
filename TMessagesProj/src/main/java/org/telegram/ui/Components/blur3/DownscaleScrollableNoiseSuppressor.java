@@ -49,7 +49,7 @@ public class DownscaleScrollableNoiseSuppressor {
             for (SourcePart part : rectRenderNodes) part.discard();
         }
         isLiquidGlassEnabled = liquidEnabled;
-        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 8;
+        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 4;
         resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
         for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode(null);
         rectRenderNodes.clear();
@@ -173,11 +173,14 @@ public class DownscaleScrollableNoiseSuppressor {
             final float downsampledRadiusX = downscaleRadius(radius, scaleX);
             final float downsampledRadiusY = downscaleRadius(radius, scaleY);
 
-            setPrimaryEffect(RenderEffect.createChainEffect(RenderEffect.createBlurEffect(
-                downsampledRadiusX,
-                downsampledRadiusY,
-                Shader.TileMode.CLAMP
-            ), secondEffect));
+            setPrimaryEffect(RenderEffect.createChainEffect(
+                secondEffect,
+                RenderEffect.createBlurEffect(
+                    downsampledRadiusX,
+                    downsampledRadiusY,
+                    Shader.TileMode.CLAMP
+                )
+            ));
         }
 
         public void setSecondaryEffect(int index, RenderEffect renderEffect) {
@@ -453,15 +456,16 @@ public class DownscaleScrollableNoiseSuppressor {
                 renderNodesForBlur.setScale(8, 8);
                 renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
             } else if (simpleMode) {
+                // iOS 26/27 Standard Material blur: crisp 4x downsample + 28dp Gaussian + 1.8x colorSaturate
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
-                renderNodesForBlur.setScale(allowNoiseSuppress ? 16 : 8, allowNoiseSuppress ? 16 : 8);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(40), RenderNodeEffects.getSaturationX3RenderEffect());
+                renderNodesForBlur.setScale(4, 4);
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f), RenderNodeEffects.getIosMaterialSaturationRenderEffect());
                 renderNodesForGlass = null;
             } else {
                 renderNodesForBlur = new DownscaledRenderNode("blur", 1);
-                renderNodesForBlur.setScale(8, 8);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(40));
-                renderNodesForBlur.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
+                renderNodesForBlur.setScale(4, 4);
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f));
+                renderNodesForBlur.setSecondaryEffect(0, RenderNodeEffects.getIosMaterialSaturationRenderEffect());
                 renderNodesForGlass = null;
             }
         }
