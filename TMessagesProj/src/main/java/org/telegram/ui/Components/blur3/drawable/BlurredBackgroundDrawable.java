@@ -530,18 +530,21 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private @Nullable LinearGradient ios27WideShader;
     private @Nullable LinearGradient ios27MidShader;
     private @Nullable LinearGradient ios27CoreShader;
+    private final RectF ios27InsetRect = new RectF();
     private float ios27CachedTop = Float.NaN;
     private float ios27CachedBottom = Float.NaN;
     private boolean ios27CachedDark;
 
     /**
      * Single unified iOS 27 frosted 3D bevel for Blur-only mode (Liquid Glass OFF):
-     * vertical 3D pillow dome + 3 overlapping inner-clipped strokes on the exact same perimeter
-     * that fuse into one smooth feathered rim and dissolve cleanly at the rounded corners.
+     * uses pure analytic HWUI drawRoundRect (zero clipPath, zero stencil switches, zero per-frame allocs)
+     * with a vertical 3D pillow dome and 3 flush-inset feathered passes that fuse into one smooth bevel.
      */
     private void drawIos27BlurBevel(Canvas canvas, RectF body, boolean isDarkSurface, float alpha) {
+        final float w = body.width();
+        final float h = body.height();
         final int alphaInt = Math.round(MathUtils.clamp(alpha, 0f, 1f) * 255f);
-        if (alphaInt <= 0) {
+        if (alphaInt <= 0 || w < 1f || h < 1f) {
             return;
         }
         if (ios27DomePaint == null) {
@@ -568,30 +571,31 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     isDarkSurface ? IOS27_BEVEL_CORE_DARK : IOS27_BEVEL_CORE_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
         }
 
-        final int save = canvas.save();
-        canvas.clipPath(boundProps.path);
+        final float radius = Math.min(boundProps.radii[0], Math.min(w, h) * 0.5f);
 
-        // 1. Tactile 3D vertical dome fill
+        // 1. Tactile 3D vertical dome fill (analytic GPU drawRoundRect)
         ios27DomePaint.setShader(ios27DomeShader);
         ios27DomePaint.setAlpha(alphaInt);
-        canvas.drawPath(boundProps.path, ios27DomePaint);
+        canvas.drawRoundRect(body, radius, radius, ios27DomePaint);
 
-        // 2. Single fused feathered bevel (3 concentric inner-clipped passes sharing the exact outer perimeter)
+        // 2. Single fused feathered bevel (3 inset-flush analytic RoundRect strokes, zero clipPath)
         ios27BevelPaint.setAlpha(alphaInt);
 
-        ios27BevelPaint.setShader(ios27WideShader);
-        ios27BevelPaint.setStrokeWidth(dpf2(6.8f));
-        canvas.drawPath(boundProps.path, ios27BevelPaint);
+        drawIos27BevelStroke(canvas, body, radius, dpf2(3.4f), ios27WideShader);
+        drawIos27BevelStroke(canvas, body, radius, dpf2(1.7f), ios27MidShader);
+        drawIos27BevelStroke(canvas, body, radius, dpf2(0.85f), ios27CoreShader);
+    }
 
-        ios27BevelPaint.setShader(ios27MidShader);
-        ios27BevelPaint.setStrokeWidth(dpf2(3.4f));
-        canvas.drawPath(boundProps.path, ios27BevelPaint);
-
-        ios27BevelPaint.setShader(ios27CoreShader);
-        ios27BevelPaint.setStrokeWidth(dpf2(1.6f));
-        canvas.drawPath(boundProps.path, ios27BevelPaint);
-
-        canvas.restoreToCount(save);
+    private void drawIos27BevelStroke(Canvas canvas, RectF body, float radius, float strokeWidth, LinearGradient shader) {
+        final float half = strokeWidth * 0.5f;
+        if (body.width() <= strokeWidth || body.height() <= strokeWidth) {
+            return;
+        }
+        ios27InsetRect.set(body.left + half, body.top + half, body.right - half, body.bottom - half);
+        final float r = Math.max(0f, radius - half);
+        ios27BevelPaint.setShader(shader);
+        ios27BevelPaint.setStrokeWidth(strokeWidth);
+        canvas.drawRoundRect(ios27InsetRect, r, r, ios27BevelPaint);
     }
 
 

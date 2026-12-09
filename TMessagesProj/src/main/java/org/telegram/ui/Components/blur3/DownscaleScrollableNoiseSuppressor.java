@@ -452,9 +452,11 @@ public class DownscaleScrollableNoiseSuppressor {
                 renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
                 renderNodesForGlass.setScale(2, 2);
                 renderNodesForGlass.setPrimaryEffectBlur(dpf2(1.6f));
+                // Frosted-only overlays (e.g. chat 3-dots menu) while Liquid Glass is active:
+                // GPU executes this node only when DRAW_FROSTED_GLASS is actually drawn.
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
-                renderNodesForBlur.setScale(8, 8);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
+                renderNodesForBlur.setScale(4, 4);
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f), RenderNodeEffects.getIosMaterialSaturationRenderEffect());
             } else if (simpleMode) {
                 // iOS 26/27 Standard Material blur: crisp 4x downsample + 28dp Gaussian + 1.8x colorSaturate
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
@@ -549,8 +551,8 @@ public class DownscaleScrollableNoiseSuppressor {
         recordingPos = rectF;
         recordingIndex = index;
 
-        final int width = rectF.width() / k;
-        final int height = rectF.height() / k;
+        final int width = Math.max(1, rectF.width() / k);
+        final int height = Math.max(1, rectF.height() / k);
 
         sourcePart.renderNode.setPosition(0, 0, width, height);
         RecordingCanvas c = sourcePart.renderNode.beginRecording(width, height);
