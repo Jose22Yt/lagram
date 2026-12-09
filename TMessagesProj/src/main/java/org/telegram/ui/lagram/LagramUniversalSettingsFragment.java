@@ -16,7 +16,7 @@ import org.telegram.ui.Components.UniversalFragment;
  * - Left: circular Liquid Glass back orb backed by the real AGSL LiquidGlassEffect.
  * - Center: clean horizontally centered dynamic title (no pill behind title).
  * - Right: optional circular Liquid Glass search orb that morphs into a search pill.
- * - Edge-to-edge scrolling under a progressive blur fade matching AMOLED/theme backdrop.
+ * - Edge-to-edge scrolling under a progressive blur fade synchronized with AMOLED/theme backdrop.
  */
 public abstract class LagramUniversalSettingsFragment extends UniversalFragment {
 
