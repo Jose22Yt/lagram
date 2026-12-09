@@ -510,8 +510,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         boolean hasPadding;
 
         int liquidThickness;
-        float liquidIntensity = 0.78f;
-        float liquidIndex = 1.42f;
+        float liquidIntensity = 0.90f;
+        float liquidIndex = 1.48f;
 
         float strokeWidthTop;
         float strokeWidthBottom;
@@ -1376,8 +1376,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33) {
                 final RectF body = boundProps.body;
                 final int thickness = Math.max(Math.min(
-                    boundProps.liquidThickness <= 0 ? dp(9.0f) : boundProps.liquidThickness,
-                    (int) (Math.min(body.width(), body.height()) / 2.6f)), 1);
+                    boundProps.liquidThickness <= 0 ? dp(12.5f) : boundProps.liquidThickness,
+                    (int) (Math.min(body.width(), body.height()) * 0.52f)), 1);
 
                 if (boundProps.hasArrow()) {
                     // the stripe the arrow changes, with the lens' band past its fillets, but clear of the corners
