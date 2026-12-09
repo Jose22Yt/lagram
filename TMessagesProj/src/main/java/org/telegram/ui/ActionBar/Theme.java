@@ -625,6 +625,7 @@ public class Theme {
             } else {
                 currentColors.put(key_chat_outCodeBackground, codeBackground(outBubble, isDarkTheme));
             }
+            applyLagramIosVividBubbles(currentColors, isDarkTheme);
             applyCalculatedTableColors(currentColorsNoAccent, currentColors, isDarkTheme);
             applyCalculatedArticleCodeColors(currentColorsNoAccent, currentColors, isDarkTheme);
 
@@ -5778,6 +5779,65 @@ public class Theme {
         return Color.rgb(r / count, g / count, b / count);
     }
 
+    /** Native iOS-style vivid bubble saturation pass (runs once on theme load, zero per-frame cost). */
+    private static void applyLagramIosVividBubbles(SparseIntArray colors, boolean isDarkTheme) {
+        if (colors == null) {
+            return;
+        }
+        final float[] hsv = getTempHsv(3);
+        final int outBase = colors.indexOfKey(key_chat_outBubble) >= 0
+                ? colors.get(key_chat_outBubble)
+                : defaultColors[key_chat_outBubble];
+        if (outBase != 0) {
+            final int tuned = tuneLagramIosVividBubbleColor(outBase, isDarkTheme, hsv);
+            if (tuned != outBase) {
+                colors.put(key_chat_outBubble, tuned);
+            }
+        }
+        tuneOptionalBubbleGradientKey(colors, key_chat_outBubbleGradient1, isDarkTheme, hsv);
+        tuneOptionalBubbleGradientKey(colors, key_chat_outBubbleGradient2, isDarkTheme, hsv);
+        tuneOptionalBubbleGradientKey(colors, key_chat_outBubbleGradient3, isDarkTheme, hsv);
+    }
+
+    private static void tuneOptionalBubbleGradientKey(SparseIntArray colors, int key, boolean isDarkTheme, float[] hsv) {
+        final int idx = colors.indexOfKey(key);
+        if (idx < 0) {
+            return;
+        }
+        final int color = colors.valueAt(idx);
+        if (color == 0) {
+            return;
+        }
+        final int tuned = tuneLagramIosVividBubbleColor(color, isDarkTheme, hsv);
+        if (tuned != color) {
+            colors.put(key, tuned);
+        }
+    }
+
+    private static int tuneLagramIosVividBubbleColor(int color, boolean isDarkTheme, float[] hsv) {
+        Color.colorToHSV(color, hsv);
+        // Preserve neutral/monochrome/gray/white bubbles untouched.
+        if (hsv[1] < 0.08f) {
+            return color;
+        }
+        if (isDarkTheme) {
+            hsv[1] = Math.min(1.0f, hsv[1] * 1.18f + 0.04f);
+            if (hsv[2] < 0.85f) {
+                hsv[2] = Math.min(0.92f, hsv[2] * 1.10f + 0.03f);
+            }
+        } else {
+            if (hsv[2] > 0.92f && hsv[1] < 0.25f) {
+                hsv[1] = Math.min(0.26f, hsv[1] * 1.45f);
+            } else {
+                hsv[1] = Math.min(1.0f, hsv[1] * 1.16f + 0.03f);
+                if (hsv[2] < 0.92f) {
+                    hsv[2] = Math.min(0.96f, hsv[2] * 1.06f);
+                }
+            }
+        }
+        return Color.HSVToColor(Color.alpha(color), hsv);
+    }
+
     private static void applyCalculatedTableColors(SparseIntArray sourceColors, SparseIntArray colors, boolean isDarkTheme) {
         final int inBubble = colors.get(key_chat_inBubble, defaultColors[key_chat_inBubble]);
         final int outBubble = tableOutBubble(colors);
@@ -5867,6 +5927,8 @@ public class Theme {
         ThemeAccent accent = currentTheme.getAccent(false);
         if (accent != null) {
             gradientIcons = accent.fillAccentColors(currentColorsNoAccent, colors);
+        } else {
+            applyLagramIosVividBubbles(colors, currentTheme.isDark());
         }
         applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
         applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
