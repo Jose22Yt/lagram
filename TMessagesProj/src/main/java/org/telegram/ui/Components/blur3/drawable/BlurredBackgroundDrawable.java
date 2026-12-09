@@ -468,17 +468,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (shaderGlassActive && !boundProps.hasArrow()) {
             return;
         }
-        if (getGlassSettings().isBlurEnabled
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && canvas.isHardwareAccelerated()
+                && getGlassSettings().isBlurEnabled
                 && !isLiquidGlassEffectEnabled()
+                && Color.alpha(backgroundColor) > 0
                 && !boundProps.hasArrow()
                 && boundProps.radiiAreSame
                 && usesLagramQrGlassRim()
                 && boundProps.body.width() > 0f
                 && boundProps.body.height() > 0f) {
-            final boolean hasBg = Color.alpha(backgroundColor) > 0;
-            final boolean isDarkSurface = hasBg
-                    ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
-                    : (Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark());
+            final boolean isDarkSurface =
+                    (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000;
             drawIos27BlurBevel(canvas, boundProps.body, isDarkSurface, alpha);
             return;
         }
