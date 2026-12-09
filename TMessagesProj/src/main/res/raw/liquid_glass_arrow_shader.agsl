@@ -166,20 +166,22 @@ half4 main(in float2 fragCoord) {
     half outerAnchor = exp(-distBand * half(18.0)) * (half(0.07) + half(0.07) * lumaC);
     col = clamp(col * (half(1.0) - outerAnchor), half(0.0), half(1.0));
   } else {
-    half3 bgLifted = half(0.14) + half(0.86) * bgCalm;
-    half ta = clamp(fgA + half(0.09) * (half(1.0) - lumaC) + half(0.02) * (half(1.0) - hT), fgA, half(0.76));
+    // Pearly crystalline Light Mode: lift dark backdrops so black text/icons stay crisp without muddy gray.
+    half darkBackdrop = half(1.0) - lumaC;
+    half3 bgLifted = half(0.26) + half(0.74) * bgCalm + half(0.14) * darkBackdrop * darkBackdrop;
+    half ta = clamp(fgA + half(0.20) * darkBackdrop + half(0.03) * (half(1.0) - hT), fgA, half(0.78));
     col = mix(bgLifted, fgRgb, ta);
 
-    // Light Mode 3D glass: bright pearly top dome + refractive inner trough + crisp 360° molded edge.
-    half brightDamp = half(1.0) - half(0.46) * lumaC * lumaC;
-    half wholeDome = ((topY * topY * topY) * half(0.13) + (yNorm * yNorm * yNorm) * half(0.052)) * brightDamp * clarityBoost;
-    half rimEnergy = (crispBevel * half(0.24) + innerMeniscusGlow * half(0.135)) * directionalRim * brightDamp * clarityBoost;
-    half centerDepth = depthNorm * (half(0.036) + half(0.062) * lumaC) + causticTrough * half(0.055) * clarityBoost;
+    // Clean 3D glass volume without gray muddiness: crisp white specular top/rim + subtle cool-glass depth.
+    half brightDamp = half(1.0) - half(0.24) * lumaC * lumaC;
+    half wholeDome = ((topY * topY * topY) * half(0.14) + (yNorm * yNorm * yNorm) * half(0.055)) * brightDamp * clarityBoost;
+    half rimEnergy = (crispBevel * half(0.30) + innerMeniscusGlow * half(0.15)) * directionalRim * brightDamp * clarityBoost;
+    half centerDepth = depthNorm * (half(0.014) + half(0.022) * lumaC) + causticTrough * half(0.026) * clarityBoost;
     col = col * (half(1.0) - centerDepth) + half3(wholeDome + rimEnergy);
 
-    // Sculpted glass contact edge (stronger on bottom arc and high transparency for physical 3D thickness on white screens).
-    half edgeBias = half(0.78) + half(0.52) * botArc;
-    half outerWhisper = exp(-distBand * half(10.5)) * (half(0.072) + half(0.115) * lumaC) * edgeBias * clarityBoost;
+    // Whisper-thin physical contact edge (bottom-biased for 3D elevation on white screens without dirty gray rings).
+    half edgeBias = half(0.60) + half(0.65) * botArc;
+    half outerWhisper = exp(-distBand * half(13.5)) * (half(0.032) + half(0.048) * lumaC) * edgeBias;
     col = clamp(col * (half(1.0) - outerWhisper), half(0.0), half(1.0));
   }
 
