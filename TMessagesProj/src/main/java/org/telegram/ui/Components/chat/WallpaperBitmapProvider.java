@@ -8,21 +8,56 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 
+import androidx.annotation.NonNull;
+
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ChatBackgroundDrawable;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
+import org.telegram.ui.Components.blur3.utils.BitmapMemoizedMetadata;
+import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.utils.glass.source.GlassSourceWrapped;
-import org.telegram.ui.Components.blur3.utils.BitmapMemoizedMetadata;
 
 public class WallpaperBitmapProvider {
 
     private final GlassSourceColor sourceColor = new GlassSourceColor();
     private final GlassSourceBitmap sourceBitmap = new GlassSourceBitmap();
+    private final MotionWallpaperGlassSource sourceMotion = new MotionWallpaperGlassSource();
 
     private static final Rect tmpRect = new Rect();
+
+    private static final class MotionWallpaperGlassSource implements GlassSource {
+        private MotionBackgroundDrawable motionDrawable;
+        private GlassSource fallback;
+
+        void set(MotionBackgroundDrawable motionDrawable, GlassSource fallback) {
+            this.motionDrawable = motionDrawable;
+            this.fallback = fallback;
+        }
+
+        GlassSource getFallback() {
+            return fallback;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
+            if (motionDrawable != null
+                    && GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
+                    && canvas.isHardwareAccelerated()
+                    && !motionDrawable.getBounds().isEmpty()) {
+                canvas.save();
+                canvas.clipRect(left, top, right, bottom);
+                motionDrawable.draw(canvas);
+                canvas.restore();
+                return;
+            }
+            if (fallback != null) {
+                fallback.draw(canvas, left, top, right, bottom);
+            }
+        }
+    }
 
     public GlassSource updateSourceFromBackgroundViewDrawable(
         Drawable drawable
@@ -35,16 +70,27 @@ public class WallpaperBitmapProvider {
 
         if (drawable instanceof MotionBackgroundDrawable) {
             final MotionBackgroundDrawable motionDrawable = (MotionBackgroundDrawable) drawable;
+            final GlassSource fallback;
             if (motionDrawable.getIntensity() < 0) {
                 sourceColor.setColor(Color.BLACK);
-                return sourceColor;
+                fallback = sourceColor;
+            } else {
+                sourceBitmap.setBitmap(motionDrawable.getBitmap());
+                fallback = sourceBitmap;
             }
-            sourceBitmap.setBitmap(motionDrawable.getBitmap());
-            return sourceBitmap;
+            // Keep live hardware-drawn wallpaper (including doodles/patterns in dark & light themes)
+            // so Liquid Glass pills and circles refract the actual chat background like iOS 27 Telegram.
+            sourceMotion.set(motionDrawable, fallback);
+            return sourceMotion;
         }
 
         if (drawable instanceof BitmapDrawable) {
-            final Bitmap bitmap = blurredFromBitmap.get(((BitmapDrawable) drawable).getBitmap());
+            final Bitmap rawBitmap = ((BitmapDrawable) drawable).getBitmap();
+            // When Liquid Glass is enabled, feed the sharp wallpaper bitmap directly (zero 90x120 blur mush
+            // and zero extra CPU stackBlur) so the chat background visibly refracts inside pills and circles.
+            final Bitmap bitmap = GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
+                    ? rawBitmap
+                    : blurredFromBitmap.get(rawBitmap);
             sourceBitmap.setBitmap(bitmap);
             return sourceBitmap;
         }
@@ -68,6 +114,10 @@ public class WallpaperBitmapProvider {
     }
 
     public int getNavigationBarColor(GlassSource source) {
+        if (source instanceof MotionWallpaperGlassSource) {
+            return getNavigationBarColor(((MotionWallpaperGlassSource) source).getFallback());
+        }
+
         if (source instanceof GlassSourceColor) {
             return ((GlassSourceColor) source).getColor();
         }
@@ -85,6 +135,10 @@ public class WallpaperBitmapProvider {
     }
 
     public int getStatusBarColor(GlassSource source) {
+        if (source instanceof MotionWallpaperGlassSource) {
+            return getStatusBarColor(((MotionWallpaperGlassSource) source).getFallback());
+        }
+
         if (source instanceof GlassSourceColor) {
             return ((GlassSourceColor) source).getColor();
         }
