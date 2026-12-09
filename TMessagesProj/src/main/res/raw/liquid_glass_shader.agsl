@@ -8,31 +8,29 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float4 foreground_color_premultiplied;
 
-half sdfRect(half2 p, half4 r) {
-  r.xy = (p.x > 0.0) ? r.xy : r.zw;
-  r.x  = (p.y > 0.0) ? r.x  : r.y;
-  half2 q = abs(p) - size + r.x;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
-}
-
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
-  half sdRaw = sdfRect(half2(p), radius);
-  half sd = min(sdRaw, 0.0);
-  half sdX = sdfRect(half2(p) + half2(1.0, 0.0), radius);
-  half sdY = sdfRect(half2(p) + half2(0.0, 1.0), radius);
 
-  // 1) FP32 coordinates & optical refraction: subtle 1.04x convex lens + crisp 1.48x meniscus edge fold.
+  // 1) Exact FP32 rounded-rect SDF + analytical outward normal (1 eval instead of 3, zero FP16 overflow on wide pills).
+  float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+  float4 rr = radius;
+  rr.xy = (p.x > 0.0) ? rr.xy : rr.zw;
+  float r = (p.y > 0.0) ? rr.x : rr.y;
+  float2 q = abs(p) - size + r;
+  float2 qPos = max(q, 0.0);
+  float qPosLen = length(qPos);
+  float sdRaw = qPosLen + min(max(q.x, q.y), 0.0) - r;
+  float2 outwardNormal = (qPosLen > 0.0001)
+      ? (qPos / qPosLen) * sgn
+      : ((q.x > q.y) ? float2(sgn.x, 0.0) : float2(0.0, sgn.y));
+  float2 inwardNormal = -outwardNormal;
+
+  // 2) FP32 optical refraction: subtle 1.04x convex body lens + crisp 1.48x meniscus fold.
   float2 pn = p / max(size, float2(1.0));
   float lensFactor = 0.042 * (1.0 - 0.35 * clamp(dot(pn, pn), 0.0, 1.0));
   float2 baseUv = fragCoord - p * lensFactor;
 
-  float2 grad = float2(sdX - sdRaw, sdY - sdRaw);
-  float gradLen = max(length(grad), 0.001);
-  float2 outwardNormal = grad / gradLen;
-  float2 inwardNormal = -outwardNormal;
-
-  float distIn = max(float(-sd), 0.0);
+  float distIn = max(-sdRaw, 0.0);
   float minHalf = max(min(size.x, size.y), 1.0);
   float glassBand = max(min(thickness * 0.96, minHalf * 0.44), 1.0);
   float invBand = 1.0 / glassBand;
@@ -40,8 +38,8 @@ half4 main(in float2 fragCoord) {
   float t2 = t * t;
   float meniscus = t2 * (0.25 + 0.75 * t);
 
-  float indexScale = clamp((refract_index - 1.0) / 0.42, 0.55, 1.35);
-  float intensityScale = clamp(refract_intensity / 0.78, 0.35, 1.25);
+  float indexScale = clamp((refract_index - 1.0) * 2.38095, 0.55, 1.35);
+  float intensityScale = clamp(refract_intensity * 1.28205, 0.35, 1.25);
   float shiftMeniscus = glassBand * 1.48 * intensityScale * indexScale * meniscus;
 
   float margin = min(glassBand * 0.25, 3.0);
@@ -59,7 +57,7 @@ half4 main(in float2 fragCoord) {
     bg.b = img.eval(uvB).b;
   }
 
-  // 2) FP16 color, anti-torch tone-mapping & seamless 3D dome (2x ALU throughput on mobile GPUs).
+  // 3) FP16 color, anti-torch tone-mapping & seamless 3D dome (2x ALU throughput on mobile GPUs).
   half safeBgA = max(bg.a, half(0.001));
   half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
 
@@ -100,14 +98,13 @@ half4 main(in float2 fragCoord) {
     half3 rimTint = mix(half3(1.0), bgCalm, half(0.12));
     col = col * (half(1.0) - centerDepth) + rimTint * (wholeDome + seamlessGlow);
 
-    half outerAnchor = exp(-half(distIn / max(glassBand * 0.055, 0.55))) * (half(0.14) + half(0.12) * lumaC);
+    half outerAnchor = exp(-half(distIn * (1.0 / max(glassBand * 0.055, 0.55)))) * (half(0.14) + half(0.12) * lumaC);
     col = clamp(col * (half(1.0) - outerAnchor), half(0.0), half(1.0));
   } else {
     half3 bgLifted = half(0.20) + half(0.80) * bgCalm;
     half ta = clamp(fgA + half(0.12) * (half(1.0) - lumaC) + half(0.03) * (half(1.0) - hT), fgA, half(0.82));
     col = mix(bgLifted, fgRgb, ta);
 
-    // Damp additive white glow on already-bright/white backgrounds so Light Mode stays 3D and never washes out.
     half brightDamp = half(1.0) - half(0.58) * lumaC * lumaC;
     half wholeDome = ((topY * topY) * half(0.085) + (yNorm * yNorm * yNorm) * half(0.036)) * brightDamp;
     half seamlessGlow = (exp(-distBand * half(1.316)) * half(0.072)
@@ -115,8 +112,7 @@ half4 main(in float2 fragCoord) {
     half centerDepth = depthNorm * (half(0.030) + half(0.055) * lumaC);
     col = col * (half(1.0) - centerDepth) + half3(wholeDome + seamlessGlow);
 
-    // Crisp molded glass edge contour against pure white screens (zero hard line, clean 3D separation).
-    half outerWhisper = exp(-half(distIn / max(glassBand * 0.068, 0.65))) * (half(0.045) + half(0.090) * lumaC);
+    half outerWhisper = exp(-half(distIn * (1.0 / max(glassBand * 0.068, 0.65)))) * (half(0.045) + half(0.090) * lumaC);
     col = clamp(col * (half(1.0) - outerWhisper), half(0.0), half(1.0));
   }
 

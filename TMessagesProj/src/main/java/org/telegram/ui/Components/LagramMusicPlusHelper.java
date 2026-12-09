@@ -61,9 +61,6 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.blur3.drawable.GlassRim;
-import org.telegram.ui.Components.blur3.drawable.GlassRimRenderer;
-import org.telegram.ui.QrShare.QrGlass;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 
 import java.io.BufferedReader;

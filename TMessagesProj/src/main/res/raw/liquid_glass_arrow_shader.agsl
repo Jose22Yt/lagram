@@ -13,10 +13,10 @@ uniform float4 arrow;
 // xy: the point of the edge on its axis, from the center; zw: the direction out of the body
 uniform float4 arrow_axis;
 
-half sdfRect(half2 p, half2 sz, half4 r) {
+float sdfRect(float2 p, float2 sz, float4 r) {
   r.xy = (p.x > 0.0) ? r.xy : r.zw;
   r.x  = (p.y > 0.0) ? r.x  : r.y;
-  half2 q = abs(p) - sz + r.x;
+  float2 q = abs(p) - sz + r.x;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
 }
 
@@ -51,7 +51,7 @@ float sdArrowEdge(float u, float v) {
   return v < f ? -d : d;
 }
 
-half sdShape(float2 p) {
+float sdShape(float2 p) {
   float2 q = p - arrow_axis.xy;
   float2 dir = arrow_axis.zw;
   float u = abs(q.x * dir.y - q.y * dir.x);
@@ -67,10 +67,9 @@ half sdShape(float2 p) {
 
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
-  half sdRaw = sdShape(p);
-  half sd = min(sdRaw, 0.0);
-  half sdX = sdShape(p + float2(1.0, 0.0));
-  half sdY = sdShape(p + float2(0.0, 1.0));
+  float sdRaw = sdShape(p);
+  float sdX = sdShape(p + float2(1.0, 0.0));
+  float sdY = sdShape(p + float2(0.0, 1.0));
 
   float2 pn = p / max(size, float2(1.0));
   float lensFactor = 0.042 * (1.0 - 0.35 * clamp(dot(pn, pn), 0.0, 1.0));
@@ -81,7 +80,7 @@ half4 main(in float2 fragCoord) {
   float2 outwardNormal = grad / gradLen;
   float2 inwardNormal = -outwardNormal;
 
-  float distIn = max(float(-sd), 0.0);
+  float distIn = max(-sdRaw, 0.0);
   float minHalf = max(min(size.x, size.y), 1.0);
   float glassBand = max(min(thickness * 0.96, minHalf * 0.44), 1.0);
   float invBand = 1.0 / glassBand;
@@ -89,8 +88,8 @@ half4 main(in float2 fragCoord) {
   float t2 = t * t;
   float meniscus = t2 * (0.25 + 0.75 * t);
 
-  float indexScale = clamp((refract_index - 1.0) / 0.42, 0.55, 1.35);
-  float intensityScale = clamp(refract_intensity / 0.78, 0.35, 1.25);
+  float indexScale = clamp((refract_index - 1.0) * 2.38095, 0.55, 1.35);
+  float intensityScale = clamp(refract_intensity * 1.28205, 0.35, 1.25);
   float shiftMeniscus = glassBand * 1.48 * intensityScale * indexScale * meniscus;
 
   float2 tip = arrow_axis.zw * arrow.x;
