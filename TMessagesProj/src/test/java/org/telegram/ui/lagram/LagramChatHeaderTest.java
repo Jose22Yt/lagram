@@ -114,4 +114,26 @@ public class LagramChatHeaderTest {
         assertEquals(View.VISIBLE, call.getVisibility());
         assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, search.getImportantForAccessibility());
     }
+
+    @Test public void separatedHeaderTitlePillStaysFixedCenteredWhenUnreadCounterAppears() {
+        final int barWidth = 1080;
+        final int rightInset = 156; // 52dp @ 3x
+        final int baseLeftInset = 156;
+        final int desiredPillWidth = 480;
+
+        int baseMaxW = LagramChatHeaderLayout.maxCenteredPillWidth(barWidth, baseLeftInset, rightInset);
+        int baseWidth = Math.min(baseMaxW, desiredPillWidth);
+        int baseLeft = LagramChatHeaderLayout.centeredPillLeft(barWidth, baseLeftInset, rightInset, baseWidth, 0f);
+        assertEquals(barWidth / 2, baseLeft + baseWidth / 2);
+
+        for (int badgeExtra : new int[]{60, 96, 132, 168}) {
+            int leftWithBadge = baseLeftInset + badgeExtra;
+            int maxW = LagramChatHeaderLayout.maxCenteredPillWidth(barWidth, leftWithBadge, rightInset);
+            int pillW = Math.min(maxW, desiredPillWidth);
+            int left = LagramChatHeaderLayout.centeredPillLeft(barWidth, leftWithBadge, rightInset, pillW, 0f);
+            assertEquals("Center must stay locked at bar midpoint", barWidth / 2, left + pillW / 2);
+            assertTrue("Must not overlap back pill", left >= leftWithBadge);
+            assertTrue("Must not overlap right avatar", left + pillW <= barWidth - rightInset);
+        }
+    }
 }

@@ -2398,7 +2398,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int rightOffset = hasAvatar ? menuWidthWithPadding : Math.max(menuWidthWithPadding, p + s);
         final int leftDefault = (hasAvatar ? (hasBackButton ? s + p : 0) : (s + p)) + chatHeaderBackExtraWidth();
         final int rightDefault = getMeasuredWidth() - rightOffset;
-        final int widthDefault = rightDefault - leftDefault;
+        final int widthDefault = separatedChatHeader && !isSearchFieldVisible && !actionModeVisible
+                ? org.telegram.ui.lagram.LagramChatHeaderLayout.maxCenteredPillWidth(getMeasuredWidth(), leftDefault, rightOffset)
+                : (rightDefault - leftDefault);
         return Math.max(separatedChatHeader ? 0 : dp(72), widthDefault - p * 2);
     }
 
@@ -2557,9 +2559,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int widthDefault = rightDefault - leftDefault;
                 final int left, right;
                 if (chatAvatarContainer != null) {
-                    final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
-                    left = (rightDefault + leftDefault - width) / 2;
-                    right = left + width;
+                    final float expandFactor = Math.max(searchFactor, actionModeFactor);
+                    if (separatedChatHeader) {
+                        final int maxCenteredWidth = org.telegram.ui.lagram.LagramChatHeaderLayout.maxCenteredPillWidth(getWidth(), leftDefault, rightOffset);
+                        final int collapsedWidth = Math.min(maxCenteredWidth, (int) animatorAvatarContainerWidth.getFactor() + p * 2);
+                        final int width = lerp(collapsedWidth, widthDefault, expandFactor);
+                        left = org.telegram.ui.lagram.LagramChatHeaderLayout.centeredPillLeft(getWidth(), leftDefault, rightOffset, width, expandFactor);
+                        right = left + width;
+                    } else {
+                        final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, expandFactor);
+                        left = (rightDefault + leftDefault - width) / 2;
+                        right = left + width;
+                    }
 
                     final float translationX = left
                             - ((MarginLayoutParams)(chatAvatarContainer.getLayoutParams())).leftMargin

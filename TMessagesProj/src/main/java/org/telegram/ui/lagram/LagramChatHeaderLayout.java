@@ -69,4 +69,26 @@ public final class LagramChatHeaderLayout {
             else child.layout(0, 0, 0, 0);
         }
     }
+
+    /**
+     * Maximum width of the center title pill when strictly centered on the bar midpoint without
+     * overlapping either the left back pill (including unread counter) or the right avatar/menu.
+     */
+    public static int maxCenteredPillWidth(int barWidth, int leftInset, int rightInset) {
+        final int symmetricSide = Math.max(leftInset, rightInset);
+        return Math.max(0, barWidth - symmetricSide * 2);
+    }
+
+    /**
+     * Computes the left coordinate of the separated chat header center pill so it stays anchored
+     * to the horizontal midpoint of the bar regardless of unread badge expansion, while smoothly
+     * blending to full available width during search/action mode and never overlapping side buttons.
+     */
+    public static int centeredPillLeft(int barWidth, int leftInset, int rightInset, int pillWidth, float expandFactor) {
+        final int rightBound = barWidth - rightInset;
+        final int centeredLeft = (barWidth - pillWidth) / 2;
+        final int expandedLeft = (rightBound + leftInset - pillWidth) / 2;
+        final int targetLeft = Math.round(centeredLeft + (expandedLeft - centeredLeft) * expandFactor);
+        return Math.max(leftInset, Math.min(rightBound - pillWidth, targetLeft));
+    }
 }
