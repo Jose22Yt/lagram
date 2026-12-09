@@ -12722,21 +12722,41 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private boolean lagramProfileSurfaceInitialized;
     private boolean lastLagramProfileGlass;
+    private boolean lastLagramProfileDark;
     private int lastLagramProfileBgColor;
+    private final float[] lagramProfileHsv = new float[3];
+
+    private int computeAdaptiveProfileFragmentColor(int bgColor, boolean isDark) {
+        if (!isDark) {
+            return ColorUtils.blendARGB(Color.WHITE, bgColor, 0.14f);
+        }
+        Color.colorToHSV(bgColor, lagramProfileHsv);
+        if (lagramProfileHsv[1] > 0.05f) {
+            lagramProfileHsv[1] = Math.min(0.88f, Math.max(lagramProfileHsv[1] * 1.18f, lagramProfileHsv[1] + 0.08f));
+        }
+        lagramProfileHsv[2] = Math.max(0.14f, Math.min(0.28f, lagramProfileHsv[2] * 0.68f));
+        return Color.HSVToColor(0xEB, lagramProfileHsv);
+    }
 
     private void updateLagramProfileSurfaceColors() {
         if (listView == null) {
             return;
         }
+        final boolean isDark = Theme.isCurrentThemeDark();
         final boolean hasProfileColor = topView != null && topView.hasColorById && topView.color1 != 0;
         final int targetBg = hasProfileColor ? topView.color1 : getThemedColor(Theme.key_windowBackgroundGray);
-        if (lagramProfileSurfaceInitialized && lastLagramProfileGlass == hasProfileColor && lastLagramProfileBgColor == targetBg) {
+        if (lagramProfileSurfaceInitialized
+                && lastLagramProfileGlass == hasProfileColor
+                && lastLagramProfileDark == isDark
+                && lastLagramProfileBgColor == targetBg) {
             return;
         }
         lagramProfileSurfaceInitialized = true;
         lastLagramProfileGlass = hasProfileColor;
+        lastLagramProfileDark = isDark;
         lastLagramProfileBgColor = targetBg;
         listView.setBackgroundColor(targetBg);
+        listView.setSectionBackgroundColorOverride(hasProfileColor ? computeAdaptiveProfileFragmentColor(targetBg, isDark) : 0);
         if (fragmentView != null) {
             fragmentView.setBackgroundColor(targetBg);
         }
@@ -13560,7 +13580,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 case VIEW_TYPE_LOCATION:
                     view = new ProfileLocationCell(mContext, resourcesProvider);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
                 case VIEW_TYPE_HOURS:
                     view = new ProfileHoursCell(mContext, resourcesProvider) {
@@ -13569,7 +13588,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             return dontApplyPeerColor(color, false);
                         }
                     };
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
                 case VIEW_TYPE_VERSION:
                 default: {
@@ -13613,7 +13631,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_PREMIUM_TEXT_CELL:
                 case VIEW_TYPE_STARS_TEXT_CELL:
                     view = new ProfilePremiumCell(mContext, viewType == VIEW_TYPE_PREMIUM_TEXT_CELL ? 0 : 1, resourcesProvider);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
                 case VIEW_TYPE_CHANNEL:
                     view = new ProfileChannelCell(ProfileActivity.this) {
@@ -13634,7 +13651,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     });
                     frameLayout.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL, 18, 14, 18, 14));
                     view = frameLayout;
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
             }
             if (viewType != VIEW_TYPE_SHARED_MEDIA) {

@@ -3345,6 +3345,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private int sectionPadding;
     private boolean sectionTopPadding;
     protected boolean segmentedSections;
+    private int sectionBackgroundColorOverride;
+
+    public void setSectionBackgroundColorOverride(int color) {
+        if (sectionBackgroundColorOverride != color) {
+            sectionBackgroundColorOverride = color;
+            invalidate();
+        }
+    }
     public boolean applyPaddingToSections = false;
     /**
      * A section item showing content of its own above its top, e.g. pages scrolled under the header: the top of its section
@@ -3789,7 +3797,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private void drawSectionsBackgroundsInternal(Canvas canvas) {
         if (segmentedSections) {
-            int background = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            int background = sectionBackgroundColorOverride != 0
+                ? sectionBackgroundColorOverride
+                : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 if (child.getVisibility() == View.VISIBLE && child.getAlpha() > 0 && sectionsItemDecoration.isSectionItem.run(child)) {
@@ -3931,6 +3941,22 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
+        if (sectionBackgroundColorOverride != 0) {
+            sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
+            sectionBackgroundPaint.setColor(multAlpha(sectionBackgroundColorOverride, alpha));
+            if (topRadius <= 0 && bottomRadius <= 0) {
+                canvas.drawRect(rect, sectionBackgroundPaint);
+            } else if (topRadius == bottomRadius) {
+                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
+            } else {
+                sectionBackgroundPath.rewind();
+                radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+                radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+                sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
+                canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+            }
+            return;
+        }
         drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);
     }
 
