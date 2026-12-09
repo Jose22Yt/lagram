@@ -12,7 +12,10 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextPaint;
@@ -29,8 +32,12 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
@@ -67,6 +74,7 @@ import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.glass.GlassTabView;
 import org.telegram.ui.Stories.recorder.StoryEntry;
 import org.telegram.ui.lagram.focus.LagramMessageMenuBar;
+import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceColor;
 
 import java.util.ArrayList;
@@ -1071,6 +1079,438 @@ public final class LagramSettingsComponents {
                 UItem item = UItem.ofFactory(Factory.class);
                 item.id = id;
                 item.intValue = mode;
+                return item;
+            }
+        }
+    }
+
+    // =============================================================================================
+    // RealChatMessageFocusPreviewCell (Estilo 3 — Escenario Real + Reacciones Glass)
+    // Uses 100% REAL Lagram chat components: actual chat wallpaper, real ChatMessageCell bubbles,
+    // real hardware RenderEffect blur, real native Liquid Glass reactions pill & real
+    // ActionBarPopupWindowLayout + LagramMessageMenuBar (Lista / Cuadrícula / Cápsula).
+    // =============================================================================================
+    public static class RealChatMessageFocusPreviewCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+
+        private static final String[] PREVIEW_REACTIONS = {"\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDD25", "\uD83D\uDE02", "\uD83D\uDE4F"};
+
+        private final Theme.ResourcesProvider resourcesProvider;
+        private final LinearLayout backgroundLayer;
+        private final View dimOverlay;
+        private final LinearLayout foregroundStage;
+        private final LinearLayout reactionsPill;
+        private final ChatMessageCell bgTopCell;
+        private final ChatMessageCell bgBottomCell;
+        private final ChatMessageCell focalCell;
+        private final BlurredBackgroundDrawableViewFactory liveGlassFactory;
+        private final BlurredBackgroundDrawable reactionsGlass;
+        private final Rect wallpaperBounds = new Rect();
+        private final Paint scrimGlassPaint = new Paint();
+        private final Runnable refreshOnFrame = this::updatePreview;
+
+        private BackgroundGradientDrawable gradientWallpaper;
+        private BackgroundGradientDrawable.Disposable backgroundGradientDisposable;
+        private ColorDrawable fallbackBgDrawable;
+
+        private ActionBarPopupWindow.ActionBarPopupWindowLayout menuPreview;
+        private BlurredBackgroundDrawable menuGlass;
+        private LagramMessageMenuBar menuBar;
+        private int menuStyle = -1;
+
+        private boolean userFocused = true;
+        private boolean lastFocusEnabled;
+        private boolean lastFocusBlur;
+        private float focusProgress = 1f;
+        private float lastAppliedBlurRadius = -1f;
+        private SpringAnimation focusSpring;
+
+        @SuppressLint("ClickableViewAccessibility")
+        public RealChatMessageFocusPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+            super(context);
+            this.resourcesProvider = resourcesProvider;
+            setClipChildren(true);
+            setClipToPadding(true);
+
+            final int currentAccount = UserConfig.selectedAccount;
+
+            // Live GlassSource rendering the real chat wallpaper so Liquid Glass AGSL shader refracts it cleanly
+            GlassSource wallpaperGlassSource = (canvas, left, top, right, bottom) -> {
+                drawRealWallpaper(canvas, getWidth(), getHeight(), false);
+                if (focusProgress > 0.01f) {
+                    scrimGlassPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, Math.round(68 * focusProgress)));
+                    canvas.drawRect(left, top, right, bottom, scrimGlassPaint);
+                }
+            };
+            liveGlassFactory = new BlurredBackgroundDrawableViewFactory(wallpaperGlassSource);
+            liveGlassFactory.setSourceRootView(new ViewPositionWatcher(this), this);
+            liveGlassFactory.setLiquidGlassEffectAllowed(true);
+
+            // 1. Background real chat layer (blurred via RenderEffect when focused)
+            backgroundLayer = new LinearLayout(context) {
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    drawRealWallpaper(canvas, getWidth(), getHeight(), true);
+                    drawCellBackgroundInParent(canvas, bgTopCell);
+                    drawCellBackgroundInParent(canvas, bgBottomCell);
+                }
+            };
+            backgroundLayer.setWillNotDraw(false);
+            backgroundLayer.setOrientation(LinearLayout.VERTICAL);
+            backgroundLayer.setPadding(0, dp(10), 0, dp(10));
+
+            bgTopCell = createInertChatCell(context, currentAccount, resourcesProvider);
+            bgBottomCell = createInertChatCell(context, currentAccount, resourcesProvider);
+            backgroundLayer.addView(bgTopCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            View middleSpacer = new View(context);
+            backgroundLayer.addView(middleSpacer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, dp(104)));
+            backgroundLayer.addView(bgBottomCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            addView(backgroundLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+            // 2. Subtle dark focus scrim between blurred background and lifted foreground
+            dimOverlay = new View(context);
+            dimOverlay.setBackgroundColor(Color.BLACK);
+            dimOverlay.setAlpha(0f);
+            addView(dimOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+            // 3. Foreground focal stage: Liquid Glass reactions pill + lifted real ChatMessageCell + real menu
+            foregroundStage = new LinearLayout(context) {
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    drawCellBackgroundInParent(canvas, focalCell);
+                }
+            };
+            foregroundStage.setWillNotDraw(false);
+            foregroundStage.setOrientation(LinearLayout.VERTICAL);
+            foregroundStage.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            foregroundStage.setClipChildren(false);
+            foregroundStage.setClipToPadding(false);
+            foregroundStage.setPadding(0, dp(12), 0, dp(14));
+
+            // Floating Liquid Glass reactions pill
+            reactionsPill = new LinearLayout(context);
+            reactionsPill.setOrientation(LinearLayout.HORIZONTAL);
+            reactionsPill.setGravity(Gravity.CENTER_VERTICAL);
+            reactionsPill.setPadding(dp(14), dp(8), dp(14), dp(8));
+            reactionsGlass = liveGlassFactory.create(reactionsPill, BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider));
+            reactionsGlass.setRadius(dp(22));
+            reactionsGlass.setPadding(dp(4));
+            reactionsPill.setBackground(reactionsGlass);
+            for (int i = 0; i < PREVIEW_REACTIONS.length; i++) {
+                TextView emojiView = new TextView(context);
+                emojiView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+                emojiView.setIncludeFontPadding(false);
+                emojiView.setGravity(Gravity.CENTER);
+                emojiView.setText(Emoji.replaceEmoji(PREVIEW_REACTIONS[i], emojiView.getPaint().getFontMetricsInt(), false));
+                reactionsPill.addView(emojiView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                        Gravity.CENTER_VERTICAL, i == 0 ? 0 : 10, 0, 0, 0));
+            }
+            foregroundStage.addView(reactionsPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                    Gravity.START, 12, 0, 12, 4));
+
+            // Lifted real ChatMessageCell
+            focalCell = createInertChatCell(context, currentAccount, resourcesProvider);
+            focalCell.setPivotX(dp(24));
+            foregroundStage.addView(focalCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            addView(foregroundStage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+
+            buildMessages();
+            lastFocusEnabled = LagramConfig.messageFocusEnabled;
+            lastFocusBlur = LagramConfig.messageFocusBlur;
+            userFocused = lastFocusEnabled;
+            focusProgress = userFocused ? 1f : 0f;
+
+            // Tap preview to interactively test the real focus spring + blur + Liquid Glass menu
+            setClickable(true);
+            setOnClickListener(v -> {
+                if (!LagramConfig.messageFocusEnabled) {
+                    animateFocusTo(0f);
+                    return;
+                }
+                userFocused = !userFocused;
+                animateFocusTo(userFocused ? 1f : 0f);
+            });
+        }
+
+        private static ChatMessageCell createInertChatCell(Context context, int account, Theme.ResourcesProvider resourcesProvider) {
+            ChatMessageCell cell = new ChatMessageCell(context, account, false, null, resourcesProvider) {
+                @Override
+                public boolean onTouchEvent(MotionEvent event) {
+                    return false;
+                }
+            };
+            cell.setDelegate(new ChatMessageCell.ChatMessageCellDelegate() {
+                @Override
+                public boolean canPerformActions() {
+                    return false;
+                }
+            });
+            cell.isChat = false;
+            cell.setFullyDraw(true);
+            return cell;
+        }
+
+        private void drawCellBackgroundInParent(Canvas canvas, ChatMessageCell cell) {
+            if (cell != null && cell.getVisibility() == VISIBLE && cell.drawBackgroundInParent() && cell.currentBackgroundDrawable != null) {
+                canvas.save();
+                canvas.translate(cell.getX(), cell.getY());
+                if (cell.getScaleX() != 1f || cell.getScaleY() != 1f) {
+                    canvas.scale(cell.getScaleX(), cell.getScaleY(), cell.getPivotX(), cell.getPivotY());
+                }
+                cell.setBackgroundTopY(true);
+                cell.currentBackgroundDrawable.draw(canvas);
+                canvas.restore();
+            }
+        }
+
+        private void buildMessages() {
+            int currentAccount = UserConfig.selectedAccount;
+            int now = (int) (System.currentTimeMillis() / 1000);
+            long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
+
+            bgTopCell.setMessageObject(RealChatMessagesPreviewCell.createMessage(currentAccount, selfId, 11, now - 120,
+                    LocaleController.getString(R.string.LagramPreviewOutgoing), true), null, false, false, false);
+            focalCell.setMessageObject(RealChatMessagesPreviewCell.createMessage(currentAccount, selfId, 12, now - 60,
+                    LocaleController.getString(R.string.LagramPreviewMenuMessage), false), null, false, false, false);
+            bgBottomCell.setMessageObject(RealChatMessagesPreviewCell.createMessage(currentAccount, selfId, 13, now,
+                    LocaleController.getString(R.string.LagramPreviewIncoming), true), null, false, false, false);
+        }
+
+        private void updateMenuPreview() {
+            int style = LagramConfig.messageFocusStyle;
+            if (menuPreview != null && menuStyle != style) {
+                if (menuBar != null) {
+                    menuBar.cancelExpandAnimation();
+                    menuBar = null;
+                }
+                foregroundStage.removeView(menuPreview);
+                menuPreview = null;
+                menuGlass = null;
+            }
+            if (menuPreview != null) {
+                return;
+            }
+            menuStyle = style;
+            menuPreview = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), resourcesProvider);
+            menuPreview.setFitItems(true);
+            menuGlass = liveGlassFactory.create(menuPreview, BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider));
+            menuGlass.setRadius(dp(style == LagramConfig.FOCUS_STYLE_CAPSULE ? 24 : 16));
+            menuGlass.setPadding(dp(6));
+            menuPreview.setBackground(menuGlass);
+
+            int[] strings = {R.string.Reply, R.string.Copy, R.string.Forward};
+            int[] icons = {R.drawable.msg_reply_small, R.drawable.msg_copy, R.drawable.msg_forward};
+            ActionBarMenuSubItem[] actions = new ActionBarMenuSubItem[strings.length];
+            for (int i = 0; i < actions.length; i++) {
+                actions[i] = new ActionBarMenuSubItem(getContext(), i == 0, i == actions.length - 1, resourcesProvider);
+                actions[i].setTextAndIcon(LocaleController.getString(strings[i]), icons[i]);
+                menuPreview.addView(actions[i], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46));
+            }
+            foregroundStage.addView(menuPreview, LayoutHelper.createLinear(
+                    LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.START, 10, 4, 10, 0));
+            if (style != LagramConfig.FOCUS_STYLE_LIST) {
+                menuBar = LagramMessageMenuBar.create(actions, style, resourcesProvider, menuPreview,
+                        getWidth() > 0 ? getWidth() - dp(32) : dp(280), false, this::requestLayout);
+            }
+            applyFocusVisuals();
+        }
+
+        public void refreshPreview() {
+            removeCallbacks(refreshOnFrame);
+            postOnAnimation(refreshOnFrame);
+        }
+
+        private void updatePreview() {
+            boolean enabled = LagramConfig.messageFocusEnabled;
+            boolean blur = LagramConfig.messageFocusBlur;
+            boolean styleChanged = menuStyle != -1 && menuStyle != LagramConfig.messageFocusStyle;
+
+            updateMenuPreview();
+
+            if (enabled != lastFocusEnabled) {
+                lastFocusEnabled = enabled;
+                userFocused = enabled;
+                animateFocusTo(enabled ? 1f : 0f);
+            } else if (styleChanged && enabled) {
+                userFocused = true;
+                focusProgress = 0.65f;
+                animateFocusTo(1f);
+            } else if (blur != lastFocusBlur) {
+                lastFocusBlur = blur;
+                applyFocusVisuals();
+            } else {
+                applyFocusVisuals();
+            }
+
+            refreshCell(bgTopCell);
+            refreshCell(focalCell);
+            refreshCell(bgBottomCell);
+            if (reactionsGlass != null) {
+                reactionsGlass.updateColors();
+            }
+            if (menuGlass != null) {
+                menuGlass.updateColors();
+            }
+            backgroundLayer.invalidate();
+            foregroundStage.invalidate();
+            invalidate();
+        }
+
+        private static void refreshCell(ChatMessageCell cell) {
+            if (cell == null) return;
+            if (cell.currentBackgroundDrawable != null) {
+                cell.currentBackgroundDrawable.forceInvalidatePath = true;
+            }
+            cell.forceResetMessageObject();
+            cell.invalidate();
+        }
+
+        private void animateFocusTo(float target) {
+            if (focusSpring != null) {
+                focusSpring.cancel();
+            }
+            focusSpring = new SpringAnimation(new FloatValueHolder(focusProgress * 1000f));
+            focusSpring.setSpring(new SpringForce(target * 1000f)
+                    .setStiffness(380f)
+                    .setDampingRatio(0.82f));
+            focusSpring.addUpdateListener((animation, value, velocity) -> {
+                focusProgress = Utilities.clamp(value / 1000f, 0f, 1f);
+                applyFocusVisuals();
+            });
+            focusSpring.start();
+        }
+
+        private void applyFocusVisuals() {
+            final float p = focusProgress;
+            final boolean allowBlur = LagramConfig.messageFocusEnabled && LagramConfig.messageFocusBlur;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                float radius = allowBlur ? dp(11) * p : 0f;
+                if (Math.abs(radius - lastAppliedBlurRadius) > 0.25f) {
+                    lastAppliedBlurRadius = radius;
+                    if (radius > 0.5f) {
+                        backgroundLayer.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+                    } else {
+                        backgroundLayer.setRenderEffect(null);
+                    }
+                }
+            }
+            dimOverlay.setAlpha(0.28f * p);
+
+            float bubbleScale = 1f + 0.03f * p;
+            focalCell.setScaleX(bubbleScale);
+            focalCell.setScaleY(bubbleScale);
+            focalCell.setTranslationY(-dp(2) * p);
+            foregroundStage.invalidate();
+
+            reactionsPill.setAlpha(p);
+            float reactScale = 0.86f + 0.14f * p;
+            reactionsPill.setScaleX(reactScale);
+            reactionsPill.setScaleY(reactScale);
+            reactionsPill.setTranslationY(dp(6) * (1f - p));
+
+            if (menuPreview != null) {
+                float menuAlpha = LagramConfig.messageFocusEnabled ? p : 0.92f;
+                menuPreview.setAlpha(menuAlpha);
+                float menuScale = LagramConfig.messageFocusEnabled ? (0.90f + 0.10f * p) : 1f;
+                menuPreview.setScaleX(menuScale);
+                menuPreview.setScaleY(menuScale);
+                menuPreview.setTranslationY(-dp(6) * (1f - p));
+            }
+        }
+
+        private void drawRealWallpaper(Canvas canvas, int w, int h, boolean trackDisposable) {
+            if (w <= 0 || h <= 0) return;
+            Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
+            if (SharedConfig.compactMode) {
+                int color = Theme.getColor(Theme.key_chat_compact_background, resourcesProvider);
+                if (fallbackBgDrawable == null || fallbackBgDrawable.getColor() != color) {
+                    fallbackBgDrawable = new ColorDrawable(color);
+                }
+                wallpaper = fallbackBgDrawable;
+            }
+            BackgroundGradientDrawable gradient = wallpaper instanceof BackgroundGradientDrawable
+                    ? (BackgroundGradientDrawable) wallpaper : null;
+            if (trackDisposable && gradient != gradientWallpaper) {
+                releaseGradientWallpaper();
+                gradientWallpaper = gradient;
+            }
+            if (wallpaper != null) {
+                wallpaper.copyBounds(wallpaperBounds);
+                if (wallpaper instanceof ColorDrawable || wallpaper instanceof GradientDrawable || wallpaper instanceof MotionBackgroundDrawable) {
+                    wallpaper.setBounds(0, 0, w, h);
+                    if (gradient != null && trackDisposable) {
+                        backgroundGradientDisposable = gradient.drawExactBoundsSize(canvas, this);
+                    } else {
+                        wallpaper.draw(canvas);
+                    }
+                } else {
+                    StoryEntry.drawBackgroundDrawable(canvas, wallpaper, w, h);
+                }
+                wallpaper.setBounds(wallpaperBounds);
+            }
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            if (menuBar != null && w != oldw) {
+                menuBar.updateAvailableWidth(Math.max(dp(80), w - dp(32)));
+            }
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewWallpapper);
+            refreshPreview();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewWallpapper);
+            removeCallbacks(refreshOnFrame);
+            if (focusSpring != null) {
+                focusSpring.cancel();
+                focusSpring = null;
+            }
+            releaseGradientWallpaper();
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            refreshPreview();
+        }
+
+        private void releaseGradientWallpaper() {
+            if (backgroundGradientDisposable != null) {
+                backgroundGradientDisposable.dispose();
+                backgroundGradientDisposable = null;
+            }
+            gradientWallpaper = null;
+        }
+
+        public static class Factory extends UItem.UItemFactory<RealChatMessageFocusPreviewCell> {
+            static { setup(new Factory()); }
+
+            @Override
+            public RealChatMessageFocusPreviewCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+                return new RealChatMessageFocusPreviewCell(context, resourcesProvider);
+            }
+
+            @Override
+            public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                ((RealChatMessageFocusPreviewCell) view).refreshPreview();
+            }
+
+            @Override
+            public boolean isClickable() {
+                return false;
+            }
+
+            public static UItem of(int id) {
+                UItem item = UItem.ofFactory(Factory.class);
+                item.id = id;
                 return item;
             }
         }

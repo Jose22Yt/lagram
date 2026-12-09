@@ -111,6 +111,8 @@ public class LagramChatsActivity extends UniversalFragment {
             View child = listView.getChildAt(i);
             if (child instanceof LagramSettingsComponents.RealChatMessagesPreviewCell) {
                 ((LagramSettingsComponents.RealChatMessagesPreviewCell) child).refreshPreview();
+            } else if (child instanceof LagramSettingsComponents.RealChatMessageFocusPreviewCell) {
+                ((LagramSettingsComponents.RealChatMessageFocusPreviewCell) child).refreshPreview();
             }
         }
     }
@@ -153,8 +155,7 @@ public class LagramChatsActivity extends UniversalFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramMessageFocusHeader)));
-            items.add(LagramSettingsComponents.RealChatMessagesPreviewCell.Factory.of(
-                    ID_PREVIEW_CHAT_FOCUS, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_MESSAGE_MENU));
+            items.add(LagramSettingsComponents.RealChatMessageFocusPreviewCell.Factory.of(ID_PREVIEW_CHAT_FOCUS));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FOCUS_ENABLED,
                     R.drawable.msg_discussion,
@@ -209,8 +210,7 @@ public class LagramChatsActivity extends UniversalFragment {
 
         if (subPage == SUB_FOCUS_AND_SIZE) {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramMessageFocusHeader)));
-            items.add(LagramSettingsComponents.RealChatMessagesPreviewCell.Factory.of(
-                    ID_PREVIEW_CHAT_FOCUS, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_MESSAGE_MENU));
+            items.add(LagramSettingsComponents.RealChatMessageFocusPreviewCell.Factory.of(ID_PREVIEW_CHAT_FOCUS));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_FOCUS_ENABLED,
                     R.drawable.msg_discussion,
