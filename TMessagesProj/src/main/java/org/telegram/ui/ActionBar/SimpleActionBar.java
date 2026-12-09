@@ -93,6 +93,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private boolean actionModeVisible;
 
     private BlurredBackgroundDrawable glassBack;
+    private BlurredBackgroundDrawable glassTitle;
+    private final RectF titlePillRect = new RectF();
     private BlurredBackgroundDrawable glassMenu;
     private BlurredBackgroundDrawable glassDone;
     private BlurredBackgroundDrawable glassSearchClose;
@@ -162,6 +164,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         final BlurredBackgroundColorProvider buttonsColors = buttonsGlassColorProvider != null ? buttonsGlassColorProvider : glassColorProvider;
         glassBack = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
+        glassTitle = (glassFactory != null ? glassFactory : factory).create(this).setColorProvider(glassColorProvider != null ? glassColorProvider : buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassMenu = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassDone = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassSearchClose = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
@@ -199,6 +202,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     public void updateButtonsGlassColors() {
         if (glassBack != null) {
             glassBack.updateColors();
+            if (glassTitle != null) glassTitle.updateColors();
             glassMenu.updateColors();
             glassDone.updateColors();
             glassSearchClose.updateColors();
@@ -403,6 +407,15 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassSearchClose.draw(canvas);
         }
 
+        if (glassTitle != null) {
+            final float titleGlassAlpha = computeTitlePill(titlePillRect);
+            if (titleGlassAlpha > 0.01f && titlePillRect.width() > 0) {
+                glassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
+                glassTitle.setAlpha((int) (255 * titleGlassAlpha));
+                glassTitle.draw(canvas);
+            }
+        }
+
         super.dispatchDraw(canvas);
     }
 
@@ -438,6 +451,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             occlusionPath.addRoundRect(occlusionRect, occlusionRect.height() / 2f, occlusionRect.height() / 2f, Path.Direction.CW);
             shapes.run(occlusionPath);
         }
+        if (glassTitle != null && computeTitlePill(occlusionRect) > 0.01f && occlusionRect.width() > 0) {
+            occlusionPath.rewind();
+            occlusionPath.addRoundRect(occlusionRect, occlusionRect.height() / 2f, occlusionRect.height() / 2f, Path.Direction.CW);
+            shapes.run(occlusionPath);
+        }
         for (int i = 0, N = getChildCount(); i < N; i++) {
             final View child = getChildAt(i);
             if (isOwnChild(child) || child.getVisibility() != VISIBLE || child.getAlpha() <= 0 || !(child.getBackground() instanceof BlurredBackgroundDrawable)) continue;
@@ -467,6 +485,59 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      * Visible bounds of the right pill: the menu or the action mode buttons, morphing into the search field.
      * Returns the pill alpha; a pill narrower than a single button shrinks as a circle.
      */
+    private float computeTitlePill(RectF rect) {
+        if (titleLayout == null || titleLayout.getVisibility() != VISIBLE || titleLayout.getAlpha() <= 0.01f) {
+            return 0f;
+        }
+        final float alpha = titleLayout.getAlpha() * (1f - Math.max(getSearchFactor(), getActionModeFactor()));
+        if (alpha <= 0.01f) {
+            return 0f;
+        }
+        final SimpleTextView tv = titleLayout.titleViews[0];
+        if (tv == null || tv.getVisibility() != VISIBLE || android.text.TextUtils.isEmpty(tv.getText())) {
+            return 0f;
+        }
+        float contentW = tv.getExactWidth();
+        if (titleLayout.subtitleView != null && titleLayout.subtitleView.getVisibility() == VISIBLE && !android.text.TextUtils.isEmpty(titleLayout.subtitleView.getText())) {
+            contentW = Math.max(contentW, titleLayout.subtitleView.getExactWidth());
+        }
+        if (contentW <= 0f) {
+            return 0f;
+        }
+        final int p = dp(6);
+        final float half = dp(23);
+        final float cy = getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f;
+        float leftLimit = p;
+        if (backButton != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0.05f) {
+            leftLimit = Math.max(leftLimit, backButton.getX() + backButton.getWidth() + dp(8));
+        }
+        float rightLimit = getWidth() - p;
+        if (glassMenu != null && computeMenuPill(menuPillRect) > 0.05f && menuPillRect.width() > 0) {
+            rightLimit = Math.min(rightLimit, menuPillRect.left - dp(8));
+        }
+        if (doneButton != null && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0.05f) {
+            rightLimit = Math.min(rightLimit, doneButton.getX() - dp(8));
+        }
+        final float maxW = rightLimit - leftLimit;
+        if (maxW < dp(48)) {
+            return 0f;
+        }
+        final float pillW = Math.min(maxW, Math.max(dp(76), contentW + dp(34)));
+        float cx = getWidth() / 2f + titleLayout.getTranslationX();
+        float left = cx - pillW / 2f;
+        float right = cx + pillW / 2f;
+        if (left < leftLimit) {
+            left = leftLimit;
+            right = Math.min(rightLimit, left + pillW);
+        }
+        if (right > rightLimit) {
+            right = rightLimit;
+            left = Math.max(leftLimit, right - pillW);
+        }
+        rect.set(left, cy - half, right, cy + half);
+        return alpha;
+    }
+
     private float computeMenuPill(RectF rect) {
         final int p = dp(6);
         final float half = dp(23);
@@ -760,6 +831,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (glassBack != null) {
             glassBack.updateColors();
+            if (glassTitle != null) glassTitle.updateColors();
         }
         if (glassMenu != null) {
             glassMenu.updateColors();

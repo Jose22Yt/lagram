@@ -188,7 +188,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        if (bg != null) {
+        if (bg != null && (blurredBackgroundDrawable == null || blurredBackgroundDrawable.getAlpha() < 255)) {
             bg.setBounds(
                 getPaddingLeft(),
                 getPaddingTop(),

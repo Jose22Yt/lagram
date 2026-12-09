@@ -58,7 +58,7 @@ public final class ProfileButtonsGlass {
     public static final BlurredBackgroundColorProvider NO_COLORS = new BlurredBackgroundColorProvider() {
         @Override
         public int getShadowColor() {
-            return 0;
+            return 0x28000000;
         }
 
         @Override
@@ -68,12 +68,12 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
-            return 0;
+            return 0x46FFFFFF;
         }
 
         @Override
         public int getStrokeColorBottom() {
-            return 0;
+            return 0x32FFFFFF;
         }
     };
 

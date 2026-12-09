@@ -128,9 +128,9 @@ half4 main(in float2 fragCoord) {
   half bounceDot = max(dot(nrm, half2(0.38, 0.925)), half(0.0));
   half topArc = max(-nrm.y, half(0.0));
   half botArc = max(nrm.y, half(0.0));
-  half directionalRim = half(0.26)
-      + half(0.74) * (keyDot * keyDot * half(0.85) + topArc * half(0.25))
-      + half(0.48) * (bounceDot * bounceDot * half(0.75) + botArc * half(0.20));
+  half directionalRim = half(0.38)
+      + half(0.66) * (keyDot * keyDot * half(0.85) + topArc * half(0.25))
+      + half(0.44) * (bounceDot * bounceDot * half(0.75) + botArc * half(0.20));
 
   half distBand = half(distIn * invBand);
   half depthNorm = clamp(half(distIn / minHalf), half(0.0), half(1.0));
