@@ -20,6 +20,9 @@ import org.telegram.ui.Components.UniversalFragment;
  */
 public abstract class LagramUniversalSettingsFragment extends UniversalFragment {
 
+    private int lastAppliedBackdropColor;
+    private boolean hasAppliedBackdrop;
+
     @Override
     protected boolean useSimpleActionBar() {
         return true;
@@ -45,14 +48,37 @@ public abstract class LagramUniversalSettingsFragment extends UniversalFragment 
         return super.getSimpleGlassBackgroundColor();
     }
 
+    protected void applyLagramBackdrop() {
+        if (fragmentView == null || listView == null) {
+            return;
+        }
+        final int bg = getSimpleGlassBackgroundColor();
+        if (hasAppliedBackdrop && bg == lastAppliedBackdropColor) {
+            return;
+        }
+        hasAppliedBackdrop = true;
+        lastAppliedBackdropColor = bg;
+        fragmentView.setBackgroundColor(bg);
+        listView.setBackgroundColor(bg);
+        glassEngine.invalidateThemedColors();
+    }
+
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
         setHasOwnBackground(true);
+        hasAppliedBackdrop = false;
         View view = super.createView(context);
         if (simpleActionBar != null) {
             simpleActionBar.setDrawTitlePill(false);
         }
+        applyLagramBackdrop();
         return view;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyLagramBackdrop();
     }
 }

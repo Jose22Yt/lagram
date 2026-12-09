@@ -1385,7 +1385,7 @@ public final class LagramSettingsComponents {
             final boolean allowBlur = LagramConfig.messageFocusEnabled && LagramConfig.messageFocusBlur;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 float radius = allowBlur ? dp(11) * p : 0f;
-                if (Math.abs(radius - lastAppliedBlurRadius) > 0.25f) {
+                if (Math.abs(radius - lastAppliedBlurRadius) > 0.25f || (radius <= 0.5f && lastAppliedBlurRadius > 0.5f)) {
                     lastAppliedBlurRadius = radius;
                     if (radius > 0.5f) {
                         backgroundLayer.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
@@ -1472,6 +1472,10 @@ public final class LagramSettingsComponents {
             if (focusSpring != null) {
                 focusSpring.cancel();
                 focusSpring = null;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backgroundLayer != null) {
+                backgroundLayer.setRenderEffect(null);
+                lastAppliedBlurRadius = -1f;
             }
             releaseGradientWallpaper();
             super.onDetachedFromWindow();
