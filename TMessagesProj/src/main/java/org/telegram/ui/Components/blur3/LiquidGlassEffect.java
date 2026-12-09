@@ -13,6 +13,7 @@ import org.telegram.messenger.R;
 import java.util.Arrays;
 
 @RequiresApi(api = 33)
+/** iOS 27 Liquid Glass runtime shader controller (120Hz FP16 color + FP32 optical meniscus). */
 public class LiquidGlassEffect {
 
     private static String plainShaderCode;
