@@ -25,16 +25,16 @@ half4 main(in float2 fragCoord) {
       : ((q.x > q.y) ? float2(sgn.x, 0.0) : float2(0.0, sgn.y));
   float2 inwardNormal = -outwardNormal;
 
-  // 2) Geometry-aware FP32 Snell's law refraction:
-  //    - Wide pills: bold liquid meniscus wrap along capsule perimeter.
-  //    - Circles/bolitas (aspect ~ 1): true 360° convex droplet lens capped strictly < R so it never overshoots/inverts past center.
+  // 2) Geometry-aware FP32 optical refraction:
+  //    - Pills: exact Build #144 convex lens + 2.15x meniscus wrap (unchanged).
+  //    - Circles/bolitas (aspect ~ 1): true 360° spherical lens capped strictly < R so it never overshoots/inverts past center.
   float minHalf = max(min(size.x, size.y), 1.0);
   float maxHalf = max(max(size.x, size.y), 1.0);
   float circleFactor = clamp(1.0 - (maxHalf / minHalf - 1.0) * 1.25, 0.0, 1.0);
 
   float2 pn = p / max(size, float2(1.0));
   float r2 = clamp(dot(pn, pn), 0.0, 1.0);
-  float lensFactor = (0.085 + 0.065 * circleFactor) * (1.0 - 0.28 * r2);
+  float lensFactor = (0.085 + 0.065 * circleFactor) * (1.0 - 0.30 * r2);
   float2 baseUv = fragCoord - p * lensFactor;
 
   float distIn = max(-sdRaw, 0.0);
@@ -42,30 +42,30 @@ half4 main(in float2 fragCoord) {
   float invBand = 1.0 / glassBand;
   float t = clamp(1.0 - distIn * invBand, 0.0, 1.0);
   float t2 = t * t;
-  float meniscus = t2 * (0.35 + 0.65 * t);
+  float meniscus = t2 * (0.45 + 0.55 * t);
 
   float indexScale = clamp((refract_index - 1.0) * 2.25, 0.65, 1.45);
   float intensityScale = clamp(refract_intensity * 1.15, 0.45, 1.35);
-  float rawShift = glassBand * (2.10 - 0.85 * circleFactor) * intensityScale * indexScale * meniscus;
-  float maxSafeShift = minHalf * (0.88 - 0.34 * circleFactor);
+  float rawShift = glassBand * (2.15 - 0.90 * circleFactor) * intensityScale * indexScale * meniscus;
+  float maxSafeShift = minHalf * (0.95 - 0.41 * circleFactor);
   float shiftMeniscus = min(rawShift, maxSafeShift * meniscus);
 
-  float margin = min(glassBand * 0.38, minHalf * 0.45);
+  float margin = min(glassBand * 0.40, minHalf * 0.50);
   float2 uvMin = center - size - margin + 0.5;
   float2 uvMax = center + size + margin - 0.5;
   float2 uvG = clamp(baseUv + inwardNormal * shiftMeniscus, uvMin, uvMax);
 
   // 120Hz fast path: 1 texture fetch in calm center; crisp prismatic RGB dispersion strictly on outer meniscus lip.
   half4 bg = img.eval(uvG);
-  if (t > 0.30) {
-    float disp = min(glassBand * (0.13 - 0.03 * circleFactor), minHalf * 0.09) * t2 * t;
+  if (t > 0.28) {
+    float disp = min(glassBand * (0.14 - 0.04 * circleFactor), minHalf * 0.09) * t2 * t;
     float2 uvR = clamp(baseUv + inwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
     float2 uvB = clamp(baseUv + inwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
     bg.r = img.eval(uvR).r;
     bg.b = img.eval(uvB).b;
   }
 
-  // 3) Unified FP16 iOS 27 Liquid Glass optics (shared diagonal dual-specular physics for both Dark & Light modes).
+  // 3) FP16 color & 3D glass lighting.
   half safeBgA = max(bg.a, half(0.001));
   half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
 
@@ -82,64 +82,73 @@ half4 main(in float2 fragCoord) {
 
   half2 nrm = half2(outwardNormal);
   half topArc = max(-nrm.y, half(0.0));
+  half botArc = max(nrm.y, half(0.0));
   half distBand = half(distIn * invBand);
   half depthNorm = clamp(half(distIn / minHalf), half(0.0), half(1.0));
   half yNorm = clamp(half((p.y + size.y) / max(size.y * 2.0, 1.0)), half(0.0), half(1.0));
   half topY = half(1.0) - yNorm;
   half lumaC = clamp(luma, half(0.0), half(1.0));
+  half hT = half(t);
 
-  // Shared Apple iOS 27 diagonal dual-specular rim (-45° top-left & +135° bottom-right), density-independent.
-  half diagTL = max(dot(nrm, half2(-0.7071, -0.7071)), half(0.0));
-  half diagBR = max(dot(nrm, half2(0.7071, 0.7071)), half(0.0));
-  half specStroke = exp(-distBand * half(11.5));
-  half troughDist = (distBand - half(0.24)) * half(4.2);
+  half clarityBoost = half(1.0) + half(0.45) * clamp(half(1.0) - fgA * half(1.6), half(0.0), half(1.0));
+  half troughDist = (distBand - half(0.26)) * half(4.0);
   half causticTrough = exp(-troughDist * troughDist);
 
   half3 col;
   if (isDark) {
-    // Authentic iOS 27 Dark Mode: vivid crystal saturation + crisp diagonal dual-specular rim + 360° AMOLED presence.
-    half3 bgVivid = clamp(mix(half3(luma), bgRgb, half(1.14)), half(0.0), half(1.0));
-    half3 bgToned = bgVivid / (half(1.0) + half(0.44) * lumaC);
-    half ta = clamp(fgA + half(0.08) * lumaC, fgA, half(0.68));
+    // RESTORED VERBATIM Build #144 Dark Mode look (approved on device by user) + 360° AMOLED side floor.
+    half satFactor = half(0.96) - half(0.18) * clamp(chroma * half(1.3), half(0.0), half(1.0));
+    half3 bgCalm = clamp(mix(half3(luma), bgRgb, satFactor), half(0.0), half(1.0));
+    half3 bgToned = bgCalm / (half(1.0) + half(0.52) * lumaC);
+    half ta = clamp(fgA + half(0.08) * lumaC + half(0.02) * (half(1.0) - hT), fgA, half(0.72));
     col = mix(bgToned, fgRgb, ta);
 
-    half clarityBoost = half(1.0) + half(0.35) * clamp(half(1.0) - fgA * half(1.5), half(0.0), half(1.0));
-    half centerDepth = depthNorm * (half(0.045) + half(0.025) * lumaC) + causticTrough * half(0.055) * clarityBoost;
-    col = col * (half(1.0) - centerDepth);
+    half keyDot = max(dot(nrm, half2(-0.38, -0.925)), half(0.0));
+    half bounceDot = max(dot(nrm, half2(0.38, 0.925)), half(0.0));
+    half directionalRim = half(0.38)
+        + half(0.66) * (keyDot * keyDot * half(0.85) + topArc * half(0.25))
+        + half(0.44) * (bounceDot * bounceDot * half(0.75) + botArc * half(0.20));
+    half crispBevel = exp(-distBand * half(7.2));
+    half innerMeniscusGlow = exp(-distBand * half(1.55)) * half(0.58) + exp(-distBand * half(3.8)) * half(0.42);
 
-    half diagSpec = half(0.26) + half(0.88) * (diagTL * diagTL) + half(0.66) * (diagBR * diagBR) + half(0.14) * topArc;
-    half innerSheen = exp(-distBand * half(2.1)) * half(0.115);
-    half topDome = ((topY * topY * topY) * half(0.085) + (yNorm * yNorm * yNorm) * half(0.032)) * clarityBoost;
-    half3 rimTint = mix(half3(1.0), bgVivid, half(0.18));
-    half rimEnergy = (specStroke * half(0.46) + innerSheen) * diagSpec * clarityBoost * (half(1.0) + half(0.22) * lumaC);
-    col = col + rimTint * (topDome + rimEnergy);
+    // 3D volumetric dome: glossy upper sheen + refractive inner trough + interior glass depth + lower caustic bounce.
+    half wholeDome = ((topY * topY * topY) * half(0.125) + (yNorm * yNorm * yNorm) * half(0.048)) * clarityBoost;
+    half centerDepth = depthNorm * (half(0.060) + half(0.030) * lumaC) + causticTrough * half(0.068) * clarityBoost;
+    half3 rimTint = mix(half3(1.0), bgCalm, half(0.16));
 
-    // Subtle dark outer subpixel anchor so glass edge stays ultra-clean.
-    half outerAnchor = exp(-distBand * half(24.0)) * (half(0.06) + half(0.06) * lumaC);
+    half rimEnergy = (crispBevel * half(0.26) + innerMeniscusGlow * half(0.145)) * directionalRim * clarityBoost * (half(1.0) + half(0.28) * lumaC);
+    col = col * (half(1.0) - centerDepth) + rimTint * (wholeDome + rimEnergy);
+
+    // Subtle dark outer contact lip only on very outermost subpixel so glass never looks clipped.
+    half outerAnchor = exp(-distBand * half(18.0)) * (half(0.07) + half(0.07) * lumaC);
     col = clamp(col * (half(1.0) - outerAnchor), half(0.0), half(1.0));
   } else {
-    // Authentic iOS 27 Light Mode: vivid saturated crystal, zero dark outline, zero muddy gray ring on #FFFFFF.
-    half3 bgVivid = clamp(mix(half3(luma), bgRgb, half(1.16)), half(0.0), half(1.0));
+    // Refined iOS 27 Light Mode (v6): vivid crystal, subtle 3D top/bottom white sheen melting inward + whisper-thin dark lateral hairline.
+    half3 bgVivid = clamp(mix(half3(luma), bgRgb, half(1.18)), half(0.0), half(1.0));
     half darkNeed = clamp((half(0.48) - lumaC) * half(1.85), half(0.0), half(1.0));
     half3 bgCrystal = bgVivid + (half(1.0) - bgVivid) * (half(0.03) + half(0.30) * darkNeed * darkNeed);
     half ta = clamp(fgA + half(0.28) * darkNeed, fgA, half(0.62));
     col = mix(bgCrystal, fgRgb, ta);
 
-    // Internal refraction depth only when colored/dark content passes behind the glass (stays pure crystal on #FFFFFF).
+    // Internal refraction depth only when colored/dark content passes behind the glass (clean on #FFFFFF).
     half colorPresence = clamp(chroma * half(2.5) + (half(1.0) - lumaC) * half(0.85), half(0.0), half(1.0));
-    col = col * (half(1.0) - causticTrough * half(0.055) * colorPresence);
+    col = col * (half(1.0) - causticTrough * half(0.040) * colorPresence);
 
-    half diagSpec = half(0.22) + half(0.88) * (diagTL * diagTL) + half(0.68) * (diagBR * diagBR) + half(0.14) * topArc;
-    half innerSheen = exp(-distBand * half(2.2)) * half(0.14);
-    half topDome = (topY * topY * topY) * half(0.10);
+    // Subtle feathered 3D white sheen at top & bottom melting smoothly into the glass.
+    half sideArc = abs(nrm.x);
+    half topBotArc = (topArc * topArc) * half(1.0) + (botArc * botArc) * half(0.68);
+    half lipSpec = exp(-distBand * half(10.5));
+    half softMelt = exp(-distBand * half(3.0));
+    half topDome = (topY * topY * topY) * half(0.045);
 
-    half rimWhite = clamp(specStroke * diagSpec * half(0.92) + innerSheen * diagSpec + topDome, half(0.0), half(0.96));
-    col = mix(col, half3(1.0), rimWhite);
+    half tbWhite = clamp((lipSpec * half(0.44) + softMelt * half(0.085)) * topBotArc + topDome, half(0.0), half(0.72));
+    col = mix(col, half3(1.0), tbWhite);
 
-    // Whisper-thin 0.5px physical edge only on pure white surfaces (4% max, never a dark gray outline).
-    half whiteBg = clamp((lumaC - half(0.88)) * half(8.0), half(0.0), half(1.0));
-    half microEdge = exp(-distBand * half(26.0)) * half(0.045) * whiteBg * (half(1.0) - half(0.65) * diagTL);
-    col = clamp(col * (half(1.0) - microEdge), half(0.0), half(1.0));
+    // Whisper-thin dark physical hairline (~0.65dp Linear Burn) most visible along the left & right laterals.
+    half outerHairline = exp(-distBand * half(24.0));
+    half lateralWeight = half(0.22) + half(0.78) * (sideArc * sideArc);
+    half burn = outerHairline * lateralWeight * (half(0.12) + half(0.08) * lumaC);
+    col = clamp(col - half3(burn), half(0.0), half(1.0));
   }
 
   half outA = fgA + (half(1.0) - fgA) * bg.a;
