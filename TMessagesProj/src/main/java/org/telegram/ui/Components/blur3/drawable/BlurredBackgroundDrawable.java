@@ -240,6 +240,34 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return source;
     }
 
+    /** Creates a sibling drawable sharing all three glass/frosted/static sources and owner registrations. */
+    public BlurredBackgroundDrawable createLinkedCopy() {
+        final BlurredBackgroundDrawable copy;
+        if (glassSource == frostedSource && frostedSource == staticSource) {
+            copy = BlurredBackgroundDrawableViewFactory.createDrawable(glassSource);
+        } else {
+            copy = new BlurredBackgroundDrawable(glassSource, frostedSource, staticSource);
+            if (glassSource instanceof BlurredBackgroundDrawableViewFactory.DrawableOwner) {
+                ((BlurredBackgroundDrawableViewFactory.DrawableOwner) glassSource).attachDrawable(copy);
+            }
+            if (frostedSource != glassSource && frostedSource instanceof BlurredBackgroundDrawableViewFactory.DrawableOwner) {
+                ((BlurredBackgroundDrawableViewFactory.DrawableOwner) frostedSource).attachDrawable(copy);
+            }
+            if (staticSource != glassSource && staticSource != frostedSource && staticSource instanceof BlurredBackgroundDrawableViewFactory.DrawableOwner) {
+                ((BlurredBackgroundDrawableViewFactory.DrawableOwner) staticSource).attachDrawable(copy);
+            }
+        }
+        copy.setGlassSettings(getGlassSettings());
+        return copy;
+    }
+
+    private @Nullable BlurredBackgroundDrawable[] linkedDrawables;
+
+    /** Links dependent drawables (e.g. side circular pills) so scroll display-list rebuilds and settings propagate without extra GlassEngine entries. */
+    public void setLinkedDrawables(@Nullable BlurredBackgroundDrawable... drawables) {
+        this.linkedDrawables = drawables;
+    }
+
     public GlassSource getUnwrappedSource() {
         return unwrap(source);
     }
@@ -815,6 +843,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         // the tint depends on them too
         updateColors();
         invalidateSelf();
+        if (linkedDrawables != null) {
+            for (BlurredBackgroundDrawable linked : linkedDrawables) {
+                if (linked != null) {
+                    linked.setGlassSettings(glassSettings);
+                }
+            }
+        }
     }
 
     /** Drawables drawn by hand are not reached by the engine: they see a change of the settings when drawn. */
@@ -849,12 +884,26 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
+        if (linkedDrawables != null) {
+            for (BlurredBackgroundDrawable linked : linkedDrawables) {
+                if (linked != null && linked.getAlpha() > 0 && !linked.boundProps.boundsWithPadding.isEmpty()) {
+                    linked.updateDisplayList();
+                }
+            }
+        }
     }
 
     /** Records the glass again on its next draw, e.g. when what is behind it changed without a scroll. */
     public void invalidateDisplayList() {
         if (renderNodeImpl != null) {
             renderNodeImpl.invalidate();
+        }
+    }
+
+    /** Releases GPU display lists when this drawable is temporarily unused (e.g. hidden side pills in channels/bots). */
+    public void discardDisplayList() {
+        if (renderNodeImpl != null) {
+            renderNodeImpl.discard();
         }
     }
 
@@ -1292,6 +1341,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         void record() {
             invalidated = false;
             final Rect b = boundProps.boundsWithPadding;
+            if (b.isEmpty()) {
+                renderNode.discardDisplayList();
+                renderNodeFill.discardDisplayList();
+                return;
+            }
             final float sL = b.left + getSourceOffsetX();
             final float sT = b.top + getSourceOffsetY();
             final float sR = b.right + getSourceOffsetX();

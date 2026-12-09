@@ -47,11 +47,14 @@ public class WallpaperBitmapProvider {
                     && GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
                     && canvas.isHardwareAccelerated()
                     && !motionDrawable.getBounds().isEmpty()) {
-                canvas.save();
-                canvas.clipRect(left, top, right, bottom);
-                motionDrawable.draw(canvas);
-                canvas.restore();
-                return;
+                final Bitmap motionBitmap = motionDrawable.getBitmap();
+                if (motionBitmap != null && !motionBitmap.isRecycled()) {
+                    canvas.save();
+                    canvas.clipRect(left, top, right, bottom);
+                    motionDrawable.draw(canvas);
+                    canvas.restore();
+                    return;
+                }
             }
             if (fallback != null) {
                 fallback.draw(canvas, left, top, right, bottom);
@@ -86,6 +89,10 @@ public class WallpaperBitmapProvider {
 
         if (drawable instanceof BitmapDrawable) {
             final Bitmap rawBitmap = ((BitmapDrawable) drawable).getBitmap();
+            if (rawBitmap == null || rawBitmap.isRecycled()) {
+                sourceBitmap.setBitmap(null);
+                return sourceBitmap;
+            }
             // When Liquid Glass is enabled, feed the sharp wallpaper bitmap directly (zero 90x120 blur mush
             // and zero extra CPU stackBlur) so the chat background visibly refracts inside pills and circles.
             final Bitmap bitmap = GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled

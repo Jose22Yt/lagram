@@ -19,7 +19,6 @@ import androidx.annotation.NonNull;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
@@ -97,6 +96,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
+        if (blurredBackgroundDrawable != null) {
+            blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
+            blurredBackgroundDrawable.clearReservedBounds();
+        }
+        if (leftPillDrawable != null) {
+            leftPillDrawable.discardDisplayList();
+        }
+        if (rightPillDrawable != null) {
+            rightPillDrawable.discardDisplayList();
+        }
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
         blurredBackgroundDrawable.setPadding(dp(7));
@@ -166,6 +175,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     }
 
     private final Path underKeyboardPath = new Path();
+    private final float[] underKeyboardRadii = new float[8];
 
     private int currentBlurredHeight;
     private void checkBlurredHeight(boolean force) {
@@ -176,9 +186,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             currentBlurredHeight = blurredHeight;
 
             final int r = dp(INPUT_KEYBOARD_RADIUS);
+            underKeyboardRadii[0] = underKeyboardRadii[1] = underKeyboardRadii[2] = underKeyboardRadii[3] = r;
             tmpRectF.set(0, getMeasuredHeight() - imeBottomInset, getMeasuredWidth(), getMeasuredHeight());
             underKeyboardPath.rewind();
-            underKeyboardPath.addRoundRect(tmpRectF, new float[] {r, r, r, r, 0, 0, 0, 0}, Path.Direction.CW);
+            underKeyboardPath.addRoundRect(tmpRectF, underKeyboardRadii, Path.Direction.CW);
             underKeyboardPath.close();
             invalidate();
         }
@@ -289,31 +300,35 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (blurredBackgroundDrawable == null || blurredBackgroundDrawable.getSource() == null) {
             return;
         }
+        boolean created = false;
         if (leftPillDrawable == null) {
             final BlurredBackgroundProvider provider = BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider);
-            leftPillDrawable = BlurredBackgroundDrawableViewFactory.createDrawable(blurredBackgroundDrawable.getSource());
+            leftPillDrawable = blurredBackgroundDrawable.createLinkedCopy();
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
             leftPillDrawable.setRadius(dp(19));
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
+            created = true;
         }
         if (rightPillDrawable == null) {
             final BlurredBackgroundProvider provider = BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider);
-            rightPillDrawable = BlurredBackgroundDrawableViewFactory.createDrawable(blurredBackgroundDrawable.getSource());
+            rightPillDrawable = blurredBackgroundDrawable.createLinkedCopy();
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
             rightPillDrawable.setRadius(dp(19));
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
+            created = true;
         }
-        if (!centerPillGlassConfigured) {
+        if (!centerPillGlassConfigured || created) {
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
             blurredBackgroundDrawable.setRadius(dp(19));
+            blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
     }
     @Override
@@ -379,11 +394,23 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     }
                     rightPillDrawable.draw(canvas);
                 }
-                if (boundsChanged) { lastVisL = visL; lastVisT = visT; lastVisR = visR; lastVisB = visB; }
+                if (boundsChanged) {
+                    lastVisL = visL; lastVisT = visT; lastVisR = visR; lastVisB = visB;
+                    // Cover all three pills in a single GlassEngine capture rect so outer circular pills never clip
+                    blurredBackgroundDrawable.setReservedBounds(visL, Math.min(visT, visB - pillSize), visR, visB);
+                }
             } else {
                 if (centerPillGlassConfigured) {
                     centerPillGlassConfigured = false;
                     lastVisL = -1;
+                    blurredBackgroundDrawable.clearReservedBounds();
+                    blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
+                    if (leftPillDrawable != null) {
+                        leftPillDrawable.discardDisplayList();
+                    }
+                    if (rightPillDrawable != null) {
+                        rightPillDrawable.discardDisplayList();
+                    }
                     blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
                 }
                 tmpRect.set(
@@ -461,8 +488,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void setInputBubbleExtraAlpha(float extraAlpha) {
         if (inputBubbleExtraAlpha != extraAlpha) {
             inputBubbleExtraAlpha = extraAlpha;
+            final int effectiveAlpha = (int) (inputBubbleBaseAlpha * inputBubbleExtraAlpha);
             if (blurredBackgroundDrawable != null) {
-                blurredBackgroundDrawable.setAlpha((int) (inputBubbleBaseAlpha * inputBubbleExtraAlpha));
+                blurredBackgroundDrawable.setAlpha(effectiveAlpha);
+            }
+            if (leftPillDrawable != null) {
+                leftPillDrawable.setAlpha(effectiveAlpha);
+            }
+            if (rightPillDrawable != null) {
+                rightPillDrawable.setAlpha(effectiveAlpha);
             }
             invalidate();
         }
@@ -470,15 +504,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     public void setInputBubbleAlpha(int alpha) {
         inputBubbleBaseAlpha = alpha;
+        final int effectiveAlpha = (int) (alpha * inputBubbleExtraAlpha);
         if (blurredBackgroundDrawable != null) {
-            blurredBackgroundDrawable.setAlpha((int) (alpha * inputBubbleExtraAlpha));
+            blurredBackgroundDrawable.setAlpha(effectiveAlpha);
         }
-
         if (leftPillDrawable != null) {
-            leftPillDrawable.setAlpha(alpha);
+            leftPillDrawable.setAlpha(effectiveAlpha);
         }
         if (rightPillDrawable != null) {
-            rightPillDrawable.setAlpha(alpha);
+            rightPillDrawable.setAlpha(effectiveAlpha);
         }
     }
 
@@ -508,7 +542,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int x = (int) event.getX();
             final int y = (int) event.getY();
 
-            captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
+            captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && (
+                    blurredBackgroundDrawable.getBounds().contains(x, y)
+                    || (centerPillGlassConfigured && leftPillDrawable != null && leftPillDrawable.getBounds().contains(x, y))
+                    || (centerPillGlassConfigured && rightPillDrawable != null && rightPillDrawable.getBounds().contains(x, y))
+                )
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }
