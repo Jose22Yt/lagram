@@ -323,6 +323,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void onResume() {
         super.onResume();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && iBlur3SourceTabGlass != null) {
+            iBlur3SourceTabGlass.invalidateRenderer();
+            if (iBlur3SourceTabFrosted != null) {
+                iBlur3SourceTabFrosted.invalidateRenderer();
+            }
+        }
+        if (tabsViewBackground != null) {
+            tabsViewBackground.invalidateDisplayList();
+        }
         blur3_updateColors();
         checkOptionalTabs();
         checkReplacedFragments(false);
@@ -1508,10 +1517,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    private int lastFadeBgColor = Integer.MIN_VALUE;
+
     private void blur3_updateFadeColors() {
-        iBlur3SourceColor.setColor(getEstBackgroundColor());
-        if (fadeView != null) {
-            fadeView.invalidate();
+        final int color = getEstBackgroundColor();
+        if (color != lastFadeBgColor) {
+            lastFadeBgColor = color;
+            iBlur3SourceColor.setColor(color);
+            if (fadeView != null) {
+                fadeView.invalidate();
+            }
         }
     }
 

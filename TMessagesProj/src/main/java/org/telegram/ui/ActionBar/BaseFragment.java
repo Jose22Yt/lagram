@@ -680,6 +680,7 @@ public abstract class BaseFragment {
     @CallSuper
     public void onResume() {
         isPaused = false;
+        glassEngine.invalidate();
         if (actionBar != null) {
             actionBar.onResume();
         }

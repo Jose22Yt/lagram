@@ -237,6 +237,7 @@ public class GlassCaptureSourceCanvas {
                 final RectF normalizedPositionWithOffset =
                         position.getNormalizedPositionWithOffset(index);
                 final int downsample = position.getDownsample(index);
+                position.ensureRecorded(index);
                 final RenderNode renderNode = position.getRenderNode(index);
 
                 canvas.save();
@@ -288,6 +289,7 @@ public class GlassCaptureSourceCanvas {
                 canvas.scale(scale, scale);
             }
 
+            position.ensureRecorded(index);
             canvas.drawRenderNode(position.getRenderNode(index));
             canvas.restore();
         }
@@ -386,6 +388,8 @@ public class GlassCaptureSourceCanvas {
         private int lastNodeFrostedW = -1, lastNodeFrostedH = -1;
         private int lastNodeFilteredW = -1, lastNodeFilteredH = -1;
         private int lastNodeFrostedFilteredW = -1, lastNodeFrostedFilteredH = -1;
+        private boolean frostedDirty = true;
+        private boolean frostedFilteredDirty = true;
 
         public int glassDownsample;
         public int frostedGlassDownsample;
@@ -520,33 +524,50 @@ public class GlassCaptureSourceCanvas {
             recordingCanvas.restore();
             renderNode.endRecording();
 
-            if (frostedGlassWidth != lastNodeFrostedW || frostedGlassHeight != lastNodeFrostedH) {
-                lastNodeFrostedW = frostedGlassWidth;
-                lastNodeFrostedH = frostedGlassHeight;
-                renderNodeGlassFrosted.setPosition(0, 0, frostedGlassWidth, frostedGlassHeight);
-            }
-            recordingCanvas = renderNodeGlassFrosted.beginRecording();
-            recordingCanvas.translate(
-                    (normalizedPositionGlassWithOffset.left
-                            - normalizedPositionFrostedGlassWithOffset.left)
-                            / frostedGlassDownsample,
-                    (normalizedPositionGlassWithOffset.top
-                            - normalizedPositionFrostedGlassWithOffset.top)
-                            / frostedGlassDownsample);
-            if (glassDownsample != frostedGlassDownsample) {
-                final float scale = glassDownsample / (float) frostedGlassDownsample;
-                recordingCanvas.scale(scale, scale);
-            }
-            recordingCanvas.drawRenderNode(renderNode);
-            renderNodeGlassFrosted.endRecording();
+            // Defer heavy 36dp frosted blur passes until a frosted consumer actually draws this position.
+            frostedDirty = true;
+            frostedFilteredDirty = frostedFiltered;
+        }
 
-            if (frostedFiltered) {
+        public void ensureRecorded(@NonNull SourceIndex index) {
+            if (!index.isFrosted() || glassWidth <= 0 || glassHeight <= 0 || frostedGlassWidth <= 0 || frostedGlassHeight <= 0 || !renderNode.hasDisplayList()) {
+                return;
+            }
+            if (index == SourceIndex.FROSTED_GLASS) {
+                if (!frostedDirty && renderNodeGlassFrosted.hasDisplayList()) {
+                    return;
+                }
+                frostedDirty = false;
+                if (frostedGlassWidth != lastNodeFrostedW || frostedGlassHeight != lastNodeFrostedH) {
+                    lastNodeFrostedW = frostedGlassWidth;
+                    lastNodeFrostedH = frostedGlassHeight;
+                    renderNodeGlassFrosted.setPosition(0, 0, frostedGlassWidth, frostedGlassHeight);
+                }
+                RecordingCanvas recordingCanvas = renderNodeGlassFrosted.beginRecording();
+                recordingCanvas.translate(
+                        (normalizedPositionGlassWithOffset.left
+                                - normalizedPositionFrostedGlassWithOffset.left)
+                                / frostedGlassDownsample,
+                        (normalizedPositionGlassWithOffset.top
+                                - normalizedPositionFrostedGlassWithOffset.top)
+                                / frostedGlassDownsample);
+                if (glassDownsample != frostedGlassDownsample) {
+                    final float scale = glassDownsample / (float) frostedGlassDownsample;
+                    recordingCanvas.scale(scale, scale);
+                }
+                recordingCanvas.drawRenderNode(renderNode);
+                renderNodeGlassFrosted.endRecording();
+            } else if (index == SourceIndex.FROSTED_FILTERED) {
+                if (!frostedFilteredDirty && renderNodeFrostedFiltered.hasDisplayList() && renderNodeFiltered.hasDisplayList()) {
+                    return;
+                }
+                frostedFilteredDirty = false;
                 if (glassWidth != lastNodeFilteredW || glassHeight != lastNodeFilteredH) {
                     lastNodeFilteredW = glassWidth;
                     lastNodeFilteredH = glassHeight;
                     renderNodeFiltered.setPosition(0, 0, glassWidth, glassHeight);
                 }
-                recordingCanvas = renderNodeFiltered.beginRecording();
+                RecordingCanvas recordingCanvas = renderNodeFiltered.beginRecording();
                 recordingCanvas.drawRenderNode(renderNode);
                 renderNodeFiltered.endRecording();
 

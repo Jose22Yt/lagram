@@ -1312,7 +1312,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         boolean hasDisplayList() {
-            return renderNode.hasDisplayList();
+            return renderNode.hasDisplayList() && (outerRecordedOpaque || renderNodeFill.hasDisplayList());
         }
 
         @Override
@@ -1478,7 +1478,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void draw(Canvas canvas, GlassSource source) {
-            if (!renderNode.hasDisplayList() || invalidated) {
+            if (!hasDisplayList() || invalidated) {
                 record();
             }
 
@@ -1521,6 +1521,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             outerRecordedValid = false;
             lastFillW = -1;
             lastFillH = -1;
+            lastFillDownsample = -1;
+            lastFillTx = Float.NaN;
+            lastFillTy = Float.NaN;
             invalidated = true;
         }
     }

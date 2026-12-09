@@ -267,6 +267,9 @@ public class GlassEngine {
 
     public void invalidate() {
         otherGenerationId++;
+        if (rootView != null && rootView.isAttachedToWindow()) {
+            rootView.postInvalidateOnAnimation();
+        }
     }
 
     public void invalidateScroll() {
@@ -388,7 +391,8 @@ public class GlassEngine {
                 Trace.endSection();
             }
 
-            final boolean invalidateAll = BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_POSITIONS);
+            final boolean invalidateAll = BitwiseUtils.hasFlag(flags,
+                FLAG_INVALIDATED_POSITIONS | FLAG_INVALIDATED_OTHER | FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE);
             final boolean invalidateScroll = BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL)
                 || BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES);
 
@@ -430,6 +434,9 @@ public class GlassEngine {
     private final GlassPositionsArray output = new GlassPositionsArray();
 
     private boolean checkDrawablePositionsIfNeeded() {
+        if (rootView == null) {
+            return false;
+        }
         boolean hasInvalidatedPositionsOrVisibility = false;
 
         final int W = rootView.getWidth();
@@ -618,7 +625,7 @@ public class GlassEngine {
 
 
 
-    private static GlassSettings glassSettings;
+    private static volatile GlassSettings glassSettings;
     private static int glassSettingsGenerationId;
 
     private static void checkGlassSettings() {

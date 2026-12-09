@@ -11,13 +11,36 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @RequiresApi(api = 33)
 /** iOS 27 Liquid Glass runtime shader controller (120Hz precomputed uniforms + FP16 color + FP32 optical meniscus). */
 public class LiquidGlassEffect {
 
-    private static String plainShaderCode;
-    private static String arrowShaderCode;
+    private static volatile String plainShaderCode;
+    private static volatile String arrowShaderCode;
+    private static final AtomicBoolean warmedUp = new AtomicBoolean(false);
+
+    /** Pre-loads AGSL shader sources and warms Skia's shader compiler off the UI thread during cold start. */
+    public static void warmUp() {
+        if (!warmedUp.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            String plain = plainShaderCode;
+            if (plain == null) {
+                plain = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+                plainShaderCode = plain;
+            }
+            if (plain != null) {
+                new RuntimeShader(plain);
+            }
+            if (arrowShaderCode == null) {
+                arrowShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader);
+            }
+        } catch (Throwable ignore) {
+        }
+    }
 
     private final RenderNode node;
     // the arrow costs the shader a lot: a shape without it keeps the plain one
@@ -33,11 +56,12 @@ public class LiquidGlassEffect {
 
     public LiquidGlassEffect(RenderNode node) {
         this.node = node;
-        if (plainShaderCode == null) {
-            plainShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+        String code = plainShaderCode;
+        if (code == null) {
+            code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+            plainShaderCode = code;
         }
-        shader = plainShader = new RuntimeShader(plainShaderCode);
-        node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));
+        shader = plainShader = new RuntimeShader(code);
     }
 
     private int downsample;
