@@ -8,6 +8,7 @@ import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
@@ -370,7 +371,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
         rimFromColors = null;
-        if (isLagramQrGlassActive() && !isLiquidGlassEffectEnabled()) {
+        if (isLagramQrGlassActive() && !isLiquidGlassEffectEnabled() && !getGlassSettings().isBlurEnabled) {
             shadowColor = 0;
             outlineShadowColor = 0;
         }
@@ -467,6 +468,20 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (shaderGlassActive && !boundProps.hasArrow()) {
             return;
         }
+        if (getGlassSettings().isBlurEnabled
+                && !isLiquidGlassEffectEnabled()
+                && !boundProps.hasArrow()
+                && boundProps.radiiAreSame
+                && usesLagramQrGlassRim()
+                && boundProps.body.width() > 0f
+                && boundProps.body.height() > 0f) {
+            final boolean hasBg = Color.alpha(backgroundColor) > 0;
+            final boolean isDarkSurface = hasBg
+                    ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
+                    : (Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark());
+            drawIos27BlurBevel(canvas, boundProps.body, isDarkSurface, alpha);
+            return;
+        }
         final Rect r = boundProps.boundsWithPadding;
         final boolean qrActive = isLagramQrGlassActive();
         if (qrActive && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
@@ -494,6 +509,89 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         } else {
             rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), alpha);
         }
+    }
+
+    private static final float[] IOS27_DOME_STOPS = {0.0f, 0.38f, 0.76f, 1.0f};
+    private static final int[] IOS27_DOME_DARK = {0x26FFFFFF, 0x0AFFFFFF, 0x10000000, 0x0DFFFFFF};
+    private static final int[] IOS27_DOME_LIGHT = {0x72FFFFFF, 0x20FFFFFF, 0x08000000, 0x3DFFFFFF};
+
+    private static final float[] IOS27_RIM_STOPS = {0.0f, 0.20f, 0.42f, 0.54f, 0.68f, 0.85f, 1.0f};
+    private static final int[] IOS27_BEVEL_WIDE_DARK = {0x1AFFFFFF, 0x0CFFFFFF, 0x05FFFFFF, 0x02FFFFFF, 0x05FFFFFF, 0x08FFFFFF, 0x0EFFFFFF};
+    private static final int[] IOS27_BEVEL_MID_DARK  = {0x32FFFFFF, 0x16FFFFFF, 0x09FFFFFF, 0x04FFFFFF, 0x09FFFFFF, 0x10FFFFFF, 0x1AFFFFFF};
+    private static final int[] IOS27_BEVEL_CORE_DARK = {0x85FFFFFF, 0x3AFFFFFF, 0x14FFFFFF, 0x06FFFFFF, 0x14FFFFFF, 0x24FFFFFF, 0x44FFFFFF};
+
+    private static final int[] IOS27_BEVEL_WIDE_LIGHT = {0x44FFFFFF, 0x20FFFFFF, 0x0CFFFFFF, 0x05FFFFFF, 0x0DFFFFFF, 0x18FFFFFF, 0x28FFFFFF};
+    private static final int[] IOS27_BEVEL_MID_LIGHT  = {0x6EFFFFFF, 0x38FFFFFF, 0x16FFFFFF, 0x09FFFFFF, 0x18FFFFFF, 0x2BFFFFFF, 0x46FFFFFF};
+    private static final int[] IOS27_BEVEL_CORE_LIGHT = {0xEBFFFFFF, 0x7AFFFFFF, 0x2CFFFFFF, 0x0EFFFFFF, 0x2EFFFFFF, 0x52FFFFFF, 0x8AFFFFFF};
+
+    private @Nullable Paint ios27DomePaint;
+    private @Nullable Paint ios27BevelPaint;
+    private @Nullable LinearGradient ios27DomeShader;
+    private @Nullable LinearGradient ios27WideShader;
+    private @Nullable LinearGradient ios27MidShader;
+    private @Nullable LinearGradient ios27CoreShader;
+    private float ios27CachedTop = Float.NaN;
+    private float ios27CachedBottom = Float.NaN;
+    private boolean ios27CachedDark;
+
+    /**
+     * Single unified iOS 27 frosted 3D bevel for Blur-only mode (Liquid Glass OFF):
+     * vertical 3D pillow dome + 3 overlapping inner-clipped strokes on the exact same perimeter
+     * that fuse into one smooth feathered rim and dissolve cleanly at the rounded corners.
+     */
+    private void drawIos27BlurBevel(Canvas canvas, RectF body, boolean isDarkSurface, float alpha) {
+        final int alphaInt = Math.round(MathUtils.clamp(alpha, 0f, 1f) * 255f);
+        if (alphaInt <= 0) {
+            return;
+        }
+        if (ios27DomePaint == null) {
+            ios27DomePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ios27DomePaint.setStyle(Paint.Style.FILL);
+            ios27BevelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ios27BevelPaint.setStyle(Paint.Style.STROKE);
+            ios27BevelPaint.setStrokeJoin(Paint.Join.ROUND);
+        }
+        if (ios27DomeShader == null
+                || ios27CachedTop != body.top
+                || ios27CachedBottom != body.bottom
+                || ios27CachedDark != isDarkSurface) {
+            ios27CachedTop = body.top;
+            ios27CachedBottom = body.bottom;
+            ios27CachedDark = isDarkSurface;
+            ios27DomeShader = new LinearGradient(0f, body.top, 0f, body.bottom,
+                    isDarkSurface ? IOS27_DOME_DARK : IOS27_DOME_LIGHT, IOS27_DOME_STOPS, Shader.TileMode.CLAMP);
+            ios27WideShader = new LinearGradient(0f, body.top, 0f, body.bottom,
+                    isDarkSurface ? IOS27_BEVEL_WIDE_DARK : IOS27_BEVEL_WIDE_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
+            ios27MidShader = new LinearGradient(0f, body.top, 0f, body.bottom,
+                    isDarkSurface ? IOS27_BEVEL_MID_DARK : IOS27_BEVEL_MID_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
+            ios27CoreShader = new LinearGradient(0f, body.top, 0f, body.bottom,
+                    isDarkSurface ? IOS27_BEVEL_CORE_DARK : IOS27_BEVEL_CORE_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
+        }
+
+        final int save = canvas.save();
+        canvas.clipPath(boundProps.path);
+
+        // 1. Tactile 3D vertical dome fill
+        ios27DomePaint.setShader(ios27DomeShader);
+        ios27DomePaint.setAlpha(alphaInt);
+        canvas.drawPath(boundProps.path, ios27DomePaint);
+
+        // 2. Single fused feathered bevel (3 concentric inner-clipped passes sharing the exact outer perimeter)
+        ios27BevelPaint.setAlpha(alphaInt);
+
+        ios27BevelPaint.setShader(ios27WideShader);
+        ios27BevelPaint.setStrokeWidth(dpf2(6.8f));
+        canvas.drawPath(boundProps.path, ios27BevelPaint);
+
+        ios27BevelPaint.setShader(ios27MidShader);
+        ios27BevelPaint.setStrokeWidth(dpf2(3.4f));
+        canvas.drawPath(boundProps.path, ios27BevelPaint);
+
+        ios27BevelPaint.setShader(ios27CoreShader);
+        ios27BevelPaint.setStrokeWidth(dpf2(1.6f));
+        canvas.drawPath(boundProps.path, ios27BevelPaint);
+
+        canvas.restoreToCount(save);
     }
 
 
