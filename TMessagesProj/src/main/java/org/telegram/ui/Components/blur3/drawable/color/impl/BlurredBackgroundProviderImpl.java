@@ -258,12 +258,14 @@ public class BlurredBackgroundProviderImpl {
 
                 @Override
                 public float getShadowRadius() {
-                    return Theme.isCompactMode(resourcesProvider) ? dpf2(2.25f) : super.getShadowRadius();
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    return Theme.isCompactMode(resourcesProvider) ? (isDark ? dpf2(2.25f) : dpf2(8.5f)) : super.getShadowRadius();
                 }
 
                 @Override
                 public float getShadowDy() {
-                    return Theme.isCompactMode(resourcesProvider) ? dpf2(1) : super.getShadowDy();
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    return Theme.isCompactMode(resourcesProvider) ? (isDark ? dpf2(1) : dpf2(2.5f)) : super.getShadowDy();
                 }
 
                 @Override
