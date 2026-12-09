@@ -435,8 +435,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 && isLiquidGlassEffectEnabled()
                 && Color.alpha(backgroundColor) < 255
                 && impl == renderNodeImpl
-                && renderNodeImpl != null
-                && !(rim != null && rim.hasRing());
+                && renderNodeImpl != null;
         if (shaderGlassActive && !boundProps.hasArrow()) {
             return;
         }

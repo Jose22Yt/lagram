@@ -13227,7 +13227,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchViewPager.setScaleX(1.05f);
         searchViewPager.setScaleY(1.05f);
         searchViewPager.setVisibility(View.GONE);
-        searchViewPager.setBlurredBackgroundDrawableFactory(iBlur3FactoryBlur);
+        searchViewPager.setBlurredBackgroundDrawableFactory(iBlur3FactoryLiquidGlass);
     }
 
     public boolean clickSelectsDialog() {

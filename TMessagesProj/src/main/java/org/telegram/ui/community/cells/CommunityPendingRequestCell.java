@@ -78,6 +78,7 @@ public class CommunityPendingRequestCell extends FrameLayout implements Theme.Co
             sourceRenderNode.setBlur(dp(7), RenderNodeEffects.createSaturationXRenderEffect(1.125f));
             sourceRenderNode.noClip();
             factory = new BlurredBackgroundDrawableViewFactory(sourceRenderNode);
+            factory.setLiquidGlassEffectAllowed(true);
         } else {
             sourceRenderNode = null;
             final GlassSourceColor sourceColor = new GlassSourceColor();
