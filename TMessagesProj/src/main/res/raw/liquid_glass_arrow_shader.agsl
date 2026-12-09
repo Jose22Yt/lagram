@@ -59,7 +59,7 @@ float sdShape(float2 p) {
     // within the stripe: the body without its edge there, cut by the edge with the arrow
     float e = (arrow.x + thickness + 2.0) * 0.5;
     float body = sdfRect(p - dir * e, size + abs(dir) * e, radius);
-    return half(max(body, sdArrowEdge(u, dot(q, dir))));
+    return max(body, sdArrowEdge(u, dot(q, dir)));
   }
   return sdfRect(p, size, radius);
 }

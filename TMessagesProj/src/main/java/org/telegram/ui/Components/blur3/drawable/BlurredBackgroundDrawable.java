@@ -370,7 +370,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
         rimFromColors = null;
-        if (isLagramQrGlassActive()) {
+        if (isLagramQrGlassActive() && !isLiquidGlassEffectEnabled()) {
             shadowColor = 0;
             outlineShadowColor = 0;
         }
