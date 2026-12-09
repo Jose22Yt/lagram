@@ -129,46 +129,40 @@ half4 main(in float2 fragCoord) {
 
   half2 nrm = half2(outwardNormal);
   half topArc = max(-nrm.y, half(0.0));
-  half botArc = max(nrm.y, half(0.0));
   half distBand = half(distIn * invBand);
   half depthNorm = clamp(half(distIn / minHalf), half(0.0), half(1.0));
   half yNorm = clamp(half((p.y + size.y) / max(size.y * 2.0, 1.0)), half(0.0), half(1.0));
   half topY = half(1.0) - yNorm;
   half lumaC = clamp(luma, half(0.0), half(1.0));
-  half hT = half(t);
 
-  half clarityBoost = half(1.0) + half(0.45) * clamp(half(1.0) - fgA * half(1.6), half(0.0), half(1.0));
+  // Shared Apple iOS 27 diagonal dual-specular rim (-45° top-left & +135° bottom-right), density-independent.
+  half diagTL = max(dot(nrm, half2(-0.7071, -0.7071)), half(0.0));
+  half diagBR = max(dot(nrm, half2(0.7071, 0.7071)), half(0.0));
+  half specStroke = exp(-distBand * half(11.5));
   half troughDist = (distBand - half(0.24)) * half(4.2);
   half causticTrough = exp(-troughDist * troughDist);
 
   half3 col;
   if (isDark) {
-    // Dark Mode: keep background vivid and crystalline; gently compress only bright highlights so white text stays crisp.
-    half satFactor = half(0.96) - half(0.18) * clamp(chroma * half(1.3), half(0.0), half(1.0));
-    half3 bgCalm = clamp(mix(half3(luma), bgRgb, satFactor), half(0.0), half(1.0));
-    half3 bgToned = bgCalm / (half(1.0) + half(0.52) * lumaC);
-    half ta = clamp(fgA + half(0.08) * lumaC + half(0.02) * (half(1.0) - hT), fgA, half(0.72));
+    // Authentic iOS 27 Dark Mode: vivid crystal saturation + crisp diagonal dual-specular rim + 360° AMOLED presence.
+    half3 bgVivid = clamp(mix(half3(luma), bgRgb, half(1.14)), half(0.0), half(1.0));
+    half3 bgToned = bgVivid / (half(1.0) + half(0.44) * lumaC);
+    half ta = clamp(fgA + half(0.08) * lumaC, fgA, half(0.68));
     col = mix(bgToned, fgRgb, ta);
 
-    half keyDot = max(dot(nrm, half2(-0.38, -0.925)), half(0.0));
-    half bounceDot = max(dot(nrm, half2(0.38, 0.925)), half(0.0));
-    half directionalRim = half(0.38)
-        + half(0.66) * (keyDot * keyDot * half(0.85) + topArc * half(0.25))
-        + half(0.44) * (bounceDot * bounceDot * half(0.75) + botArc * half(0.20));
-    half crispBevel = exp(-distBand * half(7.2));
-    half innerMeniscusGlow = exp(-distBand * half(1.55)) * half(0.58) + exp(-distBand * half(3.8)) * half(0.42);
+    half clarityBoost = half(1.0) + half(0.35) * clamp(half(1.0) - fgA * half(1.5), half(0.0), half(1.0));
+    half centerDepth = depthNorm * (half(0.045) + half(0.025) * lumaC) + causticTrough * half(0.055) * clarityBoost;
+    col = col * (half(1.0) - centerDepth);
 
-    // 3D volumetric dome: glossy upper sheen + refractive inner trough + interior glass depth + lower caustic bounce.
-    half wholeDome = ((topY * topY * topY) * half(0.125) + (yNorm * yNorm * yNorm) * half(0.048)) * clarityBoost;
-    half centerDepth = depthNorm * (half(0.060) + half(0.030) * lumaC) + causticTrough * half(0.068) * clarityBoost;
-    half3 rimTint = mix(half3(1.0), bgCalm, half(0.16));
+    half diagSpec = half(0.26) + half(0.88) * (diagTL * diagTL) + half(0.66) * (diagBR * diagBR) + half(0.14) * topArc;
+    half innerSheen = exp(-distBand * half(2.1)) * half(0.115);
+    half topDome = ((topY * topY * topY) * half(0.085) + (yNorm * yNorm * yNorm) * half(0.032)) * clarityBoost;
+    half3 rimTint = mix(half3(1.0), bgVivid, half(0.18));
+    half rimEnergy = (specStroke * half(0.46) + innerSheen) * diagSpec * clarityBoost * (half(1.0) + half(0.22) * lumaC);
+    col = col + rimTint * (topDome + rimEnergy);
 
-    // Continuous 360° crystal Fresnel rim that stays unmistakably 3D even when highly transparent or over #000000 AMOLED.
-    half rimEnergy = (crispBevel * half(0.26) + innerMeniscusGlow * half(0.145)) * directionalRim * clarityBoost * (half(1.0) + half(0.28) * lumaC);
-    col = col * (half(1.0) - centerDepth) + rimTint * (wholeDome + rimEnergy);
-
-    // Subtle dark outer contact lip only on very outermost subpixel so glass never looks clipped.
-    half outerAnchor = exp(-distBand * half(18.0)) * (half(0.07) + half(0.07) * lumaC);
+    // Subtle dark outer subpixel anchor so glass edge stays ultra-clean.
+    half outerAnchor = exp(-distBand * half(24.0)) * (half(0.06) + half(0.06) * lumaC);
     col = clamp(col * (half(1.0) - outerAnchor), half(0.0), half(1.0));
   } else {
     // Authentic iOS 27 Light Mode: vivid saturated crystal, zero dark outline, zero muddy gray ring on #FFFFFF.
@@ -182,12 +176,7 @@ half4 main(in float2 fragCoord) {
     half colorPresence = clamp(chroma * half(2.5) + (half(1.0) - lumaC) * half(0.85), half(0.0), half(1.0));
     col = col * (half(1.0) - causticTrough * half(0.055) * colorPresence);
 
-    // Apple iOS 27 diagonal dual-specular pure white rim (-45° top-left & +135° bottom-right), density-independent.
-    half diagTL = max(dot(nrm, half2(-0.7071, -0.7071)), half(0.0));
-    half diagBR = max(dot(nrm, half2(0.7071, 0.7071)), half(0.0));
     half diagSpec = half(0.22) + half(0.88) * (diagTL * diagTL) + half(0.68) * (diagBR * diagBR) + half(0.14) * topArc;
-
-    half specStroke = exp(-distBand * half(11.5));
     half innerSheen = exp(-distBand * half(2.2)) * half(0.14);
     half topDome = (topY * topY * topY) * half(0.10);
 
