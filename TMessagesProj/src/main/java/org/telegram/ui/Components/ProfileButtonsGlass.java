@@ -3,6 +3,7 @@ package org.telegram.ui.Components;
 import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -248,9 +249,9 @@ public final class ProfileButtonsGlass {
 
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dimPaint = new Paint();
+        private final Matrix gradientMatrix = new Matrix();
         private RadialGradient gradient;
         private int gradientColor;
-        private float gradientRadius;
 
         private Source(@Nullable GlassSource simpleSource) {
             this.simpleSource = simpleSource;
@@ -359,13 +360,14 @@ public final class ProfileButtonsGlass {
         /** The button over the colored header, as {@link ProfileActionsView} had it; the rect goes beyond its bounds by outset. */
         private void drawFill(Canvas canvas, float left, float top, float right, float bottom, float alpha, float outset) {
             if (hasColorById) {
-                final float width = right - left;
-                final float radius = Math.max(1f, width * 0.65f);
-                if (gradient == null || gradientColor != buttonColor || gradientRadius != radius) {
+                if (gradient == null || gradientColor != buttonColor) {
                     gradientColor = buttonColor;
-                    gradientRadius = radius;
-                    gradient = new RadialGradient(0, 0, radius, Theme.multAlpha(buttonColor, 0.8f), buttonColor, Shader.TileMode.CLAMP);
+                    gradient = new RadialGradient(0, 0, 1f, Theme.multAlpha(buttonColor, 0.8f), buttonColor, Shader.TileMode.CLAMP);
                 }
+                final float rx = Math.max(1f, (right - left) * 0.65f);
+                final float ry = Math.max(1f, (bottom - top) * 0.65f);
+                gradientMatrix.setScale(rx, ry);
+                gradient.setLocalMatrix(gradientMatrix);
                 canvas.save();
                 canvas.translate((left + right) / 2f, (top + bottom) / 2f);
                 fillPaint.setShader(gradient);

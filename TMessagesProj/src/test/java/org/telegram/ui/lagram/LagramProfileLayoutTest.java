@@ -23,6 +23,7 @@ public class LagramProfileLayoutTest {
             }
         }
     }
+
     @Test public void circlesStayRoundAndInsideTheirSlotsAcrossDensitiesAndCollapse() {
         for (float density : new float[]{1f, 1.5f, 2.625f, 3f, 4f}) {
             for (int count : new int[]{3, 4, 5, 6}) {
@@ -38,6 +39,48 @@ public class LagramProfileLayoutTest {
                     assertTrue(circle.left >= slot.left && circle.right <= slot.right);
                     assertTrue(circle.bottom <= slot.bottom + .001f);
                     if (height >= 20) assertTrue(circle.bottom <= slot.bottom - 20 * density + .001f);
+                }
+            }
+        }
+    }
+
+    @Test public void primaryPillAndLargeCirclesFitWithoutOverlapAcrossWidthsAndCounts() {
+        LagramProfileLayout.RowMetrics metrics = new LagramProfileLayout.RowMetrics();
+        RectF slot = new RectF();
+        RectF shape = new RectF();
+        for (float density : new float[]{1f, 2f, 3f}) {
+            for (float screenDp : new float[]{320f, 360f, 392f, 412f}) {
+                float availW = (screenDp - 28f) * density;
+                for (int count : new int[]{1, 2, 3, 4, 5}) {
+                    for (float heightDp : new float[]{24f, 48f, 58f}) {
+                        float slotH = heightDp * density;
+                        LagramProfileLayout.computeRowMetrics(availW, slotH, count, density, metrics);
+                        if (count == 1) {
+                            assertTrue(metrics.pillWidth <= availW + .001f);
+                            assertTrue(metrics.startOffset >= 0f);
+                        } else {
+                            float totalW = metrics.pillWidth + (count - 1) * metrics.circleDiameter + (count - 1) * metrics.gap;
+                            assertEquals(availW, totalW, .05f);
+                            assertTrue(metrics.pillWidth >= metrics.circleDiameter - .001f);
+                            assertTrue(metrics.circleDiameter <= LagramProfileLayout.MAX_BUTTON_SIZE_DP * density + .001f);
+                        }
+
+                        // Primary pill shape
+                        slot.set(0f, 0f, metrics.pillWidth, slotH);
+                        LagramProfileLayout.actionShape(slot, true, shape, density);
+                        assertEquals(metrics.pillWidth, shape.width(), .001f);
+                        assertTrue(shape.height() <= LagramProfileLayout.MAX_BUTTON_SIZE_DP * density + .001f);
+                        assertTrue(shape.top >= slot.top - .001f && shape.bottom <= slot.bottom + .001f);
+
+                        // Secondary circle shape
+                        if (count > 1) {
+                            slot.set(0f, 0f, metrics.circleDiameter, slotH);
+                            LagramProfileLayout.actionShape(slot, false, shape, density);
+                            assertEquals(shape.width(), shape.height(), .001f);
+                            assertTrue(shape.left >= slot.left - .001f && shape.right <= slot.right + .001f);
+                            assertTrue(shape.top >= slot.top - .001f && shape.bottom <= slot.bottom + .001f);
+                        }
+                    }
                 }
             }
         }
