@@ -15,6 +15,9 @@ import java.util.Arrays;
 @RequiresApi(api = 33)
 public class LiquidGlassEffect {
 
+    private static String plainShaderCode;
+    private static String arrowShaderCode;
+
     private final RenderNode node;
     // the arrow costs the shader a lot: a shape without it keeps the plain one
     private final RuntimeShader plainShader;
@@ -29,8 +32,10 @@ public class LiquidGlassEffect {
 
     public LiquidGlassEffect(RenderNode node) {
         this.node = node;
-        final String code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
-        shader = plainShader = new RuntimeShader(code);
+        if (plainShaderCode == null) {
+            plainShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+        }
+        shader = plainShader = new RuntimeShader(plainShaderCode);
         node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));
     }
 
@@ -119,7 +124,10 @@ public class LiquidGlassEffect {
             arrowChanged = false;
             if (arrowHeight > 0) {
                 if (arrowShader == null) {
-                    arrowShader = new RuntimeShader(AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader));
+                    if (arrowShaderCode == null) {
+                        arrowShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader);
+                    }
+                    arrowShader = new RuntimeShader(arrowShaderCode);
                 }
                 shader = arrowShader;
             } else {

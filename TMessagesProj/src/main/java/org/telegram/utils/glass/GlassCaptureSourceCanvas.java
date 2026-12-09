@@ -20,7 +20,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
@@ -349,7 +348,6 @@ public class GlassCaptureSourceCanvas {
         public final RectF normalizedPositionFrostedGlassWithOffset = new RectF();
 
         public final RenderNode renderNode;
-        public final RenderNode renderNodeGlass;
         public final RenderNode renderNodeGlassFrosted;
         /**
          * The capture through the color filter, and its frosted blur over it: as the frosted glass, the blur is of a node
@@ -371,8 +369,6 @@ public class GlassCaptureSourceCanvas {
         public Position(int index) {
             renderNode = new RenderNode("cap-" + index);
             renderNode.setUseCompositingLayer(true, null);
-            renderNodeGlass = new RenderNode("glass-" + index);
-            // No SaturationX3: prevents torch/neon color blowout and saves 1 GPU pass/frame
             renderNodeGlassFrosted = new RenderNode("glass-frosted-" + index);
             renderNodeFiltered = new RenderNode("filtered-" + index);
             renderNodeFiltered.setRenderEffect(RenderEffect.createColorFilterEffect(IDENTITY_FILTER));
@@ -395,9 +391,8 @@ public class GlassCaptureSourceCanvas {
         public RenderNode getRenderNode(@NonNull SourceIndex index) {
             switch (index) {
                 case BLURRED:
-                    return renderNode;
                 case GLASS:
-                    return renderNodeGlass;
+                    return renderNode;
                 case FROSTED_GLASS:
                     return renderNodeGlassFrosted;
                 case FROSTED_FILTERED:
@@ -496,11 +491,6 @@ public class GlassCaptureSourceCanvas {
             recordingCanvas.restore();
             renderNode.endRecording();
 
-            renderNodeGlass.setPosition(0, 0, glassWidth, glassHeight);
-            recordingCanvas = renderNodeGlass.beginRecording();
-            recordingCanvas.drawRenderNode(renderNode);
-            renderNodeGlass.endRecording();
-
             renderNodeGlassFrosted.setPosition(
                     0, 0, frostedGlassWidth, frostedGlassHeight);
             recordingCanvas = renderNodeGlassFrosted.beginRecording();
@@ -515,7 +505,7 @@ public class GlassCaptureSourceCanvas {
                 final float scale = glassDownsample / (float) frostedGlassDownsample;
                 recordingCanvas.scale(scale, scale);
             }
-            recordingCanvas.drawRenderNode(renderNodeGlass);
+            recordingCanvas.drawRenderNode(renderNode);
             renderNodeGlassFrosted.endRecording();
 
             if (frostedFiltered) {

@@ -22,7 +22,7 @@ half4 main(in float2 fragCoord) {
   half sdX = sdfRect(half2(p) + half2(1.0, 0.0), radius);
   half sdY = sdfRect(half2(p) + half2(0.0, 1.0), radius);
 
-  // 1) Subtle convex body lens (~1.04x) + crisp iOS 27 meniscus edge refraction/fold (1.48x at defaults).
+  // 1) FP32 coordinates & optical refraction: subtle 1.04x convex lens + crisp 1.48x meniscus edge fold.
   float2 pn = p / max(size, float2(1.0));
   float lensFactor = 0.042 * (1.0 - 0.35 * clamp(dot(pn, pn), 0.0, 1.0));
   float2 baseUv = fragCoord - p * lensFactor;
@@ -35,92 +35,88 @@ half4 main(in float2 fragCoord) {
   float distIn = max(float(-sd), 0.0);
   float minHalf = max(min(size.x, size.y), 1.0);
   float glassBand = max(min(thickness * 0.96, minHalf * 0.44), 1.0);
-  float t = clamp(1.0 - distIn / glassBand, 0.0, 1.0);
+  float invBand = 1.0 / glassBand;
+  float t = clamp(1.0 - distIn * invBand, 0.0, 1.0);
   float t2 = t * t;
   float meniscus = t2 * (0.25 + 0.75 * t);
 
-  // Normalized around defaults (refract_index=1.42, refract_intensity=0.78) so shift == 1.48 * glassBand.
   float indexScale = clamp((refract_index - 1.0) / 0.42, 0.55, 1.35);
   float intensityScale = clamp(refract_intensity / 0.78, 0.35, 1.25);
-  float glassShift = glassBand * 1.48 * intensityScale * indexScale;
+  float shiftMeniscus = glassBand * 1.48 * intensityScale * indexScale * meniscus;
 
   float margin = min(glassBand * 0.25, 3.0);
   float2 uvMin = center - size - margin + 0.5;
   float2 uvMax = center + size + margin - 0.5;
-  float2 uvG = clamp(baseUv + inwardNormal * (glassShift * meniscus), uvMin, uvMax);
+  float2 uvG = clamp(baseUv + inwardNormal * shiftMeniscus, uvMin, uvMax);
 
-  // 120Hz-friendly fast path: 1 fetch across the calm center; micro-dispersion strictly on the outer lip.
+  // 120Hz fast path: 1 texture fetch across calm center; micro-dispersion strictly on outer lip.
   half4 bg = img.eval(uvG);
   if (t > 0.35) {
     float disp = 1.10 * t2 * t;
-    float2 uvR = clamp(baseUv + inwardNormal * (glassShift * meniscus - disp), uvMin, uvMax);
-    float2 uvB = clamp(baseUv + inwardNormal * (glassShift * meniscus + disp), uvMin, uvMax);
+    float2 uvR = clamp(baseUv + inwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
+    float2 uvB = clamp(baseUv + inwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
     bg.r = img.eval(uvR).r;
     bg.b = img.eval(uvB).b;
   }
 
-  float safeBgA = max(float(bg.a), 0.001);
-  float3 bgRgb = clamp(float3(bg.rgb) / safeBgA, 0.0, 1.0);
+  // 2) FP16 color, anti-torch tone-mapping & seamless 3D dome (2x ALU throughput on mobile GPUs).
+  half safeBgA = max(bg.a, half(0.001));
+  half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
 
-  // 2) Anti-torch adaptive color & luminance handling (never blows out on pure white or vivid colors).
-  float luma = dot(bgRgb, float3(0.299, 0.587, 0.114));
-  float cMax = max(bgRgb.r, max(bgRgb.g, bgRgb.b));
-  float cMin = min(bgRgb.r, min(bgRgb.g, bgRgb.b));
-  float chroma = cMax - cMin;
-  float satFactor = 0.93 - 0.27 * clamp(chroma * 1.4, 0.0, 1.0);
-  float3 bgCalm = clamp(mix(float3(luma), bgRgb, satFactor), 0.0, 1.0);
+  half luma = dot(bgRgb, half3(0.299, 0.587, 0.114));
+  half cMax = max(bgRgb.r, max(bgRgb.g, bgRgb.b));
+  half cMin = min(bgRgb.r, min(bgRgb.g, bgRgb.b));
+  half satFactor = half(0.93) - half(0.27) * clamp((cMax - cMin) * half(1.4), half(0.0), half(1.0));
+  half3 bgCalm = clamp(mix(half3(luma), bgRgb, satFactor), half(0.0), half(1.0));
 
-  // Infer dark vs light glass from foreground tint (fallback to background luma if fully transparent).
-  float fgA = clamp(foreground_color_premultiplied.a, 0.0, 1.0);
-  float3 fgRgb = fgA > 0.005
-      ? clamp(foreground_color_premultiplied.rgb / fgA, 0.0, 1.0)
-      : float3(luma < 0.45 ? 0.13 : 0.98);
-  float fgLuma = dot(fgRgb, float3(0.299, 0.587, 0.114));
-  bool isDark = fgLuma < 0.45;
+  half fgA = clamp(half(foreground_color_premultiplied.a), half(0.0), half(1.0));
+  half3 fgRgb = fgA > half(0.005)
+      ? clamp(half3(foreground_color_premultiplied.rgb) / fgA, half(0.0), half(1.0))
+      : half3(luma < half(0.45) ? half(0.13) : half(0.98));
+  bool isDark = dot(fgRgb, half3(0.299, 0.587, 0.114)) < half(0.45);
 
-  // Seamless angular weight (top/bottom soft catchlight, quiet sides, zero inverted moons).
-  float sinA = abs(outwardNormal.y);
-  float sinA2 = sinA * sinA;
-  float topBias = (outwardNormal.y < 0.0) ? 1.0 : 0.76;
-  float angSoft = (0.06 + 0.94 * sinA2 * sqrt(max(sinA, 0.001))) * topBias;
+  half sinA = half(abs(outwardNormal.y));
+  half topBias = (outwardNormal.y < 0.0) ? half(1.0) : half(0.76);
+  half angSoft = (half(0.06) + half(0.94) * sinA * sinA * sqrt(max(sinA, half(0.001)))) * topBias;
 
-  float depthNorm = clamp(distIn / minHalf, 0.0, 1.0);
-  float yNorm = clamp((p.y + size.y) / max(size.y * 2.0, 1.0), 0.0, 1.0);
-  float topY = 1.0 - yNorm;
-  float lumaC = clamp(luma, 0.0, 1.0);
+  half distBand = half(distIn * invBand);
+  half depthNorm = clamp(half(distIn / minHalf), half(0.0), half(1.0));
+  half yNorm = clamp(half((p.y + size.y) / max(size.y * 2.0, 1.0)), half(0.0), half(1.0));
+  half topY = half(1.0) - yNorm;
+  half lumaC = clamp(luma, half(0.0), half(1.0));
+  half hT = half(t);
 
-  // 3) Tint FIRST, then apply seamless whole-pill 3D surface light ON TOP (matches approved 55202.jpg).
-  float3 col;
+  half3 col;
   if (isDark) {
-    float3 bgToned = bgCalm / (1.0 + 0.88 * lumaC);
-    float ta = clamp(fgA + 0.14 * lumaC + 0.03 * (1.0 - t), fgA, 0.88);
+    half3 bgToned = bgCalm / (half(1.0) + half(0.88) * lumaC);
+    half ta = clamp(fgA + half(0.14) * lumaC + half(0.03) * (half(1.0) - hT), fgA, half(0.88));
     col = mix(bgToned, fgRgb, ta);
 
-    float wholeDome = (topY * topY) * 0.064 + (yNorm * yNorm * yNorm) * 0.030;
-    float brightAdapt = 1.0 + 0.42 * lumaC;
-    float seamlessGlow = (exp(-distIn / max(glassBand * 0.78, 1.0)) * 0.060
-                        + exp(-distIn / max(glassBand * 0.21, 1.0)) * 0.085) * angSoft * brightAdapt;
-    float centerDepth = depthNorm * (0.042 + 0.032 * lumaC);
-    float3 rimTint = mix(float3(1.0), bgCalm, 0.12);
-    col = col * (1.0 - centerDepth) + rimTint * (wholeDome + seamlessGlow);
+    half wholeDome = (topY * topY) * half(0.064) + (yNorm * yNorm * yNorm) * half(0.030);
+    half brightAdapt = half(1.0) + half(0.42) * lumaC;
+    half seamlessGlow = (exp(-distBand * half(1.282)) * half(0.060)
+                       + exp(-distBand * half(4.762)) * half(0.085)) * angSoft * brightAdapt;
+    half centerDepth = depthNorm * (half(0.042) + half(0.032) * lumaC);
+    half3 rimTint = mix(half3(1.0), bgCalm, half(0.12));
+    col = col * (half(1.0) - centerDepth) + rimTint * (wholeDome + seamlessGlow);
 
-    float outerAnchor = exp(-distIn / max(glassBand * 0.055, 0.55)) * (0.14 + 0.12 * lumaC);
-    col = clamp(col * (1.0 - outerAnchor), 0.0, 1.0);
+    half outerAnchor = exp(-half(distIn / max(glassBand * 0.055, 0.55))) * (half(0.14) + half(0.12) * lumaC);
+    col = clamp(col * (half(1.0) - outerAnchor), half(0.0), half(1.0));
   } else {
-    float3 bgLifted = 0.22 + 0.78 * bgCalm;
-    float ta = clamp(fgA + 0.14 * (1.0 - lumaC) + 0.03 * (1.0 - t), fgA, 0.88);
+    half3 bgLifted = half(0.22) + half(0.78) * bgCalm;
+    half ta = clamp(fgA + half(0.14) * (half(1.0) - lumaC) + half(0.03) * (half(1.0) - hT), fgA, half(0.88));
     col = mix(bgLifted, fgRgb, ta);
 
-    float wholeDome = (topY * topY) * 0.10 + (yNorm * yNorm * yNorm) * 0.042;
-    float seamlessGlow = (exp(-distIn / max(glassBand * 0.76, 1.0)) * 0.090
-                        + exp(-distIn / max(glassBand * 0.21, 1.0)) * 0.115) * angSoft;
-    float centerDepth = depthNorm * (0.028 + 0.025 * lumaC);
-    col = col * (1.0 - centerDepth) + float3(wholeDome + seamlessGlow);
+    half wholeDome = (topY * topY) * half(0.10) + (yNorm * yNorm * yNorm) * half(0.042);
+    half seamlessGlow = (exp(-distBand * half(1.316)) * half(0.090)
+                       + exp(-distBand * half(4.762)) * half(0.115)) * angSoft;
+    half centerDepth = depthNorm * (half(0.028) + half(0.025) * lumaC);
+    col = col * (half(1.0) - centerDepth) + half3(wholeDome + seamlessGlow);
 
-    float outerWhisper = exp(-distIn / max(glassBand * 0.055, 0.55)) * (0.025 + 0.030 * lumaC);
-    col = clamp(col * (1.0 - outerWhisper), 0.0, 1.0);
+    half outerWhisper = exp(-half(distIn / max(glassBand * 0.055, 0.55))) * (half(0.025) + half(0.030) * lumaC);
+    col = clamp(col * (half(1.0) - outerWhisper), half(0.0), half(1.0));
   }
 
-  float outA = fgA + (1.0 - fgA) * float(bg.a);
-  return half4(half3(col * outA), half(outA));
+  half outA = fgA + (half(1.0) - fgA) * bg.a;
+  return half4(col * outA, outA);
 }
