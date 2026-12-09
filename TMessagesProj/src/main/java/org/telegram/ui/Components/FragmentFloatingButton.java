@@ -79,23 +79,23 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             iBlur3ColorProviderTabs = new BlurredBackgroundColorProviderThemed(null, Theme.key_dialogBackground) {
                 @Override
                 public int getStrokeColorTop() {
-                    return isDark() ? 0x06FFFFFF : 0x11000000;
+                    return isDark() ? 0x46FFFFFF : 0xFFFFFFFF;
                 }
 
                 @Override
                 public int getStrokeColorBottom() {
-                    return isDark() ? 0x11FFFFFF : 0x20000000;
+                    return isDark() ? 0x32FFFFFF : 0xE6FFFFFF;
                 }
 
                 @Override
                 public int getShadowColor() {
-                    return isDark() ? 0x04FFFFFF : 0x20000000;
+                    return isDark() ? 0x30000000 : 0x24000000;
                 }
             };
             iBlur3SourceColor = new GlassSourceColor();
             iBlur3Background = new BlurredBackgroundDrawable(iBlur3SourceColor);
             iBlur3Background.setColorProvider(iBlur3ColorProviderTabs);
-            iBlur3Background.setStrokeWidth(dpf2(0.4f), dpf2(0.4f));
+            iBlur3Background.setStrokeWidth(dpf2(0.75f), dpf2(0.65f));
             iBlur3Background.setRadius(dp(18));
             iBlur3Background.setPadding(dp(5.66f));
         }
