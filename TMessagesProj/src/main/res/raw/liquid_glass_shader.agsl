@@ -1,3 +1,4 @@
+// Lagram iOS 27 Liquid Glass shader (v3 Light Mode crystal razor-rim)
 uniform shader img;
 
 uniform float2 center;
