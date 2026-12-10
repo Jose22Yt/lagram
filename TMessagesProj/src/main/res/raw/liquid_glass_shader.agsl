@@ -91,13 +91,17 @@ half4 main(in float2 fragCoord) {
     causticTrough = exp(-troughDist * troughDist);
   }
 
-  // Single unified Lagram Liquid Glass 3D pill shader (verbatim Build #144 lighting model for both Dark & Light modes).
+  // Single unified Lagram Liquid Glass 3D pill shader:
+  // Dark mode stays bit-for-bit identical; Light mode avoids crushing white/pastel backdrops to muddy gray.
   half clarityBoost = half(opt_tone.x);
   half chroma = max(bgRgb.r, max(bgRgb.g, bgRgb.b)) - min(bgRgb.r, min(bgRgb.g, bgRgb.b));
   half satFactor = half(0.96) - half(0.18) * clamp(chroma * half(1.3), half(0.0), half(1.0));
   half3 bgCalm = clamp(mix(half3(luma), bgRgb, satFactor), half(0.0), half(1.0));
-  half3 bgToned = bgCalm / (half(1.0) + half(0.52) * lumaC);
-  half ta = clamp(fgA + half(0.08) * lumaC + half(0.02) * (half(1.0) - half(t)), fgA, half(0.72));
+  half toneCompress = isDark ? half(0.52) : half(0.05);
+  half3 bgToned = bgCalm / (half(1.0) + toneCompress * lumaC);
+  half ta = isDark
+      ? clamp(fgA + half(0.08) * lumaC + half(0.02) * (half(1.0) - half(t)), fgA, half(0.72))
+      : clamp(fgA + half(0.02) * (half(1.0) - half(t)), fgA, half(0.55));
   half3 col = mix(bgToned, fgRgb, ta);
 
   half rimEnergy = half(0.0);
@@ -117,12 +121,16 @@ half4 main(in float2 fragCoord) {
   }
 
   half wholeDome = ((topY * topY * topY) * half(0.125) + (yNorm * yNorm * yNorm) * half(0.048)) * clarityBoost;
-  half centerDepth = depthNorm * (half(0.060) + half(0.030) * lumaC) + causticTrough * half(0.068) * clarityBoost;
+  half centerDepth = isDark
+      ? (depthNorm * (half(0.060) + half(0.030) * lumaC) + causticTrough * half(0.068) * clarityBoost)
+      : (depthNorm * half(0.018) + causticTrough * half(0.024) * clarityBoost);
   half3 rimTint = mix(half3(1.0), bgCalm, half(0.16));
   col = col * (half(1.0) - centerDepth) + rimTint * (wholeDome + rimEnergy);
 
   if (distBand < half(0.55)) {
-    half outerAnchor = exp(-distBand * half(18.0)) * (half(0.07) + half(0.07) * lumaC);
+    half outerAnchor = isDark
+        ? (exp(-distBand * half(18.0)) * (half(0.07) + half(0.07) * lumaC))
+        : (exp(-distBand * half(16.0)) * (half(0.10) + half(0.06) * lumaC));
     col *= (half(1.0) - outerAnchor);
   }
   col = clamp(col, half(0.0), half(1.0));
