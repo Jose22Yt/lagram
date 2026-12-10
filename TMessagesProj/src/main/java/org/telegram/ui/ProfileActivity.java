@@ -12742,7 +12742,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (listView == null) {
             return;
         }
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final boolean hasProfileColor = topView != null && topView.hasColorById && topView.color1 != 0;
         final int targetBg = hasProfileColor ? topView.color1 : getThemedColor(Theme.key_windowBackgroundGray);
         if (lagramProfileSurfaceInitialized

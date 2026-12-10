@@ -267,14 +267,14 @@ public class GlassEngine {
 
     public void invalidate() {
         otherGenerationId++;
-        if (rootView != null && rootView.isAttachedToWindow()) {
-            rootView.postInvalidateOnAnimation();
-        }
     }
 
     public void invalidateThemedColors() {
         lastThemeGenerationId = -1;
-        invalidate();
+        otherGenerationId++;
+        if (rootView != null && rootView.isAttachedToWindow()) {
+            rootView.postInvalidateOnAnimation();
+        }
     }
 
     public void invalidateScroll() {

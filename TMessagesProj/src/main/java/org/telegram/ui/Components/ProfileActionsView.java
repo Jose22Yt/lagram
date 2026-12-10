@@ -594,7 +594,7 @@ public class ProfileActionsView extends View {
             int c = actions.size();
             for (int i = 0; i < c; i++) {
                 Action a = actions.get(i);
-                if (!a.isDeleting && a.rect.contains(x, y)) {
+                if (!a.isDeleted && !a.isDeleting && a.rect.contains(x, y)) {
                     hit = a;
                     downX = x;
                     downY = y;

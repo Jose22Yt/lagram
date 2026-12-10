@@ -378,6 +378,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (renderNodeImpl != null) {
             renderNodeImpl.onColorsChanged();
         }
+        if (linkedDrawables != null) {
+            for (BlurredBackgroundDrawable linked : linkedDrawables) {
+                if (linked != null) {
+                    linked.updateColors();
+                }
+            }
+        }
     }
 
 
@@ -1000,6 +1007,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     public void invalidateDisplayList() {
         if (renderNodeImpl != null) {
             renderNodeImpl.invalidate();
+        }
+        if (linkedDrawables != null) {
+            for (BlurredBackgroundDrawable linked : linkedDrawables) {
+                if (linked != null) {
+                    linked.invalidateDisplayList();
+                }
+            }
         }
     }
 
