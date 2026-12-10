@@ -1,14 +1,15 @@
-// Lagram iOS 27 Liquid Glass shader — Dual-Pole Specular (12h/6h) + Hair-Thin Black Lateral Rim (3h/9h)
+// Lagram iOS 27 HD Liquid Glass shader — Snell Edge-Wrap Refraction + Reactive 12h/6h Specular + 1x Chromatic 3h/9h Bevel
 uniform shader img;
 
 uniform float2 center;
 uniform float2 size;
 uniform float4 radius;
 // Precomputed per-shape constants from LiquidGlassEffect (zero per-fragment recomputation):
-// opt_geom:  (invBand, invMinHalf, lensBase, shiftScale)
+// opt_geom:  (invBand, invDp, lensBase, shiftScale)
 // opt_extra: (invSizeX, invSizeY, dispScale, marginMinusHalf)
 // fg_color:  unpremultiplied (r, g, b, a)
 // opt_tone:  (clarityBoost, darkFlag: <0 auto-from-luma, >0.5 dark, else light)
+// opt_custom:(sideBevelStrength, topBotSpecStrength, interiorFillScale)
 uniform float4 opt_geom;
 uniform float4 opt_extra;
 uniform float4 fg_color;
@@ -31,31 +32,32 @@ half4 main(in float2 fragCoord) {
       ? (qPos / qPosLen) * sgn
       : ((q.x > q.y) ? float2(sgn.x, 0.0) : float2(0.0, sgn.y));
 
-  // 2) Geometry-aware FP32 optical refraction (precomputed per-shape scales).
+  // 2) True iOS 27 Snell's-Law outward edge-wrap compression + gentle dome magnification.
   float2 pn = p * opt_extra.xy;
   float r2 = clamp(dot(pn, pn), 0.0, 1.0);
-  float2 baseUv = fragCoord - p * (opt_geom.z * (1.0 - 0.30 * r2));
-
   float distIn = max(-sdRaw, 0.0);
-  float distBandF = distIn * opt_geom.x;
-  float t = clamp(1.0 - distBandF, 0.0, 1.0);
+  float distInDp = distIn * opt_geom.y;
+  float uRim = clamp(distIn * opt_geom.x, 0.0, 1.0);
+  float t = 1.0 - uRim;
+
+  float2 baseUv = fragCoord - p * (opt_geom.z * (1.0 - 0.25 * r2) * uRim);
 
   float2 uvHalf = size + opt_extra.w;
   float2 uvMin = center - uvHalf;
   float2 uvMax = center + uvHalf;
 
-  // 120Hz interior fast path: single texture fetch in calm center;
-  // full curved meniscus + subtle prismatic RGB dispersion strictly on outer meniscus lip.
+  // 120Hz interior fast path: single fetch in dome center; Snell outward wrap + micro RGB dispersion on outer bevel.
   half4 bg;
-  if (t > 0.0) {
+  if (t > 0.001) {
     float t2 = t * t;
-    float shiftMeniscus = opt_geom.w * t2 * (0.45 + 0.55 * t);
-    float2 uvG = clamp(baseUv - outwardNormal * shiftMeniscus, uvMin, uvMax);
+    float bend = t2 * sqrt(max(t, 0.0001)); // t^2.5 smooth convex bevel slope
+    float shiftMeniscus = opt_geom.w * bend;
+    float2 uvG = clamp(baseUv + outwardNormal * shiftMeniscus, uvMin, uvMax);
     bg = img.eval(uvG);
-    if (t > 0.28) {
-      float disp = opt_extra.z * t2 * t;
-      float2 uvR = clamp(baseUv - outwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
-      float2 uvB = clamp(baseUv - outwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
+    if (t > 0.24) {
+      float disp = opt_extra.z * bend;
+      float2 uvR = clamp(baseUv + outwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
+      float2 uvB = clamp(baseUv + outwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
       bg.r = img.eval(uvR).r;
       bg.b = img.eval(uvB).b;
     }
@@ -63,10 +65,10 @@ half4 main(in float2 fragCoord) {
     bg = img.eval(clamp(baseUv, uvMin, uvMax));
   }
 
-  // 3) FP16 crystal fill & dual-pole iOS 27 optical rim (zero 360-degree white ring).
+  // 3) Apple vibrancy crystal body + 3D Fresnel physical separation veil.
   half safeBgA = max(bg.a, half(0.001));
   half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
-  half luma = dot(bgRgb, half3(0.299, 0.587, 0.114));
+  half rawLuma = dot(bgRgb, half3(0.299, 0.587, 0.114));
 
   half fgA = half(fg_color.a);
   bool isDark;
@@ -75,57 +77,89 @@ half4 main(in float2 fragCoord) {
     isDark = opt_tone.y > 0.5;
     fgRgb = half3(fg_color.rgb);
   } else {
-    isDark = luma < half(0.45);
+    isDark = rawLuma < half(0.45);
     fgRgb = half3(isDark ? half(0.10) : half(0.98));
   }
 
+  half satBoost = isDark ? half(1.14) : half(1.24);
+  half3 envRgb = clamp(mix(half3(rawLuma), bgRgb, satBoost), half(0.0), half(1.0));
+
   half2 nrm = half2(outwardNormal);
-  half distBand = half(distBandF);
   half yNorm = clamp(half(pn.y * 0.5 + 0.5), half(0.0), half(1.0));
   half topY = half(1.0) - yNorm;
   half clarityBoost = half(opt_tone.x);
-
-  half chroma = max(bgRgb.r, max(bgRgb.g, bgRgb.b)) - min(bgRgb.r, min(bgRgb.g, bgRgb.b));
-  half satFactor = half(0.98) - half(0.12) * clamp(chroma * half(1.2), half(0.0), half(1.0));
-  half3 bgCalm = clamp(mix(half3(luma), bgRgb, satFactor), half(0.0), half(1.0));
-
-  // Clean crystal interior tint: preserves underlying color instead of milky haze.
   half fillScale = clamp(half(opt_custom.z), half(0.0), half(1.0));
+
+  // Optional user-controlled interior tint blended cleanly over vibrant refracted glass.
   half3 col;
   if (isDark) {
-    half3 bgToned = bgCalm / (half(1.0) + half(0.42) * luma);
-    half ta = clamp(mix(half(0.08), half(0.66), fillScale) + half(0.04) * luma, half(0.06), half(0.72));
+    half3 bgToned = envRgb / (half(1.0) + half(0.28) * rawLuma);
+    half ta = clamp(mix(half(0.05), half(0.58), fillScale) + half(0.03) * rawLuma, half(0.04), half(0.64));
     col = mix(bgToned, fgRgb, ta);
   } else {
-    half3 bgToned = bgCalm / (half(1.0) + half(0.05) * luma);
-    half ta = clamp(mix(half(0.04), half(0.62), fillScale), half(0.03), half(0.66));
-    col = mix(bgToned, fgRgb, ta);
+    half ta = clamp(mix(half(0.02), half(0.52), fillScale), half(0.01), half(0.56));
+    col = mix(envRgb, fgRgb, ta);
   }
 
-  // Soft internal dome reflection strictly along top & bottom poles (zero lateral haze).
-  half dome = ((topY * topY * topY) * half(0.11) + (yNorm * yNorm * yNorm) * half(0.05)) * clarityBoost;
-  col = mix(col, half3(1.0), clamp(dome, half(0.0), half(0.18)));
+  // 3D Fresnel surface veil + adaptive darkness separation so dark cards stay physically under the glass.
+  half tHalf = half(t);
+  half fresnel = tHalf * tHalf * half(0.095);
+  half darkSep = isDark ? half(0.035) : max(half(0.0), (half(1.0) - rawLuma) * half(0.16));
+  half skyVeil = isDark
+      ? (half(0.05) + topY * topY * half(0.05) + fresnel * half(0.65))
+      : (half(0.08) + topY * topY * half(0.09) + yNorm * yNorm * half(0.035) + fresnel + darkSep);
+  col = mix(col, half3(1.0), clamp(skyVeil * clarityBoost, half(0.0), half(0.42)));
 
-  // Exact perimeter optical rim:
-  // - Top (12h) & Bottom (6h): razor-sharp white specular hairlines that fade before 3h/9h (never collide).
-  // - Left (9h) & Right (3h): hair-thin pure black Fresnel contour fused seamlessly into the glass curve.
-  if (distBand < half(1.6)) {
+  // Subtle internal curved-lens caustic band (~2.3dp inside the meniscus) for 3D glass thickness.
+  half dDp = half(distInDp);
+  if (dDp < half(7.5)) {
+    half cDelta = (dDp - half(2.3)) * half(0.526);
+    half caustic = exp(-(cDelta * cDelta)) * half(0.085) * (half(0.32) + half(0.68) * abs(nrm.y));
+    half3 causticCol = min(half3(1.0), envRgb * half(1.28) + half3(0.21));
+    col = mix(col, causticCol, clamp(caustic, half(0.0), half(0.14)));
+  }
+
+  // 4) Exact iOS 27 perimeter optics (strictly density-independent in dp):
+  // - Top (12h) & Bottom (6h): flush-edge environment-tinted reactive specular light (0% dark outline).
+  // - Left (9h) & Right (3h): razor-sharp 0.85dp chromatic dark bevel wrapping 1:30-4:30 & 7:30-10:30 (0% white ring).
+  if (dDp < half(7.0)) {
     half topArc = max(-nrm.y, half(0.0));
     half botArc = max(nrm.y, half(0.0));
     half sideArc = abs(nrm.x);
 
-    // Dual-pole vertical white specular (strictly zero at 3h & 9h)
-    half whiteDir = (topArc * topArc * topArc) * half(0.92) + (botArc * botArc * botArc) * half(0.68);
-    half whiteHairline = (distBand < half(0.55)) ? exp(-distBand * half(15.5)) : half(0.0);
-    half whiteInnerFeather = exp(-distBand * half(4.2)) * half(0.14);
-    half whiteStrength = clamp(half(opt_custom.y), half(0.0), half(1.0)) * (isDark ? half(0.88) : half(1.0));
-    half specMix = clamp((whiteHairline * half(0.94) + whiteInnerFeather) * whiteDir * whiteStrength * clarityBoost, half(0.0), half(0.94));
+    // A) Flush-edge reactive specular at 12h & 6h
+    half topPow = (topArc > half(0.001)) ? pow(topArc, half(1.80)) : half(0.0);
+    half botPow = (botArc > half(0.001)) ? pow(botArc, half(1.80)) : half(0.0);
+    half vertSpec = topPow + botPow * half(0.90);
+    half envReact = half(0.84) + half(0.28) * rawLuma;
+    half rimRatio = dDp * half(1.136); // dDp / 0.88
+    half flushRim = exp(-(rimRatio * rimRatio)) * (isDark ? half(0.68) : half(0.90));
+    half innerGlow = exp(-dDp * half(0.44)) * (isDark ? half(0.13) : half(0.25));
+    half specStrength = clamp(half(opt_custom.y), half(0.0), half(1.0));
+    half specAmt = clamp((flushRim + innerGlow) * vertSpec * envReact * specStrength * clarityBoost, half(0.0), half(0.94));
 
-    half blackHairline = (distBand < half(0.42)) ? exp(-distBand * half(19.0)) * (sideArc * sideArc) : half(0.0);
-    half blackStrength = clamp(half(opt_custom.x), half(0.0), half(1.0)) * (isDark ? half(1.15) : half(1.0));
+    if (specAmt > half(0.002)) {
+      half3 spCol = mix(half3(1.0), min(half3(1.0), envRgb * half(1.48)), half(0.34));
+      col = mix(col, spCol, specAmt);
+    }
 
-    col *= (half(1.0) - clamp(blackHairline * blackStrength, half(0.0), half(0.65)));
-    col = mix(col, half3(1.0), specMix);
+    // B) Chromatic dark bevel strictly on 3h & 9h arcs (derived from raw envRgb before skyVeil)
+    half sideMask = (sideArc > half(0.001)) ? pow(sideArc, half(1.18)) : half(0.0);
+    if (sideMask > half(0.01)) {
+      half bevelStrength = clamp(half(opt_custom.x), half(0.0), half(1.0));
+      half3 bevelCol = envRgb * (isDark ? half3(0.14, 0.18, 0.22) : half3(0.24, 0.34, 0.22));
+
+      // Micro optical glass-wall depth strictly inside 2.0dp (zero inward smoke)
+      half sideWall = sideArc * sideArc * exp(-max(half(0.0), dDp - half(0.85)) * half(1.65)) * half(0.085) * bevelStrength;
+      col = mix(col, bevelCol, clamp(sideWall, half(0.0), half(0.14)));
+
+      // Locked 1x razor-crisp ~0.85dp dark bevel thread (0.00 at 12h & 6h)
+      if (dDp < half(1.08)) {
+        half threadProfile = clamp((half(1.02) - dDp) * half(2.38), half(0.0), half(1.0));
+        half burnMix = clamp(threadProfile * sideMask * bevelStrength * (isDark ? half(0.86) : half(0.78)), half(0.0), half(0.80));
+        col = mix(col, bevelCol, burnMix);
+      }
+    }
   }
 
   col = clamp(col, half(0.0), half(1.0));

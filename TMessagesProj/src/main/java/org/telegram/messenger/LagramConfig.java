@@ -160,8 +160,8 @@ public final class LagramConfig {
     public static boolean showBubbleTails = true;
     public static boolean glassMessages = false;
     public static int glassMessagesAlpha = 75;
-    public static int glassSideBlackRim = 44;
-    public static int glassTopBottomWhiteRim = 88;
+    public static int glassSideBlackRim = 72;
+    public static int glassTopBottomWhiteRim = 94;
     public static int glassInteriorFill = 22;
     public static volatile int liquidGlassTuningVersion = 1;
     public static boolean glassMessagesBorder = true;
@@ -342,8 +342,8 @@ public final class LagramConfig {
         showBubbleTails = prefs.getBoolean("showBubbleTails", true);
         glassMessages = prefs.getBoolean("glassMessages", false);
         glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
-        glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 44), 0, 100);
-        glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 88), 0, 100);
+        glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 72), 0, 100);
+        glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 94), 0, 100);
         glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 22), 0, 100);
         glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
         chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
@@ -734,8 +734,8 @@ public final class LagramConfig {
 
     public static void resetLiquidGlassTuning() {
         ensureLoaded();
-        glassSideBlackRim = 44;
-        glassTopBottomWhiteRim = 88;
+        glassSideBlackRim = 72;
+        glassTopBottomWhiteRim = 94;
         glassInteriorFill = 22;
         liquidGlassTuningVersion++;
         if (ApplicationLoader.applicationContext != null) {
@@ -2128,8 +2128,8 @@ public final class LagramConfig {
         showBubbleTails = true;
         glassMessages = false;
         glassMessagesAlpha = 75;
-        glassSideBlackRim = 44;
-        glassTopBottomWhiteRim = 88;
+        glassSideBlackRim = 72;
+        glassTopBottomWhiteRim = 94;
         glassInteriorFill = 22;
         liquidGlassTuningVersion++;
         glassMessagesBorder = true;

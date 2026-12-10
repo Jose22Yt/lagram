@@ -1285,9 +1285,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private boolean clipToOutline = true;
         private final RectF sourceBounds = new RectF();
 
-        /** How much the lens is downsampled: as the source is. */
+        /** How much the lens is downsampled: native 1x HD for floating pills/circles (<= 76dp), downsampled for large sheets. */
         private int getLensDownsample() {
             if (liquidGlassEffect == null || Build.VERSION.SDK_INT < 33 || !(source instanceof GlassFadeBlurredDrawable.GlassFadeDownsampledSource)) {
+                return 1;
+            }
+            final RectF body = boundProps.body;
+            if (body.width() > 0f && body.height() > 0f && Math.min(body.width(), body.height()) <= dp(76f)) {
                 return 1;
             }
             final GlassFadeBlurredDrawable.GlassFadeDownsampledSource downsampled = (GlassFadeBlurredDrawable.GlassFadeDownsampledSource) source;

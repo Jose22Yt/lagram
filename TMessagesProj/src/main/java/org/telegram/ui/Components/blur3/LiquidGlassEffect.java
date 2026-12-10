@@ -204,21 +204,23 @@ public class LiquidGlassEffect {
             final float minHalf = Math.max(Math.min(halfW, halfH), 1.0f);
             final float maxHalf = Math.max(Math.max(halfW, halfH), 1.0f);
             final float circleFactor = clamp(1.0f - (maxHalf / minHalf - 1.0f) * 1.25f, 0.0f, 1.0f);
-            final float glassBand = Math.max(Math.min(scaledThickness * 1.05f, minHalf * (0.54f - 0.14f * circleFactor)), 1.0f);
+            final float pxPerDp = Math.max(AndroidUtilities.density, 1.0f) * scale;
+            final float invDp = 1.0f / Math.max(pxPerDp, 0.001f);
+            final float glassBand = Math.max(Math.min(Math.max(scaledThickness * 1.05f, 13.0f * pxPerDp), minHalf * 0.62f), 1.0f);
             final float invBand = 1.0f / glassBand;
-            final float invMinHalf = 1.0f / minHalf;
-            final float lensBase = 0.085f + 0.065f * circleFactor;
-            final float indexScale = clamp((index - 1.0f) * 2.25f, 0.65f, 1.45f);
-            final float intensityScale = clamp(intensity * 1.15f, 0.45f, 1.35f);
+            // Subtle optical dome magnification (1.038x pills, 1.052x circles) + outward Snell edge-wrap compression
+            final float lensBase = 0.038f + 0.014f * circleFactor;
+            final float indexScale = clamp((index - 1.0f) * 2.0f, 0.70f, 1.35f);
+            final float intensityScale = clamp(intensity * 1.05f, 0.50f, 1.25f);
             final float shiftScale = Math.min(
-                glassBand * (2.15f - 0.90f * circleFactor) * intensityScale * indexScale,
-                minHalf * (0.95f - 0.41f * circleFactor)
+                10.5f * pxPerDp * intensityScale * indexScale,
+                minHalf * 0.62f
             );
 
             final float invSizeX = 1.0f / Math.max(halfW, 1.0f);
             final float invSizeY = 1.0f / Math.max(halfH, 1.0f);
-            final float dispScale = Math.min(glassBand * (0.14f - 0.04f * circleFactor), minHalf * 0.09f);
-            final float marginMinusHalf = Math.min(glassBand * 0.40f, minHalf * 0.50f) - 0.5f;
+            final float dispScale = Math.min(0.55f * pxPerDp * intensityScale, minHalf * 0.05f);
+            final float marginMinusHalf = Math.min(glassBand * 0.48f, minHalf * 0.50f) - 0.5f;
 
             final float clarityBoost = 1.0f + 0.45f * clamp(1.0f - a * 1.6f, 0.0f, 1.0f);
             final float darkFlag;
@@ -231,7 +233,7 @@ public class LiquidGlassEffect {
 
             shader.setFloatUniform("size", halfW, halfH);
             shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
-            shader.setFloatUniform("opt_geom", invBand, invMinHalf, lensBase, shiftScale);
+            shader.setFloatUniform("opt_geom", invBand, invDp, lensBase, shiftScale);
             shader.setFloatUniform("opt_extra", invSizeX, invSizeY, dispScale, marginMinusHalf);
             shader.setFloatUniform("fg_color", r, g, b, a);
             shader.setFloatUniform("opt_tone", clarityBoost, darkFlag);
