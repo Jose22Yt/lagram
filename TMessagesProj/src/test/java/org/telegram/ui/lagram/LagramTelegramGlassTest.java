@@ -81,12 +81,11 @@ public class LagramTelegramGlassTest {
         return drawable;
     }
 
-    @Test public void nativeDrawableSelectsStaticFrostedAndLiquidSourcesWithoutLosingItsBorder() {
+    @Test public void nativeDrawableSelectsStaticFrostedAndLiquidSourcesWithCleanNonGlassStates() {
         AndroidUtilities.density = 3;
         GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();
         glass.setColor(Color.RED); frost.setColor(Color.GREEN); plain.setColor(Color.BLUE);
         BlurredBackgroundDrawable drawable = drawable(glass, frost, plain);
-        int[] rim = null;
         for (boolean blur : new boolean[]{false, true, false}) {
             for (boolean liquid : new boolean[]{false, true, false}) {
                 Preferences.blur = blur; Preferences.liquid = liquid;
@@ -95,15 +94,13 @@ public class LagramTelegramGlassTest {
                 assertSame(!blur ? plain : liquid ? glass : frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                 assertEquals(blur && liquid, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
                 assertEquals(!blur ? Color.BLUE : liquid ? Color.RED : Color.GREEN, image.getPixel(350, 110));
-                // The attached side lies outside the fill, so its exact pixels must remain mode-independent.
-                int[] side = new int[12];
-                image.getPixels(side, 0, 12, 38, 108, 12, 1);
-                if (rim == null) rim = side;
-                else {
-                    // Only compare the outside pixels; the last two are inside the differently colored source.
-                    for (int i=0; i<10; i++) assertEquals(rim[i], side[i]);
+                if (blur && liquid) {
+                    // Software canvas fallback keeps the Liquid Glass rim when Liquid Glass is active.
+                    assertTrue(Color.alpha(image.getPixel(47, 108)) > 30);
+                } else {
+                    // Strict Lagram policy: Blur-only and OFF states stay completely clean with no legacy rim.
+                    assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                 }
-                assertTrue(Color.alpha(image.getPixel(47, 108)) > 30);
                 image.recycle();
             }
         }
