@@ -259,7 +259,7 @@ public final class ProfileButtonsGlass {
 
         @Override
         public BlurredBackgroundDrawable createDrawable() {
-            return new BlurredBackgroundDrawable(this).setRim(GlassRim.qrBig());
+            return new BlurredBackgroundDrawable(this);
         }
 
         @Override

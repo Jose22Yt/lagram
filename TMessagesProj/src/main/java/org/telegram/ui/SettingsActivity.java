@@ -815,6 +815,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat)));
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity)));
         items.add(SettingCell.Factory.of(5, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.SettingsNotifications)));
+        items.add(SettingCell.Factory.of(101, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.msg_photo_blur, "Glass y Desenfoque"));
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("SISTEMA"));
         items.add(SettingCell.Factory.of(6, IconBackgroundColors.BLUE_DEEP.top, IconBackgroundColors.BLUE_DEEP.bottom, R.drawable.settings_data, getString(R.string.SettingsData)));
@@ -938,6 +939,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         switch (item.id) {
             case 100:
                 presentFragment(new LagramSettingsActivity());
+                break;
+            case 101:
+                presentFragment(new org.telegram.ui.lagram.LagramGlassSettingsActivity());
                 break;
             case 1:
                 presentSettingFragment(new UserInfoActivity());

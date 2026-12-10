@@ -1,4 +1,4 @@
-// liquid_glass_shader.agsl with an arrow out of a side (a hint): only for such a shape, the plain one stays cheaper
+// liquid_glass_shader.agsl with an arrow out of a side (a hint): Dual-Pole Specular (12h/6h) + Hair-Thin Black Lateral Rim (3h/9h)
 uniform shader img;
 
 uniform float2 center;
@@ -13,6 +13,7 @@ uniform float4 opt_geom;
 uniform float4 opt_extra;
 uniform float4 fg_color;
 uniform float2 opt_tone;
+uniform float3 opt_custom;
 // the arrow: its height, the radius of its tip, of the fillets at the edge, the half width of the stripe it changes
 uniform float4 arrow;
 // xy: the point of the edge on its axis, from the center; zw: the direction out of the body
@@ -130,10 +131,9 @@ half4 main(in float2 fragCoord) {
     bg = img.eval(clamp(baseUv, uvMin, uvMax));
   }
 
-  // 3) FP16 color & 3D glass lighting (branch-guarded exp() so interior skips negligible SFU ops).
+  // 3) FP16 crystal fill & dual-pole iOS 27 optical rim (zero 360-degree white ring).
   half safeBgA = max(bg.a, half(0.001));
   half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
-
   half luma = dot(bgRgb, half3(0.299, 0.587, 0.114));
 
   half fgA = half(fg_color.a);
@@ -144,91 +144,53 @@ half4 main(in float2 fragCoord) {
     fgRgb = half3(fg_color.rgb);
   } else {
     isDark = luma < half(0.45);
-    fgRgb = half3(isDark ? half(0.13) : half(0.98));
+    fgRgb = half3(isDark ? half(0.10) : half(0.98));
   }
 
   half2 nrm = half2(outwardNormal);
   half distBand = half(distBandF);
-  half depthNorm = clamp(half(distIn * opt_geom.y), half(0.0), half(1.0));
   half yNorm = clamp(half(pn.y * 0.5 + 0.5), half(0.0), half(1.0));
   half topY = half(1.0) - yNorm;
-  half lumaC = luma;
-
   half clarityBoost = half(opt_tone.x);
+
   half chroma = max(bgRgb.r, max(bgRgb.g, bgRgb.b)) - min(bgRgb.r, min(bgRgb.g, bgRgb.b));
-  half satFactor = half(0.96) - half(0.18) * clamp(chroma * half(1.3), half(0.0), half(1.0));
+  half satFactor = half(0.98) - half(0.12) * clamp(chroma * half(1.2), half(0.0), half(1.0));
   half3 bgCalm = clamp(mix(half3(luma), bgRgb, satFactor), half(0.0), half(1.0));
 
+  half fillScale = clamp(half(opt_custom.z), half(0.0), half(1.0));
   half3 col;
   if (isDark) {
-    // Verbatim Dark Mode Liquid Glass (bit-for-bit identical, zero drift).
-    half causticTrough = half(0.0);
-    if (distBand < half(1.35)) {
-      half troughDist = (distBand - half(0.26)) * half(4.0);
-      causticTrough = exp(-troughDist * troughDist);
-    }
-
-    half3 bgToned = bgCalm / (half(1.0) + half(0.52) * lumaC);
-    half ta = clamp(fgA + half(0.08) * lumaC + half(0.02) * (half(1.0) - half(t)), fgA, half(0.72));
+    half3 bgToned = bgCalm / (half(1.0) + half(0.42) * luma);
+    half ta = clamp(mix(half(0.08), half(0.66), fillScale) + half(0.04) * luma, half(0.06), half(0.72));
     col = mix(bgToned, fgRgb, ta);
-
-    half rimEnergy = half(0.0);
-    if (distBand < half(4.5)) {
-      half topArc = max(-nrm.y, half(0.0));
-      half botArc = max(nrm.y, half(0.0));
-      half keyDot = max(dot(nrm, half2(-0.38, -0.925)), half(0.0));
-      half bounceDot = max(dot(nrm, half2(0.38, 0.925)), half(0.0));
-      half directionalRim = half(0.38)
-          + half(0.66) * (keyDot * keyDot * half(0.85) + topArc * half(0.25))
-          + half(0.44) * (bounceDot * bounceDot * half(0.75) + botArc * half(0.20));
-      half crispBevel = (distBand < half(1.30)) ? exp(-distBand * half(7.2)) : half(0.0);
-      half innerMeniscusGlow = exp(-distBand * half(1.55)) * half(0.58)
-          + ((distBand < half(2.1)) ? exp(-distBand * half(3.8)) * half(0.42) : half(0.0));
-      rimEnergy = (crispBevel * half(0.26) + innerMeniscusGlow * half(0.145))
-          * directionalRim * clarityBoost * (half(1.0) + half(0.28) * lumaC);
-    }
-
-    half wholeDome = ((topY * topY * topY) * half(0.125) + (yNorm * yNorm * yNorm) * half(0.048)) * clarityBoost;
-    half centerDepth = depthNorm * (half(0.060) + half(0.030) * lumaC) + causticTrough * half(0.068) * clarityBoost;
-    half3 rimTint = mix(half3(1.0), bgCalm, half(0.16));
-    col = col * (half(1.0) - centerDepth) + rimTint * (wholeDome + rimEnergy);
-
-    if (distBand < half(0.55)) {
-      half outerAnchor = exp(-distBand * half(18.0)) * (half(0.07) + half(0.07) * lumaC);
-      col *= (half(1.0) - outerAnchor);
-    }
   } else {
-    // Approved Light Mode v3 — iOS 27 Crystal Razor-Rim Liquid Glass:
-    // Full optical refraction + chromatic meniscus dispersion, razor-thin directional specular glint,
-    // zero 360-degree white halo, and crystal-clear interior on light/white backdrops.
-    half3 bgToned = bgCalm / (half(1.0) + half(0.04) * lumaC);
-    half ta = clamp(fgA + half(0.015) * (half(1.0) - half(t)), fgA, half(0.48));
+    half3 bgToned = bgCalm / (half(1.0) + half(0.05) * luma);
+    half ta = clamp(mix(half(0.04), half(0.62), fillScale), half(0.03), half(0.66));
     col = mix(bgToned, fgRgb, ta);
-
-    half specMix = half(0.0);
-    if (distBand < half(2.2)) {
-      half topArc = max(-nrm.y, half(0.0));
-      half botArc = max(nrm.y, half(0.0));
-      half keyDot = max(dot(nrm, half2(-0.42, -0.907)), half(0.0));
-      half bounceDot = max(dot(nrm, half2(0.42, 0.907)), half(0.0));
-      half keyArc = keyDot * keyDot * keyDot * half(0.92) + topArc * topArc * half(0.22);
-      half bounceArc = bounceDot * bounceDot * bounceDot * half(0.48) + botArc * botArc * half(0.10);
-      half dirMask = clamp(keyArc + bounceArc, half(0.0), half(1.0));
-      half razorSpec = (distBand < half(0.85)) ? exp(-distBand * half(11.5)) : half(0.0);
-      half softInnerSheen = exp(-distBand * half(2.6)) * half(0.26);
-      specMix = (razorSpec * half(0.88) + softInnerSheen) * dirMask * half(0.72);
-    }
-    half dome = (topY * topY * topY) * half(0.14);
-    specMix = clamp((specMix + dome) * clarityBoost, half(0.0), half(0.92));
-    col = mix(col, half3(1.0), specMix);
-
-    if (distBand < half(0.38)) {
-      half outerHairline = exp(-distBand * half(22.0)) * (half(0.09) * (half(0.65) + half(0.35) * lumaC));
-      col *= (half(1.0) - outerHairline);
-    }
   }
-  col = clamp(col, half(0.0), half(1.0));
 
+  half dome = ((topY * topY * topY) * half(0.11) + (yNorm * yNorm * yNorm) * half(0.05)) * clarityBoost;
+  col = mix(col, half3(1.0), clamp(dome, half(0.0), half(0.18)));
+
+  if (distBand < half(1.6)) {
+    half topArc = max(-nrm.y, half(0.0));
+    half botArc = max(nrm.y, half(0.0));
+    half sideArc = abs(nrm.x);
+
+    half whiteDir = (topArc * topArc * topArc) * half(0.92) + (botArc * botArc * botArc) * half(0.68);
+    half whiteHairline = (distBand < half(0.55)) ? exp(-distBand * half(15.5)) : half(0.0);
+    half whiteInnerFeather = exp(-distBand * half(4.2)) * half(0.14);
+    half whiteStrength = clamp(half(opt_custom.y), half(0.0), half(1.0)) * (isDark ? half(0.88) : half(1.0));
+    half specMix = clamp((whiteHairline * half(0.94) + whiteInnerFeather) * whiteDir * whiteStrength * clarityBoost, half(0.0), half(0.94));
+
+    half blackHairline = (distBand < half(0.42)) ? exp(-distBand * half(19.0)) * (sideArc * sideArc) : half(0.0);
+    half blackStrength = clamp(half(opt_custom.x), half(0.0), half(1.0)) * (isDark ? half(1.15) : half(1.0));
+
+    col *= (half(1.0) - clamp(blackHairline * blackStrength, half(0.0), half(0.65)));
+    col = mix(col, half3(1.0), specMix);
+  }
+
+  col = clamp(col, half(0.0), half(1.0));
   half outA = fgA + (half(1.0) - fgA) * bg.a;
   return half4(col * outA, outA);
 }

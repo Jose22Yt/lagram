@@ -371,10 +371,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
         rimFromColors = null;
-        if (isLagramQrGlassActive() && !isLiquidGlassEffectEnabled() && !getGlassSettings().isBlurEnabled) {
-            shadowColor = 0;
-            outlineShadowColor = 0;
-        }
         if (renderNodeImpl != null) {
             renderNodeImpl.onColorsChanged();
         }
@@ -464,30 +460,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
+        // Strict Lagram policy: never draw legacy QrGlass / GlassRim / Blur bevels when Liquid Glass is OFF
+        // (both when Blur+Glass are OFF and when Blur-only is ON -> pills and circles stay completely clean).
+        if (!isLiquidGlassEffectEnabled()) {
+            return;
+        }
         // When the iOS 27 Liquid Glass AGSL shader is active on standard pills/circles, the shader itself renders
-        // the seamless 3D dome, top/bottom inward feather, and outer anchor hairline (avoid double-stacking rims).
+        // the dual-pole vertical white hairline (12h/6h) and lateral pure-black Fresnel edge (3h/9h).
         final boolean shaderGlassActive = Build.VERSION.SDK_INT >= 33
                 && canvas.isHardwareAccelerated()
-                && isLiquidGlassEffectEnabled()
                 && Color.alpha(backgroundColor) < 255
                 && impl == renderNodeImpl
                 && renderNodeImpl != null;
-        if (shaderGlassActive && !boundProps.hasArrow()) {
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && canvas.isHardwareAccelerated()
-                && getGlassSettings().isBlurEnabled
-                && !isLiquidGlassEffectEnabled()
-                && Color.alpha(backgroundColor) > 0
-                && !boundProps.hasArrow()
-                && boundProps.radiiAreSame
-                && usesLagramQrGlassRim()
-                && boundProps.body.width() > 0f
-                && boundProps.body.height() > 0f) {
-            final boolean isDarkSurface =
-                    (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000;
-            drawIos27BlurBevel(canvas, boundProps.body, isDarkSurface, alpha);
+        if (shaderGlassActive) {
             return;
         }
         final Rect r = boundProps.boundsWithPadding;
@@ -518,95 +503,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), alpha);
         }
     }
-
-    private static final float[] IOS27_DOME_STOPS = {0.0f, 0.38f, 0.76f, 1.0f};
-    private static final int[] IOS27_DOME_DARK = {0x26FFFFFF, 0x0AFFFFFF, 0x10000000, 0x0DFFFFFF};
-    private static final int[] IOS27_DOME_LIGHT = {0x72FFFFFF, 0x20FFFFFF, 0x08000000, 0x3DFFFFFF};
-
-    private static final float[] IOS27_RIM_STOPS = {0.0f, 0.20f, 0.42f, 0.54f, 0.68f, 0.85f, 1.0f};
-    private static final int[] IOS27_BEVEL_WIDE_DARK = {0x1AFFFFFF, 0x0CFFFFFF, 0x05FFFFFF, 0x02FFFFFF, 0x05FFFFFF, 0x08FFFFFF, 0x0EFFFFFF};
-    private static final int[] IOS27_BEVEL_MID_DARK  = {0x32FFFFFF, 0x16FFFFFF, 0x09FFFFFF, 0x04FFFFFF, 0x09FFFFFF, 0x10FFFFFF, 0x1AFFFFFF};
-    private static final int[] IOS27_BEVEL_CORE_DARK = {0x85FFFFFF, 0x3AFFFFFF, 0x14FFFFFF, 0x06FFFFFF, 0x14FFFFFF, 0x24FFFFFF, 0x44FFFFFF};
-
-    private static final int[] IOS27_BEVEL_WIDE_LIGHT = {0x44FFFFFF, 0x20FFFFFF, 0x0CFFFFFF, 0x05FFFFFF, 0x0DFFFFFF, 0x18FFFFFF, 0x28FFFFFF};
-    private static final int[] IOS27_BEVEL_MID_LIGHT  = {0x6EFFFFFF, 0x38FFFFFF, 0x16FFFFFF, 0x09FFFFFF, 0x18FFFFFF, 0x2BFFFFFF, 0x46FFFFFF};
-    private static final int[] IOS27_BEVEL_CORE_LIGHT = {0xEBFFFFFF, 0x7AFFFFFF, 0x2CFFFFFF, 0x0EFFFFFF, 0x2EFFFFFF, 0x52FFFFFF, 0x8AFFFFFF};
-
-    private @Nullable Paint ios27DomePaint;
-    private @Nullable Paint ios27BevelPaint;
-    private @Nullable LinearGradient ios27DomeShader;
-    private @Nullable LinearGradient ios27WideShader;
-    private @Nullable LinearGradient ios27MidShader;
-    private @Nullable LinearGradient ios27CoreShader;
-    private final RectF ios27InsetRect = new RectF();
-    private float ios27CachedTop = Float.NaN;
-    private float ios27CachedBottom = Float.NaN;
-    private boolean ios27CachedDark;
-
-    /**
-     * Single unified iOS 27 frosted 3D bevel for Blur-only mode (Liquid Glass OFF):
-     * uses pure analytic HWUI drawRoundRect (zero clipPath, zero stencil switches, zero per-frame allocs)
-     * with a vertical 3D pillow dome and 3 flush-inset feathered passes that fuse into one smooth bevel.
-     */
-    private void drawIos27BlurBevel(Canvas canvas, RectF body, boolean isDarkSurface, float alpha) {
-        final float w = body.width();
-        final float h = body.height();
-        final int alphaInt = Math.round(MathUtils.clamp(alpha, 0f, 1f) * 255f);
-        if (alphaInt <= 0 || w < 1f || h < 1f) {
-            return;
-        }
-        if (ios27DomePaint == null) {
-            ios27DomePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            ios27DomePaint.setStyle(Paint.Style.FILL);
-            ios27BevelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            ios27BevelPaint.setStyle(Paint.Style.STROKE);
-            ios27BevelPaint.setStrokeJoin(Paint.Join.ROUND);
-        }
-        if (ios27DomeShader == null
-                || ios27CachedTop != body.top
-                || ios27CachedBottom != body.bottom
-                || ios27CachedDark != isDarkSurface) {
-            ios27CachedTop = body.top;
-            ios27CachedBottom = body.bottom;
-            ios27CachedDark = isDarkSurface;
-            ios27DomeShader = new LinearGradient(0f, body.top, 0f, body.bottom,
-                    isDarkSurface ? IOS27_DOME_DARK : IOS27_DOME_LIGHT, IOS27_DOME_STOPS, Shader.TileMode.CLAMP);
-            ios27WideShader = new LinearGradient(0f, body.top, 0f, body.bottom,
-                    isDarkSurface ? IOS27_BEVEL_WIDE_DARK : IOS27_BEVEL_WIDE_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
-            ios27MidShader = new LinearGradient(0f, body.top, 0f, body.bottom,
-                    isDarkSurface ? IOS27_BEVEL_MID_DARK : IOS27_BEVEL_MID_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
-            ios27CoreShader = new LinearGradient(0f, body.top, 0f, body.bottom,
-                    isDarkSurface ? IOS27_BEVEL_CORE_DARK : IOS27_BEVEL_CORE_LIGHT, IOS27_RIM_STOPS, Shader.TileMode.CLAMP);
-        }
-
-        final float radius = Math.min(boundProps.radii[0], Math.min(w, h) * 0.5f);
-
-        // 1. Tactile 3D vertical dome fill (analytic GPU drawRoundRect)
-        ios27DomePaint.setShader(ios27DomeShader);
-        ios27DomePaint.setAlpha(alphaInt);
-        canvas.drawRoundRect(body, radius, radius, ios27DomePaint);
-
-        // 2. Single fused feathered bevel (3 inset-flush analytic RoundRect strokes, zero clipPath)
-        ios27BevelPaint.setAlpha(alphaInt);
-
-        drawIos27BevelStroke(canvas, body, radius, dpf2(3.4f), ios27WideShader);
-        drawIos27BevelStroke(canvas, body, radius, dpf2(1.7f), ios27MidShader);
-        drawIos27BevelStroke(canvas, body, radius, dpf2(0.85f), ios27CoreShader);
-    }
-
-    private void drawIos27BevelStroke(Canvas canvas, RectF body, float radius, float strokeWidth, LinearGradient shader) {
-        final float half = strokeWidth * 0.5f;
-        if (body.width() <= strokeWidth || body.height() <= strokeWidth) {
-            return;
-        }
-        ios27InsetRect.set(body.left + half, body.top + half, body.right - half, body.bottom - half);
-        final float r = Math.max(0f, radius - half);
-        ios27BevelPaint.setShader(shader);
-        ios27BevelPaint.setStrokeWidth(strokeWidth);
-        canvas.drawRoundRect(ios27InsetRect, r, r, ios27BevelPaint);
-    }
-
-
 
     /* Bound Props */
 

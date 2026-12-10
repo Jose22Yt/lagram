@@ -160,6 +160,10 @@ public final class LagramConfig {
     public static boolean showBubbleTails = true;
     public static boolean glassMessages = false;
     public static int glassMessagesAlpha = 75;
+    public static int glassSideBlackRim = 44;
+    public static int glassTopBottomWhiteRim = 88;
+    public static int glassInteriorFill = 22;
+    public static volatile int liquidGlassTuningVersion = 1;
     public static boolean glassMessagesBorder = true;
     public static boolean chatEdgeBlur = true;
     public static int folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
@@ -338,6 +342,9 @@ public final class LagramConfig {
         showBubbleTails = prefs.getBoolean("showBubbleTails", true);
         glassMessages = prefs.getBoolean("glassMessages", false);
         glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
+        glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 44), 0, 100);
+        glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 88), 0, 100);
+        glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 22), 0, 100);
         glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
         chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
         folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
@@ -677,6 +684,68 @@ public final class LagramConfig {
         ensureLoaded();
         glassMessagesAlpha = Math.max(20, Math.min(100, alpha));
         saveInt("glassMessagesAlpha", glassMessagesAlpha);
+    }
+
+    private static final Runnable persistGlassTuningRunnable = LagramConfig::flushLiquidGlassTuning;
+
+    private static void scheduleGlassTuningSave() {
+        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
+        AndroidUtilities.runOnUIThread(persistGlassTuningRunnable, 150);
+    }
+
+    public static void flushLiquidGlassTuning() {
+        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("glassSideBlackRim", glassSideBlackRim)
+                    .putInt("glassTopBottomWhiteRim", glassTopBottomWhiteRim)
+                    .putInt("glassInteriorFill", glassInteriorFill)
+                    .apply();
+        }
+    }
+
+    public static void setGlassSideBlackRim(int value) {
+        ensureLoaded();
+        int clamped = clampInt(value, 0, 100);
+        if (glassSideBlackRim == clamped) return;
+        glassSideBlackRim = clamped;
+        liquidGlassTuningVersion++;
+        scheduleGlassTuningSave();
+    }
+
+    public static void setGlassTopBottomWhiteRim(int value) {
+        ensureLoaded();
+        int clamped = clampInt(value, 0, 100);
+        if (glassTopBottomWhiteRim == clamped) return;
+        glassTopBottomWhiteRim = clamped;
+        liquidGlassTuningVersion++;
+        scheduleGlassTuningSave();
+    }
+
+    public static void setGlassInteriorFill(int value) {
+        ensureLoaded();
+        int clamped = clampInt(value, 0, 100);
+        if (glassInteriorFill == clamped) return;
+        glassInteriorFill = clamped;
+        liquidGlassTuningVersion++;
+        scheduleGlassTuningSave();
+    }
+
+    public static void resetLiquidGlassTuning() {
+        ensureLoaded();
+        glassSideBlackRim = 44;
+        glassTopBottomWhiteRim = 88;
+        glassInteriorFill = 22;
+        liquidGlassTuningVersion++;
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt("glassSideBlackRim", glassSideBlackRim)
+                    .putInt("glassTopBottomWhiteRim", glassTopBottomWhiteRim)
+                    .putInt("glassInteriorFill", glassInteriorFill)
+                    .apply();
+        }
     }
 
     public static boolean toggleGlassMessagesBorder() {
@@ -1786,6 +1855,9 @@ public final class LagramConfig {
             obj.put("showBubbleTails", showBubbleTails);
             obj.put("glassMessages", glassMessages);
             obj.put("glassMessagesAlpha", glassMessagesAlpha);
+            obj.put("glassSideBlackRim", glassSideBlackRim);
+            obj.put("glassTopBottomWhiteRim", glassTopBottomWhiteRim);
+            obj.put("glassInteriorFill", glassInteriorFill);
             obj.put("glassMessagesBorder", glassMessagesBorder);
             obj.put("chatEdgeBlur", chatEdgeBlur);
             obj.put("folderTabsStyle", folderTabsStyle);
@@ -1921,6 +1993,9 @@ public final class LagramConfig {
             if (obj.has("showBubbleTails")) editor.putBoolean("showBubbleTails", obj.getBoolean("showBubbleTails"));
             if (obj.has("glassMessages")) editor.putBoolean("glassMessages", obj.getBoolean("glassMessages"));
             if (obj.has("glassMessagesAlpha")) editor.putInt("glassMessagesAlpha", clampInt(obj.getInt("glassMessagesAlpha"), 20, 100));
+            if (obj.has("glassSideBlackRim")) editor.putInt("glassSideBlackRim", clampInt(obj.getInt("glassSideBlackRim"), 0, 100));
+            if (obj.has("glassTopBottomWhiteRim")) editor.putInt("glassTopBottomWhiteRim", clampInt(obj.getInt("glassTopBottomWhiteRim"), 0, 100));
+            if (obj.has("glassInteriorFill")) editor.putInt("glassInteriorFill", clampInt(obj.getInt("glassInteriorFill"), 0, 100));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
             if (obj.has("chatEdgeBlur")) editor.putBoolean("chatEdgeBlur", obj.getBoolean("chatEdgeBlur"));
             if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", clampInt(obj.getInt("folderTabsStyle"), FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY));
@@ -2053,6 +2128,10 @@ public final class LagramConfig {
         showBubbleTails = true;
         glassMessages = false;
         glassMessagesAlpha = 75;
+        glassSideBlackRim = 44;
+        glassTopBottomWhiteRim = 88;
+        glassInteriorFill = 22;
+        liquidGlassTuningVersion++;
         glassMessagesBorder = true;
         chatEdgeBlur = true;
         folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;

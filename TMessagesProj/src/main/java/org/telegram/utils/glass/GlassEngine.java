@@ -632,17 +632,21 @@ public class GlassEngine {
 
     private static volatile GlassSettings glassSettings;
     private static int glassSettingsGenerationId;
+    private static int lastLiquidGlassTuningVersion = -1;
 
     private static void checkGlassSettings() {
         final boolean isBlurEnabled = LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR));
         final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, isBlurEnabled, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+        final int tuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
 
         final boolean glassSettingsInvalidated = glassSettings == null
             || glassSettings.isBlurEnabled != isBlurEnabled
-            || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled;
+            || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled
+            || lastLiquidGlassTuningVersion != tuningVersion;
 
         if (glassSettingsInvalidated) {
-            glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled);
+            glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled, tuningVersion);
+            lastLiquidGlassTuningVersion = tuningVersion;
             glassSettingsGenerationId++;
         }
     }

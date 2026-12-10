@@ -78,6 +78,7 @@ public class LiquidGlassEffect {
     private float arrowHeight, arrowTipRadius, arrowFilletRadius, arrowStripe;
     private float arrowAxisX, arrowAxisY, arrowDirX, arrowDirY;
     private boolean arrowChanged;
+    private int tuningVersion = -1;
 
     private static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
@@ -161,6 +162,7 @@ public class LiquidGlassEffect {
             Math.abs(this.intensity - intensity) > 0.1f ||
             Math.abs(this.index - index) > 0.1f ||
             this.foregroundColor != foregroundColor ||
+            this.tuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion ||
             arrowChanged
         ) {
             arrowChanged = false;
@@ -233,6 +235,14 @@ public class LiquidGlassEffect {
             shader.setFloatUniform("opt_extra", invSizeX, invSizeY, dispScale, marginMinusHalf);
             shader.setFloatUniform("fg_color", r, g, b, a);
             shader.setFloatUniform("opt_tone", clarityBoost, darkFlag);
+            org.telegram.messenger.LagramConfig.ensureLoaded();
+            this.tuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+            shader.setFloatUniform(
+                "opt_custom",
+                org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f,
+                org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
+                org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
+            );
             if (shader == arrowShader) {
                 final float scaledArrowH = arrowHeight * scale;
                 shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);

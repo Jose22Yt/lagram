@@ -397,7 +397,8 @@ public class LiteMode {
         if ((changedFlags & FLAG_CHAT_BACKGROUND) > 0) {
             Theme.reloadWallpaper(true);
         }
-        if (BitwiseUtils.hasFlag(changedFlags, FLAG_CHAT_BLUR) || BitwiseUtils.hasFlag(changedFlags, FLAG_LIQUID_GLASS)) {
+        int toggledFlags = oldValue ^ newValue;
+        if (BitwiseUtils.hasFlag(toggledFlags, FLAG_CHAT_BLUR) || BitwiseUtils.hasFlag(toggledFlags, FLAG_LIQUID_GLASS)) {
             GlassEngine.getCurrentGlassSettings();
         }
     }
