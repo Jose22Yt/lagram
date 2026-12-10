@@ -1281,6 +1281,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private boolean outerRecordedHasLiquid;
         private int outerRecordedBgColor;
         private LiquidGlassEffect liquidGlassEffect;
+        private int lastRecordedTuningVersion = -1;
         private boolean invalidated = true;
         private boolean clipToOutline = true;
         private final RectF sourceBounds = new RectF();
@@ -1372,6 +1373,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         @Override
         void record() {
             invalidated = false;
+            lastRecordedTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
             final Rect b = boundProps.boundsWithPadding;
             if (b.isEmpty()) {
                 renderNode.discardDisplayList();
@@ -1495,7 +1497,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void draw(Canvas canvas, GlassSource source) {
-            if (!hasDisplayList() || invalidated) {
+            final boolean tuningChanged = liquidGlassEffect != null
+                    && lastRecordedTuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+            if (!hasDisplayList() || invalidated || tuningChanged) {
                 record();
             }
 

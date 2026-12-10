@@ -208,19 +208,19 @@ public class LiquidGlassEffect {
             final float invDp = 1.0f / Math.max(pxPerDp, 0.001f);
             final float glassBand = Math.max(Math.min(Math.max(scaledThickness * 1.05f, 13.0f * pxPerDp), minHalf * 0.62f), 1.0f);
             final float invBand = 1.0f / glassBand;
-            // Subtle optical dome magnification (1.038x pills, 1.052x circles) + outward Snell edge-wrap compression
-            final float lensBase = 0.038f + 0.014f * circleFactor;
+            // Calibrated inward convex meniscus refraction + subtle dome magnification (100% inside captured bounds, zero alpha=0 clipping)
+            final float lensBase = 0.045f + 0.020f * circleFactor;
             final float indexScale = clamp((index - 1.0f) * 2.0f, 0.70f, 1.35f);
             final float intensityScale = clamp(intensity * 1.05f, 0.50f, 1.25f);
             final float shiftScale = Math.min(
-                10.5f * pxPerDp * intensityScale * indexScale,
-                minHalf * 0.62f
+                7.8f * pxPerDp * intensityScale * indexScale,
+                minHalf * 0.44f
             );
 
             final float invSizeX = 1.0f / Math.max(halfW, 1.0f);
             final float invSizeY = 1.0f / Math.max(halfH, 1.0f);
-            final float dispScale = Math.min(0.55f * pxPerDp * intensityScale, minHalf * 0.05f);
-            final float marginMinusHalf = Math.min(glassBand * 0.48f, minHalf * 0.50f) - 0.5f;
+            final float dispScale = Math.min(0.45f * pxPerDp * intensityScale, minHalf * 0.045f);
+            final float marginMinusHalf = -0.5f;
 
             final float clarityBoost = 1.0f + 0.45f * clamp(1.0f - a * 1.6f, 0.0f, 1.0f);
             final float darkFlag;

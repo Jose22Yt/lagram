@@ -121,17 +121,25 @@ half4 main(in float2 fragCoord) {
     float t2 = t * t;
     float bend = t2 * sqrt(max(t, 0.0001));
     float shiftMeniscus = opt_geom.w * bend;
-    float2 uvG = clamp(baseUv + outwardNormal * shiftMeniscus, uvMin, uvMax);
+    float2 uvG = clamp(baseUv - outwardNormal * shiftMeniscus, uvMin, uvMax);
     bg = img.eval(uvG);
     if (t > 0.24) {
       float disp = opt_extra.z * bend;
-      float2 uvR = clamp(baseUv + outwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
-      float2 uvB = clamp(baseUv + outwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
+      float2 uvR = clamp(baseUv - outwardNormal * (shiftMeniscus - disp), uvMin, uvMax);
+      float2 uvB = clamp(baseUv - outwardNormal * (shiftMeniscus + disp), uvMin, uvMax);
       bg.r = img.eval(uvR).r;
       bg.b = img.eval(uvB).b;
     }
   } else {
     bg = img.eval(clamp(baseUv, uvMin, uvMax));
+  }
+
+  // Screen-edge safety: if outward Snell sample hits empty alpha outside screen bounds, fall back to local pixel.
+  if (bg.a < half(0.95)) {
+    half4 localBg = img.eval(clamp(fragCoord, center - size + 0.5, center + size - 0.5));
+    if (localBg.a > bg.a) {
+      bg = localBg;
+    }
   }
 
   // 3) Apple vibrancy crystal body + 3D Fresnel physical separation veil.

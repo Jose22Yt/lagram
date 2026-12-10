@@ -178,7 +178,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_BLACK_RIM,
                     "Filo negro lateral (3h y 9h)",
-                    0, 100, LagramConfig.glassSideBlackRim, 44, "%",
+                    0, 100, LagramConfig.glassSideBlackRim, 72, "%",
                     value -> {
                         if (value == LagramConfig.glassSideBlackRim) return;
                         LagramConfig.setGlassSideBlackRim(value);
@@ -188,7 +188,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
                     "Brillo blanco arriba / abajo (12h y 6h)",
-                    0, 100, LagramConfig.glassTopBottomWhiteRim, 88, "%",
+                    0, 100, LagramConfig.glassTopBottomWhiteRim, 94, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
                         LagramConfig.setGlassTopBottomWhiteRim(value);
@@ -206,7 +206,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     }
             ));
             items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer valores de Liquid Glass"));
-            items.add(UItem.asShadow("Toca el valor en cualquier barra o usa Restablecer para volver a la calibración oficial (44% / 88% / 22%)."));
+            items.add(UItem.asShadow("Toca el valor en cualquier barra o usa Restablecer para volver a la calibración oficial (72% / 94% / 22%)."));
         }
     }
 
