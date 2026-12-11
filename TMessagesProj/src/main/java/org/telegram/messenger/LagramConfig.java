@@ -163,6 +163,7 @@ public final class LagramConfig {
     public static int glassSideBlackRim = 72;
     public static int glassTopBottomWhiteRim = 94;
     public static int glassInteriorFill = 22;
+    public static boolean harmonyLightInBlurMode = false;
     public static volatile int liquidGlassTuningVersion = 1;
     public static boolean glassMessagesBorder = true;
     public static boolean chatEdgeBlur = true;
@@ -345,6 +346,7 @@ public final class LagramConfig {
         glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 72), 0, 100);
         glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 94), 0, 100);
         glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 22), 0, 100);
+        harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
         glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
         chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
         folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
@@ -732,11 +734,20 @@ public final class LagramConfig {
         scheduleGlassTuningSave();
     }
 
+    public static void setHarmonyLightInBlurMode(boolean enabled) {
+        ensureLoaded();
+        if (harmonyLightInBlurMode == enabled) return;
+        harmonyLightInBlurMode = enabled;
+        liquidGlassTuningVersion++;
+        saveBoolean("harmonyLightInBlurMode", harmonyLightInBlurMode);
+    }
+
     public static void resetLiquidGlassTuning() {
         ensureLoaded();
         glassSideBlackRim = 72;
         glassTopBottomWhiteRim = 94;
         glassInteriorFill = 22;
+        harmonyLightInBlurMode = false;
         liquidGlassTuningVersion++;
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -1858,6 +1869,7 @@ public final class LagramConfig {
             obj.put("glassSideBlackRim", glassSideBlackRim);
             obj.put("glassTopBottomWhiteRim", glassTopBottomWhiteRim);
             obj.put("glassInteriorFill", glassInteriorFill);
+            obj.put("harmonyLightInBlurMode", harmonyLightInBlurMode);
             obj.put("glassMessagesBorder", glassMessagesBorder);
             obj.put("chatEdgeBlur", chatEdgeBlur);
             obj.put("folderTabsStyle", folderTabsStyle);
@@ -1996,6 +2008,7 @@ public final class LagramConfig {
             if (obj.has("glassSideBlackRim")) editor.putInt("glassSideBlackRim", clampInt(obj.getInt("glassSideBlackRim"), 0, 100));
             if (obj.has("glassTopBottomWhiteRim")) editor.putInt("glassTopBottomWhiteRim", clampInt(obj.getInt("glassTopBottomWhiteRim"), 0, 100));
             if (obj.has("glassInteriorFill")) editor.putInt("glassInteriorFill", clampInt(obj.getInt("glassInteriorFill"), 0, 100));
+            if (obj.has("harmonyLightInBlurMode")) editor.putBoolean("harmonyLightInBlurMode", obj.getBoolean("harmonyLightInBlurMode"));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
             if (obj.has("chatEdgeBlur")) editor.putBoolean("chatEdgeBlur", obj.getBoolean("chatEdgeBlur"));
             if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", clampInt(obj.getInt("folderTabsStyle"), FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY));

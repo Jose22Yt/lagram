@@ -462,7 +462,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private void drawRim(Canvas canvas, float alpha) {
         // Strict Lagram policy: never draw legacy QrGlass / GlassRim / Blur bevels when Liquid Glass is OFF
         // (both when Blur+Glass are OFF and when Blur-only is ON -> pills and circles stay completely clean).
-        if (!isLiquidGlassEffectEnabled()) {
+        if (!isShaderEffectEnabled()) {
             return;
         }
         // When the iOS 27 Liquid Glass AGSL shader is active on standard pills/circles, the shader itself renders
@@ -823,6 +823,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private boolean liquidGlassEffectAllowed;
     private int glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
+    private int glassTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
 
     /** The screen wants the liquid glass here: it is drawn while the glass settings have it on (Android 13+). */
     public void setLiquidGlassEffectAllowed() {
@@ -834,6 +835,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private boolean isLiquidGlassEffectEnabled() {
         return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
+    }
+
+    private boolean isHarmonyBlurEffectEnabled() {
+        return liquidGlassEffectAllowed
+                && Build.VERSION.SDK_INT >= 33
+                && getGlassSettings().isBlurEnabled
+                && !getGlassSettings().isLiquidGlassEnabled
+                && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
+    }
+
+    private boolean isShaderEffectEnabled() {
+        return isLiquidGlassEffectEnabled() || isHarmonyBlurEffectEnabled();
     }
 
     private GlassSource pickSource() {
@@ -865,6 +878,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             glassSettingsGeneration = generation;
             setGlassSettings(GlassEngine.getCurrentGlassSettings());
         }
+        final int tuning = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+        if (glassTuningVersion != tuning) {
+            glassTuningVersion = tuning;
+            implInvalidated = true;
+            updateColors();
+            invalidateSelf();
+        }
     }
 
 
@@ -887,6 +907,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public void updateDisplayList() {
+        checkGlassSettings();
         if (resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
@@ -1001,7 +1022,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 newImpl = directImpl(unwrapped);
             }
             if (renderNodeImpl != null) {
-                renderNodeImpl.setLiquidGlassEnabled(newImpl == renderNodeImpl && isLiquidGlassEffectEnabled());
+                renderNodeImpl.setLiquidGlassEnabled(newImpl == renderNodeImpl && isShaderEffectEnabled());
             }
             if (impl != newImpl && impl != null) {
                 impl.discard();
@@ -1516,7 +1537,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 }
                 boundProps.drawShadows(canvas, paintShadow, inAppKeyboardOptimization);
             }
-            final int outlineShadow = Theme.multAlpha(outlineShadowColor, effectiveShadowAlpha);
+            final int outlineShadow = liquidGlassEffect != null ? 0 : Theme.multAlpha(outlineShadowColor, effectiveShadowAlpha);
             if (Color.alpha(outlineShadow) != 0) {
                 if (outlineShadow != lastOutlineShadowColor) {
                     lastOutlineShadowColor = outlineShadow;

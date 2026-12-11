@@ -222,7 +222,7 @@ public class LiquidGlassEffect {
             final float dispScale = Math.min(0.45f * pxPerDp * intensityScale, minHalf * 0.045f);
             final float marginMinusHalf = -0.5f;
 
-            final float clarityBoost = 1.0f + 0.45f * clamp(1.0f - a * 1.6f, 0.0f, 1.0f);
+            final float clarityBoost = 1.05f;
             final float darkFlag;
             if (a > 0.005f) {
                 final float fgLuma = r * 0.299f + g * 0.587f + b * 0.114f;

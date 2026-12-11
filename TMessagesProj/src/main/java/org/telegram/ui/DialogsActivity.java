@@ -14011,7 +14011,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_searchFieldStyle() {
-        fragmentSearchField.setBlurredBackgroundVisibility(org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 1f : animatorSearchVisible.getFloatValue());
+        final org.telegram.utils.glass.GlassSettings gsSearch = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+        fragmentSearchField.setBlurredBackgroundVisibility((gsSearch.isLiquidGlassEnabled || (gsSearch.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) ? 1f : animatorSearchVisible.getFloatValue());
     }
 
     private void checkUi_searchFieldHint() {

@@ -67,6 +67,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int SLIDER_WHITE_RIM = 6;
     private static final int SLIDER_FILL = 7;
     private static final int RESET_GLASS = 8;
+    private static final int SWITCH_HARMONY_IN_BLUR = 9;
 
     private static final String[] BACKDROP_NAMES = {
             "Chat Verde", "Perfil Coral", "Perfil Morado", "Noche Oscura"
@@ -153,31 +154,41 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
         final boolean blurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
         final boolean liquidEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        final boolean harmonyInBlurEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && !liquidEnabled && LagramConfig.harmonyLightInBlurMode;
 
         items.add(UItem.asHeader("Motor visual"));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 SWITCH_BLUR,
                 R.drawable.msg_photo_blur,
-                "Desenfoque (Blur)",
-                "Desenfoque limpio en barras y paneles sin bisel de cristal",
+                "Desenfoque (Blur fuerte)",
+                "Desenfoque esmerilado intenso en barras, píldoras y paneles",
                 blurEnabled
         ));
+        if (Build.VERSION.SDK_INT >= 33 && blurEnabled && !liquidEnabled) {
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    SWITCH_HARMONY_IN_BLUR,
+                    R.drawable.msg_theme,
+                    "Immersive Light en Desenfoque",
+                    "Activa el campo de luz y borde cáustico HarmonyOS NEXT sobre el blur fuerte",
+                    LagramConfig.harmonyLightInBlurMode
+            ));
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "Liquid Glass iOS 27",
-                    "Refracción óptica, brillo vertical 12h/6h y filo negro lateral",
+                    "HarmonyOS NEXT (Immersive Light)",
+                    "Campo de luz direccional, borde cáustico y transmisión cromática sobre blur suave",
                     liquidEnabled
             ));
         }
-        items.add(UItem.asShadow("Si ambos están desactivados o solo usas Desenfoque, las píldoras y bolitas se mantienen limpias sin biseles."));
+        items.add(UItem.asShadow("Con Desenfoque activo, el blur de fondo es más cremoso y esmerilado; con HarmonyOS NEXT el fondo es más nítido y translúcido. Si apagas ambos efectos ópticos, las píldoras quedan limpias sin borde."));
 
-        if (liquidEnabled) {
-            items.add(UItem.asHeader("Ajuste fino del cristal y bisel"));
+        if (liquidEnabled || harmonyInBlurEnabled) {
+            items.add(UItem.asHeader("Ajuste fino de Immersive Light"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_BLACK_RIM,
-                    "Filo negro lateral (3h y 9h)",
+                    "Separación en modo claro",
                     0, 100, LagramConfig.glassSideBlackRim, 72, "%",
                     value -> {
                         if (value == LagramConfig.glassSideBlackRim) return;
@@ -187,7 +198,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
-                    "Brillo blanco arriba / abajo (12h y 6h)",
+                    "Brillo cáustico (10h–12h)",
                     0, 100, LagramConfig.glassTopBottomWhiteRim, 94, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
@@ -205,7 +216,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                         notifyGlassChanged();
                     }
             ));
-            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer valores de Liquid Glass"));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer valores de Immersive Light"));
             items.add(UItem.asShadow("Toca el valor en cualquier barra o usa Restablecer para volver a la calibración oficial (72% / 94% / 22%)."));
         }
     }
@@ -237,6 +248,11 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, false);
             }
             LiteMode.savePreference();
+            notifyGlassChanged();
+            listView.adapter.update(true);
+            return;
+        } else if (item.id == SWITCH_HARMONY_IN_BLUR) {
+            LagramConfig.setHarmonyLightInBlurMode(!LagramConfig.harmonyLightInBlurMode);
             notifyGlassChanged();
             listView.adapter.update(true);
             return;
@@ -288,6 +304,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         private final ImageView pillIcon;
         private final ImageView circleIcon;
         private final PreviewBackdropSource backdropSource;
+        private final PreviewFrostedBackdropSource glassBlurSource;
         private final PreviewFrostedBackdropSource frostedSource;
         private final GlassSourceColor staticSource;
         private final RectF stageRect = new RectF();
@@ -307,11 +324,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
             backdropSource = new PreviewBackdropSource();
             backdropSource.setStyle(backdropIndex);
-            frostedSource = new PreviewFrostedBackdropSource(backdropSource);
+            glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 5f);
+            frostedSource = new PreviewFrostedBackdropSource(backdropSource, 20f);
             staticSource = new GlassSourceColor();
             staticSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
 
-            BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(backdropSource, frostedSource, staticSource);
+            BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(glassBlurSource, frostedSource, staticSource);
             factory.setSourceRootView(new ViewPositionWatcher(this), this);
             factory.setLiquidGlassEffectAllowed(true);
 
@@ -384,6 +402,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
         void setBackdropIndex(int index) {
             backdropSource.setStyle(index);
+            glassBlurSource.invalidateCache();
             frostedSource.invalidateCache();
             refreshGlass();
         }
@@ -403,6 +422,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         void releaseGpuResources() {
             pillBg.discardDisplayList();
             circleBg.discardDisplayList();
+            glassBlurSource.discard();
             frostedSource.discard();
         }
 
@@ -411,6 +431,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             super.onSizeChanged(w, h, oldw, oldh);
             stageRect.set(dp(6), dp(6), w - dp(6), h - dp(6));
             backdropSource.setStageBounds(stageRect.left, stageRect.top, stageRect.right, stageRect.bottom);
+            glassBlurSource.invalidateCache();
             frostedSource.invalidateCache();
             invalidateOutline();
         }
@@ -577,11 +598,11 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         private boolean dirty = true;
         private int cachedW = -1, cachedH = -1;
 
-        PreviewFrostedBackdropSource(PreviewBackdropSource rawSource) {
+        PreviewFrostedBackdropSource(PreviewBackdropSource rawSource, float radiusDp) {
             this.rawSource = rawSource;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 blurNode = new RenderNode("PreviewFrostedBackdrop");
-                float radius = dp(18);
+                float radius = dp(radiusDp);
                 blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
             }
         }
