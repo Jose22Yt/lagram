@@ -162,7 +162,9 @@ public final class LagramConfig {
     public static int glassMessagesAlpha = 75;
     public static int glassSideBlackRim = 72;
     public static int glassTopBottomWhiteRim = 94;
-    public static int glassInteriorFill = 22;
+    public static int glassInteriorFill = 24;
+    public static int glassSpatialCoreWarp = 135;
+    public static int glassSpatialTwist = 95;
     public static boolean harmonyLightInBlurMode = false;
     public static volatile int liquidGlassTuningVersion = 1;
     public static boolean glassMessagesBorder = true;
@@ -345,7 +347,9 @@ public final class LagramConfig {
         glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
         glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 72), 0, 100);
         glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 94), 0, 100);
-        glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 22), 0, 100);
+        glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 24), 0, 100);
+        glassSpatialCoreWarp = clampInt(prefs.getInt("glassSpatialCoreWarp", 135), 0, 220);
+        glassSpatialTwist = clampInt(prefs.getInt("glassSpatialTwist", 95), 0, 180);
         harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
         glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
         chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
@@ -703,6 +707,8 @@ public final class LagramConfig {
                     .putInt("glassSideBlackRim", glassSideBlackRim)
                     .putInt("glassTopBottomWhiteRim", glassTopBottomWhiteRim)
                     .putInt("glassInteriorFill", glassInteriorFill)
+                    .putInt("glassSpatialCoreWarp", glassSpatialCoreWarp)
+                    .putInt("glassSpatialTwist", glassSpatialTwist)
                     .apply();
         }
     }
@@ -734,6 +740,24 @@ public final class LagramConfig {
         scheduleGlassTuningSave();
     }
 
+    public static void setGlassSpatialCoreWarp(int value) {
+        ensureLoaded();
+        int clamped = clampInt(value, 0, 220);
+        if (glassSpatialCoreWarp == clamped) return;
+        glassSpatialCoreWarp = clamped;
+        liquidGlassTuningVersion++;
+        scheduleGlassTuningSave();
+    }
+
+    public static void setGlassSpatialTwist(int value) {
+        ensureLoaded();
+        int clamped = clampInt(value, 0, 180);
+        if (glassSpatialTwist == clamped) return;
+        glassSpatialTwist = clamped;
+        liquidGlassTuningVersion++;
+        scheduleGlassTuningSave();
+    }
+
     public static void setHarmonyLightInBlurMode(boolean enabled) {
         ensureLoaded();
         if (harmonyLightInBlurMode == enabled) return;
@@ -746,8 +770,9 @@ public final class LagramConfig {
         ensureLoaded();
         glassSideBlackRim = 72;
         glassTopBottomWhiteRim = 94;
-        glassInteriorFill = 22;
-        harmonyLightInBlurMode = false;
+        glassInteriorFill = 24;
+        glassSpatialCoreWarp = 135;
+        glassSpatialTwist = 95;
         liquidGlassTuningVersion++;
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -755,6 +780,8 @@ public final class LagramConfig {
                     .putInt("glassSideBlackRim", glassSideBlackRim)
                     .putInt("glassTopBottomWhiteRim", glassTopBottomWhiteRim)
                     .putInt("glassInteriorFill", glassInteriorFill)
+                    .putInt("glassSpatialCoreWarp", glassSpatialCoreWarp)
+                    .putInt("glassSpatialTwist", glassSpatialTwist)
                     .apply();
         }
     }
@@ -1869,6 +1896,8 @@ public final class LagramConfig {
             obj.put("glassSideBlackRim", glassSideBlackRim);
             obj.put("glassTopBottomWhiteRim", glassTopBottomWhiteRim);
             obj.put("glassInteriorFill", glassInteriorFill);
+            obj.put("glassSpatialCoreWarp", glassSpatialCoreWarp);
+            obj.put("glassSpatialTwist", glassSpatialTwist);
             obj.put("harmonyLightInBlurMode", harmonyLightInBlurMode);
             obj.put("glassMessagesBorder", glassMessagesBorder);
             obj.put("chatEdgeBlur", chatEdgeBlur);
@@ -2008,6 +2037,8 @@ public final class LagramConfig {
             if (obj.has("glassSideBlackRim")) editor.putInt("glassSideBlackRim", clampInt(obj.getInt("glassSideBlackRim"), 0, 100));
             if (obj.has("glassTopBottomWhiteRim")) editor.putInt("glassTopBottomWhiteRim", clampInt(obj.getInt("glassTopBottomWhiteRim"), 0, 100));
             if (obj.has("glassInteriorFill")) editor.putInt("glassInteriorFill", clampInt(obj.getInt("glassInteriorFill"), 0, 100));
+            if (obj.has("glassSpatialCoreWarp")) editor.putInt("glassSpatialCoreWarp", clampInt(obj.getInt("glassSpatialCoreWarp"), 0, 220));
+            if (obj.has("glassSpatialTwist")) editor.putInt("glassSpatialTwist", clampInt(obj.getInt("glassSpatialTwist"), 0, 180));
             if (obj.has("harmonyLightInBlurMode")) editor.putBoolean("harmonyLightInBlurMode", obj.getBoolean("harmonyLightInBlurMode"));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
             if (obj.has("chatEdgeBlur")) editor.putBoolean("chatEdgeBlur", obj.getBoolean("chatEdgeBlur"));
@@ -2143,7 +2174,10 @@ public final class LagramConfig {
         glassMessagesAlpha = 75;
         glassSideBlackRim = 72;
         glassTopBottomWhiteRim = 94;
-        glassInteriorFill = 22;
+        glassInteriorFill = 24;
+        glassSpatialCoreWarp = 135;
+        glassSpatialTwist = 95;
+        harmonyLightInBlurMode = false;
         liquidGlassTuningVersion++;
         glassMessagesBorder = true;
         chatEdgeBlur = true;

@@ -6,16 +6,16 @@ public class GlassSettings {
 
     public final boolean isBlurEnabled;
     public final boolean isLiquidGlassEnabled;
-    public final int tuningVersion;
+    public final boolean isHarmonyInBlurMode;
 
     public GlassSettings(boolean isBlurEnabled, boolean isLiquidGlassEnabled) {
-        this(isBlurEnabled, isLiquidGlassEnabled, org.telegram.messenger.LagramConfig.liquidGlassTuningVersion);
+        this(isBlurEnabled, isLiquidGlassEnabled, org.telegram.messenger.LagramConfig.harmonyLightInBlurMode);
     }
 
-    public GlassSettings(boolean isBlurEnabled, boolean isLiquidGlassEnabled, int tuningVersion) {
+    public GlassSettings(boolean isBlurEnabled, boolean isLiquidGlassEnabled, boolean isHarmonyInBlurMode) {
         this.isBlurEnabled = isBlurEnabled;
         this.isLiquidGlassEnabled = isLiquidGlassEnabled;
-        this.tuningVersion = tuningVersion;
+        this.isHarmonyInBlurMode = isHarmonyInBlurMode;
     }
 
     @Override
@@ -30,11 +30,11 @@ public class GlassSettings {
         GlassSettings settings = (GlassSettings) object;
         return isBlurEnabled == settings.isBlurEnabled
                 && isLiquidGlassEnabled == settings.isLiquidGlassEnabled
-                && tuningVersion == settings.tuningVersion;
+                && isHarmonyInBlurMode == settings.isHarmonyInBlurMode;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(isBlurEnabled, isLiquidGlassEnabled, tuningVersion);
+        return Objects.hash(isBlurEnabled, isLiquidGlassEnabled, isHarmonyInBlurMode);
     }
 }

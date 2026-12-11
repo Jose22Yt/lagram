@@ -1,148 +1,244 @@
-// Lagram HarmonyOS NEXT — Immersive Light AGSL shader (Polished 1:1 Visual Reference)
-// 1-Tap Chromatic Color Transmission + Aspect-Aware Directional Light Field + Dual-Layer Optical Caustic Rim
+// Lagram iOS 27 — Glass Espacial Invertido AGSL shader (1:1 Visual Reference)
+// Base iOS 27 + Gentle Edge Meniscus -> Progressive Intense & Twisting Spatial Core + Progressive Center Blur + C1 Dual-Pole Rim
 uniform shader img;
 
 uniform float2 center;
 uniform float2 size;
 uniform float4 radius;
 // Precomputed per-shape constants from LiquidGlassEffect (zero per-fragment recomputation):
-// opt_geom:  (invBand, invDp, lensBase, shiftScale)
-// opt_extra: (invSizeX, invSizeY, dispScale, marginMinusHalf)
-// fg_color:  unpremultiplied (r, g, b, a)
-// opt_tone:  (clarityBoost, darkFlag: <0 auto-from-luma, >0.5 dark, else light)
-// opt_custom:(lightSeparationStrength, causticRimStrength, interiorFillScale)
+// opt_geom:    (invBand, invDp, circleFactor, edgeShiftScale)
+// opt_extra:   (invSizeX, invSizeY, pxPerDp, minHalf)
+// fg_color:    unpremultiplied (r, g, b, a)
+// opt_tone:    (clarityBoost, darkFlag: <0 auto-from-luma, >0.5 dark, else light)
+// opt_custom:  (sideBlackRimScale, topBottomWhiteRimScale, interiorFillScale)
+// opt_spatial: (corePower, twistPower, chromaMult, coreBlurPx)
 uniform float4 opt_geom;
 uniform float4 opt_extra;
 uniform float4 fg_color;
 uniform float2 opt_tone;
 uniform float3 opt_custom;
+uniform float4 opt_spatial;
+
+// Exact C1-continuous stadium perimeter angle in [0, 2*PI):
+// 0 = 3h, PI/2 = 12h, PI = 9h, 3PI/2 = 6h. Zero corner jump or distortion on wide pills.
+float pillPerimeterTheta(float2 p, float2 n, float sdRaw, float r) {
+  float flatX = max(size.x - r, 0.0);
+  float flatY = max(size.y - r, 0.0);
+  float perim = max(4.0 * flatX + 4.0 * flatY + 6.2831853 * r, 1.0);
+  float2 b = p - n * sdRaw;
+  float bx = b.x;
+  float by = -b.y; // +by = UP (12h)
+  float s = 0.0;
+  if (bx >= flatX && by >= 0.0 && by <= flatY) {
+    s = by;
+  } else if (bx > flatX && by > flatY) {
+    s = flatY + atan(by - flatY, bx - flatX) * r;
+  } else if (abs(bx) <= flatX && by >= 0.0) {
+    s = flatY + 1.5707963 * r + (flatX - bx);
+  } else if (bx < -flatX && by > flatY) {
+    s = flatY + 2.0 * flatX + atan(by - flatY, bx + flatX) * r;
+  } else if (bx <= -flatX && abs(by) <= flatY) {
+    s = flatY + 2.0 * flatX + 3.1415926 * r + (flatY - by);
+  } else if (bx < -flatX && by < -flatY) {
+    s = 3.0 * flatY + 2.0 * flatX + (atan(by + flatY, bx + flatX) + 6.2831853) * r;
+  } else if (abs(bx) <= flatX && by < 0.0) {
+    s = 3.0 * flatY + 2.0 * flatX + 4.7123890 * r + (bx + flatX);
+  } else if (bx > flatX && by < -flatY) {
+    s = 3.0 * flatY + 4.0 * flatX + (atan(by + flatY, bx - flatX) + 6.2831853) * r;
+  } else {
+    s = perim + by;
+  }
+  float u = fract(s / perim);
+  return u * 6.2831853;
+}
+
+half evalArcTheta(float theta, float targetRad, float halfSpan) {
+  float d = abs(theta - targetRad);
+  if (d > 3.1415926) {
+    d = 6.2831853 - d;
+  }
+  return half(1.0 - smoothstep(max(0.0, halfSpan - 0.22), halfSpan + 0.22, d));
+}
+
+half4 sampleCoreBlur(float2 uv, float blurRad, float2 uvMin, float2 uvMax) {
+  half4 s0 = img.eval(uv);
+  if (blurRad <= 0.35) {
+    return s0;
+  }
+  float2 o1 = float2(blurRad, blurRad * 0.42);
+  float2 o2 = float2(-blurRad * 0.42, blurRad);
+  half4 s1 = img.eval(clamp(uv + o1, uvMin, uvMax));
+  half4 s2 = img.eval(clamp(uv - o1, uvMin, uvMax));
+  half4 s3 = img.eval(clamp(uv + o2, uvMin, uvMax));
+  half4 s4 = img.eval(clamp(uv - o2, uvMin, uvMax));
+  return s0 * half(0.28) + (s1 + s2 + s3 + s4) * half(0.18);
+}
 
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
 
-  // 1) Exact FP32 rounded-rect SDF (1 eval, zero FP16 overflow on wide pills).
+  // 1) Exact FP32 rounded-rect SDF + analytical inward normal.
   float4 rr = radius;
   rr.xy = (p.x > 0.0) ? rr.xy : rr.zw;
-  float r = (p.y > 0.0) ? rr.x : rr.y;
+  float r = min((p.y > 0.0) ? rr.x : rr.y, min(size.x, size.y));
+  float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
   float2 q = abs(p) - size + r;
-  float sdRaw = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  float distInDp = max(-sdRaw, 0.0) * opt_geom.y;
+  float2 qPos = max(q, 0.0);
+  float qPosLen = length(qPos);
+  float sdRaw = qPosLen + min(max(q.x, q.y), 0.0) - r;
 
-  // 2) Single-tap ultra-fast background fetch (100% inside captured bounds, ~65% lower GPU cost than 5-tap refraction).
-  float2 uvMin = center - size + 0.5;
-  float2 uvMax = center + size - 0.5;
-  half4 bg = img.eval(clamp(fragCoord, uvMin, uvMax));
+  float2 n;
+  if (qPosLen > 0.0001) {
+    n = (qPos / qPosLen) * sgn;
+  } else if (q.x > q.y) {
+    n = float2(sgn.x, 0.0);
+  } else {
+    n = float2(0.0, sgn.y);
+  }
+
+  float distIn = max(-sdRaw, 0.0);
+  float distInDp = distIn * opt_geom.y;
+  float circleFactor = opt_geom.z;
+  float minHalf = opt_extra.w;
+  float pxPerDp = opt_extra.z;
+  float2 pn = p * opt_extra.xy;
+
+  // 2) Inverted Spatial Gradient: subtle edge meniscus -> progressive intense & twisting warp toward center!
+  float edgeT = clamp(1.0 - distIn * opt_geom.x, 0.0, 1.0);
+  float depthNorm = clamp(distIn / minHalf, 0.0, 1.0);
+  float centerRamp = (depthNorm > 0.001) ? pow(smoothstep(0.0, 1.0, depthNorm), 1.35) : 0.0;
+
+  float edgeShift = opt_geom.w * edgeT * edgeT * (0.45 + 0.55 * edgeT);
+  float corePower = opt_spatial.x;
+  float twistPower = opt_spatial.y;
+  float chromaMult = opt_spatial.z;
+
+  float2 dispVec = -n * edgeShift;
+  if (corePower > 0.005 && centerRamp > 0.001) {
+    float radialScale = (0.14 + 0.24 * circleFactor) * corePower * centerRamp;
+    dispVec -= float2(p.x * radialScale * (0.55 + 0.45 * circleFactor), p.y * radialScale);
+    dispVec.x -= n.x * (minHalf * 0.28 * corePower * centerRamp * (1.0 - circleFactor));
+  }
+
+  if (twistPower > 0.005 && centerRamp > 0.001) {
+    float swirlAmp = minHalf * 0.42 * twistPower * centerRamp * centerRamp;
+    float ang = (0.55 * circleFactor + 0.28 * (1.0 - circleFactor)) * twistPower * centerRamp;
+    float cosA = cos(ang);
+    float sinA = sin(ang);
+    float rotDx = (p.x * (cosA - 1.0) - p.y * sinA) * 0.52 * circleFactor;
+    float rotDy = (p.x * sinA + p.y * (cosA - 1.0)) * 0.52 * circleFactor;
+    float waveY = sin(pn.x * 4.2411501) * swirlAmp * (1.0 - circleFactor * 0.65);
+    float waveX = cos(pn.y * 3.4557519) * swirlAmp * 0.45 * (1.0 - circleFactor * 0.50);
+    dispVec += float2(rotDx + waveX, rotDy + waveY);
+  }
+
+  float2 safeHalf = max(size - 0.5, 0.0);
+  float2 uvMin = center - safeHalf;
+  float2 uvMax = center + safeHalf;
+  float2 sampleUv = clamp(fragCoord + dispVec, uvMin, uvMax);
+
+  // 3) Progressive Center Blur (crisp crystalline rim -> smooth liquid blur in the core for text legibility).
+  float blurBlend = smoothstep(0.08, 0.85, depthNorm);
+  float blurRad = opt_spatial.w * blurBlend;
+  half4 bg = sampleCoreBlur(sampleUv, blurRad, uvMin, uvMax);
   if (bg.a < half(0.95)) {
-    half4 localBg = img.eval(clamp(fragCoord, center - size + 1.0, center + size - 1.0));
+    half4 localBg = img.eval(clamp(fragCoord, uvMin, uvMax));
     if (localBg.a > bg.a) {
       bg = localBg;
     }
   }
 
-  // 3) Chromatic Color Transmission (1.34x vibrancy boost + clean AMOLED dark / luminous porcelain light base).
   half safeBgA = max(bg.a, half(0.001));
   half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
-  half rawLuma = dot(bgRgb, half3(0.299, 0.587, 0.114));
-  half maxC = max(bgRgb.r, max(bgRgb.g, bgRgb.b));
-  half minC = min(bgRgb.r, min(bgRgb.g, bgRgb.b));
-  half chroma = maxC - minC;
-  half whiteEnv = smoothstep(half(0.86), half(0.97), rawLuma) * (half(1.0) - smoothstep(half(0.04), half(0.18), chroma));
-  half satEnv = smoothstep(half(0.10), half(0.45), chroma);
+
+  // 4) Prismatic RGB Dispersion (subtle at rim, richer in the spatial core).
+  if (chromaMult > 0.02) {
+    float disp = (edgeT * edgeT * 1.1 + centerRamp * centerRamp * 2.4) * pxPerDp * chromaMult;
+    if (disp > 0.22) {
+      float dLen = length(dispVec);
+      float2 dir = (dLen > 0.1) ? (dispVec / dLen) : n;
+      half4 rTap = img.eval(clamp(sampleUv + dir * disp, uvMin, uvMax));
+      half4 bTap = img.eval(clamp(sampleUv - dir * disp, uvMin, uvMax));
+      half rVal = clamp(rTap.r / max(rTap.a, half(0.001)), half(0.0), half(1.0));
+      half bVal = clamp(bTap.b / max(bTap.a, half(0.001)), half(0.0), half(1.0));
+      half cMix = half(clamp(0.75 - blurBlend * 0.25, 0.45, 0.75));
+      bgRgb.r = mix(bgRgb.r, rVal, cMix);
+      bgRgb.b = mix(bgRgb.b, bVal, cMix);
+    }
+  }
+
+  // 5) Vibrancy (1.14x) + Neutral iOS 27 Body Tint (zero forced blue in AMOLED dark, clean anti-#FFF in light).
+  half luma = dot(bgRgb, half3(0.299, 0.587, 0.114));
+  half whiteEnv = smoothstep(half(0.75), half(0.96), luma);
+  half yNorm = clamp(half(pn.y * 0.5 + 0.5), half(0.0), half(1.0));
+  half topY = half(1.0) - yNorm;
 
   half fgA = half(fg_color.a);
   bool isDark;
   if (opt_tone.y >= 0.0) {
     isDark = opt_tone.y > 0.5;
   } else {
-    isDark = rawLuma < half(0.45);
+    isDark = luma < half(0.45);
   }
 
-  half3 envRgb = clamp(mix(half3(rawLuma), bgRgb, half(1.34)), half(0.0), half(1.0));
-  half clarityBoost = clamp(half(opt_tone.x), half(0.85), half(1.35));
-  half fillScale = clamp(half(opt_custom.z), half(0.0), half(1.0));
+  half3 col = clamp(mix(half3(luma), bgRgb, half(1.14)), half(0.0), half(1.0));
+  half optFill = clamp(half(opt_custom.z), half(0.0), half(1.0));
+  half textLegibilityBoost = half((1.0 - circleFactor) * centerRamp * 0.08);
 
-  half3 col;
   if (isDark) {
-    // Deep sapphire-obsidian base (#12161E) calibrated to ~0.62 at default fillScale=0.22
-    half3 darkBase = half3(0.071, 0.086, 0.118);
-    half baseA = clamp(half(0.46) + fillScale * half(0.72), half(0.36), half(0.84));
-    col = mix(envRgb, darkBase, baseA);
+    half3 fgDark = half3(0.115, 0.117, 0.122);
+    half denom = half(1.0) + half(0.35) * luma;
+    half ta = clamp(mix(half(0.05), half(0.72), optFill) + textLegibilityBoost + half(0.03) * luma, half(0.04), half(0.78));
+    col = mix(col / denom, fgDark, ta);
   } else {
-    // Luminous porcelain base (#FCFEFF) with gentle cool ceramic shift on pure #FFFFFF
-    half3 lightBase = mix(half3(0.988, 0.996, 1.000), half3(0.965, 0.974, 0.992), whiteEnv * half(0.85));
-    half baseA = clamp(half(0.48) + fillScale * half(0.72), half(0.38), half(0.84));
-    col = mix(envRgb, lightBase, baseA);
+    half3 fgLight = half3(0.978, 0.980, 0.984);
+    half ta = clamp(mix(half(0.03), half(0.72), optFill) + textLegibilityBoost + whiteEnv * half(0.06), half(0.02), half(0.78));
+    half3 adjLight = fgLight - half3(whiteEnv * half(0.025), whiteEnv * half(0.025), whiteEnv * half(0.0225));
+    col = mix(col, adjLight, ta);
   }
 
-  // 4) Aspect-Aware Real-Time Directional Light Field (consistent optical glow across both wide pills and circles).
-  float2 pn = p * opt_extra.xy;
-  float minH = min(size.x, size.y);
-  float2 pIso = p / max(minH, 1.0);
-  float2 anchor = float2(-size.x * 0.56, -size.y * 0.70) / max(minH, 1.0);
-  float2 lightVec = float2((pIso.x - anchor.x) / max(1.65, size.x / max(minH, 1.0) * 0.92), (pIso.y - anchor.y) / 1.55);
-  float lightDist = length(lightVec);
-  if (lightDist < 1.0) {
-    half fBase = clamp(half(1.0 - lightDist), half(0.0001), half(1.0));
-    half field = pow(fBase, half(2.05));
-    if (isDark) {
-      half3 fieldCol = mix(
-          half3(0.745, 0.867, 1.000),
-          clamp(envRgb * half(0.55) + half3(0.52), half(0.0), half(1.0)),
-          satEnv * half(0.44)
-      );
-      half fA = clamp(field * half(0.17) * clarityBoost, half(0.0), half(0.25));
-      col = mix(col, fieldCol, fA);
-    } else {
-      half fA = clamp(field * half(0.24) * clarityBoost, half(0.0), half(0.32));
-      col = mix(col, half3(1.0), fA);
+  // 6) Spatial 3D Central Dome Specular (palpable thick floating glass volume).
+  half coreSpec = half(pow(max(centerRamp, 0.0001), 1.6)) * (half(0.045) + half(0.055) * topY) * half(1.25);
+  half topBotDome = ((topY * topY * topY) * half(0.095) + (yNorm * yNorm * yNorm) * half(0.040)) * half(1.25);
+  half dome = clamp(coreSpec + topBotDome, half(0.0), half(0.25));
+  col = mix(col, half3(1.0), dome);
+
+  // 7) Exact iOS 27 C1-Continuous Dual-Pole Rim (12h/6h white specular + 3h/9h dark contour + smart anti-collision).
+  if (distInDp < 4.5) {
+    half whiteScale = clamp(half(opt_custom.y), half(0.0), half(1.5));
+    half blackScale = clamp(half(opt_custom.x), half(0.0), half(1.5));
+    if (whiteScale > half(0.005) || blackScale > half(0.005) || !isDark) {
+    float flatX = max(size.x - r, 0.0);
+    float flatY = max(size.y - r, 0.0);
+    float perim = max(4.0 * flatX + 4.0 * flatY + 6.2831853 * r, 1.0);
+    float flatHalfRad = (flatX / perim) * 6.2831853;
+    float capHalfRad = (1.5707963 * r / perim) * 6.2831853;
+    float wHalfSpan = mix(clamp(flatHalfRad * 0.95, 0.34, 1.24), 0.72, circleFactor);
+    float bHalfSpan = mix(clamp(capHalfRad * 1.12, 0.74, 1.18), 0.84, circleFactor);
+
+    float theta = pillPerimeterTheta(p, n, sdRaw, r);
+
+    half wTop = evalArcTheta(theta, 1.5707963, wHalfSpan) * half(0.90);
+    half wBot = evalArcTheta(theta, 4.7123890, wHalfSpan) * half(0.68);
+    half wArc = max(wTop, wBot) * whiteScale * (isDark ? half(0.90) : half(1.0));
+    half bArc = max(evalArcTheta(theta, 0.0, bHalfSpan), evalArcTheta(theta, 3.1415926, bHalfSpan));
+
+    half wProfile = half(exp(-pow(max(distInDp / 0.78, 0.0001), 1.55)));
+    half wFeather = half(exp(-distInDp / 2.2)) * half(0.065);
+    half specMix = clamp((wProfile * half(0.94) + wFeather) * wArc, half(0.0), half(0.96));
+
+    half bProfile = half(exp(-pow(max(distInDp / 0.76, 0.0001), 1.65)));
+    half antiWhiteRing = !isDark ? (bProfile * whiteEnv * half(0.18)) : half(0.0);
+    half blackAmt = clamp(bProfile * bArc * blackScale * (isDark ? half(0.50) : half(0.45)) + antiWhiteRing, half(0.0), half(0.74));
+    blackAmt *= (half(1.0) - smoothstep(half(0.08), half(0.62), specMix));
+    half blackMul = half(1.0) - blackAmt;
+
+    col = mix(col * blackMul, half3(1.0), specMix);
     }
   }
 
-  // 5) Dual-Layer Optical Caustic Perimeter (whisper-soft 3.4dp inner optical bloom + crisp 1.3dp caustic rim).
-  half dDp = half(distInDp);
-  if (dDp < half(3.8)) {
-    float invLen = inversesqrt(max(dot(p, p), 1e-5));
-    half2 nPos = half2(p * invLen);
-    half dir = -(nPos.x * half(0.68) + nPos.y * half(0.73));
-    half posDir = max(dir, half(0.0));
-    half negDir = max(-dir, half(0.0));
-    half nearCaustic = (posDir > half(0.0001)) ? pow(posDir, half(1.75)) : half(0.0);
-    half farCaustic = (negDir > half(0.0001)) ? pow(negDir, half(2.6)) * half(0.36) : half(0.0);
-    half caustic = nearCaustic + farCaustic;
-
-    half sepStrength = clamp(half(opt_custom.x), half(0.0), half(1.0));
-    half causticStrength = clamp(half(opt_custom.y), half(0.0), half(1.0));
-
-    // A) Whisper-soft inner optical bloom along the lit 10h-12h arc (gives genuine optical crystal thickness)
-    if (nearCaustic > half(0.02)) {
-      half innerBloom = (half(1.0) - smoothstep(half(0.4), half(3.6), dDp)) * nearCaustic;
-      if (isDark) {
-        half3 bloomCol = clamp(envRgb * half(0.45) + half3(0.62, 0.74, 1.00), half(0.0), half(1.0));
-        col = mix(col, bloomCol, clamp(innerBloom * half(0.11) * causticStrength, half(0.0), half(0.14)));
-      } else {
-        col = mix(col, half3(1.0), clamp(innerBloom * half(0.18) * causticStrength, half(0.0), half(0.22)));
-      }
-    }
-
-    // B) Crisp 1.3dp optical caustic rim
-    if (dDp < half(2.2)) {
-      half edge = half(1.0) - smoothstep(half(0.0), half(1.38), abs(dDp - half(0.55)));
-      if (isDark) {
-        half3 cCol = clamp(envRgb * half(0.45) + half3(0.647, 0.725, 1.000), half(0.0), half(1.0));
-        half cA = clamp(edge * (half(0.11) + caustic * half(0.48) * causticStrength) * clarityBoost, half(0.0), half(0.74));
-        col = mix(col, cCol, cA);
-      } else {
-        half subtleSep = clamp(edge * (half(0.11) + (half(1.0) - nearCaustic) * half(0.05)) * sepStrength, half(0.0), half(0.20));
-        col = mix(col, half3(0.392, 0.451, 0.549), subtleSep);
-        half cA = clamp(edge * (half(0.10) + caustic * half(0.60) * causticStrength), half(0.0), half(0.76));
-        col = mix(col, half3(1.0), cA);
-      }
-    }
-  }
-
-  // 6) Ultra-subtle anti-banding dither on dark AMOLED gradients (zero visual grain, smooth 8-bit transitions).
   if (isDark) {
-    half dither = half(fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5) * half(0.0032);
+    half dither = half(fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5) * half(0.003);
     col += half3(dither);
   }
 

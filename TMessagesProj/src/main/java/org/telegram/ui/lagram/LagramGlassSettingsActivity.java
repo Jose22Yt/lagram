@@ -68,6 +68,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int SLIDER_FILL = 7;
     private static final int RESET_GLASS = 8;
     private static final int SWITCH_HARMONY_IN_BLUR = 9;
+    private static final int SLIDER_CORE_WARP = 10;
+    private static final int SLIDER_SPATIAL_TWIST = 11;
 
     private static final String[] BACKDROP_NAMES = {
             "Chat Verde", "Perfil Coral", "Perfil Morado", "Noche Oscura"
@@ -76,6 +78,16 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private LiveGlassPreview preview;
     private long previewDialogId;
     private int backdropIndex = 0;
+    private boolean tuningRefreshPending = false;
+    private final Runnable tuningRefreshRunnable = () -> {
+        tuningRefreshPending = false;
+        if (preview != null) {
+            preview.refreshShaderTuningOnly();
+        }
+        if (actionBar != null) {
+            actionBar.invalidate();
+        }
+    };
 
     @Override
     protected CharSequence getTitle() {
@@ -109,8 +121,10 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     public void onFragmentDestroy() {
         LagramConfig.flushLiquidGlassTuning();
         if (preview != null) {
+            preview.removeCallbacks(tuningRefreshRunnable);
             preview.releaseGpuResources();
         }
+        tuningRefreshPending = false;
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
         super.onFragmentDestroy();
@@ -141,6 +155,15 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         }
     }
 
+    /** Coalesces rapid 120Hz/240Hz slider drags to at most one lightweight GPU uniform refresh per vsync frame. */
+    private void notifyGlassTuningChanged() {
+        if (preview == null) return;
+        if (!tuningRefreshPending) {
+            tuningRefreshPending = true;
+            preview.postOnAnimation(tuningRefreshRunnable);
+        }
+    }
+
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (preview == null) {
@@ -168,8 +191,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_HARMONY_IN_BLUR,
                     R.drawable.msg_theme,
-                    "Immersive Light en Desenfoque",
-                    "Activa el campo de luz y borde cáustico HarmonyOS NEXT sobre el blur fuerte",
+                    "Glass Espacial en Desenfoque",
+                    "Activa la lente espacial invertida iOS 27 sobre el blur fuerte",
                     LagramConfig.harmonyLightInBlurMode
             ));
         }
@@ -177,47 +200,67 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "HarmonyOS NEXT (Immersive Light)",
-                    "Campo de luz direccional, borde cáustico y transmisión cromática sobre blur suave",
+                    "iOS 27 Glass Espacial Invertido",
+                    "Borde suave que intensifica y tuerce la refracción hacia el centro con blur progresivo",
                     liquidEnabled
             ));
         }
-        items.add(UItem.asShadow("Con Desenfoque activo, el blur de fondo es más cremoso y esmerilado; con HarmonyOS NEXT el fondo es más nítido y translúcido. Si apagas ambos efectos ópticos, las píldoras quedan limpias sin borde."));
+        items.add(UItem.asShadow("Con Desenfoque activo, el blur de fondo es más esmerilado; con iOS 27 Glass Espacial el borde es cristalino y la lente curva el fondo progresivamente hacia el centro de píldoras y círculos."));
 
         if (liquidEnabled || harmonyInBlurEnabled) {
-            items.add(UItem.asHeader("Ajuste fino de Immersive Light"));
+            items.add(UItem.asHeader("Ajuste fino de Glass Espacial iOS 27"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    SLIDER_BLACK_RIM,
-                    "Separación en modo claro",
-                    0, 100, LagramConfig.glassSideBlackRim, 72, "%",
+                    SLIDER_CORE_WARP,
+                    "Refracción en el centro",
+                    0, 220, LagramConfig.glassSpatialCoreWarp, 135, "%",
                     value -> {
-                        if (value == LagramConfig.glassSideBlackRim) return;
-                        LagramConfig.setGlassSideBlackRim(value);
-                        notifyGlassChanged();
+                        if (value == LagramConfig.glassSpatialCoreWarp) return;
+                        LagramConfig.setGlassSpatialCoreWarp(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_SPATIAL_TWIST,
+                    "Torcedura espacial (onda/vórtice)",
+                    0, 180, LagramConfig.glassSpatialTwist, 95, "%",
+                    value -> {
+                        if (value == LagramConfig.glassSpatialTwist) return;
+                        LagramConfig.setGlassSpatialTwist(value);
+                        notifyGlassTuningChanged();
                     }
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
-                    "Brillo cáustico (10h–12h)",
+                    "Brillo blanco (12h / 6h)",
                     0, 100, LagramConfig.glassTopBottomWhiteRim, 94, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
                         LagramConfig.setGlassTopBottomWhiteRim(value);
-                        notifyGlassChanged();
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_BLACK_RIM,
+                    "Contorno lateral negro (3h / 9h)",
+                    0, 100, LagramConfig.glassSideBlackRim, 72, "%",
+                    value -> {
+                        if (value == LagramConfig.glassSideBlackRim) return;
+                        LagramConfig.setGlassSideBlackRim(value);
+                        notifyGlassTuningChanged();
                     }
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_FILL,
                     "Relleno interior del cristal",
-                    0, 100, LagramConfig.glassInteriorFill, 22, "%",
+                    0, 100, LagramConfig.glassInteriorFill, 24, "%",
                     value -> {
                         if (value == LagramConfig.glassInteriorFill) return;
                         LagramConfig.setGlassInteriorFill(value);
-                        notifyGlassChanged();
+                        notifyGlassTuningChanged();
                     }
             ));
-            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer valores de Immersive Light"));
-            items.add(UItem.asShadow("Toca el valor en cualquier barra o usa Restablecer para volver a la calibración oficial (72% / 94% / 22%)."));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Glass Espacial"));
+            items.add(UItem.asShadow("Toca el valor en cualquier barra o usa Restablecer para volver a la calibración oficial (135% / 95% / 94% / 72% / 24%)."));
         }
     }
 
@@ -324,7 +367,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
             backdropSource = new PreviewBackdropSource();
             backdropSource.setStyle(backdropIndex);
-            glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 5f);
+            glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 1.6f);
             frostedSource = new PreviewFrostedBackdropSource(backdropSource, 20f);
             staticSource = new GlassSourceColor();
             staticSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
@@ -415,6 +458,17 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             circleBg.updateColors();
             circleBg.invalidateDisplayList();
             circleBg.invalidateSelf();
+            bar.invalidate();
+            invalidate();
+        }
+
+        void refreshShaderTuningOnly() {
+            pillBg.invalidateSelf();
+            circleBg.invalidateSelf();
+            avatar.invalidate();
+            for (int i = 0, n = bar.getChildCount(); i < n; i++) {
+                bar.getChildAt(i).invalidate();
+            }
             bar.invalidate();
             invalidate();
         }
