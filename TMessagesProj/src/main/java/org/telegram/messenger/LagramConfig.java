@@ -207,10 +207,14 @@ public final class LagramConfig {
     public static final int FOLDER_CONTAINER_FLAT = 1;
     public static final int FOLDER_CONTAINER_TRANSPARENT = 2;
 
-    public static final int FOLDER_COUNTER_PILL = 0;
-    public static final int FOLDER_COUNTER_COMPACT = 1;
+    public static final int FOLDER_COUNTER_GLASS = 0;
+    public static final int FOLDER_COUNTER_FLOATING = 1;
     public static final int FOLDER_COUNTER_DOT = 2;
     public static final int FOLDER_COUNTER_NONE = 3;
+    public static final int FOLDER_COUNTER_TEXT = 4;
+    // Backward-compatible aliases
+    public static final int FOLDER_COUNTER_PILL = FOLDER_COUNTER_GLASS;
+    public static final int FOLDER_COUNTER_COMPACT = FOLDER_COUNTER_FLOATING;
 
     public static final int FOLDER_PRESET_GLASS = 1;
     public static final int FOLDER_PRESET_CHIPS = 2;
@@ -224,6 +228,8 @@ public final class LagramConfig {
     public static int folderTabsCounter = FOLDER_COUNTER_PILL;
     public static boolean folderTabsCompact = false;
     public static boolean folderTabsCentered = false;
+    public static boolean folderTabsGlassAccentTint = false;
+    public static boolean folderTabsAbbreviateCount = true;
 
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
@@ -372,9 +378,11 @@ public final class LagramConfig {
         mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
         folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_GLASS), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT);
         folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_GLASS), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT);
-        folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_NONE);
+        folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT);
         folderTabsCompact = prefs.getBoolean("folderTabsCompact", false);
         folderTabsCentered = prefs.getBoolean("folderTabsCentered", false);
+        folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", false);
+        folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
 
         // Chats & Message Focus
         messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -908,7 +916,7 @@ public final class LagramConfig {
 
     public static void setFolderTabsCounter(int mode) {
         ensureLoaded();
-        folderTabsCounter = clampInt(mode, FOLDER_COUNTER_PILL, FOLDER_COUNTER_NONE);
+        folderTabsCounter = clampInt(mode, FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT);
         saveInt("folderTabsCounter", folderTabsCounter);
     }
 
@@ -925,6 +933,21 @@ public final class LagramConfig {
         saveBoolean("folderTabsCentered", folderTabsCentered);
         return folderTabsCentered;
     }
+
+    public static boolean toggleFolderTabsGlassAccentTint() {
+        ensureLoaded();
+        folderTabsGlassAccentTint = !folderTabsGlassAccentTint;
+        saveBoolean("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
+        return folderTabsGlassAccentTint;
+    }
+
+    public static boolean toggleFolderTabsAbbreviateCount() {
+        ensureLoaded();
+        folderTabsAbbreviateCount = !folderTabsAbbreviateCount;
+        saveBoolean("folderTabsAbbreviateCount", folderTabsAbbreviateCount);
+        return folderTabsAbbreviateCount;
+    }
+
 
     public static void applyFolderTabsPreset(int preset) {
         ensureLoaded();
@@ -1921,6 +1944,8 @@ public final class LagramConfig {
             obj.put("folderTabsCounter", folderTabsCounter);
             obj.put("folderTabsCompact", folderTabsCompact);
             obj.put("folderTabsCentered", folderTabsCentered);
+            obj.put("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
+            obj.put("folderTabsAbbreviateCount", folderTabsAbbreviateCount);
             obj.put("messageFocusEnabled", messageFocusEnabled);
             obj.put("messageFocusBlur", messageFocusBlur);
             obj.put("messageFocusStyle", messageFocusStyle);
@@ -2059,9 +2084,11 @@ public final class LagramConfig {
             if (obj.has("mainTabsWidthMode")) editor.putInt("mainTabsWidthMode", clampInt(obj.getInt("mainTabsWidthMode"), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE));
             if (obj.has("folderTabsIndicator")) editor.putInt("folderTabsIndicator", clampInt(obj.getInt("folderTabsIndicator"), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT));
             if (obj.has("folderTabsContainer")) editor.putInt("folderTabsContainer", clampInt(obj.getInt("folderTabsContainer"), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT));
-            if (obj.has("folderTabsCounter")) editor.putInt("folderTabsCounter", clampInt(obj.getInt("folderTabsCounter"), FOLDER_COUNTER_PILL, FOLDER_COUNTER_NONE));
+            if (obj.has("folderTabsCounter")) editor.putInt("folderTabsCounter", clampInt(obj.getInt("folderTabsCounter"), FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT));
             if (obj.has("folderTabsCompact")) editor.putBoolean("folderTabsCompact", obj.getBoolean("folderTabsCompact"));
             if (obj.has("folderTabsCentered")) editor.putBoolean("folderTabsCentered", obj.getBoolean("folderTabsCentered"));
+            if (obj.has("folderTabsGlassAccentTint")) editor.putBoolean("folderTabsGlassAccentTint", obj.getBoolean("folderTabsGlassAccentTint"));
+            if (obj.has("folderTabsAbbreviateCount")) editor.putBoolean("folderTabsAbbreviateCount", obj.getBoolean("folderTabsAbbreviateCount"));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
             if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
@@ -2199,6 +2226,8 @@ public final class LagramConfig {
         folderTabsCounter = FOLDER_COUNTER_PILL;
         folderTabsCompact = false;
         folderTabsCentered = false;
+        folderTabsGlassAccentTint = false;
+        folderTabsAbbreviateCount = true;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;

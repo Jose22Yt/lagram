@@ -1341,7 +1341,7 @@
 
     <!-- Apariencia -->
     <string name="LagramLiquidGlassHeader">LIQUID GLASS Y TEMA</string>
-    <string name="LagramIos27BottomBar">Barra inferior iOS 27 (3 píldoras)</string>
+    <string name="LagramIos27BottomBar">Barra inferior flotante (3 píldoras)</string>
     <string name="LagramAmoledSettings">Fondo AMOLED puro en ajustes</string>
     <string name="LagramAnimationSpeed">Velocidad de animaciones</string>
     <string name="LagramAnimNormal">Normal</string>
@@ -1448,7 +1448,7 @@
     <string name="LagramRoundingPreset">Estilo de redondeo de esquinas</string>
     <string name="LagramRoundingDefault">Por defecto (Lagram)</string>
     <string name="LagramRoundingRound">Extra redondeado</string>
-    <string name="LagramRoundingSquircle">Squircle iOS</string>
+    <string name="LagramRoundingSquircle">Squircle suave</string>
     <string name="LagramRoundingSquare">Compacto / Cuadrado</string>
 
     <string name="LagramFoldersHeader">PESTAÑAS DE CARPETAS</string>
@@ -1530,7 +1530,7 @@
     <string name="LagramBubbleGlassLiveInfo">Mensajes reales de Lagram sobre tu fondo actual. Los estilos conservan el tamaño de texto y el radio que elegiste.</string>
     <string name="LagramBubbleGlassRadiusInfo">Este radio es el mismo que usan los ajustes originales de chats de Telegram.</string>
     <string name="LagramBubbleGlassClear">Cristalino</string>
-    <string name="LagramBubbleGlassSolid">Sólido iOS</string>
+    <string name="LagramBubbleGlassSolid">Sólido cristal</string>
     <string name="LagramBubbleGlassCompact">Compacto</string>
     <string name="LagramBubbleGlassLiquidDesc">68% de opacidad · con colas</string>
     <string name="LagramBubbleGlassClearDesc">48% de opacidad · con colas</string>

@@ -41,7 +41,9 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_COMPACT = 3;
     private static final int ID_HIDE_ALL = 4;
     private static final int ID_REMEMBER_LAST = 5;
-    private static final int ID_ADVANCED = 6;
+    private static final int ID_GLASS_TINT = 6;
+    private static final int ID_ABBREVIATE = 7;
+    private static final int ID_ADVANCED = 8;
 
     private static final int[] PRESET_IDS = new int[] {
             LagramConfig.FOLDER_PRESET_GLASS,
@@ -53,7 +55,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_NAMES = new String[] {
-            "Liquid Glass",
+            "Cristal Glass",
             "Chips",
             "Minimalista",
             "Icono + Texto",
@@ -131,7 +133,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         }
 
         items.add(UItem.asHeader("Estilos rápidos (1 toque)"));
-        items.add(LagramSettingsComponents.PresetCarouselCell.Factory.of(
+        items.add(LagramSettingsComponents.PresetGridCell.Factory.of(
                 ID_PRESETS,
                 PRESET_NAMES,
                 PRESET_DESCS,
@@ -167,6 +169,20 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                 "Abrir Lagram en la última carpeta que usaste",
                 LagramConfig.rememberLastFolder
         ));
+        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                ID_GLASS_TINT,
+                R.drawable.msg_theme,
+                "Tinte del indicador Glass",
+                "Alterna entre cristal neutro puro o acento suave",
+                LagramConfig.folderTabsGlassAccentTint
+        ));
+        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                ID_ABBREVIATE,
+                R.drawable.msg_notifications,
+                "Abreviar contadores (99+)",
+                "Muestra 99+ cuando una carpeta supera cien no leídos",
+                LagramConfig.folderTabsAbbreviateCount
+        ));
         items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                 ID_ADVANCED,
                 R.drawable.msg_customize,
@@ -199,6 +215,20 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                 if (view instanceof LagramSettingsComponents.IconSwitchCell) {
                     ((LagramSettingsComponents.IconSwitchCell) view).setChecked(remember);
                 }
+                break;
+            case ID_GLASS_TINT:
+                boolean accentTint = LagramConfig.toggleFolderTabsGlassAccentTint();
+                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(accentTint);
+                }
+                refreshLivePreview();
+                break;
+            case ID_ABBREVIATE:
+                boolean abbr = LagramConfig.toggleFolderTabsAbbreviateCount();
+                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(abbr);
+                }
+                refreshLivePreview();
                 break;
             case ID_ADVANCED:
                 if (getContext() != null) {
@@ -238,7 +268,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
             refreshLivePreview();
         });
         vals[2] = addSheetCycleRow(context, sheet, IconBackgroundColors.RED, R.drawable.msg_notifications, "Estilo de contadores", counterName(LagramConfig.folderTabsCounter), () -> {
-            LagramConfig.setFolderTabsCounter((LagramConfig.folderTabsCounter + 1) % 4);
+            LagramConfig.setFolderTabsCounter((LagramConfig.folderTabsCounter + 1) % 5);
             vals[2].setText(counterName(LagramConfig.folderTabsCounter));
             refreshLivePreview();
         });
@@ -365,11 +395,12 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
     private static String counterName(int mode) {
         switch (mode) {
-            case LagramConfig.FOLDER_COUNTER_COMPACT: return "Compacto";
-            case LagramConfig.FOLDER_COUNTER_DOT: return "Punto sutil";
+            case LagramConfig.FOLDER_COUNTER_FLOATING: return "Flotante";
+            case LagramConfig.FOLDER_COUNTER_TEXT: return "Texto";
+            case LagramConfig.FOLDER_COUNTER_DOT: return "Punto";
             case LagramConfig.FOLDER_COUNTER_NONE: return "Oculto";
-            case LagramConfig.FOLDER_COUNTER_PILL:
-            default: return "Píldora";
+            case LagramConfig.FOLDER_COUNTER_GLASS:
+            default: return "Glass";
         }
     }
 

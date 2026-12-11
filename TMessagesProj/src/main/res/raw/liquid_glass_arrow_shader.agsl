@@ -213,8 +213,19 @@ half4 main(in float2 fragCoord) {
   half safeBgA = max(bg.a, half(0.001));
   half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
 
-  if (chromaMult > 0.02) {
-    float disp = (edgeT * edgeT * 1.1 + centerRamp * centerRamp * 2.4) * pxPerDp * chromaMult;
+  half preLuma = dot(bgRgb, half3(0.299, 0.587, 0.114));
+  half fgA = half(fg_color.a);
+  bool isDark;
+  if (opt_tone.y >= 0.0) {
+    isDark = opt_tone.y > 0.5;
+  } else {
+    isDark = preLuma < half(0.45);
+  }
+
+  // 4) Prismatic RGB Dispersion (full richness in dark mode; clean subtle dispersion in light mode).
+  float effChroma = isDark ? chromaMult : (chromaMult * 0.62);
+  if (effChroma > 0.02) {
+    float disp = (edgeT * edgeT * 1.1 + centerRamp * centerRamp * 2.4) * pxPerDp * effChroma;
     if (disp > 0.22) {
       float dLen = length(dispVec);
       float2 dir = (dLen > 0.1) ? (dispVec / dLen) : n;
@@ -228,70 +239,94 @@ half4 main(in float2 fragCoord) {
     }
   }
 
+  // 5) Vibrancy (1.14x) + Adaptive Body Tint (1:1 Verified Reference: Smoked-Obsidian Dark + Spotless Crystal Light).
   half luma = dot(bgRgb, half3(0.299, 0.587, 0.114));
   half whiteEnv = smoothstep(half(0.75), half(0.96), luma);
-  half yNorm = clamp(half(pn.y * 0.5 + 0.5), half(0.0), half(1.0));
-  half topY = half(1.0) - yNorm;
-
-  half fgA = half(fg_color.a);
-  bool isDark;
-  if (opt_tone.y >= 0.0) {
-    isDark = opt_tone.y > 0.5;
-  } else {
-    isDark = luma < half(0.45);
-  }
 
   half3 col = clamp(mix(half3(luma), bgRgb, half(1.14)), half(0.0), half(1.0));
   half optFill = clamp(half(opt_custom.z), half(0.0), half(1.0));
-  half textLegibilityBoost = half((1.0 - circleFactor) * centerRamp * 0.08);
+  half textLegibilityBoost = half((1.0 - circleFactor) * centerRamp * 0.03) * (half(1.0) - optFill * half(0.7));
+
+  float shoulder = 1.0 - depthNorm;
+  float smoothShoulder = pow(max(shoulder, 0.0001), 1.85);
+  float smoothCore = smoothstep(0.0, 1.0, depthNorm);
+  float topShoulder = clamp(-n.y, 0.0, 1.0) * smoothShoulder;
+  float botShoulder = clamp(n.y, 0.0, 1.0) * smoothShoulder;
 
   if (isDark) {
     half3 fgDark = half3(0.115, 0.117, 0.122);
     half denom = half(1.0) + half(0.35) * luma;
     half ta = clamp(mix(half(0.05), half(0.72), optFill) + textLegibilityBoost + half(0.03) * luma, half(0.04), half(0.78));
     col = mix(col / denom, fgDark, ta);
+
+    // 6) Smooth Smoked-Obsidian SDF Capsule Volume (velvet dark core + curved SDF shoulder sheen, zero square hollow).
+    half coreDarken = half(1.0 - smoothCore * 0.34);
+    half shoulderSheen = half(clamp((topShoulder * 0.11 + botShoulder * 0.055 + smoothShoulder * 0.025) * 0.95, 0.0, 0.18));
+    col = mix(col * coreDarken, half3(1.0), shoulderSheen);
   } else {
-    half3 fgLight = half3(0.978, 0.980, 0.984);
-    half ta = clamp(mix(half(0.03), half(0.72), optFill) + textLegibilityBoost + whiteEnv * half(0.06), half(0.02), half(0.78));
-    half3 adjLight = fgLight - half3(whiteEnv * half(0.025), whiteEnv * half(0.025), whiteEnv * half(0.0225));
-    col = mix(col, adjLight, ta);
+    // Spotless bright crystal on #FFF, translucent refracting glass on colored chats (1:1 Verified Reference).
+    half shadowLift = half(0.28) * (half(1.0) - luma);
+    col = mix(col, max(col, half3(0.30, 0.31, 0.33)), shadowLift);
+    half fillCurve = half(pow(max(float(optFill), 0.0001), 0.85));
+    half ta = clamp(mix(half(0.08), half(0.32), fillCurve) + textLegibilityBoost * half(0.35) + whiteEnv * half(0.22), half(0.06), half(0.62));
+    half3 fgLight = mix(half3(0.976, 0.982, 0.988), half3(0.996, 0.997, 1.000), whiteEnv);
+    col = mix(col, fgLight, ta);
+
+    // 6) 3D Crystal Lens SDF Volume (zero grey center mud on #FFF; luminous top/bottom shoulders).
+    float nonWhite = 1.0 - float(whiteEnv);
+    half crystalDepth = half(1.0 - smoothCore * (0.032 * nonWhite) * 0.90);
+    half lowerMeniscus = half(clamp(n.y, 0.0, 1.0) * pow(max(shoulder, 0.0001), 2.4) * (0.035 * nonWhite + 0.012 * float(whiteEnv)) * 0.90);
+    half lightSheen = half(clamp((topShoulder * 0.30 + botShoulder * 0.14 + smoothShoulder * 0.05) * 0.90, 0.0, 0.45));
+    col = mix(col * (crystalDepth - lowerMeniscus), half3(1.0), lightSheen);
   }
 
-  half coreSpec = half(pow(max(centerRamp, 0.0001), 1.6)) * (half(0.045) + half(0.055) * topY) * half(1.25);
-  half topBotDome = ((topY * topY * topY) * half(0.095) + (yNorm * yNorm * yNorm) * half(0.040)) * half(1.25);
-  half dome = clamp(coreSpec + topBotDome, half(0.0), half(0.25));
-  col = mix(col, half3(1.0), dome);
-
+  // 7) Rim Optics (Dark Mode: exact C1 dual-pole rim; Light Mode: razor-sharp uniform 360° hairline + strictly-inner specular lip).
   if (distInDp < 4.5) {
     half whiteScale = clamp(half(opt_custom.y), half(0.0), half(1.5));
     half blackScale = clamp(half(opt_custom.x), half(0.0), half(1.5));
-    if (whiteScale > half(0.005) || blackScale > half(0.005) || !isDark) {
-    float flatX = max(size.x - r, 0.0);
-    float flatY = max(size.y - r, 0.0);
-    float perim = max(4.0 * flatX + 4.0 * flatY + 6.2831853 * r, 1.0);
-    float flatHalfRad = (flatX / perim) * 6.2831853;
-    float capHalfRad = (1.5707963 * r / perim) * 6.2831853;
-    float wHalfSpan = mix(clamp(flatHalfRad * 0.95, 0.34, 1.24), 0.72, circleFactor);
-    float bHalfSpan = mix(clamp(capHalfRad * 1.12, 0.74, 1.18), 0.84, circleFactor);
+    if (isDark) {
+      if (whiteScale > half(0.005) || blackScale > half(0.005)) {
+        float flatX = max(size.x - r, 0.0);
+        float flatY = max(size.y - r, 0.0);
+        float perim = max(4.0 * flatX + 4.0 * flatY + 6.2831853 * r, 1.0);
+        float flatHalfRad = (flatX / perim) * 6.2831853;
+        float capHalfRad = (1.5707963 * r / perim) * 6.2831853;
+        float wHalfSpan = mix(clamp(flatHalfRad * 0.95, 0.34, 1.24), 0.72, circleFactor);
+        float bHalfSpan = mix(clamp(capHalfRad * 1.12, 0.74, 1.18), 0.84, circleFactor);
 
-    float theta = pillPerimeterTheta(p, n, sdRaw, r);
+        float theta = pillPerimeterTheta(p, n, sdRaw, r);
 
-    half wTop = evalArcTheta(theta, 1.5707963, wHalfSpan) * half(0.90);
-    half wBot = evalArcTheta(theta, 4.7123890, wHalfSpan) * half(0.68);
-    half wArc = max(wTop, wBot) * whiteScale * (isDark ? half(0.90) : half(1.0));
-    half bArc = max(evalArcTheta(theta, 0.0, bHalfSpan), evalArcTheta(theta, 3.1415926, bHalfSpan));
+        half wTop = evalArcTheta(theta, 1.5707963, wHalfSpan) * half(0.90);
+        half wBot = evalArcTheta(theta, 4.7123890, wHalfSpan) * half(0.68);
+        half wArc = max(wTop, wBot) * whiteScale * half(0.90);
+        half bArc = max(evalArcTheta(theta, 0.0, bHalfSpan), evalArcTheta(theta, 3.1415926, bHalfSpan));
 
-    half wProfile = half(exp(-pow(max(distInDp / 0.78, 0.0001), 1.55)));
-    half wFeather = half(exp(-distInDp / 2.2)) * half(0.065);
-    half specMix = clamp((wProfile * half(0.94) + wFeather) * wArc, half(0.0), half(0.96));
+        half wProfile = half(exp(-pow(max(distInDp / 0.78, 0.0001), 1.55)));
+        half wFeather = half(exp(-distInDp / 2.2)) * half(0.065);
+        half specMix = clamp((wProfile * half(0.94) + wFeather) * wArc, half(0.0), half(0.96));
 
-    half bProfile = half(exp(-pow(max(distInDp / 0.76, 0.0001), 1.65)));
-    half antiWhiteRing = !isDark ? (bProfile * whiteEnv * half(0.18)) : half(0.0);
-    half blackAmt = clamp(bProfile * bArc * blackScale * (isDark ? half(0.50) : half(0.45)) + antiWhiteRing, half(0.0), half(0.74));
-    blackAmt *= (half(1.0) - smoothstep(half(0.08), half(0.62), specMix));
-    half blackMul = half(1.0) - blackAmt;
+        half bProfile = half(exp(-pow(max(distInDp / 0.76, 0.0001), 1.65)));
+        half blackAmt = clamp(bProfile * bArc * blackScale * half(0.50), half(0.0), half(0.74));
+        blackAmt *= (half(1.0) - smoothstep(half(0.08), half(0.62), specMix));
+        half blackMul = half(1.0) - blackAmt;
 
-    col = mix(col * blackMul, half3(1.0), specMix);
+        col = mix(col * blackMul, half3(1.0), specMix);
+      }
+    } else {
+      // Razor-sharp uniform 360° outer crystal hairline (never vanishes at 12h/6h on #FFF, zero side smudges)
+      half outerHair = half(exp(-pow(max(distInDp / 0.72, 0.0001), 2.1)));
+      half hairDark = clamp(outerHair * (half(0.11) + half(0.075) * whiteEnv) * half(0.90), half(0.0), half(0.21));
+
+      // Clean inner white specular lip strictly INSIDE the outer hairline
+      float innerDist = abs(distInDp - 1.35);
+      half innerLip = half(exp(-pow(max(innerDist / 0.72, 0.0001), 1.75)) * smoothstep(0.55, 1.05, distInDp));
+      half topLight = half(clamp(-n.y, 0.0, 1.0));
+      half botLight = half(clamp(n.y, 0.0, 1.0));
+      half effWhite = max(whiteScale, half(0.82));
+      half lipStrength = (half(0.24) + topLight * half(0.72) + botLight * half(0.40)) * effWhite * half(0.90);
+      half specMix = clamp(innerLip * lipStrength, half(0.0), half(0.92));
+
+      col = mix(col * (half(1.0) - hairDark), half3(1.0), specMix);
     }
   }
 

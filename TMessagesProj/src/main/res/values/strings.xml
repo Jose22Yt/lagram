@@ -12070,7 +12070,7 @@
 
     <!-- Appearance -->
     <string name="LagramLiquidGlassHeader">LIQUID GLASS &amp; THEME</string>
-    <string name="LagramIos27BottomBar">iOS 27 bottom bar (3 pills)</string>
+    <string name="LagramIos27BottomBar">Floating bottom bar (3 pills)</string>
     <string name="LagramAmoledSettings">Pure AMOLED settings backdrop</string>
     <string name="LagramAnimationSpeed">Navigation animation speed</string>
     <string name="LagramAnimNormal">Normal</string>
@@ -12177,7 +12177,7 @@
     <string name="LagramRoundingPreset">Corner rounding style</string>
     <string name="LagramRoundingDefault">Default (Lagram)</string>
     <string name="LagramRoundingRound">Extra Round</string>
-    <string name="LagramRoundingSquircle">iOS Squircle</string>
+    <string name="LagramRoundingSquircle">Smooth Squircle</string>
     <string name="LagramRoundingSquare">Sharp / Compact</string>
 
     <string name="LagramFoldersHeader">FOLDER TABS</string>
@@ -12259,7 +12259,7 @@
     <string name="LagramBubbleGlassLiveInfo">Real Lagram messages on your current wallpaper. Finishes keep your text size and bubble radius.</string>
     <string name="LagramBubbleGlassRadiusInfo">This is the same radius used in the original Telegram chat settings.</string>
     <string name="LagramBubbleGlassClear">Crystal</string>
-    <string name="LagramBubbleGlassSolid">Solid iOS</string>
+    <string name="LagramBubbleGlassSolid">Solid Glass</string>
     <string name="LagramBubbleGlassCompact">Compact</string>
     <string name="LagramBubbleGlassLiquidDesc">68% opacity · with tails</string>
     <string name="LagramBubbleGlassClearDesc">48% opacity · with tails</string>

@@ -3608,7 +3608,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public int getTabCounter(int tabId) {
-                    if (initialDialogsType == DIALOGS_TYPE_FORWARD) {
+                    if (initialDialogsType == DIALOGS_TYPE_FORWARD
+                            || LagramConfig.folderTabsCounter == LagramConfig.FOLDER_COUNTER_NONE) {
                         return 0;
                     }
                     if (tabId == filterTabsView.getDefaultTabId()) {
@@ -7031,7 +7032,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     | ((LagramConfig.folderTabsCounter & 7) << 9)
                     | (LagramConfig.folderTabsCompact ? (1 << 12) : 0)
                     | (LagramConfig.folderTabsCentered ? (1 << 13) : 0)
-                    | (LagramConfig.hideAllChatsFolder ? (1 << 14) : 0);
+                    | (LagramConfig.hideAllChatsFolder ? (1 << 14) : 0)
+                    | (LagramConfig.folderTabsGlassAccentTint ? (1 << 15) : 0)
+                    | (LagramConfig.folderTabsAbbreviateCount ? (1 << 16) : 0);
             if (lastLagramFolderConfigHash != Integer.MIN_VALUE && lastLagramFolderConfigHash != fHash) {
                 updateFilterTabs(true, false);
             } else {

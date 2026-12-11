@@ -192,7 +192,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     SWITCH_HARMONY_IN_BLUR,
                     R.drawable.msg_theme,
                     "Glass Espacial en Desenfoque",
-                    "Activa la lente espacial invertida iOS 27 sobre el blur fuerte",
+                    "Activa la lente espacial invertida sobre el blur fuerte",
                     LagramConfig.harmonyLightInBlurMode
             ));
         }
@@ -200,15 +200,15 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "iOS 27 Glass Espacial Invertido",
+                    "Glass Espacial Invertido",
                     "Borde suave que intensifica y tuerce la refracción hacia el centro con blur progresivo",
                     liquidEnabled
             ));
         }
-        items.add(UItem.asShadow("Con Desenfoque activo, el blur de fondo es más esmerilado; con iOS 27 Glass Espacial el borde es cristalino y la lente curva el fondo progresivamente hacia el centro de píldoras y círculos."));
+        items.add(UItem.asShadow("Con Desenfoque activo, el blur de fondo es más esmerilado; con Glass Espacial el borde es cristalino y la lente curva el fondo progresivamente hacia el centro de píldoras y círculos."));
 
         if (liquidEnabled || harmonyInBlurEnabled) {
-            items.add(UItem.asHeader("Ajuste fino de Glass Espacial iOS 27"));
+            items.add(UItem.asHeader("Ajuste fino de Glass Espacial"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
                     "Refracción en el centro",

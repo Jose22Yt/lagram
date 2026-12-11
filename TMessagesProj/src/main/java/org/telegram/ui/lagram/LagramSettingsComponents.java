@@ -347,6 +347,8 @@ public final class LagramSettingsComponents {
         private final Theme.ResourcesProvider resourcesProvider;
         private final TextView titleView;
         private final LinearLayout pillsContainer;
+        private static final int[] PREVIEW_AVATAR_DARK = new int[]{0xFF3E6B48, 0xFF385A7C};
+        private static final int[] PREVIEW_AVATAR_LIGHT = new int[]{0xFF66B272, 0xFF5A9BD4};
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean needDivider;
         private int selectedIndex = -1;
@@ -1528,8 +1530,13 @@ public final class LagramSettingsComponents {
     public static class RealFolderTabsPreviewCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
         private final Theme.ResourcesProvider resourcesProvider;
+        private final FrameLayout stage;
         private final FilterTabsView filterTabsView;
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint chatBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint avatarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF stageRect = new RectF();
         private boolean needDivider;
         private final Runnable rebuildTabsOnFrame = this::updateTabs;
 
@@ -1539,10 +1546,45 @@ public final class LagramSettingsComponents {
             super(context);
             this.resourcesProvider = resourcesProvider;
             setWillNotDraw(false);
-            setPadding(dp(8), dp(8), dp(8), dp(8));
+            setPadding(dp(10), dp(10), dp(10), dp(10));
+
+            stage = new FrameLayout(context) {
+                @Override
+                protected void onDraw(@NonNull Canvas canvas) {
+                    super.onDraw(canvas);
+                    final boolean isDark = Theme.isCurrentThemeDark();
+                    final int w = getMeasuredWidth();
+                    final int h = getMeasuredHeight();
+                    stageRect.set(0, 0, w, h);
+                    chatBgPaint.setColor(isDark ? 0xFF0E1116 : 0xFFEFF3F8);
+                    canvas.drawRoundRect(stageRect, dp(18), dp(18), chatBgPaint);
+
+                    // Subtle live chat rows behind the floating Glass folder bar (zero-alloc static palettes)
+                    final int[] avColors = isDark ? PREVIEW_AVATAR_DARK : PREVIEW_AVATAR_LIGHT;
+                    final int primaryBar = isDark ? 0x26FFFFFF : 0x1F0F172A;
+                    final int secondaryBar = isDark ? 0x16FFFFFF : 0x120F172A;
+                    for (int row = 0; row < 2; row++) {
+                        final float cy = dp(78 + row * 40);
+                        avatarPaint.setColor(avColors[row]);
+                        canvas.drawCircle(dp(28), cy, dp(14), avatarPaint);
+
+                        barPaint.setColor(primaryBar);
+                        canvas.drawRoundRect(dp(52), cy - dp(9), dp(row == 0 ? 156 : 132), cy - dp(1), dp(4), dp(4), barPaint);
+
+                        barPaint.setColor(secondaryBar);
+                        canvas.drawRoundRect(dp(52), cy + dp(3), w - dp(row == 0 ? 52 : 76), cy + dp(9.5f), dp(3.5f), dp(3.5f), barPaint);
+
+                        barPaint.setColor(secondaryBar);
+                        canvas.drawRoundRect(w - dp(40), cy - dp(8), w - dp(14), cy - dp(2), dp(3), dp(3), barPaint);
+                    }
+                }
+            };
+            stage.setWillNotDraw(false);
+            stage.setClipChildren(false);
+            addView(stage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 134, Gravity.CENTER));
 
             filterTabsView = new FilterTabsView(context, resourcesProvider);
-            filterTabsView.setPadding(0, dp(7), 0, dp(7));
+            filterTabsView.setPadding(0, dp(6), 0, dp(6));
             filterTabsView.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
                 @Override
                 public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {}
@@ -1559,7 +1601,10 @@ public final class LagramSettingsComponents {
                         return 0;
                     }
                     ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
-                    return tabId >= 0 && tabId < filters.size() ? filters.get(tabId).unreadCount : 0;
+                    if (tabId >= 0 && tabId < filters.size()) {
+                        return filters.get(tabId).unreadCount;
+                    }
+                    return tabId == 0 ? 12 : (tabId == 1 ? 3 : 0);
                 }
 
                 @Override
@@ -1583,8 +1628,8 @@ public final class LagramSettingsComponents {
                     return true;
                 }
             });
-            addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 10, 0, 10, 0));
-            BlurredBackgroundDrawable background = previewGlassFactory(this, resourcesProvider)
+            stage.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 8, 8, 8, 0));
+            BlurredBackgroundDrawable background = previewGlassFactory(stage, resourcesProvider)
                     .create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
             background.setRadius(dp(18));
             background.setPadding(dp(6.666f));
@@ -1647,7 +1692,7 @@ public final class LagramSettingsComponents {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+                    MeasureSpec.makeMeasureSpec(dp(154) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
             );
         }
 
@@ -2002,6 +2047,155 @@ public final class LagramSettingsComponents {
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
                 String[] descs = item.object instanceof String[] ? (String[]) item.object : null;
                 ((PresetCarouselCell) view).bind(item.texts, descs, item.intValue, item.intCallback);
+            }
+
+            @Override
+            public boolean isClickable() {
+                return false;
+            }
+
+            public static UItem of(int id, String[] names, String[] descs, int selectedIndex, Utilities.Callback<Integer> onSelected) {
+                UItem item = UItem.ofFactory(Factory.class);
+                item.id = id;
+                item.texts = names;
+                item.object = descs;
+                item.intValue = selectedIndex;
+                item.textValue = String.valueOf(selectedIndex);
+                item.intCallback = onSelected;
+                return item;
+            }
+        }
+    }
+
+    // =============================================================================================
+    // 9. PresetGridCell
+    // Clean 2-column x 3-row compact preset grid (zero horizontal clipping, instant 1-tap apply).
+    // =============================================================================================
+    public static class PresetGridCell extends FrameLayout {
+
+        private final Theme.ResourcesProvider resourcesProvider;
+        private final LinearLayout gridContainer;
+        private final ArrayList<LinearLayout> cards = new ArrayList<>();
+        private final ArrayList<TextView> titles = new ArrayList<>();
+        private final ArrayList<TextView> subtitles = new ArrayList<>();
+        private Utilities.Callback<Integer> onSelectCallback;
+        private int selectedIndex = -1;
+
+        public PresetGridCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+            super(context);
+            this.resourcesProvider = resourcesProvider;
+            gridContainer = new LinearLayout(context);
+            gridContainer.setOrientation(LinearLayout.VERTICAL);
+            gridContainer.setPadding(dp(12), dp(8), dp(12), dp(8));
+            addView(gridContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        public void bind(String[] names, String[] descs, int selectedIdx, Utilities.Callback<Integer> callback) {
+            this.onSelectCallback = callback;
+            this.selectedIndex = selectedIdx;
+            final int count = names != null ? names.length : 0;
+
+            if (cards.size() != count) {
+                gridContainer.removeAllViews();
+                cards.clear();
+                titles.clear();
+                subtitles.clear();
+
+                final Context context = getContext();
+                final int cols = 2;
+                final int rows = (count + cols - 1) / cols;
+                for (int r = 0; r < rows; r++) {
+                    LinearLayout rowLayout = new LinearLayout(context);
+                    rowLayout.setOrientation(LinearLayout.HORIZONTAL);
+                    for (int c = 0; c < cols; c++) {
+                        final int idx = r * cols + c;
+                        if (idx >= count) {
+                            View spacer = new View(context);
+                            rowLayout.addView(spacer, LayoutHelper.createLinear(0, 1, 1f, c == 0 ? 0 : 4, 0, c == 0 ? 4 : 0, 0));
+                            continue;
+                        }
+                        LinearLayout card = new LinearLayout(context);
+                        card.setOrientation(LinearLayout.VERTICAL);
+                        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+                        TextView title = new TextView(context);
+                        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+                        title.setTypeface(AndroidUtilities.bold());
+                        title.setSingleLine(true);
+                        title.setEllipsize(TextUtils.TruncateAt.END);
+                        card.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+                        TextView sub = new TextView(context);
+                        sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+                        sub.setSingleLine(true);
+                        sub.setEllipsize(TextUtils.TruncateAt.END);
+                        card.addView(sub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+
+                        card.setOnClickListener(v -> {
+                            AndroidUtilities.vibrate(v);
+                            this.selectedIndex = idx;
+                            updateSelectionVisuals();
+                            if (onSelectCallback != null) {
+                                onSelectCallback.run(idx);
+                            }
+                        });
+
+                        cards.add(card);
+                        titles.add(title);
+                        subtitles.add(sub);
+                        rowLayout.addView(card, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, c == 0 ? 0 : 4, 0, c == 0 ? 4 : 0, 0));
+                    }
+                    gridContainer.addView(rowLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, r == rows - 1 ? 0 : 8));
+                }
+            }
+
+            for (int i = 0; i < count; i++) {
+                titles.get(i).setText(names[i]);
+                subtitles.get(i).setText(descs != null && i < descs.length ? descs[i] : "");
+            }
+            updateSelectionVisuals();
+        }
+
+        private void updateSelectionVisuals() {
+            final int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+            final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            final int grayText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+            final boolean isDark = Theme.isCurrentThemeDark();
+            final int baseBg = ColorUtils.setAlphaComponent(grayText, isDark ? 24 : 18);
+
+            for (int i = 0; i < cards.size(); i++) {
+                boolean active = i == selectedIndex;
+                LagramGlassSurface.apply(cards.get(i),
+                        Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
+                        active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg,
+                        14, true, resourcesProvider, active ? ColorUtils.setAlphaComponent(accent, 190) : 0);
+
+                cards.get(i).setSelected(active);
+                titles.get(i).setTextColor(active ? accent : textColor);
+                subtitles.get(i).setTextColor(grayText);
+            }
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            );
+        }
+
+        public static class Factory extends UItem.UItemFactory<PresetGridCell> {
+            static { setup(new Factory()); }
+
+            @Override
+            public PresetGridCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+                return new PresetGridCell(context, resourcesProvider);
+            }
+
+            @Override
+            public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                String[] descs = item.object instanceof String[] ? (String[]) item.object : null;
+                ((PresetGridCell) view).bind(item.texts, descs, item.intValue, item.intCallback);
             }
 
             @Override
