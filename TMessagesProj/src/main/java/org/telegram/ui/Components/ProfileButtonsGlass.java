@@ -274,7 +274,7 @@ public final class ProfileButtonsGlass {
                     dimPaint.setColor(Theme.multAlpha(0xFF000000, (1f - PHOTO_BRIGHTNESS) * photoProgress));
                     canvas.drawRect(left, top, right, bottom, dimPaint);
                 }
-                final float fill = 1f - photoProgress;
+                final float fill = (1f - photoProgress) * (photo ? 0.68f : 1f);
                 if (fill > 0) {
                     drawFill(canvas, left, top, right, bottom, fill, 0);
                 }
@@ -336,7 +336,7 @@ public final class ProfileButtonsGlass {
             final float simple = simpleSource != null ? simpleProgress : 0f;
             if (simple < 1f) {
                 photoDownsampled().drawDownsampled(canvas, boundsRelativeRoot, targetDownsample, targetOriginX, targetOriginY);
-                final float fill = 1f - photoProgress;
+                final float fill = (1f - photoProgress) * (GlassEngine.getCurrentGlassSettings().isBlurEnabled ? 0.68f : 1f);
                 if (fill > 0) {
                     canvas.save();
                     canvas.scale(1f / targetDownsample, 1f / targetDownsample);

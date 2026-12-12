@@ -3925,36 +3925,44 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Paint sectionBackgroundStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
-    public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
+    private static void drawFrostedSectionShape(Canvas canvas, RectF rect, float topRadius, float bottomRadius, int baseColor, float alpha) {
+        final boolean blurActive = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
+                && (topRadius > 0 || bottomRadius > 0);
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final float effAlpha = blurActive ? (alpha * (isDark ? 0.84f : 0.90f)) : alpha;
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
+        sectionBackgroundPaint.setColor(multAlpha(baseColor, effAlpha));
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
             canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
+            if (blurActive && alpha > 0.05f) {
+                sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
+                sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
+                sectionBackgroundStrokePaint.setColor(multAlpha(isDark ? 0x26FFFFFF : 0x18000000, alpha));
+                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundStrokePaint);
+            }
         } else {
             sectionBackgroundPath.rewind();
             radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+            if (blurActive && alpha > 0.05f) {
+                sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
+                sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
+                sectionBackgroundStrokePaint.setColor(multAlpha(isDark ? 0x26FFFFFF : 0x18000000, alpha));
+                canvas.drawPath(sectionBackgroundPath, sectionBackgroundStrokePaint);
+            }
         }
+    }
+
+    public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
+        drawFrostedSectionShape(canvas, rect, topRadius, bottomRadius, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha);
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
         if (sectionBackgroundColorOverride != 0) {
-            sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-            sectionBackgroundPaint.setColor(multAlpha(sectionBackgroundColorOverride, alpha));
-            if (topRadius <= 0 && bottomRadius <= 0) {
-                canvas.drawRect(rect, sectionBackgroundPaint);
-            } else if (topRadius == bottomRadius) {
-                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
-            } else {
-                sectionBackgroundPath.rewind();
-                radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
-                radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
-                sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
-                canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
-            }
+            drawFrostedSectionShape(canvas, rect, topRadius, bottomRadius, sectionBackgroundColorOverride, alpha);
             return;
         }
         drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);

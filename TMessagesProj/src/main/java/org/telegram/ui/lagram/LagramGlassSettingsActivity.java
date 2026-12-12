@@ -172,7 +172,17 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         items.add(UItem.asHeader("Vista previa en vivo"));
         items.add(UItem.asCustom(preview, 174));
         items.add(UItem.asButton(PICK_CHAT, R.drawable.msg_discussion, getString(R.string.LagramChatHeaderSelectChat)));
-        items.add(UItem.asButton(CYCLE_BACKDROP, R.drawable.msg_theme, "Fondo de prueba", BACKDROP_NAMES[backdropIndex]));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                CYCLE_BACKDROP,
+                R.drawable.msg_theme,
+                "Fondo de prueba",
+                BACKDROP_NAMES,
+                backdropIndex,
+                which -> {
+                    backdropIndex = which;
+                    if (preview != null) preview.setBackdropIndex(backdropIndex);
+                }
+        ));
         items.add(UItem.asShadow("Usa componentes y shader AGSL reales de Lagram en tiempo real. Desliza los ajustes abajo para ver el cambio al instante."));
 
         final boolean blurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);

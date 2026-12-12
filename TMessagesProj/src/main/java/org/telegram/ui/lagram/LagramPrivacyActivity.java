@@ -236,11 +236,26 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                     }
             ));
             if (LagramConfig.deletedBubbleStyle != LagramConfig.DELETED_BUBBLE_LABEL_ONLY || LagramConfig.deletedLabelColorize) {
-                items.add(UItem.asButton(
+                final String[] tintNames = {"Rojo Rubí", "Ámbar", "Violeta Fantasma", "Cian", "Gris Pizarra", "Verde Esmeralda"};
+                final int[] tintColors = {0xFFE53935, 0xFFFF8F00, 0xFF8E24AA, 0xFF00ACC1, 0xFF607D8B, 0xFF2E7D32};
+                int tintIdx = 0;
+                for (int ti = 0; ti < tintColors.length; ti++) {
+                    if (tintColors[ti] == LagramConfig.deletedBubbleTintColor) {
+                        tintIdx = ti;
+                        break;
+                    }
+                }
+                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                         ID_DELETED_TINT_COLOR,
                         R.drawable.msg_palette,
                         "Color de etiqueta y burbuja",
-                        getDeletedTintColorName(LagramConfig.deletedBubbleTintColor)
+                        tintNames,
+                        tintIdx,
+                        which -> {
+                            if (which >= 0 && which < tintColors.length) {
+                                LagramConfig.setDeletedBubbleTintColor(tintColors[which]);
+                            }
+                        }
                 ));
             }
             if (LagramConfig.deletedBubbleStyle != LagramConfig.DELETED_BUBBLE_LABEL_ONLY) {

@@ -72,8 +72,20 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
         items.add(UItem.asCustom(preview, 96));
         items.add(UItem.asButton(PICK_CHAT, R.drawable.msg_discussion, getString(R.string.LagramChatHeaderSelectChat)));
         items.add(UItem.asShadow(getString(R.string.LagramChatHeaderPreviewInfo)));
-        items.add(UItem.asRadio(CLASSIC, getString(R.string.LagramChatHeaderClassic)).setChecked(LagramConfig.chatHeaderStyle == 0));
-        items.add(UItem.asRadio(SEPARATED, getString(R.string.LagramChatHeaderSeparated)).setChecked(LagramConfig.chatHeaderStyle == 1));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                CLASSIC,
+                R.drawable.msg_theme,
+                "Estilo de encabezado",
+                new String[]{
+                        getString(R.string.LagramChatHeaderClassic),
+                        getString(R.string.LagramChatHeaderSeparated)
+                },
+                LagramConfig.chatHeaderStyle == 1 ? 1 : 0,
+                which -> {
+                    LagramConfig.setChatHeaderStyle(which == 1 ? 1 : 0);
+                    if (preview != null) preview.bind();
+                }
+        ));
         items.add(UItem.asShadow(getString(R.string.LagramChatHeaderInfo)));
         items.add(UItem.asCheck(COUNTER, getString(R.string.LagramChatHeaderCounter)).setChecked(LagramConfig.chatHeaderUnreadCounter));
         items.add(UItem.asShadow(getString(R.string.LagramChatHeaderCounterInfo)));

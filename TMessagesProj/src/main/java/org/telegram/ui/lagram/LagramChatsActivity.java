@@ -286,14 +286,34 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
 
         if (subPage == SUB_GESTURES_AND_EFFECTS) {
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatGesturesHeader)));
-            items.add(UItem.asButton(ID_DOUBLE_TAP_OUT, R.drawable.msg_reactions,
+            final String[] doubleTapOptions = new String[]{
+                    LocaleController.getString(R.string.LagramDoubleTapReaction),
+                    LocaleController.getString(R.string.LagramDoubleTapReply),
+                    LocaleController.getString(R.string.LagramDoubleTapCopy),
+                    LocaleController.getString(R.string.LagramDoubleTapForward),
+                    LocaleController.getString(R.string.LagramDoubleTapEdit),
+                    LocaleController.getString(R.string.LagramDoubleTapSave),
+                    LocaleController.getString(R.string.LagramDoubleTapNone)
+            };
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DOUBLE_TAP_OUT,
+                    R.drawable.msg_reactions,
                     LocaleController.getString(R.string.LagramDoubleTapOutgoing),
-                    getDoubleTapLabel(LagramConfig.doubleTapActionOutgoing)));
-            items.add(UItem.asButton(ID_DOUBLE_TAP_IN, R.drawable.msg_reactions,
+                    doubleTapOptions,
+                    LagramConfig.doubleTapActionOutgoing,
+                    LagramConfig::setDoubleTapActionOutgoing
+            ));
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DOUBLE_TAP_IN,
+                    R.drawable.msg_reactions,
                     LocaleController.getString(R.string.LagramDoubleTapIncoming),
-                    getDoubleTapLabel(LagramConfig.doubleTapActionIncoming)));
-            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    doubleTapOptions,
+                    LagramConfig.doubleTapActionIncoming,
+                    LagramConfig::setDoubleTapActionIncoming
+            ));
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                     ID_DELETE_EFFECT,
+                    R.drawable.msg_delete,
                     LocaleController.getString(R.string.LagramDeleteEffect),
                     new String[]{
                             LocaleController.getString(R.string.LagramDeleteEffectDefault),

@@ -246,6 +246,12 @@ public class LagramConfigTest {
         assertEquals(LagramConfig.FOLDER_INDICATOR_TEXT, LagramConfig.folderTabsIndicator);
         LagramConfig.setFolderTabsCounter(-3);
         assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
+        LagramConfig.setFolderTabsCounter(99);
+        assertEquals(LagramConfig.FOLDER_COUNTER_TEXT, LagramConfig.folderTabsCounter);
+        assertFalse(LagramConfig.folderTabsGlassAccentTint);
+        assertTrue(LagramConfig.toggleFolderTabsGlassAccentTint());
+        assertTrue(LagramConfig.folderTabsAbbreviateCount);
+        assertFalse(LagramConfig.toggleFolderTabsAbbreviateCount());
     }
 
     @Test

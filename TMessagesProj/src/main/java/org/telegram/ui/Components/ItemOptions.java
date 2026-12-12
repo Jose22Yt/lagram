@@ -1437,6 +1437,13 @@ public class ItemOptions {
             return this;
         }
 
+        if (!blurForMenu
+                && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
+                && layout != null
+                && !(layout.getBackground() instanceof BlurredBackgroundDrawable)) {
+            blurForMenu = true;
+        }
+
         if ((blur || blurForMenu) && scrimBlur3SourceBitmap == null) {
             scrimBlur3SourceBitmap = new GlassSourceBitmap();
         }
@@ -1680,7 +1687,7 @@ public class ItemOptions {
                 .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
                 .setPadding(dp(8))
                 .setHasPadding(true)
-                .setRadius(dp(12));
+                .setRadius(dp(18));
 
             bg.setSourceOffset(X + this.translateX, Y + this.translateY);
             if (layout != lastLayout && layout instanceof LinearLayout && ((LinearLayout) layout).getChildCount() > 1) {
@@ -1695,7 +1702,7 @@ public class ItemOptions {
                         .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
                         .setPadding(dp(8))
                         .setHasPadding(true)
-                        .setRadius(dp(12));
+                        .setRadius(dp(18));
                     ib.setSourceOffset(ox + island.getLeft(), oy + island.getTop());
                     island.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, obm) -> ib.setSourceOffset(ox + l, oy + t));
                     island.setBackground(ib);
@@ -2260,9 +2267,13 @@ public class ItemOptions {
 
             if (blur || blurForMenu) {
                 blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                scrimView.setAlpha(0.0f);
+                if (scrimView != null) {
+                    scrimView.setAlpha(0.0f);
+                }
                 ScrimOptions.makeGlobalBlurBitmaps(pointContainer, (bitmapBg, bitmapOptions) -> {
-                    scrimView.setAlpha(1.0f);
+                    if (scrimView != null) {
+                        scrimView.setAlpha(1.0f);
+                    }
                     if (blur) blurBitmap = bitmapBg;
                     if (scrimBlur3SourceBitmap != null) {
                         scrimBlur3SourceBitmap.setBitmap(bitmapOptions);

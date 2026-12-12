@@ -42,6 +42,8 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_SHOW_LABELS = 3;
     private static final int ID_SHOW_BADGE = 4;
     private static final int ID_ADVANCED = 5;
+    private static final int ID_WIDTH_MODE = 6;
+    private static final String[] WIDTH_OPTIONS = new String[]{"Automático", "Compacto", "Expandido"};
 
     private static final String[] PRESET_NAMES = new String[] {
             "Clásico",
@@ -144,6 +146,17 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 "Contador de no leídos",
                 "Muestra el globo numérico en la pestaña Chats",
                 LagramConfig.mainTabsShowBadge
+        ));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_WIDTH_MODE,
+                R.drawable.msg_list,
+                "Ancho de cápsula",
+                WIDTH_OPTIONS,
+                LagramConfig.mainTabsWidthMode,
+                which -> {
+                    LagramConfig.setMainTabsWidthMode(which);
+                    refreshLivePreview();
+                }
         ));
         items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                 ID_ADVANCED,

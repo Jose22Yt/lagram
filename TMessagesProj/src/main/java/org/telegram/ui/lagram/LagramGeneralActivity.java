@@ -46,8 +46,9 @@ public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
 
         // Section 1: Performance & Haptics with Segmented Pill Selectors
         items.add(UItem.asHeader(LocaleController.getString(R.string.LagramPerformanceHeader)));
-        items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_PERF_CLASS,
+                R.drawable.msg_speed,
                 LocaleController.getString(R.string.LagramForcePerfClass),
                 new String[]{
                         LocaleController.getString(R.string.LagramPerfAuto),
@@ -58,8 +59,9 @@ public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
                 LagramConfig.forcePerformanceClass + 1,
                 which -> LagramConfig.setForcePerformanceClass(which - 1)
         ));
-        items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_HAPTICS_LEVEL,
+                R.drawable.msg_notifications,
                 LocaleController.getString(R.string.LagramHapticsLevel),
                 new String[]{
                         LocaleController.getString(R.string.LagramHapticsOff),
