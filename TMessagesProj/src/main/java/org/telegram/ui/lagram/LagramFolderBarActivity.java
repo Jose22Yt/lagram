@@ -230,7 +230,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                     refreshLivePreview();
                 }
         ));
-        items.add(UItem.asShadow("Los cambios se aplican al instante en la barra de carpetas de tu pantalla principal."));
+        items.add(UItem.asShadow(null));
     }
 
     @Override

@@ -185,7 +185,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     "Fondo AMOLED, segundos en hora, ID/DC y velocidad",
                     null
             ));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramAppearanceInfo)));
+            items.add(UItem.asShadow(null));
             return;
         }
 
@@ -287,7 +287,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     "Acceso directo en un toque al panel de Lagram",
                     LagramConfig.mainTabsShowLagram
             ));
-            items.add(UItem.asShadow("Los cambios se aplican automáticamente al volver a la pantalla principal."));
+            items.add(UItem.asShadow(null));
             return;
         }
 
@@ -423,7 +423,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     "Añadir prefijo -100 a los IDs de supergrupos y canales",
                     LagramConfig.idFormatBotApi
             ));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramAppearanceInfo)));
+            items.add(UItem.asShadow(null));
         }
     }
 

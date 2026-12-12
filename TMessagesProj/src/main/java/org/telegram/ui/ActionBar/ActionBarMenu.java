@@ -638,11 +638,11 @@ public class ActionBarMenu extends LinearLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        compactChatHeaderPlacement.updateAccessibility(this, compactChatHeaderItem, isCompactChatHeader());
+        compactChatHeaderPlacement.updateAccessibility(this, compactChatHeaderItem, compactChatHeaderCallItem, isCompactChatHeader());
         if (isCompactChatHeader()) {
             int height = MeasureSpec.getSize(heightMeasureSpec);
-            org.telegram.ui.lagram.LagramChatHeaderLayout.measureCompactMenu(this, compactChatHeaderItem, height);
-            setMeasuredDimension(dp(48), height);
+            org.telegram.ui.lagram.LagramChatHeaderLayout.measureCompactMenu(this, compactChatHeaderItem, compactChatHeaderCallItem, height);
+            setMeasuredDimension(getCompactChatHeaderWidth(), height);
             return;
         }
         if (glassMode) {
@@ -684,17 +684,33 @@ public class ActionBarMenu extends LinearLayout {
     }
 
     private ActionBarMenuItem compactChatHeaderItem;
+    private ActionBarMenuItem compactChatHeaderCallItem;
     private boolean compactChatHeaderOriginalClipChildren;
     private final org.telegram.ui.lagram.LagramChatHeaderLayout.MenuPlacement compactChatHeaderPlacement =
             new org.telegram.ui.lagram.LagramChatHeaderLayout.MenuPlacement();
 
     public void setCompactChatHeaderItem(ActionBarMenuItem item) {
-        if (compactChatHeaderItem == item) return;
+        setCompactChatHeaderItem(item, null);
+    }
+
+    public void setCompactChatHeaderItem(ActionBarMenuItem item, ActionBarMenuItem callItem) {
+        if (compactChatHeaderItem == item && compactChatHeaderCallItem == callItem) return;
         if (compactChatHeaderItem == null && item != null) compactChatHeaderOriginalClipChildren = getClipChildren();
         compactChatHeaderItem = item;
+        compactChatHeaderCallItem = item != null ? callItem : null;
         setClipChildren(item == null ? compactChatHeaderOriginalClipChildren : false);
-        compactChatHeaderPlacement.updateAccessibility(this, item, isCompactChatHeader());
+        compactChatHeaderPlacement.updateAccessibility(this, item, compactChatHeaderCallItem, isCompactChatHeader());
         requestLayout();
+    }
+
+    private boolean hasCompactQuickCall() {
+        return compactChatHeaderCallItem != null && compactChatHeaderCallItem.getVisibility() == View.VISIBLE;
+    }
+
+    private int getCompactChatHeaderWidth() {
+        return dp(hasCompactQuickCall()
+                ? org.telegram.ui.lagram.LagramChatHeaderLayout.COMPACT_MENU_WITH_CALL_WIDTH_DP
+                : org.telegram.ui.lagram.LagramChatHeaderLayout.COMPACT_MENU_WIDTH_DP);
     }
 
     private boolean isCompactChatHeader() {
@@ -703,7 +719,7 @@ public class ActionBarMenu extends LinearLayout {
     }
 
     public int getItemsWidth() {
-        if (isCompactChatHeader()) return dp(48);
+        if (isCompactChatHeader()) return getCompactChatHeaderWidth();
         float mLeft = Float.POSITIVE_INFINITY;
         float mRight = Float.NEGATIVE_INFINITY;
         boolean found = false;
@@ -726,7 +742,7 @@ public class ActionBarMenu extends LinearLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         if (isCompactChatHeader()) {
-            org.telegram.ui.lagram.LagramChatHeaderLayout.layoutCompactMenu(this, compactChatHeaderItem, b - t);
+            org.telegram.ui.lagram.LagramChatHeaderLayout.layoutCompactMenu(this, compactChatHeaderItem, compactChatHeaderCallItem, b - t);
         } else {
             super.onLayout(changed, l, t, r, b);
         }

@@ -107,7 +107,7 @@ public class LagramMediaActivity extends LagramUniversalSettingsFragment {
                 "Pausar reproducción de video al salir de Lagram",
                 LagramConfig.pauseVideoOnMinimize
         ));
-        items.add(UItem.asShadow(LocaleController.getString(R.string.LagramMediaInfo)));
+        items.add(UItem.asShadow(null));
     }
 
     @Override

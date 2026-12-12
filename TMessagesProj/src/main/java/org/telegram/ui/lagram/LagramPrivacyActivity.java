@@ -217,7 +217,7 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                     "Silencia alertas y oculta vista previa de mensajes recibidos por defecto",
                     LagramConfig.ghostHideIncomingPreview
             ));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramPrivacyInfo)));
+            items.add(UItem.asShadow(null));
             return;
         }
 
@@ -300,7 +300,7 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                     "Destaca la marca de mensaje eliminado",
                     LagramConfig.deletedLabelColorize
             ));
-            items.add(UItem.asShadow("Personaliza cómo se ven los mensajes guardados tras ser eliminados por otros usuarios."));
+            items.add(UItem.asShadow(null));
             return;
         }
 
@@ -371,7 +371,7 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                 "Permitir copiar texto y guardar multimedia en canales protegidos",
                 LagramConfig.bypassNoForwards
         ));
-        items.add(UItem.asShadow(LocaleController.getString(R.string.LagramPrivacyInfo)));
+        items.add(UItem.asShadow(null));
     }
 
     @Override

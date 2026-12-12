@@ -82,7 +82,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asHeader(text(R.string.LagramBubbleGlassPreview)));
         items.add(LagramSettingsComponents.RealChatMessagesPreviewCell.Factory.of(
                 PREVIEW, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_BUBBLES_AND_GLASS));
-        items.add(UItem.asShadow(text(R.string.LagramBubbleGlassLiveInfo)));
+        items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(text(R.string.LagramBubbleGlassStyles)));
         presetsItem = LagramSettingsComponents.PresetCarouselCell.Factory.of(PRESETS,
@@ -122,7 +122,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                     refreshPreview(true);
                 });
         items.add(radiusItem);
-        items.add(UItem.asShadow(text(R.string.LagramBubbleGlassRadiusInfo)));
+        items.add(UItem.asShadow(null));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(EDGE_BLUR, R.drawable.msg_photo_blur,
                 text(R.string.LagramBubbleGlassBars), text(R.string.LagramChatEdgeBlur), LagramConfig.chatEdgeBlur));
         items.add(UItem.asShadow(null));

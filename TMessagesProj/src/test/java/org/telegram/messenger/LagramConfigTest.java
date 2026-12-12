@@ -355,4 +355,23 @@ public class LagramConfigTest {
         assertFalse(LagramConfig.glassMessagesBorder);
     }
 
+
+    @Test
+    public void chatHeaderPersonalizationSettingsHaveSafeDefaultsAndBounds() {
+        assertEquals(LagramConfig.CHAT_HEADER_SUBTITLE_FULL, LagramConfig.chatHeaderSubtitleMode);
+        assertFalse(LagramConfig.chatHeaderQuickCall);
+        assertTrue(LagramConfig.chatHeaderOnlineDot);
+
+        LagramConfig.setChatHeaderSubtitleMode(LagramConfig.CHAT_HEADER_SUBTITLE_ONLINE_ONLY);
+        assertEquals(LagramConfig.CHAT_HEADER_SUBTITLE_ONLINE_ONLY, LagramConfig.chatHeaderSubtitleMode);
+        LagramConfig.setChatHeaderSubtitleMode(99);
+        assertEquals(LagramConfig.CHAT_HEADER_SUBTITLE_HIDDEN, LagramConfig.chatHeaderSubtitleMode);
+        LagramConfig.setChatHeaderSubtitleMode(-4);
+        assertEquals(LagramConfig.CHAT_HEADER_SUBTITLE_FULL, LagramConfig.chatHeaderSubtitleMode);
+
+        LagramConfig.toggleChatHeaderQuickCall();
+        assertTrue(LagramConfig.chatHeaderQuickCall);
+        LagramConfig.toggleChatHeaderOnlineDot();
+        assertFalse(LagramConfig.chatHeaderOnlineDot);
+    }
 }

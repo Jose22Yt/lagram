@@ -2234,7 +2234,7 @@ public final class LagramSettingsComponents {
             Theme.ResourcesProvider resourcesProvider,
             Utilities.Callback<Integer> onSelected
     ) {
-        if (anchor == null || anchor.getContext() == null || options == null || options.length == 0) {
+        if (anchor == null || anchor.getContext() == null || !anchor.isAttachedToWindow() || options == null || options.length == 0) {
             return;
         }
         final Context context = anchor.getContext();
@@ -2304,7 +2304,7 @@ public final class LagramSettingsComponents {
             ScrollView sv = new ScrollView(context);
             sv.setVerticalScrollBarEnabled(false);
             sv.addView(itemsBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            card.addView(sv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, dp(268)));
+            card.addView(sv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 268));
         } else {
             card.addView(itemsBox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
@@ -2376,7 +2376,6 @@ public final class LagramSettingsComponents {
             this.resourcesProvider = resourcesProvider;
             setWillNotDraw(false);
             setMinimumHeight(dp(52));
-            setBackground(Theme.getSelectorDrawable(false));
 
             chevronPaint.setStyle(Paint.Style.STROKE);
             chevronPaint.setStrokeWidth(dpf2(1.55f));
@@ -2386,23 +2385,27 @@ public final class LagramSettingsComponents {
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(dp(52));
             row.setPadding(dp(16), dp(12), dp(14), dp(12));
+            row.setBackground(Theme.getSelectorDrawable(false));
+            row.setClickable(true);
+            row.setFocusable(true);
 
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.CENTER);
-            row.addView(iconView, LayoutHelper.createLinear(24, 24, 0, 0, 16, 0));
+            row.addView(iconView, LayoutHelper.createLinear(24, 24, 0, 0, 12, 0));
 
             titleView = new TextView(context);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
             titleView.setSingleLine(true);
             titleView.setEllipsize(TextUtils.TruncateAt.END);
-            row.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+            row.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 8, 0));
 
             valueView = new TextView(context);
-            valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+            valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
             valueView.setSingleLine(true);
             valueView.setEllipsize(TextUtils.TruncateAt.END);
-            row.addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
+            row.addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 5, 0));
 
             chevronView = new View(context) {
                 @Override
@@ -2426,14 +2429,14 @@ public final class LagramSettingsComponents {
             };
             row.addView(chevronView, LayoutHelper.createLinear(14, 18));
 
-            addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+            addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-            setOnClickListener(v -> {
+            row.setOnClickListener(v -> {
                 if (options == null || options.length == 0) {
                     return;
                 }
                 AndroidUtilities.vibrate(v);
-                showCompactDropdownPopup(this, options, selectedIndex, resourcesProvider, idx -> {
+                showCompactDropdownPopup(CompactDropdownCell.this, options, selectedIndex, resourcesProvider, idx -> {
                     selectedIndex = idx;
                     if (idx >= 0 && idx < options.length) {
                         valueView.setText(options[idx]);

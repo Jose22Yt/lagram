@@ -4399,6 +4399,13 @@ public class ChatActivity extends BaseFragment implements
                 userFull = getMessagesController().getUserFull(currentUser.id);
             }
             createTopicsPanelItem(menu);
+            if (currentUser != null && !UserObject.isUserSelf(currentUser) && !currentUser.bot
+                    && !UserObject.isReplyUser(currentUser) && !UserObject.isDeleted(currentUser)
+                    && !UserObject.isAnonymous(currentUser)) {
+                lagramQuickCallItem = menu.addItem(call, R.drawable.msg_calls);
+                lagramQuickCallItem.setContentDescription(LocaleController.getString(R.string.Call));
+                lagramQuickCallItem.setVisibility(org.telegram.messenger.LagramConfig.chatHeaderQuickCall ? View.VISIBLE : View.GONE);
+            }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -13593,6 +13600,7 @@ public class ChatActivity extends BaseFragment implements
         return dialog_id;
     }
     private boolean lagramSeparatedChatHeader;
+    private ActionBarMenuItem lagramQuickCallItem;
 
     private void applyLagramChatHeader() {
         if (actionBar == null || avatarContainer == null || headerItem == null
@@ -13600,11 +13608,17 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.LagramConfig.ensureLoaded();
         boolean enabled = org.telegram.messenger.LagramConfig.chatHeaderStyle == 1
                 && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
+        boolean showQuickCall = lagramQuickCallItem != null && org.telegram.messenger.LagramConfig.chatHeaderQuickCall
+                && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
+        if (lagramQuickCallItem != null) {
+            lagramQuickCallItem.setVisibility(showQuickCall ? View.VISIBLE : View.GONE);
+        }
         lagramSeparatedChatHeader = enabled;
-        avatarContainer.setSeparatedAvatar(enabled, headerItem);
+        avatarContainer.setSeparatedAvatar(enabled, headerItem, enabled && showQuickCall);
+        avatarContainer.applyLagramHeaderSettings();
         updateTopicsPanelItem();
         headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);
-        actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null);
+        actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null, enabled && showQuickCall ? lagramQuickCallItem : null);
         updateLagramChatHeaderCounter();
     }
 

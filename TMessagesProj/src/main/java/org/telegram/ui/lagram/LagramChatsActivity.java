@@ -203,7 +203,7 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                     "Confirmar llamadas/stickers, hora original de reenvío y día de semana",
                     null
             ));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramMessageFocusInfo)));
+            items.add(UItem.asShadow(null));
             return;
         }
 

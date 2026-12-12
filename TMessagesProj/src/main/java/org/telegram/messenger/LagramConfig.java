@@ -189,8 +189,14 @@ public final class LagramConfig {
     public static boolean mainTabsShowProfile = true;
     public static boolean mainTabsShowSaved = false;
     public static boolean mainTabsShowLagram = false;
+    public static final int CHAT_HEADER_SUBTITLE_FULL = 0;
+    public static final int CHAT_HEADER_SUBTITLE_ONLINE_ONLY = 1;
+    public static final int CHAT_HEADER_SUBTITLE_HIDDEN = 2;
     public static int chatHeaderStyle = 0;
     public static boolean chatHeaderUnreadCounter = true;
+    public static int chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
+    public static boolean chatHeaderQuickCall = false;
+    public static boolean chatHeaderOnlineDot = true;
 
     public static boolean mainTabsShowLabels = true;
     public static boolean mainTabsShowBadge = true;
@@ -380,6 +386,9 @@ public final class LagramConfig {
             mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
             chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 0)));
             chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
+            chatHeaderSubtitleMode = Math.max(0, Math.min(2, prefs.getInt("chatHeaderSubtitleMode", CHAT_HEADER_SUBTITLE_FULL)));
+            chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
+            chatHeaderOnlineDot = prefs.getBoolean("chatHeaderOnlineDot", true);
             mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
             mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
             mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
@@ -1906,6 +1915,24 @@ public final class LagramConfig {
         saveBoolean("chatHeaderUnreadCounter", chatHeaderUnreadCounter);
     }
 
+    public static void setChatHeaderSubtitleMode(int value) {
+        ensureLoaded();
+        chatHeaderSubtitleMode = Math.max(0, Math.min(2, value));
+        saveInt("chatHeaderSubtitleMode", chatHeaderSubtitleMode);
+    }
+
+    public static void toggleChatHeaderQuickCall() {
+        ensureLoaded();
+        chatHeaderQuickCall = !chatHeaderQuickCall;
+        saveBoolean("chatHeaderQuickCall", chatHeaderQuickCall);
+    }
+
+    public static void toggleChatHeaderOnlineDot() {
+        ensureLoaded();
+        chatHeaderOnlineDot = !chatHeaderOnlineDot;
+        saveBoolean("chatHeaderOnlineDot", chatHeaderOnlineDot);
+    }
+
     public static String exportToJson() {
         ensureLoaded();
         try {
@@ -1945,6 +1972,9 @@ public final class LagramConfig {
             obj.put("mainTabsShowLagram", mainTabsShowLagram);
             obj.put("chatHeaderStyle", chatHeaderStyle);
             obj.put("chatHeaderUnreadCounter", chatHeaderUnreadCounter);
+            obj.put("chatHeaderSubtitleMode", chatHeaderSubtitleMode);
+            obj.put("chatHeaderQuickCall", chatHeaderQuickCall);
+            obj.put("chatHeaderOnlineDot", chatHeaderOnlineDot);
             obj.put("mainTabsShowLabels", mainTabsShowLabels);
             obj.put("mainTabsShowBadge", mainTabsShowBadge);
             obj.put("mainTabsShowBottomFade", mainTabsShowBottomFade);
@@ -2088,6 +2118,9 @@ public final class LagramConfig {
             if (obj.has("mainTabsShowLagram")) editor.putBoolean("mainTabsShowLagram", obj.getBoolean("mainTabsShowLagram"));
             if (obj.has("chatHeaderStyle")) editor.putInt("chatHeaderStyle", Math.max(0, Math.min(1, obj.getInt("chatHeaderStyle"))));
             if (obj.has("chatHeaderUnreadCounter")) editor.putBoolean("chatHeaderUnreadCounter", obj.getBoolean("chatHeaderUnreadCounter"));
+            if (obj.has("chatHeaderSubtitleMode")) editor.putInt("chatHeaderSubtitleMode", Math.max(0, Math.min(2, obj.getInt("chatHeaderSubtitleMode"))));
+            if (obj.has("chatHeaderQuickCall")) editor.putBoolean("chatHeaderQuickCall", obj.getBoolean("chatHeaderQuickCall"));
+            if (obj.has("chatHeaderOnlineDot")) editor.putBoolean("chatHeaderOnlineDot", obj.getBoolean("chatHeaderOnlineDot"));
             if (obj.has("mainTabsShowLabels")) editor.putBoolean("mainTabsShowLabels", obj.getBoolean("mainTabsShowLabels"));
             if (obj.has("mainTabsShowBadge")) editor.putBoolean("mainTabsShowBadge", obj.getBoolean("mainTabsShowBadge"));
             if (obj.has("mainTabsShowBottomFade")) editor.putBoolean("mainTabsShowBottomFade", obj.getBoolean("mainTabsShowBottomFade"));
@@ -2193,6 +2226,9 @@ public final class LagramConfig {
     private static void resetFieldsToDefaults() {
         chatHeaderStyle = 0;
         chatHeaderUnreadCounter = true;
+        chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
+        chatHeaderQuickCall = false;
+        chatHeaderOnlineDot = true;
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         animationSpeed = ANIM_SPEED_FAST;

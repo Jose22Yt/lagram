@@ -108,7 +108,7 @@ public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
                 "Ocultar sugerencias de canales similares al unirte",
                 LagramConfig.hideSimilarChannels
         ));
-        items.add(UItem.asShadow(LocaleController.getString(R.string.LagramGeneralInfo)));
+        items.add(UItem.asShadow(null));
     }
 
     @Override

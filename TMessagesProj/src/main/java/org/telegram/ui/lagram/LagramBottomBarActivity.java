@@ -165,7 +165,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 "Ancho " + widthModeName(LagramConfig.mainTabsWidthMode) + (LagramConfig.mainTabsShowBottomFade ? " · Degradado" : ""),
                 LagramConfig.getMainTabsVisibleCount() + " pestañas"
         ));
-        items.add(UItem.asShadow("La pestaña Chats siempre permanece visible. Los cambios se aplican al volver a la pantalla principal."));
+        items.add(UItem.asShadow(null));
     }
 
     @Override

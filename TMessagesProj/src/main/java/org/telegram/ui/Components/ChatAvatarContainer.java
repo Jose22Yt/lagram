@@ -19,6 +19,7 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.BitmapDrawable;
@@ -238,6 +239,22 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     StoriesUtilities.drawAvatarWithStory(dialogId, canvas, imageReceiver, params);
                 } else {
                     super.onDraw(canvas);
+                }
+                if (org.telegram.messenger.LagramConfig.chatHeaderOnlineDot && lagramUserOnline && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
+                    if (lagramOnlineDotPaint == null) {
+                        lagramOnlineDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        lagramOnlineDotPaint.setColor(0xFF4ADE80);
+                        lagramOnlineRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    }
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    lagramOnlineRingPaint.setColor(isDark ? 0xFF14181F : 0xFFFFFFFF);
+                    final float size = Math.min(getMeasuredWidth(), getMeasuredHeight());
+                    final float dotR = Math.max(dp(3.5f), size * 0.135f);
+                    final float ringR = dotR + dp(1.8f);
+                    final float cx = getMeasuredWidth() - ringR + dp(0.6f);
+                    final float cy = getMeasuredHeight() - ringR + dp(0.6f);
+                    canvas.drawCircle(cx, cy, ringR, lagramOnlineRingPaint);
+                    canvas.drawCircle(cx, cy, dotR, lagramOnlineDotPaint);
                 }
             }
 
@@ -1099,6 +1116,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         } else {
             lastSubtitle = value;
         }
+        applyLagramSubtitleVisibility();
         checkActionBar(true);
     }
 
@@ -1400,6 +1418,15 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         } else {
             lastSubtitle = newSubtitle;
         }
+        lagramSubtitleActiveStatus = useOnlineColor;
+        if (parentFragment != null) {
+            TLRPC.User currentUser = parentFragment.getCurrentUser();
+            boolean online = currentUser != null && !currentUser.bot && !UserObject.isUserSelf(currentUser)
+                    && !UserObject.isReplyUser(currentUser) && !UserObject.isAnonymous(currentUser)
+                    && currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+            setLagramOnlineState(online);
+        }
+        applyLagramSubtitleVisibility();
         checkActionBar(animated);
     }
 
@@ -1469,10 +1496,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void setChatAvatar(TLRPC.Chat chat) {
+        setLagramOnlineState(false);
         avatarDrawable.setInfo(currentAccount, chat);
         if (avatarImageView != null) {
             avatarImageView.setForUserOrChat(chat, avatarDrawable);
-            avatarImageView.setRoundRadius(!separatedAvatar && ChatObject.isForum(chat) ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21));
+            final int separatedRadius = dp(lagramCompactWithCall
+                    ? org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_WITH_CALL_SIZE_DP
+                    : org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_SIZE_DP) / 2;
+            avatarImageView.setRoundRadius(!separatedAvatar && ChatObject.isForum(chat) ? dp(ChatObject.hasStories(chat) ? 11 : 16) : (separatedAvatar ? separatedRadius : dp(21)));
         }
     }
 
@@ -1481,6 +1512,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void setUserAvatar(TLRPC.User user, boolean showSelf) {
+        boolean isOnline = user != null && !user.bot && !UserObject.isUserSelf(user)
+                && !UserObject.isReplyUser(user) && !UserObject.isAnonymous(user)
+                && user.status != null && user.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+        setLagramOnlineState(isOnline);
         avatarDrawable.setInfo(currentAccount, user);
         if (UserObject.isReplyUser(user)) {
             avatarDrawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_REPLIES);
@@ -1844,13 +1879,67 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return view != null && (view == timeItem || view == communityItem || view == starBgItem || view == starFgItem);
     }
 
+    private boolean lagramUserOnline;
+    private boolean lagramSubtitleActiveStatus;
+    private boolean lagramCompactWithCall;
+    private Paint lagramOnlineDotPaint;
+    private Paint lagramOnlineRingPaint;
+
+    public void setLagramOnlineState(boolean online) {
+        if (lagramUserOnline == online) return;
+        lagramUserOnline = online;
+        if (avatarImageView != null) {
+            avatarImageView.invalidate();
+        }
+    }
+
+    public void applyLagramHeaderSettings() {
+        applyLagramSubtitleVisibility();
+        if (avatarImageView != null) {
+            avatarImageView.invalidate();
+        }
+        requestLayout();
+        checkActionBar(false);
+    }
+
+    private void applyLagramSubtitleVisibility() {
+        View sub = getSubtitleTextView();
+        if (sub == null) return;
+        if (parentFragment == null && !glassMode && !separatedAvatar) return;
+        final int mode = org.telegram.messenger.LagramConfig.chatHeaderSubtitleMode;
+        final boolean shouldShow;
+        if (mode == org.telegram.messenger.LagramConfig.CHAT_HEADER_SUBTITLE_HIDDEN) {
+            shouldShow = false;
+        } else if (mode == org.telegram.messenger.LagramConfig.CHAT_HEADER_SUBTITLE_ONLINE_ONLY) {
+            shouldShow = lagramUserOnline || lagramSubtitleActiveStatus;
+        } else {
+            shouldShow = true;
+        }
+        final int targetVis = shouldShow ? VISIBLE : GONE;
+        if (sub.getVisibility() != targetVis) {
+            sub.setVisibility(targetVis);
+            requestLayout();
+        }
+    }
+
     public void setSeparatedAvatar(boolean enabled, FrameLayout menuItem) {
-        if (separatedAvatar == enabled) return;
+        setSeparatedAvatar(enabled, menuItem, false);
+    }
+
+    public void setSeparatedAvatar(boolean enabled, FrameLayout menuItem, boolean compactWithCall) {
+        final boolean targetCompactCall = enabled && compactWithCall;
+        final int avatarSizeDp = targetCompactCall
+                ? org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_WITH_CALL_SIZE_DP
+                : org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_SIZE_DP;
+        if (separatedAvatar == enabled && lagramCompactWithCall == targetCompactCall) return;
         separatedAvatar = enabled;
-        avatarPlacement.apply(avatarImageView, this, menuItem, enabled);
-        if (enabled) avatarImageView.setRoundRadius(dp(21));
+        lagramCompactWithCall = targetCompactCall;
+        avatarPlacement.apply(avatarImageView, this, menuItem, enabled, avatarSizeDp);
+        if (enabled) avatarImageView.setRoundRadius(dp(avatarSizeDp) / 2);
         else if (parentFragment != null && parentFragment.getCurrentChat() != null) setChatAvatar(parentFragment.getCurrentChat());
+        else avatarImageView.setRoundRadius(dp(21));
         titleTextView.setGravity(enabled ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
+        applyLagramSubtitleVisibility();
         requestLayout();
         checkActionBar(false);
     }

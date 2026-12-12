@@ -4,10 +4,16 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.text.TextPaint;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LagramConfig;
@@ -31,7 +37,7 @@ import java.util.ArrayList;
 
 /** Uses the same ActionBar, avatar receiver, Glass factory and badge as actual conversations. */
 public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment implements NotificationCenter.NotificationCenterDelegate {
-    private static final int CLASSIC = 1, SEPARATED = 2, COUNTER = 3, PICK_CHAT = 4;
+    private static final int STYLE = 1, SUBTITLE = 2, COUNTER = 3, PICK_CHAT = 4, QUICK_CALL = 5, ONLINE_DOT = 6;
     private HeaderPreview preview;
     private long previewDialogId;
 
@@ -69,13 +75,14 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
     @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (preview == null) preview = new HeaderPreview(getContext());
         items.add(UItem.asHeader(getString(R.string.LagramChatHeaderPreview)));
-        items.add(UItem.asCustom(preview, 96));
+        items.add(UItem.asCustom(preview, 152));
         items.add(UItem.asButton(PICK_CHAT, R.drawable.msg_discussion, getString(R.string.LagramChatHeaderSelectChat)));
-        items.add(UItem.asShadow(getString(R.string.LagramChatHeaderPreviewInfo)));
+        items.add(UItem.asShadow(null));
+
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                CLASSIC,
+                STYLE,
                 R.drawable.msg_theme,
-                "Estilo de encabezado",
+                "Estilo",
                 new String[]{
                         getString(R.string.LagramChatHeaderClassic),
                         getString(R.string.LagramChatHeaderSeparated)
@@ -86,16 +93,36 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
                     if (preview != null) preview.bind();
                 }
         ));
-        items.add(UItem.asShadow(getString(R.string.LagramChatHeaderInfo)));
-        items.add(UItem.asCheck(COUNTER, getString(R.string.LagramChatHeaderCounter)).setChecked(LagramConfig.chatHeaderUnreadCounter));
-        items.add(UItem.asShadow(getString(R.string.LagramChatHeaderCounterInfo)));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                SUBTITLE,
+                R.drawable.msg_list,
+                "Subtítulo del chat",
+                new String[]{
+                        "Completo",
+                        "Solo en línea",
+                        "Oculto"
+                },
+                Math.max(0, Math.min(2, LagramConfig.chatHeaderSubtitleMode)),
+                which -> {
+                    LagramConfig.setChatHeaderSubtitleMode(which);
+                    if (preview != null) preview.bind();
+                }
+        ));
+        items.add(UItem.asShadow(null));
+
+        items.add(UItem.asCheck(COUNTER, "No leídos al retroceder").setChecked(LagramConfig.chatHeaderUnreadCounter));
+        items.add(UItem.asCheck(QUICK_CALL, "Botón de llamada rápida").setChecked(LagramConfig.chatHeaderQuickCall));
+        items.add(UItem.asCheck(ONLINE_DOT, "Estado en línea en avatar").setChecked(LagramConfig.chatHeaderOnlineDot));
+        items.add(UItem.asShadow(null));
     }
 
     @Override protected void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == CLASSIC || item.id == SEPARATED) {
-            LagramConfig.setChatHeaderStyle(item.id == SEPARATED ? 1 : 0);
-        } else if (item.id == COUNTER) {
+        if (item.id == COUNTER) {
             LagramConfig.toggleChatHeaderUnreadCounter();
+        } else if (item.id == QUICK_CALL) {
+            LagramConfig.toggleChatHeaderQuickCall();
+        } else if (item.id == ONLINE_DOT) {
+            LagramConfig.toggleChatHeaderOnlineDot();
         } else if (item.id == PICK_CHAT) {
             Bundle args = new Bundle();
             args.putBoolean("onlySelect", true);
@@ -131,10 +158,23 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
         private final ChatAvatarContainer avatar;
         private final ActionBarMenuItem more;
         private final ActionBarMenuItem call;
+        private final Paint bubbleInPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bubbleOutPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint msgInPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint msgOutPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint timeInPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint timeOutPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF bubbleRect = new RectF();
 
         HeaderPreview(Context context) {
             super(context);
-            setMinimumHeight(dp(96));
+            setWillNotDraw(false);
+            setMinimumHeight(dp(152));
+            msgInPaint.setTextSize(dp(13));
+            msgOutPaint.setTextSize(dp(13));
+            timeInPaint.setTextSize(dp(10));
+            timeOutPaint.setTextSize(dp(10));
+
             bar = new ActionBar(context, getResourceProvider());
             bar.setOccupyStatusBar(false);
             bar.setBackButtonDrawable(new BackDrawable(false));
@@ -151,11 +191,43 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
             avatar.setOnClickListener(v -> openPreviewChat());
             bar.addView(avatar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 52, 0, 52, 0));
             bar.createMenu().bringToFront();
-            addView(bar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
+            addView(bar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 8, 8, 8, 0));
             bar.setupGlass(LagramSettingsComponents.previewGlassFactory(this, getResourceProvider()), BlurredBackgroundProviderImpl.topPanelChatActivity(getResourceProvider()));
             bar.setChatAvatarContainer(avatar);
             avatar.setActionBar(bar);
             bind();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            final int w = getMeasuredWidth();
+            final int h = getMeasuredHeight();
+            if (w <= 0 || h <= 0) return;
+
+            Drawable wp = Theme.getCachedWallpaper();
+            if (wp != null) {
+                wp.setBounds(0, 0, w, h);
+                wp.draw(canvas);
+            }
+
+            final int topY = dp(68);
+            final String inMsg = "¿Cómo va todo por allá?";
+            final String inTime = "7:42";
+            final float inW = Math.min(w - dp(48), msgInPaint.measureText(inMsg) + timeInPaint.measureText(inTime) + dp(34));
+            bubbleRect.set(dp(14), topY, dp(14) + inW, topY + dp(32));
+            canvas.drawRoundRect(bubbleRect, dp(15), dp(15), bubbleInPaint);
+            canvas.drawText(inMsg, bubbleRect.left + dp(12), bubbleRect.top + dp(20.5f), msgInPaint);
+            canvas.drawText(inTime, bubbleRect.right - dp(10) - timeInPaint.measureText(inTime), bubbleRect.bottom - dp(7), timeInPaint);
+
+            final int outY = topY + dp(40);
+            final String outMsg = "¡Súper bien! Probando la cabecera";
+            final String outTime = "7:44";
+            final float outW = Math.min(w - dp(48), msgOutPaint.measureText(outMsg) + timeOutPaint.measureText(outTime) + dp(34));
+            bubbleRect.set(w - dp(14) - outW, outY, w - dp(14), outY + dp(32));
+            canvas.drawRoundRect(bubbleRect, dp(15), dp(15), bubbleOutPaint);
+            canvas.drawText(outMsg, bubbleRect.left + dp(12), bubbleRect.top + dp(20.5f), msgOutPaint);
+            canvas.drawText(outTime, bubbleRect.right - dp(10) - timeOutPaint.measureText(outTime), bubbleRect.bottom - dp(7), timeOutPaint);
         }
 
         void bind() {
@@ -169,9 +241,11 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
                 if (previewDialogId == 0) previewDialogId = getUserConfig().getClientUserId();
             }
             boolean separated = LagramConfig.chatHeaderStyle == 1;
-            avatar.setSeparatedAvatar(separated, more);
+            boolean showCall = LagramConfig.chatHeaderQuickCall;
+            call.setVisibility(showCall ? VISIBLE : GONE);
+            avatar.setSeparatedAvatar(separated, more, separated && showCall);
             more.getIconView().setVisibility(separated ? GONE : VISIBLE);
-            bar.createMenu().setCompactChatHeaderItem(separated ? more : null);
+            bar.createMenu().setCompactChatHeaderItem(separated ? more : null, separated && showCall ? call : null);
             if (DialogObject.isUserDialog(previewDialogId) || DialogObject.isEncryptedDialog(previewDialogId)) {
                 long userId = previewDialogId;
                 if (DialogObject.isEncryptedDialog(previewDialogId)) {
@@ -192,15 +266,24 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
                     avatar.setSubtitle(LocaleController.formatPluralString(ChatObject.isChannelAndNotMegaGroup(chat) ? "Subscribers" : "Members", chat.participants_count));
                 }
             }
+            avatar.applyLagramHeaderSettings();
             bar.setSeparatedChatHeader(separated, LagramConfig.chatHeaderUnreadCounter ? LagramChatHeaderCounter.get(currentAccount, 0, 0) : 0);
             updateColors();
         }
 
         @Override public void updateColors() {
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
+            final boolean isDark = getResourceProvider() != null ? getResourceProvider().isDark() : Theme.isCurrentThemeDark();
+            setBackgroundColor(isDark ? 0xFF0B0F14 : 0xFFE6EEE6);
+            bubbleInPaint.setColor(Theme.getColor(Theme.key_chat_inBubble, getResourceProvider()));
+            bubbleOutPaint.setColor(Theme.getColor(Theme.key_chat_outBubble, getResourceProvider()));
+            msgInPaint.setColor(Theme.getColor(Theme.key_chat_messageTextIn, getResourceProvider()));
+            msgOutPaint.setColor(Theme.getColor(Theme.key_chat_messageTextOut, getResourceProvider()));
+            timeInPaint.setColor(Theme.getColor(Theme.key_chat_inTimeText, getResourceProvider()));
+            timeOutPaint.setColor(Theme.getColor(Theme.key_chat_outTimeText, getResourceProvider()));
             bar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon, getResourceProvider()), false);
             avatar.updateColors();
             bar.invalidate();
+            invalidate();
         }
     }
 }

@@ -183,7 +183,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     if (preview != null) preview.setBackdropIndex(backdropIndex);
                 }
         ));
-        items.add(UItem.asShadow("Usa componentes y shader AGSL reales de Lagram en tiempo real. Desliza los ajustes abajo para ver el cambio al instante."));
+        items.add(UItem.asShadow(null));
 
         final boolean blurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
         final boolean liquidEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
@@ -215,7 +215,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     liquidEnabled
             ));
         }
-        items.add(UItem.asShadow("Con Desenfoque activo, el blur de fondo es más esmerilado; con Glass Espacial el borde es cristalino y la lente curva el fondo progresivamente hacia el centro de píldoras y círculos."));
+        items.add(UItem.asShadow(null));
 
         if (liquidEnabled || harmonyInBlurEnabled) {
             items.add(UItem.asHeader("Ajuste fino de Glass Espacial"));
@@ -270,7 +270,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     }
             ));
             items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Glass Espacial"));
-            items.add(UItem.asShadow("Toca el valor en cualquier barra o usa Restablecer para volver a la calibración oficial (135% / 95% / 94% / 72% / 24%)."));
+            items.add(UItem.asShadow(null));
         }
     }
 

@@ -9,6 +9,11 @@ import java.util.IdentityHashMap;
 
 /** Layout-only adaptation: native click handlers and asynchronous menu visibility stay intact. */
 public final class LagramChatHeaderLayout {
+    public static final int COMPACT_MENU_WIDTH_DP = 48;
+    public static final int COMPACT_MENU_WITH_CALL_WIDTH_DP = 82;
+    public static final int SEPARATED_AVATAR_SIZE_DP = 42;
+    public static final int SEPARATED_AVATAR_WITH_CALL_SIZE_DP = 36;
+
     private LagramChatHeaderLayout() {}
 
     public static final class AvatarPlacement {
@@ -17,7 +22,22 @@ public final class LagramChatHeaderLayout {
         private boolean originalClickable, moved;
 
         public void apply(View avatar, ViewGroup home, FrameLayout menu, boolean enabled) {
-            if (moved == enabled) return;
+            apply(avatar, home, menu, enabled, SEPARATED_AVATAR_SIZE_DP);
+        }
+
+        public void apply(View avatar, ViewGroup home, FrameLayout menu, boolean enabled, int avatarSizeDp) {
+            final int sizePx = AndroidUtilities.dp(avatarSizeDp);
+            if (moved == enabled) {
+                if (enabled) {
+                    ViewGroup.LayoutParams lp = avatar.getLayoutParams();
+                    if (lp != null && (lp.width != sizePx || lp.height != sizePx)) {
+                        lp.width = sizePx;
+                        lp.height = sizePx;
+                        avatar.setLayoutParams(lp);
+                    }
+                }
+                return;
+            }
             if (enabled) {
                 originalParams = avatar.getLayoutParams();
                 originalIndex = home.indexOfChild(avatar);
@@ -26,7 +46,7 @@ public final class LagramChatHeaderLayout {
                 home.removeView(avatar);
                 avatar.setClickable(false);
                 avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                menu.addView(avatar, new FrameLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42), Gravity.CENTER));
+                menu.addView(avatar, new FrameLayout.LayoutParams(sizePx, sizePx, Gravity.CENTER));
             } else {
                 if (avatar.getParent() instanceof ViewGroup) ((ViewGroup) avatar.getParent()).removeView(avatar);
                 home.addView(avatar, Math.max(0, Math.min(originalIndex, home.getChildCount())), originalParams);
@@ -41,9 +61,15 @@ public final class LagramChatHeaderLayout {
         private final IdentityHashMap<View, Integer> accessibility = new IdentityHashMap<>();
 
         public void updateAccessibility(ViewGroup menu, View peerItem, boolean compact) {
+            updateAccessibility(menu, peerItem, null, compact);
+        }
+
+        public void updateAccessibility(ViewGroup menu, View peerItem, View quickCallItem, boolean compact) {
+            final boolean keepCall = quickCallItem != null && quickCallItem.getVisibility() == View.VISIBLE;
             for (int i = 0; i < menu.getChildCount(); i++) {
                 View child = menu.getChildAt(i);
-                if (compact && child != peerItem) {
+                final boolean visibleInCompact = child == peerItem || (keepCall && child == quickCallItem);
+                if (compact && !visibleInCompact) {
                     if (!accessibility.containsKey(child)) accessibility.put(child, child.getImportantForAccessibility());
                     child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
                 } else {
@@ -55,18 +81,52 @@ public final class LagramChatHeaderLayout {
     }
 
     public static void measureCompactMenu(ViewGroup menu, View peerItem, int height) {
+        measureCompactMenu(menu, peerItem, null, height);
+    }
+
+    public static void measureCompactMenu(ViewGroup menu, View peerItem, View quickCallItem, int height) {
+        final boolean hasCall = quickCallItem != null && quickCallItem.getVisibility() == View.VISIBLE;
         for (int i = 0; i < menu.getChildCount(); i++) {
             View child = menu.getChildAt(i);
-            child.measure(View.MeasureSpec.makeMeasureSpec(child == peerItem ? AndroidUtilities.dp(48) : 0, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(child == peerItem ? height : 0, View.MeasureSpec.EXACTLY));
+            final int w;
+            final int h;
+            if (hasCall && child == quickCallItem) {
+                w = AndroidUtilities.dp(38);
+                h = height;
+            } else if (child == peerItem) {
+                w = AndroidUtilities.dp(hasCall ? 42 : COMPACT_MENU_WIDTH_DP);
+                h = height;
+            } else {
+                w = 0;
+                h = 0;
+            }
+            child.measure(
+                    View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            );
         }
     }
 
     public static void layoutCompactMenu(ViewGroup menu, View peerItem, int height) {
+        layoutCompactMenu(menu, peerItem, null, height);
+    }
+
+    public static void layoutCompactMenu(ViewGroup menu, View peerItem, View quickCallItem, int height) {
+        final boolean hasCall = quickCallItem != null && quickCallItem.getVisibility() == View.VISIBLE;
         for (int i = 0; i < menu.getChildCount(); i++) {
             View child = menu.getChildAt(i);
-            if (child == peerItem) child.layout(AndroidUtilities.dp(5), 0, AndroidUtilities.dp(53), height);
-            else child.layout(0, 0, 0, 0);
+            if (hasCall) {
+                if (child == quickCallItem) {
+                    child.layout(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(44), height);
+                } else if (child == peerItem) {
+                    child.layout(AndroidUtilities.dp(44), 0, AndroidUtilities.dp(86), height);
+                } else {
+                    child.layout(0, 0, 0, 0);
+                }
+            } else {
+                if (child == peerItem) child.layout(AndroidUtilities.dp(5), 0, AndroidUtilities.dp(53), height);
+                else child.layout(0, 0, 0, 0);
+            }
         }
     }
 

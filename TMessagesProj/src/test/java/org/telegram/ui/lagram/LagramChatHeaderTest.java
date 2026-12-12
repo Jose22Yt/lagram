@@ -136,4 +136,22 @@ public class LagramChatHeaderTest {
             assertTrue("Must not overlap right avatar", left + pillW <= barWidth - rightInset);
         }
     }
+
+    @Test public void compactMenuUnifiedCallAndAvatarCapsuleLayoutsWithoutOverlap() {
+        AndroidUtilities.density = 2;
+        FrameLayout menu = new FrameLayout(RuntimeEnvironment.getApplication());
+        View search = new View(menu.getContext()), call = new View(menu.getContext()), more = new View(menu.getContext());
+        menu.addView(search); menu.addView(call); menu.addView(more);
+        call.setVisibility(View.VISIBLE);
+        LagramChatHeaderLayout.MenuPlacement placement = new LagramChatHeaderLayout.MenuPlacement();
+        placement.updateAccessibility(menu, more, call, true);
+        LagramChatHeaderLayout.measureCompactMenu(menu, more, call, 112);
+        LagramChatHeaderLayout.layoutCompactMenu(menu, more, call, 112);
+        assertEquals(76, call.getWidth());
+        assertEquals(84, more.getWidth());
+        assertEquals(0, search.getWidth());
+        assertTrue(call.getRight() <= more.getLeft());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, call.getImportantForAccessibility());
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, search.getImportantForAccessibility());
+    }
 }
