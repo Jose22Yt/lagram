@@ -186,7 +186,7 @@ half4 main(in float2 fragCoord) {
   half textLegibilityBoost = half((1.0 - circleFactor) * centerRamp * 0.03) * (half(1.0) - optFill * half(0.7));
 
   float shoulder = 1.0 - depthNorm;
-  float smoothShoulder = pow(max(shoulder, 0.0001), 1.85);
+  float smoothShoulder = shoulder * shoulder;
   float smoothCore = smoothstep(0.0, 1.0, depthNorm);
   float topShoulder = clamp(-n.y, 0.0, 1.0) * smoothShoulder;
   float botShoulder = clamp(n.y, 0.0, 1.0) * smoothShoulder;
@@ -213,7 +213,7 @@ half4 main(in float2 fragCoord) {
     // 6) 3D Crystal Lens SDF Volume (zero grey center mud on #FFF; luminous top/bottom shoulders).
     float nonWhite = 1.0 - float(whiteEnv);
     half crystalDepth = half(1.0 - smoothCore * (0.032 * nonWhite) * 0.90);
-    half lowerMeniscus = half(clamp(n.y, 0.0, 1.0) * pow(max(shoulder, 0.0001), 2.4) * (0.035 * nonWhite + 0.012 * float(whiteEnv)) * 0.90);
+    half lowerMeniscus = half(clamp(n.y, 0.0, 1.0) * (smoothShoulder * shoulder) * (0.035 * nonWhite + 0.012 * float(whiteEnv)) * 0.90);
     half lightSheen = half(clamp((topShoulder * 0.30 + botShoulder * 0.14 + smoothShoulder * 0.05) * 0.90, 0.0, 0.45));
     col = mix(col * (crystalDepth - lowerMeniscus), half3(1.0), lightSheen);
   }
@@ -251,13 +251,14 @@ half4 main(in float2 fragCoord) {
         col = mix(col * blackMul, half3(1.0), specMix);
       }
     } else {
-      // Razor-sharp uniform 360° outer crystal hairline (never vanishes at 12h/6h on #FFF, zero side smudges)
-      half outerHair = half(exp(-pow(max(distInDp / 0.72, 0.0001), 2.1)));
+      // Razor-sharp uniform 360° outer crystal hairline (direct Gaussian x*x, zero pow() cost)
+      float uHair = distInDp * 1.3888889;
+      half outerHair = half(exp(-uHair * uHair));
       half hairDark = clamp(outerHair * (half(0.11) + half(0.075) * whiteEnv) * half(0.90), half(0.0), half(0.21));
 
-      // Clean inner white specular lip strictly INSIDE the outer hairline
-      float innerDist = abs(distInDp - 1.35);
-      half innerLip = half(exp(-pow(max(innerDist / 0.72, 0.0001), 1.75)) * smoothstep(0.55, 1.05, distInDp));
+      // Clean inner white specular lip strictly INSIDE the outer hairline (direct Gaussian x*x)
+      float uLip = abs(distInDp - 1.35) * 1.3888889;
+      half innerLip = half(exp(-uLip * uLip) * smoothstep(0.55, 1.05, distInDp));
       half topLight = half(clamp(-n.y, 0.0, 1.0));
       half botLight = half(clamp(n.y, 0.0, 1.0));
       half effWhite = max(whiteScale, half(0.82));

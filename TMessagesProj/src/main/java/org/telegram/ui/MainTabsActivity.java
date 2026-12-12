@@ -320,19 +320,36 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         updateLayout();
     }
 
+    private int lastResumeGlassGen = Integer.MIN_VALUE;
+    private int lastResumeTuningVer = Integer.MIN_VALUE;
+    private int lastResumeThemeSig = Integer.MIN_VALUE;
+
     @Override
     public void onResume() {
         super.onResume();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && iBlur3SourceTabGlass != null) {
-            iBlur3SourceTabGlass.invalidateRenderer();
-            if (iBlur3SourceTabFrosted != null) {
-                iBlur3SourceTabFrosted.invalidateRenderer();
+        final int glassGen = GlassEngine.getGlassSettingsGenerationId();
+        final int tuningVer = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+        final int themeSig = (Theme.isCurrentThemeDark() ? 1 : 0)
+                ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
+                ^ (Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider) * 131);
+        final boolean glassOrThemeChanged = (lastResumeGlassGen != glassGen)
+                || (lastResumeTuningVer != tuningVer)
+                || (lastResumeThemeSig != themeSig);
+        if (glassOrThemeChanged) {
+            lastResumeGlassGen = glassGen;
+            lastResumeTuningVer = tuningVer;
+            lastResumeThemeSig = themeSig;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && iBlur3SourceTabGlass != null) {
+                iBlur3SourceTabGlass.invalidateRenderer();
+                if (iBlur3SourceTabFrosted != null) {
+                    iBlur3SourceTabFrosted.invalidateRenderer();
+                }
             }
+            if (tabsViewBackground != null) {
+                tabsViewBackground.invalidateDisplayList();
+            }
+            blur3_updateColors();
         }
-        if (tabsViewBackground != null) {
-            tabsViewBackground.invalidateDisplayList();
-        }
-        blur3_updateColors();
         checkOptionalTabs();
         checkReplacedFragments(false);
         applyLagramBottomBarConfig(true);

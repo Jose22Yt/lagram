@@ -328,11 +328,29 @@ public final class LagramConfig {
     private LagramConfig() {}
 
     public static void ensureLoaded() {
-        if (loaded || ApplicationLoader.applicationContext == null) {
+        if (loaded) {
             return;
         }
-        loaded = true;
-        final SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        final Context ctx = ApplicationLoader.applicationContext;
+        if (ctx == null) {
+            return;
+        }
+        final boolean needHistoryCache;
+        synchronized (LagramConfig.class) {
+            if (loaded) {
+                return;
+            }
+            loadFromPrefsLocked(ctx);
+            needHistoryCache = saveDeletedMessages || saveEditedMessages;
+            loaded = true;
+        }
+        if (needHistoryCache) {
+            LagramMessageHistoryDb.ensureCacheLoaded();
+        }
+    }
+
+    private static void loadFromPrefsLocked(Context ctx) {
+        final SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
         // Appearance
         ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
@@ -485,9 +503,6 @@ public final class LagramConfig {
         allowScreenshots = prefs.getBoolean("allowScreenshots", false);
         bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-        if (saveDeletedMessages || saveEditedMessages) {
-            LagramMessageHistoryDb.ensureCacheLoaded();
-        }
     }
 
     private static void saveBoolean(String key, boolean value) {

@@ -28,6 +28,8 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -347,8 +349,6 @@ public final class LagramSettingsComponents {
         private final Theme.ResourcesProvider resourcesProvider;
         private final TextView titleView;
         private final LinearLayout pillsContainer;
-        private static final int[] PREVIEW_AVATAR_DARK = new int[]{0xFF3E6B48, 0xFF385A7C};
-        private static final int[] PREVIEW_AVATAR_LIGHT = new int[]{0xFF66B272, 0xFF5A9BD4};
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean needDivider;
         private int selectedIndex = -1;
@@ -1529,6 +1529,9 @@ public final class LagramSettingsComponents {
     // =============================================================================================
     public static class RealFolderTabsPreviewCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
+        private static final int[] PREVIEW_AVATAR_DARK = new int[]{0xFF3E6B48, 0xFF385A7C};
+        private static final int[] PREVIEW_AVATAR_LIGHT = new int[]{0xFF66B272, 0xFF5A9BD4};
+
         private final Theme.ResourcesProvider resourcesProvider;
         private final FrameLayout stage;
         private final FilterTabsView filterTabsView;
@@ -1684,8 +1687,11 @@ public final class LagramSettingsComponents {
         }
 
         public void setNeedDivider(boolean divider) {
-            this.needDivider = divider;
-            rebuildTabs();
+            if (this.needDivider != divider) {
+                this.needDivider = divider;
+                invalidate();
+                requestLayout();
+            }
         }
 
         @Override
@@ -2210,6 +2216,307 @@ public final class LagramSettingsComponents {
                 item.object = descs;
                 item.intValue = selectedIndex;
                 item.textValue = String.valueOf(selectedIndex);
+                item.intCallback = onSelected;
+                return item;
+            }
+        }
+    }
+
+    // =============================================================================================
+    // 10. CompactDropdownCell + Floating Pill-Highlight Popup Menu
+    // Inline compact selector row ("Title .......... Value ↕") that opens a sleek rounded floating
+    // menu anchored beside the row with a soft full-radius pill around the active choice.
+    // =============================================================================================
+    public static void showCompactDropdownPopup(
+            View anchor,
+            String[] options,
+            int selectedIndex,
+            Theme.ResourcesProvider resourcesProvider,
+            Utilities.Callback<Integer> onSelected
+    ) {
+        if (anchor == null || anchor.getContext() == null || options == null || options.length == 0) {
+            return;
+        }
+        final Context context = anchor.getContext();
+        final boolean isDark = Theme.isCurrentThemeDark();
+
+        final LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(6), dp(6), dp(6), dp(6));
+
+        final GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setShape(GradientDrawable.RECTANGLE);
+        cardBg.setCornerRadius(dp(22));
+        cardBg.setColor(isDark ? 0xFF1D1E22 : 0xFFFFFFFF);
+        cardBg.setStroke(dp(1), isDark ? 0x1AFFFFFF : 0x160F172A);
+        card.setBackground(cardBg);
+        card.setElevation(dp(12));
+        card.setClipToOutline(true);
+
+        final LinearLayout itemsBox = new LinearLayout(context);
+        itemsBox.setOrientation(LinearLayout.VERTICAL);
+
+        final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        final int activePillBg = isDark ? 0x1EFFFFFF : 0x120F172A;
+
+        final PopupWindow[] popupHolder = new PopupWindow[1];
+
+        for (int i = 0; i < options.length; i++) {
+            final int idx = i;
+            final boolean isSelected = idx == selectedIndex;
+
+            TextView row = new TextView(context);
+            row.setText(options[i]);
+            row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+            row.setTypeface(isSelected ? AndroidUtilities.bold() : null);
+            row.setTextColor(textColor);
+            row.setSingleLine(true);
+            row.setEllipsize(TextUtils.TruncateAt.END);
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            row.setPadding(dp(16), 0, dp(18), 0);
+            row.setMinWidth(dp(156));
+            row.setMaxWidth(dp(236));
+
+            if (isSelected) {
+                GradientDrawable pill = new GradientDrawable();
+                pill.setShape(GradientDrawable.RECTANGLE);
+                pill.setCornerRadius(dp(21));
+                pill.setColor(activePillBg);
+                row.setBackground(pill);
+            } else {
+                row.setBackground(Theme.createRadSelectorDrawable(
+                        Theme.getColor(Theme.key_listSelector, resourcesProvider), 21, 21));
+            }
+
+            row.setOnClickListener(v -> {
+                AndroidUtilities.vibrate(v);
+                if (popupHolder[0] != null) {
+                    popupHolder[0].dismiss();
+                }
+                if (onSelected != null) {
+                    onSelected.run(idx);
+                }
+            });
+            itemsBox.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 42, 0, i == 0 ? 0 : 2, 0, 0));
+        }
+
+        if (options.length > 6) {
+            ScrollView sv = new ScrollView(context);
+            sv.setVerticalScrollBarEnabled(false);
+            sv.addView(itemsBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            card.addView(sv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, dp(268)));
+        } else {
+            card.addView(itemsBox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        // Wrapper FrameLayout gives shadow breathing room inside the PopupWindow
+        FrameLayout wrapper = new FrameLayout(context);
+        wrapper.setPadding(dp(12), dp(8), dp(12), dp(14));
+        wrapper.setClipToPadding(false);
+        wrapper.addView(card, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        wrapper.measure(
+                View.MeasureSpec.makeMeasureSpec(dp(280), View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(dp(360), View.MeasureSpec.AT_MOST)
+        );
+        final int popW = wrapper.getMeasuredWidth();
+        final int popH = wrapper.getMeasuredHeight();
+
+        PopupWindow popup = new PopupWindow(wrapper, popW, popH, true);
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+        popup.setElevation(0f);
+        popupHolder[0] = popup;
+
+        final int[] loc = new int[2];
+        anchor.getLocationInWindow(loc);
+        final int screenW = context.getResources().getDisplayMetrics().widthPixels;
+        final int screenH = context.getResources().getDisplayMetrics().heightPixels;
+
+        int x = loc[0] + anchor.getWidth() - popW + dp(4);
+        x = Math.max(dp(4), Math.min(x, screenW - popW - dp(4)));
+
+        int yBelow = loc[1] + anchor.getHeight() - dp(6);
+        final boolean flipUp = (yBelow + popH) > (screenH - dp(24));
+        int y = flipUp ? Math.max(dp(24), loc[1] - popH + dp(10)) : yBelow;
+
+        card.setPivotX(Math.max(0, popW - dp(32)));
+        card.setPivotY(flipUp ? Math.max(0, popH - dp(24)) : dp(8));
+        card.setScaleX(0.92f);
+        card.setScaleY(0.92f);
+        card.setAlpha(0f);
+
+        popup.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y);
+        card.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(1f)
+                .setDuration(165)
+                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                .start();
+    }
+
+    public static class CompactDropdownCell extends FrameLayout implements Theme.Colorable {
+
+        private final Theme.ResourcesProvider resourcesProvider;
+        private final ImageView iconView;
+        private final TextView titleView;
+        private final TextView valueView;
+        private final View chevronView;
+        private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint chevronPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path chevronPath = new Path();
+        private String[] options;
+        private int selectedIndex;
+        private Utilities.Callback<Integer> onSelectCallback;
+        private boolean needDivider;
+
+        public CompactDropdownCell(Context context, Theme.ResourcesProvider resourcesProvider) {
+            super(context);
+            this.resourcesProvider = resourcesProvider;
+            setWillNotDraw(false);
+            setMinimumHeight(dp(52));
+            setBackground(Theme.getSelectorDrawable(false));
+
+            chevronPaint.setStyle(Paint.Style.STROKE);
+            chevronPaint.setStrokeWidth(dpf2(1.55f));
+            chevronPaint.setStrokeCap(Paint.Cap.ROUND);
+            chevronPaint.setStrokeJoin(Paint.Join.ROUND);
+
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(16), dp(12), dp(14), dp(12));
+
+            iconView = new ImageView(context);
+            iconView.setScaleType(ImageView.ScaleType.CENTER);
+            row.addView(iconView, LayoutHelper.createLinear(24, 24, 0, 0, 16, 0));
+
+            titleView = new TextView(context);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+
+            valueView = new TextView(context);
+            valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+            valueView.setSingleLine(true);
+            valueView.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
+
+            chevronView = new View(context) {
+                @Override
+                protected void onDraw(@NonNull Canvas canvas) {
+                    final float cx = getMeasuredWidth() * 0.5f;
+                    final float cy = getMeasuredHeight() * 0.5f;
+                    final float dx = dpf2(3.4f);
+                    final float dy = dpf2(2.6f);
+                    final float gap = dpf2(2.2f);
+                    chevronPath.rewind();
+                    // Up chevron
+                    chevronPath.moveTo(cx - dx, cy - gap);
+                    chevronPath.lineTo(cx, cy - gap - dy);
+                    chevronPath.lineTo(cx + dx, cy - gap);
+                    // Down chevron
+                    chevronPath.moveTo(cx - dx, cy + gap);
+                    chevronPath.lineTo(cx, cy + gap + dy);
+                    chevronPath.lineTo(cx + dx, cy + gap);
+                    canvas.drawPath(chevronPath, chevronPaint);
+                }
+            };
+            row.addView(chevronView, LayoutHelper.createLinear(14, 18));
+
+            addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+
+            setOnClickListener(v -> {
+                if (options == null || options.length == 0) {
+                    return;
+                }
+                AndroidUtilities.vibrate(v);
+                showCompactDropdownPopup(this, options, selectedIndex, resourcesProvider, idx -> {
+                    selectedIndex = idx;
+                    if (idx >= 0 && idx < options.length) {
+                        valueView.setText(options[idx]);
+                    }
+                    if (onSelectCallback != null) {
+                        onSelectCallback.run(idx);
+                    }
+                });
+            });
+            updateColors();
+        }
+
+        public void bind(int iconRes, CharSequence title, String[] options, int selectedIdx, Utilities.Callback<Integer> callback, boolean divider) {
+            this.options = options;
+            this.selectedIndex = selectedIdx;
+            this.onSelectCallback = callback;
+            this.needDivider = divider;
+
+            if (iconRes != 0) {
+                iconView.setVisibility(VISIBLE);
+                iconView.setImageResource(iconRes);
+            } else {
+                iconView.setVisibility(GONE);
+            }
+            titleView.setText(title);
+            if (options != null && selectedIdx >= 0 && selectedIdx < options.length) {
+                valueView.setText(options[selectedIdx]);
+            } else {
+                valueView.setText("");
+            }
+            updateColors();
+            invalidate();
+        }
+
+        @Override
+        public void updateColors() {
+            int iconColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
+            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            int grayColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+            iconView.setColorFilter(iconColor);
+            titleView.setTextColor(textColor);
+            valueView.setTextColor(grayColor);
+            chevronPaint.setColor(grayColor);
+            chevronView.invalidate();
+        }
+
+        @Override
+        protected void onDraw(@NonNull Canvas canvas) {
+            super.onDraw(canvas);
+            if (needDivider) {
+                dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
+                canvas.drawLine(dp(iconView.getVisibility() == VISIBLE ? 56 : 16), getMeasuredHeight() - 1, getMeasuredWidth() - dp(16), getMeasuredHeight() - 1, dividerPaint);
+            }
+        }
+
+        public static class Factory extends UItem.UItemFactory<CompactDropdownCell> {
+            static { setup(new Factory()); }
+
+            @Override
+            public CompactDropdownCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+                return new CompactDropdownCell(context, resourcesProvider);
+            }
+
+            @Override
+            public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+                ((CompactDropdownCell) view).bind(item.iconResId, item.text, item.texts, item.intValue, item.intCallback, divider);
+            }
+
+            @Override
+            public boolean isClickable() {
+                return false;
+            }
+
+            public static UItem of(int id, int iconRes, CharSequence title, String[] options, int selectedIndex, Utilities.Callback<Integer> onSelected) {
+                UItem item = UItem.ofFactory(Factory.class);
+                item.id = id;
+                item.iconResId = iconRes;
+                item.text = title;
+                item.texts = options;
+                item.intValue = selectedIndex;
+                item.textValue = (options != null && selectedIndex >= 0 && selectedIndex < options.length)
+                        ? options[selectedIndex]
+                        : String.valueOf(selectedIndex);
                 item.intCallback = onSelected;
                 return item;
             }

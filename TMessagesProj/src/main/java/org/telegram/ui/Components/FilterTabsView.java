@@ -170,7 +170,7 @@ public class FilterTabsView extends FrameLayout {
                 }
                 final String counterText = (org.telegram.messenger.LagramConfig.folderTabsAbbreviateCount && c > 99)
                         ? "99+"
-                        : String.format("%d", c);
+                        : Integer.toString(c);
                 final int countWidth;
                 if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_DOT) {
                     countWidth = dp(10);
@@ -230,6 +230,8 @@ public class FilterTabsView extends FrameLayout {
         private boolean currentNoanimate;
         private AnimatedEmojiSpan.EmojiGroupedSpans textLayoutEmojis;
         private StaticLayout textLayout;
+        private ColorFilter tabEmojiColorFilter;
+        private int lastTabEmojiColorFilterColor;
         private int textOffsetX;
 
         public boolean animateChange;
@@ -397,10 +399,11 @@ public class FilterTabsView extends FrameLayout {
                 }
             }
             final int cfColor = textPaint.getColor();
-            if (emojiColorFilter == null || lastEmojiColorFilterColor != cfColor) {
-                lastEmojiColorFilterColor = cfColor;
-                emojiColorFilter = new PorterDuffColorFilter(cfColor, PorterDuff.Mode.SRC_IN);
+            if (tabEmojiColorFilter == null || lastTabEmojiColorFilterColor != cfColor) {
+                lastTabEmojiColorFilterColor = cfColor;
+                tabEmojiColorFilter = new PorterDuffColorFilter(cfColor, PorterDuff.Mode.SRC_IN);
             }
+            emojiColorFilter = tabEmojiColorFilter;
 
             float counterWidth;
             int countWidth;
@@ -426,7 +429,7 @@ public class FilterTabsView extends FrameLayout {
                 if (org.telegram.messenger.LagramConfig.folderTabsAbbreviateCount && rawCount > 99) {
                     counterText = "99+";
                 } else {
-                    counterText = String.format("%d", rawCount);
+                    counterText = Integer.toString(rawCount);
                 }
                 if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_DOT) {
                     counterWidth = dp(6);
@@ -568,8 +571,8 @@ public class FilterTabsView extends FrameLayout {
                 } else if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_TEXT && !editingCounter) {
                     if (counterText != null) {
                         textCounterPaint.setColor(ColorUtils.setAlphaComponent(textPaint.getColor(), 185));
-                        Paint.FontMetrics fm = textCounterPaint.getFontMetrics();
-                        float baseY = rect.centerY() - (fm.ascent + fm.descent) / 2f;
+                        textCounterPaint.getFontMetrics(counterFontMetrics);
+                        float baseY = rect.centerY() - (counterFontMetrics.ascent + counterFontMetrics.descent) / 2f;
                         canvas.drawText(counterText, rect.left + dp(1), baseY, textCounterPaint);
                     }
                 } else if ((counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_GLASS
@@ -582,8 +585,8 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setAlpha(savedAlpha);
                     if (counterText != null) {
                         textCounterPaint.setColor(textPaint.getColor());
-                        Paint.FontMetrics fm = textCounterPaint.getFontMetrics();
-                        float baseY = rect.centerY() - (fm.ascent + fm.descent) / 2f;
+                        textCounterPaint.getFontMetrics(counterFontMetrics);
+                        float baseY = rect.centerY() - (counterFontMetrics.ascent + counterFontMetrics.descent) / 2f;
                         canvas.drawText(counterText, rect.left + (rect.width() - counterWidth) / 2f, baseY, textCounterPaint);
                     }
                 } else {
@@ -748,7 +751,7 @@ public class FilterTabsView extends FrameLayout {
             int countWidth;
             String counterText = null;
             if (currentTab.counter > 0) {
-                counterText = String.format("%d", currentTab.counter);
+                counterText = Integer.toString(currentTab.counter);
                 int counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
                 countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
             } else {
@@ -880,6 +883,7 @@ public class FilterTabsView extends FrameLayout {
 
     public final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textCounterPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint.FontMetrics counterFontMetrics = new Paint.FontMetrics();
     private final Paint deletePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint counterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private ColorFilter emojiColorFilter = new PorterDuffColorFilter(0, PorterDuff.Mode.SRC_IN);
@@ -1397,23 +1401,38 @@ public class FilterTabsView extends FrameLayout {
         applyLagramContainerStyle();
     }
 
+    private int lastAppliedContainerMode = -1;
+    private int lastAppliedContainerBgColor = 0;
+    private boolean lastAppliedContainerDark = false;
+    private Drawable lastAppliedContainerBlur = null;
+
     public void applyLagramContainerStyle() {
         org.telegram.messenger.LagramConfig.ensureLoaded();
         final int mode = org.telegram.messenger.LagramConfig.folderTabsContainer;
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        if (mode == lastAppliedContainerMode
+                && isDark == lastAppliedContainerDark
+                && bgColor == lastAppliedContainerBgColor
+                && blurredBackgroundDrawable == lastAppliedContainerBlur) {
+            return;
+        }
+        lastAppliedContainerMode = mode;
+        lastAppliedContainerDark = isDark;
+        lastAppliedContainerBgColor = bgColor;
+        lastAppliedContainerBlur = blurredBackgroundDrawable;
+
         if (mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TRANSPARENT) {
             setBackground(null);
         } else if (mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_FLAT) {
-            final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             setBackground(Theme.createRoundRectDrawable(dp(14), bgColor));
         } else if (blurredBackgroundDrawable != null) {
             setBackground(blurredBackgroundDrawable);
         } else {
-            final boolean isDark = Theme.isCurrentThemeDark();
-            final int baseBg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             gd.setCornerRadius(dp(20));
-            gd.setColor(ColorUtils.setAlphaComponent(baseBg, isDark ? 205 : 225));
+            gd.setColor(ColorUtils.setAlphaComponent(bgColor, isDark ? 205 : 225));
             gd.setStroke(dp(1), isDark ? 0x38FFFFFF : 0x26000000);
             setBackground(gd);
         }
@@ -1954,6 +1973,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public void updateColors() {
+        lastAppliedContainerMode = -1;
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
