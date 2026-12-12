@@ -6819,7 +6819,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void rememberLagramFolder(int position) {
-        if (onlySelect || dialogsType != DIALOGS_TYPE_DEFAULT || !LagramConfig.rememberLastFolder) {
+        if (onlySelect || initialDialogsType != DIALOGS_TYPE_DEFAULT || !LagramConfig.rememberLastFolder) {
             return;
         }
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
@@ -6881,7 +6881,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
                 }
                 filterTabsView.finishAddingTabs(animatedUpdateItems);
-                if (!lagramRestoredLastFolder && !onlySelect && dialogsType == DIALOGS_TYPE_DEFAULT
+                if (!lagramRestoredLastFolder && !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT
                         && LagramConfig.rememberLastFolder) {
                     lagramRestoredLastFolder = true;
                     int savedId = getMessagesController().getMainSettings().getInt(LAST_LAGRAM_FOLDER_KEY, -1);
