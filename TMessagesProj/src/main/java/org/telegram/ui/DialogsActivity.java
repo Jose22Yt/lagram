@@ -528,6 +528,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int undoViewIndex;
     private UndoView[] undoView = new UndoView[2];
     private FilterTabsView filterTabsView;
+    private boolean lagramRestoredLastFolder;
     private boolean askingForPermissions;
     private int searchViewPagerIndex;
     @Nullable
@@ -3564,6 +3565,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
                     if (!tab.isDefault && (tab.id < 0 || tab.id >= dialogFilters.size())) {
                         return;
+                    }
+                    if (!onlySelect && dialogsType == DIALOGS_TYPE_DEFAULT && LagramConfig.rememberLastFolder) {
+                        LagramConfig.setLastSelectedFolderId(tab.id);
                     }
                     viewPages[1].selectedType = tab.id;
                     viewPages[1].setVisibility(View.VISIBLE);
@@ -6866,6 +6870,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
                 }
                 filterTabsView.finishAddingTabs(animatedUpdateItems);
+                if (!lagramRestoredLastFolder && !onlySelect && dialogsType == DIALOGS_TYPE_DEFAULT
+                        && LagramConfig.rememberLastFolder && LagramConfig.lastSelectedFolderId >= 0
+                        && filterTabsView.hasTab(LagramConfig.lastSelectedFolderId)
+                        && !filterTabsView.isLocked(LagramConfig.lastSelectedFolderId)) {
+                    lagramRestoredLastFolder = true;
+                    viewPages[0].selectedType = LagramConfig.lastSelectedFolderId;
+                    filterTabsView.selectTabWithId(LagramConfig.lastSelectedFolderId, 1.0f);
+                    updateCurrentTab = true;
+                } else {
+                    lagramRestoredLastFolder = true;
+                }
                 if (updateCurrentTab) {
                     switchToCurrentSelectedMode(false);
                 }
@@ -7034,7 +7049,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     | (LagramConfig.folderTabsCentered ? (1 << 13) : 0)
                     | (LagramConfig.hideAllChatsFolder ? (1 << 14) : 0)
                     | (LagramConfig.folderTabsGlassAccentTint ? (1 << 15) : 0)
-                    | (LagramConfig.folderTabsAbbreviateCount ? (1 << 16) : 0);
+                    | (LagramConfig.folderTabsAbbreviateCount ? (1 << 16) : 0)
+                    | (LagramConfig.folderTabsGlassEnabled ? (1 << 17) : 0);
             if (lastLagramFolderConfigHash != Integer.MIN_VALUE && lastLagramFolderConfigHash != fHash) {
                 updateFilterTabs(true, false);
             } else {

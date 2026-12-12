@@ -6,8 +6,12 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -59,15 +63,66 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private static final int[] PASS_PADDINGS_DP = {16, 8, 4};
 
     private int maxWidthPx;
+    private boolean lagramCustomLayout;
+    private int lagramLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
+    private int lagramWidthMode = LagramConfig.MAIN_TABS_WIDTH_AUTO;
+    private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_GLASS;
+    private boolean lagramPillGlass = true;
+    private boolean lagramPillAccentTint = true;
+    private final Paint customSelectorStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF customSelectorRect = new RectF();
+    private LinearGradient cachedSelectorGrad;
+    private float cachedSelectorTop = -1f;
+    private float cachedSelectorBottom = -1f;
+    private int cachedSelectorTopC;
+    private int cachedSelectorBotC;
+
+    public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint) {
+        boolean layoutChanged = !lagramCustomLayout || lagramLabelMode != labelMode || lagramWidthMode != widthMode;
+        lagramCustomLayout = true;
+        lagramLabelMode = labelMode;
+        lagramWidthMode = widthMode;
+        lagramPillStyle = pillStyle;
+        lagramPillGlass = pillGlass;
+        lagramPillAccentTint = pillAccentTint;
+        if (layoutChanged) {
+            requestLayout();
+        }
+        invalidate();
+    }
 
     public static int getLagramMaxWidth(int visibleCount, boolean showLabels, int widthMode) {
+        return getLagramMaxWidth(visibleCount, showLabels ? LagramConfig.MAIN_TABS_LABEL_ALWAYS : LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, widthMode);
+    }
+
+    public static int getLagramMaxWidth(int visibleCount, int labelMode, int widthMode) {
         final int maxWidthDp;
-        if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-            maxWidthDp = Math.min(268, Math.max(168, visibleCount * (showLabels ? 68 : 58)));
-        } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+        if (widthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
             maxWidthDp = 368;
+        } else if (labelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            if (visibleCount >= 5) {
+                maxWidthDp = 368;
+            } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                maxWidthDp = Math.min(312, Math.max(180, 112 + Math.max(0, visibleCount - 1) * 42));
+            } else {
+                maxWidthDp = Math.min(344, Math.max(204, 120 + Math.max(0, visibleCount - 1) * 50));
+            }
+        } else if (labelMode == LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY) {
+            if (visibleCount >= 6) {
+                maxWidthDp = 368;
+            } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                maxWidthDp = Math.min(296, Math.max(156, visibleCount * 48));
+            } else {
+                maxWidthDp = Math.min(336, Math.max(176, visibleCount * 58));
+            }
         } else {
-            maxWidthDp = Math.min(344, Math.max(180, visibleCount * (showLabels ? 82 : 68)));
+            if (visibleCount >= 5) {
+                maxWidthDp = 368;
+            } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                maxWidthDp = Math.min(288, Math.max(168, visibleCount * 68));
+            } else {
+                maxWidthDp = Math.min(344, Math.max(180, visibleCount * 82));
+            }
         }
         return dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2);
     }
@@ -76,6 +131,16 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (this.maxWidthPx != maxWidthPx) {
             this.maxWidthPx = maxWidthPx;
             requestLayout();
+        }
+    }
+
+    private void ensureMeasureArrays(int childCount) {
+        if (tabsTextWidth == null || tabsTextWidth.length < childCount) {
+            tabsTextWidth = new float[childCount];
+            tabsTextWidthWithMargin = new float[childCount];
+            tabsWeight = new int[childCount];
+            tabsLeftPos = new int[childCount];
+            tabsWidth = new int[childCount];
         }
     }
 
@@ -89,7 +154,131 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             width = maxWidthPx;
         }
 
-        final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
+        final int maxTotalWidthForTabs = Math.max(0, width - getPaddingLeft() - getPaddingRight());
+
+        if (lagramCustomLayout && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            final int childCount = getChildCount();
+            ensureMeasureArrays(childCount);
+            int visCount = 0;
+            int activeIdx = -1;
+            for (int a = 0; a < childCount; a++) {
+                View child = getChildAt(a);
+                if (!isViewVisible(child)) {
+                    tabsWidth[a] = 0;
+                    continue;
+                }
+                if (child instanceof GlassTabView && ((GlassTabView) child).isTabSelected()) {
+                    activeIdx = a;
+                }
+                visCount++;
+            }
+            visibleChildCount = visCount;
+            if (visCount == 0) {
+                setMeasuredDimension(getPaddingLeft() + getPaddingRight(), height);
+                return;
+            }
+            final boolean dense = visCount >= 6;
+            final boolean compact = lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT;
+            final float activeTextSizeDp = dense ? 11.5f : 12.5f;
+            for (int a = 0; a < childCount; a++) {
+                View child = getChildAt(a);
+                if (child instanceof MainTabsLayout.Tab) {
+                    ((MainTabsLayout.Tab) child).setTextSizeDp(activeTextSizeDp);
+                }
+            }
+
+            final int inactiveCount = activeIdx >= 0 ? Math.max(0, visCount - 1) : visCount;
+            int activeW = 0;
+            if (activeIdx >= 0 && getChildAt(activeIdx) instanceof GlassTabView) {
+                GlassTabView activeTab = (GlassTabView) getChildAt(activeIdx);
+                float textW = activeTab.measureActiveHorizontalTextWidth(activeTextSizeDp);
+                int iconPx = dp(dense ? 19 : 21);
+                int gapPx = dp(dense ? 5 : 6.5f);
+                int hPadPx = dp(dense ? 10 : (compact ? 11 : 13));
+                activeW = (int) Math.ceil(hPadPx * 2 + iconPx + gapPx + textW);
+                int maxActiveAllowed = Math.max(dp(64), maxTotalWidthForTabs - inactiveCount * dp(26));
+                activeW = Math.min(activeW, maxActiveAllowed);
+            }
+
+            int inactiveSlotW = 0;
+            if (inactiveCount > 0) {
+                int remaining = Math.max(0, maxTotalWidthForTabs - activeW);
+                if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 5) {
+                    inactiveSlotW = Math.max(dp(26), remaining / inactiveCount);
+                } else if (compact) {
+                    inactiveSlotW = Math.min(dp(38), remaining / inactiveCount);
+                } else {
+                    inactiveSlotW = Math.min(dp(44), remaining / inactiveCount);
+                }
+            } else if (activeIdx >= 0 && lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+                activeW = maxTotalWidthForTabs;
+            }
+
+            int l = 0;
+            for (int a = 0; a < childCount; a++) {
+                if (!isViewVisible(getChildAt(a))) {
+                    continue;
+                }
+                tabsWidth[a] = (a == activeIdx) ? activeW : inactiveSlotW;
+                tabsLeftPos[a] = l;
+                l += tabsWidth[a];
+            }
+            setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
+            for (int a = 0; a < childCount; a++) {
+                final View child = getChildAt(a);
+                child.measure(
+                        MeasureSpec.makeMeasureSpec(tabsWidth[a], MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
+            }
+            calculateTotalSizesAfterMeasure();
+            return;
+        }
+
+        if (lagramCustomLayout && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY) {
+            final int childCount = getChildCount();
+            ensureMeasureArrays(childCount);
+            int visCount = 0;
+            for (int a = 0; a < childCount; a++) {
+                if (isViewVisible(getChildAt(a))) {
+                    visCount++;
+                } else {
+                    tabsWidth[a] = 0;
+                }
+            }
+            visibleChildCount = visCount;
+            if (visCount == 0) {
+                setMeasuredDimension(getPaddingLeft() + getPaddingRight(), height);
+                return;
+            }
+            final int maxPerSlot = maxTotalWidthForTabs / visCount;
+            final int slotW;
+            if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 6) {
+                slotW = maxPerSlot;
+            } else if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                slotW = Math.min(dp(42), maxPerSlot);
+            } else {
+                slotW = Math.min(dp(50), maxPerSlot);
+            }
+            int l = 0;
+            for (int a = 0; a < childCount; a++) {
+                if (!isViewVisible(getChildAt(a))) {
+                    continue;
+                }
+                tabsWidth[a] = slotW;
+                tabsLeftPos[a] = l;
+                l += slotW;
+            }
+            setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
+            for (int a = 0; a < childCount; a++) {
+                final View child = getChildAt(a);
+                child.measure(
+                        MeasureSpec.makeMeasureSpec(tabsWidth[a], MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
+            }
+            calculateTotalSizesAfterMeasure();
+            return;
+        }
+
         final int minTotalWidthForTabs = Math.min(dp(320), maxTotalWidthForTabs);
 
         int chosenPass = PASS_TEXT_SIZES_DP.length - 1;
@@ -280,11 +469,20 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
     public void setTabSelected(View tab, boolean animated) {
+        boolean changed = false;
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
             if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setSelected(child == tab, animated);
+                GlassTabView gtv = (GlassTabView) child;
+                boolean target = (child == tab);
+                if (gtv.isTabSelected() != target) {
+                    changed = true;
+                }
+                gtv.setSelected(target, animated);
             }
+        }
+        if (changed && lagramCustomLayout && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            requestLayout();
         }
     }
 
@@ -337,11 +535,45 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
-
-            canvas.drawRoundRect(
+            customSelectorRect.set(
                     x - sWidth / 2f, (getHeight() - sHeight) / 2f,
-                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
-                    sHeight / 2f, sHeight / 2f, selectorPaint);
+                    x + sWidth / 2f, (getHeight() + sHeight) / 2f
+            );
+            final float r = sHeight / 2f;
+            if (lagramCustomLayout) {
+                final boolean isDark = Theme.isCurrentThemeDark();
+                final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+                final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                LinearGradient grad = null;
+                if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
+                    int topC = lagramPillAccentTint
+                            ? Theme.multAlpha(accent, isDark ? 0.27f : 0.22f)
+                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.16f : 0.10f);
+                    int botC = lagramPillAccentTint
+                            ? Theme.multAlpha(accent, isDark ? 0.14f : 0.11f)
+                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.06f : 0.04f);
+                    if (cachedSelectorGrad == null
+                            || Math.abs(cachedSelectorTop - customSelectorRect.top) > 0.5f
+                            || Math.abs(cachedSelectorBottom - customSelectorRect.bottom) > 0.5f
+                            || cachedSelectorTopC != topC
+                            || cachedSelectorBotC != botC) {
+                        cachedSelectorTop = customSelectorRect.top;
+                        cachedSelectorBottom = customSelectorRect.bottom;
+                        cachedSelectorTopC = topC;
+                        cachedSelectorBotC = botC;
+                        cachedSelectorGrad = new LinearGradient(0f, customSelectorRect.top, 0f, customSelectorRect.bottom, topC, botC, Shader.TileMode.CLAMP);
+                    }
+                    grad = cachedSelectorGrad;
+                }
+                GlassTabView.drawLagramSelectionPill(
+                        canvas, customSelectorRect, r, 1f,
+                        lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
+                        accent, neutralText, isDark,
+                        selectorPaint, customSelectorStrokePaint, grad
+                );
+            } else {
+                canvas.drawRoundRect(customSelectorRect, r, r, selectorPaint);
+            }
         }
 
         super.dispatchDraw(canvas);

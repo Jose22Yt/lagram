@@ -182,7 +182,7 @@ def check_lagram_glass_controls() -> None:
         return
     text = page.read_text(encoding="utf-8")
     before = len(ERRORS)
-    for binding in ["RealChatMessagesPreviewCell", "PresetCarouselCell", "setGlassMessagesAlpha",
+    for binding in ["RealChatMessagesPreviewCell", "CompactDropdownCell", "setMessageTickStyle", "setGlassMessagesAlpha",
                     "toggleGlassMessages", "toggleGlassMessagesBorder", "toggleShowBubbleTails",
                     "SharedConfig.bubbleRadius", "toggleChatEdgeBlur"]:
         if binding not in text:

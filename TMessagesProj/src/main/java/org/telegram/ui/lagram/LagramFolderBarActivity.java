@@ -13,56 +13,114 @@ import org.telegram.ui.Components.UniversalAdapter;
 import java.util.ArrayList;
 
 /**
- * Native segmented Top Folder Bar customizer using UniversalFragment + listView.setSections():
- * - Real live FilterTabsView preview with the user's actual DialogFilters & unread counts
- * - Compact 2x3 PresetGridCell with 6 one-tap styles (zero horizontal clipping)
- * - Native IconSwitchCell toggles + inline CompactDropdownCell selectors
+ * Clean Gemini-style Top Folder Bar customizer:
+ * - Real live FilterTabsView preview with actual DialogFilters & unread counts
+ * - Full-width CompactDropdownCell selectors (Style preset + Indicator + Container + Counters + Format)
+ * - Clean grouped switches including dedicated Lagram Glass toggle
  */
 public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_PREVIEW = 1;
-    private static final int ID_PRESETS = 2;
-    private static final int ID_COMPACT = 3;
-    private static final int ID_HIDE_ALL = 4;
-    private static final int ID_REMEMBER_LAST = 5;
-    private static final int ID_GLASS_TINT = 6;
-    private static final int ID_ABBREVIATE = 7;
-    private static final int ID_CENTERED = 8;
-    private static final int ID_DROP_INDICATOR = 9;
-    private static final int ID_DROP_CONTAINER = 10;
-    private static final int ID_DROP_COUNTER = 11;
-    private static final int ID_DROP_FORMAT = 12;
+    private static final int ID_DROP_PRESET = 2;
+    private static final int ID_DROP_INDICATOR = 3;
+    private static final int ID_DROP_CONTAINER = 4;
+    private static final int ID_DROP_COUNTER = 5;
+    private static final int ID_DROP_FORMAT = 6;
+    private static final int ID_GLASS_ENABLED = 7;
+    private static final int ID_GLASS_TINT = 8;
+    private static final int ID_COMPACT = 9;
+    private static final int ID_HIDE_ALL = 10;
+    private static final int ID_REMEMBER_LAST = 11;
+    private static final int ID_ABBREVIATE = 12;
+    private static final int ID_CENTERED = 13;
 
-    private static final String[] INDICATOR_OPTIONS = new String[]{"Glass", "Chip de acento", "Línea", "Solo texto"};
-    private static final String[] CONTAINER_OPTIONS = new String[]{"Cápsula Glass", "Barra plana", "Sin fondo"};
-    private static final String[] COUNTER_OPTIONS = new String[]{"Glass", "Flotante", "Texto", "Punto", "Oculto"};
-    private static final String[] FORMAT_OPTIONS = new String[]{"Icono + Texto", "Iconos", "Texto"};
-
-    private static final int[] PRESET_IDS = new int[] {
+    private static final int[] PRESET_IDS = new int[]{
             LagramConfig.FOLDER_PRESET_GLASS,
             LagramConfig.FOLDER_PRESET_CHIPS,
+            LagramConfig.FOLDER_PRESET_OUTLINE,
             LagramConfig.FOLDER_PRESET_MINIMAL,
             LagramConfig.FOLDER_PRESET_ICON_TEXT,
             LagramConfig.FOLDER_PRESET_ICONS_ONLY,
             LagramConfig.FOLDER_PRESET_LINE
     };
 
-    private static final String[] PRESET_NAMES = new String[] {
+    private static final String[] PRESET_OPTIONS = new String[]{
             "Cristal Glass",
-            "Chips",
+            "Acento vibrante",
+            "Contorno neón",
             "Minimalista",
             "Icono + Texto",
             "Solo iconos",
-            "Línea"
+            "Línea clásica"
     };
 
-    private static final String[] PRESET_DESCS = new String[] {
-            "Cápsula + píldora",
-            "Chip de acento",
-            "Compacto + mini nº",
-            "Icono y nombre",
-            "Centrado compacto",
-            "Subrayado clásico"
+    private static final String[] PRESET_OPTIONS_CUSTOM = new String[]{
+            "Cristal Glass",
+            "Acento vibrante",
+            "Contorno neón",
+            "Minimalista",
+            "Icono + Texto",
+            "Solo iconos",
+            "Línea clásica",
+            "Personalizado"
+    };
+
+    private static final int[] INDICATOR_VALUES = new int[]{
+            LagramConfig.FOLDER_INDICATOR_GLASS,
+            LagramConfig.FOLDER_INDICATOR_PILL,
+            LagramConfig.FOLDER_INDICATOR_OUTLINE,
+            LagramConfig.FOLDER_INDICATOR_LINE,
+            LagramConfig.FOLDER_INDICATOR_DOT,
+            LagramConfig.FOLDER_INDICATOR_TEXT
+    };
+
+    private static final String[] INDICATOR_OPTIONS = new String[]{
+            "Glass",
+            "Chip acento",
+            "Contorno",
+            "Línea",
+            "Punto inferior",
+            "Solo texto"
+    };
+
+    private static final int[] CONTAINER_VALUES = new int[]{
+            LagramConfig.FOLDER_CONTAINER_GLASS,
+            LagramConfig.FOLDER_CONTAINER_TINTED,
+            LagramConfig.FOLDER_CONTAINER_FLAT,
+            LagramConfig.FOLDER_CONTAINER_TRANSPARENT
+    };
+
+    private static final String[] CONTAINER_OPTIONS = new String[]{
+            "Cápsula Glass",
+            "Cápsula acento",
+            "Barra plana",
+            "Sin fondo"
+    };
+
+    private static final int[] COUNTER_VALUES = new int[]{
+            LagramConfig.FOLDER_COUNTER_ACCENT,
+            LagramConfig.FOLDER_COUNTER_GLASS,
+            LagramConfig.FOLDER_COUNTER_OUTLINE,
+            LagramConfig.FOLDER_COUNTER_FLOATING,
+            LagramConfig.FOLDER_COUNTER_TEXT,
+            LagramConfig.FOLDER_COUNTER_DOT,
+            LagramConfig.FOLDER_COUNTER_NONE
+    };
+
+    private static final String[] COUNTER_OPTIONS = new String[]{
+            "Píldora acento",
+            "Glass",
+            "Contorno",
+            "Flotante",
+            "Texto",
+            "Punto",
+            "Oculto"
+    };
+
+    private static final String[] FORMAT_OPTIONS = new String[]{
+            "Icono + Texto",
+            "Iconos",
+            "Texto"
     };
 
     @Override
@@ -108,6 +166,13 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogFiltersUpdated);
     }
 
+    private static int indexOf(int[] values, int target, int fallback) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == target) return i;
+        }
+        return fallback;
+    }
+
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         LagramConfig.ensureLoaded();
@@ -117,84 +182,34 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asShadow(null));
 
         int activePreset = LagramConfig.getCurrentFolderTabsPreset();
-        int selectedIdx = -1;
-        for (int i = 0; i < PRESET_IDS.length; i++) {
-            if (PRESET_IDS[i] == activePreset) {
-                selectedIdx = i;
-                break;
-            }
-        }
+        int presetIdx = indexOf(PRESET_IDS, activePreset, -1);
+        String[] presetMenu = presetIdx >= 0 ? PRESET_OPTIONS : PRESET_OPTIONS_CUSTOM;
+        int selectedPresetIdx = presetIdx >= 0 ? presetIdx : presetMenu.length - 1;
 
-        items.add(UItem.asHeader("Estilos rápidos (1 toque)"));
-        items.add(LagramSettingsComponents.PresetGridCell.Factory.of(
-                ID_PRESETS,
-                PRESET_NAMES,
-                PRESET_DESCS,
-                selectedIdx,
-                idx -> {
-                    if (idx >= 0 && idx < PRESET_IDS.length) {
-                        LagramConfig.applyFolderTabsPreset(PRESET_IDS[idx]);
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_PRESET,
+                R.drawable.msg_theme,
+                "Estilo",
+                presetMenu,
+                selectedPresetIdx,
+                which -> {
+                    if (which >= 0 && which < PRESET_IDS.length) {
+                        LagramConfig.applyFolderTabsPreset(PRESET_IDS[which]);
                         refreshLivePreview();
                     }
                 }
         ));
-        items.add(UItem.asShadow(null));
-
-        items.add(UItem.asHeader("Ajustes principales"));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_COMPACT,
-                R.drawable.msg_list,
-                "Densidad compacta",
-                "Reduce altura y espaciado de las pestañas",
-                LagramConfig.folderTabsCompact
-        ));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_HIDE_ALL,
-                R.drawable.msg_folders,
-                "Ocultar pestaña «Todos»",
-                "Empieza directamente en tu primera carpeta",
-                LagramConfig.hideAllChatsFolder
-        ));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_REMEMBER_LAST,
-                R.drawable.msg_pin,
-                "Recordar última carpeta",
-                "Abrir Lagram en la última carpeta que usaste",
-                LagramConfig.rememberLastFolder
-        ));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_GLASS_TINT,
-                R.drawable.msg_theme,
-                "Tinte del indicador Glass",
-                "Alterna entre cristal neutro puro o acento suave",
-                LagramConfig.folderTabsGlassAccentTint
-        ));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_ABBREVIATE,
-                R.drawable.msg_notifications,
-                "Abreviar contadores (99+)",
-                "Muestra 99+ cuando una carpeta supera cien no leídos",
-                LagramConfig.folderTabsAbbreviateCount
-        ));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                ID_CENTERED,
-                R.drawable.msg_list,
-                "Centrar pestañas",
-                "Alinea al centro cuando caben en pantalla",
-                LagramConfig.folderTabsCentered
-        ));
-        items.add(UItem.asShadow(null));
-
-        items.add(UItem.asHeader("Personalización detallada"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_INDICATOR,
                 R.drawable.msg_theme,
                 "Indicador activo",
                 INDICATOR_OPTIONS,
-                LagramConfig.folderTabsIndicator,
+                indexOf(INDICATOR_VALUES, LagramConfig.folderTabsIndicator, 0),
                 which -> {
-                    LagramConfig.setFolderTabsIndicator(which);
-                    refreshLivePreview();
+                    if (which >= 0 && which < INDICATOR_VALUES.length) {
+                        LagramConfig.setFolderTabsIndicator(INDICATOR_VALUES[which]);
+                        refreshLivePreview();
+                    }
                 }
         ));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
@@ -202,21 +217,25 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                 R.drawable.msg_photo_blur,
                 "Contenedor de barra",
                 CONTAINER_OPTIONS,
-                LagramConfig.folderTabsContainer,
+                indexOf(CONTAINER_VALUES, LagramConfig.folderTabsContainer, 0),
                 which -> {
-                    LagramConfig.setFolderTabsContainer(which);
-                    refreshLivePreview();
+                    if (which >= 0 && which < CONTAINER_VALUES.length) {
+                        LagramConfig.setFolderTabsContainer(CONTAINER_VALUES[which]);
+                        refreshLivePreview();
+                    }
                 }
         ));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_COUNTER,
                 R.drawable.msg_notifications,
-                "Estilo de contadores",
+                "Contadores",
                 COUNTER_OPTIONS,
-                counterIndexFromConfig(LagramConfig.folderTabsCounter),
+                indexOf(COUNTER_VALUES, LagramConfig.folderTabsCounter, 0),
                 which -> {
-                    LagramConfig.setFolderTabsCounter(configFromCounterIndex(which));
-                    refreshLivePreview();
+                    if (which >= 0 && which < COUNTER_VALUES.length) {
+                        LagramConfig.setFolderTabsCounter(COUNTER_VALUES[which]);
+                        refreshLivePreview();
+                    }
                 }
         ));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
@@ -224,86 +243,56 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                 R.drawable.msg_folders,
                 "Formato de pestaña",
                 FORMAT_OPTIONS,
-                LagramConfig.folderTabsStyle,
+                Math.max(0, Math.min(FORMAT_OPTIONS.length - 1, LagramConfig.folderTabsStyle)),
                 which -> {
                     LagramConfig.setFolderTabsStyle(which);
                     refreshLivePreview();
                 }
         ));
         items.add(UItem.asShadow(null));
+
+        items.add(UItem.asCheck(ID_GLASS_ENABLED, "Efecto Glass en carpetas").setChecked(LagramConfig.folderTabsGlassEnabled));
+        items.add(UItem.asCheck(ID_GLASS_TINT, "Acento del tema en píldora").setChecked(LagramConfig.folderTabsGlassAccentTint));
+        items.add(UItem.asCheck(ID_COMPACT, "Densidad compacta").setChecked(LagramConfig.folderTabsCompact));
+        items.add(UItem.asCheck(ID_HIDE_ALL, "Ocultar pestaña «Todos»").setChecked(LagramConfig.hideAllChatsFolder));
+        items.add(UItem.asCheck(ID_REMEMBER_LAST, "Recordar última carpeta").setChecked(LagramConfig.rememberLastFolder));
+        items.add(UItem.asCheck(ID_ABBREVIATE, "Abreviar contadores (99+)").setChecked(LagramConfig.folderTabsAbbreviateCount));
+        items.add(UItem.asCheck(ID_CENTERED, "Centrar pestañas").setChecked(LagramConfig.folderTabsCentered));
+        items.add(UItem.asShadow(null));
     }
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-            case ID_COMPACT:
-                boolean compact = LagramConfig.toggleFolderTabsCompact();
-                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(compact);
-                }
-                refreshLivePreview();
-                break;
-            case ID_HIDE_ALL:
-                boolean hideAll = LagramConfig.toggleHideAllChatsFolder();
-                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(hideAll);
-                }
-                refreshLivePreview();
-                break;
-            case ID_REMEMBER_LAST:
-                boolean remember = LagramConfig.toggleRememberLastFolder();
-                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(remember);
-                }
+            case ID_GLASS_ENABLED:
+                LagramConfig.toggleFolderTabsGlassEnabled();
                 break;
             case ID_GLASS_TINT:
-                boolean accentTint = LagramConfig.toggleFolderTabsGlassAccentTint();
-                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(accentTint);
-                }
-                refreshLivePreview();
+                LagramConfig.toggleFolderTabsGlassAccentTint();
+                break;
+            case ID_COMPACT:
+                LagramConfig.toggleFolderTabsCompact();
+                break;
+            case ID_HIDE_ALL:
+                LagramConfig.toggleHideAllChatsFolder();
+                break;
+            case ID_REMEMBER_LAST:
+                LagramConfig.toggleRememberLastFolder();
                 break;
             case ID_ABBREVIATE:
-                boolean abbr = LagramConfig.toggleFolderTabsAbbreviateCount();
-                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(abbr);
-                }
-                refreshLivePreview();
+                LagramConfig.toggleFolderTabsAbbreviateCount();
                 break;
             case ID_CENTERED:
-                boolean centered = LagramConfig.toggleFolderTabsCentered();
-                if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                    ((LagramSettingsComponents.IconSwitchCell) view).setChecked(centered);
-                }
-                refreshLivePreview();
+                LagramConfig.toggleFolderTabsCentered();
                 break;
+            default:
+                return;
         }
+        refreshLivePreview();
     }
 
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
-    }
-
-    private static int counterIndexFromConfig(int mode) {
-        switch (mode) {
-            case LagramConfig.FOLDER_COUNTER_FLOATING: return 1;
-            case LagramConfig.FOLDER_COUNTER_TEXT: return 2;
-            case LagramConfig.FOLDER_COUNTER_DOT: return 3;
-            case LagramConfig.FOLDER_COUNTER_NONE: return 4;
-            case LagramConfig.FOLDER_COUNTER_GLASS:
-            default: return 0;
-        }
-    }
-
-    private static int configFromCounterIndex(int idx) {
-        switch (idx) {
-            case 1: return LagramConfig.FOLDER_COUNTER_FLOATING;
-            case 2: return LagramConfig.FOLDER_COUNTER_TEXT;
-            case 3: return LagramConfig.FOLDER_COUNTER_DOT;
-            case 4: return LagramConfig.FOLDER_COUNTER_NONE;
-            case 0:
-            default: return LagramConfig.FOLDER_COUNTER_GLASS;
-        }
     }
 }

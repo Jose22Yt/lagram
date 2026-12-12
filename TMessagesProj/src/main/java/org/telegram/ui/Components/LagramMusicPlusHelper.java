@@ -899,6 +899,14 @@ public final class LagramMusicPlusHelper {
                 playerGlassFactory = new BlurredBackgroundDrawableViewFactory(glassNode, frostedNode, playerColorSource);
                 playerGlassFactory.setGlassEngine(playerGlassEngine);
                 playerGlassFactory.setLiquidGlassEffectAllowed(true);
+                playerCaptureCanvas.setRootView(this);
+                playerCaptureCanvas.setAllowDownsample(true);
+                playerCaptureCanvas.setCapture((canvas, position) -> {
+                    if (ambientBackgroundDrawable != null) {
+                        ambientBackgroundDrawable.setBounds(0, 0, getWidth(), getHeight());
+                        ambientBackgroundDrawable.draw(canvas);
+                    }
+                });
                 playerGlassEngine.setGlassInvalidationListener(flags -> {
                     if (playerCaptureCanvas == null || getWidth() <= 0 || getHeight() <= 0) {
                         return;
@@ -910,14 +918,6 @@ public final class LagramMusicPlusHelper {
                             || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
                         playerCaptureCanvas.setPositions(playerGlassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged());
                     }
-                    playerCaptureCanvas.setCapture((canvas, position) -> {
-                        if (ambientBackgroundDrawable != null) {
-                            ambientBackgroundDrawable.setBounds(0, 0, getWidth(), getHeight());
-                            ambientBackgroundDrawable.draw(canvas);
-                        }
-                    });
-                    playerCaptureCanvas.setRootView(this);
-                    playerCaptureCanvas.setAllowDownsample(true);
                     playerCaptureCanvas.setOffset(playerGlassEngine.getScrollOffsetX(), playerGlassEngine.getScrollOffsetY());
                     playerCaptureCanvas.invalidate();
                 });

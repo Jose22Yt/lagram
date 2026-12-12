@@ -527,9 +527,9 @@ public class GlassCaptureSourceCanvas {
             recordingCanvas.restore();
             renderNode.endRecording();
 
-            // Defer heavy 36dp frosted blur passes until a frosted consumer actually draws this position.
+            // Defer heavy frosted blur passes until a frosted consumer actually draws this position.
             frostedDirty = true;
-            frostedFilteredDirty = frostedFiltered;
+            frostedFilteredDirty = true;
         }
 
         public void ensureRecorded(@NonNull SourceIndex index) {

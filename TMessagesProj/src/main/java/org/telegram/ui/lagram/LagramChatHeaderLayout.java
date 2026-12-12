@@ -65,16 +65,23 @@ public final class LagramChatHeaderLayout {
         }
 
         public void updateAccessibility(ViewGroup menu, View peerItem, View quickCallItem, boolean compact) {
+            if (!compact && accessibility.isEmpty()) {
+                return;
+            }
             final boolean keepCall = quickCallItem != null && quickCallItem.getVisibility() == View.VISIBLE;
             for (int i = 0; i < menu.getChildCount(); i++) {
                 View child = menu.getChildAt(i);
                 final boolean visibleInCompact = child == peerItem || (keepCall && child == quickCallItem);
                 if (compact && !visibleInCompact) {
                     if (!accessibility.containsKey(child)) accessibility.put(child, child.getImportantForAccessibility());
-                    child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                    if (child.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) {
+                        child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                    }
                 } else {
                     Integer original = accessibility.remove(child);
-                    if (original != null) child.setImportantForAccessibility(original);
+                    if (original != null && child.getImportantForAccessibility() != original) {
+                        child.setImportantForAccessibility(original);
+                    }
                 }
             }
         }

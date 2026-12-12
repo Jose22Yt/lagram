@@ -223,6 +223,41 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void mainBottomBarPillStyleIsIndependentFromBarPresets() throws Exception {
+        assertEquals(LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY, LagramConfig.mainTabsLabelMode);
+        assertEquals(LagramConfig.MAIN_TABS_PRESET_EXPANDING, LagramConfig.getCurrentMainTabsPreset());
+        assertTrue(LagramConfig.mainTabsBarGlass);
+        assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, LagramConfig.mainTabsPillStyle);
+        assertTrue(LagramConfig.mainTabsPillGlass);
+        assertTrue(LagramConfig.mainTabsPillAccentTint);
+
+        LagramConfig.setMainTabsPillStyle(LagramConfig.MAIN_TABS_PILL_SOLID);
+        LagramConfig.toggleMainTabsPillGlass();
+        LagramConfig.toggleMainTabsPillAccentTint();
+
+        LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_CLASSIC);
+        assertEquals(LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.mainTabsLabelMode);
+        assertEquals(LagramConfig.MAIN_TABS_PRESET_CLASSIC, LagramConfig.getCurrentMainTabsPreset());
+        // Pill settings must stay untouched when switching bar presets
+        assertEquals(LagramConfig.MAIN_TABS_PILL_SOLID, LagramConfig.mainTabsPillStyle);
+        assertFalse(LagramConfig.mainTabsPillGlass);
+        assertFalse(LagramConfig.mainTabsPillAccentTint);
+
+        LagramConfig.setMainTabsPillStyle(99);
+        assertEquals(LagramConfig.MAIN_TABS_PILL_TEXT, LagramConfig.mainTabsPillStyle);
+        LagramConfig.setMainTabsLabelMode(99);
+        assertEquals(LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, LagramConfig.mainTabsLabelMode);
+        assertFalse(LagramConfig.mainTabsShowLabels);
+
+        JSONObject exported = new JSONObject(LagramConfig.exportToJson());
+        assertEquals(LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, exported.getInt("mainTabsLabelMode"));
+        assertTrue(exported.getBoolean("mainTabsBarGlass"));
+        assertEquals(LagramConfig.MAIN_TABS_PILL_TEXT, exported.getInt("mainTabsPillStyle"));
+        assertFalse(exported.getBoolean("mainTabsPillGlass"));
+        assertFalse(exported.getBoolean("mainTabsPillAccentTint"));
+    }
+
+    @Test
     public void folderTabsCustomizationPresetsAndBoundsWork() {
         assertEquals(LagramConfig.FOLDER_INDICATOR_GLASS, LagramConfig.folderTabsIndicator);
         assertEquals(LagramConfig.FOLDER_CONTAINER_GLASS, LagramConfig.folderTabsContainer);
@@ -243,13 +278,15 @@ public class LagramConfigTest {
         assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
 
         LagramConfig.setFolderTabsIndicator(99);
-        assertEquals(LagramConfig.FOLDER_INDICATOR_TEXT, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.folderTabsIndicator);
         LagramConfig.setFolderTabsCounter(-3);
         assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
         LagramConfig.setFolderTabsCounter(99);
-        assertEquals(LagramConfig.FOLDER_COUNTER_TEXT, LagramConfig.folderTabsCounter);
-        assertFalse(LagramConfig.folderTabsGlassAccentTint);
-        assertTrue(LagramConfig.toggleFolderTabsGlassAccentTint());
+        assertEquals(LagramConfig.FOLDER_COUNTER_OUTLINE, LagramConfig.folderTabsCounter);
+        assertTrue(LagramConfig.folderTabsGlassEnabled);
+        assertFalse(LagramConfig.toggleFolderTabsGlassEnabled());
+        assertTrue(LagramConfig.folderTabsGlassAccentTint);
+        assertFalse(LagramConfig.toggleFolderTabsGlassAccentTint());
         assertTrue(LagramConfig.folderTabsAbbreviateCount);
         assertFalse(LagramConfig.toggleFolderTabsAbbreviateCount());
     }
@@ -353,6 +390,15 @@ public class LagramConfigTest {
         LagramConfig.applyBubbleGlassPreset(3);
         assertEquals(69, LagramConfig.glassMessagesAlpha);
         assertFalse(LagramConfig.glassMessagesBorder);
+
+        LagramConfig.setMessageTickStyle(LagramConfig.TICK_STYLE_FLUID);
+        assertEquals(LagramConfig.TICK_STYLE_FLUID, LagramConfig.messageTickStyle);
+        LagramConfig.applyBubbleGlassPreset(0);
+        assertEquals(LagramConfig.TICK_STYLE_FLUID, LagramConfig.messageTickStyle);
+        LagramConfig.setMessageTickStyle(99);
+        assertEquals(LagramConfig.TICK_STYLE_CRYSTAL, LagramConfig.messageTickStyle);
+        LagramConfig.setMessageTickStyle(-5);
+        assertEquals(LagramConfig.TICK_STYLE_DEFAULT, LagramConfig.messageTickStyle);
     }
 
 

@@ -167,7 +167,12 @@ public final class LagramConfig {
     public static int glassSpatialTwist = 95;
     public static boolean harmonyLightInBlurMode = false;
     public static volatile int liquidGlassTuningVersion = 1;
+    public static final int TICK_STYLE_DEFAULT = 0;
+    public static final int TICK_STYLE_FLUID = 1;
+    public static final int TICK_STYLE_CRYSTAL = 2;
+
     public static boolean glassMessagesBorder = true;
+    public static int messageTickStyle = TICK_STYLE_DEFAULT;
     public static boolean chatEdgeBlur = true;
     public static int folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
     public static boolean showFolderCounters = true;
@@ -178,10 +183,22 @@ public final class LagramConfig {
     public static final int MAIN_TABS_WIDTH_COMPACT = 1;
     public static final int MAIN_TABS_WIDTH_WIDE = 2;
 
+    public static final int MAIN_TABS_LABEL_ACTIVE_ONLY = 0;
+    public static final int MAIN_TABS_LABEL_ALWAYS = 1;
+    public static final int MAIN_TABS_LABEL_ICONS_ONLY = 2;
+
+    public static final int MAIN_TABS_PILL_GLASS = 0;
+    public static final int MAIN_TABS_PILL_CHIP = 1;
+    public static final int MAIN_TABS_PILL_OUTLINE = 2;
+    public static final int MAIN_TABS_PILL_SOLID = 3;
+    public static final int MAIN_TABS_PILL_TEXT = 4;
+
+    public static final int MAIN_TABS_PRESET_CUSTOM = -1;
     public static final int MAIN_TABS_PRESET_CLASSIC = 0;
     public static final int MAIN_TABS_PRESET_MINIMAL = 1;
     public static final int MAIN_TABS_PRESET_ICONS_ONLY = 2;
     public static final int MAIN_TABS_PRESET_FULL = 3;
+    public static final int MAIN_TABS_PRESET_EXPANDING = 4;
 
     public static boolean mainTabsShowContacts = true;
     public static boolean mainTabsShowCalls = false;
@@ -199,25 +216,35 @@ public final class LagramConfig {
     public static boolean chatHeaderOnlineDot = true;
 
     public static boolean mainTabsShowLabels = true;
+    public static int mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
     public static boolean mainTabsShowBadge = true;
     public static boolean mainTabsShowBottomFade = true;
     public static int mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
+    public static boolean mainTabsBarGlass = true;
+    public static int mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
+    public static boolean mainTabsPillGlass = true;
+    public static boolean mainTabsPillAccentTint = true;
 
     // Top Folder Tabs customization
     public static final int FOLDER_INDICATOR_GLASS = 0;
     public static final int FOLDER_INDICATOR_PILL = 1;
     public static final int FOLDER_INDICATOR_LINE = 2;
     public static final int FOLDER_INDICATOR_TEXT = 3;
+    public static final int FOLDER_INDICATOR_OUTLINE = 4;
+    public static final int FOLDER_INDICATOR_DOT = 5;
 
     public static final int FOLDER_CONTAINER_GLASS = 0;
     public static final int FOLDER_CONTAINER_FLAT = 1;
     public static final int FOLDER_CONTAINER_TRANSPARENT = 2;
+    public static final int FOLDER_CONTAINER_TINTED = 3;
 
     public static final int FOLDER_COUNTER_GLASS = 0;
     public static final int FOLDER_COUNTER_FLOATING = 1;
     public static final int FOLDER_COUNTER_DOT = 2;
     public static final int FOLDER_COUNTER_NONE = 3;
     public static final int FOLDER_COUNTER_TEXT = 4;
+    public static final int FOLDER_COUNTER_ACCENT = 5;
+    public static final int FOLDER_COUNTER_OUTLINE = 6;
     // Backward-compatible aliases
     public static final int FOLDER_COUNTER_PILL = FOLDER_COUNTER_GLASS;
     public static final int FOLDER_COUNTER_COMPACT = FOLDER_COUNTER_FLOATING;
@@ -228,14 +255,17 @@ public final class LagramConfig {
     public static final int FOLDER_PRESET_ICON_TEXT = 4;
     public static final int FOLDER_PRESET_ICONS_ONLY = 5;
     public static final int FOLDER_PRESET_LINE = 6;
+    public static final int FOLDER_PRESET_OUTLINE = 7;
 
     public static int folderTabsIndicator = FOLDER_INDICATOR_GLASS;
     public static int folderTabsContainer = FOLDER_CONTAINER_GLASS;
     public static int folderTabsCounter = FOLDER_COUNTER_PILL;
     public static boolean folderTabsCompact = false;
     public static boolean folderTabsCentered = false;
-    public static boolean folderTabsGlassAccentTint = false;
+    public static boolean folderTabsGlassEnabled = true;
+    public static boolean folderTabsGlassAccentTint = true;
     public static boolean folderTabsAbbreviateCount = true;
+    public static int lastSelectedFolderId = -1;
 
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
@@ -372,6 +402,7 @@ public final class LagramConfig {
             glassSpatialTwist = clampInt(prefs.getInt("glassSpatialTwist", 95), 0, 180);
             harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
             glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
+            messageTickStyle = clampInt(prefs.getInt("messageTickStyle", TICK_STYLE_DEFAULT), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
             chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
             folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
             showFolderCounters = prefs.getBoolean("showFolderCounters", true);
@@ -389,17 +420,32 @@ public final class LagramConfig {
             chatHeaderSubtitleMode = Math.max(0, Math.min(2, prefs.getInt("chatHeaderSubtitleMode", CHAT_HEADER_SUBTITLE_FULL)));
             chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
             chatHeaderOnlineDot = prefs.getBoolean("chatHeaderOnlineDot", true);
-            mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
+            if (prefs.contains("mainTabsLabelMode")) {
+                mainTabsLabelMode = clampInt(prefs.getInt("mainTabsLabelMode", MAIN_TABS_LABEL_ACTIVE_ONLY), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
+                mainTabsShowLabels = mainTabsLabelMode != MAIN_TABS_LABEL_ICONS_ONLY;
+            } else if (prefs.contains("mainTabsShowLabels")) {
+                mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
+                mainTabsLabelMode = mainTabsShowLabels ? MAIN_TABS_LABEL_ALWAYS : MAIN_TABS_LABEL_ICONS_ONLY;
+            } else {
+                mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
+                mainTabsShowLabels = true;
+            }
             mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
             mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
             mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
-            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_GLASS), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT);
-            folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_GLASS), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT);
-            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT);
+            mainTabsBarGlass = prefs.getBoolean("mainTabsBarGlass", true);
+            mainTabsPillStyle = clampInt(prefs.getInt("mainTabsPillStyle", MAIN_TABS_PILL_GLASS), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_TEXT);
+            mainTabsPillGlass = prefs.getBoolean("mainTabsPillGlass", true);
+            mainTabsPillAccentTint = prefs.getBoolean("mainTabsPillAccentTint", true);
+            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_GLASS), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT);
+            folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_GLASS), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
+            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
             folderTabsCompact = prefs.getBoolean("folderTabsCompact", false);
             folderTabsCentered = prefs.getBoolean("folderTabsCentered", false);
-            folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", false);
+            folderTabsGlassEnabled = prefs.getBoolean("folderTabsGlassEnabled", true);
+            folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", true);
             folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
+            lastSelectedFolderId = prefs.getInt("lastSelectedFolderId", -1);
 
             // Chats & Message Focus
             messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -820,6 +866,12 @@ public final class LagramConfig {
         return glassMessagesBorder;
     }
 
+    public static void setMessageTickStyle(int style) {
+        ensureLoaded();
+        messageTickStyle = clampInt(style, TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
+        saveInt("messageTickStyle", messageTickStyle);
+    }
+
     public static boolean toggleChatEdgeBlur() {
         ensureLoaded();
         chatEdgeBlur = !chatEdgeBlur;
@@ -897,8 +949,18 @@ public final class LagramConfig {
     public static boolean toggleMainTabsShowLabels() {
         ensureLoaded();
         mainTabsShowLabels = !mainTabsShowLabels;
+        mainTabsLabelMode = mainTabsShowLabels ? MAIN_TABS_LABEL_ALWAYS : MAIN_TABS_LABEL_ICONS_ONLY;
         saveBoolean("mainTabsShowLabels", mainTabsShowLabels);
+        saveInt("mainTabsLabelMode", mainTabsLabelMode);
         return mainTabsShowLabels;
+    }
+
+    public static void setMainTabsLabelMode(int mode) {
+        ensureLoaded();
+        mainTabsLabelMode = clampInt(mode, MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
+        mainTabsShowLabels = mainTabsLabelMode != MAIN_TABS_LABEL_ICONS_ONLY;
+        saveInt("mainTabsLabelMode", mainTabsLabelMode);
+        saveBoolean("mainTabsShowLabels", mainTabsShowLabels);
     }
 
     public static boolean toggleMainTabsShowBadge() {
@@ -921,21 +983,48 @@ public final class LagramConfig {
         saveInt("mainTabsWidthMode", mainTabsWidthMode);
     }
 
+    public static boolean toggleMainTabsBarGlass() {
+        ensureLoaded();
+        mainTabsBarGlass = !mainTabsBarGlass;
+        saveBoolean("mainTabsBarGlass", mainTabsBarGlass);
+        return mainTabsBarGlass;
+    }
+
+    public static void setMainTabsPillStyle(int style) {
+        ensureLoaded();
+        mainTabsPillStyle = clampInt(style, MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_TEXT);
+        saveInt("mainTabsPillStyle", mainTabsPillStyle);
+    }
+
+    public static boolean toggleMainTabsPillGlass() {
+        ensureLoaded();
+        mainTabsPillGlass = !mainTabsPillGlass;
+        saveBoolean("mainTabsPillGlass", mainTabsPillGlass);
+        return mainTabsPillGlass;
+    }
+
+    public static boolean toggleMainTabsPillAccentTint() {
+        ensureLoaded();
+        mainTabsPillAccentTint = !mainTabsPillAccentTint;
+        saveBoolean("mainTabsPillAccentTint", mainTabsPillAccentTint);
+        return mainTabsPillAccentTint;
+    }
+
     public static void setFolderTabsIndicator(int mode) {
         ensureLoaded();
-        folderTabsIndicator = clampInt(mode, FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT);
+        folderTabsIndicator = clampInt(mode, FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT);
         saveInt("folderTabsIndicator", folderTabsIndicator);
     }
 
     public static void setFolderTabsContainer(int mode) {
         ensureLoaded();
-        folderTabsContainer = clampInt(mode, FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT);
+        folderTabsContainer = clampInt(mode, FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
         saveInt("folderTabsContainer", folderTabsContainer);
     }
 
     public static void setFolderTabsCounter(int mode) {
         ensureLoaded();
-        folderTabsCounter = clampInt(mode, FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT);
+        folderTabsCounter = clampInt(mode, FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
         saveInt("folderTabsCounter", folderTabsCounter);
     }
 
@@ -958,6 +1047,20 @@ public final class LagramConfig {
         folderTabsGlassAccentTint = !folderTabsGlassAccentTint;
         saveBoolean("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
         return folderTabsGlassAccentTint;
+    }
+
+    public static boolean toggleFolderTabsGlassEnabled() {
+        ensureLoaded();
+        folderTabsGlassEnabled = !folderTabsGlassEnabled;
+        saveBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled);
+        return folderTabsGlassEnabled;
+    }
+
+    public static void setLastSelectedFolderId(int folderId) {
+        ensureLoaded();
+        if (lastSelectedFolderId == folderId) return;
+        lastSelectedFolderId = folderId;
+        saveInt("lastSelectedFolderId", lastSelectedFolderId);
     }
 
     public static boolean toggleFolderTabsAbbreviateCount() {
@@ -1002,6 +1105,14 @@ public final class LagramConfig {
                 folderTabsStyle = FOLDER_TABS_ICON_ONLY;
                 folderTabsCompact = true;
                 folderTabsCentered = true;
+                break;
+            case FOLDER_PRESET_OUTLINE:
+                folderTabsIndicator = FOLDER_INDICATOR_OUTLINE;
+                folderTabsContainer = FOLDER_CONTAINER_GLASS;
+                folderTabsCounter = FOLDER_COUNTER_OUTLINE;
+                folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
+                folderTabsCompact = false;
+                folderTabsCentered = false;
                 break;
             case FOLDER_PRESET_LINE:
                 folderTabsIndicator = FOLDER_INDICATOR_LINE;
@@ -1061,6 +1172,11 @@ public final class LagramConfig {
                 && folderTabsCompact && folderTabsCentered) {
             return FOLDER_PRESET_ICONS_ONLY;
         }
+        if (folderTabsIndicator == FOLDER_INDICATOR_OUTLINE && folderTabsContainer == FOLDER_CONTAINER_GLASS
+                && folderTabsCounter == FOLDER_COUNTER_OUTLINE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
+                && !folderTabsCompact && !folderTabsCentered) {
+            return FOLDER_PRESET_OUTLINE;
+        }
         if (folderTabsIndicator == FOLDER_INDICATOR_LINE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT
                 && folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
                 && !folderTabsCompact && !folderTabsCentered) {
@@ -1081,9 +1197,66 @@ public final class LagramConfig {
         return count;
     }
 
+    public static int getCurrentMainTabsPreset() {
+        ensureLoaded();
+        if (!mainTabsBarGlass || !mainTabsShowBadge) {
+            return MAIN_TABS_PRESET_CUSTOM;
+        }
+        if (mainTabsLabelMode == MAIN_TABS_LABEL_ACTIVE_ONLY
+                && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
+                && mainTabsShowBottomFade
+                && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
+                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+            return MAIN_TABS_PRESET_EXPANDING;
+        }
+        if (mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
+                && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
+                && mainTabsShowBottomFade
+                && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
+                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+            return MAIN_TABS_PRESET_CLASSIC;
+        }
+        if (mainTabsLabelMode == MAIN_TABS_LABEL_ACTIVE_ONLY
+                && mainTabsWidthMode == MAIN_TABS_WIDTH_COMPACT
+                && mainTabsShowBottomFade
+                && !mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
+                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+            return MAIN_TABS_PRESET_MINIMAL;
+        }
+        if (mainTabsLabelMode == MAIN_TABS_LABEL_ICONS_ONLY
+                && mainTabsWidthMode == MAIN_TABS_WIDTH_COMPACT
+                && !mainTabsShowBottomFade
+                && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
+                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+            return MAIN_TABS_PRESET_ICONS_ONLY;
+        }
+        if (mainTabsLabelMode == MAIN_TABS_LABEL_ACTIVE_ONLY
+                && mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE
+                && mainTabsShowBottomFade
+                && mainTabsShowContacts && mainTabsShowCalls && mainTabsShowSettings
+                && mainTabsShowProfile && mainTabsShowSaved && !mainTabsShowLagram) {
+            return MAIN_TABS_PRESET_FULL;
+        }
+        return MAIN_TABS_PRESET_CUSTOM;
+    }
+
     public static void applyMainTabsPreset(int preset) {
         ensureLoaded();
         switch (preset) {
+            case MAIN_TABS_PRESET_EXPANDING:
+                mainTabsShowContacts = true;
+                mainTabsShowCalls = false;
+                mainTabsShowSettings = true;
+                mainTabsShowProfile = true;
+                mainTabsShowSaved = false;
+                mainTabsShowLagram = false;
+                mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
+                mainTabsShowLabels = true;
+                mainTabsShowBadge = true;
+                mainTabsShowBottomFade = true;
+                mainTabsBarGlass = true;
+                mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
+                break;
             case MAIN_TABS_PRESET_MINIMAL:
                 mainTabsShowContacts = false;
                 mainTabsShowCalls = false;
@@ -1091,9 +1264,11 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
+                mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
                 mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
+                mainTabsBarGlass = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_COMPACT;
                 break;
             case MAIN_TABS_PRESET_ICONS_ONLY:
@@ -1103,9 +1278,11 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
+                mainTabsLabelMode = MAIN_TABS_LABEL_ICONS_ONLY;
                 mainTabsShowLabels = false;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = false;
+                mainTabsBarGlass = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_COMPACT;
                 break;
             case MAIN_TABS_PRESET_FULL:
@@ -1115,9 +1292,11 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = true;
                 mainTabsShowLagram = false;
+                mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
                 mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
+                mainTabsBarGlass = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_WIDE;
                 break;
             case MAIN_TABS_PRESET_CLASSIC:
@@ -1128,9 +1307,11 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
+                mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
                 mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
+                mainTabsBarGlass = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
                 break;
         }
@@ -1144,9 +1325,11 @@ public final class LagramConfig {
                     .putBoolean("mainTabsShowProfile", mainTabsShowProfile)
                     .putBoolean("mainTabsShowSaved", mainTabsShowSaved)
                     .putBoolean("mainTabsShowLagram", mainTabsShowLagram)
+                    .putInt("mainTabsLabelMode", mainTabsLabelMode)
                     .putBoolean("mainTabsShowLabels", mainTabsShowLabels)
                     .putBoolean("mainTabsShowBadge", mainTabsShowBadge)
                     .putBoolean("mainTabsShowBottomFade", mainTabsShowBottomFade)
+                    .putBoolean("mainTabsBarGlass", mainTabsBarGlass)
                     .putInt("mainTabsWidthMode", mainTabsWidthMode)
                     .apply();
         }
@@ -1960,6 +2143,7 @@ public final class LagramConfig {
             obj.put("glassSpatialTwist", glassSpatialTwist);
             obj.put("harmonyLightInBlurMode", harmonyLightInBlurMode);
             obj.put("glassMessagesBorder", glassMessagesBorder);
+            obj.put("messageTickStyle", messageTickStyle);
             obj.put("chatEdgeBlur", chatEdgeBlur);
             obj.put("folderTabsStyle", folderTabsStyle);
             obj.put("showFolderCounters", showFolderCounters);
@@ -1976,16 +2160,23 @@ public final class LagramConfig {
             obj.put("chatHeaderQuickCall", chatHeaderQuickCall);
             obj.put("chatHeaderOnlineDot", chatHeaderOnlineDot);
             obj.put("mainTabsShowLabels", mainTabsShowLabels);
+            obj.put("mainTabsLabelMode", mainTabsLabelMode);
             obj.put("mainTabsShowBadge", mainTabsShowBadge);
             obj.put("mainTabsShowBottomFade", mainTabsShowBottomFade);
             obj.put("mainTabsWidthMode", mainTabsWidthMode);
+            obj.put("mainTabsBarGlass", mainTabsBarGlass);
+            obj.put("mainTabsPillStyle", mainTabsPillStyle);
+            obj.put("mainTabsPillGlass", mainTabsPillGlass);
+            obj.put("mainTabsPillAccentTint", mainTabsPillAccentTint);
             obj.put("folderTabsIndicator", folderTabsIndicator);
             obj.put("folderTabsContainer", folderTabsContainer);
             obj.put("folderTabsCounter", folderTabsCounter);
             obj.put("folderTabsCompact", folderTabsCompact);
             obj.put("folderTabsCentered", folderTabsCentered);
             obj.put("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
+            obj.put("folderTabsGlassEnabled", folderTabsGlassEnabled);
             obj.put("folderTabsAbbreviateCount", folderTabsAbbreviateCount);
+            obj.put("lastSelectedFolderId", lastSelectedFolderId);
             obj.put("messageFocusEnabled", messageFocusEnabled);
             obj.put("messageFocusBlur", messageFocusBlur);
             obj.put("messageFocusStyle", messageFocusStyle);
@@ -2106,6 +2297,7 @@ public final class LagramConfig {
             if (obj.has("glassSpatialTwist")) editor.putInt("glassSpatialTwist", clampInt(obj.getInt("glassSpatialTwist"), 0, 180));
             if (obj.has("harmonyLightInBlurMode")) editor.putBoolean("harmonyLightInBlurMode", obj.getBoolean("harmonyLightInBlurMode"));
             if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
+            if (obj.has("messageTickStyle")) editor.putInt("messageTickStyle", clampInt(obj.getInt("messageTickStyle"), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL));
             if (obj.has("chatEdgeBlur")) editor.putBoolean("chatEdgeBlur", obj.getBoolean("chatEdgeBlur"));
             if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", clampInt(obj.getInt("folderTabsStyle"), FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY));
             if (obj.has("showFolderCounters")) editor.putBoolean("showFolderCounters", obj.getBoolean("showFolderCounters"));
@@ -2122,16 +2314,23 @@ public final class LagramConfig {
             if (obj.has("chatHeaderQuickCall")) editor.putBoolean("chatHeaderQuickCall", obj.getBoolean("chatHeaderQuickCall"));
             if (obj.has("chatHeaderOnlineDot")) editor.putBoolean("chatHeaderOnlineDot", obj.getBoolean("chatHeaderOnlineDot"));
             if (obj.has("mainTabsShowLabels")) editor.putBoolean("mainTabsShowLabels", obj.getBoolean("mainTabsShowLabels"));
+            if (obj.has("mainTabsLabelMode")) editor.putInt("mainTabsLabelMode", clampInt(obj.getInt("mainTabsLabelMode"), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY));
             if (obj.has("mainTabsShowBadge")) editor.putBoolean("mainTabsShowBadge", obj.getBoolean("mainTabsShowBadge"));
             if (obj.has("mainTabsShowBottomFade")) editor.putBoolean("mainTabsShowBottomFade", obj.getBoolean("mainTabsShowBottomFade"));
             if (obj.has("mainTabsWidthMode")) editor.putInt("mainTabsWidthMode", clampInt(obj.getInt("mainTabsWidthMode"), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE));
-            if (obj.has("folderTabsIndicator")) editor.putInt("folderTabsIndicator", clampInt(obj.getInt("folderTabsIndicator"), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT));
-            if (obj.has("folderTabsContainer")) editor.putInt("folderTabsContainer", clampInt(obj.getInt("folderTabsContainer"), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT));
-            if (obj.has("folderTabsCounter")) editor.putInt("folderTabsCounter", clampInt(obj.getInt("folderTabsCounter"), FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT));
+            if (obj.has("mainTabsBarGlass")) editor.putBoolean("mainTabsBarGlass", obj.getBoolean("mainTabsBarGlass"));
+            if (obj.has("mainTabsPillStyle")) editor.putInt("mainTabsPillStyle", clampInt(obj.getInt("mainTabsPillStyle"), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_TEXT));
+            if (obj.has("mainTabsPillGlass")) editor.putBoolean("mainTabsPillGlass", obj.getBoolean("mainTabsPillGlass"));
+            if (obj.has("mainTabsPillAccentTint")) editor.putBoolean("mainTabsPillAccentTint", obj.getBoolean("mainTabsPillAccentTint"));
+            if (obj.has("folderTabsIndicator")) editor.putInt("folderTabsIndicator", clampInt(obj.getInt("folderTabsIndicator"), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT));
+            if (obj.has("folderTabsContainer")) editor.putInt("folderTabsContainer", clampInt(obj.getInt("folderTabsContainer"), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED));
+            if (obj.has("folderTabsCounter")) editor.putInt("folderTabsCounter", clampInt(obj.getInt("folderTabsCounter"), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE));
             if (obj.has("folderTabsCompact")) editor.putBoolean("folderTabsCompact", obj.getBoolean("folderTabsCompact"));
             if (obj.has("folderTabsCentered")) editor.putBoolean("folderTabsCentered", obj.getBoolean("folderTabsCentered"));
             if (obj.has("folderTabsGlassAccentTint")) editor.putBoolean("folderTabsGlassAccentTint", obj.getBoolean("folderTabsGlassAccentTint"));
+            if (obj.has("folderTabsGlassEnabled")) editor.putBoolean("folderTabsGlassEnabled", obj.getBoolean("folderTabsGlassEnabled"));
             if (obj.has("folderTabsAbbreviateCount")) editor.putBoolean("folderTabsAbbreviateCount", obj.getBoolean("folderTabsAbbreviateCount"));
+            if (obj.has("lastSelectedFolderId")) editor.putInt("lastSelectedFolderId", obj.getInt("lastSelectedFolderId"));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
             if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
@@ -2253,6 +2452,7 @@ public final class LagramConfig {
         harmonyLightInBlurMode = false;
         liquidGlassTuningVersion++;
         glassMessagesBorder = true;
+        messageTickStyle = TICK_STYLE_DEFAULT;
         chatEdgeBlur = true;
         folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
         showFolderCounters = true;
@@ -2264,16 +2464,23 @@ public final class LagramConfig {
         mainTabsShowSaved = false;
         mainTabsShowLagram = false;
         mainTabsShowLabels = true;
+        mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
         mainTabsShowBadge = true;
         mainTabsShowBottomFade = true;
         mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
+        mainTabsBarGlass = true;
+        mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
+        mainTabsPillGlass = true;
+        mainTabsPillAccentTint = true;
         folderTabsIndicator = FOLDER_INDICATOR_GLASS;
         folderTabsContainer = FOLDER_CONTAINER_GLASS;
         folderTabsCounter = FOLDER_COUNTER_PILL;
         folderTabsCompact = false;
         folderTabsCentered = false;
-        folderTabsGlassAccentTint = false;
+        folderTabsGlassEnabled = true;
+        folderTabsGlassAccentTint = true;
         folderTabsAbbreviateCount = true;
+        lastSelectedFolderId = -1;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;

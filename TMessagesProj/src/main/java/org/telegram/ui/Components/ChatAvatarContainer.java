@@ -1906,9 +1906,20 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         View sub = getSubtitleTextView();
         if (sub == null) return;
         if (parentFragment == null && !glassMode && !separatedAvatar) return;
+        final CharSequence currentText;
+        if (subtitleTextView != null) {
+            currentText = subtitleTextView.getText();
+        } else if (animatedSubtitleTextView != null) {
+            currentText = animatedSubtitleTextView.getText();
+        } else {
+            currentText = null;
+        }
+        final boolean hasText = !TextUtils.isEmpty(currentText) || !TextUtils.isEmpty(lastSubtitle);
         final int mode = org.telegram.messenger.LagramConfig.chatHeaderSubtitleMode;
         final boolean shouldShow;
-        if (mode == org.telegram.messenger.LagramConfig.CHAT_HEADER_SUBTITLE_HIDDEN) {
+        if (!hasText) {
+            shouldShow = false;
+        } else if (mode == org.telegram.messenger.LagramConfig.CHAT_HEADER_SUBTITLE_HIDDEN) {
             shouldShow = false;
         } else if (mode == org.telegram.messenger.LagramConfig.CHAT_HEADER_SUBTITLE_ONLINE_ONLY) {
             shouldShow = lagramUserOnline || lagramSubtitleActiveStatus;

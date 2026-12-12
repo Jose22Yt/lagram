@@ -508,8 +508,11 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                 checkChanged = true;
                 break;
         }
-        if (checkChanged && view instanceof LagramSettingsComponents.IconSwitchCell) {
-            ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
+        if (checkChanged) {
+            item.checked = newVal;
+            if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
+            }
         }
     }
 

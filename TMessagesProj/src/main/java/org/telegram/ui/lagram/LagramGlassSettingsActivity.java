@@ -84,7 +84,9 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         if (preview != null) {
             preview.refreshShaderTuningOnly();
         }
-        if (actionBar != null) {
+        if (simpleActionBar != null) {
+            simpleActionBar.invalidate();
+        } else if (actionBar != null) {
             actionBar.invalidate();
         }
     };
@@ -146,10 +148,14 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         if (preview != null) {
             preview.refreshGlass();
         }
-        if (actionBar != null) {
+        if (simpleActionBar != null) {
+            simpleActionBar.updateColors();
+            simpleActionBar.invalidate();
+        } else if (actionBar != null) {
             actionBar.updateColors();
             actionBar.invalidate();
         }
+        glassEngine.invalidate();
         if (fragmentView != null) {
             fragmentView.invalidate();
         }
@@ -289,11 +295,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             });
             presentFragment(picker);
             return;
-        } else if (item.id == CYCLE_BACKDROP) {
-            backdropIndex = (backdropIndex + 1) % BACKDROP_NAMES.length;
-            if (preview != null) preview.setBackdropIndex(backdropIndex);
-            listView.adapter.update(true);
-            return;
         } else if (item.id == SWITCH_BLUR) {
             final boolean nextBlur = !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
             LiteMode.toggleFlag(LiteMode.FLAG_CHAT_BLUR, nextBlur);
@@ -302,12 +303,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             }
             LiteMode.savePreference();
             notifyGlassChanged();
-            listView.adapter.update(true);
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
         } else if (item.id == SWITCH_HARMONY_IN_BLUR) {
             LagramConfig.setHarmonyLightInBlurMode(!LagramConfig.harmonyLightInBlurMode);
             notifyGlassChanged();
-            listView.adapter.update(true);
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
         } else if (item.id == SWITCH_LIQUID_GLASS) {
             final boolean currentlyOn = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR) && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
@@ -318,12 +319,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, nextGlass);
             LiteMode.savePreference();
             notifyGlassChanged();
-            listView.adapter.update(true);
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
         } else if (item.id == RESET_GLASS) {
             LagramConfig.resetLiquidGlassTuning();
             notifyGlassChanged();
-            listView.adapter.update(true);
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
         }
     }
 

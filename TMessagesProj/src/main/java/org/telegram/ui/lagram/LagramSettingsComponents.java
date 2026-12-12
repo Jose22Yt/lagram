@@ -804,7 +804,13 @@ public final class LagramSettingsComponents {
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
                 int[] meta = (int[]) item.object; // [min, max, defVal]
                 String unit = item.textValue != null ? item.textValue.toString() : "";
-                ((InlineSliderCell) view).bind(item.text, meta[0], meta[1], item.intValue, meta[2], unit, item.intCallback, divider);
+                final Utilities.Callback<Integer> cb = item.intCallback;
+                ((InlineSliderCell) view).bind(item.text, meta[0], meta[1], item.intValue, meta[2], unit, val -> {
+                    item.intValue = val;
+                    if (cb != null) {
+                        cb.run(val);
+                    }
+                }, divider);
             }
 
             @Override
@@ -844,6 +850,11 @@ public final class LagramSettingsComponents {
         private BackgroundGradientDrawable.Disposable backgroundGradientDisposable;
         private ColorDrawable fallbackBgDrawable;
         private int mode = -1;
+        private boolean previewOutgoingRead = true;
+        private final Paint edgeTopPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint edgeBottomPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int lastEdgeH = -1;
+        private boolean lastEdgeDark;
         private ActionBarPopupWindow.ActionBarPopupWindowLayout menuPreview;
         private LagramMessageMenuBar menuBar;
         private int menuStyle = -1;
@@ -854,7 +865,14 @@ public final class LagramSettingsComponents {
             this.resourcesProvider = resourcesProvider;
             setWillNotDraw(false);
             setOrientation(LinearLayout.VERTICAL);
-            setPadding(0, dp(10), 0, dp(10));
+            setPadding(0, dp(14), 0, dp(14));
+            setOnClickListener(v -> {
+                if (mode == MODE_BUBBLES_AND_GLASS) {
+                    previewOutgoingRead = !previewOutgoingRead;
+                    buildMessages(MODE_BUBBLES_AND_GLASS);
+                    refreshPreview();
+                }
+            });
 
             int currentAccount = UserConfig.selectedAccount;
             for (int a = 0; a < cells.length; a++) {
@@ -890,18 +908,23 @@ public final class LagramSettingsComponents {
             cells[1].setVisibility(focus ? GONE : VISIBLE);
             if (!focus) {
                 cells[1].setMessageObject(createMessage(currentAccount, selfId, 2, now,
-                        LocaleController.getString(R.string.LagramPreviewOutgoing), true),
+                        LocaleController.getString(R.string.LagramPreviewOutgoing), true, !previewOutgoingRead),
                         null, false, false, false);
             }
         }
 
         private static MessageObject createMessage(int account, long selfId, int id, int time, String text, boolean outgoing) {
+            return createMessage(account, selfId, id, time, text, outgoing, false);
+        }
+
+        private static MessageObject createMessage(int account, long selfId, int id, int time, String text, boolean outgoing, boolean unread) {
             TLRPC.Message message = new TLRPC.TL_message();
             message.id = id;
             message.date = time;
             message.message = text;
             message.flags = 256;
             message.out = outgoing;
+            message.unread = unread;
             message.dialog_id = 1;
             message.peer_id = new TLRPC.TL_peerUser();
             message.peer_id.user_id = outgoing ? 0 : selfId;
@@ -1019,6 +1042,28 @@ public final class LagramSettingsComponents {
                     cell.setBackgroundTopY(true);
                     cell.currentBackgroundDrawable.draw(canvas);
                     canvas.restore();
+                }
+            }
+        }
+
+        @Override
+        protected void dispatchDraw(@NonNull Canvas canvas) {
+            super.dispatchDraw(canvas);
+            if (mode == MODE_BUBBLES_AND_GLASS && LagramConfig.chatEdgeBlur) {
+                final int h = getHeight();
+                final int w = getWidth();
+                final int edgeH = dp(18);
+                if (h > edgeH * 2 && w > 0) {
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    if (lastEdgeH != h || lastEdgeDark != isDark) {
+                        lastEdgeH = h;
+                        lastEdgeDark = isDark;
+                        final int cEdge = isDark ? 0x5A0A0D12 : 0x6EFFFFFF;
+                        edgeTopPaint.setShader(new android.graphics.LinearGradient(0, 0, 0, edgeH, cEdge, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
+                        edgeBottomPaint.setShader(new android.graphics.LinearGradient(0, h - edgeH, 0, h, 0x00000000, cEdge, android.graphics.Shader.TileMode.CLAMP));
+                    }
+                    canvas.drawRect(0, 0, w, edgeH, edgeTopPaint);
+                    canvas.drawRect(0, h - edgeH, w, h, edgeBottomPaint);
                 }
             }
         }
@@ -1747,6 +1792,10 @@ public final class LagramSettingsComponents {
         private final Theme.ResourcesProvider resourcesProvider;
         private final View fadeStrip;
         private final MainTabsLayout capsuleRow;
+        private final BlurredBackgroundDrawable glassBarBackground;
+        private android.graphics.drawable.Drawable solidBarBackground;
+        private int lastSolidBgColor;
+        private boolean lastSolidDark;
         private final GlassTabView chatsTab;
         private final GlassTabView newsTab;
         private final GlassTabView contactsTab;
@@ -1779,10 +1828,10 @@ public final class LagramSettingsComponents {
             capsuleRow = new MainTabsLayout(context, resourcesProvider);
             int padding = dp(DialogsActivity.MAIN_TABS_MARGIN + 4);
             capsuleRow.setPadding(padding, padding, padding, padding);
-            BlurredBackgroundDrawable barBackground = glassFactory.create(capsuleRow, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
-            barBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-            barBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
-            capsuleRow.setBackground(barBackground);
+            glassBarBackground = glassFactory.create(capsuleRow, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
+            glassBarBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+            glassBarBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
+            capsuleRow.setBackground(glassBarBackground);
             stage.addView(capsuleRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                     DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
@@ -1794,6 +1843,10 @@ public final class LagramSettingsComponents {
             profileTab = addTab(GlassTabView.createAvatar(context, resourcesProvider, currentAccount, R.string.MainTabsProfile));
             profileTab.updateUserAvatar(currentAccount);
             savedTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages));
+            String savedLabel = LocaleController.getString(R.string.SavedMessages);
+            if (savedLabel != null && savedLabel.length() > 11) {
+                savedTab.setText(savedLabel.toLowerCase().contains("guardad") ? "Guardados" : "Saved");
+            }
             lagramTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings));
             lagramTab.setText("Lagram");
 
@@ -1812,15 +1865,37 @@ public final class LagramSettingsComponents {
             if (selectedTab == tab) {
                 return;
             }
-            selectedTab.setSelected(false, animated);
             selectedTab = tab;
-            selectedTab.setSelected(true, animated);
+            capsuleRow.setTabSelected(tab, animated);
             capsuleRow.invalidate();
         }
 
         private void setTabVisible(GlassTabView tab, boolean visible) {
             capsuleRow.setViewVisible(tab, visible, false);
             tab.setVisibility(visible ? VISIBLE : GONE);
+        }
+
+        private void updatePreviewBarBackground() {
+            if (LagramConfig.mainTabsBarGlass) {
+                if (capsuleRow.getBackground() != glassBarBackground) {
+                    capsuleRow.setBackground(glassBarBackground);
+                }
+                return;
+            }
+            final boolean isDark = Theme.isCurrentThemeDark();
+            final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            if (solidBarBackground == null || lastSolidBgColor != bg || lastSolidDark != isDark) {
+                lastSolidBgColor = bg;
+                lastSolidDark = isDark;
+                GradientDrawable gd = new GradientDrawable();
+                gd.setShape(GradientDrawable.RECTANGLE);
+                gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+                gd.setColor(bg);
+                gd.setStroke(dp(1), isDark ? 0x18FFFFFF : 0x160F172A);
+                int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                solidBarBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
+            }
+            capsuleRow.setBackground(solidBarBackground);
         }
 
         public void rebuildPreview() {
@@ -1839,12 +1914,23 @@ public final class LagramSettingsComponents {
             if (!capsuleRow.isViewVisible(selectedTab)) {
                 selectTab(chatsTab, false);
             }
-            boolean showLabels = LagramConfig.mainTabsShowLabels;
+            final int visibleCount = LagramConfig.getMainTabsVisibleCount();
+            final int labelMode = LagramConfig.mainTabsLabelMode;
+            final int widthMode = LagramConfig.mainTabsWidthMode;
+            final int pillStyle = LagramConfig.mainTabsPillStyle;
+            final boolean pillGlass = LagramConfig.mainTabsPillGlass;
+            final boolean pillAccentTint = LagramConfig.mainTabsPillAccentTint;
+            final boolean dense = visibleCount >= 6;
             for (int i = 0; i < capsuleRow.getChildCount(); i++) {
-                ((GlassTabView) capsuleRow.getChildAt(i)).setLabelVisible(showLabels);
+                View child = capsuleRow.getChildAt(i);
+                if (child instanceof GlassTabView) {
+                    ((GlassTabView) child).applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
+                }
             }
-            capsuleRow.setMaxWidth(MainTabsLayout.getLagramMaxWidth(
-                    LagramConfig.getMainTabsVisibleCount(), showLabels, LagramConfig.mainTabsWidthMode));
+            updatePreviewBarBackground();
+            capsuleRow.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint);
+            capsuleRow.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode));
+            capsuleRow.requestLayout();
             updateUnreadCount();
         }
 
@@ -2227,6 +2313,8 @@ public final class LagramSettingsComponents {
     // Inline compact selector row ("Title .......... Value ↕") that opens a sleek rounded floating
     // menu anchored beside the row with a soft full-radius pill around the active choice.
     // =============================================================================================
+    private static java.lang.ref.WeakReference<PopupWindow> activeCompactPopup;
+
     public static void showCompactDropdownPopup(
             View anchor,
             String[] options,
@@ -2237,11 +2325,19 @@ public final class LagramSettingsComponents {
         if (anchor == null || anchor.getContext() == null || !anchor.isAttachedToWindow() || options == null || options.length == 0) {
             return;
         }
+        if (activeCompactPopup != null) {
+            PopupWindow prev = activeCompactPopup.get();
+            if (prev != null && prev.isShowing()) {
+                try { prev.dismiss(); } catch (Throwable ignore) {}
+            }
+            activeCompactPopup = null;
+        }
         final Context context = anchor.getContext();
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
 
         final LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
+        card.setMinimumWidth(dp(196));
         card.setPadding(dp(6), dp(6), dp(6), dp(6));
 
         final GradientDrawable cardBg = new GradientDrawable();
@@ -2257,7 +2353,8 @@ public final class LagramSettingsComponents {
         itemsBox.setOrientation(LinearLayout.VERTICAL);
 
         final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        final int activePillBg = isDark ? 0x1EFFFFFF : 0x120F172A;
+        final int accentColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+        final int activePillBg = ColorUtils.setAlphaComponent(accentColor, isDark ? 44 : 28);
 
         final PopupWindow[] popupHolder = new PopupWindow[1];
 
@@ -2269,7 +2366,7 @@ public final class LagramSettingsComponents {
             row.setText(options[i]);
             row.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
             row.setTypeface(isSelected ? AndroidUtilities.bold() : null);
-            row.setTextColor(textColor);
+            row.setTextColor(isSelected ? accentColor : textColor);
             row.setSingleLine(true);
             row.setEllipsize(TextUtils.TruncateAt.END);
             row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
@@ -2304,7 +2401,7 @@ public final class LagramSettingsComponents {
             ScrollView sv = new ScrollView(context);
             sv.setVerticalScrollBarEnabled(false);
             sv.addView(itemsBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            card.addView(sv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 268));
+            card.addView(sv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 268));
         } else {
             card.addView(itemsBox, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
@@ -2327,20 +2424,26 @@ public final class LagramSettingsComponents {
         popup.setOutsideTouchable(true);
         popup.setElevation(0f);
         popupHolder[0] = popup;
+        activeCompactPopup = new java.lang.ref.WeakReference<>(popup);
 
+        if (!anchor.isAttachedToWindow() || anchor.getWindowToken() == null) {
+            return;
+        }
         final int[] loc = new int[2];
         anchor.getLocationInWindow(loc);
         final int screenW = context.getResources().getDisplayMetrics().widthPixels;
         final int screenH = context.getResources().getDisplayMetrics().heightPixels;
 
-        int x = loc[0] + anchor.getWidth() - popW + dp(4);
+        int x = LocaleController.isRTL
+                ? (loc[0] - dp(4))
+                : (loc[0] + anchor.getWidth() - popW + dp(4));
         x = Math.max(dp(4), Math.min(x, screenW - popW - dp(4)));
 
         int yBelow = loc[1] + anchor.getHeight() - dp(6);
         final boolean flipUp = (yBelow + popH) > (screenH - dp(24));
         int y = flipUp ? Math.max(dp(24), loc[1] - popH + dp(10)) : yBelow;
 
-        card.setPivotX(Math.max(0, popW - dp(32)));
+        card.setPivotX(LocaleController.isRTL ? dp(32) : Math.max(0, popW - dp(32)));
         card.setPivotY(flipUp ? Math.max(0, popH - dp(24)) : dp(8));
         card.setScaleX(0.92f);
         card.setScaleY(0.92f);
@@ -2438,7 +2541,7 @@ public final class LagramSettingsComponents {
                 AndroidUtilities.vibrate(v);
                 showCompactDropdownPopup(CompactDropdownCell.this, options, selectedIndex, resourcesProvider, idx -> {
                     selectedIndex = idx;
-                    if (idx >= 0 && idx < options.length) {
+                    if (options != null && idx >= 0 && idx < options.length) {
                         valueView.setText(options[idx]);
                     }
                     if (onSelectCallback != null) {
@@ -2447,6 +2550,26 @@ public final class LagramSettingsComponents {
                 });
             });
             updateColors();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            PopupWindow active = activeCompactPopup != null ? activeCompactPopup.get() : null;
+            if (active != null && active.isShowing()) {
+                try {
+                    active.dismiss();
+                } catch (Throwable ignored) {}
+                activeCompactPopup = null;
+            }
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                    heightMeasureSpec
+            );
         }
 
         public void bind(int iconRes, CharSequence title, String[] options, int selectedIdx, Utilities.Callback<Integer> callback, boolean divider) {
@@ -2480,6 +2603,7 @@ public final class LagramSettingsComponents {
             titleView.setTextColor(textColor);
             valueView.setTextColor(grayColor);
             chevronPaint.setColor(grayColor);
+            dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
             chevronView.invalidate();
         }
 
@@ -2487,7 +2611,6 @@ public final class LagramSettingsComponents {
         protected void onDraw(@NonNull Canvas canvas) {
             super.onDraw(canvas);
             if (needDivider) {
-                dividerPaint.setColor(Theme.getColor(Theme.key_divider, resourcesProvider));
                 canvas.drawLine(dp(iconView.getVisibility() == VISIBLE ? 56 : 16), getMeasuredHeight() - 1, getMeasuredWidth() - dp(16), getMeasuredHeight() - 1, dividerPaint);
             }
         }
@@ -2502,7 +2625,18 @@ public final class LagramSettingsComponents {
 
             @Override
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
-                ((CompactDropdownCell) view).bind(item.iconResId, item.text, item.texts, item.intValue, item.intCallback, divider);
+                final Utilities.Callback<Integer> cb = item.intCallback;
+                ((CompactDropdownCell) view).bind(item.iconResId, item.text, item.texts, item.intValue, idx -> {
+                    item.intValue = idx;
+                    if (item.texts != null && idx >= 0 && idx < item.texts.length) {
+                        item.textValue = item.texts[idx];
+                    } else {
+                        item.textValue = String.valueOf(idx);
+                    }
+                    if (cb != null) {
+                        cb.run(idx);
+                    }
+                }, divider);
             }
 
             @Override

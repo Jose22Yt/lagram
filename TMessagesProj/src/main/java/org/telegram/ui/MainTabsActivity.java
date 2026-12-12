@@ -458,6 +458,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.addView(tabs[index]);
         }
         savedTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages);
+        String savedLabel = LocaleController.getString(R.string.SavedMessages);
+        if (savedLabel != null && savedLabel.length() > 11) {
+            savedTabView.setText(savedLabel.toLowerCase().contains("guardad") ? "Guardados" : "Saved");
+        }
         savedTabView.setOnClickListener(v -> {
             Bundle args = new Bundle();
             args.putLong("user_id", getUserConfig().getClientUserId());
@@ -492,7 +496,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
         tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
         tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
-        tabsView.setBackground(tabsViewBackground);
+        updateTabsBarBackground();
 
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
@@ -976,6 +980,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(isTabMappedToPager(a, position), animated);
         }
+        if (tabsView != null && org.telegram.messenger.LagramConfig.mainTabsLabelMode == org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            tabsView.requestLayout();
+        }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -1131,6 +1138,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             checkContactsTabBadge();
         } else if (id == NotificationCenter.appConfigUpdated || id == NotificationCenter.currentUserPremiumStatusChanged || id == NotificationCenter.callTabsVisibleToggled) {
             checkOptionalTabs(); // news_feed changed (or Premium, for "premium"), or the user's Calls tab
+            if (id == NotificationCenter.callTabsVisibleToggled) {
+                applyLagramBottomBarConfig(true);
+                checkUnreadCount(true);
+            }
         }
     }
 
@@ -1278,6 +1289,36 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private int lastAppliedBottomBarHash = Integer.MIN_VALUE;
+    private android.graphics.drawable.Drawable solidTabsBackground;
+    private int lastSolidTabsBgColor;
+    private boolean lastSolidTabsDark;
+
+    private void updateTabsBarBackground() {
+        if (tabsView == null) {
+            return;
+        }
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        if (org.telegram.messenger.LagramConfig.mainTabsBarGlass && tabsViewBackground != null) {
+            if (tabsView.getBackground() != tabsViewBackground) {
+                tabsView.setBackground(tabsViewBackground);
+            }
+            return;
+        }
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+        if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsDark != isDark) {
+            lastSolidTabsBgColor = bg;
+            lastSolidTabsDark = isDark;
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+            gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+            gd.setColor(bg);
+            gd.setStroke(dp(1), isDark ? 0x18FFFFFF : 0x160F172A);
+            int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+            solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
+        }
+        tabsView.setBackground(solidTabsBackground);
+    }
 
     private void applyLagramBottomBarConfig(boolean animated) {
         if (tabsView == null || tabs == null) {
@@ -1290,8 +1331,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean showProfile = org.telegram.messenger.LagramConfig.mainTabsShowProfile;
         final boolean showSaved = org.telegram.messenger.LagramConfig.mainTabsShowSaved;
         final boolean showLagram = org.telegram.messenger.LagramConfig.mainTabsShowLagram;
-        final boolean showLabels = org.telegram.messenger.LagramConfig.mainTabsShowLabels;
+        final int labelMode = org.telegram.messenger.LagramConfig.mainTabsLabelMode;
         final int widthMode = org.telegram.messenger.LagramConfig.mainTabsWidthMode;
+        final boolean barGlass = org.telegram.messenger.LagramConfig.mainTabsBarGlass;
+        final int pillStyle = org.telegram.messenger.LagramConfig.mainTabsPillStyle;
+        final boolean pillGlass = org.telegram.messenger.LagramConfig.mainTabsPillGlass;
+        final boolean pillAccentTint = org.telegram.messenger.LagramConfig.mainTabsPillAccentTint;
+        final boolean isDark = Theme.isCurrentThemeDark();
 
         final int configHash = (showContacts ? 1 : 0)
                 | (showCalls ? 2 : 0)
@@ -1299,11 +1345,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (showProfile ? 8 : 0)
                 | (showSaved ? 16 : 0)
                 | (showLagram ? 32 : 0)
-                | (showLabels ? 64 : 0)
-                | (newsTabShown ? 128 : 0)
-                | (callsTabShown ? 256 : 0)
-                | (org.telegram.messenger.LagramConfig.mainTabsShowBottomFade ? 512 : 0)
-                | (widthMode << 10);
+                | (newsTabShown ? 64 : 0)
+                | (callsTabShown ? 128 : 0)
+                | (org.telegram.messenger.LagramConfig.mainTabsShowBottomFade ? 256 : 0)
+                | (barGlass ? 512 : 0)
+                | (pillGlass ? 1024 : 0)
+                | (pillAccentTint ? 2048 : 0)
+                | (isDark ? 4096 : 0)
+                | (labelMode << 13)
+                | (widthMode << 16)
+                | (pillStyle << 19);
         if (configHash == lastAppliedBottomBarHash) {
             return;
         }
@@ -1319,20 +1370,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         setBottomTabVisible(savedTabView, showSaved, anim);
         setBottomTabVisible(lagramTabView, showLagram, anim);
 
+        final int visibleCount = org.telegram.messenger.LagramConfig.getMainTabsVisibleCount();
+        final boolean dense = visibleCount >= 6;
         for (GlassTabView tab : tabs) {
             if (tab != null) {
-                tab.setLabelVisible(showLabels);
+                tab.applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
             }
         }
         if (savedTabView != null) {
-            savedTabView.setLabelVisible(showLabels);
+            savedTabView.applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
         }
         if (lagramTabView != null) {
-            lagramTabView.setLabelVisible(showLabels);
+            lagramTabView.applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
         }
 
-        final int visibleCount = org.telegram.messenger.LagramConfig.getMainTabsVisibleCount();
-        tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, showLabels, widthMode));
+        updateTabsBarBackground();
+        tabsView.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint);
+        tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode));
         tabsView.requestLayout();
 
         if (viewPager != null) {
@@ -1552,6 +1606,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
         }
+        updateTabsBarBackground();
         blur3_invalidateBlur();
         if (fadeView != null) {
             fadeView.invalidate();

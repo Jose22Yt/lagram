@@ -7,10 +7,12 @@ import static org.telegram.messenger.AndroidUtilities.lerp;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -30,6 +32,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
@@ -120,12 +123,246 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         checkVisualWidth();
     }
 
-    private void checkVisualWidth() {
-        if (hasVisualWidth) {
-            final float offset = (visualWidth - getMeasuredWidth()) / 2f;
-            imageView.setTranslationX(offset);
-            textView.setTranslationX(offset);
+    private boolean lagramCustomStyle;
+    private int lagramLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
+    private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_GLASS;
+    private boolean lagramPillGlass = true;
+    private boolean lagramPillAccentTint = true;
+    private boolean lagramDense;
+    private float lastIconCenterX = -1f;
+    private float lastIconCenterY = -1f;
+    private int lastAppliedIconColor = 0;
+    private boolean hasAppliedIconColor;
+    private final Paint lagramPillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint lagramPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient cachedPillGradient;
+    private float cachedPillGradHeight = -1f;
+    private int cachedPillGradTop;
+    private int cachedPillGradBottom;
+
+    public void applyLagramStyle(int labelMode, int pillStyle, boolean pillGlass, boolean pillAccentTint, boolean dense) {
+        lagramCustomStyle = true;
+        lagramLabelMode = labelMode;
+        lagramPillStyle = pillStyle;
+        lagramPillGlass = pillGlass;
+        lagramPillAccentTint = pillAccentTint;
+        lagramDense = dense;
+
+        if (labelMode == LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY) {
+            if (textView.getVisibility() != GONE) {
+                textView.setVisibility(GONE);
+            }
+        } else {
+            if (textView.getVisibility() != VISIBLE) {
+                textView.setVisibility(VISIBLE);
+            }
+            if (labelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+                textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                textView.setEllipsize(null);
+            } else {
+                textView.setGravity(Gravity.CENTER);
+                textView.setEllipsize(TextUtils.TruncateAt.END);
+                textView.setAlpha(1f);
+            }
         }
+        hasAppliedIconColor = false;
+        applyColors();
+        checkVisualWidth();
+        invalidate();
+    }
+
+    public float measureActiveHorizontalTextWidth(float textSizeDp) {
+        if (scaledTextPaint == null) {
+            scaledTextPaint = new TextPaint(defaultTextPaint);
+        }
+        scaledTextPaint.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        scaledTextPaint.setTextSize(dp(textSizeDp));
+        CharSequence txt = textView.getText();
+        return txt != null ? scaledTextPaint.measureText(txt.toString()) : 0f;
+    }
+
+    public int getLagramLabelMode() {
+        return lagramLabelMode;
+    }
+
+    private void checkVisualWidth() {
+        final float vw = hasVisualWidth ? visualWidth : getMeasuredWidth();
+        final float vh = getMeasuredHeight();
+        if (!lagramCustomStyle) {
+            if (hasVisualWidth) {
+                final float offset = (visualWidth - getMeasuredWidth()) / 2f;
+                imageView.setTranslationX(offset);
+                if (backupImageView != null) {
+                    backupImageView.setTranslationX(offset);
+                }
+                textView.setTranslationX(offset);
+            }
+            return;
+        }
+        if (vh <= 0 || vw <= 0) {
+            return;
+        }
+        final float baseCenterX = getMeasuredWidth() / 2f;
+        final float baseIconCenterY = dp(16);
+        final float centerY = vh / 2f;
+
+        if (lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY) {
+            final float iconTx = (vw / 2f) - baseCenterX;
+            final float iconTy = centerY - baseIconCenterY;
+            imageView.setTranslationX(iconTx);
+            imageView.setTranslationY(iconTy);
+            if (backupImageView != null) {
+                backupImageView.setTranslationX(iconTx);
+                backupImageView.setTranslationY(iconTy);
+            }
+            lastIconCenterX = vw / 2f;
+            lastIconCenterY = centerY;
+        } else if (lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            final float sel = isSelectedAnimator.getFloatValue();
+            final float iconSize = dp(lagramDense ? 19 : 21);
+            final float gap = dp(lagramDense ? 5 : 6.5f);
+            final float textSizeDp = lagramDense ? 11.5f : 12.5f;
+            final float textW = measureActiveHorizontalTextWidth(textSizeDp);
+            final float rowW = iconSize + gap + textW;
+
+            final float selectedIconCenterX = (vw - rowW) / 2f + iconSize / 2f;
+            final float targetIconCenterX = lerp(vw / 2f, selectedIconCenterX, sel);
+            final float iconTx = targetIconCenterX - baseCenterX;
+            final float iconTy = centerY - baseIconCenterY;
+
+            imageView.setTranslationX(iconTx);
+            imageView.setTranslationY(iconTy);
+            if (backupImageView != null) {
+                backupImageView.setTranslationX(iconTx);
+                backupImageView.setTranslationY(iconTy);
+            }
+            lastIconCenterX = targetIconCenterX;
+            lastIconCenterY = centerY;
+
+            final float targetTextLeft = (vw - rowW) / 2f + iconSize + gap;
+            final float textTx = targetTextLeft - dp(4) * (1f - sel);
+            final float textH = textView.getMeasuredHeight() > 0 ? textView.getMeasuredHeight() : dp(15);
+            final float textTy = centerY - (dpf2(28.33f) + textH / 2f);
+            textView.setTranslationX(textTx);
+            textView.setTranslationY(textTy);
+            textView.setAlpha(MathUtils.clamp((sel - 0.15f) / 0.85f, 0f, 1f));
+        } else {
+            final float offset = (vw - getMeasuredWidth()) / 2f;
+            imageView.setTranslationX(offset);
+            imageView.setTranslationY(0f);
+            if (backupImageView != null) {
+                backupImageView.setTranslationX(offset);
+                backupImageView.setTranslationY(0f);
+            }
+            textView.setTranslationX(offset);
+            textView.setTranslationY(0f);
+            textView.setAlpha(1f);
+            lastIconCenterX = vw / 2f;
+            lastIconCenterY = baseIconCenterY;
+        }
+    }
+
+    public static void drawLagramSelectionPill(
+            Canvas canvas,
+            RectF rect,
+            float radius,
+            float alpha,
+            int pillStyle,
+            boolean pillGlass,
+            boolean pillAccentTint,
+            int accentColor,
+            int neutralTextColor,
+            boolean isDark,
+            Paint fillPaint,
+            Paint strokePaint,
+            LinearGradient glassGradient
+    ) {
+        if (alpha <= 0.001f || pillStyle == LagramConfig.MAIN_TABS_PILL_TEXT) {
+            return;
+        }
+        strokePaint.setStyle(Paint.Style.STROKE);
+        final float strokeW = dpf2(1.25f);
+        strokePaint.setStrokeWidth(strokeW);
+
+        if (pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS) {
+            if (pillGlass && glassGradient != null) {
+                fillPaint.setShader(glassGradient);
+                fillPaint.setAlpha(Math.round(255f * alpha));
+                canvas.drawRoundRect(rect, radius, radius, fillPaint);
+                fillPaint.setShader(null);
+                fillPaint.setAlpha(255);
+
+                int borderColor = pillAccentTint
+                        ? Theme.multAlpha(accentColor, (isDark ? 0.42f : 0.34f) * alpha)
+                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.28f : 0.18f) * alpha);
+                strokePaint.setColor(borderColor);
+                float halfS = strokeW / 2f;
+                canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
+                        Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
+            } else {
+                int flatColor = pillAccentTint
+                        ? Theme.multAlpha(accentColor, 0.17f * alpha)
+                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.11f : 0.08f) * alpha);
+                fillPaint.setShader(null);
+                fillPaint.setColor(flatColor);
+                canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            }
+        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_CHIP) {
+            int chipColor = pillAccentTint
+                    ? Theme.multAlpha(accentColor, 0.24f * alpha)
+                    : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.12f : 0.09f) * alpha);
+            fillPaint.setShader(null);
+            fillPaint.setColor(chipColor);
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            if (pillGlass) {
+                strokePaint.setColor(Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.18f : 0.12f) * alpha));
+                float halfS = strokeW / 2f;
+                canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
+                        Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
+            }
+        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE) {
+            if (pillGlass) {
+                int tintBg = pillAccentTint
+                        ? Theme.multAlpha(accentColor, 0.12f * alpha)
+                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.08f : 0.05f) * alpha);
+                fillPaint.setShader(null);
+                fillPaint.setColor(tintBg);
+                canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            }
+            int outlineColor = pillAccentTint
+                    ? Theme.multAlpha(accentColor, alpha)
+                    : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.34f : 0.26f) * alpha);
+            strokePaint.setColor(outlineColor);
+            float halfS = strokeW / 2f;
+            canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
+                    Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
+        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
+            int solidColor = pillAccentTint
+                    ? Theme.multAlpha(accentColor, alpha)
+                    : Theme.multAlpha(neutralTextColor, alpha);
+            fillPaint.setShader(null);
+            fillPaint.setColor(solidColor);
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            if (pillGlass) {
+                strokePaint.setColor(Theme.multAlpha(Color.WHITE, (isDark ? 0.28f : 0.38f) * alpha));
+                float halfS = strokeW / 2f;
+                canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
+                        Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
+            }
+        }
+    }
+
+    private LinearGradient getOrCreatePillGradient(float height, int topColor, int bottomColor) {
+        if (cachedPillGradient == null
+                || Math.abs(cachedPillGradHeight - height) > 0.5f
+                || cachedPillGradTop != topColor
+                || cachedPillGradBottom != bottomColor) {
+            cachedPillGradHeight = height;
+            cachedPillGradTop = topColor;
+            cachedPillGradBottom = bottomColor;
+            cachedPillGradient = new LinearGradient(0f, 0f, 0f, Math.max(1f, height), topColor, bottomColor, Shader.TileMode.CLAMP);
+        }
+        return cachedPillGradient;
     }
 
     private static final RectF tmpRectF = new RectF();
@@ -153,14 +390,34 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
         if (selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
-
-            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
             tmpRectF.set(0, 0, viewWidth, getHeight());
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
-            final float s = lerp(0.6f, 1, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
+            final float s = lerp(0.82f, 1f, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
             canvas.save();
             canvas.scale(s, s, tmpRectF.centerX(), tmpRectF.centerY());
-            canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            if (lagramCustomStyle) {
+                final boolean isDark = Theme.isCurrentThemeDark();
+                final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                LinearGradient grad = null;
+                if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
+                    int topC = lagramPillAccentTint
+                            ? Theme.multAlpha(colorSelected, isDark ? 0.27f : 0.22f)
+                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.16f : 0.10f);
+                    int botC = lagramPillAccentTint
+                            ? Theme.multAlpha(colorSelected, isDark ? 0.14f : 0.11f)
+                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.06f : 0.04f);
+                    grad = getOrCreatePillGradient(tmpRectF.height(), topC, botC);
+                }
+                drawLagramSelectionPill(
+                        canvas, tmpRectF, r, alpha,
+                        lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
+                        colorSelected, neutralText, isDark,
+                        lagramPillFillPaint, lagramPillStrokePaint, grad
+                );
+            } else {
+                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            }
             canvas.restore();
         }
 
@@ -170,14 +427,24 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.saveLayer(0, 0, viewWidth, getHeight(), null);
         }
 
+        final boolean clipExpanding = lagramCustomStyle
+                && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
+                && selectedFactor > 0.01f && selectedFactor < 0.99f;
+        if (clipExpanding) {
+            canvas.save();
+            canvas.clipRect(0, 0, viewWidth, getHeight());
+        }
         super.dispatchDraw(canvas);
+        if (clipExpanding) {
+            canvas.restore();
+        }
 
         if (hasCounter > 0) {
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = dpf2(10);
+            final float cx = (lagramCustomStyle && lastIconCenterX >= 0f) ? (lastIconCenterX + dpf2(9.5f)) : (viewWidth / 2f + dpf2(11));
+            final float cy = (lagramCustomStyle && lastIconCenterY >= 0f) ? (lastIconCenterY - dpf2(7.5f)) : dpf2(10);
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -205,7 +472,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                final boolean invertSolidBadge = lagramCustomStyle
+                        && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
+                        && selectedFactor > 0.5f;
+                if (invertSolidBadge) {
+                    int invBg = Theme.isCurrentThemeDark() ? 0xFF0B0E13 : 0xFFFFFFFF;
+                    int invText = lagramPillAccentTint ? colorSelected : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                    paintCounterBackground.setColor(invBg);
+                    counter.setTextColor(invText);
+                } else {
+                    paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                    counter.setTextColor(Color.WHITE);
+                }
                 canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
                 counter.setBounds(tmpRectF);
                 counter.draw(canvas);
@@ -235,6 +513,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         checkPlayAnimation(animated);
 
         textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());
+        if (lagramCustomStyle) {
+            applyColors();
+            checkVisualWidth();
+        }
     }
 
     public boolean isTabSelected() {
@@ -245,6 +527,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_IS_SELECTED) {
             applyColors();
+            if (lagramCustomStyle && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+                checkVisualWidth();
+            }
         }
         invalidate();
     }
@@ -252,15 +537,33 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean needUpdateBackupViewColor;
 
     private void applyColors() {
-        final int color = ColorUtils.blendARGB(colorDefault, colorSelected, isSelectedAnimator.getFloatValue());
-        final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, isSelectedAnimator.getFloatValue());
-
-        final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
-        if (backupImageView != null && needUpdateBackupViewColor) {
-            backupImageView.setColorFilter(filter);
-            backupImageView.invalidate();
+        int targetSelectedIcon = colorSelected;
+        int targetSelectedText = colorSelectedText;
+        if (lagramCustomStyle) {
+            final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
+                int ink = lagramPillAccentTint ? Color.WHITE : (Theme.isCurrentThemeDark() ? 0xFF000000 : 0xFFFFFFFF);
+                targetSelectedIcon = ink;
+                targetSelectedText = ink;
+            } else if (!lagramPillAccentTint) {
+                targetSelectedIcon = neutralText;
+                targetSelectedText = neutralText;
+            }
         }
-        imageView.setColorFilter(filter);
+        final float sel = isSelectedAnimator.getFloatValue();
+        final int color = ColorUtils.blendARGB(colorDefault, targetSelectedIcon, sel);
+        final int colorText = ColorUtils.blendARGB(colorDefault, targetSelectedText, sel);
+
+        if (!hasAppliedIconColor || lastAppliedIconColor != color) {
+            lastAppliedIconColor = color;
+            hasAppliedIconColor = true;
+            final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
+            if (backupImageView != null && needUpdateBackupViewColor) {
+                backupImageView.setColorFilter(filter);
+                backupImageView.invalidate();
+            }
+            imageView.setColorFilter(filter);
+        }
         textView.setTextColor(colorText);
     }
 
@@ -526,6 +829,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec);
         } else {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (lagramCustomStyle) {
+            checkVisualWidth();
         }
     }
 

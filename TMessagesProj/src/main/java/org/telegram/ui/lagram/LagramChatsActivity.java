@@ -568,8 +568,11 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                 refreshLivePreviews();
                 break;
         }
-        if (checkChanged && view instanceof LagramSettingsComponents.IconSwitchCell) {
-            ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
+        if (checkChanged) {
+            item.checked = newVal;
+            if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
+            }
         }
     }
 

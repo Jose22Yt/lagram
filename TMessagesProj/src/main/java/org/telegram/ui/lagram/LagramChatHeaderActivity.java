@@ -6,6 +6,7 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -131,14 +132,14 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
             picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, repeat, topics) -> {
                 if (!dids.isEmpty()) previewDialogId = dids.get(0).dialogId;
                 fragment.finishFragment();
-                preview.bind();
+                if (preview != null) preview.bind();
                 return true;
             });
             presentFragment(picker);
             return;
         } else return;
-        preview.bind();
-        listView.adapter.update(true);
+        if (preview != null) preview.bind();
+        if (listView != null && listView.adapter != null) listView.adapter.update(true);
     }
 
     @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) { return false; }
@@ -165,6 +166,7 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
         private final TextPaint timeInPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint timeOutPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final RectF bubbleRect = new RectF();
+        private final Rect savedWpBounds = new Rect();
 
         HeaderPreview(Context context) {
             super(context);
@@ -207,8 +209,13 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
 
             Drawable wp = Theme.getCachedWallpaper();
             if (wp != null) {
+                wp.copyBounds(savedWpBounds);
+                canvas.save();
+                canvas.clipRect(0, 0, w, h);
                 wp.setBounds(0, 0, w, h);
                 wp.draw(canvas);
+                canvas.restore();
+                wp.setBounds(savedWpBounds);
             }
 
             final int topY = dp(68);

@@ -151,7 +151,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Vista previa real, 6 estilos rápidos y ajustes avanzados",
+                    "Vista previa real, estilo Glass, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));
@@ -159,7 +159,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_BOTTOM_BAR,
                     R.drawable.msg_list,
                     "Barra inferior",
-                    "Vista previa real, presets, pestañas visibles y ancho",
+                    "Vista previa real, píldora de selección y pestañas",
                     LagramConfig.getMainTabsVisibleCount() + " pestañas"
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -556,8 +556,11 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 checkChanged = true;
                 break;
         }
-        if (checkChanged && view instanceof LagramSettingsComponents.IconSwitchCell) {
-            ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
+        if (checkChanged) {
+            item.checked = newVal;
+            if (view instanceof LagramSettingsComponents.IconSwitchCell) {
+                ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
+            }
         }
     }
 
