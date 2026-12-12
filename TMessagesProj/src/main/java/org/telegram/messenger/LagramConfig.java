@@ -340,169 +340,164 @@ public final class LagramConfig {
             if (loaded) {
                 return;
             }
-            loadFromPrefsLocked(ctx);
+            final SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+
+            // Appearance
+            ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
+            amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
+            animationSpeed = prefs.getInt("animationSpeed", ANIM_SPEED_FAST);
+            hideStories = prefs.getBoolean("hideStories", false);
+            hideStoriesInProfile = prefs.getBoolean("hideStoriesInProfile", false);
+            hideStoryPosting = prefs.getBoolean("hideStoryPosting", false);
+            hideAllChatsFolder = prefs.getBoolean("hideAllChatsFolder", false);
+            hidePhoneNumber = prefs.getBoolean("hidePhoneNumber", false);
+            hideTelegramBloat = prefs.getBoolean("hideTelegramBloat", false);
+            showSecondsInTime = prefs.getBoolean("showSecondsInTime", false);
+            showIdAndDc = prefs.getBoolean("showIdAndDc", true);
+            idFormatBotApi = prefs.getBoolean("idFormatBotApi", false);
+            useSystemFonts = prefs.getBoolean("useSystemFonts", false);
+            showBubbleTails = prefs.getBoolean("showBubbleTails", true);
+            glassMessages = prefs.getBoolean("glassMessages", false);
+            glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
+            glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 72), 0, 100);
+            glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 94), 0, 100);
+            glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 24), 0, 100);
+            glassSpatialCoreWarp = clampInt(prefs.getInt("glassSpatialCoreWarp", 135), 0, 220);
+            glassSpatialTwist = clampInt(prefs.getInt("glassSpatialTwist", 95), 0, 180);
+            harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
+            glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
+            chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
+            folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
+            showFolderCounters = prefs.getBoolean("showFolderCounters", true);
+            rememberLastFolder = prefs.getBoolean("rememberLastFolder", false);
+
+            // Main Bottom Navigation Bar
+            mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", true);
+            mainTabsShowCalls = prefs.getBoolean("mainTabsShowCalls", false);
+            mainTabsShowSettings = prefs.getBoolean("mainTabsShowSettings", true);
+            mainTabsShowProfile = prefs.getBoolean("mainTabsShowProfile", true);
+            mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
+            mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
+            chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 0)));
+            chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
+            mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
+            mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
+            mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
+            mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
+            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_GLASS), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT);
+            folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_GLASS), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT);
+            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT);
+            folderTabsCompact = prefs.getBoolean("folderTabsCompact", false);
+            folderTabsCentered = prefs.getBoolean("folderTabsCentered", false);
+            folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", false);
+            folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
+
+            // Chats & Message Focus
+            messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
+            messageFocusBlur = prefs.getBoolean("messageFocusBlur", true);
+            messageFocusStyle = prefs.getInt("messageFocusStyle", FOCUS_STYLE_CAPSULE);
+            doubleTapAction = prefs.getInt("doubleTapAction", DOUBLE_TAP_REACTION);
+            doubleTapActionOutgoing = prefs.getInt("doubleTapActionOutgoing", doubleTapAction);
+            doubleTapActionIncoming = prefs.getInt("doubleTapActionIncoming", doubleTapAction);
+            hideKeyboardOnScroll = prefs.getBoolean("hideKeyboardOnScroll", false);
+            disableNextChannelJump = prefs.getBoolean("disableNextChannelJump", false);
+            confirmBeforeCall = prefs.getBoolean("confirmBeforeCall", true);
+            confirmBeforeSendSticker = prefs.getBoolean("confirmBeforeSendSticker", false);
+            disableVoiceVideoToggle = prefs.getBoolean("disableVoiceVideoToggle", false);
+            disableProximitySensor = prefs.getBoolean("disableProximitySensor", false);
+            forwardWithoutQuote = prefs.getBoolean("forwardWithoutQuote", false);
+            hideShareButtonInChannels = prefs.getBoolean("hideShareButtonInChannels", false);
+            stickerSize = prefs.getInt("stickerSize", 14);
+            gifSize = prefs.getInt("gifSize", 14);
+            deleteEffect = prefs.getInt("deleteEffect", DELETE_EFFECT_THANOS);
+            showPageUpButton = prefs.getBoolean("showPageUpButton", true);
+            unlimitedSelection = prefs.getBoolean("unlimitedSelection", true);
+            fastSelection = prefs.getBoolean("fastSelection", true);
+            showWeekdayInDate = prefs.getBoolean("showWeekdayInDate", true);
+            showForwardTime = prefs.getBoolean("showForwardTime", true);
+            showPollPreview = prefs.getBoolean("showPollPreview", true);
+            showStickerPackOwner = prefs.getBoolean("showStickerPackOwner", true);
+            showForwardsCounter = prefs.getBoolean("showForwardsCounter", true);
+            textAppearAnimation = prefs.getBoolean("textAppearAnimation", true);
+
+            // Media & Network
+            turboDownloads = prefs.getBoolean("turboDownloads", true);
+            downloadSpeedBoost = prefs.getInt("downloadSpeedBoost", turboDownloads ? DOWNLOAD_BOOST_FAST : DOWNLOAD_BOOST_OFF);
+            turboUploads = prefs.getBoolean("turboUploads", true);
+            sendPhotosInHd = prefs.getBoolean("sendPhotosInHd", false);
+            rearCameraForRoundVideo = prefs.getBoolean("rearCameraForRoundVideo", false);
+            pauseVideoOnMinimize = prefs.getBoolean("pauseVideoOnMinimize", false);
+            autoplayVoiceInRow = prefs.getBoolean("autoplayVoiceInRow", true);
+            autoplayRoundInRow = prefs.getBoolean("autoplayRoundInRow", true);
+            autoplayMusicInRow = prefs.getBoolean("autoplayMusicInRow", true);
+            mediaGlow = prefs.getBoolean("mediaGlow", true);
+            compactRoundCamera = prefs.getBoolean("compactRoundCamera", false);
+
+            // Performance & General
+            highRefreshRateScroll = prefs.getBoolean("highRefreshRateScroll", true);
+            disableSponsoredMessages = prefs.getBoolean("disableSponsoredMessages", true);
+            hideSimilarChannels = prefs.getBoolean("hideSimilarChannels", false);
+            forcePerformanceClass = prefs.getInt("forcePerformanceClass", -1);
+            showJoinDate = prefs.getBoolean("showJoinDate", true);
+            openArchiveOnPull = prefs.getBoolean("openArchiveOnPull", true);
+            hapticsLevel = prefs.getInt("hapticsLevel", HAPTICS_NORMAL);
+
+            // Privacy & Ghost Mode
+            ghostModeEnabled = prefs.getBoolean("ghostModeEnabled", false);
+            ghostDontReadMessages = prefs.getBoolean("ghostDontReadMessages", true);
+            ghostDontReadContents = prefs.getBoolean("ghostDontReadContents", false);
+            ghostDontReadStories = prefs.getBoolean("ghostDontReadStories", true);
+            ghostDontReadReactions = prefs.getBoolean("ghostDontReadReactions", true);
+            ghostDontSendTyping = prefs.getBoolean("ghostDontSendTyping", true);
+            ghostDontSendOnline = prefs.getBoolean("ghostDontSendOnline", true);
+            ghostDontSendScreenshot = prefs.getBoolean("ghostDontSendScreenshot", true);
+            ghostDontSendChannelViews = prefs.getBoolean("ghostDontSendChannelViews", false);
+            ghostSendSilentByDefault = prefs.getBoolean("ghostSendSilentByDefault", false);
+            ghostSendOfflineAfterSend = prefs.getBoolean("ghostSendOfflineAfterSend", true);
+            ghostMarkReadOnSend = prefs.getBoolean("ghostMarkReadOnSend", false);
+            ghostReadOnSendDelaySec = clampInt(prefs.getInt("ghostReadOnSendDelaySec", 3), 1, 15);
+            ghostStrictOfflineLock = prefs.getBoolean("ghostStrictOfflineLock", true);
+            ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", false);
+            ghostHideIncomingPreview = prefs.getBoolean("ghostHideIncomingPreview", false);
+            ghostChatOverrides = prefs.getString("ghostChatOverrides", "{}");
+            parseChatGhostOverridesLocked(ghostChatOverrides);
+
+            // Deleted Bubble & Label Customization
+            deletedBubbleStyle = clampInt(prefs.getInt("deletedBubbleStyle", DELETED_BUBBLE_TINTED), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
+            deletedBubbleTintColor = prefs.getInt("deletedBubbleTintColor", 0xFFE53935);
+            deletedBubbleTintAlpha = clampInt(prefs.getInt("deletedBubbleTintAlpha", 16), 5, 45);
+            deletedBubbleOpacity = clampInt(prefs.getInt("deletedBubbleOpacity", 82), 40, 100);
+            deletedLabelText = prefs.getString("deletedLabelText", "");
+            deletedLabelStyle = clampInt(prefs.getInt("deletedLabelStyle", DELETED_LABEL_TEXT_TIME), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
+            deletedLabelColorize = prefs.getBoolean("deletedLabelColorize", true);
+
+            // Fast & Optimized Full-Chat Translation (always natively enabled & auto-tuned)
+            fastChatTranslateEnabled = prefs.getBoolean("fastChatTranslateEnabled", true);
+            fastTranslateEngine = clampInt(prefs.getInt("fastTranslateEngine", TRANSLATE_ENGINE_AUTO), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
+            fastTranslateUnlockNoPremium = prefs.getBoolean("fastTranslateUnlockNoPremium", true);
+            fastTranslateBatchSize = clampInt(prefs.getInt("fastTranslateBatchSize", 30), 10, 50);
+            fastTranslateCacheEnabled = prefs.getBoolean("fastTranslateCacheEnabled", true);
+
+            // Enforce native always-on Lagram defaults (iOS 27 bottom bar & optimized auto translator)
+            ios27BottomBar = true;
+            fastChatTranslateEnabled = true;
+            fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
+            fastTranslateUnlockNoPremium = true;
+            fastTranslateBatchSize = 30;
+            fastTranslateCacheEnabled = true;
+
+            // History & Anti-Restrictions
+            saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
+            saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
+            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
+            allowScreenshots = prefs.getBoolean("allowScreenshots", false);            bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
+
             needHistoryCache = saveDeletedMessages || saveEditedMessages;
             loaded = true;
         }
         if (needHistoryCache) {
             LagramMessageHistoryDb.ensureCacheLoaded();
         }
-    }
-
-    private static void loadFromPrefsLocked(Context ctx) {
-        final SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-
-        // Appearance
-        ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
-        amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
-        animationSpeed = prefs.getInt("animationSpeed", ANIM_SPEED_FAST);
-        hideStories = prefs.getBoolean("hideStories", false);
-        hideStoriesInProfile = prefs.getBoolean("hideStoriesInProfile", false);
-        hideStoryPosting = prefs.getBoolean("hideStoryPosting", false);
-        hideAllChatsFolder = prefs.getBoolean("hideAllChatsFolder", false);
-        hidePhoneNumber = prefs.getBoolean("hidePhoneNumber", false);
-        hideTelegramBloat = prefs.getBoolean("hideTelegramBloat", false);
-        showSecondsInTime = prefs.getBoolean("showSecondsInTime", false);
-        showIdAndDc = prefs.getBoolean("showIdAndDc", true);
-        idFormatBotApi = prefs.getBoolean("idFormatBotApi", false);
-        useSystemFonts = prefs.getBoolean("useSystemFonts", false);
-        showBubbleTails = prefs.getBoolean("showBubbleTails", true);
-        glassMessages = prefs.getBoolean("glassMessages", false);
-        glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
-        glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 72), 0, 100);
-        glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 94), 0, 100);
-        glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 24), 0, 100);
-        glassSpatialCoreWarp = clampInt(prefs.getInt("glassSpatialCoreWarp", 135), 0, 220);
-        glassSpatialTwist = clampInt(prefs.getInt("glassSpatialTwist", 95), 0, 180);
-        harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
-        glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
-        chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
-        folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
-        showFolderCounters = prefs.getBoolean("showFolderCounters", true);
-        rememberLastFolder = prefs.getBoolean("rememberLastFolder", false);
-
-        // Main Bottom Navigation Bar
-        mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", true);
-        mainTabsShowCalls = prefs.getBoolean("mainTabsShowCalls", false);
-        mainTabsShowSettings = prefs.getBoolean("mainTabsShowSettings", true);
-        mainTabsShowProfile = prefs.getBoolean("mainTabsShowProfile", true);
-        mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
-        mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
-        chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 0)));
-        chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
-        mainTabsShowLabels = prefs.getBoolean("mainTabsShowLabels", true);
-        mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
-        mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
-        mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
-        folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_GLASS), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_TEXT);
-        folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_GLASS), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TRANSPARENT);
-        folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_TEXT);
-        folderTabsCompact = prefs.getBoolean("folderTabsCompact", false);
-        folderTabsCentered = prefs.getBoolean("folderTabsCentered", false);
-        folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", false);
-        folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
-
-        // Chats & Message Focus
-        messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
-        messageFocusBlur = prefs.getBoolean("messageFocusBlur", true);
-        messageFocusStyle = prefs.getInt("messageFocusStyle", FOCUS_STYLE_CAPSULE);
-        doubleTapAction = prefs.getInt("doubleTapAction", DOUBLE_TAP_REACTION);
-        doubleTapActionOutgoing = prefs.getInt("doubleTapActionOutgoing", doubleTapAction);
-        doubleTapActionIncoming = prefs.getInt("doubleTapActionIncoming", doubleTapAction);
-        hideKeyboardOnScroll = prefs.getBoolean("hideKeyboardOnScroll", false);
-        disableNextChannelJump = prefs.getBoolean("disableNextChannelJump", false);
-        confirmBeforeCall = prefs.getBoolean("confirmBeforeCall", true);
-        confirmBeforeSendSticker = prefs.getBoolean("confirmBeforeSendSticker", false);
-        disableVoiceVideoToggle = prefs.getBoolean("disableVoiceVideoToggle", false);
-        disableProximitySensor = prefs.getBoolean("disableProximitySensor", false);
-        forwardWithoutQuote = prefs.getBoolean("forwardWithoutQuote", false);
-        hideShareButtonInChannels = prefs.getBoolean("hideShareButtonInChannels", false);
-        stickerSize = prefs.getInt("stickerSize", 14);
-        gifSize = prefs.getInt("gifSize", 14);
-        deleteEffect = prefs.getInt("deleteEffect", DELETE_EFFECT_THANOS);
-        showPageUpButton = prefs.getBoolean("showPageUpButton", true);
-        unlimitedSelection = prefs.getBoolean("unlimitedSelection", true);
-        fastSelection = prefs.getBoolean("fastSelection", true);
-        showWeekdayInDate = prefs.getBoolean("showWeekdayInDate", true);
-        showForwardTime = prefs.getBoolean("showForwardTime", true);
-        showPollPreview = prefs.getBoolean("showPollPreview", true);
-        showStickerPackOwner = prefs.getBoolean("showStickerPackOwner", true);
-        showForwardsCounter = prefs.getBoolean("showForwardsCounter", true);
-        textAppearAnimation = prefs.getBoolean("textAppearAnimation", true);
-
-        // Media & Network
-        turboDownloads = prefs.getBoolean("turboDownloads", true);
-        downloadSpeedBoost = prefs.getInt("downloadSpeedBoost", turboDownloads ? DOWNLOAD_BOOST_FAST : DOWNLOAD_BOOST_OFF);
-        turboUploads = prefs.getBoolean("turboUploads", true);
-        sendPhotosInHd = prefs.getBoolean("sendPhotosInHd", false);
-        rearCameraForRoundVideo = prefs.getBoolean("rearCameraForRoundVideo", false);
-        pauseVideoOnMinimize = prefs.getBoolean("pauseVideoOnMinimize", false);
-        autoplayVoiceInRow = prefs.getBoolean("autoplayVoiceInRow", true);
-        autoplayRoundInRow = prefs.getBoolean("autoplayRoundInRow", true);
-        autoplayMusicInRow = prefs.getBoolean("autoplayMusicInRow", true);
-        mediaGlow = prefs.getBoolean("mediaGlow", true);
-        compactRoundCamera = prefs.getBoolean("compactRoundCamera", false);
-
-        // Performance & General
-        highRefreshRateScroll = prefs.getBoolean("highRefreshRateScroll", true);
-        disableSponsoredMessages = prefs.getBoolean("disableSponsoredMessages", true);
-        hideSimilarChannels = prefs.getBoolean("hideSimilarChannels", false);
-        forcePerformanceClass = prefs.getInt("forcePerformanceClass", -1);
-        showJoinDate = prefs.getBoolean("showJoinDate", true);
-        openArchiveOnPull = prefs.getBoolean("openArchiveOnPull", true);
-        hapticsLevel = prefs.getInt("hapticsLevel", HAPTICS_NORMAL);
-
-        // Privacy & Ghost Mode
-        ghostModeEnabled = prefs.getBoolean("ghostModeEnabled", false);
-        ghostDontReadMessages = prefs.getBoolean("ghostDontReadMessages", true);
-        ghostDontReadContents = prefs.getBoolean("ghostDontReadContents", false);
-        ghostDontReadStories = prefs.getBoolean("ghostDontReadStories", true);
-        ghostDontReadReactions = prefs.getBoolean("ghostDontReadReactions", true);
-        ghostDontSendTyping = prefs.getBoolean("ghostDontSendTyping", true);
-        ghostDontSendOnline = prefs.getBoolean("ghostDontSendOnline", true);
-        ghostDontSendScreenshot = prefs.getBoolean("ghostDontSendScreenshot", true);
-        ghostDontSendChannelViews = prefs.getBoolean("ghostDontSendChannelViews", false);
-        ghostSendSilentByDefault = prefs.getBoolean("ghostSendSilentByDefault", false);
-        ghostSendOfflineAfterSend = prefs.getBoolean("ghostSendOfflineAfterSend", true);
-        ghostMarkReadOnSend = prefs.getBoolean("ghostMarkReadOnSend", false);
-        ghostReadOnSendDelaySec = clampInt(prefs.getInt("ghostReadOnSendDelaySec", 3), 1, 15);
-        ghostStrictOfflineLock = prefs.getBoolean("ghostStrictOfflineLock", true);
-        ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", false);
-        ghostHideIncomingPreview = prefs.getBoolean("ghostHideIncomingPreview", false);
-        ghostChatOverrides = prefs.getString("ghostChatOverrides", "{}");
-        parseChatGhostOverridesLocked(ghostChatOverrides);
-
-        // Deleted Bubble & Label Customization
-        deletedBubbleStyle = clampInt(prefs.getInt("deletedBubbleStyle", DELETED_BUBBLE_TINTED), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
-        deletedBubbleTintColor = prefs.getInt("deletedBubbleTintColor", 0xFFE53935);
-        deletedBubbleTintAlpha = clampInt(prefs.getInt("deletedBubbleTintAlpha", 16), 5, 45);
-        deletedBubbleOpacity = clampInt(prefs.getInt("deletedBubbleOpacity", 82), 40, 100);
-        deletedLabelText = prefs.getString("deletedLabelText", "");
-        deletedLabelStyle = clampInt(prefs.getInt("deletedLabelStyle", DELETED_LABEL_TEXT_TIME), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
-        deletedLabelColorize = prefs.getBoolean("deletedLabelColorize", true);
-
-        // Fast & Optimized Full-Chat Translation (always natively enabled & auto-tuned)
-        fastChatTranslateEnabled = prefs.getBoolean("fastChatTranslateEnabled", true);
-        fastTranslateEngine = clampInt(prefs.getInt("fastTranslateEngine", TRANSLATE_ENGINE_AUTO), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
-        fastTranslateUnlockNoPremium = prefs.getBoolean("fastTranslateUnlockNoPremium", true);
-        fastTranslateBatchSize = clampInt(prefs.getInt("fastTranslateBatchSize", 30), 10, 50);
-        fastTranslateCacheEnabled = prefs.getBoolean("fastTranslateCacheEnabled", true);
-
-        // Enforce native always-on Lagram defaults (iOS 27 bottom bar & optimized auto translator)
-        ios27BottomBar = true;
-        fastChatTranslateEnabled = true;
-        fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
-        fastTranslateUnlockNoPremium = true;
-        fastTranslateBatchSize = 30;
-        fastTranslateCacheEnabled = true;
-
-        // History & Anti-Restrictions
-        saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
-        saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
-        keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
-        allowScreenshots = prefs.getBoolean("allowScreenshots", false);
-        bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
-
     }
 
     private static void saveBoolean(String key, boolean value) {
