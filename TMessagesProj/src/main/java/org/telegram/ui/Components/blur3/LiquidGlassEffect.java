@@ -9,13 +9,12 @@ import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.Theme;
 
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @RequiresApi(api = 33)
-/** Configures the Liquid Glass shader in backdrop coordinates. */
+/** iOS 27 Liquid Glass runtime shader controller (120Hz precomputed uniforms + FP16 color + FP32 optical meniscus). */
 public class LiquidGlassEffect {
 
     private static volatile String plainShaderCode;
@@ -81,7 +80,6 @@ public class LiquidGlassEffect {
     private boolean arrowChanged;
     private int tuningVersion = -1;
     private boolean lastOnFrostedSource;
-    private boolean lastDarkTheme;
 
     private static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
@@ -127,8 +125,7 @@ public class LiquidGlassEffect {
         int foregroundColor,
 
         float nodeOffsetX, float nodeOffsetY,
-        int downsample,
-        boolean onFrostedSource
+        int downsample
     ) {
         if (width <= 0f || height <= 0f || downsample <= 0) {
             return;
@@ -154,9 +151,8 @@ public class LiquidGlassEffect {
             radiusRightBottom = width * (1.0f - a);
         }
 
-        final boolean darkTheme = Theme.isCurrentThemeDark();
+        final boolean onFrostedSource = !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
         if (
-            this.lastDarkTheme != darkTheme ||
             this.downsample != downsample ||
             Math.abs(this.width - width) > 0.1f ||
             Math.abs(this.height - height) > 0.1f ||
@@ -185,7 +181,6 @@ public class LiquidGlassEffect {
                 shader = plainShader;
             }
             this.foregroundColor = foregroundColor;
-            this.lastDarkTheme = darkTheme;
 
             final float a = Color.alpha(foregroundColor) / 255f;
             final float r = Color.red(foregroundColor) / 255f;
@@ -218,7 +213,8 @@ public class LiquidGlassEffect {
             final float pxPerDp = Math.max(AndroidUtilities.density, 1.0f) * scale;
             final float invDp = 1.0f / Math.max(pxPerDp, 0.001f);
 
-            // The arrow shader still uses the legacy edge band.
+            // Exact 1:1 Spatial Inverted iOS 27 Glass calibration:
+            // Gentle edge meniscus (32%) ramping smoothly into an intense, twisting spatial core (135% warp, 95% twist).
             final float glassBand = Math.max(Math.min(11.5f * pxPerDp, minHalf * (0.54f - 0.14f * circleFactor)), 1.0f);
             final float invBand = 1.0f / glassBand;
             final float edgeShiftScale = Math.min(
@@ -251,11 +247,7 @@ public class LiquidGlassEffect {
             shader.setFloatUniform("opt_geom", invBand, invDp, circleFactor, edgeShiftScale);
             shader.setFloatUniform("opt_extra", invSizeX, invSizeY, pxPerDp, minHalf);
             shader.setFloatUniform("fg_color", r, g, b, a);
-            if (shader == arrowShader) {
-                shader.setFloatUniform("opt_tone", clarityBoost, darkFlag);
-            } else {
-                shader.setFloatUniform("opt_tone", onFrostedSource ? 1f : 0f, darkTheme ? 1f : 0f);
-            }
+            shader.setFloatUniform("opt_tone", clarityBoost, darkFlag);
             shader.setFloatUniform(
                 "opt_custom",
                 org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f,

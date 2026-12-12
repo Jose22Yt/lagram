@@ -843,7 +843,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 && Build.VERSION.SDK_INT >= 33
                 && getGlassSettings().isBlurEnabled
                 && !getGlassSettings().isLiquidGlassEnabled
-                && getGlassSettings().isHarmonyInBlurMode;
+                && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
     }
 
     private boolean isShaderEffectEnabled() {
@@ -1310,7 +1310,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private int outerRecordedBgColor;
         private LiquidGlassEffect liquidGlassEffect;
         private int lastRecordedTuningVersion = -1;
-        private boolean lastRecordedDarkTheme;
         private boolean invalidated = true;
         private boolean clipToOutline = true;
         private final RectF sourceBounds = new RectF();
@@ -1403,7 +1402,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         void record() {
             invalidated = false;
             lastRecordedTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
-            lastRecordedDarkTheme = Theme.isCurrentThemeDark();
             final Rect b = boundProps.boundsWithPadding;
             if (b.isEmpty()) {
                 renderNode.discardDisplayList();
@@ -1413,7 +1411,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
             final boolean isOpaque = Color.alpha(backgroundColor) == 255;
             final boolean hasLiquid = liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33;
-            final boolean styledBlur = hasLiquid && isHarmonyBlurEffectEnabled();
 
             if (!isOpaque) {
                 final float sL = b.left + getSourceOffsetX();
@@ -1421,27 +1418,21 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 final float sR = b.right + getSourceOffsetX();
                 final float sB = b.bottom + getSourceOffsetY();
 
-                // The rim reflects the scene just outside the outline. Record that strip
-                // in the fill node while leaving the outer node and hit bounds unchanged.
-                final int margin = hasLiquid && !styledBlur && !boundProps.hasArrow() ? dp(12f) : 0;
-                final float captureLeft = sL - margin;
-                final float captureTop = sT - margin;
-                final float captureRight = sR + margin;
-                final float captureBottom = sB + margin;
+                // the lens works in the pixels of the source, on their grid, as a progressive blur does
                 final int downsample = getLensDownsample();
                 final float originX, originY;
                 final int fillW, fillH;
                 if (downsample > 1) {
                     final GlassFadeBlurredDrawable.GlassFadeDownsampledSource downsampled = (GlassFadeBlurredDrawable.GlassFadeDownsampledSource) source;
-                    originX = GlassFadeBlurredDrawable.alignDownsampleOrigin(captureLeft, downsampled.getDownsampleOffsetX(), downsample) - downsample;
-                    originY = GlassFadeBlurredDrawable.alignDownsampleOrigin(captureTop, downsampled.getDownsampleOffsetY(), downsample) - downsample;
-                    fillW = (int) Math.ceil((captureRight - originX) / downsample) + 1;
-                    fillH = (int) Math.ceil((captureBottom - originY) / downsample) + 1;
+                    originX = GlassFadeBlurredDrawable.alignDownsampleOrigin(sL, downsampled.getDownsampleOffsetX(), downsample) - downsample;
+                    originY = GlassFadeBlurredDrawable.alignDownsampleOrigin(sT, downsampled.getDownsampleOffsetY(), downsample) - downsample;
+                    fillW = (int) Math.ceil((sR - originX) / downsample) + 1;
+                    fillH = (int) Math.ceil((sB - originY) / downsample) + 1;
                 } else {
-                    originX = captureLeft;
-                    originY = captureTop;
-                    fillW = b.width() + 2 * margin;
-                    fillH = b.height() + 2 * margin;
+                    originX = sL;
+                    originY = sT;
+                    fillW = b.width();
+                    fillH = b.height();
                 }
                 if (fillW != lastFillW || fillH != lastFillH) {
                     lastFillW = fillW;
@@ -1489,19 +1480,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         boundProps.liquidIndex,
                         backgroundColor,
                         tx, ty,
-                        downsample,
-                        styledBlur
+                        downsample
                     );
                 }
 
                 Canvas c = renderNodeFill.beginRecording();
                 if (downsample > 1) {
-                    sourceBounds.set(captureLeft, captureTop, captureRight, captureBottom);
+                    sourceBounds.set(sL, sT, sR, sB);
                     ((GlassFadeBlurredDrawable.GlassFadeDownsampledSource) source).drawDownsampled(c, sourceBounds, downsample, originX, originY);
                 } else {
                     c.save();
-                    c.translate(-originX, -originY);
-                    source.draw(c, captureLeft, captureTop, captureRight, captureBottom);
+                    c.translate(-sL, -sT);
+                    source.draw(c, sL, sT, sR, sB);
                     c.restore();
                 }
                 renderNodeFill.endRecording();
@@ -1535,10 +1525,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void draw(Canvas canvas, GlassSource source) {
-            final boolean glassChanged = liquidGlassEffect != null
-                    && (lastRecordedTuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion
-                        || lastRecordedDarkTheme != Theme.isCurrentThemeDark());
-            if (!hasDisplayList() || invalidated || glassChanged) {
+            final boolean tuningChanged = liquidGlassEffect != null
+                    && lastRecordedTuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+            if (!hasDisplayList() || invalidated || tuningChanged) {
                 record();
             }
 

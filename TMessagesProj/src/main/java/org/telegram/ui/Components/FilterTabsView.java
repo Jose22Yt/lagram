@@ -20,7 +20,6 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -1941,13 +1940,10 @@ public class FilterTabsView extends FrameLayout {
                     final float radius = pillH / 2f;
                     final boolean isDark = Theme.isCurrentThemeDark();
                     final boolean accentTint = org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint;
-                    final int neutralFill = glassOn
-                            ? (isDark ? Color.BLACK : Color.WHITE)
-                            : (isDark ? Color.WHITE : Color.BLACK);
-                    final int fillColor = accentTint ? accentColor : neutralFill;
+                    final int fillColor = accentTint ? accentColor : (isDark ? 0xFFFFFFFF : 0xFF000000);
                     final int fillAlpha = accentTint
                             ? (isDark ? (glassOn ? 64 : 52) : (glassOn ? 46 : 36))
-                            : (isDark ? (glassOn ? 76 : 28) : (glassOn ? 49 : 18));
+                            : (isDark ? (glassOn ? 38 : 28) : (glassOn ? 22 : 18));
                     selectorDrawable.setColor(fillColor);
                     selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
@@ -1959,10 +1955,10 @@ public class FilterTabsView extends FrameLayout {
                             glassPillRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                             glassPillRimPaint.setStyle(Paint.Style.STROKE);
                         }
-                        glassPillRimPaint.setStrokeWidth(dpf2(0.65f));
-                        final int rimTop = accentTint ? ColorUtils.setAlphaComponent(accentColor, isDark ? 76 : 104) : (isDark ? 0x31FFFFFF : 0x80FFFFFF);
-                        final int rimMid = isDark ? 0x0DFFFFFF : 0x22FFFFFF;
-                        final int rimBot = isDark ? 0x27FFFFFF : 0x59FFFFFF;
+                        glassPillRimPaint.setStrokeWidth(dpf2(1.1f));
+                        final int rimTop = accentTint ? ColorUtils.setAlphaComponent(accentColor, isDark ? 155 : 120) : (isDark ? 0x6BFFFFFF : 0x88FFFFFF);
+                        final int rimMid = isDark ? 0x1AFFFFFF : 0x22FFFFFF;
+                        final int rimBot = isDark ? 0x3DFFFFFF : 0x44FFFFFF;
                         if (glassPillRimShader == null || glassPillRimDark != isDark || glassPillRimHeight != pillH || glassPillRimTinted != accentTint || (accentTint && glassPillRimAccentColor != accentColor)) {
                             glassPillRimDark = isDark;
                             glassPillRimHeight = pillH;

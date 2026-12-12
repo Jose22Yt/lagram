@@ -548,10 +548,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
                     int topC = lagramPillAccentTint
                             ? Theme.multAlpha(accent, isDark ? 0.27f : 0.22f)
-                            : Theme.multAlpha(isDark ? Color.BLACK : Color.WHITE, isDark ? 0.36f : 0.28f);
+                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.16f : 0.10f);
                     int botC = lagramPillAccentTint
                             ? Theme.multAlpha(accent, isDark ? 0.14f : 0.11f)
-                            : Theme.multAlpha(isDark ? Color.BLACK : Color.WHITE, isDark ? 0.26f : 0.14f);
+                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.06f : 0.04f);
                     if (cachedSelectorGrad == null
                             || Math.abs(cachedSelectorTop - customSelectorRect.top) > 0.5f
                             || Math.abs(cachedSelectorBottom - customSelectorRect.bottom) > 0.5f
