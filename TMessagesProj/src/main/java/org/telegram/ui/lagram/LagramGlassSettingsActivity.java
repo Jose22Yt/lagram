@@ -207,8 +207,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_HARMONY_IN_BLUR,
                     R.drawable.msg_theme,
-                    "Glass Espacial en Desenfoque",
-                    "Activa la lente espacial invertida sobre el blur fuerte",
+                    "Desenfoque con acabado suave",
+                    "Mantiene el blur fuerte y añade un borde suave a píldoras y botones",
                     LagramConfig.harmonyLightInBlurMode
             ));
         }
@@ -216,18 +216,20 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "Glass Espacial Invertido",
-                    "Borde suave que intensifica y tuerce la refracción hacia el centro con blur progresivo",
+                    "Liquid Glass",
+                    "Cristal translúcido con refracción y reflejos que cambian con el fondo",
                     liquidEnabled
             ));
         }
         items.add(UItem.asShadow(null));
 
         if (liquidEnabled || harmonyInBlurEnabled) {
-            items.add(UItem.asHeader("Ajuste fino de Glass Espacial"));
+            items.add(UItem.asHeader(liquidEnabled ? "Ajustes de Liquid Glass" : "Ajustes del desenfoque suave"));
+        }
+        if (liquidEnabled) {
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
-                    "Refracción en el centro",
+                    "Intensidad de refracción",
                     0, 220, LagramConfig.glassSpatialCoreWarp, 135, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialCoreWarp) return;
@@ -237,7 +239,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_SPATIAL_TWIST,
-                    "Torcedura espacial (onda/vórtice)",
+                    "Giro de la refracción",
                     0, 180, LagramConfig.glassSpatialTwist, 95, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialTwist) return;
@@ -245,6 +247,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                         notifyGlassTuningChanged();
                     }
             ));
+        }
+        if (liquidEnabled || harmonyInBlurEnabled) {
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
                     "Brillo blanco (12h / 6h)",
@@ -267,7 +271,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_FILL,
-                    "Relleno interior del cristal",
+                    "Relleno interior",
                     0, 100, LagramConfig.glassInteriorFill, 24, "%",
                     value -> {
                         if (value == LagramConfig.glassInteriorFill) return;
@@ -275,7 +279,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                         notifyGlassTuningChanged();
                     }
             ));
-            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Glass Espacial"));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer ajustes del acabado"));
             items.add(UItem.asShadow(null));
         }
     }

@@ -528,6 +528,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int undoViewIndex;
     private UndoView[] undoView = new UndoView[2];
     private FilterTabsView filterTabsView;
+    private static final String LAST_LAGRAM_FOLDER_KEY = "lag.lastSelectedDialogFilter";
     private boolean lagramRestoredLastFolder;
     private boolean askingForPermissions;
     private int searchViewPagerIndex;
@@ -1552,6 +1553,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     viewPages[0] = viewPages[1];
                                     viewPages[1] = tempPage;
                                     filterTabsView.selectTabWithId(viewPages[0].selectedType, 1.0f);
+                                    rememberLagramFolder(viewPages[0].selectedType);
                                     updateCounters(false);
                                     updateUnreadOnlyBanner(true);
                                     viewPages[0].dialogsAdapter.resume();
@@ -3566,9 +3568,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (!tab.isDefault && (tab.id < 0 || tab.id >= dialogFilters.size())) {
                         return;
                     }
-                    if (!onlySelect && dialogsType == DIALOGS_TYPE_DEFAULT && LagramConfig.rememberLastFolder) {
-                        LagramConfig.setLastSelectedFolderId(tab.id);
-                    }
+                    rememberLagramFolder(tab.id);
                     viewPages[1].selectedType = tab.id;
                     viewPages[1].setVisibility(View.VISIBLE);
                     viewPages[1].setTranslationX(viewPages[0].getMeasuredWidth());
@@ -6818,6 +6818,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void rememberLagramFolder(int position) {
+        if (onlySelect || dialogsType != DIALOGS_TYPE_DEFAULT || !LagramConfig.rememberLastFolder) {
+            return;
+        }
+        ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        if (position >= 0 && position < filters.size()) {
+            getMessagesController().getMainSettings().edit()
+                    .putInt(LAST_LAGRAM_FOLDER_KEY, filters.get(position).id).apply();
+        }
+    }
+
     private void updateFilterTabs(boolean force, boolean animated) {
         if (filterTabsView == null || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
             return;
@@ -6871,15 +6882,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 filterTabsView.finishAddingTabs(animatedUpdateItems);
                 if (!lagramRestoredLastFolder && !onlySelect && dialogsType == DIALOGS_TYPE_DEFAULT
-                        && LagramConfig.rememberLastFolder && LagramConfig.lastSelectedFolderId >= 0
-                        && filterTabsView.hasTab(LagramConfig.lastSelectedFolderId)
-                        && !filterTabsView.isLocked(LagramConfig.lastSelectedFolderId)) {
+                        && LagramConfig.rememberLastFolder) {
                     lagramRestoredLastFolder = true;
-                    viewPages[0].selectedType = LagramConfig.lastSelectedFolderId;
-                    filterTabsView.selectTabWithId(LagramConfig.lastSelectedFolderId, 1.0f);
-                    updateCurrentTab = true;
-                } else {
-                    lagramRestoredLastFolder = true;
+                    int savedId = getMessagesController().getMainSettings().getInt(LAST_LAGRAM_FOLDER_KEY, -1);
+                    for (int position = 0; position < filters.size(); position++) {
+                        if (filters.get(position).id == savedId
+                                && filterTabsView.hasTab(position) && !filterTabsView.isLocked(position)) {
+                            viewPages[0].selectedType = position;
+                            filterTabsView.selectTabWithId(position, 1.0f);
+                            updateCurrentTab = true;
+                            break;
+                        }
+                    }
                 }
                 if (updateCurrentTab) {
                     switchToCurrentSelectedMode(false);

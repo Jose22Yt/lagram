@@ -134,6 +134,10 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        // Robolectric resolves its instrumented Android SDK separately from Gradle.
+        unitTests.all {
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+        }
     }
 
 

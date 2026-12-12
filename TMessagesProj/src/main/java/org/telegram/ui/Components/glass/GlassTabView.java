@@ -292,11 +292,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 fillPaint.setShader(null);
                 fillPaint.setAlpha(255);
 
-                int borderColor = pillAccentTint
-                        ? Theme.multAlpha(accentColor, (isDark ? 0.42f : 0.34f) * alpha)
-                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.28f : 0.18f) * alpha);
+                final float glassStroke = dpf2(0.65f);
+                strokePaint.setStrokeWidth(glassStroke);
+                final int borderColor = pillAccentTint
+                        ? Theme.multAlpha(accentColor, (isDark ? 0.17f : 0.22f) * alpha)
+                        : Theme.multAlpha(Color.WHITE, (isDark ? 0.12f : 0.35f) * alpha);
                 strokePaint.setColor(borderColor);
-                float halfS = strokeW / 2f;
+                float halfS = glassStroke / 2f;
                 canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
                         Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
             } else {
@@ -402,10 +404,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
                     int topC = lagramPillAccentTint
                             ? Theme.multAlpha(colorSelected, isDark ? 0.27f : 0.22f)
-                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.16f : 0.10f);
+                            : Theme.multAlpha(isDark ? Color.BLACK : Color.WHITE, isDark ? 0.36f : 0.28f);
                     int botC = lagramPillAccentTint
                             ? Theme.multAlpha(colorSelected, isDark ? 0.14f : 0.11f)
-                            : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.06f : 0.04f);
+                            : Theme.multAlpha(isDark ? Color.BLACK : Color.WHITE, isDark ? 0.26f : 0.14f);
                     grad = getOrCreatePillGradient(tmpRectF.height(), topC, botC);
                 }
                 drawLagramSelectionPill(

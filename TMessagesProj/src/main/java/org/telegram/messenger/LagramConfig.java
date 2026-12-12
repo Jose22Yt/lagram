@@ -265,7 +265,6 @@ public final class LagramConfig {
     public static boolean folderTabsGlassEnabled = true;
     public static boolean folderTabsGlassAccentTint = true;
     public static boolean folderTabsAbbreviateCount = true;
-    public static int lastSelectedFolderId = -1;
 
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
@@ -445,7 +444,6 @@ public final class LagramConfig {
             folderTabsGlassEnabled = prefs.getBoolean("folderTabsGlassEnabled", true);
             folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", true);
             folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
-            lastSelectedFolderId = prefs.getInt("lastSelectedFolderId", -1);
 
             // Chats & Message Focus
             messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -1054,13 +1052,6 @@ public final class LagramConfig {
         folderTabsGlassEnabled = !folderTabsGlassEnabled;
         saveBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled);
         return folderTabsGlassEnabled;
-    }
-
-    public static void setLastSelectedFolderId(int folderId) {
-        ensureLoaded();
-        if (lastSelectedFolderId == folderId) return;
-        lastSelectedFolderId = folderId;
-        saveInt("lastSelectedFolderId", lastSelectedFolderId);
     }
 
     public static boolean toggleFolderTabsAbbreviateCount() {
@@ -2176,7 +2167,6 @@ public final class LagramConfig {
             obj.put("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
             obj.put("folderTabsGlassEnabled", folderTabsGlassEnabled);
             obj.put("folderTabsAbbreviateCount", folderTabsAbbreviateCount);
-            obj.put("lastSelectedFolderId", lastSelectedFolderId);
             obj.put("messageFocusEnabled", messageFocusEnabled);
             obj.put("messageFocusBlur", messageFocusBlur);
             obj.put("messageFocusStyle", messageFocusStyle);
@@ -2314,7 +2304,12 @@ public final class LagramConfig {
             if (obj.has("chatHeaderQuickCall")) editor.putBoolean("chatHeaderQuickCall", obj.getBoolean("chatHeaderQuickCall"));
             if (obj.has("chatHeaderOnlineDot")) editor.putBoolean("chatHeaderOnlineDot", obj.getBoolean("chatHeaderOnlineDot"));
             if (obj.has("mainTabsShowLabels")) editor.putBoolean("mainTabsShowLabels", obj.getBoolean("mainTabsShowLabels"));
-            if (obj.has("mainTabsLabelMode")) editor.putInt("mainTabsLabelMode", clampInt(obj.getInt("mainTabsLabelMode"), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY));
+            if (obj.has("mainTabsLabelMode")) {
+                editor.putInt("mainTabsLabelMode", clampInt(obj.getInt("mainTabsLabelMode"), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY));
+            } else if (obj.has("mainTabsShowLabels")) {
+                editor.putInt("mainTabsLabelMode", obj.getBoolean("mainTabsShowLabels")
+                        ? MAIN_TABS_LABEL_ALWAYS : MAIN_TABS_LABEL_ICONS_ONLY);
+            }
             if (obj.has("mainTabsShowBadge")) editor.putBoolean("mainTabsShowBadge", obj.getBoolean("mainTabsShowBadge"));
             if (obj.has("mainTabsShowBottomFade")) editor.putBoolean("mainTabsShowBottomFade", obj.getBoolean("mainTabsShowBottomFade"));
             if (obj.has("mainTabsWidthMode")) editor.putInt("mainTabsWidthMode", clampInt(obj.getInt("mainTabsWidthMode"), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE));
@@ -2330,7 +2325,6 @@ public final class LagramConfig {
             if (obj.has("folderTabsGlassAccentTint")) editor.putBoolean("folderTabsGlassAccentTint", obj.getBoolean("folderTabsGlassAccentTint"));
             if (obj.has("folderTabsGlassEnabled")) editor.putBoolean("folderTabsGlassEnabled", obj.getBoolean("folderTabsGlassEnabled"));
             if (obj.has("folderTabsAbbreviateCount")) editor.putBoolean("folderTabsAbbreviateCount", obj.getBoolean("folderTabsAbbreviateCount"));
-            if (obj.has("lastSelectedFolderId")) editor.putInt("lastSelectedFolderId", obj.getInt("lastSelectedFolderId"));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
             if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
@@ -2480,7 +2474,6 @@ public final class LagramConfig {
         folderTabsGlassEnabled = true;
         folderTabsGlassAccentTint = true;
         folderTabsAbbreviateCount = true;
-        lastSelectedFolderId = -1;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;
