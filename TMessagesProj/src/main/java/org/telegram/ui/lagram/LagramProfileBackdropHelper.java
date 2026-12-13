@@ -2,6 +2,7 @@ package org.telegram.ui.lagram;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.os.Build;
 import android.util.LruCache;
 
 import androidx.annotation.NonNull;
@@ -11,8 +12,8 @@ import androidx.palette.graphics.Palette;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Utilities;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.HashMap;
 
 /**
  * Adaptive iOS-style profile backdrop color extractor & gradient palette resolver.
@@ -26,16 +27,26 @@ public final class LagramProfileBackdropHelper {
     }
 
     private static final int SAMPLE_SIZE_PX = 32;
+    private static final class PendingCallback {
+        final boolean isDark;
+        final Callback callback;
+
+        PendingCallback(boolean isDark, Callback callback) {
+            this.isDark = isDark;
+            this.callback = callback;
+        }
+    }
+
     private static final Object CACHE_LOCK = new Object();
     private static final LruCache<Long, Integer> AVATAR_COLOR_CACHE = new LruCache<>(64);
-    private static final Set<Long> IN_FLIGHT_IDS = new HashSet<>();
+    private static final HashMap<Long, ArrayList<PendingCallback>> IN_FLIGHT_CALLBACKS = new HashMap<>();
 
     private LagramProfileBackdropHelper() {}
 
     public static void clearCache() {
         synchronized (CACHE_LOCK) {
             AVATAR_COLOR_CACHE.evictAll();
-            IN_FLIGHT_IDS.clear();
+            IN_FLIGHT_CALLBACKS.clear();
         }
     }
 
@@ -93,39 +104,71 @@ public final class LagramProfileBackdropHelper {
             return;
         }
         synchronized (CACHE_LOCK) {
-            if (!IN_FLIGHT_IDS.add(dialogId)) {
+            ArrayList<PendingCallback> pending = IN_FLIGHT_CALLBACKS.get(dialogId);
+            if (pending != null) {
+                pending.add(new PendingCallback(isDark, callback));
                 return;
             }
+            pending = new ArrayList<>(1);
+            pending.add(new PendingCallback(isDark, callback));
+            IN_FLIGHT_CALLBACKS.put(dialogId, pending);
         }
+        Bitmap softwareCopy = null;
         final Bitmap sample;
         try {
-            sample = Bitmap.createScaledBitmap(bitmap, SAMPLE_SIZE_PX, SAMPLE_SIZE_PX, false);
+            Bitmap source = bitmap;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.getConfig() == Bitmap.Config.HARDWARE) {
+                softwareCopy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+                if (softwareCopy == null) {
+                    synchronized (CACHE_LOCK) {
+                        IN_FLIGHT_CALLBACKS.remove(dialogId);
+                    }
+                    return;
+                }
+                source = softwareCopy;
+            }
+            sample = Bitmap.createScaledBitmap(source, SAMPLE_SIZE_PX, SAMPLE_SIZE_PX, false);
+            if (softwareCopy != null && softwareCopy != sample && !softwareCopy.isRecycled()) {
+                softwareCopy.recycle();
+                softwareCopy = null;
+            }
         } catch (Throwable ignore) {
+            if (softwareCopy != null && !softwareCopy.isRecycled()) {
+                softwareCopy.recycle();
+            }
             synchronized (CACHE_LOCK) {
-                IN_FLIGHT_IDS.remove(dialogId);
+                IN_FLIGHT_CALLBACKS.remove(dialogId);
             }
             return;
         }
+        final Bitmap sampleRef = sample;
         Utilities.globalQueue.postRunnable(() -> {
+            int seed = 0;
             try {
-                final Palette palette = Palette.from(sample).maximumColorCount(12).generate();
-                final int seed = pickDominantColor(palette);
-                if (seed == 0) {
-                    return;
-                }
-                synchronized (CACHE_LOCK) {
-                    AVATAR_COLOR_CACHE.put(dialogId, seed);
-                }
-                final int[] colors = buildProfileGradient(seed, isDark);
-                AndroidUtilities.runOnUIThread(() -> callback.onColorsReady(colors[0], colors[1], colors[2]));
+                final Palette palette = Palette.from(sampleRef).maximumColorCount(12).generate();
+                seed = pickDominantColor(palette);
             } catch (Throwable ignore) {
             } finally {
-                if (sample != bitmap && !sample.isRecycled()) {
-                    sample.recycle();
+                if (sampleRef != bitmap && !sampleRef.isRecycled()) {
+                    sampleRef.recycle();
                 }
-                synchronized (CACHE_LOCK) {
-                    IN_FLIGHT_IDS.remove(dialogId);
+            }
+            final ArrayList<PendingCallback> listeners;
+            synchronized (CACHE_LOCK) {
+                if (seed != 0) {
+                    AVATAR_COLOR_CACHE.put(dialogId, seed);
                 }
+                listeners = IN_FLIGHT_CALLBACKS.remove(dialogId);
+            }
+            if (seed != 0 && listeners != null && !listeners.isEmpty()) {
+                final int resolvedSeed = seed;
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (int i = 0; i < listeners.size(); i++) {
+                        PendingCallback req = listeners.get(i);
+                        int[] colors = buildProfileGradient(resolvedSeed, req.isDark);
+                        req.callback.onColorsReady(colors[0], colors[1], colors[2]);
+                    }
+                });
             }
         });
     }

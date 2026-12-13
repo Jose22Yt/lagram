@@ -90,7 +90,7 @@ public final class LagramMessageFocusController {
             if (alpha <= 0.0f) {
                 return;
             }
-            float downscaledRadius = radiusPx / 4.0f;
+            float downscaledRadius = Math.max(0.5f, radiusPx / 4.0f);
             if (lastRadius != downscaledRadius) {
                 lastRadius = downscaledRadius;
                 ColorMatrix cm = new ColorMatrix();
@@ -119,6 +119,8 @@ public final class LagramMessageFocusController {
                 sourceNode.endRecording();
                 isRecording = false;
             }
+            blurNode.setRenderEffect(null);
+            lastRadius = -1f;
             sourceNode.discardDisplayList();
             blurNode.discardDisplayList();
         }
@@ -149,6 +151,9 @@ public final class LagramMessageFocusController {
                 c.scale((float) bw / w, (float) bh / h);
                 container.draw(c);
                 Utilities.stackBlurBitmap(bmp, Math.max(4, Math.round((AndroidUtilities.dpf2(24.0f) * 1.2f) / 8.0f)));
+                if (blurBitmap != null && blurBitmap != bmp && !blurBitmap.isRecycled()) {
+                    blurBitmap.recycle();
+                }
                 blurBitmap = bmp;
                 if (bitmapPaint == null) {
                     ColorMatrix cm = new ColorMatrix();
@@ -727,12 +732,14 @@ public final class LagramMessageFocusController {
             @Override
             public void onAnimationEnd(Animator animation) {
                 progressAnimator = null;
+                isDismissing = false;
                 blurProgress = 0.0f;
                 clipProgress = 0.0f;
                 currentShiftY = 0.0f;
                 scrollOffsetY = 0.0f;
                 dismissDeltaY = 0.0f;
                 focusLayout = null;
+                blurRenderer.release();
                 if (containerView != null) {
                     containerView.invalidate();
                 }

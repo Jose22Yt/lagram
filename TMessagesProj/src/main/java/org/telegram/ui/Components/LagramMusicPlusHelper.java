@@ -3,8 +3,10 @@ package org.telegram.ui.Components;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
+import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -74,6 +76,7 @@ import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import me.vkryl.core.BitwiseUtils;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -85,7 +88,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPInputStream;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -121,11 +127,20 @@ public final class LagramMusicPlusHelper {
     // Reopening lyrics while the same lookup is running must not enqueue another HTTP request.
     // Guarded by LYRICS_CACHE, including the cache check and completion handoff.
     private static final HashMap<String, ArrayList<Utilities.Callback<LyricsResult>>> LYRICS_IN_FLIGHT = new HashMap<>();
-    private static final ExecutorService LYRICS_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "LagramLyricsNet");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final ExecutorService LYRICS_EXECUTOR;
+    static {
+        ThreadPoolExecutor exec = new ThreadPoolExecutor(
+                2, 2, 30L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(),
+                r -> {
+                    Thread t = new Thread(r, "LagramLyricsNet");
+                    t.setDaemon(true);
+                    return t;
+                }
+        );
+        exec.allowCoreThreadTimeOut(true);
+        LYRICS_EXECUTOR = exec;
+    }
     private static final Pattern LRC_TIME_PATTERN = Pattern.compile("\\[(\\d{1,3}):(\\d{2})(?:\\.(\\d{1,3}))?]");
     private static final Pattern LRC_OFFSET_PATTERN = Pattern.compile("\\[offset:([+-]?\\d+)]", Pattern.CASE_INSENSITIVE);
     private static final Pattern CLEAN_PARENS = Pattern.compile("(?i)\\s*\\([^)]*(?:official|video|audio|lyrics|hd|hq|remaster|visualizer|clip)[^)]*\\)");
@@ -339,6 +354,7 @@ public final class LagramMusicPlusHelper {
             return 0;
         }
         Bitmap working = bitmap;
+        Bitmap scaled = null;
         boolean copied = false;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.getConfig() == Bitmap.Config.HARDWARE) {
@@ -346,7 +362,7 @@ public final class LagramMusicPlusHelper {
                 if (working == null) return 0;
                 copied = true;
             }
-            Bitmap scaled = Bitmap.createScaledBitmap(working, 8, 8, true);
+            scaled = Bitmap.createScaledBitmap(working, 8, 8, true);
             long r = 0, g = 0, b = 0, count = 0;
             for (int y = 0; y < 8; y++) {
                 for (int x = 0; x < 8; x++) {
@@ -358,19 +374,17 @@ public final class LagramMusicPlusHelper {
                     count++;
                 }
             }
-            if (scaled != working) {
-                scaled.recycle();
-            }
-            if (copied && working != bitmap) {
-                working.recycle();
-            }
             if (count == 0) return 0;
             return Color.rgb((int) (r / count), (int) (g / count), (int) (b / count));
         } catch (Throwable ignored) {
+            return 0;
+        } finally {
+            if (scaled != null && scaled != working && scaled != bitmap && !scaled.isRecycled()) {
+                scaled.recycle();
+            }
             if (copied && working != bitmap && !working.isRecycled()) {
                 working.recycle();
             }
-            return 0;
         }
     }
 
@@ -566,12 +580,24 @@ public final class LagramMusicPlusHelper {
             conn.setReadTimeout(5000);
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "Lagram-Android/13.4.0");
+            conn.setRequestProperty("Accept-Encoding", "gzip");
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
+                try (InputStream err = conn.getErrorStream()) {
+                    if (err != null) {
+                        byte[] skip = new byte[512];
+                        while (err.read(skip) != -1) {}
+                    }
+                } catch (Throwable ignored) {}
                 return null;
             }
+            InputStream in = conn.getInputStream();
+            String enc = conn.getContentEncoding();
+            if (enc != null && enc.toLowerCase(Locale.US).contains("gzip")) {
+                in = new GZIPInputStream(in);
+            }
             StringBuilder sb = new StringBuilder(1024);
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 char[] buf = new char[2048];
                 int n;
                 while ((n = br.read(buf)) != -1) {
@@ -1615,6 +1641,8 @@ public final class LagramMusicPlusHelper {
         private final class QueueHolder extends RecyclerView.ViewHolder {
             private final TextView title;
             private final TextView artist;
+            private final GradientDrawable rowBg = new GradientDrawable();
+            private MessageObject boundMessage;
 
             QueueHolder(Context context) {
                 super(new LinearLayout(context));
@@ -1623,6 +1651,14 @@ public final class LagramMusicPlusHelper {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setMinimumHeight(dp(60));
                 row.setPadding(dp(14), dp(8), dp(14), dp(8));
+                rowBg.setCornerRadius(dp(14));
+                row.setBackground(rowBg);
+                row.setOnClickListener(v -> {
+                    MessageObject msg = boundMessage;
+                    if (msg != null && (sameTrack(msg, currentTrack) || MediaController.getInstance().playMusicQueueItem(msg))) {
+                        closeQueue();
+                    }
+                });
                 RecyclerView.LayoutParams layoutParams = new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
                 layoutParams.bottomMargin = dp(4);
                 row.setLayoutParams(layoutParams);
@@ -1640,6 +1676,7 @@ public final class LagramMusicPlusHelper {
             }
 
             void bind(MessageObject message, boolean active) {
+                boundMessage = message;
                 boolean dark = Theme.isCurrentThemeDark();
                 int ink = dark ? Color.WHITE : 0xFF121418;
                 title.setText(trackTitle(message));
@@ -1650,12 +1687,7 @@ public final class LagramMusicPlusHelper {
                 int rowColor = dark
                         ? ColorUtils.setAlphaComponent(active ? 0xFFFFFFFF : 0xFF282A2F, active ? 36 : 115)
                         : ColorUtils.setAlphaComponent(active ? 0xFF000000 : 0xFFFFFFFF, active ? 18 : 165);
-                itemView.setBackground(Theme.createRoundRectDrawable(dp(14), rowColor));
-                itemView.setOnClickListener(v -> {
-                    if (sameTrack(message, currentTrack) || MediaController.getInstance().playMusicQueueItem(message)) {
-                        closeQueue();
-                    }
-                });
+                rowBg.setColor(rowColor);
             }
         }
 
@@ -1971,7 +2003,22 @@ public final class LagramMusicPlusHelper {
                     clearLyrics();
                 }
             });
-            dialog.show();
+            Activity hostActivity = unwrapActivity(context);
+            if (hostActivity != null && (hostActivity.isFinishing() || hostActivity.isDestroyed())) {
+                lyricsGlassEngine.setRoot(null);
+                dialog = null;
+                clearLyrics();
+                return;
+            }
+            try {
+                dialog.show();
+            } catch (Throwable t) {
+                FileLog.e(t);
+                lyricsGlassEngine.setRoot(null);
+                dialog = null;
+                clearLyrics();
+                return;
+            }
 
             fetchLyrics(msg, result -> {
                 if (gen != requestGeneration.get() || dialog == null || !dialog.isShowing() || linesContainer == null) {
@@ -2065,12 +2112,27 @@ public final class LagramMusicPlusHelper {
             }
         }
 
+        private static @Nullable Activity unwrapActivity(Context context) {
+            Context current = context;
+            while (current instanceof ContextWrapper) {
+                if (current instanceof Activity) {
+                    return (Activity) current;
+                }
+                current = ((ContextWrapper) current).getBaseContext();
+            }
+            return null;
+        }
+
         public void dismiss() {
             Dialog dismissed = dialog;
             dialog = null;
             clearLyrics();
             if (dismissed != null) {
-                dismissed.dismiss();
+                try {
+                    if (dismissed.isShowing()) {
+                        dismissed.dismiss();
+                    }
+                } catch (Throwable ignored) {}
             }
         }
 
