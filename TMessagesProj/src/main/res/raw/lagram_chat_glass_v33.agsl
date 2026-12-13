@@ -1,0 +1,198 @@
+// V33. Coordinates in dp. The two halves of img are the moving chat and the
+// underlying wallpaper (diffuse chat illumination in night mode).
+uniform shader img;
+uniform float2 size;
+uniform float density;
+uniform float2 insetDp;
+uniform float pitch;
+uniform float night;
+uniform float head;
+uniform float3 tuning;
+uniform float2 warp;
+const float blurRadius=1.44;
+float3 sampleBlur(float2 p){
+ return img.eval((p+insetDp)*density).rgb;
+}
+// Two light paths. The central image remains readable, while a strip
+// just beyond the outline is reflected across its local tangent.
+float capStretch(){
+ float aspect=size.x/size.y;
+ return night>.5 || aspect<=1.08 ? 1. : min(aspect,1.09);
+}
+float2 capVector(float2 q,float stretch){
+ float2 v=q-.5*size;
+ float straightHalf=max(.5*(size.x-size.y*stretch),0.);
+ return float2((v.x-clamp(v.x,-straightHalf,straightHalf))/stretch,v.y);
+}
+float2 lens(float2 q){
+ float r=.5*size.y,stretch=capStretch();
+ float2 n=capVector(q,stretch);
+ float t=min(length(n)/r,1.);
+ float2 slope=.94*n/max(r,length(n));
+ float3 surface=float3(slope,sqrt(max(.0,1.-dot(slope,slope))));
+ float3 ray=refract(float3(0.,0.,-1.),surface,1./1.48);
+ float t2=t*t;
+ float depth=r*warp.x*(.28+.55*t2*t2)*(1.-t2*t2*t2);
+ return (q-n*float2(stretch,1.)*max(0.,1.-r/max(length(n),.001))+depth*ray.xy*float2(stretch,1.)/(-ray.z));
+}
+float3 through(float2 q){return sampleBlur(lens(q));}
+half4 main(float2 coord){
+ float2 q=coord/density-insetDp;
+ if(q.y>size.y+1.5)return half4(0.);
+ float rim=.65*tuning.y;
+ float r=size.y*.5;
+ float stretch=capStretch();
+ float2 n=capVector(q,stretch);
+ float len=length(n);
+ float2 normal=n/max(len,.001);
+ float dist=r-len;
+ if(stretch>1. && len>.001){
+   float2 gradient=float2(normal.x/stretch,normal.y);
+   float gradientLength=length(gradient);
+   normal=gradient/gradientLength;
+   dist/=gradientLength;
+ }
+ if(dist < -1.5)return half4(0.);
+ float mask=night>.5?smoothstep(-.18,.32,dist):smoothstep(-.31,.31,dist);
+ // Measure the bevel in reference points at every device scale.
+ float scale=size.y/52.67;
+ float d=max(dist,0.)/scale;
+ float t=d/3.25;
+ float curve=t*exp(1.-t);
+ float edge=exp(-d/3.6);
+
+ float2 p=lens(q);
+ float3 src=sampleBlur(p);
+ float3 weights=float3(.2126,.7152,.0722);
+ float y=q.y/size.y;
+ float x=q.x/size.x;
+ // Integrate the optical footprint in output space. Each tap hits a
+ // different surface normal. The input strip retains a small antialias filter.
+ float spread=min(blurRadius*1.19,8.)*scale;
+ float2 dx=float2(spread,0.),dy=dx.yx;
+ float3 axial=.25*(through(q+dx)+through(q-dx)+through(q+dy)+through(q-dy));
+ float3 corners=.25*(through(q+dx+dy)+through(q-dx-dy)
+                  +through(q-dx+dy)+through(q+dx-dy));
+ float3 ambient=.25*src+.5*axial+.25*corners;
+ float detail=smoothstep(.012,.11,abs(dot(src-ambient,weights)));
+ float3 diffuse=mix(src,ambient,.43+.40*detail+.13*curve);
+ float lum=dot(diffuse,weights);
+ float3 pigment=diffuse-lum;
+ float saturation=smoothstep(.018,.35,length(pigment));
+ // Unlike the middle of a capsule, a disk curves in both axes.
+ float disk=1.-smoothstep(1.01,1.8,size.x/size.y);
+
+ float u=max(0.,dist/r);
+ float fold=(1.-smoothstep(.26,.58,u))*(.8-.42*disk);
+ float reach=min(.43*r,dist*.94);
+ float2 mirror=q+normal*(dist+reach*warp.y);
+ float3 reflectedScene=sampleBlur(clamp(mirror,-insetDp+.5,size+insetDp-.5));
+ float3 paper=img.eval((p+insetDp)*density+float2(0.,pitch)).rgb;
+ float paperY=dot(paper,weights);
+ // Apply the transfer curve to each light path before combining them.
+ // This preserves the edge of a pale bubble even where it carries dark text.
+ // Lift local hues toward neutral light while keeping the wallpaper's warm and cool regions distinct.
+ float3 base=paper+clamp(.34+tuning.z-.24,0.,1.)*(1.-paper)+.312*(paper-paperY);
+ base+=head*.115*(1.-base);
+ float3 delta=diffuse-paper;
+ float3 delta2=reflectedScene-paper;
+ float deltaY=dot(delta,weights);
+ float deltaY2=dot(delta2,weights);
+ float bright=smoothstep(-.21,.12,deltaY);
+ float bright2=smoothstep(-.21,.12,deltaY2);
+ // Lower the transmitted detail while keeping the softer wallpaper color.
+ float pale=smoothstep(.72,.94,paperY);
+ float detailGain=.75-.15*pale*smoothstep(.015,.13,-deltaY);
+ // Keep a pale bubble outside the lens from producing a second bright outline.
+ float reflectionLimit=1.-.45*smoothstep(.10,.34,deltaY2);
+ float reflectionGain=(.75-.15*pale*smoothstep(.015,.13,-deltaY2))*reflectionLimit;
+ // Let pale shapes show through more readily than the dark strokes inside them.
+ float trans=mix(.079,.323,bright);
+ float trans2=mix(.094,.315,bright2);
+ float3 c=base+mix(delta*trans*detailGain,delta2*trans2*reflectionGain,fold);
+ // White and pale message fills have less chroma than the wallpaper.
+ float directWhite=smoothstep(.765,.98,min(diffuse.r,min(diffuse.g,diffuse.b)));
+ float mirrorWhite=smoothstep(.765,.98,min(reflectedScene.r,min(reflectedScene.g,reflectedScene.b)));
+ // Neutral letters on white bubbles otherwise make a dark seam across the label.
+ float desat=1.-smoothstep(.02,.135,max(diffuse.r,max(diffuse.g,diffuse.b))-min(diffuse.r,min(diffuse.g,diffuse.b)));
+ float desat2=1.-smoothstep(.02,.135,max(reflectedScene.r,max(reflectedScene.g,reflectedScene.b))-min(reflectedScene.r,min(reflectedScene.g,reflectedScene.b)));
+ float neutral=mix(.26*desat,.58,directWhite);
+ float reflectedNeutral=mix(.26*desat2,.58,mirrorWhite);
+ float paperMin=min(paper.r,min(paper.g,paper.b));
+ float paperSpread=max(paper.r,max(paper.g,paper.b))-paperMin;
+ float paperNeutral=mix(.26*(1.-smoothstep(.02,.135,paperSpread)),.58,smoothstep(.765,.98,paperMin));
+ neutral=mix(paperNeutral,neutral,detailGain);
+ reflectedNeutral=mix(paperNeutral,reflectedNeutral,reflectionGain);
+ c=mix(c,float3(.985),mix(neutral,reflectedNeutral,fold));
+ // Shoulder and narrow glints follow the surface normal, not the bounding box.
+ float side=normal.x*normal.x;
+ float line=exp(-5.9*(d-.41)*(d-.41));
+ float bevel=exp(-2.5*(d-.79)*(d-.79));
+ float touch=0.;
+ float3 rimScene=mix(paper,reflectedScene,reflectionLimit);
+ float env=dot(rimScene,weights);
+ float light=.84+.2*env+.35*touch+.12*abs(env-paperY);
+ float3 reflection=float3(1.)+.41*(rimScene-env);
+ float spec=(1.-.7*side)*(.94+.06*normal.y);
+ c+=rim*(light*reflection*(bevel*.135*spec+edge*(.029-.018*side))-
+          line*(.014+.025*side));
+ c+=rim*.026*curve*delta2*reflectionLimit;
+ // Reserve contrast for the curved inner shoulder on bright backgrounds.
+ float brightBackdrop=smoothstep(.69,.94,paperY);
+ float shoulder=(d/3.15)*exp(1.-d/3.15);
+ float shoulderShape=(.66+.34*(1.-side))*(1.+.16*normal.y);
+ c-=rim*.073*brightBackdrop*shoulder*shoulderShape*mix(float3(1.),paper,.38);
+ // A narrow reflection follows the silhouette, with a softer curved shoulder inside.
+ float upperDepth=(d-2.9)/3.1, lowerDepth=(d-6.7)/4.3, rimDepth=(d-.63)/.60;
+ float bodyGlow=.083*(.62-.38*normal.y)*(1.-.56*side)*exp(-upperDepth*upperDepth);
+ float rimGlow=tuning.y*.17*(.37+.63*(1.-side))*(.91+.09*normal.y)*exp(-rimDepth*rimDepth);
+ float lowerRoll=.016*(.55+.45*normal.y)*(1.-.40*side)*exp(-lowerDepth*lowerDepth);
+ // The crest preserves local color instead of washing out into a white outline.
+ float3 rimTint=clamp(float3(1.)+.72*(paper-paperY),0.,1.);
+ c=c+bodyGlow*(float3(1.)-c)+rimGlow*(rimTint-c)-lowerRoll*mix(float3(1.),paper,.38);
+ // Night: preserve a narrow, refracted path for pattern detail. The second
+ // pair of strips carries diffuse illumination from the moving message layer.
+ if(night>.5){
+   float3 wide=paper;
+   float3 central=mix(src,diffuse,.36);
+   float3 incident=mix(central,reflectedScene,fold*.65);
+   float l=dot(incident,weights);
+   float broad=dot(wide,weights);
+   float ink=smoothstep(.075,.39,abs(l-broad));
+   float3 source=mix(incident,wide,.13+.60*ink);
+   // Diffuse the interior tint more broadly than the small-pattern detail.
+   float poolChroma=length(wide-broad);
+   float coloredHalo=smoothstep(.05,.26,poolChroma);
+   source=mix(source,wide,.45*coloredHalo);
+   float value=dot(source,weights);
+   float3 chroma=source-value;
+   float sat=smoothstep(.055,.34,mix(length(chroma),poolChroma,.70));
+   float lift=.143+.3*(tuning.z-.24)+.008*head+.004*disk;
+   float3 smoke=float3(lift,lift,lift+.003+.005*head);
+   // Compress white type separately from saturated bubble fills.
+   float3 room=.105*wide+.20*(wide-broad);
+   float transfer=.34/(1.+4.25*value);
+   float3 glassColor=smoke+source*transfer+room;
+   glassColor=mix(glassColor,.60*smoke+.48*source+.08*chroma+.042*wide,sat);
+   // Long, soft inner shoulder with a thinner directional highlight.
+   float vertical=1.-side;
+   float axial=.14+.86*vertical;
+   float illumination=1.+.115*head+.09*disk-.24*sat+.30*touch;
+   float3 rimLight=float3(1.)+.55*(wide-broad)+.22*chroma;
+   float filament=exp(-5.4*(d-.48)*(d-.48));
+   float bevelDark=exp(-1.08*(d-1.36)*(d-1.36));
+   float shoulder=exp(-d/2.8);
+   float edgeLight=(.182*filament+.059*bevelDark)*axial*(1.+.045*normal.y);
+   float inner=.044*shoulder*(.48+.52*vertical)-.013*side*edge;
+   glassColor+=rim*illumination*rimLight*(edgeLight+inner);
+   c=glassColor;
+ }
+ // Integrate the V33 contact line along the normal, under the lit silhouette.
+ float sideWeight=normal.x*normal.x;
+ float sigma=sqrt(.295*.295+.083333/(density*density));
+ float z=(dist+.295)/sigma;
+ float inkAlpha=exp(-.5*z*z)*(.295/sigma)*(.074+.193*sideWeight);
+ inkAlpha=mix(inkAlpha,.24*exp(-7.*dist*dist),night);
+ float behind=clamp(inkAlpha*tuning.x,0.,1.)*(1.-mask);
+ return half4(clamp(c,0.,1.)*mask+float3(.0353,.0667,.0471)*behind,mask+behind);
+}

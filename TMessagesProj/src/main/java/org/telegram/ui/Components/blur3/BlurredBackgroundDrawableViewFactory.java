@@ -95,6 +95,12 @@ public class BlurredBackgroundDrawableViewFactory {
     }
 
 
+    private boolean chatGlassV33;
+
+    public void setChatGlassV33() {
+        chatGlassV33 = true;
+    }
+
     private boolean isLiquidGlassEffectAllowed;
 
     public void setLiquidGlassEffectAllowed(boolean liquidGlassEffectAllowed) {
@@ -158,6 +164,7 @@ public class BlurredBackgroundDrawableViewFactory {
 
     public BlurredBackgroundDrawable create(View view, BlurredBackgroundColorProvider provider, boolean multiwindow) {
         final BlurredBackgroundDrawable drawable = createDrawable();
+        if (chatGlassV33) drawable.setChatGlassV33();
         if (isLiquidGlassEffectAllowed) {
             // drawn while the glass settings have it on
             drawable.setLiquidGlassEffectAllowed();

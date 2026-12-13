@@ -2664,6 +2664,7 @@ public class ChatActivity extends BaseFragment implements
             glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(
                     glassBackgroundSourceRenderNode, glassBackgroundSourceFrostedRenderNode, navbarContentSourceWallpaper);
             glassBackgroundDrawableFactory.setLiquidGlassEffectAllowed(true);
+            glassBackgroundDrawableFactory.setChatGlassV33();
         } else {
             scrollableViewNoiseSuppressor = null;
             recommendedAdditionalSizeY = 0;

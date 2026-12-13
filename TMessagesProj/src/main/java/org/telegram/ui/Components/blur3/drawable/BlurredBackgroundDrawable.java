@@ -98,6 +98,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         rect.set(boundProps.boundsWithPadding);
     }
 
+    private boolean chatGlassV33;
+    private boolean drawingV33;
+
+    public void setChatGlassV33() {
+        chatGlassV33 = true;
+    }
+
     private boolean clipToOutline = true;
 
     public BlurredBackgroundDrawable setClipToOutline(boolean clipToOutline) {
@@ -258,6 +265,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 ((BlurredBackgroundDrawableViewFactory.DrawableOwner) staticSource).attachDrawable(copy);
             }
         }
+        copy.chatGlassV33 = chatGlassV33;
         copy.setGlassSettings(getGlassSettings());
         return copy;
     }
@@ -975,7 +983,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         impl.draw(canvas, drawn);
-        drawRim(canvas, getAlpha() / 255f);
+        if (impl != renderNodeImpl || !drawingV33) drawRim(canvas, getAlpha() / 255f);
     }
 
     private static GlassSource softwareSource(GlassSource source) {
@@ -1309,6 +1317,27 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private boolean outerRecordedHasLiquid;
         private int outerRecordedBgColor;
         private LiquidGlassEffect liquidGlassEffect;
+        private ChatGlassV33 v33;
+        private boolean v33Unavailable;
+
+        @RequiresApi(33)
+        private boolean recordChatGlass(Rect b) {
+            if (!chatGlassV33 || v33Unavailable || !isLiquidGlassEffectEnabled()
+                    || !getGlassSettings().isBlurEnabled || boundProps.hasArrow() || rim != null
+                    || !boundProps.radiiAreSame || b.width() < b.height() || b.height() > dp(60)
+                    || b.height() < dp(24) || boundProps.radii[0] < b.height() * .40f) return false;
+            boolean night = Color.alpha(backgroundColor) == 0 ? Theme.isCurrentThemeDark()
+                    : ColorUtils.calculateLuminance(backgroundColor) < .18;
+            try {
+                if (v33 == null) v33 = new ChatGlassV33();
+                v33.record(b, getSourceOffsetX(), getSourceOffsetY(), night, source, night ? frostedSource : staticSource);
+                return true;
+            } catch (RuntimeException e) {
+                v33Unavailable = true;
+                org.telegram.messenger.FileLog.e(e);
+                return false;
+            }
+        }
         private int lastRecordedTuningVersion = -1;
         private boolean invalidated = true;
         private boolean clipToOutline = true;
@@ -1358,6 +1387,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         boolean hasDisplayList() {
+            if (drawingV33 && Build.VERSION.SDK_INT >= 33) return v33.recorded();
             return renderNode.hasDisplayList() && (outerRecordedOpaque || renderNodeFill.hasDisplayList());
         }
 
@@ -1410,6 +1440,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 return;
             }
             final boolean isOpaque = Color.alpha(backgroundColor) == 255;
+            drawingV33 = !isOpaque && Build.VERSION.SDK_INT >= 33 && recordChatGlass(b);
+            if (drawingV33) return;
             final boolean hasLiquid = liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33;
 
             if (!isOpaque) {
@@ -1531,6 +1563,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 record();
             }
 
+            if (drawingV33 && Build.VERSION.SDK_INT >= 33) {
+                v33.draw(canvas, boundProps.boundsWithPadding, renderNode.getAlpha());
+                return;
+            }
             final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha;
             final int color = Theme.multAlpha(shadowColor, effectiveShadowAlpha);
             if (Color.alpha(color) != 0) {
@@ -1565,6 +1601,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void discard() {
+            drawingV33 = false;
+            if (Build.VERSION.SDK_INT >= 33 && v33 != null) v33.discard();
             renderNode.discardDisplayList();
             renderNodeFill.discardDisplayList();
             outerRecordedValid = false;
