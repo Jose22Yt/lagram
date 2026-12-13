@@ -67,7 +67,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int SLIDER_WHITE_RIM = 6;
     private static final int SLIDER_FILL = 7;
     private static final int RESET_GLASS = 8;
-    private static final int SWITCH_HARMONY_IN_BLUR = 9;
     private static final int SLIDER_CORE_WARP = 10;
     private static final int SLIDER_SPATIAL_TWIST = 11;
 
@@ -292,11 +291,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, false);
             }
             LiteMode.savePreference();
-            notifyGlassChanged();
-            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            return;
-        } else if (item.id == SWITCH_HARMONY_IN_BLUR) {
-            LagramConfig.setHarmonyLightInBlurMode(!LagramConfig.harmonyLightInBlurMode);
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
