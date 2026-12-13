@@ -2533,6 +2533,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int p = dp(6);
         final int s = dp(46);
 
+        // Keep 46dp touch targets. Only the separated V33 surfaces use 44dp.
+        if (glassDrawable != null && chatAvatarContainer != null) {
+            final int inset = separatedChatHeader && glassDrawable.usesChatGlassV33() ? p + Math.round((s - dp(44)) * .5f) : p;
+            glassDrawable.setPadding(inset);
+            if (glassDrawableBack != null) glassDrawableBack.setPadding(inset);
+            if (glassDrawableMenu != null) glassDrawableMenu.setPadding(inset);
+        }
+
         final float actionModeFactor = getActionModeFactor();
         final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
         final int menuWidth = hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), menuWidthA) : menuWidthA;

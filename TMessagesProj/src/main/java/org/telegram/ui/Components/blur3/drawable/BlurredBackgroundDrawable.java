@@ -842,6 +842,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
     }
 
+    public boolean usesChatGlassV33() {
+        if (!chatGlassV33) return false;
+        checkGlassSettings();
+        return isLiquidGlassEffectEnabled() && getGlassSettings().isBlurEnabled;
+    }
+
     private boolean isLiquidGlassEffectEnabled() {
         return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
     }

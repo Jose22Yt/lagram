@@ -347,14 +347,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     && (threePillsSourceView == null
                         || (threePillsSourceView.getVisibility() == VISIBLE && threePillsSourceView.getAlpha() > 0.05f));
             final int pad = dp(7);
-            final int extraInset = canSplitThreePills ? dp(20) : 0;
+            // V33 keeps the original hit targets and moves only the glass edges.
+            final boolean v33 = canSplitThreePills && blurredBackgroundDrawable.usesChatGlassV33();
+            final int extraInset = canSplitThreePills ? (v33 ? dp(26) - pad : dp(20)) : 0;
             final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
             final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
-            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
-            final int pillSize = dp(38);
+            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(v33 ? 1 : 2);
+            final int pillSize = dp(v33 ? 40 : 38);
             final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(8));
             final int visT = visB - compactHeight;
-            final int gap = dp(7);
+            final int gap = dp(v33 ? 5 : 7);
 
             if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();
