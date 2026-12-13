@@ -91,6 +91,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class TranslateAlert2 extends BottomSheet implements NotificationCenter.NotificationCenterDelegate {
 
@@ -532,6 +537,8 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 
     private static final java.util.concurrent.ThreadPoolExecutor FAST_TRANSLATE_EXECUTOR;
     private static final LruCache<String, String> FAST_TRANSLATE_CACHE = new LruCache<>(2500);
+    private static final long RATE_LIMIT_COOLDOWN_MS = 8_000L;
+    private static volatile long fastRateLimitUntilMs = 0L;
 
     static {
         try {
@@ -556,8 +563,32 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
     }
 
-    private static final java.util.regex.Pattern NON_TRANSLATABLE_TOKEN_PATTERN =
-            java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])(?:/[A-Za-z0-9_]+(?:@[A-Za-z0-9_]+)?|@[A-Za-z0-9_]+|https?://\\S+)");
+    public static String normalizeFastLang(String lang) {
+        if (lang == null || lang.trim().isEmpty()) {
+            return "en";
+        }
+        String clean = lang.trim().replace('_', '-');
+        String lower = clean.toLowerCase(Locale.US);
+        if (lower.startsWith("zh")) {
+            if (lower.contains("tw") || lower.contains("hk") || lower.contains("hant")) {
+                return "zh-TW";
+            }
+            return "zh-CN";
+        }
+        int dash = lower.indexOf('-');
+        String base = dash > 0 ? lower.substring(0, dash) : lower;
+        if ("nb".equals(base)) {
+            return "no";
+        }
+        return base.isEmpty() ? "en" : base;
+    }
+
+    private static final Pattern NON_TRANSLATABLE_TOKEN_PATTERN = Pattern.compile(
+            "```[\\s\\S]*?```|`[^`\\n]+`|(?<![A-Za-z0-9_])(?:/[A-Za-z0-9_]+(?:@[A-Za-z0-9_]+)?|@[A-Za-z0-9_]+|https?://\\S+)"
+    );
+    private static final Pattern MASK_PLACEHOLDER_PATTERN = Pattern.compile(
+            "\\[\\s*\\[\\s*[Tt][Gg]\\s*(\\d+)\\s*\\]\\s*\\]"
+    );
 
     private static boolean hasTranslatableLetters(String text) {
         if (text == null || text.isEmpty()) {
@@ -576,7 +607,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         if (text == null || text.isEmpty()) {
             return text;
         }
-        java.util.regex.Matcher m = NON_TRANSLATABLE_TOKEN_PATTERN.matcher(text);
+        Matcher m = NON_TRANSLATABLE_TOKEN_PATTERN.matcher(text);
         if (!m.find()) {
             return text;
         }
@@ -584,7 +615,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         do {
             int idx = tokensOut.size();
             tokensOut.add(m.group());
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement("[[TG" + idx + "]]"));
+            m.appendReplacement(sb, Matcher.quoteReplacement("[[TG" + idx + "]]"));
         } while (m.find());
         m.appendTail(sb);
         return sb.toString();
@@ -594,19 +625,90 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         if (translated == null || tokens == null || tokens.isEmpty()) {
             return translated;
         }
-        String result = translated;
-        for (int i = 0; i < tokens.size(); i++) {
-            result = result.replace("[[TG" + i + "]]", tokens.get(i))
-                    .replace("[[ TG" + i + " ]]", tokens.get(i))
-                    .replace("[[tg" + i + "]]", tokens.get(i));
+        Matcher m = MASK_PLACEHOLDER_PATTERN.matcher(translated);
+        if (!m.find()) {
+            return translated;
         }
-        return result;
+        StringBuffer sb = new StringBuffer(translated.length() + 32);
+        do {
+            int idx = -1;
+            try {
+                idx = Integer.parseInt(m.group(1));
+            } catch (NumberFormatException ignored) {}
+            if (idx >= 0 && idx < tokens.size()) {
+                m.appendReplacement(sb, Matcher.quoteReplacement(tokens.get(idx)));
+            } else {
+                m.appendReplacement(sb, Matcher.quoteReplacement(m.group(0)));
+            }
+        } while (m.find());
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    /**
+     * Splits raw UTF-16 text into chunks whose URL-encoded length does not exceed maxEncodedLength,
+     * never splitting UTF-16 surrogate pairs or percent-encoded byte sequences.
+     */
+    private static ArrayList<String> cutRawForUrlEncode(String rawText, int maxEncodedLength) {
+        ArrayList<String> parts = new ArrayList<>();
+        if (rawText == null || rawText.isEmpty()) {
+            return parts;
+        }
+        final int len = rawText.length();
+        int start = 0;
+        while (start < len) {
+            int end = Math.min(len, start + Math.max(1, maxEncodedLength / 3));
+            if (end < len && Character.isHighSurrogate(rawText.charAt(end - 1))) {
+                end--;
+            }
+            // Grow end while encoded chunk still fits
+            while (end < len) {
+                int next = Math.min(len, end + 256);
+                if (next < len && Character.isHighSurrogate(rawText.charAt(next - 1))) {
+                    next--;
+                }
+                if (next <= end) {
+                    break;
+                }
+                if (Uri.encode(rawText.substring(start, next)).length() <= maxEncodedLength) {
+                    end = next;
+                } else {
+                    break;
+                }
+            }
+            // Shrink if a single-step initial estimate exceeded maxEncodedLength
+            while (end > start + 1 && Uri.encode(rawText.substring(start, end)).length() > maxEncodedLength) {
+                end = start + Math.max(1, (end - start) * 3 / 4);
+                if (end < len && Character.isHighSurrogate(rawText.charAt(end - 1))) {
+                    end--;
+                }
+            }
+            // Prefer splitting on newline or space when not at the end of text
+            if (end < len) {
+                int split = rawText.lastIndexOf('\n', end - 1);
+                if (split < start + (end - start) / 2) {
+                    split = rawText.lastIndexOf(' ', end - 1);
+                }
+                if (split >= start + (end - start) / 2) {
+                    end = split + 1;
+                }
+            }
+            if (end <= start) {
+                end = Math.min(len, start + 1);
+                if (end < len && Character.isHighSurrogate(rawText.charAt(end - 1))) {
+                    end = Math.min(len, end + 1);
+                }
+            }
+            parts.add(rawText.substring(start, end));
+            start = end;
+        }
+        return parts;
     }
 
     private static String readResponseStream(HttpURLConnection connection) throws IOException {
         InputStream stream = connection.getInputStream();
         String encoding = connection.getContentEncoding();
-        if (encoding != null && encoding.toLowerCase().contains("gzip")) {
+        if (encoding != null && encoding.toLowerCase(Locale.US).contains("gzip")) {
             stream = new GZIPInputStream(stream);
         }
         StringBuilder sb = new StringBuilder(256);
@@ -620,11 +722,33 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         return sb.toString();
     }
 
-    private static ArrayList<String> executeMultiQBatchPost(ArrayList<String> chunkTexts, String toLng, boolean[] outRateLimited) {
+    private static void drainErrorStreamQuietly(HttpURLConnection connection) {
+        if (connection == null) return;
+        try (InputStream err = connection.getErrorStream()) {
+            if (err != null) {
+                byte[] skip = new byte[512];
+                while (err.read(skip) != -1) {
+                    // drain for keep-alive pool reuse
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static ArrayList<String> executeMultiQBatchPost(ArrayList<String> chunkTexts, String toLng, boolean[] outRateLimited, AtomicBoolean cancelled) {
+        if (cancelled != null && cancelled.get()) {
+            return null;
+        }
+        if (System.currentTimeMillis() < fastRateLimitUntilMs) {
+            if (outRateLimited != null && outRateLimited.length > 0) {
+                outRateLimited[0] = true;
+            }
+            return null;
+        }
+        final String encodedLng = Uri.encode(toLng);
         final String[] endpoints = new String[] {
-                "https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8",
-                "https://translate.google.com/translate_a/t?client=gtx&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8",
-                "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=" + Uri.encode(toLng) + "&ie=UTF-8&oe=UTF-8"
+                "https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=" + encodedLng + "&ie=UTF-8&oe=UTF-8",
+                "https://translate.google.com/translate_a/t?client=gtx&sl=auto&tl=" + encodedLng + "&ie=UTF-8&oe=UTF-8",
+                "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=" + encodedLng + "&ie=UTF-8&oe=UTF-8"
         };
         StringBuilder form = new StringBuilder(chunkTexts.size() * 64);
         for (int i = 0; i < chunkTexts.size(); i++) {
@@ -633,7 +757,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
         final byte[] payload = form.toString().getBytes(StandardCharsets.UTF_8);
 
+        int rateLimitedCount = 0;
         for (String endpoint : endpoints) {
+            if (cancelled != null && cancelled.get()) {
+                return null;
+            }
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection) new URI(endpoint).toURL().openConnection();
@@ -641,7 +769,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 connection.setReadTimeout(6000);
                 connection.setRequestMethod("POST");
                 connection.setDoOutput(true);
-                connection.setRequestProperty("User-Agent", userAgents[(int) (Math.random() * userAgents.length)]);
+                connection.setRequestProperty("User-Agent", userAgents[ThreadLocalRandom.current().nextInt(userAgents.length)]);
                 connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
                 connection.setRequestProperty("Accept-Encoding", "gzip");
                 connection.setRequestProperty("Connection", "keep-alive");
@@ -651,14 +779,15 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 }
                 int code = connection.getResponseCode();
                 if (code == 429) {
+                    rateLimitedCount++;
                     if (outRateLimited != null && outRateLimited.length > 0) {
                         outRateLimited[0] = true;
                     }
-                    connection.disconnect();
+                    drainErrorStreamQuietly(connection);
                     continue;
                 }
                 if (code < 200 || code >= 300) {
-                    connection.disconnect();
+                    drainErrorStreamQuietly(connection);
                     continue;
                 }
                 String jsonString = readResponseStream(connection);
@@ -683,12 +812,16 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     }
                     return out;
                 }
-                connection.disconnect();
             } catch (Exception ignored) {
+                drainErrorStreamQuietly(connection);
+            } finally {
                 if (connection != null) {
                     connection.disconnect();
                 }
             }
+        }
+        if (rateLimitedCount == endpoints.length) {
+            fastRateLimitUntilMs = System.currentTimeMillis() + RATE_LIMIT_COOLDOWN_MS;
         }
         return null;
     }
@@ -716,352 +849,300 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         return null;
     }
 
-    /**
-     * Ultra-fast progressive whole-chat batch translator (Nagram-style):
-     * - Returns cached and non-letter messages synchronously in 0ms
-     * - Uses native multi-q HTTP POST + gzip with multi-endpoint failover (zero delimiter corruption)
-     * - Streams each completed chunk to the UI immediately as it arrives
-     */
     public static void fastStreamBatchAlternativeTranslate(
             ArrayList<String> texts,
             String toLng,
             Utilities.Callback2<Integer, String> onItem,
             Utilities.Callback2<Boolean, Boolean> onComplete
     ) {
+        fastStreamBatchAlternativeTranslate(texts, toLng, null, onItem, onComplete);
+    }
+
+    /**
+     * Progressive whole-chat batch translator:
+     * - Runs regex filtering, cache lookup, and chunk packing off the UI thread
+     * - Honors per-dialog AtomicBoolean cancellation tokens
+     * - Uses native multi-q HTTP POST + gzip with multi-endpoint failover and 429 anti-storm cooldown
+     * - Streams each completed chunk to the UI immediately as it arrives
+     */
+    public static void fastStreamBatchAlternativeTranslate(
+            ArrayList<String> texts,
+            String toLng,
+            AtomicBoolean cancelled,
+            Utilities.Callback2<Integer, String> onItem,
+            Utilities.Callback2<Boolean, Boolean> onComplete
+    ) {
+        if (cancelled != null && cancelled.get()) {
+            if (onComplete != null) {
+                AndroidUtilities.runOnUIThread(() -> onComplete.run(false, false));
+            }
+            return;
+        }
         if (texts == null || texts.isEmpty()) {
             if (onComplete != null) {
                 AndroidUtilities.runOnUIThread(() -> onComplete.run(false, false));
             }
             return;
         }
+
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        final String targetLang = (toLng == null || toLng.isEmpty()) ? "en" : toLng;
-        final int total = texts.size();
-        final ArrayList<Integer> uncachedIndices = new ArrayList<>();
-        final java.util.concurrent.atomic.AtomicBoolean anySuccess = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final java.util.concurrent.atomic.AtomicBoolean anyRateLimited = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final String targetLang = normalizeFastLang(toLng);
+        final boolean cacheEnabled = org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled;
+        final int maxChunkMessages = Math.max(10, Math.min(50, org.telegram.messenger.LagramConfig.fastTranslateBatchSize));
 
-        final ArrayList<Integer> immediateIndices = new ArrayList<>();
-        final ArrayList<String> immediateValues = new ArrayList<>();
-
-        for (int i = 0; i < total; i++) {
-            String src = texts.get(i);
-            if (src == null || src.isEmpty() || !hasTranslatableLetters(src)) {
-                immediateIndices.add(i);
-                immediateValues.add(src == null ? "" : src);
-                anySuccess.set(true);
-                continue;
-            }
-            String cached = null;
-            synchronized (FAST_TRANSLATE_CACHE) {
-                cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
-            }
-            if (cached != null) {
-                immediateIndices.add(i);
-                immediateValues.add(cached);
-                anySuccess.set(true);
-            } else {
-                uncachedIndices.add(i);
-            }
-        }
-
-        if (!immediateIndices.isEmpty() && onItem != null) {
-            AndroidUtilities.runOnUIThread(() -> {
-                for (int k = 0; k < immediateIndices.size(); k++) {
-                    onItem.run(immediateIndices.get(k), immediateValues.get(k));
+        FAST_TRANSLATE_EXECUTOR.execute(() -> {
+            if (cancelled != null && cancelled.get()) {
+                if (onComplete != null) {
+                    AndroidUtilities.runOnUIThread(() -> onComplete.run(false, false));
                 }
-            });
-        }
-
-        if (uncachedIndices.isEmpty()) {
-            if (onComplete != null) {
-                AndroidUtilities.runOnUIThread(() -> onComplete.run(anySuccess.get(), false));
+                return;
             }
-            return;
-        }
 
-        // Pack into multi-q POST chunks (up to 30 messages or ~9500 chars per request)
-        final ArrayList<ArrayList<Integer>> chunks = new ArrayList<>();
-        ArrayList<Integer> currentChunk = new ArrayList<>();
-        int currentChars = 0;
-        for (int idx : uncachedIndices) {
-            String s = texts.get(idx);
-            if (s.length() > 4000) {
-                if (!currentChunk.isEmpty()) {
+            final int total = texts.size();
+            final ArrayList<Integer> uncachedIndices = new ArrayList<>();
+            final AtomicBoolean anySuccess = new AtomicBoolean(false);
+            final AtomicBoolean anyRateLimited = new AtomicBoolean(false);
+            final ArrayList<Integer> immediateIndices = new ArrayList<>();
+            final ArrayList<String> immediateValues = new ArrayList<>();
+
+            for (int i = 0; i < total; i++) {
+                String src = texts.get(i);
+                if (src == null || src.isEmpty() || !hasTranslatableLetters(src)) {
+                    immediateIndices.add(i);
+                    immediateValues.add(src == null ? "" : src);
+                    anySuccess.set(true);
+                    continue;
+                }
+                String cached = null;
+                if (cacheEnabled) {
+                    synchronized (FAST_TRANSLATE_CACHE) {
+                        cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
+                    }
+                }
+                if (cached != null) {
+                    immediateIndices.add(i);
+                    immediateValues.add(cached);
+                    anySuccess.set(true);
+                } else {
+                    uncachedIndices.add(i);
+                }
+            }
+
+            if (!immediateIndices.isEmpty() && onItem != null) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (cancelled != null && cancelled.get()) {
+                        return;
+                    }
+                    for (int k = 0; k < immediateIndices.size(); k++) {
+                        onItem.run(immediateIndices.get(k), immediateValues.get(k));
+                    }
+                });
+            }
+
+            if (uncachedIndices.isEmpty()) {
+                if (onComplete != null) {
+                    AndroidUtilities.runOnUIThread(() -> onComplete.run(anySuccess.get(), false));
+                }
+                return;
+            }
+
+            // Pack into multi-q POST chunks (up to configured batch size or ~9500 chars per request)
+            final ArrayList<ArrayList<Integer>> chunks = new ArrayList<>();
+            ArrayList<Integer> currentChunk = new ArrayList<>();
+            int currentChars = 0;
+            for (int idx : uncachedIndices) {
+                String s = texts.get(idx);
+                if (s.length() > 4000) {
+                    if (!currentChunk.isEmpty()) {
+                        chunks.add(currentChunk);
+                        currentChunk = new ArrayList<>();
+                        currentChars = 0;
+                    }
+                    ArrayList<Integer> single = new ArrayList<>(1);
+                    single.add(idx);
+                    chunks.add(single);
+                    continue;
+                }
+                if (!currentChunk.isEmpty() && (currentChunk.size() >= maxChunkMessages || currentChars + s.length() > 9500)) {
                     chunks.add(currentChunk);
                     currentChunk = new ArrayList<>();
                     currentChars = 0;
                 }
-                ArrayList<Integer> single = new ArrayList<>(1);
-                single.add(idx);
-                chunks.add(single);
-                continue;
+                currentChunk.add(idx);
+                currentChars += s.length();
             }
-            if (!currentChunk.isEmpty() && (currentChunk.size() >= 30 || currentChars + s.length() > 9500)) {
+            if (!currentChunk.isEmpty()) {
                 chunks.add(currentChunk);
-                currentChunk = new ArrayList<>();
-                currentChars = 0;
             }
-            currentChunk.add(idx);
-            currentChars += s.length();
-        }
-        if (!currentChunk.isEmpty()) {
-            chunks.add(currentChunk);
-        }
 
-        final java.util.concurrent.atomic.AtomicInteger remainingChunks = new java.util.concurrent.atomic.AtomicInteger(chunks.size());
+            final AtomicInteger remainingChunks = new AtomicInteger(chunks.size());
 
-        for (ArrayList<Integer> chunk : chunks) {
-            FAST_TRANSLATE_EXECUTOR.execute(() -> {
-                ArrayList<String> chunkTexts = new ArrayList<>(chunk.size());
-                ArrayList<ArrayList<String>> chunkMasks = new ArrayList<>(chunk.size());
-                for (int idx : chunk) {
-                    ArrayList<String> tokens = new ArrayList<>();
-                    chunkTexts.add(maskNonTranslatableTokens(texts.get(idx), tokens));
-                    chunkMasks.add(tokens);
-                }
-                boolean[] rl = new boolean[1];
-                ArrayList<String> translated = executeMultiQBatchPost(chunkTexts, targetLang, rl);
-                if (rl[0]) {
-                    anyRateLimited.set(true);
-                }
-                if (translated != null && translated.size() == chunk.size()) {
-                    final ArrayList<String> ready = new ArrayList<>(chunk.size());
-                    synchronized (FAST_TRANSLATE_CACHE) {
+            for (ArrayList<Integer> chunk : chunks) {
+                FAST_TRANSLATE_EXECUTOR.execute(() -> {
+                    if (cancelled != null && cancelled.get()) {
+                        if (remainingChunks.decrementAndGet() == 0 && onComplete != null) {
+                            AndroidUtilities.runOnUIThread(() -> onComplete.run(anySuccess.get(), anyRateLimited.get()));
+                        }
+                        return;
+                    }
+
+                    ArrayList<String> chunkTexts = new ArrayList<>(chunk.size());
+                    ArrayList<ArrayList<String>> chunkMasks = new ArrayList<>(chunk.size());
+                    for (int idx : chunk) {
+                        ArrayList<String> tokens = new ArrayList<>();
+                        chunkTexts.add(maskNonTranslatableTokens(texts.get(idx), tokens));
+                        chunkMasks.add(tokens);
+                    }
+                    boolean[] rl = new boolean[1];
+                    ArrayList<String> translated = executeMultiQBatchPost(chunkTexts, targetLang, rl, cancelled);
+                    if (rl[0]) {
+                        anyRateLimited.set(true);
+                    }
+                    if (cancelled != null && cancelled.get()) {
+                        if (remainingChunks.decrementAndGet() == 0 && onComplete != null) {
+                            AndroidUtilities.runOnUIThread(() -> onComplete.run(anySuccess.get(), anyRateLimited.get()));
+                        }
+                        return;
+                    }
+
+                    if (translated != null && translated.size() == chunk.size()) {
+                        final ArrayList<String> ready = new ArrayList<>(chunk.size());
                         for (int k = 0; k < chunk.size(); k++) {
                             String t = unmaskNonTranslatableTokens(translated.get(k), chunkMasks.get(k));
                             ready.add(t);
-                            if (t != null && !t.isEmpty()) {
-                                FAST_TRANSLATE_CACHE.put(targetLang + "\0" + texts.get(chunk.get(k)), t);
+                        }
+                        if (cacheEnabled) {
+                            synchronized (FAST_TRANSLATE_CACHE) {
+                                for (int k = 0; k < chunk.size(); k++) {
+                                    String t = ready.get(k);
+                                    if (t != null && !t.isEmpty()) {
+                                        FAST_TRANSLATE_CACHE.put(targetLang + "\0" + texts.get(chunk.get(k)), t);
+                                    }
+                                }
                             }
                         }
-                    }
-                    anySuccess.set(true);
-                    final boolean isLast = remainingChunks.decrementAndGet() == 0;
-                    AndroidUtilities.runOnUIThread(() -> {
-                        if (onItem != null) {
-                            for (int k = 0; k < chunk.size(); k++) {
-                                onItem.run(chunk.get(k), ready.get(k));
+                        anySuccess.set(true);
+                        final boolean isLast = remainingChunks.decrementAndGet() == 0;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (cancelled == null || !cancelled.get()) {
+                                if (onItem != null) {
+                                    for (int k = 0; k < chunk.size(); k++) {
+                                        onItem.run(chunk.get(k), ready.get(k));
+                                    }
+                                }
                             }
-                        }
-                        if (isLast && onComplete != null) {
-                            onComplete.run(anySuccess.get(), anyRateLimited.get());
-                        }
-                    });
-                } else {
-                    // Fallback to individual fastAlternativeTranslate calls in parallel
-                    final java.util.concurrent.atomic.AtomicInteger subRemaining = new java.util.concurrent.atomic.AtomicInteger(chunk.size());
-                    for (int idx : chunk) {
-                        fastAlternativeTranslate(texts.get(idx), "auto", targetLang, (res, rateLimit) -> {
-                            if (rateLimit) anyRateLimited.set(true);
-                            if (res != null) anySuccess.set(true);
-                            if (onItem != null) {
-                                onItem.run(idx, res);
-                            }
-                            if (subRemaining.decrementAndGet() == 0 && remainingChunks.decrementAndGet() == 0 && onComplete != null) {
+                            if (isLast && onComplete != null) {
                                 onComplete.run(anySuccess.get(), anyRateLimited.get());
                             }
                         });
-                    }
-                }
-            });
-        }
-    }
-
-    private static final String BATCH_DELIMITER = "\n\n\u2063\u2063\u2063\n\n";
-
-    public static void fastBatchAlternativeTranslate(ArrayList<String> texts, String toLng, Utilities.Callback2<ArrayList<String>, Boolean> done) {
-        if (done == null) return;
-        if (texts == null || texts.isEmpty()) {
-            AndroidUtilities.runOnUIThread(() -> done.run(new ArrayList<>(), false));
-            return;
-        }
-        org.telegram.messenger.LagramConfig.ensureLoaded();
-        final String targetLang = (toLng == null || toLng.isEmpty()) ? "en" : toLng;
-        final int total = texts.size();
-        final ArrayList<String> results = new ArrayList<>(total);
-        final ArrayList<Integer> uncachedIndices = new ArrayList<>();
-
-        for (int i = 0; i < total; i++) {
-            String src = texts.get(i);
-            if (src == null || src.isEmpty()) {
-                results.add(src == null ? "" : src);
-                continue;
-            }
-            String cached = null;
-            synchronized (FAST_TRANSLATE_CACHE) {
-                cached = FAST_TRANSLATE_CACHE.get(targetLang + "\0" + src);
-            }
-            if (cached != null) {
-                results.add(cached);
-            } else {
-                results.add(null);
-                uncachedIndices.add(i);
-            }
-        }
-
-        if (uncachedIndices.isEmpty()) {
-            AndroidUtilities.runOnUIThread(() -> done.run(results, false));
-            return;
-        }
-
-        // Group uncached indices into HTTP chunks (max 15 messages or ~3000 raw chars per request)
-        final ArrayList<ArrayList<Integer>> chunks = new ArrayList<>();
-        ArrayList<Integer> currentChunk = new ArrayList<>();
-        int currentChars = 0;
-        for (int idx : uncachedIndices) {
-            String s = texts.get(idx);
-            if (s.contains("\u2063\u2063\u2063") || s.length() > 2500) {
-                if (!currentChunk.isEmpty()) {
-                    chunks.add(currentChunk);
-                    currentChunk = new ArrayList<>();
-                    currentChars = 0;
-                }
-                ArrayList<Integer> single = new ArrayList<>(1);
-                single.add(idx);
-                chunks.add(single);
-                continue;
-            }
-            if (!currentChunk.isEmpty() && (currentChunk.size() >= 15 || currentChars + s.length() > 3000)) {
-                chunks.add(currentChunk);
-                currentChunk = new ArrayList<>();
-                currentChars = 0;
-            }
-            currentChunk.add(idx);
-            currentChars += s.length() + BATCH_DELIMITER.length();
-        }
-        if (!currentChunk.isEmpty()) {
-            chunks.add(currentChunk);
-        }
-
-        final java.util.concurrent.atomic.AtomicInteger remainingChunks = new java.util.concurrent.atomic.AtomicInteger(chunks.size());
-        final java.util.concurrent.atomic.AtomicBoolean anyRateLimited = new java.util.concurrent.atomic.AtomicBoolean(false);
-
-        for (ArrayList<Integer> chunk : chunks) {
-            if (chunk.size() == 1) {
-                final int idx = chunk.get(0);
-                final String src = texts.get(idx);
-                fastAlternativeTranslate(src, "auto", targetLang, (res, rateLimit) -> {
-                    if (rateLimit) anyRateLimited.set(true);
-                    synchronized (results) {
-                        results.set(idx, res);
-                    }
-                    if (remainingChunks.decrementAndGet() == 0) {
-                        done.run(results, anyRateLimited.get());
-                    }
-                });
-            } else {
-                StringBuilder joined = new StringBuilder();
-                for (int k = 0; k < chunk.size(); k++) {
-                    if (k > 0) joined.append(BATCH_DELIMITER);
-                    joined.append(texts.get(chunk.get(k)));
-                }
-                final String encoded = Uri.encode(joined.toString());
-                if (encoded.length() > 5000) {
-                    // Fallback to individual parallel calls if URL-encoded payload exceeds 5KB
-                    final java.util.concurrent.atomic.AtomicInteger subRemaining = new java.util.concurrent.atomic.AtomicInteger(chunk.size());
-                    for (int idx : chunk) {
-                        fastAlternativeTranslate(texts.get(idx), "auto", targetLang, (res, rateLimit) -> {
-                            if (rateLimit) anyRateLimited.set(true);
-                            synchronized (results) {
-                                results.set(idx, res);
+                    } else if (rl[0]) {
+                        // Do NOT fan out into N individual HTTP requests when rate-limited (prevents 429 storm)
+                        final boolean isLast = remainingChunks.decrementAndGet() == 0;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (cancelled == null || !cancelled.get()) {
+                                if (onItem != null) {
+                                    for (int k = 0; k < chunk.size(); k++) {
+                                        onItem.run(chunk.get(k), null);
+                                    }
+                                }
                             }
-                            if (subRemaining.decrementAndGet() == 0 && remainingChunks.decrementAndGet() == 0) {
-                                done.run(results, anyRateLimited.get());
+                            if (isLast && onComplete != null) {
+                                onComplete.run(anySuccess.get(), true);
                             }
                         });
-                    }
-                } else {
-                    alternativeTranslateInternal(encoded, "auto", targetLang, true, (batchRes, rateLimit) -> {
-                        if (rateLimit) anyRateLimited.set(true);
-                        String[] parts = batchRes != null ? batchRes.split("\\s*\u2063\u2063\u2063\\s*", -1) : null;
-                        if (parts != null && parts.length == chunk.size()) {
-                            for (int k = 0; k < chunk.size(); k++) {
-                                int idx = chunk.get(k);
-                                String translatedPart = parts[k].trim();
-                                synchronized (results) {
-                                    results.set(idx, translatedPart);
+                    } else {
+                        // Format/parse failure only: fallback to individual fastAlternativeTranslate with cancel token
+                        final AtomicInteger subRemaining = new AtomicInteger(chunk.size());
+                        for (int idx : chunk) {
+                            fastAlternativeTranslate(texts.get(idx), "auto", targetLang, cancelled, (res, rateLimit) -> {
+                                if (rateLimit) anyRateLimited.set(true);
+                                if (res != null) anySuccess.set(true);
+                                if ((cancelled == null || !cancelled.get()) && onItem != null) {
+                                    onItem.run(idx, res);
                                 }
-                                if (org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled && !translatedPart.isEmpty()) {
-                                    synchronized (FAST_TRANSLATE_CACHE) {
-                                        FAST_TRANSLATE_CACHE.put(targetLang + "\0" + texts.get(idx), translatedPart);
-                                    }
+                                if (subRemaining.decrementAndGet() == 0 && remainingChunks.decrementAndGet() == 0 && onComplete != null) {
+                                    onComplete.run(anySuccess.get(), anyRateLimited.get());
                                 }
-                            }
-                            if (remainingChunks.decrementAndGet() == 0) {
-                                done.run(results, anyRateLimited.get());
-                            }
-                        } else {
-                            // Delimiter mismatch fallback: translate chunk items individually in parallel
-                            final java.util.concurrent.atomic.AtomicInteger subRemaining = new java.util.concurrent.atomic.AtomicInteger(chunk.size());
-                            for (int idx : chunk) {
-                                fastAlternativeTranslate(texts.get(idx), "auto", targetLang, (res, rl) -> {
-                                    if (rl) anyRateLimited.set(true);
-                                    synchronized (results) {
-                                        results.set(idx, res);
-                                    }
-                                    if (subRemaining.decrementAndGet() == 0 && remainingChunks.decrementAndGet() == 0) {
-                                        done.run(results, anyRateLimited.get());
-                                    }
-                                });
-                            }
+                            });
                         }
-                    });
-                }
+                    }
+                });
             }
-        }
+        });
     }
 
     public static void fastAlternativeTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
+        fastAlternativeTranslate(text, fromLng, toLng, null, done);
+    }
+
+    public static void fastAlternativeTranslate(String text, String fromLng, String toLng, AtomicBoolean cancelled, Utilities.Callback2<String, Boolean> done) {
         if (done == null) return;
+        if (cancelled != null && cancelled.get()) {
+            AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+            return;
+        }
         if (text == null || text.isEmpty()) {
             AndroidUtilities.runOnUIThread(() -> done.run(text, false));
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        final String targetLang = toLng != null ? toLng : "en";
+        final String targetLang = normalizeFastLang(toLng);
+        final boolean cacheEnabled = org.telegram.messenger.LagramConfig.fastTranslateCacheEnabled;
         final String cacheKey = targetLang + "\0" + text;
-        final String cached;
-        synchronized (FAST_TRANSLATE_CACHE) {
-            cached = FAST_TRANSLATE_CACHE.get(cacheKey);
+        if (cacheEnabled) {
+            final String cached;
+            synchronized (FAST_TRANSLATE_CACHE) {
+                cached = FAST_TRANSLATE_CACHE.get(cacheKey);
+            }
+            if (cached != null) {
+                AndroidUtilities.runOnUIThread(() -> done.run(cached, false));
+                return;
+            }
         }
-        if (cached != null) {
-            AndroidUtilities.runOnUIThread(() -> done.run(cached, false));
-            return;
-        }
-        final String sourceLang = (fromLng == null || fromLng.isEmpty()) ? "auto" : fromLng;
+        final String sourceLang = (fromLng == null || fromLng.isEmpty()) ? "auto" : normalizeFastLang(fromLng);
         final String etext = Uri.encode(text);
         if (etext.length() > 5000) {
-            ArrayList<String> parts = cut(etext, 5000);
-            ArrayList<String> results = new ArrayList<>();
-            for (int i = 0; i < parts.size(); ++i) {
+            ArrayList<String> rawParts = cutRawForUrlEncode(text, 4800);
+            final ArrayList<String> results = new ArrayList<>(rawParts.size());
+            for (int i = 0; i < rawParts.size(); ++i) {
                 results.add(null);
             }
             final boolean[] fullyDone = new boolean[1];
-            for (int i = 0; i < parts.size(); ++i) {
+            for (int i = 0; i < rawParts.size(); ++i) {
                 final int index = i;
-                alternativeTranslateInternal(parts.get(i), sourceLang, targetLang, true, (res, rateLimit) -> {
-                    if (fullyDone[0]) return;
-                    if (res != null) {
-                        results.set(index, res);
-                        for (int j = 0; j < results.size(); ++j) {
-                            if (results.get(j) == null) return;
+                final String encodedPart = Uri.encode(rawParts.get(i));
+                alternativeTranslateInternal(encodedPart, sourceLang, targetLang, true, cancelled, (res, rateLimit) -> {
+                    String joined = null;
+                    boolean emitFail = false;
+                    synchronized (results) {
+                        if (fullyDone[0]) return;
+                        if (res != null) {
+                            results.set(index, res);
+                            for (int j = 0; j < results.size(); ++j) {
+                                if (results.get(j) == null) return;
+                            }
+                            fullyDone[0] = true;
+                            joined = TextUtils.join("", results);
+                        } else {
+                            fullyDone[0] = true;
+                            emitFail = true;
                         }
-                        fullyDone[0] = true;
-                        String joined = TextUtils.join("", results);
-                        synchronized (FAST_TRANSLATE_CACHE) {
-                            FAST_TRANSLATE_CACHE.put(cacheKey, joined);
+                    }
+                    if (joined != null) {
+                        if (cacheEnabled) {
+                            synchronized (FAST_TRANSLATE_CACHE) {
+                                FAST_TRANSLATE_CACHE.put(cacheKey, joined);
+                            }
                         }
                         done.run(joined, false);
-                    } else {
-                        fullyDone[0] = true;
+                    } else if (emitFail) {
                         done.run(null, rateLimit);
                     }
                 });
             }
         } else {
-            alternativeTranslateInternal(etext, sourceLang, targetLang, true, (res, rateLimit) -> {
-                if (res != null) {
+            alternativeTranslateInternal(etext, sourceLang, targetLang, true, cancelled, (res, rateLimit) -> {
+                if (res != null && cacheEnabled) {
                     synchronized (FAST_TRANSLATE_CACHE) {
                         FAST_TRANSLATE_CACHE.put(cacheKey, res);
                     }
@@ -1072,17 +1153,27 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     public static void alternativeTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
-        fastAlternativeTranslate(text, fromLng, toLng, done);
-    }
-    private static void alternativeTranslateInternal(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
-        alternativeTranslateInternal(text, fromLng, toLng, false, done);
+        fastAlternativeTranslate(text, fromLng, toLng, null, done);
     }
 
-    private static void alternativeTranslateInternal(String text, String fromLng, String toLng, boolean fastMinimal, Utilities.Callback2<String, Boolean> done) {
+    private static void alternativeTranslateInternal(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
+        alternativeTranslateInternal(text, fromLng, toLng, false, null, done);
+    }
+
+    private static void alternativeTranslateInternal(String text, String fromLng, String toLng, boolean fastMinimal, AtomicBoolean cancelled, Utilities.Callback2<String, Boolean> done) {
         if (done == null) return;
         FAST_TRANSLATE_EXECUTOR.execute(() -> {
+            if (cancelled != null && cancelled.get()) {
+                AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+                return;
+            }
+            if (System.currentTimeMillis() < fastRateLimitUntilMs) {
+                AndroidUtilities.runOnUIThread(() -> done.run(null, true));
+                return;
+            }
             String uri;
             HttpURLConnection connection = null;
+            int responseCode = -1;
             try {
                 uri = "https://translate.goo";
                 uri += "gleapis.com/transl";
@@ -1095,7 +1186,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     connection.setReadTimeout(7500);
                     connection.setRequestMethod("POST");
                     connection.setDoOutput(true);
-                    connection.setRequestProperty("User-Agent", userAgents[(int) Math.round(Math.random() * (userAgents.length - 1))]);
+                    connection.setRequestProperty("User-Agent", userAgents[ThreadLocalRandom.current().nextInt(userAgents.length)]);
                     connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
                     connection.setRequestProperty("Accept-Encoding", "gzip");
                     connection.setRequestProperty("Connection", "keep-alive");
@@ -1111,9 +1202,22 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     connection.setConnectTimeout(5000);
                     connection.setReadTimeout(8000);
                     connection.setRequestMethod("GET");
-                    connection.setRequestProperty("User-Agent", userAgents[(int) Math.round(Math.random() * (userAgents.length - 1))]);
+                    connection.setRequestProperty("User-Agent", userAgents[ThreadLocalRandom.current().nextInt(userAgents.length)]);
                     connection.setRequestProperty("Content-Type", "application/json");
                     connection.setRequestProperty("Accept-Encoding", "gzip");
+                }
+
+                responseCode = connection.getResponseCode();
+                if (responseCode == 429) {
+                    fastRateLimitUntilMs = System.currentTimeMillis() + RATE_LIMIT_COOLDOWN_MS;
+                    drainErrorStreamQuietly(connection);
+                    AndroidUtilities.runOnUIThread(() -> done.run(null, true));
+                    return;
+                }
+                if (responseCode < 200 || responseCode >= 300) {
+                    drainErrorStreamQuietly(connection);
+                    AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+                    return;
                 }
 
                 String jsonString = readResponseStream(connection);
@@ -1131,18 +1235,22 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 if (text.length() > 0 && text.charAt(0) == '\n')
                     result = "\n" + result;
                 final String finalResult = result;
-                AndroidUtilities.runOnUIThread(() -> done.run(finalResult, false));
+                if (cancelled != null && cancelled.get()) {
+                    AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+                } else {
+                    AndroidUtilities.runOnUIThread(() -> done.run(finalResult, false));
+                }
             } catch (Exception e) {
                 try {
-                    Log.e("translate", "failed to translate a text " + (connection != null ? connection.getResponseCode() : null) + " " + (connection != null ? connection.getResponseMessage() : null));
+                    Log.e("translate", "failed to translate a text " + responseCode + " " + (connection != null ? connection.getResponseMessage() : null));
                 } catch (IOException ignored) {
                 }
-
-                try {
-                    final boolean rateLimit = connection != null && connection.getResponseCode() == 429;
-                    AndroidUtilities.runOnUIThread(() -> done.run(null, rateLimit));
-                } catch (Exception e2) {
-                    AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+                drainErrorStreamQuietly(connection);
+                final boolean rateLimit = responseCode == 429;
+                AndroidUtilities.runOnUIThread(() -> done.run(null, rateLimit));
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
                 }
             }
         });

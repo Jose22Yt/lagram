@@ -551,13 +551,8 @@ public final class LagramConfig {
             fastTranslateBatchSize = clampInt(prefs.getInt("fastTranslateBatchSize", 30), 10, 50);
             fastTranslateCacheEnabled = prefs.getBoolean("fastTranslateCacheEnabled", true);
 
-            // Enforce native always-on Lagram defaults (iOS 27 bottom bar & optimized auto translator)
+            // Enforce native always-on Lagram default for iOS 27 bottom bar
             ios27BottomBar = true;
-            fastChatTranslateEnabled = true;
-            fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
-            fastTranslateUnlockNoPremium = true;
-            fastTranslateBatchSize = 30;
-            fastTranslateCacheEnabled = true;
 
             // History & Anti-Restrictions
             saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
