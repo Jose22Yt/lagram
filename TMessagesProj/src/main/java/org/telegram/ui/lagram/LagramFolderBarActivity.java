@@ -13,10 +13,9 @@ import org.telegram.ui.Components.UniversalAdapter;
 import java.util.ArrayList;
 
 /**
- * Clean Gemini-style Top Folder Bar customizer:
+ * Top Folder Bar customizer:
  * - Real live FilterTabsView preview with actual DialogFilters & unread counts
- * - Full-width CompactDropdownCell selectors (Style preset + Indicator + Container + Counters + Format)
- * - Clean grouped switches including dedicated Lagram Glass toggle
+ * - Solid long pills by default (Glass opt-in), removable outer backdrop, and dual-tone theme accent counters
  */
 public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
@@ -33,10 +32,15 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_REMEMBER_LAST = 11;
     private static final int ID_ABBREVIATE = 12;
     private static final int ID_CENTERED = 13;
+    private static final int ID_BACKDROP_TOGGLE = 14;
+    private static final int ID_IDLE_COUNTER_ACCENT = 15;
+    private static final int ID_DROP_LENGTH = 16;
+    private static final int ID_DROP_SHAPE = 17;
+    private static final int ID_DROP_HARMONY = 18;
 
     private static final int[] PRESET_IDS = new int[]{
-            LagramConfig.FOLDER_PRESET_GLASS,
             LagramConfig.FOLDER_PRESET_CHIPS,
+            LagramConfig.FOLDER_PRESET_GLASS,
             LagramConfig.FOLDER_PRESET_OUTLINE,
             LagramConfig.FOLDER_PRESET_MINIMAL,
             LagramConfig.FOLDER_PRESET_ICON_TEXT,
@@ -45,8 +49,8 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
+            "Píldoras sólidas",
             "Cristal Glass",
-            "Acento vibrante",
             "Contorno neón",
             "Minimalista",
             "Icono + Texto",
@@ -55,8 +59,8 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS_CUSTOM = new String[]{
+            "Píldoras sólidas",
             "Cristal Glass",
-            "Acento vibrante",
             "Contorno neón",
             "Minimalista",
             "Icono + Texto",
@@ -65,9 +69,45 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
             "Personalizado"
     };
 
+    private static final int[] LENGTH_VALUES = new int[]{
+            LagramConfig.FOLDER_PILL_LENGTH_LONG,
+            LagramConfig.FOLDER_PILL_LENGTH_XL,
+            LagramConfig.FOLDER_PILL_LENGTH_SHORT
+    };
+
+    private static final String[] LENGTH_OPTIONS = new String[]{
+            "Larga (Recomendada)",
+            "Extra larga",
+            "Corta"
+    };
+
+    private static final int[] SHAPE_VALUES = new int[]{
+            LagramConfig.FOLDER_PILL_SHAPE_CAPSULE,
+            LagramConfig.FOLDER_PILL_SHAPE_MORPH,
+            LagramConfig.FOLDER_PILL_SHAPE_SQUIRCLE
+    };
+
+    private static final String[] SHAPE_OPTIONS = new String[]{
+            "Cápsula",
+            "Morfológica",
+            "Squircle"
+    };
+
+    private static final int[] HARMONY_VALUES = new int[]{
+            LagramConfig.FOLDER_HARMONY_DEEP,
+            LagramConfig.FOLDER_HARMONY_TINT,
+            LagramConfig.FOLDER_HARMONY_ANALOG
+    };
+
+    private static final String[] HARMONY_OPTIONS = new String[]{
+            "Acento profundo",
+            "Tinte claro del acento",
+            "Acento análogo"
+    };
+
     private static final int[] INDICATOR_VALUES = new int[]{
-            LagramConfig.FOLDER_INDICATOR_GLASS,
             LagramConfig.FOLDER_INDICATOR_PILL,
+            LagramConfig.FOLDER_INDICATOR_GLASS,
             LagramConfig.FOLDER_INDICATOR_OUTLINE,
             LagramConfig.FOLDER_INDICATOR_LINE,
             LagramConfig.FOLDER_INDICATOR_DOT,
@@ -75,8 +115,8 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] INDICATOR_OPTIONS = new String[]{
-            "Glass",
-            "Chip acento",
+            "Píldora acento",
+            "Píldora adaptable",
             "Contorno",
             "Línea",
             "Punto inferior",
@@ -84,17 +124,17 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final int[] CONTAINER_VALUES = new int[]{
+            LagramConfig.FOLDER_CONTAINER_TRANSPARENT,
             LagramConfig.FOLDER_CONTAINER_GLASS,
             LagramConfig.FOLDER_CONTAINER_TINTED,
-            LagramConfig.FOLDER_CONTAINER_FLAT,
-            LagramConfig.FOLDER_CONTAINER_TRANSPARENT
+            LagramConfig.FOLDER_CONTAINER_FLAT
     };
 
     private static final String[] CONTAINER_OPTIONS = new String[]{
+            "Sin fondo",
             "Cápsula Glass",
             "Cápsula acento",
-            "Barra plana",
-            "Sin fondo"
+            "Barra plana"
     };
 
     private static final int[] COUNTER_VALUES = new int[]{
@@ -108,7 +148,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] COUNTER_OPTIONS = new String[]{
-            "Píldora acento",
+            "Doble acento",
             "Glass",
             "Contorno",
             "Flotante",
@@ -181,6 +221,53 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         items.add(LagramSettingsComponents.RealFolderTabsPreviewCell.Factory.of(ID_PREVIEW));
         items.add(UItem.asShadow(null));
 
+        items.add(UItem.asCheck(ID_GLASS_ENABLED, "Efecto Glass en píldoras").setChecked(LagramConfig.folderTabsGlassEnabled));
+        items.add(UItem.asCheck(ID_BACKDROP_TOGGLE, "Fondo contenedor detrás de carpetas")
+                .setChecked(LagramConfig.folderTabsContainer != LagramConfig.FOLDER_CONTAINER_TRANSPARENT));
+        items.add(UItem.asCheck(ID_IDLE_COUNTER_ACCENT, "Contador inactivo con acento")
+                .setChecked(LagramConfig.folderTabsIdleCounterAccent));
+        items.add(UItem.asShadow(null));
+
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_HARMONY,
+                R.drawable.msg_theme,
+                "Armonía de contador",
+                HARMONY_OPTIONS,
+                indexOf(HARMONY_VALUES, LagramConfig.folderTabsCounterHarmony, 0),
+                which -> {
+                    if (which >= 0 && which < HARMONY_VALUES.length) {
+                        LagramConfig.setFolderTabsCounterHarmony(HARMONY_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_LENGTH,
+                R.drawable.msg_folders,
+                "Largo de píldoras",
+                LENGTH_OPTIONS,
+                indexOf(LENGTH_VALUES, LagramConfig.folderTabsPillLength, 0),
+                which -> {
+                    if (which >= 0 && which < LENGTH_VALUES.length) {
+                        LagramConfig.setFolderTabsPillLength(LENGTH_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_SHAPE,
+                R.drawable.msg_theme,
+                "Forma de píldoras",
+                SHAPE_OPTIONS,
+                indexOf(SHAPE_VALUES, LagramConfig.folderTabsPillShape, 0),
+                which -> {
+                    if (which >= 0 && which < SHAPE_VALUES.length) {
+                        LagramConfig.setFolderTabsPillShape(SHAPE_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+
         int activePreset = LagramConfig.getCurrentFolderTabsPreset();
         int presetIdx = indexOf(PRESET_IDS, activePreset, -1);
         String[] presetMenu = presetIdx >= 0 ? PRESET_OPTIONS : PRESET_OPTIONS_CUSTOM;
@@ -189,7 +276,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_PRESET,
                 R.drawable.msg_theme,
-                "Estilo",
+                "Estilo predefinido",
                 presetMenu,
                 selectedPresetIdx,
                 which -> {
@@ -251,7 +338,6 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         ));
         items.add(UItem.asShadow(null));
 
-        items.add(UItem.asCheck(ID_GLASS_ENABLED, "Efecto Glass en carpetas").setChecked(LagramConfig.folderTabsGlassEnabled));
         items.add(UItem.asCheck(ID_GLASS_TINT, "Acento del tema en píldora").setChecked(LagramConfig.folderTabsGlassAccentTint));
         items.add(UItem.asCheck(ID_COMPACT, "Densidad compacta").setChecked(LagramConfig.folderTabsCompact));
         items.add(UItem.asCheck(ID_HIDE_ALL, "Ocultar pestaña «Todos»").setChecked(LagramConfig.hideAllChatsFolder));
@@ -266,6 +352,16 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         switch (item.id) {
             case ID_GLASS_ENABLED:
                 LagramConfig.toggleFolderTabsGlassEnabled();
+                break;
+            case ID_BACKDROP_TOGGLE:
+                if (LagramConfig.folderTabsContainer == LagramConfig.FOLDER_CONTAINER_TRANSPARENT) {
+                    LagramConfig.setFolderTabsContainer(LagramConfig.FOLDER_CONTAINER_GLASS);
+                } else {
+                    LagramConfig.setFolderTabsContainer(LagramConfig.FOLDER_CONTAINER_TRANSPARENT);
+                }
+                break;
+            case ID_IDLE_COUNTER_ACCENT:
+                LagramConfig.toggleFolderTabsIdleCounterAccent();
                 break;
             case ID_GLASS_TINT:
                 LagramConfig.toggleFolderTabsGlassAccentTint();
