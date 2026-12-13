@@ -37,6 +37,7 @@ import org.telegram.utils.glass.GlassSettings;
 public class LagramHeaderSearchPillView extends LinearLayout {
 
     public static final int PILL_HEIGHT_DP = 36;
+    private static final OvershootInterpolator RELEASE_INTERPOLATOR = new OvershootInterpolator(1.1f);
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final ImageView iconView;
@@ -49,7 +50,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private int lastIconColor = 0;
     private int lastBgColor = 0;
     private boolean lastIsDark;
-    private boolean lastUseGlassOrBlur;
+    private int lastGlassMode = -1;
     private boolean hasStyledOnce;
 
     public LagramHeaderSearchPillView(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -100,18 +101,19 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         final int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider);
         final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
         final boolean useGlassOrBlur = blurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
+        final int glassMode = !useGlassOrBlur ? 0 : (gs.isLiquidGlassEnabled ? 2 : 1);
 
         if (hasStyledOnce
                 && iconColor == lastIconColor
                 && bgColor == lastBgColor
                 && isDark == lastIsDark
-                && useGlassOrBlur == lastUseGlassOrBlur) {
+                && glassMode == lastGlassMode) {
             return;
         }
         hasStyledOnce = true;
         lastIsDark = isDark;
         lastBgColor = bgColor;
-        lastUseGlassOrBlur = useGlassOrBlur;
+        lastGlassMode = glassMode;
 
         if (iconColor != lastIconColor) {
             lastIconColor = iconColor;
@@ -184,7 +186,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
                     .scaleX(1f)
                     .scaleY(1f)
                     .setDuration(180)
-                    .setInterpolator(new OvershootInterpolator(1.1f))
+                    .setInterpolator(RELEASE_INTERPOLATOR)
                     .start();
         }
         return super.onTouchEvent(event);

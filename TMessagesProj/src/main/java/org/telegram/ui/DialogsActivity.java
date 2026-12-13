@@ -517,7 +517,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean useLagramHeaderPills;
     private int lastOptionsBgColor;
     private boolean lastOptionsDark;
-    private boolean lastOptionsGlassOrBlur;
+    private int lastOptionsGlassMode = -1;
     private boolean optionsStyledOnce;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
@@ -14121,7 +14121,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void checkUi_searchFieldStyle() {
         final org.telegram.utils.glass.GlassSettings gsSearch = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        fragmentSearchField.setBlurredBackgroundVisibility((gsSearch.isLiquidGlassEnabled || (gsSearch.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) ? 1f : animatorSearchVisible.getFloatValue());
+        fragmentSearchField.setBlurredBackgroundVisibility((gsSearch.isLiquidGlassEnabled || gsSearch.isBlurEnabled) ? 1f : animatorSearchVisible.getFloatValue());
         updateLagramHeaderPillsStyle();
     }
 
@@ -14132,6 +14132,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (useLagramHeaderPills && optionsItem != null) {
             final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
             final boolean useGlassOrBlur = optionsItemBlurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
+            final int glassMode = !useGlassOrBlur ? 0 : (gs.isLiquidGlassEnabled ? 2 : 1);
             final boolean isDark = Theme.isCurrentThemeDark();
             final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
             final boolean expectedBgAttached = useGlassOrBlur
@@ -14139,16 +14140,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     : optionsItem.getBackground() == optionsItemSolidCircleBackground;
             if (optionsStyledOnce
                     && expectedBgAttached
-                    && useGlassOrBlur == lastOptionsGlassOrBlur
+                    && glassMode == lastOptionsGlassMode
                     && isDark == lastOptionsDark
                     && bgColor == lastOptionsBgColor) {
                 return;
             }
+            final boolean darkChanged = !optionsStyledOnce || isDark != lastOptionsDark;
             optionsStyledOnce = true;
-            lastOptionsGlassOrBlur = useGlassOrBlur;
+            lastOptionsGlassMode = glassMode;
             lastOptionsDark = isDark;
             lastOptionsBgColor = bgColor;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && optionsItem.getForeground() == null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (optionsItem.getForeground() == null || darkChanged)) {
                 optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), 1));
             }
             if (useGlassOrBlur) {
