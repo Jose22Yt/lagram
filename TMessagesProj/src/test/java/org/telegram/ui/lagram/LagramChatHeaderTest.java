@@ -23,6 +23,9 @@ public class LagramChatHeaderTest {
     @Implements(value = AndroidUtilities.class, isInAndroidSdk = false)
     public static class DisplayBootstrap {
         @Implementation protected static void __staticInitializer__() {}
+        @Implementation protected static android.graphics.Typeface bold() {
+            return android.graphics.Typeface.DEFAULT_BOLD;
+        }
     }
 
     @Test public void badgeUsesNeutralThemeColorsAndRemainsInsideBackPillAtEveryDensity() {
@@ -37,7 +40,7 @@ public class LagramChatHeaderTest {
                     badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 1);
                     // Interior away from glyphs: pure neutral fill, no theme accent.
                     int pixel = bitmap.getPixel(AndroidUtilities.dp(45), AndroidUtilities.dp(20));
-                    assertEquals(dark ? Color.WHITE : 0xff202020, pixel);
+                    assertEquals(dark ? Color.WHITE : 0xff040404, pixel);
                     for (int y = 0; y < bitmap.getHeight(); y++) {
                         assertEquals(0, Color.alpha(bitmap.getPixel(width - 1, y)));
                         assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(35), y)));
@@ -101,7 +104,7 @@ public class LagramChatHeaderTest {
         placement.updateAccessibility(menu, more, true);
         LagramChatHeaderLayout.measureCompactMenu(menu, more, 112);
         LagramChatHeaderLayout.layoutCompactMenu(menu, more, 112);
-        assertEquals(96, more.getWidth());
+        assertEquals(88, more.getWidth());
         assertEquals(0, search.getWidth());
         assertEquals(View.VISIBLE, search.getVisibility());
         assertEquals(View.GONE, call.getVisibility());

@@ -17,6 +17,7 @@ public final class LagramChatHeaderBadge {
     public void setCount(int count) {
         count = Math.max(0, count);
         if (this.count == count && cachedDensity == AndroidUtilities.density) return;
+        if (this.count != count) cachedTextWidth = 0f;
         this.count = count;
         text = count > 999 ? "999+" : (count > 0 ? Integer.toString(count) : "");
         ensureMeasured();
