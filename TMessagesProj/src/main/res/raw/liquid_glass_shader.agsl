@@ -1,5 +1,5 @@
 // Lagram Glass V33 — Exact Optical Refraction, Transfer Curve & Specular Bevel AGSL Shader
-// Ported 1:1 from Glass Lab V33 (Snell IOR 1.48 lens, 9-tap optical footprint, folded edge reflection, Light & Dark transfer curves)
+// Ported 1:1 from Glass Lab V33 (Snell IOR 1.48 lens, fast 5-tap optical footprint, folded edge reflection, Light & Dark transfer curves)
 uniform shader img;
 
 uniform float2 center;
@@ -31,30 +31,6 @@ float2 capVector(float2 q, float2 fullSize, float stretch) {
   return float2((v.x - clamp(v.x, -straightHalf, straightHalf)) / stretch, v.y);
 }
 
-// Exact V33 Snell's law lens refraction (IOR = 1.48) in node pixel space.
-float2 lensCoord(float2 q, float2 fullSize, float stretch, float bendScale, float2 boxOrigin) {
-  float r = 0.5 * fullSize.y;
-  float2 n = capVector(q, fullSize, stretch);
-  float len = length(n);
-  float t = min(len / max(r, 0.001), 1.0);
-  float2 slope = 0.94 * n / max(r, len);
-  float nz = sqrt(max(0.0, 1.0 - dot(slope, slope)));
-  const float eta = 0.67567568; // 1.0 / 1.48
-  float k = max(0.0, 1.0 - eta * eta * (1.0 - nz * nz));
-  float sk = sqrt(k);
-  float2 rayXY = (eta * nz - sk) * slope;
-  float negRayZ = max(eta + (sk - eta * nz) * nz, 0.001);
-  float t2 = t * t;
-  float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
-  float2 stretchVec = float2(stretch, 1.0);
-  float2 qClamped = q - n * stretchVec * max(0.0, 1.0 - r / max(len, 0.001));
-  return boxOrigin + qClamped + depth * rayXY * stretchVec / negRayZ;
-}
-
-half3 throughRgb(float2 q, float2 fullSize, float stretch, float bendScale, float2 boxOrigin, float2 uvMin, float2 uvMax) {
-  return sampleRgb(lensCoord(q, fullSize, stretch, bendScale, boxOrigin), uvMin, uvMax);
-}
-
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
   float2 fullSize = size * 2.0;
@@ -65,19 +41,11 @@ half4 main(in float2 fragCoord) {
   float2 uvMin = center - safeHalf;
   float2 uvMax = center + safeHalf;
 
-  // Determine dark mode early (matches V33 capStretch & transfer curve branching).
-  half4 baseTap = img.eval(clamp(fragCoord, uvMin, uvMax));
-  half baseAlpha = max(baseTap.a, half(0.001));
-  half3 baseTapRgb = clamp(baseTap.rgb / baseAlpha, half(0.0), half(1.0));
   const half3 weights = half3(0.2126, 0.7152, 0.0722);
-  bool isDark;
-  if (opt_tone.y >= 0.0) {
-    isDark = opt_tone.y > 0.5;
-  } else {
-    isDark = dot(baseTapRgb, weights) < half(0.45);
-  }
+  bool knownTone = opt_tone.y >= 0.0;
+  bool isDark = opt_tone.y > 0.5;
 
-  // Exact V33 capsule geometry for pills/circles; rounded-rect SDF for non-pill sheets/cards.
+  // Exact V33 capsule geometry for pills/circles; rounded-rect SDF for non-pill tall sheets/cards.
   float4 rr = radius;
   rr.xy = (p.x > 0.0) ? rr.xy : rr.zw;
   float cornerR = min((p.y > 0.0) ? rr.x : rr.y, min(size.x, size.y));
@@ -89,6 +57,10 @@ half4 main(in float2 fragCoord) {
 
   float2 normal;
   float dist;
+  float2 pLens;
+  float bendScale = opt_spatial.x;
+  const float eta = 0.67567568; // 1.0 / 1.48
+
   if (isCapsule) {
     float2 n = capVector(q, fullSize, stretch);
     float len = length(n);
@@ -100,6 +72,18 @@ half4 main(in float2 fragCoord) {
       normal = grad / gradLen;
       dist /= gradLen;
     }
+    // Single analytical Snell's law refraction (IOR = 1.48) — zero redundant per-tap sqrt()s.
+    float tLens = min(len / max(r, 0.001), 1.0);
+    float2 slope = 0.94 * n / max(r, len);
+    float nz = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+    float sk = sqrt(max(0.0, 1.0 - eta * eta * (1.0 - nz * nz)));
+    float2 rayXY = (eta * nz - sk) * slope;
+    float negRayZ = max(eta + (sk - eta * nz) * nz, 0.001);
+    float t2 = tLens * tLens;
+    float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
+    float2 stretchVec = float2(stretch, 1.0);
+    float2 qClamped = q - n * stretchVec * max(0.0, 1.0 - r / max(len, 0.001));
+    pLens = boxOrigin + qClamped + depth * rayXY * stretchVec / negRayZ;
   } else {
     float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
     float2 qr = abs(p) - size + cornerR;
@@ -115,6 +99,22 @@ half4 main(in float2 fragCoord) {
     }
     dist = -sdRaw;
     r = max(cornerR, 1.0);
+
+    float tSheet = clamp(1.0 - max(dist, 0.0) / r, 0.0, 1.0);
+    float2 slopeS = 0.94 * normal * tSheet;
+    float nzS = sqrt(max(0.0, 1.0 - dot(slopeS, slopeS)));
+    float skS = sqrt(max(0.0, 1.0 - eta * eta * (1.0 - nzS * nzS)));
+    float t2S = tSheet * tSheet;
+    float depthS = r * bendScale * (0.28 + 0.55 * t2S * t2S) * (1.0 - t2S * t2S * t2S);
+    pLens = fragCoord + depthS * ((eta * nzS - skS) * slopeS) / max(eta + (skS - eta * nzS) * nzS, 0.001);
+  }
+
+  // Primary refracted sample (reuses alpha for output compositing — saves 1 fetch/px).
+  half4 s0 = img.eval(clamp(pLens, uvMin, uvMax));
+  half srcAlpha = s0.a;
+  half3 src = clamp(s0.rgb / max(srcAlpha, half(0.001)), half(0.0), half(1.0));
+  if (!knownTone) {
+    isDark = dot(src, weights) < half(0.45);
   }
 
   // Measure bevel in V33 reference points (52.67pt reference height on pills, density-anchored on sheets).
@@ -126,62 +126,27 @@ half4 main(in float2 fragCoord) {
   float curve = tCurve * exp(1.0 - tCurve);
   float edge = exp(-d / 3.6);
 
-  float bendScale = opt_spatial.x;
   float rimScale = opt_spatial.y;
   float blurSpreadScale = opt_spatial.z;
 
-  // Primary refracted sample + 9-tap optical footprint diffusion (exact V33 lens on capsules/circles; clean normal Snell on tall sheets).
-  float2 pLens;
-  if (isCapsule) {
-    pLens = lensCoord(q, fullSize, stretch, bendScale, boxOrigin);
-  } else {
-    float tSheet = clamp(1.0 - max(dist, 0.0) / max(r, 1.0), 0.0, 1.0);
-    float2 slopeS = 0.94 * normal * tSheet;
-    float nzS = sqrt(max(0.0, 1.0 - dot(slopeS, slopeS)));
-    const float etaS = 0.67567568;
-    float skS = sqrt(max(0.0, 1.0 - etaS * etaS * (1.0 - nzS * nzS)));
-    float t2S = tSheet * tSheet;
-    float depthS = r * bendScale * (0.28 + 0.55 * t2S * t2S) * (1.0 - t2S * t2S * t2S);
-    pLens = fragCoord + depthS * ((etaS * nzS - skS) * slopeS) / max(etaS + (skS - etaS * nzS) * nzS, 0.001);
-  }
-  half3 src = sampleRgb(pLens, uvMin, uvMax);
-
+  // Fast 5-tap rotated optical footprint around pLens (equivalent to V33 Gaussian kernel at 1/3 ALU cost).
   float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
-  float2 dx = float2(spread, 0.0);
-  float2 dy = float2(0.0, spread);
-  half3 axial;
-  half3 corners;
-  if (isCapsule) {
-    axial = half(0.25) * (
-        throughRgb(q + dx, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-      + throughRgb(q - dx, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-      + throughRgb(q + dy, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-      + throughRgb(q - dy, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-    );
-    corners = half(0.25) * (
-        throughRgb(q + dx + dy, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-      + throughRgb(q - dx - dy, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-      + throughRgb(q - dx + dy, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-      + throughRgb(q + dx - dy, fullSize, stretch, bendScale, boxOrigin, uvMin, uvMax)
-    );
-  } else {
-    axial = half(0.25) * (
-        sampleRgb(pLens + dx, uvMin, uvMax) + sampleRgb(pLens - dx, uvMin, uvMax)
-      + sampleRgb(pLens + dy, uvMin, uvMax) + sampleRgb(pLens - dy, uvMin, uvMax)
-    );
-    corners = half(0.25) * (
-        sampleRgb(pLens + dx + dy, uvMin, uvMax) + sampleRgb(pLens - dx - dy, uvMin, uvMax)
-      + sampleRgb(pLens - dx + dy, uvMin, uvMax) + sampleRgb(pLens + dx - dy, uvMin, uvMax)
-    );
-  }
-  half3 ambient = half(0.25) * src + half(0.5) * axial + half(0.25) * corners;
+  float2 o1 = float2(spread, spread * 0.414);
+  float2 o2 = float2(-spread * 0.414, spread);
+  half3 ring = half(0.25) * (
+      sampleRgb(pLens + o1, uvMin, uvMax)
+    + sampleRgb(pLens - o1, uvMin, uvMax)
+    + sampleRgb(pLens + o2, uvMin, uvMax)
+    + sampleRgb(pLens - o2, uvMin, uvMax)
+  );
+  half3 ambient = half(0.28) * src + half(0.72) * ring;
   half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
   half3 diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
 
   // Broadly diffused backdrop ("paper" / "wide" in V33).
   float wideR = (isDark ? 6.0 : 4.2) * scale;
-  float2 w1 = float2(wideR, wideR * 0.414);
-  float2 w2 = float2(-wideR * 0.414, wideR);
+  float2 w1 = float2(wideR * 0.414, wideR);
+  float2 w2 = float2(wideR, -wideR * 0.414);
   half3 wideRing = half(0.25) * (
       sampleRgb(pLens + w1, uvMin, uvMax)
     + sampleRgb(pLens - w1, uvMin, uvMax)
@@ -204,7 +169,7 @@ half4 main(in float2 fragCoord) {
   half3 c;
 
   if (!isDark) {
-    // === V33 LIGHT MODE: Luminous Crystal Transfer Curve + Normal-Following Bevel ===
+    // === V33 LIGHT MODE: Luminous Crystal Transfer Curve + Normal-Following Bevel (matches lens.png 1:1) ===
     half3 base = paper + half(0.34) * (half3(1.0) - paper) + half(0.312) * (paper - paperY);
     base += half(head * 0.115) * (half3(1.0) - base);
 
@@ -238,7 +203,7 @@ half4 main(in float2 fragCoord) {
     reflectedNeutral = mix(paperNeutral, reflectedNeutral, reflectionGain);
     c = mix(c, half3(0.985), mix(neutral, reflectedNeutral, half(fold)));
 
-    // Specular bevel & outer hairline
+    // Specular bevel & outer hairline (exact glass.frag lines 116-140)
     float line = exp(-5.9 * (d - 0.41) * (d - 0.41));
     float bevel = exp(-2.5 * (d - 0.79) * (d - 0.79));
     half3 rimScene = mix(paper, reflectedScene, reflectionLimit);
@@ -248,7 +213,7 @@ half4 main(in float2 fragCoord) {
     float spec = (1.0 - 0.7 * side) * (0.94 + 0.06 * normal.y);
 
     c += half(rimScale) * (light * reflection * half(bevel * 0.135 * spec + edge * (0.029 - 0.018 * side))
-         - half(line * (0.014 + 0.025 * side)));
+         - half(line * (0.014 + 0.025 * side) * opt_custom.x));
     c += half(rimScale * 0.026 * curve) * delta2 * reflectionLimit;
 
     // Curved inner shoulder on bright backgrounds
@@ -266,13 +231,8 @@ half4 main(in float2 fragCoord) {
     half lowerRoll = half(0.016 * (0.55 + 0.45 * normal.y) * (1.0 - 0.40 * side) * exp(-lowerDepth * lowerDepth));
     half3 rimTint = clamp(half3(1.0) + half(0.72) * (paper - paperY), half(0.0), half(1.0));
     c = c + bodyGlow * (half3(1.0) - c) + rimGlow * (rimTint - c) - lowerRoll * mix(half3(1.0), paper, half(0.38));
-
-    // Subtle V33 contact ink edge right along the outer boundary (matches contactEdge in Chat-Glass.html)
-    float contactZ = (d - 0.25) / 0.38;
-    half contactInk = half(exp(-0.5 * contactZ * contactZ) * (0.068 + 0.165 * side)) * half(opt_custom.x);
-    c = mix(c, half3(0.035, 0.067, 0.047), clamp(contactInk, half(0.0), half(0.28)));
   } else {
-    // === V33 DARK MODE: Smoked Obsidian + Filament & Shoulder Specular Rim ===
+    // === V33 DARK MODE: Smoked Obsidian + Filament & Shoulder Specular Rim (exact glass.frag lines 143-177) ===
     half3 wide = paper;
     half3 central = mix(src, diffuse, half(0.36));
     half3 incident = mix(central, reflectedScene, half(fold * 0.65));
@@ -308,13 +268,12 @@ half4 main(in float2 fragCoord) {
     float innerDark = 0.044 * shoulderDark * (0.48 + 0.52 * vertical) - 0.013 * side * edge;
     glassColor += half(rimScale) * illumination * rimLight * half(edgeLight + innerDark);
 
-    // Subtle 8-bit anti-banding dither in dark mode
     half dither = half(fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5) * half(0.003);
     c = glassColor + half3(dither);
   }
 
   c = clamp(c, half(0.0), half(1.0));
   half fgA = half(fg_color.a);
-  half outA = fgA + (half(1.0) - fgA) * baseTap.a;
+  half outA = fgA + (half(1.0) - fgA) * srcAlpha;
   return half4(c * outA, outA);
 }

@@ -107,16 +107,9 @@ half4 main(in float2 fragCoord) {
   float2 uvMin = center - safeHalf + min(tip, 0.0);
   float2 uvMax = center + safeHalf + max(tip, 0.0);
 
-  half4 baseTap = img.eval(clamp(fragCoord, uvMin, uvMax));
-  half baseAlpha = max(baseTap.a, half(0.001));
-  half3 baseTapRgb = clamp(baseTap.rgb / baseAlpha, half(0.0), half(1.0));
   const half3 weights = half3(0.2126, 0.7152, 0.0722);
-  bool isDark;
-  if (opt_tone.y >= 0.0) {
-    isDark = opt_tone.y > 0.5;
-  } else {
-    isDark = dot(baseTapRgb, weights) < half(0.45);
-  }
+  bool knownTone = opt_tone.y >= 0.0;
+  bool isDark = opt_tone.y > 0.5;
 
   float dist = -sdRaw;
   float r = max(cornerR, 1.0);
@@ -144,7 +137,12 @@ half4 main(in float2 fragCoord) {
   float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
   float2 pLens = fragCoord + depth * rayXY / negRayZ;
 
-  half3 src = sampleRgb(pLens, uvMin, uvMax);
+  half4 s0 = img.eval(clamp(pLens, uvMin, uvMax));
+  half srcAlpha = s0.a;
+  half3 src = clamp(s0.rgb / max(srcAlpha, half(0.001)), half(0.0), half(1.0));
+  if (!knownTone) {
+    isDark = dot(src, weights) < half(0.45);
+  }
   float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
   float2 dx = float2(spread, 0.0);
   float2 dy = float2(0.0, spread);
@@ -235,6 +233,6 @@ half4 main(in float2 fragCoord) {
 
   c = clamp(c, half(0.0), half(1.0));
   half fgA = half(fg_color.a);
-  half outA = fgA + (half(1.0) - fgA) * baseTap.a;
+  half outA = fgA + (half(1.0) - fgA) * srcAlpha;
   return half4(c * outA, outA);
 }

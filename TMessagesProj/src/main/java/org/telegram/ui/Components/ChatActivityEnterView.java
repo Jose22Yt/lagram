@@ -4128,8 +4128,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         });
         if (isChat) {
             emojiButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            emojiButton.setPadding(dp(8.5f), dp(8.5f), dp(8.5f), dp(8.5f));
-            messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(38, 38, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 1, 2));
+            emojiButton.setPadding(dp(9f), dp(9f), dp(9f), dp(9f));
+            messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 1, 2));
             } else {
             messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
         }
@@ -4973,7 +4973,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         sendButton.setScaleX(0.1f);
         sendButton.setScaleY(0.1f);
         sendButton.setAlpha(0.0f);
-        sendButtonContainer.addView(sendButton, LayoutHelper.createFrame(100, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
+        sendButtonContainer.addView(sendButton, LayoutHelper.createFrame(100, ios27BottomBar ? 40 : DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 0, ios27BottomBar ? 2 : 0));
         sendButton.setOnClickListener(view -> {
             if ((messageSendPreview != null && messageSendPreview.isShowing()) || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) || moveToSendStateRunnable != null) {
                 return;
@@ -13337,7 +13337,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         slowModeButton.setVisibility(visible ? VISIBLE : GONE);
         int padding = visible ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
         if (messageEditText != null && messageEditText.getPaddingRight() != padding) {
-            messageEditText.setPadding(0, dp(9), padding, dp(10));
+            final boolean compactBar = isChat && LagramConfig.ios27BottomBar;
+            messageEditText.setPadding(0, dp(compactBar ? 7 : 9), padding, dp(compactBar ? 7 : 10));
         }
     }
 
