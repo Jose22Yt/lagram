@@ -137,40 +137,44 @@ half4 main(in float2 fragCoord) {
   float rimScale = opt_spatial.y;
   float blurSpreadScale = opt_spatial.z;
 
-  // Fast 5-tap rotated optical footprint around pLens (equivalent to V33 Gaussian kernel at 1/3 ALU cost).
-  float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
-  float2 o1 = float2(spread, spread * 0.414);
-  float2 o2 = float2(-spread * 0.414, spread);
-  half3 ring = half(0.25) * (
-      sampleRgb(pLens + o1, uvMin, uvMax)
-    + sampleRgb(pLens - o1, uvMin, uvMax)
-    + sampleRgb(pLens + o2, uvMin, uvMax)
-    + sampleRgb(pLens - o2, uvMin, uvMax)
-  );
-  half3 ambient = half(0.28) * src + half(0.72) * ring;
-  half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
-  half3 diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
+  // In Desenfoque mode (bendScale == 0), img is already an 18dp hardware-blurred frosted source:
+  // skip the 8 extra neighborhood taps and mirror fetch (90% GPU bandwidth reduction, zero visual loss).
+  half3 diffuse = src;
+  half3 paper = src;
+  if (bendScale > 0.001) {
+    float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
+    float2 o1 = float2(spread, spread * 0.414);
+    float2 o2 = float2(-spread * 0.414, spread);
+    half3 ring = half(0.25) * (
+        sampleRgb(pLens + o1, uvMin, uvMax)
+      + sampleRgb(pLens - o1, uvMin, uvMax)
+      + sampleRgb(pLens + o2, uvMin, uvMax)
+      + sampleRgb(pLens - o2, uvMin, uvMax)
+    );
+    half3 ambient = half(0.28) * src + half(0.72) * ring;
+    half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
+    diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
 
-  // Broadly diffused backdrop ("paper" / "wide" in V33).
-  float wideR = (isDark ? 6.0 : 4.2) * scale;
-  float2 w1 = float2(wideR * 0.414, wideR);
-  float2 w2 = float2(wideR, -wideR * 0.414);
-  half3 wideRing = half(0.25) * (
-      sampleRgb(pLens + w1, uvMin, uvMax)
-    + sampleRgb(pLens - w1, uvMin, uvMax)
-    + sampleRgb(pLens + w2, uvMin, uvMax)
-    + sampleRgb(pLens - w2, uvMin, uvMax)
-  );
-  half3 paper = mix(ambient, wideRing, half(0.72));
+    float wideR = (isDark ? 6.0 : 4.2) * scale;
+    float2 w1 = float2(wideR * 0.414, wideR);
+    float2 w2 = float2(wideR, -wideR * 0.414);
+    half3 wideRing = half(0.25) * (
+        sampleRgb(pLens + w1, uvMin, uvMax)
+      + sampleRgb(pLens - w1, uvMin, uvMax)
+      + sampleRgb(pLens + w2, uvMin, uvMax)
+      + sampleRgb(pLens - w2, uvMin, uvMax)
+    );
+    paper = mix(ambient, wideRing, half(0.72));
+  }
   half paperY = dot(paper, weights);
 
-  // Folded tangent edge reflection (skip mirror fetch in deep interior where fold == 0 and rim == 0).
+  // Folded tangent edge reflection (Glass mode only; skipped in Desenfoque and deep interior).
   float disk = 1.0 - smoothstep(1.01, 1.8, aspect);
   float head = opt_tone.x;
   float u = max(0.0, dist / max(r, 1.0));
   float fold = bendScale > 0.001 ? (1.0 - smoothstep(0.26, 0.58, u)) * (0.8 - 0.42 * disk) : 0.0;
   half3 reflectedScene = diffuse;
-  if (fold > 0.001 || (!isDark && d < 12.0)) {
+  if (bendScale > 0.001 && (fold > 0.001 || (!isDark && d < 12.0))) {
     float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
     float2 mirror = fragCoord + normal * (max(dist, 0.0) + reach);
     reflectedScene = sampleRgb(mirror, uvMin, uvMax);
@@ -214,9 +218,9 @@ half4 main(in float2 fragCoord) {
     reflectedNeutral = mix(paperNeutral, reflectedNeutral, reflectionGain);
     c = mix(c, half3(0.985), mix(neutral, reflectedNeutral, half(fold)));
 
-    // Specular bevel & outer hairline (exact glass.frag lines 116-140)
-    float line = exp(-5.9 * (d - 0.41) * (d - 0.41));
-    float bevel = exp(-2.5 * (d - 0.79) * (d - 0.79));
+    // Specular bevel & outer hairline (skip negligible exp() in deep interior)
+    float line = (d < 2.2) ? exp(-5.9 * (d - 0.41) * (d - 0.41)) : 0.0;
+    float bevel = (d < 3.6) ? exp(-2.5 * (d - 0.79) * (d - 0.79)) : 0.0;
     half3 rimScene = mix(paper, reflectedScene, reflectionLimit);
     half env = dot(rimScene, weights);
     half light = half(0.84) + half(0.2) * env + half(0.12) * abs(env - paperY);
@@ -238,7 +242,7 @@ half4 main(in float2 fragCoord) {
     float lowerDepth = (d - 6.7) / 4.3;
     float rimDepth = (d - 0.86) / 0.54;
     half bodyGlow = half(0.083 * (0.62 - 0.38 * normal.y) * (1.0 - 0.56 * side) * exp(-upperDepth * upperDepth));
-    half rimGlow = half(0.22 * (0.30 + 0.70 * (1.0 - side)) * (0.91 + 0.09 * normal.y) * exp(-rimDepth * rimDepth));
+    half rimGlow = (d < 3.2) ? half(0.22 * (0.30 + 0.70 * (1.0 - side)) * (0.91 + 0.09 * normal.y) * exp(-rimDepth * rimDepth)) : half(0.0);
     half lowerRoll = half(0.016 * (0.55 + 0.45 * normal.y) * (1.0 - 0.40 * side) * exp(-lowerDepth * lowerDepth));
     half3 rimTint = clamp(half3(1.0) + half(0.72) * (paper - paperY), half(0.0), half(1.0));
     c = c + bodyGlow * (half3(1.0) - c) + rimGlow * (rimTint - c) - lowerRoll * mix(half3(1.0), paper, half(0.38));

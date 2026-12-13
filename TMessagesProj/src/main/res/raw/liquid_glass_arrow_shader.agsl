@@ -146,31 +146,35 @@ half4 main(in float2 fragCoord) {
   if (!knownTone) {
     isDark = dot(src, weights) < half(0.45);
   }
-  float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
-  float2 dx = float2(spread, 0.0);
-  float2 dy = float2(0.0, spread);
-  half3 axial = half(0.25) * (
-      sampleRgb(pLens + dx, uvMin, uvMax) + sampleRgb(pLens - dx, uvMin, uvMax)
-    + sampleRgb(pLens + dy, uvMin, uvMax) + sampleRgb(pLens - dy, uvMin, uvMax)
-  );
-  half3 ambient = half(0.35) * src + half(0.65) * axial;
-  half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
-  half3 diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
+  half3 diffuse = src;
+  half3 paper = src;
+  if (bendScale > 0.001) {
+    float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
+    float2 dx = float2(spread, 0.0);
+    float2 dy = float2(0.0, spread);
+    half3 axial = half(0.25) * (
+        sampleRgb(pLens + dx, uvMin, uvMax) + sampleRgb(pLens - dx, uvMin, uvMax)
+      + sampleRgb(pLens + dy, uvMin, uvMax) + sampleRgb(pLens - dy, uvMin, uvMax)
+    );
+    half3 ambient = half(0.35) * src + half(0.65) * axial;
+    half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
+    diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
 
-  float wideR = (isDark ? 6.0 : 4.2) * scale;
-  float2 w1 = float2(wideR, wideR * 0.414);
-  float2 w2 = float2(-wideR * 0.414, wideR);
-  half3 wideRing = half(0.25) * (
-      sampleRgb(pLens + w1, uvMin, uvMax) + sampleRgb(pLens - w1, uvMin, uvMax)
-    + sampleRgb(pLens + w2, uvMin, uvMax) + sampleRgb(pLens - w2, uvMin, uvMax)
-  );
-  half3 paper = mix(ambient, wideRing, half(0.72));
+    float wideR = (isDark ? 6.0 : 4.2) * scale;
+    float2 w1 = float2(wideR, wideR * 0.414);
+    float2 w2 = float2(-wideR * 0.414, wideR);
+    half3 wideRing = half(0.25) * (
+        sampleRgb(pLens + w1, uvMin, uvMax) + sampleRgb(pLens - w1, uvMin, uvMax)
+      + sampleRgb(pLens + w2, uvMin, uvMax) + sampleRgb(pLens - w2, uvMin, uvMax)
+    );
+    paper = mix(ambient, wideRing, half(0.72));
+  }
   half paperY = dot(paper, weights);
 
   float u = max(0.0, dist / r);
   float fold = bendScale > 0.001 ? (1.0 - smoothstep(0.26, 0.58, u)) * 0.72 : 0.0;
   half3 reflectedScene = diffuse;
-  if (fold > 0.001 || (!isDark && d < 12.0)) {
+  if (bendScale > 0.001 && (fold > 0.001 || (!isDark && d < 12.0))) {
     float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
     reflectedScene = sampleRgb(fragCoord + normal * (max(dist, 0.0) + reach), uvMin, uvMax);
   }
