@@ -1317,7 +1317,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
             solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
         }
-        tabsView.setBackground(solidTabsBackground);
+        if (tabsView.getBackground() != solidTabsBackground) {
+            tabsView.setBackground(solidTabsBackground);
+        }
     }
 
     private void applyLagramBottomBarConfig(boolean animated) {
@@ -1339,7 +1341,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean pillAccentTint = org.telegram.messenger.LagramConfig.mainTabsPillAccentTint;
         final boolean isDark = Theme.isCurrentThemeDark();
 
-        final int configHash = (showContacts ? 1 : 0)
+        final int baseConfigHash = (showContacts ? 1 : 0)
                 | (showCalls ? 2 : 0)
                 | (showSettings ? 4 : 0)
                 | (showProfile ? 8 : 0)
@@ -1355,6 +1357,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (labelMode << 13)
                 | (widthMode << 16)
                 | (pillStyle << 19);
+        final int configHash = baseConfigHash
+                ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
+                ^ (Theme.getColor(Theme.key_glass_tabSelected, resourceProvider) * 131);
         if (configHash == lastAppliedBottomBarHash) {
             return;
         }

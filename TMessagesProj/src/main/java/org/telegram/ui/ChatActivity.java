@@ -2032,24 +2032,33 @@ public class ChatActivity extends BaseFragment implements
                 showFieldPanelForReply(messageObject);
                 return;
             } else if (dtAction == org.telegram.messenger.LagramConfig.DOUBLE_TAP_COPY) {
-                selectedObject = messageObject;
-                processSelectedOption(OPTION_COPY);
+                boolean protectedMsg = !org.telegram.messenger.LagramConfig.bypassNoForwards && (isPeerNoForwards() || messageObject.messageOwner.noforwards);
+                if (!protectedMsg) {
+                    selectedObject = messageObject;
+                    processSelectedOption(OPTION_COPY);
+                }
                 return;
             } else if (dtAction == org.telegram.messenger.LagramConfig.DOUBLE_TAP_FORWARD) {
-                selectedObject = messageObject;
-                processSelectedOption(OPTION_FORWARD);
+                boolean protectedMsg = messageObject.isSecret() || (!org.telegram.messenger.LagramConfig.bypassNoForwards && (isPeerNoForwards() || messageObject.messageOwner.noforwards));
+                if (!protectedMsg) {
+                    selectedObject = messageObject;
+                    processSelectedOption(OPTION_FORWARD);
+                }
                 return;
             } else if (dtAction == org.telegram.messenger.LagramConfig.DOUBLE_TAP_EDIT) {
-                if (messageObject.canEditMessage(currentChat)) {
+                if (messageObject.canEditMessage(currentChat) && (chatActivityEnterView == null || !chatActivityEnterView.hasAudioToSend())) {
                     selectedObject = messageObject;
                     processSelectedOption(OPTION_EDIT);
                 }
                 return;
             } else if (dtAction == org.telegram.messenger.LagramConfig.DOUBLE_TAP_SAVE) {
-                ArrayList<MessageObject> list = new ArrayList<>();
-                list.add(messageObject);
-                getSendMessagesHelper().sendMessage(list, getUserConfig().getClientUserId(), false, false, true, 0, 0, null, -1, 0, 0, null);
-                BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.FwdMessageToSavedMessages)).show();
+                boolean protectedMsg = messageObject.isSecret() || (!org.telegram.messenger.LagramConfig.bypassNoForwards && (isPeerNoForwards() || messageObject.messageOwner.noforwards));
+                if (!protectedMsg) {
+                    ArrayList<MessageObject> list = new ArrayList<>();
+                    list.add(messageObject);
+                    getSendMessagesHelper().sendMessage(list, getUserConfig().getClientUserId(), false, false, true, 0, 0, null, -1, 0, 0, null);
+                    BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.FwdMessageToSavedMessages)).show();
+                }
                 return;
             }
             if (messageObject.isSecret() || !messageObject.canSetReaction() || messageObject.isExpiredStory() || messageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {

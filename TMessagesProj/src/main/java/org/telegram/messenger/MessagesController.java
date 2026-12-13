@@ -16560,6 +16560,7 @@ public class MessagesController extends BaseController implements NotificationCe
         LongSparseArray<ArrayList<Integer>> markContentAsReadMessages = null;
         SparseIntArray markAsReadEncrypted = null;
         LongSparseArray<ArrayList<Integer>> deletedMessages = null;
+        boolean lagramSavedDeletedMessages = false;
         LongSparseArray<ArrayList<Integer>> deletedQuickReplyMessages = null;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessages = null;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessagesSent = null;
@@ -16951,7 +16952,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 LagramConfig.ensureLoaded();
                 if (LagramConfig.saveDeletedMessages) {
                     LagramMessageHistoryDb.markMessagesDeleted(currentAccount, 0, update.messages);
-                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT));
+                    lagramSavedDeletedMessages = true;
                 } else {
                     if (deletedMessages == null) {
                         deletedMessages = new LongSparseArray<>();
@@ -17488,7 +17489,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 LagramConfig.ensureLoaded();
                 if (LagramConfig.saveDeletedMessages) {
                     LagramMessageHistoryDb.markMessagesDeleted(currentAccount, dialogId, update.messages);
-                    AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT));
+                    lagramSavedDeletedMessages = true;
                 } else {
                     if (deletedMessages == null) {
                         deletedMessages = new LongSparseArray<>();
@@ -19414,6 +19415,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 ArrayList<Integer> arrayList = markContentAsReadMessages.valueAt(a);
                 getMessagesStorage().markMessagesContentAsRead(key, arrayList, currentTime2, markContentAsReadMessagesDate);
             }
+        }
+        if (lagramSavedDeletedMessages) {
+            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT));
         }
         if (deletedMessages != null) {
             for (int a = 0, size = deletedMessages.size(); a < size; a++) {
