@@ -245,9 +245,11 @@ public class BlurredBackgroundProviderImpl {
                     if (isDark) {
                         return cleanBlur ? Theme.multAlpha(0xFF181B20, 0.56f) : Theme.multAlpha(0xFF202124, 0.26f);
                     }
-                    final float alpha = cleanBlur ? 0.68f : 0.22f;
+                    if (!cleanBlur) {
+                        return Theme.multAlpha(0xFFFFFFFF, 0.22f);
+                    }
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return Theme.multAlpha(colorBg, alpha);
+                    return Theme.multAlpha(colorBg, 0.68f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
@@ -312,9 +314,11 @@ public class BlurredBackgroundProviderImpl {
                     if (isDark) {
                         return cleanBlur ? Theme.multAlpha(0xFF181B20, 0.56f) : Theme.multAlpha(0xFF202124, 0.26f);
                     }
-                    final float alpha = cleanBlur ? 0.68f : 0.22f;
+                    if (!cleanBlur) {
+                        return Theme.multAlpha(0xFFFFFFFF, 0.22f);
+                    }
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return Theme.multAlpha(colorBg, alpha);
+                    return Theme.multAlpha(colorBg, 0.68f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
