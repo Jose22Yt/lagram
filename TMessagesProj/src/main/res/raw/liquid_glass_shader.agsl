@@ -156,14 +156,17 @@ half4 main(in float2 fragCoord) {
   half3 paper = mix(ambient, wideRing, half(0.72));
   half paperY = dot(paper, weights);
 
-  // Folded tangent edge reflection.
+  // Folded tangent edge reflection (skip mirror fetch in deep interior where fold == 0 and rim == 0).
   float disk = 1.0 - smoothstep(1.01, 1.8, aspect);
   float head = opt_tone.x;
   float u = max(0.0, dist / max(r, 1.0));
   float fold = (1.0 - smoothstep(0.26, 0.58, u)) * (0.8 - 0.42 * disk);
-  float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
-  float2 mirror = fragCoord + normal * (max(dist, 0.0) + reach);
-  half3 reflectedScene = sampleRgb(mirror, uvMin, uvMax);
+  half3 reflectedScene = diffuse;
+  if (fold > 0.001 || (!isDark && d < 12.0)) {
+    float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
+    float2 mirror = fragCoord + normal * (max(dist, 0.0) + reach);
+    reflectedScene = sampleRgb(mirror, uvMin, uvMax);
+  }
 
   float side = normal.x * normal.x;
   half3 c;
@@ -257,16 +260,18 @@ half4 main(in float2 fragCoord) {
     half3 glassColor = smoke + source * transfer + room;
     glassColor = mix(glassColor, half(0.60) * smoke + half(0.48) * source + half(0.08) * chroma + half(0.042) * wide, sat);
 
-    float vertical = 1.0 - side;
-    float axialRim = 0.14 + 0.86 * vertical;
-    half illumination = half(1.0 + 0.115 * head + 0.09 * disk) - half(0.24) * sat;
-    half3 rimLight = half3(1.0) + half(0.55) * (wide - broad) + half(0.22) * chroma;
-    float filament = exp(-5.4 * (d - 0.48) * (d - 0.48));
-    float bevelDark = exp(-1.08 * (d - 1.36) * (d - 1.36));
-    float shoulderDark = exp(-d / 2.8);
-    float edgeLight = (0.182 * filament + 0.059 * bevelDark) * axialRim * (1.0 + 0.045 * normal.y);
-    float innerDark = 0.044 * shoulderDark * (0.48 + 0.52 * vertical) - 0.013 * side * edge;
-    glassColor += half(rimScale) * illumination * rimLight * half(edgeLight + innerDark);
+    if (d < 18.0) {
+      float vertical = 1.0 - side;
+      float axialRim = 0.14 + 0.86 * vertical;
+      half illumination = half(1.0 + 0.115 * head + 0.09 * disk) - half(0.24) * sat;
+      half3 rimLight = half3(1.0) + half(0.55) * (wide - broad) + half(0.22) * chroma;
+      float filament = (d < 2.6) ? exp(-5.4 * (d - 0.48) * (d - 0.48)) : 0.0;
+      float bevelDark = (d < 5.2) ? exp(-1.08 * (d - 1.36) * (d - 1.36)) : 0.0;
+      float shoulderDark = exp(-d / 2.8);
+      float edgeLight = (0.182 * filament + 0.059 * bevelDark) * axialRim * (1.0 + 0.045 * normal.y);
+      float innerDark = 0.044 * shoulderDark * (0.48 + 0.52 * vertical) - 0.013 * side * edge;
+      glassColor += half(rimScale) * illumination * rimLight * half(edgeLight + innerDark);
+    }
 
     half dither = half(fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5) * half(0.003);
     c = glassColor + half3(dither);
