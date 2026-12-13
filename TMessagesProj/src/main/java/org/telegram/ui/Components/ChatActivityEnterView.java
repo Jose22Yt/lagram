@@ -3987,7 +3987,21 @@ public class ChatActivityEnterView extends FrameLayout implements
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         sendByEnter = preferences.getBoolean("send_by_enter", false);
 
+        LagramConfig.ensureLoaded();
+        final boolean ios27BottomBar = isChat && LagramConfig.ios27BottomBar;
         textFieldContainer = new FrameLayout(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (ios27BottomBar) {
+                    final int availW = MeasureSpec.getSize(widthMeasureSpec);
+                    final int targetPad = (availW > 0 && availW < dp(365)) ? dp(10) : dp(19);
+                    if (getPaddingLeft() != targetPad || getPaddingRight() != targetPad) {
+                        setPadding(targetPad, dp(1), targetPad, 0);
+                    }
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (botWebViewButton != null && botWebViewButton.getVisibility() == VISIBLE) {
@@ -3998,8 +4012,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         textFieldContainer.setClipChildren(false);
         textFieldContainer.setClipToPadding(false);
-        LagramConfig.ensureLoaded();
-        final boolean ios27BottomBar = isChat && LagramConfig.ios27BottomBar;
         final int v33SidePad = AndroidUtilities.displaySize.x < dp(365) ? dp(10) : dp(19);
         textFieldContainer.setPadding(ios27BottomBar ? v33SidePad : 0, dp(1), ios27BottomBar ? v33SidePad : 0, 0);
         addView(textFieldContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 0, 1, 0, 0));

@@ -11,28 +11,39 @@ public final class LagramChatHeaderBadge {
     private final RectF rect = new RectF();
     private String text = "";
     private int count;
+    private float cachedTextWidth;
+    private float cachedDensity = -1f;
 
     public void setCount(int count) {
         count = Math.max(0, count);
-        if (this.count == count) return;
+        if (this.count == count && cachedDensity == AndroidUtilities.density) return;
         this.count = count;
-        text = count > 999 ? "999+" : Integer.toString(count);
+        text = count > 999 ? "999+" : (count > 0 ? Integer.toString(count) : "");
+        ensureMeasured();
+    }
+
+    private void ensureMeasured() {
+        if (cachedDensity == AndroidUtilities.density && (count == 0 || cachedTextWidth > 0f)) {
+            return;
+        }
+        cachedDensity = AndroidUtilities.density;
+        paint.setTextSize(AndroidUtilities.dpf2(13));
+        paint.setTypeface(AndroidUtilities.bold());
+        cachedTextWidth = count > 0 ? paint.measureText(text) : 0f;
     }
 
     public int getExtraWidth() {
         if (count == 0) return 0;
-        paint.setTextSize(AndroidUtilities.dpf2(13));
-        paint.setTypeface(AndroidUtilities.bold());
-        int pillW = Math.max(AndroidUtilities.dp(27), (int) Math.ceil(paint.measureText(text)) + AndroidUtilities.dp(10));
+        ensureMeasured();
+        int pillW = Math.max(AndroidUtilities.dp(27), (int) Math.ceil(cachedTextWidth) + AndroidUtilities.dp(10));
         return Math.max(AndroidUtilities.dp(24), pillW - AndroidUtilities.dp(3));
     }
 
     public void draw(Canvas canvas, float centerY, boolean dark, float alpha) {
         if (count == 0 || alpha <= 0) return;
-        paint.setTextSize(AndroidUtilities.dpf2(13));
-        paint.setTypeface(AndroidUtilities.bold());
+        ensureMeasured();
         float height = AndroidUtilities.dpf2(18);
-        float pillW = Math.max(AndroidUtilities.dpf2(27), paint.measureText(text) + AndroidUtilities.dpf2(10));
+        float pillW = Math.max(AndroidUtilities.dpf2(27), cachedTextWidth + AndroidUtilities.dpf2(10));
         float left = AndroidUtilities.dpf2(37);
         rect.set(left, centerY - height / 2f, left + pillW, centerY + height / 2f);
         paint.setColor(dark ? 0xFFFFFFFF : 0xFF040404);
