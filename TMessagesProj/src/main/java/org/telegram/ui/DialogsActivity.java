@@ -511,6 +511,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
+    private org.telegram.ui.lagram.LagramHeaderSearchPillView lagramHeaderSearchPill;
+    private BlurredBackgroundDrawable optionsItemBlurredBackground;
+    private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
+    private boolean useLagramHeaderPills;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3383,9 +3387,51 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
+        useLagramHeaderPills = initialDialogsType == DIALOGS_TYPE_DEFAULT
+                && !onlySelect && searchString == null && folderId == 0 && communityId == 0;
+        if (useLagramHeaderPills) {
+            lagramHeaderSearchPill = new org.telegram.ui.lagram.LagramHeaderSearchPillView(context, resourceProvider);
+            lagramHeaderSearchPill.setOnClickListener(v -> {
+                lagramHeaderSearchPill.playExpandTapAnimation();
+                if (fragmentSearchField != null) {
+                    fragmentSearchField.animate().cancel();
+                    fragmentSearchField.setPivotX(fragmentSearchField.getMeasuredWidth() > 0 ? fragmentSearchField.getMeasuredWidth() * 0.65f : dp(180));
+                    fragmentSearchField.setPivotY(fragmentSearchField.getMeasuredHeight() > 0 ? fragmentSearchField.getMeasuredHeight() * 0.5f : dp(22));
+                    fragmentSearchField.setScaleX(0.86f);
+                    fragmentSearchField.setScaleY(0.92f);
+                    fragmentSearchField.setTranslationY(-dp(4));
+                    fragmentSearchField.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .translationY(0f)
+                            .setDuration(260)
+                            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                            .start();
+                }
+                showSearch(true, false, true);
+                fragmentSearchFieldWatcher.toggleSearch(true);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (fragmentSearchField != null && fragmentSearchField.editText != null) {
+                        fragmentSearchField.editText.requestFocus();
+                        AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+                    }
+                }, 90);
+            });
+            menu.addView(lagramHeaderSearchPill, LayoutHelper.createLinear(
+                    LayoutHelper.WRAP_CONTENT,
+                    org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP,
+                    Gravity.CENTER_VERTICAL,
+                    4, 0, 2, 0
+            ));
+        }
+
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
+            if (useLagramHeaderPills) {
+                LinearLayout.LayoutParams optLp = LayoutHelper.createLinear(36, 36, Gravity.CENTER_VERTICAL, 5, 0, 4, 0);
+                optionsItem.setLayoutParams(optLp);
+            }
             optionsItem.setOnClickListener(v -> {
                 getContactsController().loadGlobalPrivacySetting();
                 showItemOptions();
@@ -5120,6 +5166,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (fragmentSearchField != null) {
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+        }
+        if (lagramHeaderSearchPill != null) {
+            lagramHeaderSearchPill.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(lagramHeaderSearchPill, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+        }
+        if (useLagramHeaderPills && optionsItem != null) {
+            optionsItemBlurredBackground = iBlur3FactoryLiquidGlass.create(optionsItem, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+            optionsItemBlurredBackground.setRadius(dp(18));
+            optionsItemBlurredBackground.setPadding(0);
+            updateLagramHeaderPillsStyle();
         }
 
         dialogStoriesCell = new DialogStoriesCell(context, this, currentAccount, isArchive() ? DialogStoriesCell.TYPE_ARCHIVE : DialogStoriesCell.TYPE_DIALOGS) {
@@ -14050,6 +14105,40 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void checkUi_searchFieldStyle() {
         final org.telegram.utils.glass.GlassSettings gsSearch = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
         fragmentSearchField.setBlurredBackgroundVisibility((gsSearch.isLiquidGlassEnabled || (gsSearch.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) ? 1f : animatorSearchVisible.getFloatValue());
+        updateLagramHeaderPillsStyle();
+    }
+
+    private void updateLagramHeaderPillsStyle() {
+        if (lagramHeaderSearchPill != null) {
+            lagramHeaderSearchPill.updateColors();
+        }
+        if (useLagramHeaderPills && optionsItem != null) {
+            final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+            final boolean useGlassOrBlur = optionsItemBlurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
+            if (useGlassOrBlur) {
+                optionsItemBlurredBackground.updateColors();
+                if (optionsItem.getBackground() != optionsItemBlurredBackground) {
+                    optionsItem.setBackground(optionsItemBlurredBackground);
+                }
+            } else {
+                if (optionsItemSolidCircleBackground == null) {
+                    optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
+                    optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                }
+                final boolean isDark = Theme.isCurrentThemeDark();
+                final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+                final int fillColor = isDark
+                        ? (bgColor == 0xFF000000 ? 0xFF1A1D22 : ColorUtils.blendARGB(bgColor, 0xFFFFFFFF, 0.085f))
+                        : (bgColor == 0xFFFFFFFF ? 0xFFEEF2F6 : ColorUtils.blendARGB(bgColor, 0xFF000000, 0.055f));
+                final int strokeColor = isDark ? 0x18FFFFFF : 0x18000000;
+                optionsItemSolidCircleBackground.setColor(fillColor);
+                optionsItemSolidCircleBackground.setStroke(Math.max(1, (int) dpf2(1f)), strokeColor);
+                if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
+                    optionsItem.setBackground(optionsItemSolidCircleBackground);
+                }
+            }
+            optionsItem.invalidate();
+        }
     }
 
     private void checkUi_searchFieldHint() {
@@ -14122,7 +14211,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
-        FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
+        if (lagramHeaderSearchPill != null) {
+            if (searchItem != null && searchItem.getVisibility() != View.GONE) {
+                searchItem.setVisibility(View.GONE);
+            }
+            FragmentFloatingButton.setAnimatedVisibility(lagramHeaderSearchPill, factor);
+        } else {
+            FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
+        }
         if (dialogStoriesCell != null) {
             dialogStoriesCell.invalidate();
         }
@@ -14637,6 +14733,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (fragmentSearchField != null) {
                         fragmentSearchField.updateColors();
                     }
+                    updateLagramHeaderPillsStyle();
     }
 
     /** theme editor: colors this page shows (former ThemeDescription keys) */
