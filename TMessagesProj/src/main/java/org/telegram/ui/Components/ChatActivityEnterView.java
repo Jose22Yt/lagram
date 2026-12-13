@@ -3987,7 +3987,21 @@ public class ChatActivityEnterView extends FrameLayout implements
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         sendByEnter = preferences.getBoolean("send_by_enter", false);
 
+        LagramConfig.ensureLoaded();
+        final boolean ios27BottomBar = isChat && LagramConfig.ios27BottomBar;
         textFieldContainer = new FrameLayout(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (ios27BottomBar) {
+                    final int availW = MeasureSpec.getSize(widthMeasureSpec);
+                    final int targetPad = (availW > 0 && availW < dp(365)) ? dp(10) : dp(19);
+                    if (getPaddingLeft() != targetPad || getPaddingRight() != targetPad) {
+                        setPadding(targetPad, dp(1), targetPad, 0);
+                    }
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (botWebViewButton != null && botWebViewButton.getVisibility() == VISIBLE) {
@@ -3998,9 +4012,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         textFieldContainer.setClipChildren(false);
         textFieldContainer.setClipToPadding(false);
-        LagramConfig.ensureLoaded();
-        final boolean ios27BottomBar = isChat && LagramConfig.ios27BottomBar;
-        textFieldContainer.setPadding(ios27BottomBar ? dp(20) : 0, dp(1), ios27BottomBar ? dp(20) : 0, 0);
+        final int v33SidePad = AndroidUtilities.displaySize.x < dp(365) ? dp(10) : dp(19);
+        textFieldContainer.setPadding(ios27BottomBar ? v33SidePad : 0, dp(1), ios27BottomBar ? v33SidePad : 0, 0);
         addView(textFieldContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 0, 1, 0, 0));
 
         FrameLayout frameLayout = messageEditTextContainer = new FrameLayout(context) {
@@ -4050,7 +4063,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         };
         frameLayout.setClipChildren(false);
-        textFieldContainer.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, ios27BottomBar ? 45 : 0, 0, ios27BottomBar ? 45 : DEFAULT_HEIGHT, 0));
+        textFieldContainer.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, ios27BottomBar ? 46 : 0, 0, ios27BottomBar ? 46 : DEFAULT_HEIGHT, 0));
 
         emojiButton = new ChatActivityEnterViewAnimatedIconView(context) {
             @Override
@@ -4127,8 +4140,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         });
         if (isChat) {
             emojiButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            emojiButton.setPadding(dp(8.5f), dp(8.5f), dp(8.5f), dp(8.5f));
-            messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(38, 38, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 1, 2));
+            emojiButton.setPadding(dp(9f), dp(9f), dp(9f), dp(9f));
+            messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 1, 2));
             } else {
             messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
         }
@@ -4250,7 +4263,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean ios27AttachBar = isChat && LagramConfig.ios27BottomBar;
         attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-            if (ios27AttachBar) { attachButton.setScaleType(ImageView.ScaleType.CENTER); textFieldContainer.addView(attachButton, LayoutHelper.createFrame(38, 38, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 2)); } else { messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT)); }
+            if (ios27AttachBar) { attachButton.setScaleType(ImageView.ScaleType.CENTER); textFieldContainer.addView(attachButton, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 2)); } else { messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT)); }
             attachButton.setOnClickListener(v -> {
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
@@ -4702,7 +4715,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         };
         audioVideoButtonContainer.setSoundEffectsEnabled(false);
-        sendButtonContainer.addView(audioVideoButtonContainer, ios27BottomBar ? LayoutHelper.createFrame(38, 38, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 0, 2) : LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
+        sendButtonContainer.addView(audioVideoButtonContainer, ios27BottomBar ? LayoutHelper.createFrame(40, 40, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 0, 2) : LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
         audioVideoButtonContainer.setFocusable(true);
         if (ios27BottomBar) { ScaleStateListAnimator.apply(audioVideoButtonContainer, 0.08f, 1.5f); }
         audioVideoButtonContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -4906,7 +4919,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 //        audioVideoSendButton.setAccessibilityDelegate(mediaMessageButtonsDelegate);
         padding = dp(ios27BottomBar ? 8.5f : 10f);
         audioVideoSendButton.setPadding(padding, padding, padding, padding);
-        audioVideoButtonContainer.addView(audioVideoSendButton, LayoutHelper.createFrame(ios27BottomBar ? 38 : DEFAULT_HEIGHT, ios27BottomBar ? 38 : DEFAULT_HEIGHT, Gravity.CENTER));
+        audioVideoButtonContainer.addView(audioVideoSendButton, LayoutHelper.createFrame(ios27BottomBar ? 40 : DEFAULT_HEIGHT, ios27BottomBar ? 40 : DEFAULT_HEIGHT, Gravity.CENTER));
 
         cancelBotButton = new ImageView(context);
         cancelBotButton.setVisibility(INVISIBLE);
@@ -4972,7 +4985,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         sendButton.setScaleX(0.1f);
         sendButton.setScaleY(0.1f);
         sendButton.setAlpha(0.0f);
-        sendButtonContainer.addView(sendButton, LayoutHelper.createFrame(100, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
+        sendButtonContainer.addView(sendButton, LayoutHelper.createFrame(100, ios27BottomBar ? 40 : DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 0, ios27BottomBar ? 2 : 0));
         sendButton.setOnClickListener(view -> {
             if ((messageSendPreview != null && messageSendPreview.isShowing()) || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) || moveToSendStateRunnable != null) {
                 return;
@@ -13336,7 +13349,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         slowModeButton.setVisibility(visible ? VISIBLE : GONE);
         int padding = visible ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
         if (messageEditText != null && messageEditText.getPaddingRight() != padding) {
-            messageEditText.setPadding(0, dp(9), padding, dp(10));
+            final boolean compactBar = isChat && LagramConfig.ios27BottomBar;
+            messageEditText.setPadding(0, dp(compactBar ? 7 : 9), padding, dp(compactBar ? 7 : 10));
         }
     }
 

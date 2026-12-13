@@ -67,7 +67,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int SLIDER_WHITE_RIM = 6;
     private static final int SLIDER_FILL = 7;
     private static final int RESET_GLASS = 8;
-    private static final int SWITCH_HARMONY_IN_BLUR = 9;
     private static final int SLIDER_CORE_WARP = 10;
     private static final int SLIDER_SPATIAL_TWIST = 11;
 
@@ -125,6 +124,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         if (preview != null) {
             preview.removeCallbacks(tuningRefreshRunnable);
             preview.releaseGpuResources();
+            preview = null;
         }
         tuningRefreshPending = false;
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
@@ -193,25 +193,15 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
         final boolean blurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
         final boolean liquidEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
-        final boolean harmonyInBlurEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && !liquidEnabled && LagramConfig.harmonyLightInBlurMode;
 
         items.add(UItem.asHeader("Motor visual"));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 SWITCH_BLUR,
                 R.drawable.msg_photo_blur,
                 "Desenfoque (Blur fuerte)",
-                "Desenfoque esmerilado intenso en barras, píldoras y paneles",
+                "Desenfoque de fondo con el mismo acabado y bordes de Glass",
                 blurEnabled
         ));
-        if (Build.VERSION.SDK_INT >= 33 && blurEnabled && !liquidEnabled) {
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    SWITCH_HARMONY_IN_BLUR,
-                    R.drawable.msg_theme,
-                    "Glass Espacial en Desenfoque",
-                    "Activa la lente espacial invertida sobre el blur fuerte",
-                    LagramConfig.harmonyLightInBlurMode
-            ));
-        }
         if (Build.VERSION.SDK_INT >= 33) {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
@@ -223,7 +213,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         }
         items.add(UItem.asShadow(null));
 
-        if (liquidEnabled || harmonyInBlurEnabled) {
+        if (Build.VERSION.SDK_INT >= 33 && blurEnabled) {
             items.add(UItem.asHeader("Ajuste fino de Glass Espacial"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
@@ -305,11 +295,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
-        } else if (item.id == SWITCH_HARMONY_IN_BLUR) {
-            LagramConfig.setHarmonyLightInBlurMode(!LagramConfig.harmonyLightInBlurMode);
-            notifyGlassChanged();
-            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            return;
         } else if (item.id == SWITCH_LIQUID_GLASS) {
             final boolean currentlyOn = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR) && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
             final boolean nextGlass = !currentlyOn;
@@ -352,11 +337,13 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         private final ActionBar bar;
         private final ChatAvatarContainer avatar;
         private final ActionBarMenuItem more;
+        private final BlurredBackgroundDrawable attachBg;
         private final BlurredBackgroundDrawable pillBg;
-        private final BlurredBackgroundDrawable circleBg;
+        private final BlurredBackgroundDrawable micBg;
         private final TextView pillLabel;
-        private final ImageView pillIcon;
-        private final ImageView circleIcon;
+        private final ImageView attachIcon;
+        private final ImageView emojiIcon;
+        private final ImageView micIcon;
         private final PreviewBackdropSource backdropSource;
         private final PreviewFrostedBackdropSource glassBlurSource;
         private final PreviewFrostedBackdropSource frostedSource;
@@ -379,7 +366,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             backdropSource = new PreviewBackdropSource();
             backdropSource.setStyle(backdropIndex);
             glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 1.6f);
-            frostedSource = new PreviewFrostedBackdropSource(backdropSource, 20f);
+            frostedSource = new PreviewFrostedBackdropSource(backdropSource, 18f);
             staticSource = new GlassSourceColor();
             staticSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
 
@@ -412,43 +399,53 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             bar.setChatAvatarContainer(avatar);
             avatar.setActionBar(bar);
 
-            // 2) Real Profile/Action Pill ("Mensaje") + Circular Button ("Llamar") using the exact same factory
+            // 2) Real V33 Chat Bottom Interface (40dp attach circle + 40dp Mensaje/emoji pill + 40dp mic circle, 6dp gap)
             LinearLayout bottomRow = new LinearLayout(context);
             bottomRow.setOrientation(LinearLayout.HORIZONTAL);
-            bottomRow.setGravity(Gravity.CENTER);
+            bottomRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            FrameLayout attachCircle = new FrameLayout(context);
+            attachBg = factory.create(attachCircle, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
+            attachBg.setRadius(dp(20));
+            attachCircle.setBackground(attachBg);
+
+            attachIcon = new ImageView(context);
+            attachIcon.setImageResource(R.drawable.msg_input_attach2);
+            attachIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            attachCircle.addView(attachIcon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+            bottomRow.addView(attachCircle, LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
 
             LinearLayout msgPill = new LinearLayout(context);
             msgPill.setOrientation(LinearLayout.HORIZONTAL);
-            msgPill.setGravity(Gravity.CENTER);
-            msgPill.setPadding(dp(20), 0, dp(22), 0);
-            pillBg = factory.create(msgPill, BlurredBackgroundProviderImpl.topPanelChatActivity(getResourceProvider()));
-            pillBg.setRadius(dp(24));
+            msgPill.setGravity(Gravity.CENTER_VERTICAL);
+            msgPill.setPadding(dp(14), 0, dp(9), 0);
+            pillBg = factory.create(msgPill, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
+            pillBg.setRadius(dp(20));
             msgPill.setBackground(pillBg);
-
-            pillIcon = new ImageView(context);
-            pillIcon.setImageResource(R.drawable.msg_discussion);
-            pillIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            msgPill.addView(pillIcon, LayoutHelper.createLinear(18, 18, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
 
             pillLabel = new TextView(context);
             pillLabel.setText("Mensaje");
-            pillLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
-            pillLabel.setTypeface(AndroidUtilities.bold());
-            msgPill.addView(pillLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-            bottomRow.addView(msgPill, LayoutHelper.createLinear(156, 46, Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+            pillLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+            msgPill.addView(pillLabel, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL));
 
-            FrameLayout callCircle = new FrameLayout(context);
-            circleBg = factory.create(callCircle, BlurredBackgroundProviderImpl.topPanelChatActivity(getResourceProvider()));
-            circleBg.setRadius(dp(23));
-            callCircle.setBackground(circleBg);
+            emojiIcon = new ImageView(context);
+            emojiIcon.setImageResource(R.drawable.ic_lagram_ios27_sticker);
+            emojiIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            msgPill.addView(emojiIcon, LayoutHelper.createLinear(22, 22, Gravity.CENTER_VERTICAL));
+            bottomRow.addView(msgPill, LayoutHelper.createLinear(0, 40, 1f, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
 
-            circleIcon = new ImageView(context);
-            circleIcon.setImageResource(R.drawable.msg_calls);
-            circleIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            callCircle.addView(circleIcon, LayoutHelper.createFrame(20, 20, Gravity.CENTER));
-            bottomRow.addView(callCircle, LayoutHelper.createLinear(46, 46, Gravity.CENTER_VERTICAL));
+            FrameLayout micCircle = new FrameLayout(context);
+            micBg = factory.create(micCircle, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
+            micBg.setRadius(dp(20));
+            micCircle.setBackground(micBg);
 
-            addView(bottomRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 54, Gravity.BOTTOM, 8, 0, 8, 12));
+            micIcon = new ImageView(context);
+            micIcon.setImageResource(R.drawable.input_mic);
+            micIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            micCircle.addView(micIcon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+            bottomRow.addView(micCircle, LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL));
+
+            addView(bottomRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 16, 0, 16, 12));
 
             bind();
             updateColors();
@@ -463,19 +460,23 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
         void refreshGlass() {
             bar.updateColors();
+            attachBg.updateColors();
+            attachBg.invalidateDisplayList();
+            attachBg.invalidateSelf();
             pillBg.updateColors();
             pillBg.invalidateDisplayList();
             pillBg.invalidateSelf();
-            circleBg.updateColors();
-            circleBg.invalidateDisplayList();
-            circleBg.invalidateSelf();
+            micBg.updateColors();
+            micBg.invalidateDisplayList();
+            micBg.invalidateSelf();
             bar.invalidate();
             invalidate();
         }
 
         void refreshShaderTuningOnly() {
+            attachBg.invalidateSelf();
             pillBg.invalidateSelf();
-            circleBg.invalidateSelf();
+            micBg.invalidateSelf();
             avatar.invalidate();
             for (int i = 0, n = bar.getChildCount(); i < n; i++) {
                 bar.getChildAt(i).invalidate();
@@ -485,8 +486,9 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         }
 
         void releaseGpuResources() {
+            attachBg.discardDisplayList();
             pillBg.discardDisplayList();
-            circleBg.discardDisplayList();
+            micBg.discardDisplayList();
             glassBlurSource.discard();
             frostedSource.discard();
         }
@@ -553,9 +555,10 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, getResourceProvider());
             bar.setItemsColor(iconColor, false);
             avatar.updateColors();
-            pillLabel.setTextColor(iconColor);
-            pillIcon.setColorFilter(iconColor);
-            circleIcon.setColorFilter(iconColor);
+            pillLabel.setTextColor(Theme.multAlpha(iconColor, 0.58f));
+            attachIcon.setColorFilter(iconColor);
+            emojiIcon.setColorFilter(Theme.multAlpha(iconColor, 0.62f));
+            micIcon.setColorFilter(iconColor);
             refreshGlass();
         }
     }

@@ -824,7 +824,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private boolean liquidGlassEffectAllowed;
     private int glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
     private int glassTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
-    private boolean lastHarmonyBlurMode = org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
 
     /** The screen wants the liquid glass here: it is drawn while the glass settings have it on (Android 13+). */
     public void setLiquidGlassEffectAllowed() {
@@ -838,16 +837,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
     }
 
-    private boolean isHarmonyBlurEffectEnabled() {
-        return liquidGlassEffectAllowed
-                && Build.VERSION.SDK_INT >= 33
-                && getGlassSettings().isBlurEnabled
-                && !getGlassSettings().isLiquidGlassEnabled
-                && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
-    }
-
     private boolean isShaderEffectEnabled() {
-        return isLiquidGlassEffectEnabled() || isHarmonyBlurEffectEnabled();
+        return liquidGlassEffectAllowed && Build.VERSION.SDK_INT >= 33 && getGlassSettings().isBlurEnabled;
     }
 
     private GlassSource pickSource() {
@@ -882,12 +873,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         final int tuning = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
         if (glassTuningVersion != tuning) {
             glassTuningVersion = tuning;
-            final boolean harmonyNow = org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
-            if (lastHarmonyBlurMode != harmonyNow) {
-                lastHarmonyBlurMode = harmonyNow;
-                implInvalidated = true;
-                updateColors();
-            } else if (renderNodeImpl != null) {
+            if (renderNodeImpl != null) {
                 renderNodeImpl.invalidate();
             }
             invalidateSelf();

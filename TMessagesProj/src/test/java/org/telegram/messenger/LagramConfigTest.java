@@ -259,9 +259,13 @@ public class LagramConfigTest {
 
     @Test
     public void folderTabsCustomizationPresetsAndBoundsWork() {
-        assertEquals(LagramConfig.FOLDER_INDICATOR_GLASS, LagramConfig.folderTabsIndicator);
-        assertEquals(LagramConfig.FOLDER_CONTAINER_GLASS, LagramConfig.folderTabsContainer);
-        assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
+        assertEquals(LagramConfig.FOLDER_COUNTER_ACCENT, LagramConfig.folderTabsCounter);
+        assertEquals(LagramConfig.FOLDER_PILL_LENGTH_LONG, LagramConfig.folderTabsPillLength);
+        assertEquals(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE, LagramConfig.folderTabsPillShape);
+        assertEquals(LagramConfig.FOLDER_HARMONY_DEEP, LagramConfig.folderTabsCounterHarmony);
+        assertTrue(LagramConfig.folderTabsIdleCounterAccent);
 
         LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_MINIMAL);
         assertEquals(LagramConfig.FOLDER_PRESET_MINIMAL, LagramConfig.getCurrentFolderTabsPreset());
@@ -283,8 +287,15 @@ public class LagramConfigTest {
         assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
         LagramConfig.setFolderTabsCounter(99);
         assertEquals(LagramConfig.FOLDER_COUNTER_OUTLINE, LagramConfig.folderTabsCounter);
-        assertTrue(LagramConfig.folderTabsGlassEnabled);
-        assertFalse(LagramConfig.toggleFolderTabsGlassEnabled());
+        assertFalse(LagramConfig.folderTabsGlassEnabled);
+        assertTrue(LagramConfig.toggleFolderTabsGlassEnabled());
+        LagramConfig.setFolderTabsPillLength(99);
+        assertEquals(LagramConfig.FOLDER_PILL_LENGTH_SHORT, LagramConfig.folderTabsPillLength);
+        LagramConfig.setFolderTabsPillShape(-5);
+        assertEquals(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE, LagramConfig.folderTabsPillShape);
+        LagramConfig.setFolderTabsCounterHarmony(99);
+        assertEquals(LagramConfig.FOLDER_HARMONY_ANALOG, LagramConfig.folderTabsCounterHarmony);
+        assertFalse(LagramConfig.toggleFolderTabsIdleCounterAccent());
         assertTrue(LagramConfig.folderTabsGlassAccentTint);
         assertFalse(LagramConfig.toggleFolderTabsGlassAccentTint());
         assertTrue(LagramConfig.folderTabsAbbreviateCount);

@@ -151,7 +151,7 @@ public class LiquidGlassEffect {
             radiusRightBottom = width * (1.0f - a);
         }
 
-        final boolean onFrostedSource = !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
+        final boolean onFrostedSource = !org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
         if (
             this.downsample != downsample ||
             Math.abs(this.width - width) > 0.1f ||
@@ -225,15 +225,18 @@ public class LiquidGlassEffect {
             final float invSizeX = 1.0f / Math.max(halfW, 1.0f);
             final float invSizeY = 1.0f / Math.max(halfH, 1.0f);
 
-            // Differentiated circle-vs-pill intensity: 100% on circular buttons, 75% on wide text pills for crisp legibility.
-            final float pillScale = 0.75f + 0.25f * circleFactor;
-            final float corePower = (org.telegram.messenger.LagramConfig.glassSpatialCoreWarp / 100f) * pillScale;
-            final float twistPower = (org.telegram.messenger.LagramConfig.glassSpatialTwist / 100f) * pillScale;
-            final float chromaMult = 1.25f * pillScale;
+            // Exact Glass Lab V33 optical calibration:
+            // Default sliders (warp=135, whiteRim=94, blackRim=72, fill=24) map 1:1 to V33 constants (bend=3.0, rim=0.65, blurRadius=1.44).
+            final float bendScale = onFrostedSource ? 0.0f : clamp(org.telegram.messenger.LagramConfig.glassSpatialCoreWarp / 135f, 0.0f, 1.65f);
+            final float rimScale = 0.65f * clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 94f, 0.0f, 1.4f);
+            final float sideContactScale = clamp(org.telegram.messenger.LagramConfig.glassSideBlackRim / 72f, 0.0f, 1.4f);
             this.lastOnFrostedSource = onFrostedSource;
-            final float coreBlurPx = onFrostedSource ? 0.0f : (6.5f * pxPerDp);
+            final float blurSpreadScale = onFrostedSource ? 0.45f : 1.0f;
+            final float coreBlurPx = onFrostedSource ? 0.0f : (1.44f * pxPerDp);
 
-            final float clarityBoost = 1.05f;
+            // Header pills (44dp) receive the V33 top-band luminance lift; bottom controls (40dp) stay anchored.
+            final float heightDp = height / Math.max(AndroidUtilities.density, 1.0f);
+            final float headFlag = (heightDp >= 42.5f && heightDp <= 54.0f) ? 1.0f : 0.0f;
             final float darkFlag;
             if (a > 0.005f) {
                 final float fgLuma = r * 0.299f + g * 0.587f + b * 0.114f;
@@ -247,14 +250,14 @@ public class LiquidGlassEffect {
             shader.setFloatUniform("opt_geom", invBand, invDp, circleFactor, edgeShiftScale);
             shader.setFloatUniform("opt_extra", invSizeX, invSizeY, pxPerDp, minHalf);
             shader.setFloatUniform("fg_color", r, g, b, a);
-            shader.setFloatUniform("opt_tone", clarityBoost, darkFlag);
+            shader.setFloatUniform("opt_tone", headFlag, darkFlag);
             shader.setFloatUniform(
                 "opt_custom",
-                org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f,
+                sideContactScale,
                 org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
                 org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
             );
-            shader.setFloatUniform("opt_spatial", corePower, twistPower, chromaMult, coreBlurPx);
+            shader.setFloatUniform("opt_spatial", bendScale, rimScale, blurSpreadScale, coreBlurPx);
             if (shader == arrowShader) {
                 final float scaledArrowH = arrowHeight * scale;
                 shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);

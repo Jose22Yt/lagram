@@ -257,14 +257,30 @@ public final class LagramConfig {
     public static final int FOLDER_PRESET_LINE = 6;
     public static final int FOLDER_PRESET_OUTLINE = 7;
 
-    public static int folderTabsIndicator = FOLDER_INDICATOR_GLASS;
-    public static int folderTabsContainer = FOLDER_CONTAINER_GLASS;
-    public static int folderTabsCounter = FOLDER_COUNTER_PILL;
+    public static final int FOLDER_PILL_LENGTH_LONG = 0;
+    public static final int FOLDER_PILL_LENGTH_XL = 1;
+    public static final int FOLDER_PILL_LENGTH_SHORT = 2;
+
+    public static final int FOLDER_PILL_SHAPE_CAPSULE = 0;
+    public static final int FOLDER_PILL_SHAPE_MORPH = 1;
+    public static final int FOLDER_PILL_SHAPE_SQUIRCLE = 2;
+
+    public static final int FOLDER_HARMONY_DEEP = 0;
+    public static final int FOLDER_HARMONY_TINT = 1;
+    public static final int FOLDER_HARMONY_ANALOG = 2;
+
+    public static int folderTabsIndicator = FOLDER_INDICATOR_PILL;
+    public static int folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
+    public static int folderTabsCounter = FOLDER_COUNTER_ACCENT;
     public static boolean folderTabsCompact = false;
     public static boolean folderTabsCentered = false;
-    public static boolean folderTabsGlassEnabled = true;
+    public static boolean folderTabsGlassEnabled = false;
     public static boolean folderTabsGlassAccentTint = true;
     public static boolean folderTabsAbbreviateCount = true;
+    public static int folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
+    public static int folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
+    public static int folderTabsCounterHarmony = FOLDER_HARMONY_DEEP;
+    public static boolean folderTabsIdleCounterAccent = true;
 
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
@@ -436,14 +452,18 @@ public final class LagramConfig {
             mainTabsPillStyle = clampInt(prefs.getInt("mainTabsPillStyle", MAIN_TABS_PILL_GLASS), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_TEXT);
             mainTabsPillGlass = prefs.getBoolean("mainTabsPillGlass", true);
             mainTabsPillAccentTint = prefs.getBoolean("mainTabsPillAccentTint", true);
-            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_GLASS), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT);
-            folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_GLASS), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
-            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
+            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_PILL), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT);
+            folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_TRANSPARENT), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
+            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_ACCENT), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
             folderTabsCompact = prefs.getBoolean("folderTabsCompact", false);
             folderTabsCentered = prefs.getBoolean("folderTabsCentered", false);
-            folderTabsGlassEnabled = prefs.getBoolean("folderTabsGlassEnabled", true);
+            folderTabsGlassEnabled = prefs.getBoolean("folderTabsGlassEnabled", false);
             folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", true);
             folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
+            folderTabsPillLength = clampInt(prefs.getInt("folderTabsPillLength", FOLDER_PILL_LENGTH_LONG), FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT);
+            folderTabsPillShape = clampInt(prefs.getInt("folderTabsPillShape", FOLDER_PILL_SHAPE_CAPSULE), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
+            folderTabsCounterHarmony = clampInt(prefs.getInt("folderTabsCounterHarmony", FOLDER_HARMONY_DEEP), FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG);
+            folderTabsIdleCounterAccent = prefs.getBoolean("folderTabsIdleCounterAccent", true);
 
             // Chats & Message Focus
             messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -1061,6 +1081,31 @@ public final class LagramConfig {
         return folderTabsAbbreviateCount;
     }
 
+    public static void setFolderTabsPillLength(int length) {
+        ensureLoaded();
+        folderTabsPillLength = clampInt(length, FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT);
+        saveInt("folderTabsPillLength", folderTabsPillLength);
+    }
+
+    public static void setFolderTabsPillShape(int shape) {
+        ensureLoaded();
+        folderTabsPillShape = clampInt(shape, FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
+        saveInt("folderTabsPillShape", folderTabsPillShape);
+    }
+
+    public static void setFolderTabsCounterHarmony(int harmony) {
+        ensureLoaded();
+        folderTabsCounterHarmony = clampInt(harmony, FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG);
+        saveInt("folderTabsCounterHarmony", folderTabsCounterHarmony);
+    }
+
+    public static boolean toggleFolderTabsIdleCounterAccent() {
+        ensureLoaded();
+        folderTabsIdleCounterAccent = !folderTabsIdleCounterAccent;
+        saveBoolean("folderTabsIdleCounterAccent", folderTabsIdleCounterAccent);
+        return folderTabsIdleCounterAccent;
+    }
+
 
     public static void applyFolderTabsPreset(int preset) {
         ensureLoaded();
@@ -1068,10 +1113,11 @@ public final class LagramConfig {
             case FOLDER_PRESET_CHIPS:
                 folderTabsIndicator = FOLDER_INDICATOR_PILL;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-                folderTabsCounter = FOLDER_COUNTER_PILL;
-                folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
+                folderTabsCounter = FOLDER_COUNTER_ACCENT;
+                folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
                 folderTabsCompact = false;
                 folderTabsCentered = false;
+                folderTabsGlassEnabled = false;
                 break;
             case FOLDER_PRESET_MINIMAL:
                 folderTabsIndicator = FOLDER_INDICATOR_GLASS;
@@ -1121,6 +1167,7 @@ public final class LagramConfig {
                 folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
                 folderTabsCompact = false;
                 folderTabsCentered = false;
+                folderTabsGlassEnabled = true;
                 break;
         }
         if (ApplicationLoader.applicationContext != null) {
@@ -1132,6 +1179,7 @@ public final class LagramConfig {
                     .putInt("folderTabsStyle", folderTabsStyle)
                     .putBoolean("folderTabsCompact", folderTabsCompact)
                     .putBoolean("folderTabsCentered", folderTabsCentered)
+                    .putBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled)
                     .apply();
         }
     }
@@ -1144,8 +1192,8 @@ public final class LagramConfig {
             return FOLDER_PRESET_GLASS;
         }
         if (folderTabsIndicator == FOLDER_INDICATOR_PILL && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT
-                && folderTabsCounter == FOLDER_COUNTER_PILL && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                && !folderTabsCompact && !folderTabsCentered) {
+                && folderTabsCounter == FOLDER_COUNTER_ACCENT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
+                && !folderTabsCompact && !folderTabsCentered && !folderTabsGlassEnabled) {
             return FOLDER_PRESET_CHIPS;
         }
         if (folderTabsIndicator == FOLDER_INDICATOR_GLASS && folderTabsContainer == FOLDER_CONTAINER_GLASS
@@ -2167,6 +2215,10 @@ public final class LagramConfig {
             obj.put("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
             obj.put("folderTabsGlassEnabled", folderTabsGlassEnabled);
             obj.put("folderTabsAbbreviateCount", folderTabsAbbreviateCount);
+            obj.put("folderTabsPillLength", folderTabsPillLength);
+            obj.put("folderTabsPillShape", folderTabsPillShape);
+            obj.put("folderTabsCounterHarmony", folderTabsCounterHarmony);
+            obj.put("folderTabsIdleCounterAccent", folderTabsIdleCounterAccent);
             obj.put("messageFocusEnabled", messageFocusEnabled);
             obj.put("messageFocusBlur", messageFocusBlur);
             obj.put("messageFocusStyle", messageFocusStyle);
@@ -2325,6 +2377,10 @@ public final class LagramConfig {
             if (obj.has("folderTabsGlassAccentTint")) editor.putBoolean("folderTabsGlassAccentTint", obj.getBoolean("folderTabsGlassAccentTint"));
             if (obj.has("folderTabsGlassEnabled")) editor.putBoolean("folderTabsGlassEnabled", obj.getBoolean("folderTabsGlassEnabled"));
             if (obj.has("folderTabsAbbreviateCount")) editor.putBoolean("folderTabsAbbreviateCount", obj.getBoolean("folderTabsAbbreviateCount"));
+            if (obj.has("folderTabsPillLength")) editor.putInt("folderTabsPillLength", clampInt(obj.getInt("folderTabsPillLength"), FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT));
+            if (obj.has("folderTabsPillShape")) editor.putInt("folderTabsPillShape", clampInt(obj.getInt("folderTabsPillShape"), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE));
+            if (obj.has("folderTabsCounterHarmony")) editor.putInt("folderTabsCounterHarmony", clampInt(obj.getInt("folderTabsCounterHarmony"), FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG));
+            if (obj.has("folderTabsIdleCounterAccent")) editor.putBoolean("folderTabsIdleCounterAccent", obj.getBoolean("folderTabsIdleCounterAccent"));
             if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
             if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
             if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
@@ -2466,14 +2522,18 @@ public final class LagramConfig {
         mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
         mainTabsPillGlass = true;
         mainTabsPillAccentTint = true;
-        folderTabsIndicator = FOLDER_INDICATOR_GLASS;
-        folderTabsContainer = FOLDER_CONTAINER_GLASS;
-        folderTabsCounter = FOLDER_COUNTER_PILL;
+        folderTabsIndicator = FOLDER_INDICATOR_PILL;
+        folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
+        folderTabsCounter = FOLDER_COUNTER_ACCENT;
         folderTabsCompact = false;
         folderTabsCentered = false;
-        folderTabsGlassEnabled = true;
+        folderTabsGlassEnabled = false;
         folderTabsGlassAccentTint = true;
         folderTabsAbbreviateCount = true;
+        folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
+        folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
+        folderTabsCounterHarmony = FOLDER_HARMONY_DEEP;
+        folderTabsIdleCounterAccent = true;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;

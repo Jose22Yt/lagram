@@ -2370,8 +2370,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         separatedChatHeaderUnread = unreadChats;
         chatHeaderBadge.setCount(unreadChats);
         if (glassDrawable != null) {
-            if (enabled || !glassModeIsForum) glassDrawable.setRadius(dp(23));
+            if (enabled) glassDrawable.setRadius(dp(22));
+            else if (!glassModeIsForum) glassDrawable.setRadius(dp(23));
             else glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
+        }
+        if (glassDrawableBack != null) {
+            glassDrawableBack.setRadius(dp(enabled ? 22 : 23));
+        }
+        if (glassDrawableMenu != null) {
+            glassDrawableMenu.setRadius(dp(enabled ? 22 : 23));
         }
         if (backButtonImageView != null) {
             String description = LocaleController.getString(R.string.AccDescrGoBack);
@@ -2389,7 +2396,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private int getMaxAvatarContainerInnerWidth() {
         final int p = dp(6);
-        final int s = dp(46);
+        final int s = dp(separatedChatHeader ? 44 : 46);
         final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getToFactor();
         final int menuWidth = hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), menuWidthA) : menuWidthA;
         final int menuWidthWithPadding = menuWidth + (menuWidth > 0 ? p : 0);
@@ -2531,7 +2538,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         final int p = dp(6);
-        final int s = dp(46);
+        final int s = dp(separatedChatHeader ? 44 : 46);
 
         final float actionModeFactor = getActionModeFactor();
         final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();

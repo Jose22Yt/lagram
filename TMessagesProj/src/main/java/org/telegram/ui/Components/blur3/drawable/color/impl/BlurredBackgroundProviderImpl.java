@@ -20,11 +20,8 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                if (gs.isBlurEnabled && (gs.isLiquidGlassEnabled || org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) {
+                if (gs.isBlurEnabled) {
                     return isDark ? Theme.multAlpha(0xFF202124, 0.33f) : Theme.multAlpha(0xFFFFFFFF, 0.26f);
-                }
-                if (gs.isBlurEnabled && !gs.isLiquidGlassEnabled && !org.telegram.messenger.LagramConfig.harmonyLightInBlurMode) {
-                    return isDark ? Theme.multAlpha(0xFF181B20, 0.48f) : Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, r), 0.58f);
                 }
                 final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? 0.42f : 0.36f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
@@ -43,11 +40,8 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                if (gs.isBlurEnabled && (gs.isLiquidGlassEnabled || org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) {
+                if (gs.isBlurEnabled) {
                     return isDark ? Theme.multAlpha(0xFF202124, 0.26f) : Theme.multAlpha(0xFFFFFFFF, 0.22f);
-                }
-                if (gs.isBlurEnabled && !gs.isLiquidGlassEnabled && !org.telegram.messenger.LagramConfig.harmonyLightInBlurMode) {
-                    return isDark ? Theme.multAlpha(0xFF181B20, 0.48f) : Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, r), 0.58f);
                 }
                 final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? 0.42f : 0.36f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
@@ -67,11 +61,8 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                if (gs.isBlurEnabled && (gs.isLiquidGlassEnabled || org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) {
+                if (gs.isBlurEnabled) {
                     return isDark ? Theme.multAlpha(0xFF202124, 0.26f) : Theme.multAlpha(0xFFFFFFFF, 0.22f);
-                }
-                if (gs.isBlurEnabled && !gs.isLiquidGlassEnabled && !org.telegram.messenger.LagramConfig.harmonyLightInBlurMode) {
-                    return isDark ? Theme.multAlpha(0xFF181B20, 0.48f) : Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, r), 0.58f);
                 }
                 final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? 0.42f : 0.36f);
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
@@ -240,19 +231,15 @@ public class BlurredBackgroundProviderImpl {
                     if (!checkBlurEnabled(resourcesProvider)) {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
                     }
-                    final boolean lg = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-                    final boolean cleanBlur = !lg && !org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
                     if (isDark) {
-                        return cleanBlur ? Theme.multAlpha(0xFF181B20, 0.56f) : Theme.multAlpha(0xFF202124, 0.26f);
+                        return Theme.multAlpha(0xFF202124, 0.26f);
                     }
-                    final float alpha = cleanBlur ? 0.68f : 0.22f;
-                    final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return Theme.multAlpha(colorBg, alpha);
+                    return Theme.multAlpha(0xFFFFFFFF, 0.22f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x18000000, 0x30000000)
-                .setShadowLayer(dpf2(8.5f), 0, dpf2(2.5f))
+                .setShadowColor(0x14293C23, 0x44000000)
+                .setShadowLayer(dpf2(4.2f), 0, dpf2(1.0f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
     }
@@ -307,19 +294,15 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(isDark ?
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                     }
-                    final boolean lg = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-                    final boolean cleanBlur = !lg && !org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
                     if (isDark) {
-                        return cleanBlur ? Theme.multAlpha(0xFF181B20, 0.56f) : Theme.multAlpha(0xFF202124, 0.26f);
+                        return Theme.multAlpha(0xFF202124, 0.26f);
                     }
-                    final float alpha = cleanBlur ? 0.68f : 0.22f;
-                    final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
-                    return Theme.multAlpha(colorBg, alpha);
+                    return Theme.multAlpha(0xFFFFFFFF, 0.22f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x18000000, 0x30000000)
-                .setShadowLayer(dpf2(8.5f), 0, dpf2(2.5f))
+                .setShadowColor(0x14293C23, 0x44000000)
+                .setShadowLayer(dpf2(4.2f), 0, dpf2(1.0f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
     }
