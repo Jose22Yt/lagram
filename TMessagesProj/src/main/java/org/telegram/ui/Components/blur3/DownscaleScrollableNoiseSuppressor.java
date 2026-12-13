@@ -458,16 +458,15 @@ public class DownscaleScrollableNoiseSuppressor {
                 renderNodesForBlur.setScale(4, 4);
                 renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f), RenderNodeEffects.getIosMaterialSaturationRenderEffect());
             } else if (simpleMode) {
-                // iOS 26/27 Standard Material blur: crisp 4x downsample + 28dp Gaussian + 1.8x colorSaturate
+                // Clean frosted backdrop (no extra saturation) so V33 transfer curve & obsidian filament match Glass 1:1
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(4, 4);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f), RenderNodeEffects.getIosMaterialSaturationRenderEffect());
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(18f));
                 renderNodesForGlass = null;
             } else {
                 renderNodesForBlur = new DownscaledRenderNode("blur", 1);
                 renderNodesForBlur.setScale(4, 4);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f));
-                renderNodesForBlur.setSecondaryEffect(0, RenderNodeEffects.getIosMaterialSaturationRenderEffect());
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(18f));
                 renderNodesForGlass = null;
             }
         }

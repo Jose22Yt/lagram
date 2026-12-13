@@ -381,7 +381,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             backdropSource = new PreviewBackdropSource();
             backdropSource.setStyle(backdropIndex);
             glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 1.6f);
-            frostedSource = new PreviewFrostedBackdropSource(backdropSource, 20f);
+            frostedSource = new PreviewFrostedBackdropSource(backdropSource, 18f);
             staticSource = new GlassSourceColor();
             staticSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
 

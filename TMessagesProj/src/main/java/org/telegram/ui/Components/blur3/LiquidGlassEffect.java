@@ -151,7 +151,7 @@ public class LiquidGlassEffect {
             radiusRightBottom = width * (1.0f - a);
         }
 
-        final boolean onFrostedSource = !org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
+        final boolean onFrostedSource = !org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
         if (
             this.downsample != downsample ||
             Math.abs(this.width - width) > 0.1f ||
