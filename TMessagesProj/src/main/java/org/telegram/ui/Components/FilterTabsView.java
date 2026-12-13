@@ -686,7 +686,14 @@ public class FilterTabsView extends FrameLayout {
                 }
                 final boolean editingCounter = showRemove && (isEditing || editingStartAnimationProgress != 0);
                 if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_DOT && !editingCounter) {
-                    canvas.drawCircle(rect.centerX(), rect.centerY(), dp(2.8f), counterPaint);
+                    if (isLagramFilledPill && lagramActiveProgress > 0f) {
+                        final int savedDotColor = counterPaint.getColor();
+                        counterPaint.setColor(ColorUtils.blendARGB(savedDotColor, lagramCachedActiveInk, lagramActiveProgress));
+                        canvas.drawCircle(rect.centerX(), rect.centerY(), dp(2.8f), counterPaint);
+                        counterPaint.setColor(savedDotColor);
+                    } else {
+                        canvas.drawCircle(rect.centerX(), rect.centerY(), dp(2.8f), counterPaint);
+                    }
                 } else if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_TEXT && !editingCounter) {
                     if (counterText != null) {
                         textCounterPaint.setColor(ColorUtils.setAlphaComponent(textPaint.getColor(), 185));
@@ -704,9 +711,12 @@ public class FilterTabsView extends FrameLayout {
                     if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_OUTLINE) {
                         counterPaint.setStyle(Paint.Style.STROKE);
                         counterPaint.setStrokeWidth(dpf2(1.25f));
-                        counterPaint.setColor(ColorUtils.setAlphaComponent(accentColor, 185));
+                        final int outlineColor = isLagramFilledPill
+                                ? ColorUtils.blendARGB(accentColor, lagramCachedActiveInk, lagramActiveProgress)
+                                : accentColor;
+                        counterPaint.setColor(ColorUtils.setAlphaComponent(outlineColor, 200));
                         canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
-                        textCounterPaint.setColor(accentColor);
+                        textCounterPaint.setColor(outlineColor);
                     } else {
                         ensureLagramColorCache(
                                 accentColor,

@@ -3028,6 +3028,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (commentView != null) {
             commentView.onDestroy();
         }
+        if (lagramHeaderSearchPill != null) {
+            lagramHeaderSearchPill.cancelPressAnimation();
+            lagramHeaderSearchPill = null;
+        }
+        optionsItemBlurredBackground = null;
+        optionsItemSolidCircleBackground = null;
+        optionsStyledOnce = false;
         if (shareTopView != null) {
             shareTopView.stopHintRotation();
         }
@@ -3165,6 +3172,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         dialogsHintCell = null;
         communityPendingRequests = null;
         topPanelLayout = null;
+        lagramHeaderSearchPill = null;
+        optionsItemBlurredBackground = null;
+        optionsItemSolidCircleBackground = null;
+        optionsStyledOnce = false;
+        useLagramHeaderPills = false;
 
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
@@ -3258,6 +3270,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
 
+            fragmentSearchField.animate().cancel();
+            fragmentSearchField.setScaleX(1f);
+            fragmentSearchField.setScaleY(1f);
             fragmentSearchField.editText.getText().clear();
             AndroidUtilities.hideKeyboard(fragmentSearchField.editText);
             fragmentSearchField.editText.clearFocus();

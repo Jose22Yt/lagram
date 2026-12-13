@@ -146,7 +146,19 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int screenW = AndroidUtilities.displaySize.x > 0 ? AndroidUtilities.displaySize.x : dp(360);
-        final int targetW = Math.max(dp(116), Math.min(dp(168), (int) (screenW * 0.36f)));
+        int targetW = Math.max(dp(112), Math.min(dp(156), (int) (screenW * 0.34f)));
+        final int specMode = MeasureSpec.getMode(widthMeasureSpec);
+        final int specSize = MeasureSpec.getSize(widthMeasureSpec);
+        if (specMode == MeasureSpec.AT_MOST && specSize > 0) {
+            targetW = Math.min(targetW, specSize);
+        } else if (specMode == MeasureSpec.EXACTLY && specSize > 0) {
+            targetW = specSize;
+        }
+        final boolean showHint = targetW >= dp(82);
+        final int desiredVis = showHint ? VISIBLE : GONE;
+        if (hintView.getVisibility() != desiredVis) {
+            hintView.setVisibility(desiredVis);
+        }
         super.onMeasure(
                 MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(dp(PILL_HEIGHT_DP), MeasureSpec.EXACTLY)

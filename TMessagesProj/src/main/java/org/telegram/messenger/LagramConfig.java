@@ -1113,10 +1113,11 @@ public final class LagramConfig {
             case FOLDER_PRESET_CHIPS:
                 folderTabsIndicator = FOLDER_INDICATOR_PILL;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-                folderTabsCounter = FOLDER_COUNTER_PILL;
-                folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
+                folderTabsCounter = FOLDER_COUNTER_ACCENT;
+                folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
                 folderTabsCompact = false;
                 folderTabsCentered = false;
+                folderTabsGlassEnabled = false;
                 break;
             case FOLDER_PRESET_MINIMAL:
                 folderTabsIndicator = FOLDER_INDICATOR_GLASS;
@@ -1166,6 +1167,7 @@ public final class LagramConfig {
                 folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
                 folderTabsCompact = false;
                 folderTabsCentered = false;
+                folderTabsGlassEnabled = true;
                 break;
         }
         if (ApplicationLoader.applicationContext != null) {
@@ -1177,6 +1179,7 @@ public final class LagramConfig {
                     .putInt("folderTabsStyle", folderTabsStyle)
                     .putBoolean("folderTabsCompact", folderTabsCompact)
                     .putBoolean("folderTabsCentered", folderTabsCentered)
+                    .putBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled)
                     .apply();
         }
     }
@@ -1189,8 +1192,8 @@ public final class LagramConfig {
             return FOLDER_PRESET_GLASS;
         }
         if (folderTabsIndicator == FOLDER_INDICATOR_PILL && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT
-                && folderTabsCounter == FOLDER_COUNTER_PILL && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                && !folderTabsCompact && !folderTabsCentered) {
+                && folderTabsCounter == FOLDER_COUNTER_ACCENT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
+                && !folderTabsCompact && !folderTabsCentered && !folderTabsGlassEnabled) {
             return FOLDER_PRESET_CHIPS;
         }
         if (folderTabsIndicator == FOLDER_INDICATOR_GLASS && folderTabsContainer == FOLDER_CONTAINER_GLASS
