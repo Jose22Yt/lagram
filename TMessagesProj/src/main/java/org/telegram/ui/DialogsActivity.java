@@ -3035,6 +3035,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         optionsItemBlurredBackground = null;
         optionsItemSolidCircleBackground = null;
         optionsStyledOnce = false;
+        lastOptionsGlassMode = -1;
         if (shareTopView != null) {
             shareTopView.stopHintRotation();
         }
@@ -3176,6 +3177,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         optionsItemBlurredBackground = null;
         optionsItemSolidCircleBackground = null;
         optionsStyledOnce = false;
+        lastOptionsGlassMode = -1;
         useLagramHeaderPills = false;
 
         ActionBarMenu menu = actionBar.createMenu();

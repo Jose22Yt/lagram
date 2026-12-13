@@ -124,6 +124,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         if (preview != null) {
             preview.removeCallbacks(tuningRefreshRunnable);
             preview.releaseGpuResources();
+            preview = null;
         }
         tuningRefreshPending = false;
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
