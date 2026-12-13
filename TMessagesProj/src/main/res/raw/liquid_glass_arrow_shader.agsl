@@ -212,7 +212,7 @@ half4 main(in float2 fragCoord) {
 
     if (d < 0.72) {
       float filamentMask = 1.0 - smoothstep(0.28, 0.58, d);
-      float sideCurve = pow(max(side, 0.0), 0.72);
+      float sideCurve = sqrt(max(side, 0.0)) * (0.64 + 0.36 * side);
       float obsidianAlpha = filamentMask * (0.14 + 0.38 * sideCurve) * opt_custom.x;
       c = mix(c, half3(0.012, 0.016, 0.014), half(clamp(obsidianAlpha, 0.0, 0.58)));
     }
