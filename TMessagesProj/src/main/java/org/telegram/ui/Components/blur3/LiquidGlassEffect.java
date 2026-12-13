@@ -227,7 +227,7 @@ public class LiquidGlassEffect {
 
             // Exact Glass Lab V33 optical calibration:
             // Default sliders (warp=135, whiteRim=94, blackRim=72, fill=24) map 1:1 to V33 constants (bend=3.0, rim=0.65, blurRadius=1.44).
-            final float bendScale = clamp(org.telegram.messenger.LagramConfig.glassSpatialCoreWarp / 135f, 0.0f, 1.65f);
+            final float bendScale = onFrostedSource ? 0.0f : clamp(org.telegram.messenger.LagramConfig.glassSpatialCoreWarp / 135f, 0.0f, 1.65f);
             final float rimScale = 0.65f * clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 94f, 0.0f, 1.4f);
             final float sideContactScale = clamp(org.telegram.messenger.LagramConfig.glassSideBlackRim / 72f, 0.0f, 1.4f);
             this.lastOnFrostedSource = onFrostedSource;

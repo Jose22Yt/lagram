@@ -72,18 +72,22 @@ half4 main(in float2 fragCoord) {
       normal = grad / gradLen;
       dist /= gradLen;
     }
-    // Single analytical Snell's law refraction (IOR = 1.48) — zero redundant per-tap sqrt()s.
-    float tLens = min(len / max(r, 0.001), 1.0);
-    float2 slope = 0.94 * n / max(r, len);
-    float nz = sqrt(max(0.0, 1.0 - dot(slope, slope)));
-    float sk = sqrt(max(0.0, 1.0 - eta * eta * (1.0 - nz * nz)));
-    float2 rayXY = (eta * nz - sk) * slope;
-    float negRayZ = max(eta + (sk - eta * nz) * nz, 0.001);
-    float t2 = tLens * tLens;
-    float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
-    float2 stretchVec = float2(stretch, 1.0);
-    float2 qClamped = q - n * stretchVec * max(0.0, 1.0 - r / max(len, 0.001));
-    pLens = boxOrigin + qClamped + depth * rayXY * stretchVec / negRayZ;
+    // Single analytical Snell's law refraction (IOR = 1.48) in Glass mode; pure un-warped blur in Blur-only mode.
+    if (bendScale > 0.001) {
+      float tLens = min(len / max(r, 0.001), 1.0);
+      float2 slope = 0.94 * n / max(r, len);
+      float nz = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+      float sk = sqrt(max(0.0, 1.0 - eta * eta * (1.0 - nz * nz)));
+      float2 rayXY = (eta * nz - sk) * slope;
+      float negRayZ = max(eta + (sk - eta * nz) * nz, 0.001);
+      float t2 = tLens * tLens;
+      float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
+      float2 stretchVec = float2(stretch, 1.0);
+      float2 qClamped = q - n * stretchVec * max(0.0, 1.0 - r / max(len, 0.001));
+      pLens = boxOrigin + qClamped + depth * rayXY * stretchVec / negRayZ;
+    } else {
+      pLens = fragCoord;
+    }
   } else {
     float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
     float2 qr = abs(p) - size + cornerR;
@@ -100,13 +104,17 @@ half4 main(in float2 fragCoord) {
     dist = -sdRaw;
     r = max(cornerR, 1.0);
 
-    float tSheet = clamp(1.0 - max(dist, 0.0) / r, 0.0, 1.0);
-    float2 slopeS = 0.94 * normal * tSheet;
-    float nzS = sqrt(max(0.0, 1.0 - dot(slopeS, slopeS)));
-    float skS = sqrt(max(0.0, 1.0 - eta * eta * (1.0 - nzS * nzS)));
-    float t2S = tSheet * tSheet;
-    float depthS = r * bendScale * (0.28 + 0.55 * t2S * t2S) * (1.0 - t2S * t2S * t2S);
-    pLens = fragCoord + depthS * ((eta * nzS - skS) * slopeS) / max(eta + (skS - eta * nzS) * nzS, 0.001);
+    if (bendScale > 0.001) {
+      float tSheet = clamp(1.0 - max(dist, 0.0) / r, 0.0, 1.0);
+      float2 slopeS = 0.94 * normal * tSheet;
+      float nzS = sqrt(max(0.0, 1.0 - dot(slopeS, slopeS)));
+      float skS = sqrt(max(0.0, 1.0 - eta * eta * (1.0 - nzS * nzS)));
+      float t2S = tSheet * tSheet;
+      float depthS = r * bendScale * (0.28 + 0.55 * t2S * t2S) * (1.0 - t2S * t2S * t2S);
+      pLens = fragCoord + depthS * ((eta * nzS - skS) * slopeS) / max(eta + (skS - eta * nzS) * nzS, 0.001);
+    } else {
+      pLens = fragCoord;
+    }
   }
 
   // Primary refracted sample (reuses alpha for output compositing — saves 1 fetch/px).
@@ -160,7 +168,7 @@ half4 main(in float2 fragCoord) {
   float disk = 1.0 - smoothstep(1.01, 1.8, aspect);
   float head = opt_tone.x;
   float u = max(0.0, dist / max(r, 1.0));
-  float fold = (1.0 - smoothstep(0.26, 0.58, u)) * (0.8 - 0.42 * disk);
+  float fold = bendScale > 0.001 ? (1.0 - smoothstep(0.26, 0.58, u)) * (0.8 - 0.42 * disk) : 0.0;
   half3 reflectedScene = diffuse;
   if (fold > 0.001 || (!isDark && d < 12.0)) {
     float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
