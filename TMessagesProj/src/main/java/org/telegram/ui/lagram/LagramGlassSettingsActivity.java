@@ -193,7 +193,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
         final boolean blurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
         final boolean liquidEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
-        final boolean harmonyInBlurEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && !liquidEnabled && LagramConfig.harmonyLightInBlurMode;
 
         items.add(UItem.asHeader("Motor visual"));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
@@ -203,15 +202,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 "Desenfoque de fondo con el mismo acabado y bordes de Glass",
                 blurEnabled
         ));
-        if (Build.VERSION.SDK_INT >= 33 && blurEnabled && !liquidEnabled) {
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    SWITCH_HARMONY_IN_BLUR,
-                    R.drawable.msg_theme,
-                    "Glass Espacial en Desenfoque",
-                    "Activa la lente espacial invertida sobre el blur fuerte",
-                    LagramConfig.harmonyLightInBlurMode
-            ));
-        }
         if (Build.VERSION.SDK_INT >= 33) {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
