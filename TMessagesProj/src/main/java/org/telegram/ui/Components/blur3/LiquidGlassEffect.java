@@ -297,4 +297,13 @@ public class LiquidGlassEffect {
         }
     }
 
+    public void discard() {
+        node.setRenderEffect(null);
+        effect = null;
+        downsample = 0;
+        if (effectPool != null) {
+            Arrays.fill(effectPool, null);
+        }
+    }
+
 }

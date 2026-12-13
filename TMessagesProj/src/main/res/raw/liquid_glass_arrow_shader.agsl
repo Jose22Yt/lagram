@@ -32,7 +32,7 @@ float sdArrowEdge(float u, float v) {
   float2 p = float2(u, v);
 
   float2 ab = b - a;
-  float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
   float d = length(p - a - ab * t);
   float2 qt = p - ct;
   if (qt.y >= qt.x) {

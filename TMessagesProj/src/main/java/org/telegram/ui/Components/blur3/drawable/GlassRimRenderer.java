@@ -217,13 +217,9 @@ public final class GlassRimRenderer {
             keys[layer] = key;
             entries[layer] = entry;
         }
-        final int opaque = color | 0xFF000000;
-        if (filters[layer] == null || filterColors[layer] != opaque) {
-            filterColors[layer] = opaque;
-            filters[layer] = new PorterDuffColorFilter(opaque, PorterDuff.Mode.SRC_IN);
+        if (!setLayerPaint(layer, color, alpha)) {
+            return;
         }
-        paint.setColorFilter(filters[layer]);
-        paint.setAlpha(Math.round(Color.alpha(color) * Math.min(1f, alpha)));
         dst.set(Math.round(left) - entry.pad, Math.round(top) - entry.pad, Math.round(right) + entry.pad, Math.round(bottom) + entry.pad);
         entry.patch.draw(canvas, dst, paint);
     }

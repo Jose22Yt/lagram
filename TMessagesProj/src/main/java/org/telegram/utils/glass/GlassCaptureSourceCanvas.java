@@ -80,6 +80,7 @@ public class GlassCaptureSourceCanvas {
     }
 
     public void setPositions(GlassPositionsArray positionsArray) {
+        final int oldCount = positionsCount;
         positionsCount = positionsArray.size();
 
         while (positionsCount > positions.size()) {
@@ -97,6 +98,9 @@ public class GlassCaptureSourceCanvas {
                     glassDownsampleOffsetY,
                     frostedGlassDownsampleOffsetX,
                     frostedGlassDownsampleOffsetY);
+        }
+        for (int a = positionsCount; a < oldCount && a < positions.size(); a++) {
+            positions.get(a).discardDisplayLists();
         }
     }
 
@@ -448,19 +452,28 @@ public class GlassCaptureSourceCanvas {
             if (this.glassDownsample != glassDownsample) {
                 this.glassDownsample = glassDownsample;
                 glassRadius = blurRadiusForDownsample(dpf2(1.6f), glassDownsample);
-                renderNode.setRenderEffect(RenderEffect.createBlurEffect(
-                        glassRadius, glassRadius, Shader.TileMode.CLAMP));
+                if (glassRadius > 0f) {
+                    renderNode.setRenderEffect(RenderEffect.createBlurEffect(
+                            glassRadius, glassRadius, Shader.TileMode.CLAMP));
+                } else {
+                    renderNode.setRenderEffect(null);
+                }
             }
             if (this.frostedGlassDownsample != frostedGlassDownsample) {
                 this.frostedGlassDownsample = frostedGlassDownsample;
                 frostedGlassRadius = blurRadiusForDownsample(
                         dpf2(28f), frostedGlassDownsample);
-                final RenderEffect frostedBlur = RenderEffect.createBlurEffect(
-                        frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP);
-                renderNodeGlassFrosted.setRenderEffect(RenderEffect.createChainEffect(
-                        RenderNodeEffects.getIosMaterialSaturationRenderEffect(),
-                        frostedBlur));
-                renderNodeFrostedFiltered.setRenderEffect(frostedBlur);
+                if (frostedGlassRadius > 0f) {
+                    final RenderEffect frostedBlur = RenderEffect.createBlurEffect(
+                            frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP);
+                    renderNodeGlassFrosted.setRenderEffect(RenderEffect.createChainEffect(
+                            RenderNodeEffects.getIosMaterialSaturationRenderEffect(),
+                            frostedBlur));
+                    renderNodeFrostedFiltered.setRenderEffect(frostedBlur);
+                } else {
+                    renderNodeGlassFrosted.setRenderEffect(RenderNodeEffects.getIosMaterialSaturationRenderEffect());
+                    renderNodeFrostedFiltered.setRenderEffect(null);
+                }
             }
             this.normalizationDownsample = normalizationDownsample;
         }
@@ -488,6 +501,15 @@ public class GlassCaptureSourceCanvas {
 
         public void set(RectF position) {
             originalPosition.set(position);
+        }
+
+        public void discardDisplayLists() {
+            renderNode.discardDisplayList();
+            renderNodeGlassFrosted.discardDisplayList();
+            renderNodeFiltered.discardDisplayList();
+            renderNodeFrostedFiltered.discardDisplayList();
+            frostedDirty = true;
+            frostedFilteredDirty = true;
         }
 
         public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {

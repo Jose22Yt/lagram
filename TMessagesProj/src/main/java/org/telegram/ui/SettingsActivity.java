@@ -534,7 +534,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setText(UserObject.getUserName(user));
         final StringBuilder sb = new StringBuilder();
         LagramConfig.ensureLoaded();
-        if (user != null && !LagramConfig.hidePhoneNumber) {
+        if (user != null && !LagramConfig.hidePhoneNumber && !TextUtils.isEmpty(user.phone)) {
             sb.append(PhoneFormat.getInstance().format("+" + user.phone));
         }
         final String username = UserObject.getPublicUsername(user);

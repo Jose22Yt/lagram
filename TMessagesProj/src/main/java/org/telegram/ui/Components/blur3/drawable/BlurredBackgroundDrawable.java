@@ -1553,6 +1553,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         void discard() {
             renderNode.discardDisplayList();
             renderNodeFill.discardDisplayList();
+            if (liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33) {
+                liquidGlassEffect.discard();
+            } else {
+                renderNodeFill.setRenderEffect(null);
+            }
             outerRecordedValid = false;
             lastFillW = -1;
             lastFillH = -1;
