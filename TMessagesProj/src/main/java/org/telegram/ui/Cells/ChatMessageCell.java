@@ -17796,8 +17796,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         if ((drawBackground || transitionParams.animateDrawBackground) && currentMessageObject != null &&
-                org.telegram.messenger.LagramMessageHistoryDb.isMessageDeleted(currentMessageObject.currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId()) &&
-                org.telegram.messenger.LagramConfig.deletedBubbleStyle != org.telegram.messenger.LagramConfig.DELETED_BUBBLE_LABEL_ONLY) {
+                org.telegram.messenger.LagramConfig.deletedBubbleStyle != org.telegram.messenger.LagramConfig.DELETED_BUBBLE_LABEL_ONLY &&
+                org.telegram.messenger.LagramMessageHistoryDb.isMessageDeleted(currentMessageObject.currentAccount, currentMessageObject.getDialogId(), currentMessageObject.getId())) {
             drawLagramDeletedBubbleStyle(canvas);
         }
 

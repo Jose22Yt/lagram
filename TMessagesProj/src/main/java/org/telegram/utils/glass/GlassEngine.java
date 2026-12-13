@@ -183,7 +183,7 @@ public class GlassEngine {
 
         recyclerListView.addEdgeEffectListener((direction, isVisible) -> {
             scrollEdgesGenerationId++;
-            scrollEdgesCount += (isVisible ? 1 : -1);
+            scrollEdgesCount = Math.max(0, scrollEdgesCount + (isVisible ? 1 : -1));
         });
         // rows that appear without a scroll, e.g. a loaded page, change what is under the glass too
         recyclerListView.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
@@ -240,7 +240,7 @@ public class GlassEngine {
                 if (lastActive != active) {
                     lastActive = active;
                     scrollEdgesGenerationId++;
-                    scrollEdgesCount += (active ? 1 : -1);
+                    scrollEdgesCount = Math.max(0, scrollEdgesCount + (active ? 1 : -1));
                 }
             }
         });
@@ -313,9 +313,12 @@ public class GlassEngine {
             flags |= FLAG_INVALIDATED_THEMED;
         }
 
-        for (RecyclerListView recyclerListView : recyclerListViews) {
-            if (recyclerListView.isAnimating()) {
-                otherGenerationId++;
+        if (glassSettings != null && glassSettings.isBlurEnabled) {
+            for (RecyclerListView recyclerListView : recyclerListViews) {
+                if (recyclerListView.isAnimating()) {
+                    otherGenerationId++;
+                    break;
+                }
             }
         }
 
@@ -519,8 +522,8 @@ public class GlassEngine {
                 && view.getScaleX() != 0
                 && view.getScaleY() != 0;
 
-            final boolean hasDisplayList = isViewVisible && state.drawable.hasDisplayList();
-            final boolean visibilityInvalidated = state.visible != isViewVisible || isViewVisible && !hasDisplayList;
+            final boolean missingRequiredDisplayList = isViewVisible && state.drawable.shouldHaveDisplayList() && !state.drawable.hasDisplayList();
+            final boolean visibilityInvalidated = state.visible != isViewVisible || missingRequiredDisplayList;
             if (visibilityInvalidated) {
                 state.visible = isViewVisible;
                 state.invalidated = true;

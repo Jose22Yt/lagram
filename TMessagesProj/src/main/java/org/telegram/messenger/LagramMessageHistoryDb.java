@@ -9,9 +9,9 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
 
@@ -25,8 +25,8 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         static final DispatchQueue queue = new DispatchQueue("lagramHistoryQueue");
     }
     private static volatile LagramMessageHistoryDb instance;
-    private static final Set<Long> deletedKeys = Collections.synchronizedSet(new HashSet<>());
-    private static final Set<Long> editedKeys = Collections.synchronizedSet(new HashSet<>());
+    private static final Set<Long> deletedKeys = ConcurrentHashMap.newKeySet();
+    private static final Set<Long> editedKeys = ConcurrentHashMap.newKeySet();
     private static volatile boolean cacheLoaded = false;
     private static int cacheGeneration; // guarded by the class monitor
 
