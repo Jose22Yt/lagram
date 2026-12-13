@@ -515,6 +515,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
     private boolean useLagramHeaderPills;
+    private int lastOptionsBgColor;
+    private boolean lastOptionsDark;
+    private boolean lastOptionsGlassOrBlur;
+    private boolean optionsStyledOnce;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3392,19 +3396,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (useLagramHeaderPills) {
             lagramHeaderSearchPill = new org.telegram.ui.lagram.LagramHeaderSearchPillView(context, resourceProvider);
             lagramHeaderSearchPill.setOnClickListener(v -> {
-                lagramHeaderSearchPill.playExpandTapAnimation();
+                lagramHeaderSearchPill.cancelPressAnimation();
                 if (fragmentSearchField != null) {
                     fragmentSearchField.animate().cancel();
-                    fragmentSearchField.setPivotX(fragmentSearchField.getMeasuredWidth() > 0 ? fragmentSearchField.getMeasuredWidth() * 0.65f : dp(180));
+                    fragmentSearchField.setPivotX(fragmentSearchField.getMeasuredWidth() > 0 ? fragmentSearchField.getMeasuredWidth() * 0.68f : dp(180));
                     fragmentSearchField.setPivotY(fragmentSearchField.getMeasuredHeight() > 0 ? fragmentSearchField.getMeasuredHeight() * 0.5f : dp(22));
-                    fragmentSearchField.setScaleX(0.86f);
-                    fragmentSearchField.setScaleY(0.92f);
-                    fragmentSearchField.setTranslationY(-dp(4));
+                    fragmentSearchField.setScaleX(0.88f);
+                    fragmentSearchField.setScaleY(0.94f);
                     fragmentSearchField.animate()
                             .scaleX(1f)
                             .scaleY(1f)
-                            .translationY(0f)
-                            .setDuration(260)
+                            .setDuration(240)
                             .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
                             .start();
                 }
@@ -14115,6 +14117,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (useLagramHeaderPills && optionsItem != null) {
             final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
             final boolean useGlassOrBlur = optionsItemBlurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
+            final boolean isDark = Theme.isCurrentThemeDark();
+            final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+            final boolean expectedBgAttached = useGlassOrBlur
+                    ? optionsItem.getBackground() == optionsItemBlurredBackground
+                    : optionsItem.getBackground() == optionsItemSolidCircleBackground;
+            if (optionsStyledOnce
+                    && expectedBgAttached
+                    && useGlassOrBlur == lastOptionsGlassOrBlur
+                    && isDark == lastOptionsDark
+                    && bgColor == lastOptionsBgColor) {
+                return;
+            }
+            optionsStyledOnce = true;
+            lastOptionsGlassOrBlur = useGlassOrBlur;
+            lastOptionsDark = isDark;
+            lastOptionsBgColor = bgColor;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && optionsItem.getForeground() == null) {
+                optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), 1));
+            }
             if (useGlassOrBlur) {
                 optionsItemBlurredBackground.updateColors();
                 if (optionsItem.getBackground() != optionsItemBlurredBackground) {
@@ -14125,8 +14146,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
                     optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 }
-                final boolean isDark = Theme.isCurrentThemeDark();
-                final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
                 final int fillColor = isDark
                         ? (bgColor == 0xFF000000 ? 0xFF1A1D22 : ColorUtils.blendARGB(bgColor, 0xFFFFFFFF, 0.085f))
                         : (bgColor == 0xFFFFFFFF ? 0xFFEEF2F6 : ColorUtils.blendARGB(bgColor, 0xFF000000, 0.055f));
@@ -14215,7 +14234,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchItem != null && searchItem.getVisibility() != View.GONE) {
                 searchItem.setVisibility(View.GONE);
             }
-            FragmentFloatingButton.setAnimatedVisibility(lagramHeaderSearchPill, factor);
+            lagramHeaderSearchPill.setAlpha(factor);
+            final float pillScale = lerp(0.86f, 1f, factor);
+            lagramHeaderSearchPill.setScaleX(pillScale);
+            lagramHeaderSearchPill.setScaleY(pillScale);
+            lagramHeaderSearchPill.setVisibility(factor > 0.01f ? View.VISIBLE : View.GONE);
         } else {
             FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
         }

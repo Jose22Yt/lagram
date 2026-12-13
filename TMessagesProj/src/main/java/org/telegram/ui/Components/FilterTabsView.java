@@ -228,43 +228,88 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private final float[] lagramHslScratch = new float[3];
-    private final int[] lagramCounterColorsScratch = new int[2];
+    private boolean lagramColorCacheValid;
+    private int lagramCachedAccent;
+    private int lagramCachedHarmony = -1;
+    private boolean lagramCachedDark;
+    private boolean lagramCachedIdleAccent;
+    private boolean lagramCachedGlassTint;
+    private int lagramCachedIndMode = -1;
+    private int lagramCachedActiveInk;
+    private int lagramCachedIdleInk;
+    private int lagramCachedActiveBadgeBg;
+    private int lagramCachedActiveBadgeText;
+    private int lagramCachedIdleBadgeBg;
+    private int lagramCachedIdleBadgeText;
 
     /**
-     * Derives a high-contrast theme-accent counter pair (bg, text) that is GUARANTEED
-     * to differ from the active pill's accent color across all themes.
+     * Caches derived theme-accent text & dual-accent counter colors so TabView.onDraw
+     * executes zero HSL/luminance math during 120fps scrolling and animations.
      */
-    private void resolveLagramDualAccentCounterColors(int accentColor, int harmonyMode, int[] outBgAndText) {
+    private void ensureLagramColorCache(int accentColor, int indMode, int harmonyMode, boolean isDark, boolean idleCounterAccent, boolean glassAccentTint) {
+        if (lagramColorCacheValid
+                && accentColor == lagramCachedAccent
+                && indMode == lagramCachedIndMode
+                && harmonyMode == lagramCachedHarmony
+                && isDark == lagramCachedDark
+                && idleCounterAccent == lagramCachedIdleAccent
+                && glassAccentTint == lagramCachedGlassTint) {
+            return;
+        }
+        lagramColorCacheValid = true;
+        lagramCachedAccent = accentColor;
+        lagramCachedIndMode = indMode;
+        lagramCachedHarmony = harmonyMode;
+        lagramCachedDark = isDark;
+        lagramCachedIdleAccent = idleCounterAccent;
+        lagramCachedGlassTint = glassAccentTint;
+
+        final int resolvedFill = (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS && !glassAccentTint)
+                ? (isDark ? 0xFFFFFFFF : 0xFF141820)
+                : accentColor;
+        lagramCachedActiveInk = ColorUtils.calculateLuminance(resolvedFill) > 0.66 ? 0xFF101318 : 0xFFFFFFFF;
+        lagramCachedIdleInk = isDark ? 0xFFA5ACB8 : 0xFF4D586A;
+
         ColorUtils.colorToHSL(accentColor, lagramHslScratch);
         final float h = lagramHslScratch[0];
         final float s = lagramHslScratch[1];
         final float l = lagramHslScratch[2];
-        final int bg;
-        final int text;
         if (harmonyMode == org.telegram.messenger.LagramConfig.FOLDER_HARMONY_TINT) {
             lagramHslScratch[0] = h;
             lagramHslScratch[1] = Math.min(0.95f, Math.max(0.45f, s));
             lagramHslScratch[2] = 0.92f;
-            bg = ColorUtils.HSLToColor(lagramHslScratch);
+            lagramCachedActiveBadgeBg = ColorUtils.HSLToColor(lagramHslScratch);
             lagramHslScratch[1] = Math.min(1.0f, Math.max(0.65f, s));
             lagramHslScratch[2] = 0.30f;
-            text = ColorUtils.HSLToColor(lagramHslScratch);
+            lagramCachedActiveBadgeText = ColorUtils.HSLToColor(lagramHslScratch);
         } else if (harmonyMode == org.telegram.messenger.LagramConfig.FOLDER_HARMONY_ANALOG) {
             lagramHslScratch[0] = (h + 38f) % 360f;
             lagramHslScratch[1] = Math.min(1.0f, Math.max(0.65f, s));
             lagramHslScratch[2] = Math.max(0.40f, Math.min(0.54f, l - 0.04f));
-            bg = ColorUtils.HSLToColor(lagramHslScratch);
-            text = ColorUtils.calculateLuminance(bg) > 0.60 ? 0xFF101318 : 0xFFFFFFFF;
+            lagramCachedActiveBadgeBg = ColorUtils.HSLToColor(lagramHslScratch);
+            lagramCachedActiveBadgeText = ColorUtils.calculateLuminance(lagramCachedActiveBadgeBg) > 0.60 ? 0xFF101318 : 0xFFFFFFFF;
         } else {
-            // FOLDER_HARMONY_DEEP (default): deep saturated shade of the exact theme accent
             lagramHslScratch[0] = h;
             lagramHslScratch[1] = Math.min(1.0f, Math.max(0.55f, s * 1.12f));
             lagramHslScratch[2] = l < 0.30f ? Math.min(0.86f, l + 0.34f) : Math.max(0.18f, l - 0.27f);
-            bg = ColorUtils.HSLToColor(lagramHslScratch);
-            text = ColorUtils.calculateLuminance(bg) > 0.56 ? 0xFF101318 : 0xFFFFFFFF;
+            lagramCachedActiveBadgeBg = ColorUtils.HSLToColor(lagramHslScratch);
+            lagramCachedActiveBadgeText = ColorUtils.calculateLuminance(lagramCachedActiveBadgeBg) > 0.56 ? 0xFF101318 : 0xFFFFFFFF;
         }
-        outBgAndText[0] = bg;
-        outBgAndText[1] = text;
+
+        if (idleCounterAccent) {
+            lagramCachedIdleBadgeBg = ColorUtils.setAlphaComponent(accentColor, isDark ? 48 : 40);
+            if (isDark) {
+                lagramCachedIdleBadgeText = accentColor;
+            } else {
+                lagramHslScratch[0] = h;
+                lagramHslScratch[1] = s;
+                lagramHslScratch[2] = Math.min(0.36f, l);
+                lagramCachedIdleBadgeText = ColorUtils.HSLToColor(lagramHslScratch);
+            }
+        } else {
+            lagramCachedIdleBadgeBg = isDark ? 0xFF2C313C : 0xFFE2E8F0;
+            lagramCachedIdleBadgeText = isDark ? 0xFFD7DCE5 : 0xFF2E3849;
+        }
     }
 
     private boolean isLagramFilledPillIndicator(int indMode) {
@@ -462,15 +507,15 @@ public class FilterTabsView extends FrameLayout {
                 lagramActiveProgress = currentTab.id == id1 ? 1f : 0f;
             }
             if (isLagramFilledPill) {
-                final boolean isDarkTheme = Theme.isCurrentThemeDark();
-                final int pillAccent = Theme.getColor(tabLineColorKey, resourcesProvider);
-                final int resolvedFill = (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
-                        && !org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint)
-                        ? (isDarkTheme ? 0xFFFFFFFF : 0xFF141820)
-                        : pillAccent;
-                final int activeInk = ColorUtils.calculateLuminance(resolvedFill) > 0.66 ? 0xFF101318 : 0xFFFFFFFF;
-                final int idleInk = isDarkTheme ? 0xFFA5ACB8 : 0xFF4D586A;
-                textPaint.setColor(ColorUtils.blendARGB(idleInk, activeInk, lagramActiveProgress));
+                ensureLagramColorCache(
+                        Theme.getColor(tabLineColorKey, resourcesProvider),
+                        lagramIndMode,
+                        org.telegram.messenger.LagramConfig.folderTabsCounterHarmony,
+                        Theme.isCurrentThemeDark(),
+                        org.telegram.messenger.LagramConfig.folderTabsIdleCounterAccent,
+                        org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint
+                );
+                textPaint.setColor(ColorUtils.blendARGB(lagramCachedIdleInk, lagramCachedActiveInk, lagramActiveProgress));
             }
             final int cfColor = textPaint.getColor();
             if (tabEmojiColorFilter == null || lastTabEmojiColorFilterColor != cfColor) {
@@ -663,29 +708,18 @@ public class FilterTabsView extends FrameLayout {
                         canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
                         textCounterPaint.setColor(accentColor);
                     } else {
-                        final boolean isDarkTheme = Theme.isCurrentThemeDark();
-                        resolveLagramDualAccentCounterColors(accentColor, org.telegram.messenger.LagramConfig.folderTabsCounterHarmony, lagramCounterColorsScratch);
-                        final int activeBadgeBg = lagramCounterColorsScratch[0];
-                        final int activeBadgeText = lagramCounterColorsScratch[1];
-                        final int idleBadgeBg;
-                        final int idleBadgeText;
-                        if (org.telegram.messenger.LagramConfig.folderTabsIdleCounterAccent) {
-                            idleBadgeBg = ColorUtils.setAlphaComponent(accentColor, isDarkTheme ? 48 : 40);
-                            if (isDarkTheme) {
-                                idleBadgeText = accentColor;
-                            } else {
-                                ColorUtils.colorToHSL(accentColor, lagramHslScratch);
-                                lagramHslScratch[2] = Math.min(0.36f, lagramHslScratch[2]);
-                                idleBadgeText = ColorUtils.HSLToColor(lagramHslScratch);
-                            }
-                        } else {
-                            idleBadgeBg = isDarkTheme ? 0xFF2C313C : 0xFFE2E8F0;
-                            idleBadgeText = isDarkTheme ? 0xFFD7DCE5 : 0xFF2E3849;
-                        }
+                        ensureLagramColorCache(
+                                accentColor,
+                                lagramIndMode,
+                                org.telegram.messenger.LagramConfig.folderTabsCounterHarmony,
+                                Theme.isCurrentThemeDark(),
+                                org.telegram.messenger.LagramConfig.folderTabsIdleCounterAccent,
+                                org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint
+                        );
                         counterPaint.setStyle(Paint.Style.FILL);
-                        counterPaint.setColor(ColorUtils.blendARGB(idleBadgeBg, activeBadgeBg, lagramActiveProgress));
+                        counterPaint.setColor(ColorUtils.blendARGB(lagramCachedIdleBadgeBg, lagramCachedActiveBadgeBg, lagramActiveProgress));
                         canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
-                        textCounterPaint.setColor(ColorUtils.blendARGB(idleBadgeText, activeBadgeText, lagramActiveProgress));
+                        textCounterPaint.setColor(ColorUtils.blendARGB(lagramCachedIdleBadgeText, lagramCachedActiveBadgeText, lagramActiveProgress));
                     }
                     counterPaint.setColor(savedColor);
                     counterPaint.setStyle(savedStyle);
@@ -2092,7 +2126,7 @@ public class FilterTabsView extends FrameLayout {
 
                 final boolean compact = org.telegram.messenger.LagramConfig.folderTabsCompact;
                 final boolean glassOn = org.telegram.messenger.LagramConfig.folderTabsGlassEnabled;
-                final int padH = dp(Math.max(6f, getLagramTabPaddingWidthDp() / 2f - 3.5f));
+                final int padH = dp(Math.max(6f, getLagramTabPaddingWidthDp() / 2f - 3.5f)) + (isLagramFilledPillIndicator(indMode) ? additionalTabWidth / 2 : 0);
                 final int pillLeft = Math.max(listView.getLeft() + dp(2), (int) (indicatorX - padH));
                 final int pillRight = Math.min(listView.getRight() - dp(2), (int) (indicatorX + indicatorWidth + padH));
                 final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(compact ? 4 : 4));

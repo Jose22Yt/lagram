@@ -45,6 +45,13 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private BlurredBackgroundDrawable blurredBackground;
     private boolean pressedDown;
 
+    // Zero-alloc caches for repeated checkUi_searchFieldStyle() calls
+    private int lastIconColor = 0;
+    private int lastBgColor = 0;
+    private boolean lastIsDark;
+    private boolean lastUseGlassOrBlur;
+    private boolean hasStyledOnce;
+
     public LagramHeaderSearchPillView(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
@@ -83,6 +90,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             blurredBackground.setRadius(dp(PILL_HEIGHT_DP / 2f));
             blurredBackground.setPadding(0);
         }
+        hasStyledOnce = false;
         updateColors();
     }
 
@@ -90,12 +98,27 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         final boolean isDark = Theme.isCurrentThemeDark();
         final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider);
-
-        iconView.setColorFilter(new PorterDuffColorFilter(ColorUtils.setAlphaComponent(iconColor, 215), PorterDuff.Mode.SRC_IN));
-        hintView.setTextColor(ColorUtils.setAlphaComponent(iconColor, isDark ? 150 : 140));
-
         final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
         final boolean useGlassOrBlur = blurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
+
+        if (hasStyledOnce
+                && iconColor == lastIconColor
+                && bgColor == lastBgColor
+                && isDark == lastIsDark
+                && useGlassOrBlur == lastUseGlassOrBlur) {
+            return;
+        }
+        hasStyledOnce = true;
+        lastIsDark = isDark;
+        lastBgColor = bgColor;
+        lastUseGlassOrBlur = useGlassOrBlur;
+
+        if (iconColor != lastIconColor) {
+            lastIconColor = iconColor;
+            iconView.setColorFilter(new PorterDuffColorFilter(ColorUtils.setAlphaComponent(iconColor, 215), PorterDuff.Mode.SRC_IN));
+            hintView.setTextColor(ColorUtils.setAlphaComponent(iconColor, isDark ? 150 : 140));
+        }
+
         if (useGlassOrBlur) {
             blurredBackground.updateColors();
             if (getBackground() != blurredBackground) {
@@ -115,25 +138,15 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         invalidate();
     }
 
-    public void playExpandTapAnimation() {
+    public void cancelPressAnimation() {
+        pressedDown = false;
         animate().cancel();
-        animate()
-                .scaleX(1.06f)
-                .scaleY(1.03f)
-                .alpha(0f)
-                .setDuration(190)
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                .withEndAction(() -> {
-                    setScaleX(1f);
-                    setScaleY(1f);
-                })
-                .start();
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int screenW = AndroidUtilities.displaySize.x > 0 ? AndroidUtilities.displaySize.x : dp(360);
-        final int targetW = Math.max(dp(122), Math.min(dp(172), (int) (screenW * 0.37f)));
+        final int targetW = Math.max(dp(116), Math.min(dp(168), (int) (screenW * 0.36f)));
         super.onMeasure(
                 MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(dp(PILL_HEIGHT_DP), MeasureSpec.EXACTLY)
@@ -147,9 +160,9 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             pressedDown = true;
             animate().cancel();
             animate()
-                    .scaleX(0.955f)
-                    .scaleY(0.955f)
-                    .setDuration(110)
+                    .scaleX(0.96f)
+                    .scaleY(0.96f)
+                    .setDuration(100)
                     .setInterpolator(CubicBezierInterpolator.EASE_OUT)
                     .start();
         } else if (pressedDown && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
@@ -158,8 +171,8 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(200)
-                    .setInterpolator(new OvershootInterpolator(1.2f))
+                    .setDuration(180)
+                    .setInterpolator(new OvershootInterpolator(1.1f))
                     .start();
         }
         return super.onTouchEvent(event);
