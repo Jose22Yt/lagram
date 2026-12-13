@@ -670,7 +670,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             this.rawSource = rawSource;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 blurNode = new RenderNode("PreviewFrostedBackdrop");
-                float radius = dp(radiusDp);
+                float radius = Math.max(0.5f, dp(radiusDp));
                 blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
             }
         }

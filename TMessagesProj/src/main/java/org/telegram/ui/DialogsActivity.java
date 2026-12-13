@@ -3430,7 +3430,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showSearch(true, false, true);
                 fragmentSearchFieldWatcher.toggleSearch(true);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (fragmentSearchField != null && fragmentSearchField.editText != null) {
+                    if (!isFinished && searching && fragmentSearchField != null && fragmentSearchField.editText != null && fragmentSearchField.isAttachedToWindow()) {
                         fragmentSearchField.editText.requestFocus();
                         AndroidUtilities.showKeyboard(fragmentSearchField.editText);
                     }
@@ -14253,11 +14253,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchItem != null && searchItem.getVisibility() != View.GONE) {
                 searchItem.setVisibility(View.GONE);
             }
-            lagramHeaderSearchPill.setAlpha(factor);
-            final float pillScale = lerp(0.86f, 1f, factor);
-            lagramHeaderSearchPill.setScaleX(pillScale);
-            lagramHeaderSearchPill.setScaleY(pillScale);
-            lagramHeaderSearchPill.setVisibility(factor > 0.01f ? View.VISIBLE : View.GONE);
+            final boolean visible = factor > 0.01f;
+            if (!visible && lagramHeaderSearchPill.isPressedDown()) {
+                lagramHeaderSearchPill.cancelPressAnimation();
+            }
+            if (lagramHeaderSearchPill.getAlpha() != factor) {
+                lagramHeaderSearchPill.setAlpha(factor);
+            }
+            if (!(factor >= 0.999f && lagramHeaderSearchPill.isPressedDown())) {
+                final float pillScale = lerp(0.86f, 1f, factor);
+                if (lagramHeaderSearchPill.getScaleX() != pillScale) {
+                    lagramHeaderSearchPill.setScaleX(pillScale);
+                }
+                if (lagramHeaderSearchPill.getScaleY() != pillScale) {
+                    lagramHeaderSearchPill.setScaleY(pillScale);
+                }
+            }
+            final int targetVis = visible ? View.VISIBLE : View.GONE;
+            if (lagramHeaderSearchPill.getVisibility() != targetVis) {
+                lagramHeaderSearchPill.setVisibility(targetVis);
+            }
         } else {
             FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
         }

@@ -140,11 +140,21 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         invalidate();
     }
 
+    public boolean isPressedDown() {
+        return pressedDown;
+    }
+
     public void cancelPressAnimation() {
         pressedDown = false;
         animate().cancel();
         setScaleX(1f);
         setScaleY(1f);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelPressAnimation();
     }
 
     @Override

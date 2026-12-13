@@ -1906,6 +1906,11 @@ public final class LagramConfig {
         return chatGhostOverridesMap.size();
     }
 
+    public static boolean hasAnyGhostRuleActive() {
+        ensureLoaded();
+        return ghostModeEnabled || !chatGhostOverridesMap.isEmpty();
+    }
+
     public static void setActiveChatDialogId(long dialogId) {
         activeChatDialogId = dialogId;
     }

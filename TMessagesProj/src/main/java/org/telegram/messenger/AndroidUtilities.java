@@ -6563,13 +6563,28 @@ public class AndroidUtilities {
         return null;
     }
 
+    private static volatile Boolean cachedVibratorHasAmplitude;
+
+    private static boolean hasVibratorAmplitudeControl(Context context) {
+        Boolean cached = cachedVibratorHasAmplitude;
+        if (cached != null) {
+            return cached;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context == null) {
+            return false;
+        }
+        Vibrator vibrator = (Vibrator) context.getApplicationContext().getSystemService(Context.VIBRATOR_SERVICE);
+        boolean result = vibrator != null && vibrator.hasAmplitudeControl();
+        cachedVibratorHasAmplitude = result;
+        return result;
+    }
+
     public static void vibrateCursor(View view) {
         try {
             if (view == null || view.getContext() == null) return;
             LagramConfig.ensureLoaded();
             if (LagramConfig.hapticsLevel == LagramConfig.HAPTICS_OFF) return;
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-            if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
+            if (!hasVibratorAmplitudeControl(view.getContext())) return;
             int constant = LagramConfig.hapticsLevel == LagramConfig.HAPTICS_STRONG
                     ? HapticFeedbackConstants.KEYBOARD_TAP
                     : HapticFeedbackConstants.TEXT_HANDLE_MOVE;
@@ -6582,8 +6597,7 @@ public class AndroidUtilities {
             if (view == null || view.getContext() == null) return;
             LagramConfig.ensureLoaded();
             if (LagramConfig.hapticsLevel == LagramConfig.HAPTICS_OFF) return;
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-            if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
+            if (!hasVibratorAmplitudeControl(view.getContext())) return;
             int constant;
             if (LagramConfig.hapticsLevel == LagramConfig.HAPTICS_SOFT) {
                 constant = HapticFeedbackConstants.TEXT_HANDLE_MOVE;
