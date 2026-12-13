@@ -307,7 +307,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
-            leftPillDrawable.setRadius(dp(19));
+            leftPillDrawable.setRadius(dp(20));
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
             created = true;
@@ -318,7 +318,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
-            rightPillDrawable.setRadius(dp(19));
+            rightPillDrawable.setRadius(dp(20));
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
             created = true;
@@ -327,7 +327,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
-            blurredBackgroundDrawable.setRadius(dp(19));
+            blurredBackgroundDrawable.setRadius(dp(20));
             blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
     }
@@ -347,14 +347,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     && (threePillsSourceView == null
                         || (threePillsSourceView.getVisibility() == VISIBLE && threePillsSourceView.getAlpha() > 0.05f));
             final int pad = dp(7);
-            final int extraInset = canSplitThreePills ? dp(20) : 0;
+            final boolean narrowScreen = getMeasuredWidth() > 0 && getMeasuredWidth() < dp(365);
+            final int extraInset = canSplitThreePills ? dp(narrowScreen ? 10 : 19) : 0;
             final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
             final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
             final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
-            final int pillSize = dp(38);
-            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(8));
+            final int pillSize = dp(40);
+            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(6));
             final int visT = visB - compactHeight;
-            final int gap = dp(7);
+            final int gap = dp(6);
 
             if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();

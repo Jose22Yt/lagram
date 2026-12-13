@@ -251,8 +251,8 @@ public class BlurredBackgroundProviderImpl {
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x18000000, 0x30000000)
-                .setShadowLayer(dpf2(8.5f), 0, dpf2(2.5f))
+                .setShadowColor(0x14293C23, 0x44000000)
+                .setShadowLayer(dpf2(4.2f), 0, dpf2(1.0f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
     }
@@ -318,8 +318,8 @@ public class BlurredBackgroundProviderImpl {
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
                 .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x18000000, 0x30000000)
-                .setShadowLayer(dpf2(8.5f), 0, dpf2(2.5f))
+                .setShadowColor(0x14293C23, 0x44000000)
+                .setShadowLayer(dpf2(4.2f), 0, dpf2(1.0f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
     }

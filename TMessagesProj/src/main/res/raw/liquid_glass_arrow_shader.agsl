@@ -1,27 +1,17 @@
-// liquid_glass_shader.agsl with an arrow out of a side (a hint): Lagram iOS 27 — Glass Espacial Invertido (1:1 Visual Reference)
+// Lagram Glass V33 (with arrow for tooltips/hints) — Exact Optical Refraction, Transfer Curve & Specular Bevel AGSL Shader
 uniform shader img;
 
 uniform float2 center;
 uniform float2 size;
 uniform float4 radius;
-// Precomputed per-shape constants from LiquidGlassEffect:
-// opt_geom:    (invBand, invDp, circleFactor, edgeShiftScale)
-// opt_extra:   (invSizeX, invSizeY, pxPerDp, minHalf)
-// fg_color:    unpremultiplied (r, g, b, a)
-// opt_tone:    (clarityBoost, darkFlag: <0 auto-from-luma, >0.5 dark, else light)
-// opt_custom:  (sideBlackRimScale, topBottomWhiteRimScale, interiorFillScale)
-// opt_spatial: (corePower, twistPower, chromaMult, coreBlurPx)
 uniform float4 opt_geom;
 uniform float4 opt_extra;
 uniform float4 fg_color;
 uniform float2 opt_tone;
 uniform float3 opt_custom;
 uniform float4 opt_spatial;
-// the arrow: its height, the radius of its tip, of the fillets at the edge, the half width of the stripe it changes
 uniform float4 arrow;
-// xy: the point of the edge on its axis, from the center; zw: the direction out of the body
 uniform float4 arrow_axis;
-// precomputed (arrow.x + thickness + 2.0) * 0.5
 uniform float arrow_e;
 
 float sdfRect(float2 p, float2 sz, float4 r) {
@@ -72,271 +62,179 @@ float sdShape(float2 p) {
   return sdfRect(p, size, radius);
 }
 
-float pillPerimeterTheta(float2 p, float2 n, float sdRaw, float r) {
-  float flatX = max(size.x - r, 0.0);
-  float flatY = max(size.y - r, 0.0);
-  float perim = max(4.0 * flatX + 4.0 * flatY + 6.2831853 * r, 1.0);
-  float2 b = p - n * sdRaw;
-  float bx = b.x;
-  float by = -b.y;
-  float s = 0.0;
-  if (bx >= flatX && by >= 0.0 && by <= flatY) {
-    s = by;
-  } else if (bx > flatX && by > flatY) {
-    s = flatY + atan(by - flatY, bx - flatX) * r;
-  } else if (abs(bx) <= flatX && by >= 0.0) {
-    s = flatY + 1.5707963 * r + (flatX - bx);
-  } else if (bx < -flatX && by > flatY) {
-    s = flatY + 2.0 * flatX + atan(by - flatY, bx + flatX) * r;
-  } else if (bx <= -flatX && abs(by) <= flatY) {
-    s = flatY + 2.0 * flatX + 3.1415926 * r + (flatY - by);
-  } else if (bx < -flatX && by < -flatY) {
-    s = 3.0 * flatY + 2.0 * flatX + (atan(by + flatY, bx + flatX) + 6.2831853) * r;
-  } else if (abs(bx) <= flatX && by < 0.0) {
-    s = 3.0 * flatY + 2.0 * flatX + 4.7123890 * r + (bx + flatX);
-  } else if (bx > flatX && by < -flatY) {
-    s = 3.0 * flatY + 4.0 * flatX + (atan(by + flatY, bx - flatX) + 6.2831853) * r;
-  } else {
-    s = perim + by;
-  }
-  float u = fract(s / perim);
-  return u * 6.2831853;
-}
-
-half evalArcTheta(float theta, float targetRad, float halfSpan) {
-  float d = abs(theta - targetRad);
-  if (d > 3.1415926) {
-    d = 6.2831853 - d;
-  }
-  return half(1.0 - smoothstep(max(0.0, halfSpan - 0.22), halfSpan + 0.22, d));
-}
-
-half4 sampleCoreBlur(float2 uv, float blurRad, float2 uvMin, float2 uvMax) {
-  half4 s0 = img.eval(uv);
-  if (blurRad <= 0.35) {
-    return s0;
-  }
-  float2 o1 = float2(blurRad, blurRad * 0.42);
-  float2 o2 = float2(-blurRad * 0.42, blurRad);
-  half4 s1 = img.eval(clamp(uv + o1, uvMin, uvMax));
-  half4 s2 = img.eval(clamp(uv - o1, uvMin, uvMax));
-  half4 s3 = img.eval(clamp(uv + o2, uvMin, uvMax));
-  half4 s4 = img.eval(clamp(uv - o2, uvMin, uvMax));
-  return s0 * half(0.28) + (s1 + s2 + s3 + s4) * half(0.18);
+half3 sampleRgb(float2 uv, float2 uvMin, float2 uvMax) {
+  half4 s = img.eval(clamp(uv, uvMin, uvMax));
+  half safeA = max(s.a, half(0.001));
+  return clamp(s.rgb / safeA, half(0.0), half(1.0));
 }
 
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
-
+  float2 fullSize = size * 2.0;
   float2 qa = p - arrow_axis.xy;
   float2 arrowDir = arrow_axis.zw;
   float uStripe = abs(qa.x * arrowDir.y - qa.y * arrowDir.x);
 
   float4 rr = radius;
   rr.xy = (p.x > 0.0) ? rr.xy : rr.zw;
-  float r = min((p.y > 0.0) ? rr.x : rr.y, min(size.x, size.y));
+  float cornerR = min((p.y > 0.0) ? rr.x : rr.y, min(size.x, size.y));
 
   float sdRaw;
-  float2 n;
+  float2 normal;
   if (uStripe >= arrow.w + 1.5) {
     float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
-    float2 q = abs(p) - size + r;
-    float2 qPos = max(q, 0.0);
+    float2 qr = abs(p) - size + cornerR;
+    float2 qPos = max(qr, 0.0);
     float qPosLen = length(qPos);
-    sdRaw = qPosLen + min(max(q.x, q.y), 0.0) - r;
+    sdRaw = qPosLen + min(max(qr.x, qr.y), 0.0) - cornerR;
     if (qPosLen > 0.0001) {
-      n = (qPos / qPosLen) * sgn;
-    } else if (q.x > q.y) {
-      n = float2(sgn.x, 0.0);
+      normal = (qPos / qPosLen) * sgn;
+    } else if (qr.x > qr.y) {
+      normal = float2(sgn.x, 0.0);
     } else {
-      n = float2(0.0, sgn.y);
+      normal = float2(0.0, sgn.y);
     }
   } else {
     sdRaw = sdShape(p);
     float eps = 0.75;
     float2 grad = float2(sdShape(p + float2(eps, 0.0)) - sdRaw, sdShape(p + float2(0.0, eps)) - sdRaw);
     float gLen = length(grad);
-    n = (gLen > 0.0001) ? (grad / gLen) : arrowDir;
-  }
-
-  float distIn = max(-sdRaw, 0.0);
-  float distInDp = distIn * opt_geom.y;
-  float circleFactor = opt_geom.z;
-  float minHalf = opt_extra.w;
-  float pxPerDp = opt_extra.z;
-  float2 pn = p * opt_extra.xy;
-
-  float edgeT = clamp(1.0 - distIn * opt_geom.x, 0.0, 1.0);
-  float depthNorm = clamp(distIn / minHalf, 0.0, 1.0);
-  float centerRamp = (depthNorm > 0.001) ? pow(smoothstep(0.0, 1.0, depthNorm), 1.35) : 0.0;
-
-  float edgeShift = opt_geom.w * edgeT * edgeT * (0.45 + 0.55 * edgeT);
-  float corePower = opt_spatial.x;
-  float twistPower = opt_spatial.y;
-  float chromaMult = opt_spatial.z;
-
-  float2 dispVec = -n * edgeShift;
-  if (corePower > 0.005 && centerRamp > 0.001) {
-    float radialScale = (0.14 + 0.24 * circleFactor) * corePower * centerRamp;
-    dispVec -= float2(p.x * radialScale * (0.55 + 0.45 * circleFactor), p.y * radialScale);
-    dispVec.x -= n.x * (minHalf * 0.28 * corePower * centerRamp * (1.0 - circleFactor));
-  }
-
-  if (twistPower > 0.005 && centerRamp > 0.001) {
-    float swirlAmp = minHalf * 0.42 * twistPower * centerRamp * centerRamp;
-    float ang = (0.55 * circleFactor + 0.28 * (1.0 - circleFactor)) * twistPower * centerRamp;
-    float cosA = cos(ang);
-    float sinA = sin(ang);
-    float rotDx = (p.x * (cosA - 1.0) - p.y * sinA) * 0.52 * circleFactor;
-    float rotDy = (p.x * sinA + p.y * (cosA - 1.0)) * 0.52 * circleFactor;
-    float waveY = sin(pn.x * 4.2411501) * swirlAmp * (1.0 - circleFactor * 0.65);
-    float waveX = cos(pn.y * 3.4557519) * swirlAmp * 0.45 * (1.0 - circleFactor * 0.50);
-    dispVec += float2(rotDx + waveX, rotDy + waveY);
+    normal = (gLen > 0.0001) ? (grad / gLen) : arrowDir;
   }
 
   float2 safeHalf = max(size - 0.5, 0.0);
   float2 tip = arrowDir * arrow.x;
   float2 uvMin = center - safeHalf + min(tip, 0.0);
   float2 uvMax = center + safeHalf + max(tip, 0.0);
-  float2 sampleUv = clamp(fragCoord + dispVec, uvMin, uvMax);
 
-  float blurBlend = smoothstep(0.08, 0.85, depthNorm);
-  float blurRad = opt_spatial.w * blurBlend;
-  half4 bg = sampleCoreBlur(sampleUv, blurRad, uvMin, uvMax);
-  if (bg.a < half(0.95)) {
-    half4 localBg = img.eval(clamp(fragCoord, center - safeHalf, center + safeHalf));
-    if (localBg.a > bg.a) {
-      bg = localBg;
-    }
-  }
-
-  half safeBgA = max(bg.a, half(0.001));
-  half3 bgRgb = clamp(bg.rgb / safeBgA, half(0.0), half(1.0));
-
-  half preLuma = dot(bgRgb, half3(0.299, 0.587, 0.114));
-  half fgA = half(fg_color.a);
+  half4 baseTap = img.eval(clamp(fragCoord, uvMin, uvMax));
+  half baseAlpha = max(baseTap.a, half(0.001));
+  half3 baseTapRgb = clamp(baseTap.rgb / baseAlpha, half(0.0), half(1.0));
+  const half3 weights = half3(0.2126, 0.7152, 0.0722);
   bool isDark;
   if (opt_tone.y >= 0.0) {
     isDark = opt_tone.y > 0.5;
   } else {
-    isDark = preLuma < half(0.45);
+    isDark = dot(baseTapRgb, weights) < half(0.45);
   }
 
-  // 4) Prismatic RGB Dispersion (full richness in dark mode; clean subtle dispersion in light mode).
-  float effChroma = isDark ? chromaMult : (chromaMult * 0.62);
-  if (effChroma > 0.02) {
-    float disp = (edgeT * edgeT * 1.1 + centerRamp * centerRamp * 2.4) * pxPerDp * effChroma;
-    if (disp > 0.22) {
-      float dLen = length(dispVec);
-      float2 dir = (dLen > 0.1) ? (dispVec / dLen) : n;
-      half4 rTap = img.eval(clamp(sampleUv + dir * disp, uvMin, uvMax));
-      half4 bTap = img.eval(clamp(sampleUv - dir * disp, uvMin, uvMax));
-      half rVal = clamp(rTap.r / max(rTap.a, half(0.001)), half(0.0), half(1.0));
-      half bVal = clamp(bTap.b / max(bTap.a, half(0.001)), half(0.0), half(1.0));
-      half cMix = half(clamp(0.75 - blurBlend * 0.25, 0.45, 0.75));
-      bgRgb.r = mix(bgRgb.r, rVal, cMix);
-      bgRgb.b = mix(bgRgb.b, bVal, cMix);
-    }
-  }
+  float dist = -sdRaw;
+  float r = max(cornerR, 1.0);
+  float pxPerDp = opt_extra.z;
+  float refHeight = min(fullSize.y, 56.0 * pxPerDp);
+  float scale = max(refHeight / 52.67, 0.25);
+  float d = max(dist, 0.0) / scale;
+  float tCurve = d / 3.25;
+  float curve = tCurve * exp(1.0 - tCurve);
+  float edge = exp(-d / 3.6);
 
-  // 5) Vibrancy (1.14x) + Adaptive Body Tint (1:1 Verified Reference: Smoked-Obsidian Dark + Spotless Crystal Light).
-  half luma = dot(bgRgb, half3(0.299, 0.587, 0.114));
-  half whiteEnv = smoothstep(half(0.75), half(0.96), luma);
+  float bendScale = opt_spatial.x;
+  float rimScale = opt_spatial.y;
+  float blurSpreadScale = opt_spatial.z;
 
-  half3 col = clamp(mix(half3(luma), bgRgb, half(1.14)), half(0.0), half(1.0));
-  half optFill = clamp(half(opt_custom.z), half(0.0), half(1.0));
-  half textLegibilityBoost = half((1.0 - circleFactor) * centerRamp * 0.03) * (half(1.0) - optFill * half(0.7));
+  float t = clamp(1.0 - max(dist, 0.0) / r, 0.0, 1.0);
+  float2 slope = 0.94 * normal * t;
+  float nz = sqrt(max(0.0, 1.0 - dot(slope, slope)));
+  const float eta = 0.67567568;
+  float k = max(0.0, 1.0 - eta * eta * (1.0 - nz * nz));
+  float sk = sqrt(k);
+  float2 rayXY = (eta * nz - sk) * slope;
+  float negRayZ = max(eta + (sk - eta * nz) * nz, 0.001);
+  float t2 = t * t;
+  float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
+  float2 pLens = fragCoord + depth * rayXY / negRayZ;
 
-  float shoulder = 1.0 - depthNorm;
-  float smoothShoulder = shoulder * shoulder;
-  float smoothCore = smoothstep(0.0, 1.0, depthNorm);
-  float topShoulder = clamp(-n.y, 0.0, 1.0) * smoothShoulder;
-  float botShoulder = clamp(n.y, 0.0, 1.0) * smoothShoulder;
+  half3 src = sampleRgb(pLens, uvMin, uvMax);
+  float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
+  float2 dx = float2(spread, 0.0);
+  float2 dy = float2(0.0, spread);
+  half3 axial = half(0.25) * (
+      sampleRgb(pLens + dx, uvMin, uvMax) + sampleRgb(pLens - dx, uvMin, uvMax)
+    + sampleRgb(pLens + dy, uvMin, uvMax) + sampleRgb(pLens - dy, uvMin, uvMax)
+  );
+  half3 ambient = half(0.35) * src + half(0.65) * axial;
+  half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
+  half3 diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
 
-  if (isDark) {
-    half3 fgDark = half3(0.115, 0.117, 0.122);
-    half denom = half(1.0) + half(0.35) * luma;
-    half ta = clamp(mix(half(0.05), half(0.72), optFill) + textLegibilityBoost + half(0.03) * luma, half(0.04), half(0.78));
-    col = mix(col / denom, fgDark, ta);
+  float wideR = (isDark ? 6.0 : 4.2) * scale;
+  float2 w1 = float2(wideR, wideR * 0.414);
+  float2 w2 = float2(-wideR * 0.414, wideR);
+  half3 wideRing = half(0.25) * (
+      sampleRgb(pLens + w1, uvMin, uvMax) + sampleRgb(pLens - w1, uvMin, uvMax)
+    + sampleRgb(pLens + w2, uvMin, uvMax) + sampleRgb(pLens - w2, uvMin, uvMax)
+  );
+  half3 paper = mix(ambient, wideRing, half(0.72));
+  half paperY = dot(paper, weights);
 
-    // 6) Smooth Smoked-Obsidian SDF Capsule Volume (velvet dark core + curved SDF shoulder sheen, zero square hollow).
-    half coreDarken = half(1.0 - smoothCore * 0.34);
-    half shoulderSheen = half(clamp((topShoulder * 0.11 + botShoulder * 0.055 + smoothShoulder * 0.025) * 0.95, 0.0, 0.18));
-    col = mix(col * coreDarken, half3(1.0), shoulderSheen);
+  float u = max(0.0, dist / r);
+  float fold = (1.0 - smoothstep(0.26, 0.58, u)) * 0.72;
+  float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
+  half3 reflectedScene = sampleRgb(fragCoord + normal * (max(dist, 0.0) + reach), uvMin, uvMax);
+
+  float side = normal.x * normal.x;
+  half3 c;
+
+  if (!isDark) {
+    half3 base = paper + half(0.34) * (half3(1.0) - paper) + half(0.312) * (paper - paperY);
+    half3 delta = diffuse - paper;
+    half3 delta2 = reflectedScene - paper;
+    half deltaY = dot(delta, weights);
+    half deltaY2 = dot(delta2, weights);
+    half bright = smoothstep(half(-0.21), half(0.12), deltaY);
+    half bright2 = smoothstep(half(-0.21), half(0.12), deltaY2);
+    half pale = smoothstep(half(0.72), half(0.94), paperY);
+    half detailGain = half(0.75) - half(0.15) * pale * smoothstep(half(0.015), half(0.13), -deltaY);
+    half reflectionLimit = half(1.0) - half(0.45) * smoothstep(half(0.10), half(0.34), deltaY2);
+    half reflectionGain = (half(0.75) - half(0.15) * pale * smoothstep(half(0.015), half(0.13), -deltaY2)) * reflectionLimit;
+    c = base + mix(delta * mix(half(0.079), half(0.323), bright) * detailGain, delta2 * mix(half(0.094), half(0.315), bright2) * reflectionGain, half(fold));
+
+    float line = exp(-5.9 * (d - 0.41) * (d - 0.41));
+    float bevel = exp(-2.5 * (d - 0.79) * (d - 0.79));
+    half3 rimScene = mix(paper, reflectedScene, reflectionLimit);
+    half env = dot(rimScene, weights);
+    half light = half(0.84) + half(0.2) * env + half(0.12) * abs(env - paperY);
+    half3 reflection = half3(1.0) + half(0.41) * (rimScene - env);
+    float spec = (1.0 - 0.7 * side) * (0.94 + 0.06 * normal.y);
+    c += half(rimScale) * (light * reflection * half(bevel * 0.135 * spec + edge * (0.029 - 0.018 * side)) - half(line * (0.014 + 0.025 * side)));
+
+    float rimDepth = (d - 0.63) / 0.60;
+    half rimGlow = half(0.17 * (0.37 + 0.63 * (1.0 - side)) * (0.91 + 0.09 * normal.y) * exp(-rimDepth * rimDepth));
+    half3 rimTint = clamp(half3(1.0) + half(0.72) * (paper - paperY), half(0.0), half(1.0));
+    c = c + rimGlow * (rimTint - c);
   } else {
-    // Spotless bright crystal on #FFF, translucent refracting glass on colored chats (1:1 Verified Reference).
-    half shadowLift = half(0.28) * (half(1.0) - luma);
-    col = mix(col, max(col, half3(0.30, 0.31, 0.33)), shadowLift);
-    half fillCurve = half(pow(max(float(optFill), 0.0001), 0.85));
-    half ta = clamp(mix(half(0.08), half(0.32), fillCurve) + textLegibilityBoost * half(0.35) + whiteEnv * half(0.22), half(0.06), half(0.62));
-    half3 fgLight = mix(half3(0.976, 0.982, 0.988), half3(0.996, 0.997, 1.000), whiteEnv);
-    col = mix(col, fgLight, ta);
+    half3 wide = paper;
+    half3 central = mix(src, diffuse, half(0.36));
+    half3 incident = mix(central, reflectedScene, half(fold * 0.65));
+    half l = dot(incident, weights);
+    half broad = dot(wide, weights);
+    half ink = smoothstep(half(0.075), half(0.39), abs(l - broad));
+    half3 source = mix(incident, wide, half(0.13) + half(0.60) * ink);
+    half value = dot(source, weights);
+    half3 chroma = source - value;
+    half sat = smoothstep(half(0.055), half(0.34), length(chroma));
 
-    // 6) 3D Crystal Lens SDF Volume (zero grey center mud on #FFF; luminous top/bottom shoulders).
-    float nonWhite = 1.0 - float(whiteEnv);
-    half crystalDepth = half(1.0 - smoothCore * (0.032 * nonWhite) * 0.90);
-    half lowerMeniscus = half(clamp(n.y, 0.0, 1.0) * (smoothShoulder * shoulder) * (0.035 * nonWhite + 0.012 * float(whiteEnv)) * 0.90);
-    half lightSheen = half(clamp((topShoulder * 0.30 + botShoulder * 0.14 + smoothShoulder * 0.05) * 0.90, 0.0, 0.45));
-    col = mix(col * (crystalDepth - lowerMeniscus), half3(1.0), lightSheen);
+    float fillOffset = (opt_custom.z - 0.24) * 0.12;
+    float lift = clamp(0.143 + fillOffset, 0.06, 0.30);
+    half3 smoke = half3(half(lift), half(lift), half(lift + 0.003));
+    half3 room = half(0.105) * wide + half(0.20) * (wide - broad);
+    half transfer = half(0.34) / (half(1.0) + half(4.25) * value);
+    half3 glassColor = smoke + source * transfer + room;
+    glassColor = mix(glassColor, half(0.60) * smoke + half(0.48) * source + half(0.08) * chroma + half(0.042) * wide, sat);
+
+    float vertical = 1.0 - side;
+    float axialRim = 0.14 + 0.86 * vertical;
+    half3 rimLight = half3(1.0) + half(0.55) * (wide - broad) + half(0.22) * chroma;
+    float filament = exp(-5.4 * (d - 0.48) * (d - 0.48));
+    float bevelDark = exp(-1.08 * (d - 1.36) * (d - 1.36));
+    float shoulderDark = exp(-d / 2.8);
+    float edgeLight = (0.182 * filament + 0.059 * bevelDark) * axialRim * (1.0 + 0.045 * normal.y);
+    float innerDark = 0.044 * shoulderDark * (0.48 + 0.52 * vertical) - 0.013 * side * edge;
+    glassColor += half(rimScale) * rimLight * half(edgeLight + innerDark);
+    c = glassColor;
   }
 
-  // 7) Rim Optics (Dark Mode: exact C1 dual-pole rim; Light Mode: razor-sharp uniform 360° hairline + strictly-inner specular lip).
-  if (distInDp < 4.5) {
-    half whiteScale = clamp(half(opt_custom.y), half(0.0), half(1.5));
-    half blackScale = clamp(half(opt_custom.x), half(0.0), half(1.5));
-    if (isDark) {
-      if (whiteScale > half(0.005) || blackScale > half(0.005)) {
-        float flatX = max(size.x - r, 0.0);
-        float flatY = max(size.y - r, 0.0);
-        float perim = max(4.0 * flatX + 4.0 * flatY + 6.2831853 * r, 1.0);
-        float flatHalfRad = (flatX / perim) * 6.2831853;
-        float capHalfRad = (1.5707963 * r / perim) * 6.2831853;
-        float wHalfSpan = mix(clamp(flatHalfRad * 0.95, 0.34, 1.24), 0.72, circleFactor);
-        float bHalfSpan = mix(clamp(capHalfRad * 1.12, 0.74, 1.18), 0.84, circleFactor);
-
-        float theta = pillPerimeterTheta(p, n, sdRaw, r);
-
-        half wTop = evalArcTheta(theta, 1.5707963, wHalfSpan) * half(0.90);
-        half wBot = evalArcTheta(theta, 4.7123890, wHalfSpan) * half(0.68);
-        half wArc = max(wTop, wBot) * whiteScale * half(0.90);
-        half bArc = max(evalArcTheta(theta, 0.0, bHalfSpan), evalArcTheta(theta, 3.1415926, bHalfSpan));
-
-        half wProfile = half(exp(-pow(max(distInDp / 0.78, 0.0001), 1.55)));
-        half wFeather = half(exp(-distInDp / 2.2)) * half(0.065);
-        half specMix = clamp((wProfile * half(0.94) + wFeather) * wArc, half(0.0), half(0.96));
-
-        half bProfile = half(exp(-pow(max(distInDp / 0.76, 0.0001), 1.65)));
-        half blackAmt = clamp(bProfile * bArc * blackScale * half(0.50), half(0.0), half(0.74));
-        blackAmt *= (half(1.0) - smoothstep(half(0.08), half(0.62), specMix));
-        half blackMul = half(1.0) - blackAmt;
-
-        col = mix(col * blackMul, half3(1.0), specMix);
-      }
-    } else {
-      // Razor-sharp uniform 360° outer crystal hairline (direct Gaussian x*x, zero pow() cost)
-      float uHair = distInDp * 1.3888889;
-      half outerHair = half(exp(-uHair * uHair));
-      half hairDark = clamp(outerHair * (half(0.11) + half(0.075) * whiteEnv) * half(0.90), half(0.0), half(0.21));
-
-      // Clean inner white specular lip strictly INSIDE the outer hairline (direct Gaussian x*x)
-      float uLip = abs(distInDp - 1.35) * 1.3888889;
-      half innerLip = half(exp(-uLip * uLip) * smoothstep(0.55, 1.05, distInDp));
-      half topLight = half(clamp(-n.y, 0.0, 1.0));
-      half botLight = half(clamp(n.y, 0.0, 1.0));
-      half effWhite = max(whiteScale, half(0.82));
-      half lipStrength = (half(0.24) + topLight * half(0.72) + botLight * half(0.40)) * effWhite * half(0.90);
-      half specMix = clamp(innerLip * lipStrength, half(0.0), half(0.92));
-
-      col = mix(col * (half(1.0) - hairDark), half3(1.0), specMix);
-    }
-  }
-
-  if (isDark) {
-    half dither = half(fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5) * half(0.003);
-    col += half3(dither);
-  }
-
-  col = clamp(col, half(0.0), half(1.0));
-  half outA = fgA + (half(1.0) - fgA) * bg.a;
-  return half4(col * outA, outA);
+  c = clamp(c, half(0.0), half(1.0));
+  half fgA = half(fg_color.a);
+  half outA = fgA + (half(1.0) - fgA) * baseTap.a;
+  return half4(c * outA, outA);
 }

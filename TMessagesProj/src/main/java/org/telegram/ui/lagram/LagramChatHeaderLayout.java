@@ -9,10 +9,10 @@ import java.util.IdentityHashMap;
 
 /** Layout-only adaptation: native click handlers and asynchronous menu visibility stay intact. */
 public final class LagramChatHeaderLayout {
-    public static final int COMPACT_MENU_WIDTH_DP = 48;
+    public static final int COMPACT_MENU_WIDTH_DP = 44;
     public static final int COMPACT_MENU_WITH_CALL_WIDTH_DP = 82;
-    public static final int SEPARATED_AVATAR_SIZE_DP = 42;
-    public static final int SEPARATED_AVATAR_WITH_CALL_SIZE_DP = 36;
+    public static final int SEPARATED_AVATAR_SIZE_DP = 38;
+    public static final int SEPARATED_AVATAR_WITH_CALL_SIZE_DP = 34;
 
     private LagramChatHeaderLayout() {}
 
@@ -131,7 +131,7 @@ public final class LagramChatHeaderLayout {
                     child.layout(0, 0, 0, 0);
                 }
             } else {
-                if (child == peerItem) child.layout(AndroidUtilities.dp(5), 0, AndroidUtilities.dp(53), height);
+                if (child == peerItem) child.layout(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(48), height);
                 else child.layout(0, 0, 0, 0);
             }
         }
