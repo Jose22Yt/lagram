@@ -116,8 +116,8 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         if (iconColor != lastIconColor) {
             lastIconColor = iconColor;
             iconView.setColorFilter(new PorterDuffColorFilter(ColorUtils.setAlphaComponent(iconColor, 215), PorterDuff.Mode.SRC_IN));
-            hintView.setTextColor(ColorUtils.setAlphaComponent(iconColor, isDark ? 150 : 140));
         }
+        hintView.setTextColor(ColorUtils.setAlphaComponent(iconColor, isDark ? 150 : 140));
 
         if (useGlassOrBlur) {
             blurredBackground.updateColors();

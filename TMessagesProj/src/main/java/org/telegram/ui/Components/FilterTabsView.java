@@ -741,11 +741,16 @@ public class FilterTabsView extends FrameLayout {
                     }
                 } else if ((counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_GLASS
                         || counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_FLOATING) && !editingCounter) {
+                    final int savedColor = counterPaint.getColor();
                     final int savedAlpha = counterPaint.getAlpha();
                     final boolean isDark = Theme.isCurrentThemeDark();
                     final float badgeRadius = counterHeightPx / 2f;
-                    counterPaint.setAlpha((int) (savedAlpha * (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_FLOATING ? (isDark ? 0.30f : 0.22f) : (isDark ? 0.24f : 0.16f))));
+                    if (isLagramFilledPill && lagramActiveProgress > 0f) {
+                        counterPaint.setColor(ColorUtils.blendARGB(savedColor, lagramCachedActiveInk, lagramActiveProgress));
+                    }
+                    counterPaint.setAlpha((int) (savedAlpha * (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_FLOATING ? (isDark ? 0.30f : 0.24f) : (isDark ? 0.26f : 0.18f))));
                     canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
+                    counterPaint.setColor(savedColor);
                     counterPaint.setAlpha(savedAlpha);
                     if (counterText != null) {
                         textCounterPaint.setColor(textPaint.getColor());
