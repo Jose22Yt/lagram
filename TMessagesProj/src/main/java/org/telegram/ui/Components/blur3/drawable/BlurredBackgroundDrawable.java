@@ -373,15 +373,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (labEnabled()) {
             // The chat's appearance controls the base, even on a white wallpaper.
             labDark = labTheme != null ? labTheme.isDark() : Theme.isCurrentThemeDark();
-            // The shader or fallback supplies the body. Never tint or outline it twice.
+            // 07 Smoked Crystal + P3 Corte de Horizonte: zero external shadow, zero 360° outline.
             backgroundColor = Color.TRANSPARENT;
-            shadowColor = labDark ? 0x44000000 : 0x17172315;
+            shadowColor = Color.TRANSPARENT;
             outlineShadowColor = Color.TRANSPARENT;
             outlineColor = Color.TRANSPARENT;
             outlineWidth = 0f;
             strokeColorTop = Color.TRANSPARENT;
             strokeColorBottom = Color.TRANSPARENT;
-            setShadowParams(dpf2(labDark ? 4.7f : 3f), 0, dpf2(labDark ? 1.5f : .85f));
+            setShadowParams(0f, 0f, 0f);
         }
         rimFromColors = null;
         if (renderNodeImpl != null) {
@@ -1000,9 +1000,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         impl.draw(canvas, drawn);
         if (labEnabled()) {
-            if (labLayer == null) labLayer = new GlassLabLayer();
-            labLayer.draw(canvas, boundProps.body, boundProps.radii[0],
-                org.telegram.messenger.AndroidUtilities.density, labRole, labDark, getAlpha(), impl == renderNodeImpl && labGpu);
+            // When GPU AGSL shader is active (labGpu), 07 Smoked Crystal + P3 Corte de Horizonte
+            // is rendered directly at native 1x HD with live backdrop luminance awareness.
+            if (!(impl == renderNodeImpl && labGpu)) {
+                if (labLayer == null) labLayer = new GlassLabLayer();
+                labLayer.draw(canvas, boundProps.body, boundProps.radii[0],
+                    org.telegram.messenger.AndroidUtilities.density, labRole, labDark, getAlpha(), false);
+            }
         } else {
             drawRim(canvas, getAlpha() / 255f);
         }

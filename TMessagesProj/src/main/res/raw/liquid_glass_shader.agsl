@@ -43,13 +43,19 @@ half4 main(in float2 fragCoord) {
   bool knownTone = opt_tone.y >= 0.0;
   bool isDark = opt_tone.y > 0.5;
 
-  // Apple iOS 27 Liquid Glass: crystal-clear transparent glass lens (zero extra blur)
-  // that visibly warps & refracts the background across pills ("píldoras") and circles ("bolitas").
+  // Lagram 07 Smoked Crystal + P3 Corte de Horizonte (1:1 port of approved visual reference):
+  // - Smooth 13-tap 2-ring Gaussian optical depth (zero double-vision ghosting)
+  // - Monotonic edge-to-center refraction (zero fold-back, calm readable center)
+  // - Uniform smoked crystal body (zero white center patch)
+  // - P3 Corte de Horizonte: luminous upper horizon + invisible sides (0%) + clean inner lower optical lip + ZERO external shadow
   if (opt_tone.x > 1.5) {
     bool isLiquidMode40 = opt_spatial.w > 0.001;
-    float bend40 = opt_spatial.x;
-    float rimScale40 = opt_spatial.y;
-    float washScale40 = opt_custom.z;
+    float warpMul = opt_spatial.x;
+    float twistMul = opt_spatial.y;
+    float botMul = opt_custom.x;
+    float topMul = opt_custom.y;
+    float fillDelta = opt_custom.z - 0.18;
+
     float r40 = max(min(radius.x, min(size.x, size.y)), 1.0);
     float2 v40 = max(abs(p) - size + r40, 0.0);
     float len40 = length(v40);
@@ -60,31 +66,28 @@ half4 main(in float2 fragCoord) {
     float yNorm40 = clamp(p.y / max(size.y, 1.0), -1.0, 1.0);
     float3 src40;
 
-    // Edge-to-center optical zone:
-    // rimZone = 1.0 at the outer glass border (strong crystal-clear transparent refraction),
-    // smoothly fading to 0.0 in the calm center core so pills & circles NEVER disappear.
-    float rimStart40 = mix(0.34, 0.26, isDisk40);
-    float rimZone40 = smoothstep(rimStart40, 0.96, tRim);
+    float rimStart40 = mix(0.38, 0.28, isDisk40);
+    float rimZone40 = smoothstep(rimStart40, 0.97, tRim);
     float centerCore40 = 1.0 - rimZone40;
 
-    if (isLiquidMode40 && bend40 > 0.001) {
-      // 1) Optical meniscus refraction starts at the outer edge and fades smoothly to ZERO in the center core
-      float2 rimShift = float2(0.0);
-      float rimCurve = rimZone40 * rimZone40 * (1.22 - 0.32 * rimZone40);
-      if (len40 > 0.001 && rimZone40 > 0.001) {
+    if (isLiquidMode40) {
+      // 1) Monotonic optical refraction (07 Smoked Crystal)
+      float2 shift40 = -p * (0.018 * twistMul);
+      if (len40 > 0.001 && rimZone40 > 0.001 && warpMul > 0.001) {
         float2 n40 = sign(p) * (v40 / len40);
-        float lensStrength = mix(mix(0.28, 0.38, capCurve), 0.42, isDisk40);
-        rimShift = -n40 * (r40 * bend40 * rimScale40 * lensStrength * rimCurve);
+        float rimCurve = rimZone40 * rimZone40 * (1.20 - 0.30 * rimZone40);
+        float pillStr = mix(0.24, 0.35, capCurve);
+        float lensStr = mix(pillStr, 0.38, isDisk40) * warpMul;
+        shift40 -= n40 * (r40 * lensStr * rimCurve);
       }
 
-      float2 pRef = fragCoord + rimShift;
+      float2 pRef = fragCoord + shift40;
       float3 c0 = float3(sampleRgb(pRef, uvMin, uvMax));
 
-      // 2) True 13-tap 2-ring Gaussian optical softness (ZERO double-vision ghosting):
-      //    Silky ~2.0dp depth-of-field in the calm center, tapering to crisp ~0.6dp at the refractive rim.
-      float dpUnit = max(r40 / 22.0, 0.5);
-      float r1 = mix(0.55, 1.15, centerCore40) * dpUnit;
-      float r2 = mix(1.05, 2.20, centerCore40) * dpUnit;
+      // 2) True 13-tap 2-ring Gaussian optical softness matching coreBlurPx=2.8 / rimBlurPx=0.8 (ZERO ghosting)
+      float dpUnit = max(opt_extra.z, 0.5);
+      float r1 = mix(0.45, 1.45, centerCore40) * dpUnit;
+      float r2 = mix(0.85, 2.80, centerCore40) * dpUnit;
       float d2 = r2 * 0.7071;
       float3 ringIn = 0.25 * (
           float3(sampleRgb(pRef + float2( r1,  r1 * 0.42), uvMin, uvMax))
@@ -103,45 +106,64 @@ half4 main(in float2 fragCoord) {
         + float3(sampleRgb(pRef + float2(-d2, -d2), uvMin, uvMax))
       );
       float3 gauss40 = 0.18 * c0 + 0.46 * ringIn + 0.36 * ringOut;
-      src40 = mix(c0, gauss40, mix(0.28, 0.92, centerCore40));
+      src40 = mix(c0, gauss40, mix(0.32, 0.96, centerCore40));
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
 
+    // 3) 07 Smoked Crystal uniform color & smoked tint (ZERO white center patch)
     float3 lum40 = float3(0.2126, 0.7152, 0.0722);
     float y40 = dot(src40, lum40);
     float hi40 = max(src40.r, max(src40.g, src40.b));
     float lo40 = min(src40.r, min(src40.g, src40.b));
     float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
 
-    float sat40 = isLiquidMode40 ? (isDark ? 0.96 : 1.14) : (isDark ? 0.60 : 1.50);
+    float sat40 = isLiquidMode40 ? (isDark ? 0.92 : 1.06) : (isDark ? 0.65 : 1.30);
     float3 tone40 = isDark ? src40 : clamp(src40 * 1.015 + 0.008, 0.0, 1.0);
     float3 back40 = clamp(mix(float3(dot(tone40, lum40)), tone40, sat40), 0.0, 1.0);
 
     float whiteBg40 = smoothstep(0.74, 0.96, y40);
-    float peak40 = (250.0 - 14.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
+    float peak40 = (251.0 - 15.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
     float3 tint40 = isDark
-        ? clamp(float3(28.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 14.0 / 255.0, 52.0 / 255.0)
-        : mix(float3(peak40) + 0.65 * gain40 * (src40 - hi40), float3(0.946, 0.962, 0.972), whiteBg40 * 0.65);
+        ? clamp(float3(26.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 12.0 / 255.0, 54.0 / 255.0)
+        : mix(float3(peak40) + 0.62 * gain40 * (src40 - hi40), float3(0.935, 0.954, 0.968), whiteBg40 * 0.88);
 
-    // Seamless uniform crystal glass tint across the entire pill/circle (ZERO white center patch or seam).
-    // Only the optical lens refraction fades from the border inward to the calm center.
-    float baseWash40 = isLiquidMode40
-        ? (isDark ? 0.36 : (0.13 + 0.12 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.08 * whiteBg40))
-        : (isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
-    float wash40 = isLiquidMode40 ? clamp(baseWash40 * washScale40, 0.0, 0.92) : baseWash40;
+    float washBase40 = isLiquidMode40
+        ? (isDark ? 0.54 : clamp(0.22 + 0.09 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.18 * whiteBg40, 0.0, 1.0))
+        : (isDark ? 0.72 : (0.34 + 0.16 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
+    float wash40 = isLiquidMode40 ? clamp(washBase40 + fillDelta * 0.65, 0.0, 0.96) : washBase40;
 
     float3 col40 = mix(back40, tint40, wash40);
 
-    // Subtle, seamless 3D thickness depth without any white glow in the center
+    // Subtle lower thickness cushion
     if (isLiquidMode40) {
-      float lowerCushion = smoothstep(-0.10, 0.98, yNorm40);
-      if (isDark) {
-        col40 *= (1.0 - 0.07 * lowerCushion * (0.4 + 0.6 * rimZone40));
-      } else {
-        float depthWeight = 0.026 + 0.048 * whiteBg40;
-        col40 *= (1.0 - depthWeight * lowerCushion);
-      }
+      float lower = smoothstep(-0.12, 0.98, yNorm40);
+      float depthK = isDark
+          ? (0.085 * 1.45 * lower)
+          : ((0.085 * 0.55 + 0.085 * 1.15 * whiteBg40) * lower);
+      col40 = clamp(col40 * (1.0 - depthK), 0.0, 1.0);
+    }
+
+    // 4) P3 Corte de Horizonte directional bevel (upper horizon shine + invisible sides + refined inner lower lip)
+    float dDp = (r40 - len40) / max(opt_extra.z, 0.25);
+    if (dDp >= 0.0 && dDp < 5.5) {
+      float ny40 = (len40 > 0.001) ? ((v40.y == 0.0) ? 0.0 : sign(p.y) * (v40.y / len40)) : 0.0;
+      float up40 = 0.5 - 0.5 * ny40;
+      float topHalf = smoothstep(0.52, 0.96, up40);
+      float botHalf = smoothstep(0.52, 0.96, 1.0 - up40);
+      float filT = (dDp - 0.72) / 0.55;
+      float fil = exp(-filT * filT);
+      float shine = clamp(topHalf * 0.68 * fil * (isDark ? 0.54 : 0.96) * topMul, 0.0, 1.0);
+
+      float lipT = (dDp - 0.62) / 0.52;
+      float darkLip = clamp(botHalf * exp(-lipT * lipT) * (isDark ? 0.36 : (0.19 + 0.18 * whiteBg40)) * botMul, 0.0, 1.0);
+
+      float rebT = (dDp - 1.95) / 0.85;
+      float innerBounce = clamp(botHalf * exp(-rebT * rebT) * (isDark ? 0.10 : 0.14) * topMul, 0.0, 1.0);
+
+      float totalShine = clamp(shine + innerBounce, 0.0, 1.0);
+      col40 = clamp(col40 + (1.0 - col40) * totalShine, 0.0, 1.0);
+      col40 = clamp(col40 * (1.0 - darkLip), 0.0, 1.0);
     }
 
     return half4(half3(clamp(col40, 0.0, 1.0)), 1.0);

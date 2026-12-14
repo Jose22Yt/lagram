@@ -252,9 +252,7 @@ public class LiquidGlassEffect {
                 : 0.65f * clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f, 0.0f, 1.5f);
             final float sideContactScale = clamp(org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f, 0.0f, 1.5f);
             final float whiteRimUniform = clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f, 0.0f, 1.5f);
-            final float fillUniform = isLab
-                ? clamp(org.telegram.messenger.LagramConfig.glassInteriorFill / 18f, 0.0f, 3.0f)
-                : clamp(org.telegram.messenger.LagramConfig.glassInteriorFill / 100f, 0.0f, 1.0f);
+            final float fillUniform = clamp(org.telegram.messenger.LagramConfig.glassInteriorFill / 100f, 0.0f, 1.0f);
             this.lastOnFrostedSource = onFrostedSource;
             final float blurSpreadScale = onFrostedSource ? 0.45f : 1.0f;
             final float coreBlurPx = onFrostedSource ? 0.0f : (1.44f * pxPerDp);

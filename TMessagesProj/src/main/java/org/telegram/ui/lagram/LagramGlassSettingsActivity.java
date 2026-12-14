@@ -221,7 +221,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
                     "Liquid Glass (Vidrio transparente)",
-                    "Cristal transparente estilo iOS 27 con lente óptico real que deforma el fondo en píldoras y bolitas",
+                    "Vidrio 07 Smoked Crystal + bisel P3 Corte de Horizonte (sin sombras debajo ni bordes laterales)",
                     liquidEnabled
             ));
         }
@@ -231,7 +231,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(UItem.asHeader("Personalización de Liquid Glass"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
-                    "Intensidad del lente (Refracción)",
+                    "Refracción de borde",
                     0, 200, LagramConfig.glassSpatialCoreWarp, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialCoreWarp) return;
@@ -241,7 +241,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_SPATIAL_TWIST,
-                    "Curvatura de bordes y bolitas",
+                    "Curvatura óptica",
                     0, 160, LagramConfig.glassSpatialTwist, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialTwist) return;
@@ -251,7 +251,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_FILL,
-                    "Tinte y opacidad del vidrio",
+                    "Cuerpo ahumado (Relleno)",
                     0, 100, LagramConfig.glassInteriorFill, 18, "%",
                     value -> {
                         if (value == LagramConfig.glassInteriorFill) return;
@@ -261,7 +261,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
-                    "Brillo especular del borde",
+                    "Filo luminoso superior",
                     0, 150, LagramConfig.glassTopBottomWhiteRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
@@ -271,7 +271,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_BLACK_RIM,
-                    "Contraste y sombra lateral",
+                    "Labio óptico inferior",
                     0, 150, LagramConfig.glassSideBlackRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSideBlackRim) return;
@@ -279,7 +279,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                         notifyGlassTuningChanged();
                     }
             ));
-            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Liquid Glass"));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer por defecto (07 + P3)"));
             items.add(UItem.asShadow(null));
         }
     }
