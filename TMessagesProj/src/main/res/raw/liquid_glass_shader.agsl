@@ -43,59 +43,54 @@ half4 main(in float2 fragCoord) {
   bool knownTone = opt_tone.y >= 0.0;
   bool isDark = opt_tone.y > 0.5;
 
-  // Apple iOS 27 Liquid Glass: real Snell's law meniscus refraction + subtle rim dispersion
-  // over crisp glassSource (when Liquid Glass is ON), or clean frosted tint (when Blur-only).
+  // Apple iOS 27 Liquid Glass: true curved-glass meniscus refraction + silky optical diffusion
+  // over crisp glassSource (Liquid Glass ON), or clean frosted glass (Blur-only).
   if (opt_tone.x > 1.5) {
     float bend40 = opt_spatial.x;
+    float pxPerDp40 = max(opt_extra.z, 1.0);
     float r40 = max(min(radius.x, min(size.x, size.y)), 1.0);
     float2 v40 = max(abs(p) - size + r40, 0.0);
     float len40 = length(v40);
     float tRim = clamp(len40 / r40, 0.0, 1.0);
-    float3 src40;
-
     float pillAspect = size.x / max(size.y, 1.0);
-    float isDisk40 = 1.0 - smoothstep(1.04, 1.22, pillAspect); // 1.0 for circular buttons ("bolitas"), 0.0 for wide pills
-    float capCurve = (len40 > 0.001) ? clamp(v40.x / len40, 0.0, 1.0) : 0.0; // 1.0 on pill end-caps, 0.0 on straight top/bottom
+    float isDisk40 = 1.0 - smoothstep(1.04, 1.22, pillAspect);
+    float capCurve = (len40 > 0.001) ? clamp(v40.x / len40, 0.0, 1.0) : 0.0;
+    float3 src40;
     float rimCaustic = 0.0;
 
     if (bend40 > 0.001 && len40 > 0.001) {
-      // Analytical Snell's law optical lens (IOR = 1.48, eta = 1/1.48)
-      // Circles ("bolitas"): full 3D spherical convex drop lens across 360°.
-      // Wide pills ("píldoras"): calm crystal center slab + steep cylindrical top/bottom bevel + stronger 2D curved end-caps.
-      const float eta40 = 0.67567568;
+      // Thick convex glass rim physics (IOR = 1.48):
+      // - Center stays softly magnified & optically silky (no raw sticker harshness).
+      // - Outer curved bevel bends background edges strongly along the pill/circle contour.
       float2 n40 = sign(p) * (v40 / len40);
       float t2 = tRim * tRim;
       float t3 = t2 * tRim;
       float t4 = t2 * t2;
 
-      float diskProfile = 0.28 * tRim + 0.72 * t3;
-      float pillStraightProfile = 0.04 * tRim + 0.96 * t4;
-      float pillCapProfile = 0.14 * tRim + 0.86 * t3;
-      float pillProfile = mix(pillStraightProfile, pillCapProfile, capCurve);
-      float lensProfile = mix(pillProfile, diskProfile, isDisk40);
+      // Stronger 360° dome on circles ("bolitas"); smooth slab + pronounced bevel & corner wrap on pills ("píldoras")
+      float rimCurve = mix(mix(t4, t3, capCurve), 0.25 * t2 + 0.75 * t3, isDisk40);
+      float lensStrength = mix(mix(0.68, 0.92, capCurve), 0.96, isDisk40);
+      float2 shiftVec = -n40 * (r40 * bend40 * lensStrength * rimCurve);
+      float2 pRef = fragCoord + shiftVec;
 
-      float2 slope40 = n40 * (0.95 * lensProfile);
-      float nz40 = sqrt(max(0.0, 1.0 - dot(slope40, slope40)));
-      float sk40 = sqrt(max(0.0, 1.0 - eta40 * eta40 * (1.0 - nz40 * nz40)));
-      float2 rayXY = (eta40 * nz40 - sk40) * slope40 / max(eta40 + (sk40 - eta40 * nz40) * nz40, 0.001);
+      // Silky optical glass diffusion (5-tap cross kernel ~2.6dp; tighter at sharp refracted rim)
+      float blurR = pxPerDp40 * mix(2.8, 1.1, rimCurve);
+      float3 c0 = float3(sampleRgb(pRef, uvMin, uvMax));
+      float3 c1 = float3(sampleRgb(pRef + float2( blurR,  blurR * 0.6), uvMin, uvMax));
+      float3 c2 = float3(sampleRgb(pRef + float2(-blurR,  blurR * 0.6), uvMin, uvMax));
+      float3 c3 = float3(sampleRgb(pRef + float2( blurR * 0.6, -blurR), uvMin, uvMax));
+      float3 c4 = float3(sampleRgb(pRef + float2(-blurR * 0.6, -blurR), uvMin, uvMax));
+      src40 = c0 * 0.36 + (c1 + c2 + c3 + c4) * 0.16;
 
-      float diskDepth = 0.34 + 0.84 * t3;
-      float pillDepth = mix(0.14 + 0.66 * t4, 0.26 + 0.82 * t3, capCurve);
-      float depth40 = r40 * bend40 * mix(pillDepth, diskDepth, isDisk40) * (1.0 - 0.12 * t4);
-      float2 shiftVec = depth40 * rayXY;
-
-      // Chromatic prism dispersion: strongest on circular rims & pill semicircular end-caps
-      float dispStrength = mix(mix(0.032, 0.072, capCurve), 0.078, isDisk40);
-      float disp = dispStrength * t3;
-      if (disp > 0.004) {
-        half rCh = sampleRgb(fragCoord + shiftVec * (1.0 + disp), uvMin, uvMax).r;
-        half gCh = sampleRgb(fragCoord + shiftVec, uvMin, uvMax).g;
-        half bCh = sampleRgb(fragCoord + shiftVec * (1.0 - disp), uvMin, uvMax).b;
-        src40 = float3(rCh, gCh, bCh);
-      } else {
-        src40 = float3(sampleRgb(fragCoord + shiftVec, uvMin, uvMax));
+      // Subtle optical chromatic dispersion right along the steepest glass rim
+      float disp = mix(mix(0.05, 0.10, capCurve), 0.11, isDisk40) * t3;
+      if (disp > 0.008) {
+        float rCh = float(sampleRgb(fragCoord + shiftVec * (1.0 + disp), uvMin, uvMax).r);
+        float bCh = float(sampleRgb(fragCoord + shiftVec * (1.0 - disp), uvMin, uvMax).b);
+        src40 = mix(src40, float3(rCh, src40.g, bCh), 0.55);
       }
-      rimCaustic = smoothstep(0.72, 0.98, tRim) * mix(mix(0.07, 0.13, capCurve), 0.14, isDisk40);
+
+      rimCaustic = smoothstep(0.68, 0.98, tRim) * mix(mix(0.08, 0.15, capCurve), 0.16, isDisk40);
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
@@ -104,27 +99,24 @@ half4 main(in float2 fragCoord) {
     float y40 = dot(src40, lum40);
     float hi40 = max(src40.r, max(src40.g, src40.b));
     float lo40 = min(src40.r, min(src40.g, src40.b));
-    float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
+    float gain40 = min(0.58, 60.0 / max(1.0, 255.0 * (hi40 - lo40)));
 
-    // Crystal-clear optical glass tone (vibrant refracted body, light luminous wash — never milky fog)
-    float sat40 = (bend40 > 0.001) ? (isDark ? 0.92 : 1.32) : (isDark ? 0.62 : 1.55);
-    float3 tone40 = isDark ? src40 : clamp(src40 * 1.04 + 0.025, 0.0, 1.0);
+    float sat40 = (bend40 > 0.001) ? (isDark ? 0.88 : 1.24) : (isDark ? 0.60 : 1.50);
+    float3 tone40 = isDark ? src40 : clamp((0.86 * src40 + 0.08) * 1.04, 0.0, 1.0);
     float3 back40 = clamp(mix(float3(dot(tone40, lum40)), tone40, sat40), 0.0, 1.0);
 
-    float peak40 = (252.0 - 16.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
+    float peak40 = (252.0 - 18.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
     float3 tint40 = isDark
-        ? clamp(float3(32.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 16.0 / 255.0, 54.0 / 255.0)
-        : float3(peak40) + 0.65 * gain40 * (src40 - hi40);
+        ? clamp(float3(34.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 18.0 / 255.0, 56.0 / 255.0)
+        : float3(peak40) + 0.72 * gain40 * (src40 - hi40);
 
-    // Lighter translucent wash in Liquid Glass mode so real refracted shapes stay crystal-clear
+    // Balanced Apple Liquid Glass veil: crisp refraction & vivid colors without harsh sticker edges
     float wash40 = (bend40 > 0.001)
-        ? (isDark ? 0.44 : (0.14 + 0.16 * clamp((145.0 - 255.0 * y40) / 120.0, 0.0, 1.0)))
-        : (isDark ? 0.76 : (0.34 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
+        ? (isDark ? 0.52 : (0.24 + 0.18 * clamp((150.0 - 255.0 * y40) / 115.0, 0.0, 1.0)))
+        : (isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
 
-    // Subtle Fresnel inner glass glow near curved rim
-    float fresnel40 = (bend40 > 0.001) ? ((0.06 * tRim * tRim * tRim + rimCaustic) * (isDark ? 0.62 : 1.0)) : 0.0;
-    float3 glassCol = mix(back40, tint40, wash40);
-    glassCol = clamp(glassCol + float3(fresnel40), 0.0, 1.0);
+    float fresnel40 = (bend40 > 0.001) ? ((0.05 * tRim * tRim * tRim + rimCaustic) * (isDark ? 0.58 : 1.0)) : 0.0;
+    float3 glassCol = clamp(mix(back40, tint40, wash40) + float3(fresnel40), 0.0, 1.0);
     return half4(half3(glassCol), 1.0);
   }
 
