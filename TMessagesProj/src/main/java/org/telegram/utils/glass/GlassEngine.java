@@ -314,11 +314,15 @@ public class GlassEngine {
         }
 
         if (glassSettings != null && glassSettings.isBlurEnabled) {
+            // Never break out of ReferenceList's reusable iterator early (breaks leave isIterating=true and throw IllegalStateException on the next frame).
+            boolean anyAnimating = false;
             for (RecyclerListView recyclerListView : recyclerListViews) {
                 if (recyclerListView.isAnimating()) {
-                    otherGenerationId++;
-                    break;
+                    anyAnimating = true;
                 }
+            }
+            if (anyAnimating) {
+                otherGenerationId++;
             }
         }
 
