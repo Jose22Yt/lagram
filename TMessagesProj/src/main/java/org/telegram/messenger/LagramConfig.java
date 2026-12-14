@@ -2811,7 +2811,7 @@ public final class LagramConfig {
         return profileMusicSync;
     }
 
-    public static float getProfileGiftSizeScale() {
+    public static float getProfileGiftBubbleScale() {
         switch (profileGiftBubbleSize) {
             case 0: return 0.85f;
             case 2: return 1.15f;
