@@ -161,7 +161,7 @@ public class FilterTabsView extends FrameLayout {
             final int counterResultWidth;
             final int countWidth = measureLagramCounterWidth(c);
             if (countWidth > 0) {
-                counterResultWidth = countWidth + dp(-2);
+                counterResultWidth = countWidth + dp(5);
             } else {
                 counterResultWidth = !isDefault && isEditing ? dp(TAB_COUNTER_HEIGHT - 5) : 0;
             }
@@ -575,7 +575,7 @@ public class FilterTabsView extends FrameLayout {
             }
 
             tabCounterVisible = (countWidth != 0 && !animateCounterRemove) ? (counterText != null ? 1.0f : editingStartAnimationProgress) : 0;
-            tabWidth = currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp(-2 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
+            tabWidth = currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp(5 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
             float textX = (getMeasuredWidth() - tabWidth) / 2f;
             if (animateTextX) {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
@@ -661,11 +661,13 @@ public class FilterTabsView extends FrameLayout {
                     x = textX + titleWidth + dp(5);
                 }
                 final int counterHeightPx = counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_FLOATING
-                        ? dp(14)
-                        : (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_GLASS ? dp(17) : dp(TAB_COUNTER_HEIGHT));
+                        ? dp(compactBar ? 13 : 14)
+                        : (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_GLASS
+                                ? dp(compactBar ? 15.5f : 17)
+                                : dp(compactBar ? 15.5f : TAB_COUNTER_HEIGHT));
                 int countTop = (getMeasuredHeight() - counterHeightPx) / 2;
                 if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_FLOATING && !(showRemove && (isEditing || editingStartAnimationProgress != 0))) {
-                    countTop = Math.max(dp(4), countTop - dp(3.5f));
+                    countTop = Math.max(dp(compactBar ? 2 : 4), countTop - dp(compactBar ? 2.5f : 3.5f));
                 }
 
                 if (showRemove && (isEditing || editingStartAnimationProgress != 0) && counterText == null) {
@@ -1491,7 +1493,8 @@ public class FilterTabsView extends FrameLayout {
         unreadOnlyBannerVisible = visible;
         if (visible && unreadOnlyBanner == null) {
             unreadOnlyBanner = new UnreadOnlyBanner(getContext());
-            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, TABS_HEIGHT_DP, 0, 0));
+            final int initialTabsH = org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
+            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, initialTabsH, 0, 0));
         }
         if (unreadOnlyBannerAnimator != null) {
             unreadOnlyBannerAnimator.cancel();
@@ -2412,7 +2415,20 @@ public class FilterTabsView extends FrameLayout {
             }
         }
         final int tabsH = org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
-        final int height = getPaddingTop() + dp(tabsH) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int tabsHPx = dp(tabsH);
+        if (listView != null) {
+            ViewGroup.LayoutParams lvLp = listView.getLayoutParams();
+            if (lvLp != null && lvLp.height != tabsHPx) {
+                lvLp.height = tabsHPx;
+            }
+        }
+        if (unreadOnlyBanner != null && unreadOnlyBanner.getLayoutParams() instanceof MarginLayoutParams) {
+            MarginLayoutParams bLp = (MarginLayoutParams) unreadOnlyBanner.getLayoutParams();
+            if (bLp.topMargin != tabsHPx) {
+                bLp.topMargin = tabsHPx;
+            }
+        }
+        final int height = getPaddingTop() + tabsHPx + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
