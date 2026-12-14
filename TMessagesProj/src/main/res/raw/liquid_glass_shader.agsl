@@ -57,26 +57,39 @@ half4 main(in float2 fragCoord) {
     float pillAspect = size.x / max(size.y, 1.0);
     float isDisk40 = 1.0 - smoothstep(1.04, 1.22, pillAspect);
     float capCurve = (len40 > 0.001) ? clamp(v40.x / len40, 0.0, 1.0) : 0.0;
+    float yNorm40 = clamp(p.y / max(size.y, 1.0), -1.0, 1.0);
     float3 src40;
 
     if (isLiquidMode40 && bend40 > 0.001) {
-      // 1) Gentle convex glass dome magnification across the interior
-      float2 domeShift = -p * (bend40 * mix(0.055, 0.11, isDisk40));
+      // 1) Gentle convex glass dome magnification across the interior (never distorts text into blobs)
+      float2 domeShift = -p * (bend40 * mix(0.032, 0.068, isDisk40));
 
-      // 2) Strong curved meniscus refraction along the glass rim & rounded corners
+      // 2) Strictly monotonic, non-folding meniscus refraction along the curved glass bevel
+      //    Max slope stays well below 1.0 so text NEVER folds back or stretches into vertical spikes.
       float2 rimShift = float2(0.0);
       float t2 = tRim * tRim;
-      float t3 = t2 * tRim;
+      float rimCurve = t2 * (1.28 - 0.48 * tRim);
       if (len40 > 0.001) {
         float2 n40 = sign(p) * (v40 / len40);
-        float rimCurve = mix(mix(t3 * tRim, t3, capCurve), 0.28 * t2 + 0.72 * t3, isDisk40);
-        float lensStrength = mix(mix(0.56, 0.74, capCurve), 0.78, isDisk40);
+        float lensStrength = mix(mix(0.24, 0.34, capCurve), 0.38, isDisk40);
         rimShift = -n40 * (r40 * bend40 * rimScale40 * lensStrength * rimCurve);
       }
 
-      // Clean crystal-clear refracted sample (ZERO rainbow RGB fringing, ZERO center fold-back)
       float2 pRef = fragCoord + domeShift + rimShift;
       src40 = float3(sampleRgb(pRef, uvMin, uvMax));
+
+      // 3) Grazing-angle optical micro-softening ONLY in the outer curved bezel (center stays 100% crisp)
+      if (tRim > 0.48) {
+        float rimSoft = smoothstep(0.48, 1.0, tRim);
+        float eps = rimSoft * 1.25 * max(r40 / 22.0, 0.5);
+        float3 ring40 = 0.25 * (
+            float3(sampleRgb(pRef + float2(eps, 0.0), uvMin, uvMax))
+          + float3(sampleRgb(pRef - float2(eps, 0.0), uvMin, uvMax))
+          + float3(sampleRgb(pRef + float2(0.0, eps), uvMin, uvMax))
+          + float3(sampleRgb(pRef - float2(0.0, eps), uvMin, uvMax))
+        );
+        src40 = mix(src40, ring40, 0.52 * rimSoft);
+      }
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
@@ -87,23 +100,41 @@ half4 main(in float2 fragCoord) {
     float lo40 = min(src40.r, min(src40.g, src40.b));
     float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
 
-    float sat40 = isLiquidMode40 ? (isDark ? 0.96 : 1.16) : (isDark ? 0.60 : 1.50);
-    float3 tone40 = isDark ? src40 : clamp(src40 * 1.03 + 0.015, 0.0, 1.0);
+    float sat40 = isLiquidMode40 ? (isDark ? 0.96 : 1.15) : (isDark ? 0.60 : 1.50);
+    float3 tone40 = isDark ? src40 : clamp(src40 * 1.02 + 0.01, 0.0, 1.0);
     float3 back40 = clamp(mix(float3(dot(tone40, lum40)), tone40, sat40), 0.0, 1.0);
 
+    float whiteBg40 = smoothstep(0.72, 0.96, y40);
     float peak40 = (252.0 - 16.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
     float3 tint40 = isDark
         ? clamp(float3(28.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 14.0 / 255.0, 52.0 / 255.0)
-        : float3(peak40) + 0.65 * gain40 * (src40 - hi40);
+        : mix(float3(peak40) + 0.65 * gain40 * (src40 - hi40), float3(0.945, 0.962, 0.972), whiteBg40 * 0.65);
 
-    // Ultra-clean transparent glass tint (no frosted veil) in Liquid Glass mode; frosted veil in Blur-only
     float baseWash40 = isLiquidMode40
-        ? (isDark ? 0.34 : (0.08 + 0.14 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0)))
+        ? (isDark ? 0.34 : (0.09 + 0.14 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.08 * whiteBg40))
         : (isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
     float wash40 = isLiquidMode40 ? clamp(baseWash40 * washScale40, 0.0, 0.92) : baseWash40;
 
-    half3 glassCol = half3(mix(back40, tint40, wash40));
-    return half4(glassCol, 1.0);
+    float3 col40 = mix(back40, tint40, wash40);
+
+    // 4) Real 3D optical glass volume (upper dome specular lift + lower/curved thickness depth)
+    //    Keeps pills & circular buttons unmistakably 3D even when floating over pure white chat bubbles.
+    if (isLiquidMode40) {
+      float upperDome = smoothstep(0.05, 0.92, -yNorm40) * (1.0 - 0.35 * tRim);
+      float lowerCushion = smoothstep(0.05, 0.96, yNorm40);
+      float bevelThickness = smoothstep(0.42, 0.98, tRim);
+      if (isDark) {
+        col40 += float3(0.048) * upperDome;
+        col40 *= (1.0 - 0.10 * lowerCushion * (0.45 + 0.55 * bevelThickness));
+      } else {
+        float depthWeight = 0.048 + 0.058 * whiteBg40;
+        float volumeShadow = depthWeight * (0.42 * lowerCushion + 0.58 * bevelThickness * (0.38 + 0.62 * clamp(yNorm40 + 0.35, 0.0, 1.0)));
+        col40 += float3(0.062 * (1.0 - 0.45 * whiteBg40)) * upperDome;
+        col40 *= (1.0 - volumeShadow);
+      }
+    }
+
+    return half4(half3(clamp(col40, 0.0, 1.0)), 1.0);
   }
 
   // Exact V33 capsule geometry for pills/circles; rounded-rect SDF for non-pill tall sheets/cards.
