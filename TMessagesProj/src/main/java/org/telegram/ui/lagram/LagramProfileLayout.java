@@ -5,6 +5,7 @@ import android.graphics.RectF;
 /** Layout of the profile actions row: wide primary Liquid Glass pill + large circular Liquid Glass buttons. */
 public final class LagramProfileLayout {
     public static final float MAX_BUTTON_SIZE_DP = 54f;
+    public static final float CIRCULAR_BUTTON_SIZE_DP = 52f;
     public static final float SINGLE_PILL_MAX_WIDTH_DP = 220f;
     public static final float MIN_PILL_WIDTH_DP = 122f;
     public static final float DEFAULT_GAP_DP = 10f;
@@ -82,10 +83,26 @@ public final class LagramProfileLayout {
     }
 
     public static void actionCircle(RectF slot, RectF out, float density, float captionHeight) {
-        // Reserve the caption even during collapse; never turn a circle into an oval
-        // or let it overlap the caption or its neighbouring action.
+        if (slot.width() <= 0f || slot.height() <= 0f) {
+            float cx = slot.centerX();
+            float cy = slot.centerY();
+            out.set(cx, cy, cx, cy);
+            return;
+        }
+        if (captionHeight <= 0f) {
+            // Icon-only circular button: centered vertically in the slot at up to 52dp,
+            // scaling cleanly on narrow screens or scroll collapse without ever overlapping neighbours.
+            float diameter = Math.max(0f, Math.min(CIRCULAR_BUTTON_SIZE_DP * density,
+                    Math.min(slot.width() - 4f * density, slot.height())));
+            float left = slot.centerX() - diameter * .5f;
+            float top = slot.centerY() - diameter * .5f;
+            out.set(left, top, left + diameter, top + diameter);
+            return;
+        }
+        // Captioned circular button: reserve the caption even during collapse; never turn a circle
+        // into an oval or let it overlap the caption or its neighbouring action.
         float captionReserve = Math.max(20f * density, captionHeight + 3f * density);
-        float diameter = Math.max(0f, Math.min(48f * density,
+        float diameter = Math.max(0f, Math.min(CIRCULAR_BUTTON_SIZE_DP * density,
                 Math.min(slot.width() - 6f * density, slot.height() - captionReserve)));
         float left = slot.centerX() - diameter * .5f;
         out.set(left, slot.top, left + diameter, slot.top + diameter);

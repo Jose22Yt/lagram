@@ -34,11 +34,13 @@ public class LagramProfileLayoutTest {
                     RectF circle = new RectF();
                     LagramProfileLayout.actionCircle(slot, circle, density);
                     assertEquals(circle.width(), circle.height(), .001f);
-                    assertEquals(slot.centerX(), circle.centerX(), .001f);
-                    assertTrue(circle.width() <= 48 * density + .001f);
-                    assertTrue(circle.left >= slot.left && circle.right <= slot.right);
-                    assertTrue(circle.bottom <= slot.bottom + .001f);
-                    if (height >= 20) assertTrue(circle.bottom <= slot.bottom - 20 * density + .001f);
+                    if (height > 0) {
+                        assertEquals(slot.centerX(), circle.centerX(), .001f);
+                        assertEquals(slot.centerY(), circle.centerY(), .001f);
+                    }
+                    assertTrue(circle.width() <= LagramProfileLayout.CIRCULAR_BUTTON_SIZE_DP * density + .001f);
+                    assertTrue(circle.left >= slot.left - .001f && circle.right <= slot.right + .001f);
+                    assertTrue(circle.top >= slot.top - .001f && circle.bottom <= slot.bottom + .001f);
                 }
             }
         }

@@ -202,8 +202,7 @@ public class ProfileActionsView extends View {
 
     private void computeActionShape(Action action, RectF out) {
         if (isCircularButtonsMode()) {
-            final float captionH = action.text != null ? action.text.getHeight() : dpf2(13f);
-            org.telegram.ui.lagram.LagramProfileLayout.actionCircle(action.rect, out, AndroidUtilities.density, captionH);
+            org.telegram.ui.lagram.LagramProfileLayout.actionCircle(action.rect, out, AndroidUtilities.density);
             return;
         }
         org.telegram.ui.lagram.LagramProfileLayout.actionShape(action.rect, action.isPrimaryPill, out, AndroidUtilities.density);
@@ -497,7 +496,14 @@ public class ProfileActionsView extends View {
             );
         } else {
             action.pillHasInlineText = false;
-            final int drawableSize = action.isPrimaryPill ? dp(24) : dp(26);
+            final int drawableSize;
+            if (isCircularButtonsMode()) {
+                final int maxIcon = dp(27);
+                final int minIcon = dp(18);
+                drawableSize = Math.max(minIcon, Math.min(maxIcon, Math.round(circleRectTmp.width() * 0.54f)));
+            } else {
+                drawableSize = action.isPrimaryPill ? dp(24) : dp(26);
+            }
             final float drawableR = drawableSize * 0.5f;
 
             action.setBounds(
@@ -542,13 +548,7 @@ public class ProfileActionsView extends View {
             return;
         }
 
-        if (isCircularButtonsMode() && action.text != null) {
-            final float maxCaptionW = Math.max(dp(12), action.rect.width() - dp(2));
-            action.text.ellipsize(maxCaptionW);
-            final float captionX = action.rect.centerX() - Math.min(maxCaptionW, action.text.getCurrentWidth()) * 0.5f;
-            final float captionCy = circleRectTmp.bottom + dpf2(4f) + action.text.getHeight() * 0.5f;
-            action.text.draw(canvas, captionX, captionCy, textColor, alpha * 0.92f);
-        } else if (action.isPrimaryPill && action.pillHasInlineText && action.pillText != null) {
+        if (!isCircularButtonsMode() && action.isPrimaryPill && action.pillHasInlineText && action.pillText != null) {
             action.pillText.ellipsize(action.pillTextMaxWidth);
             final float textCy = circleRectTmp.centerY();
             canvas.save();
