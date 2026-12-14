@@ -31469,6 +31469,9 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
         updateGhostShortcutVisual();
         checkShowBlur(false);
+        if (wasPaused && GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            getGlassEngine().invalidate();
+        }
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
             // the chat was kept open (back stack, app in background): the bot's description is not pushed by the server
@@ -31699,9 +31702,6 @@ public class ChatActivity extends BaseFragment implements
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
-        if (org.telegram.messenger.LagramConfig.activeChatDialogId == dialog_id) {
-            org.telegram.messenger.LagramConfig.setActiveChatDialogId(0L);
-        }
         scrolling = false;
         org.telegram.messenger.LagramConfig.ensureLoaded();
         if (org.telegram.messenger.LagramConfig.pauseVideoOnMinimize) {
@@ -31713,9 +31713,15 @@ public class ChatActivity extends BaseFragment implements
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
             closeMenu();
+        } else if (messageFocus.isActive || messageFocus.focusLayout != null) {
+            messageFocus.reset();
+            messageFocus.focusLayout = null;
         }
         long replyId = threadMessageId;
         getMessagesController().markDialogAsReadNow(dialog_id, replyId);
+        if (org.telegram.messenger.LagramConfig.activeChatDialogId == dialog_id) {
+            org.telegram.messenger.LagramConfig.setActiveChatDialogId(0L);
+        }
         final boolean keepVoiceRecording = keepVoiceRecordingOnPause && saveVoiceRecordingForRestore();
         keepVoiceRecordingOnPause = false;
         if (keepVoiceRecording) {

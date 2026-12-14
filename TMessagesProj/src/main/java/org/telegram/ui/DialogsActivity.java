@@ -7197,7 +7197,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (viewPages != null) {
             for (int a = 0; a < viewPages.length; a++) {
-                viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                if (viewPages[a].getVisibility() == View.VISIBLE) {
+                    viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                }
             }
         }
         updateUnreadOnlyBanner(false);

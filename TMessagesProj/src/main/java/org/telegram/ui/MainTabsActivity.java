@@ -349,7 +349,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 tabsViewBackground.invalidateDisplayList();
             }
             blur3_updateColors();
+        } else if (wasPaused && GlassEngine.getCurrentGlassSettings().isBlurEnabled && tabsViewBackground != null) {
+            tabsViewBackground.invalidateDisplayList();
         }
+        wasPaused = false;
         checkOptionalTabs();
         checkReplacedFragments(false);
         applyLagramBottomBarConfig(true);
@@ -383,9 +386,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    private boolean wasPaused;
+
     @Override
     public void onPause() {
         super.onPause();
+        wasPaused = true;
         if (accountSwitchHint != null) {
             accountSwitchHint.hide();
         }

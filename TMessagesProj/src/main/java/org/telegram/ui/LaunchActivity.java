@@ -6925,9 +6925,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     @Override
+    private Runnable delayedResumeRunnable;
+    private Runnable delayedStartCustomTabsRunnable;
+
     protected void onPause() {
         super.onPause();
         isResumed = false;
+        if (delayedResumeRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedResumeRunnable);
+            delayedResumeRunnable = null;
+        }
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
@@ -6986,7 +6993,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onStart();
         isStarted = true;
         PipCoordinator.getInstance().onActivityStart(this);
-        AndroidUtilities.runOnUIThread(() -> {
+        if (delayedStartCustomTabsRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedStartCustomTabsRunnable);
+        }
+        AndroidUtilities.runOnUIThread(delayedStartCustomTabsRunnable = () -> {
+            delayedStartCustomTabsRunnable = null;
             if (isStarted && !isFinishing()) {
                 Browser.bindCustomTabsService(this);
             }
@@ -7006,6 +7017,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onStop();
         GramWalletStorageAuth.onActivityStopped(this);
         isStarted = false;
+        if (delayedStartCustomTabsRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedStartCustomTabsRunnable);
+            delayedStartCustomTabsRunnable = null;
+        }
         PipCoordinator.getInstance().onActivityStop(this);
         if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             PhotoViewer.getInstance().onStop();
@@ -7323,7 +7338,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } else if (VoIPPiPView.getInstance() != null) {
             VoIPPiPView.getInstance().onResume();
         }
-        AndroidUtilities.runOnUIThread(() -> {
+        if (delayedResumeRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedResumeRunnable);
+        }
+        AndroidUtilities.runOnUIThread(delayedResumeRunnable = () -> {
+            delayedResumeRunnable = null;
             if (!isResumed || isFinishing()) {
                 return;
             }
