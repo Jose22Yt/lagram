@@ -419,7 +419,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 );
                 tmpRect.inset(0, -pad);
                 tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
-                blurredBackgroundDrawable.setBounds(tmpRect);
+                if (!blurredBackgroundDrawable.getBounds().equals(tmpRect)) {
+                    blurredBackgroundDrawable.setBounds(tmpRect);
+                }
                 blurredBackgroundDrawable.draw(canvas);
             }
             if (dictationDrawer != null) { // [DICTATION] glow above the island's glass, under its content
@@ -475,6 +477,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     private float bubbleInputTranlationY;
     public void setInputBubbleTranslationY(float translationY) {
+        if (this.bubbleInputTranlationY == translationY) {
+            return;
+        }
         this.bubbleInputTranlationY = translationY;
         invalidate();
     }

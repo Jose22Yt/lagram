@@ -395,7 +395,13 @@ public class GlassEngine {
         }
 
         if (flags != 0 || hasInvalidatedDrawables) {
-            if (flags != 0) {
+            final boolean blurOn = glassSettings != null && glassSettings.isBlurEnabled;
+            final boolean invalidateAll = BitwiseUtils.hasFlag(flags,
+                FLAG_INVALIDATED_POSITIONS | FLAG_INVALIDATED_OTHER | FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE);
+            final boolean invalidateScroll = blurOn && (BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL)
+                || BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES));
+
+            if (flags != 0 && (blurOn || invalidateAll)) {
                 Trace.beginSection("G.Listeners");
                 if (glassInvalidationListener != null) {
                     glassInvalidationListener.onGlassInvalidated(flags);
@@ -403,26 +409,23 @@ public class GlassEngine {
                 Trace.endSection();
             }
 
-            final boolean invalidateAll = BitwiseUtils.hasFlag(flags,
-                FLAG_INVALIDATED_POSITIONS | FLAG_INVALIDATED_OTHER | FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE);
-            final boolean invalidateScroll = BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL)
-                || BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES);
-
-            Trace.beginSection("G.UpdateDisplayLists");
-            for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
-                final ViewPositionState state = viewPositionStates.get(a);
-                if (state.visible && (state.invalidated || invalidateAll || invalidateScroll)) {
-                    state.invalidated = false;
-                    if (state.drawable.shouldHaveDisplayList()) {
-                        state.drawable.buildDisplayList();
-                        state.view.invalidate();
-                    } else {
-                        state.drawable.invalidateSelf();
-                        state.view.invalidate();
+            if (invalidateAll || invalidateScroll || hasInvalidatedDrawables) {
+                Trace.beginSection("G.UpdateDisplayLists");
+                for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
+                    final ViewPositionState state = viewPositionStates.get(a);
+                    if (state.visible && (state.invalidated || invalidateAll || invalidateScroll)) {
+                        state.invalidated = false;
+                        if (state.drawable.shouldHaveDisplayList()) {
+                            state.drawable.buildDisplayList();
+                            state.view.invalidate();
+                        } else {
+                            state.drawable.invalidateSelf();
+                            state.view.invalidate();
+                        }
                     }
                 }
+                Trace.endSection();
             }
-            Trace.endSection();
         }
     }
 

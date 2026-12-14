@@ -13042,6 +13042,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public void setAlpha(float alpha) {
+                if (getAlpha() == alpha) {
+                    return;
+                }
                 super.setAlpha(alpha);
                 glassEngine.invalidate();
             }

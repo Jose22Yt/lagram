@@ -49,6 +49,9 @@ public class MessageDrawable extends Drawable {
     private final Matrix glassMatrix = new Matrix();
     private boolean glassShadersReady;
     private boolean lastGlassDark;
+    private boolean hasCachedDarkSurface;
+    private int lastDarkSurfaceColor;
+    private boolean lastDarkSurfaceResult;
     private int lastDirectPathLeft = Integer.MIN_VALUE;
     private int lastDirectPathTop = Integer.MIN_VALUE;
     private int lastDirectPathRight = Integer.MIN_VALUE;
@@ -683,9 +686,17 @@ public class MessageDrawable extends Drawable {
         if (width <= 0 || height <= 0) {
             return;
         }
-        final boolean isDark = currentColor != 0
-                ? LagramGlassContrastPolicy.isDarkSurface(currentColor)
-                : Theme.isCurrentThemeDark();
+        final boolean isDark;
+        if (currentColor != 0) {
+            if (!hasCachedDarkSurface || lastDarkSurfaceColor != currentColor) {
+                lastDarkSurfaceColor = currentColor;
+                lastDarkSurfaceResult = LagramGlassContrastPolicy.isDarkSurface(currentColor);
+                hasCachedDarkSurface = true;
+            }
+            isDark = lastDarkSurfaceResult;
+        } else {
+            isDark = Theme.isCurrentThemeDark();
+        }
         if (glassSheenPaint == null) {
             glassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             glassSheenPaint.setStyle(Paint.Style.FILL);

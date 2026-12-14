@@ -19417,23 +19417,30 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     int botCommandLastPosition = -1;
     int botCommandLastTop;
-    private boolean parentLinkedToThreePills;
+    private ChatInputViewsContainer linkedThreePillsContainer;
+    private boolean lastLinkedIos27BottomBar;
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        if (isChat && !parentLinkedToThreePills) {
+        if (isChat) {
             LagramConfig.ensureLoaded();
-            android.view.ViewParent p = getParent();
-            while (p != null) {
-                if (p instanceof ChatInputViewsContainer) {
-                    final ChatInputViewsContainer container = (ChatInputViewsContainer) p;
-                    container.splitIntoThreePills = isChat && LagramConfig.ios27BottomBar;
-                    container.threePillsSourceView = ChatActivityEnterView.this;
-                    container.pillResourcesProvider = (isChat && LagramConfig.ios27BottomBar) ? resourcesProvider : null;
-                    parentLinkedToThreePills = true;
-                    break;
+            if (linkedThreePillsContainer == null) {
+                android.view.ViewParent p = getParent();
+                while (p != null) {
+                    if (p instanceof ChatInputViewsContainer) {
+                        linkedThreePillsContainer = (ChatInputViewsContainer) p;
+                        linkedThreePillsContainer.threePillsSourceView = ChatActivityEnterView.this;
+                        lastLinkedIos27BottomBar = !LagramConfig.ios27BottomBar;
+                        break;
+                    }
+                    p = p.getParent();
                 }
-                p = p.getParent();
+            }
+            if (linkedThreePillsContainer != null && lastLinkedIos27BottomBar != LagramConfig.ios27BottomBar) {
+                lastLinkedIos27BottomBar = LagramConfig.ios27BottomBar;
+                linkedThreePillsContainer.splitIntoThreePills = LagramConfig.ios27BottomBar;
+                linkedThreePillsContainer.pillResourcesProvider = LagramConfig.ios27BottomBar ? resourcesProvider : null;
+                linkedThreePillsContainer.invalidate();
             }
         }
         int wasHeight = textFieldContainer.getMeasuredHeight();
