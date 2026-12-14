@@ -66,24 +66,14 @@ half4 main(in float2 fragCoord) {
       float t3 = t2 * tRim;
       if (len40 > 0.001) {
         float2 n40 = sign(p) * (v40 / len40);
-        float rimCurve = mix(mix(t3 * tRim, t3, capCurve), 0.30 * t2 + 0.70 * t3, isDisk40);
-        float lensStrength = mix(mix(0.72, 0.96, capCurve), 1.05, isDisk40);
+        float rimCurve = mix(mix(t3 * tRim, t3, capCurve), 0.28 * t2 + 0.72 * t3, isDisk40);
+        float lensStrength = mix(mix(0.56, 0.74, capCurve), 0.78, isDisk40);
         rimShift = -n40 * (r40 * bend40 * lensStrength * rimCurve);
       }
 
-      float2 shiftVec = domeShift + rimShift;
-      float2 pRef = fragCoord + shiftVec;
-
-      // Crisp crystal sampling (ZERO extra blur) + subtle optical chromatic dispersion on curved rim
-      float disp = mix(mix(0.045, 0.095, capCurve), 0.105, isDisk40) * t3;
-      if (disp > 0.006) {
-        half rCh = sampleRgb(fragCoord + shiftVec * (1.0 + disp), uvMin, uvMax).r;
-        half gCh = sampleRgb(pRef, uvMin, uvMax).g;
-        half bCh = sampleRgb(fragCoord + shiftVec * (1.0 - disp), uvMin, uvMax).b;
-        src40 = float3(rCh, gCh, bCh);
-      } else {
-        src40 = float3(sampleRgb(pRef, uvMin, uvMax));
-      }
+      // Clean crystal-clear refracted sample (ZERO rainbow RGB fringing, ZERO center fold-back)
+      float2 pRef = fragCoord + domeShift + rimShift;
+      src40 = float3(sampleRgb(pRef, uvMin, uvMax));
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
