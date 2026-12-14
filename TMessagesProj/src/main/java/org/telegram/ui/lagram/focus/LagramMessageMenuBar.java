@@ -637,8 +637,8 @@ public final class LagramMessageMenuBar {
         if (expandSpring == null) {
             SpringAnimation spring = new SpringAnimation(new FloatValueHolder(expandProgress));
             SpringForce force = new SpringForce();
-            force.setStiffness(450.0f);
-            force.setDampingRatio(0.78f);
+            force.setStiffness(LagramConfig.getFocusSpringStiffness());
+            force.setDampingRatio(LagramConfig.getFocusSpringDamping());
             spring.setSpring(force);
             spring.setMinimumVisibleChange(0.002f);
             spring.addUpdateListener((animation, value, velocity) -> {

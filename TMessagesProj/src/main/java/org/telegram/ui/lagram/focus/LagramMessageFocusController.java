@@ -76,14 +76,30 @@ public final class LagramMessageFocusController {
         private float lastRadius = -1f;
 
         Canvas beginRecording(int width, int height) {
+            if (isRecording) {
+                try {
+                    sourceNode.endRecording();
+                } catch (Throwable ignore) {
+                } finally {
+                    isRecording = false;
+                }
+            }
             sourceNode.setPosition(0, 0, width, height);
             isRecording = true;
             return sourceNode.beginRecording(width, height);
         }
 
         void drawBlurred(Canvas canvas, int width, int height, float alpha, float radiusPx) {
-            sourceNode.endRecording();
-            isRecording = false;
+            if (isRecording) {
+                try {
+                    sourceNode.endRecording();
+                } finally {
+                    isRecording = false;
+                }
+            }
+            if (!sourceNode.hasDisplayList()) {
+                return;
+            }
             if (alpha < 1.0f) {
                 canvas.drawRenderNode(sourceNode);
             }
@@ -100,13 +116,16 @@ public final class LagramMessageFocusController {
                         RenderEffect.createBlurEffect(downscaledRadius, downscaledRadius, Shader.TileMode.CLAMP)
                 ));
             }
-            int scaledW = (width + 3) / 4;
-            int scaledH = (height + 3) / 4;
+            int scaledW = Math.max(1, (width + 3) / 4);
+            int scaledH = Math.max(1, (height + 3) / 4);
             blurNode.setPosition(0, 0, scaledW, scaledH);
             RecordingCanvas rec = blurNode.beginRecording(scaledW, scaledH);
-            rec.scale(0.25f, 0.25f);
-            rec.drawRenderNode(sourceNode);
-            blurNode.endRecording();
+            try {
+                rec.scale(0.25f, 0.25f);
+                rec.drawRenderNode(sourceNode);
+            } finally {
+                blurNode.endRecording();
+            }
             blurNode.setAlpha(alpha);
             canvas.save();
             canvas.scale(4.0f, 4.0f);
@@ -444,7 +463,7 @@ public final class LagramMessageFocusController {
             clipProgress = val;
             updateTranslations();
         });
-        progressAnimator.setDuration(200L);
+        progressAnimator.setDuration(LagramConfig.getTransitionDurationMs(200L));
         progressAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
         progressAnimator.start();
 
@@ -454,11 +473,15 @@ public final class LagramMessageFocusController {
     }
 
     void startShiftSpring(float startValue) {
+        if (shiftSpring != null) {
+            shiftSpring.cancel();
+            shiftSpring = null;
+        }
         SpringAnimation spring = new SpringAnimation(new FloatValueHolder(startValue));
         shiftSpring = spring;
         SpringForce force = new SpringForce(state.targetShiftY);
-        force.setStiffness(450.0f);
-        force.setDampingRatio(0.78f);
+        force.setStiffness(LagramConfig.getFocusSpringStiffness());
+        force.setDampingRatio(LagramConfig.getFocusSpringDamping());
         spring.setSpring(force);
         spring.setMinimumVisibleChange(0.5f);
         spring.addUpdateListener((animation, value, velocity) -> {
@@ -745,7 +768,7 @@ public final class LagramMessageFocusController {
                 }
             }
         });
-        progressAnimator.setDuration(220L);
+        progressAnimator.setDuration(LagramConfig.getTransitionDurationMs(220L));
         progressAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
         progressAnimator.start();
     }

@@ -562,21 +562,24 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             contentNode.setTranslationY(nodeOffsetY);
 
             final RecordingCanvas canvas = contentNode.beginRecording();
-            canvas.saveLayer(0f, 0f, width, height, null);
-            canvas.drawColor(0xFF000000 | (overlayColor & 0x00FFFFFF));
-            if (useDownsampledSource) {
-                downsampledSource.drawDownsampled(
-                        canvas, boundsRelativeRoot, downsample, originX, originY);
-            } else {
-                canvas.save();
-                canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
-                source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
-                        boundsRelativeRoot.right, boundsRelativeRoot.bottom);
+            try {
+                canvas.saveLayer(0f, 0f, width, height, null);
+                canvas.drawColor(0xFF000000 | (overlayColor & 0x00FFFFFF));
+                if (useDownsampledSource) {
+                    downsampledSource.drawDownsampled(
+                            canvas, boundsRelativeRoot, downsample, originX, originY);
+                } else {
+                    canvas.save();
+                    canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
+                    source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
+                            boundsRelativeRoot.right, boundsRelativeRoot.bottom);
+                    canvas.restore();
+                }
+                canvas.drawRect(0f, 0f, width, height, maskPaint);
                 canvas.restore();
+            } finally {
+                contentNode.endRecording();
             }
-            canvas.drawRect(0f, 0f, width, height, maskPaint);
-            canvas.restore();
-            contentNode.endRecording();
 
             shaderDirty = false;
         }
@@ -708,17 +711,20 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             contentNode.setTranslationY(nodeOffsetY);
 
             final RecordingCanvas canvas = contentNode.beginRecording();
-            if (useDownsampledSource) {
-                downsampledSource.drawDownsampled(
-                        canvas, boundsRelativeRoot, downsample, originX, originY);
-            } else {
-                canvas.save();
-                canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
-                source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
-                        boundsRelativeRoot.right, boundsRelativeRoot.bottom);
-                canvas.restore();
+            try {
+                if (useDownsampledSource) {
+                    downsampledSource.drawDownsampled(
+                            canvas, boundsRelativeRoot, downsample, originX, originY);
+                } else {
+                    canvas.save();
+                    canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
+                    source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
+                            boundsRelativeRoot.right, boundsRelativeRoot.bottom);
+                    canvas.restore();
+                }
+            } finally {
+                contentNode.endRecording();
             }
-            contentNode.endRecording();
 
             contentNode.setRenderEffect(effect);
             shaderDirty = false;

@@ -116,6 +116,7 @@ public final class ProfileButtonsGlass {
     private boolean hasColorById;
     private float photoProgress;
     private float simpleProgress;
+    private final float[] photoMatrixScratch = new float[IDENTITY.length];
 
     public ProfileButtonsGlass(@NonNull GlassEngine engine, @NonNull BaseFragmentSimpleGlass simpleGlass) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -176,7 +177,7 @@ public final class ProfileButtonsGlass {
         if (photoProgress != progress) {
             photoProgress = progress;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && captureCanvas != null) {
-                setFilter(captureCanvas, progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress)) : null);
+                setFilter(captureCanvas, progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress, photoMatrixScratch)) : null);
             }
             invalidate();
         }
@@ -200,8 +201,7 @@ public final class ProfileButtonsGlass {
         }
     }
 
-    private static float[] lerp(float[] from, float[] to, float t) {
-        final float[] out = new float[from.length];
+    private static float[] lerp(float[] from, float[] to, float t, float[] out) {
         for (int i = 0; i < out.length; i++) {
             out[i] = AndroidUtilities.lerp(from[i], to[i], t);
         }

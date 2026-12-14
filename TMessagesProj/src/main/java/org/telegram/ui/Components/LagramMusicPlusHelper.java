@@ -809,7 +809,9 @@ public final class LagramMusicPlusHelper {
                     progressBeforeDrag = progress;
                     dragging = true;
                     progress = p;
-                    getParent().requestDisallowInterceptTouchEvent(true);
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
                     invalidate();
                     return true;
                 case MotionEvent.ACTION_MOVE:
@@ -821,7 +823,9 @@ public final class LagramMusicPlusHelper {
                     return true;
                 case MotionEvent.ACTION_UP:
                     dragging = false;
-                    getParent().requestDisallowInterceptTouchEvent(false);
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
                     progress = p;
                     invalidate();
                     if (delegate != null) {
@@ -1748,6 +1752,7 @@ public final class LagramMusicPlusHelper {
             removeCallbacks(artworkLoader);
             removeCallbacks(timerTicker);
             removeCallbacks(queueSearchUpdater);
+            coverCard.animate().cancel();
             seekBar.cancelDrag();
             super.onDetachedFromWindow();
         }
@@ -1826,6 +1831,12 @@ public final class LagramMusicPlusHelper {
                 lyricsGlassFactory = new BlurredBackgroundDrawableViewFactory(gNode, fNode, lyricsColorSource);
                 lyricsGlassFactory.setGlassEngine(lyricsGlassEngine);
                 lyricsGlassFactory.setLiquidGlassEffectAllowed(true);
+                lyricsCapture.setRootView(root);
+                lyricsCapture.setAllowDownsample(true);
+                lyricsCapture.setCapture((canvas, position) -> {
+                    lyricsAmbientBg.setBounds(0, 0, root.getWidth(), root.getHeight());
+                    lyricsAmbientBg.draw(canvas);
+                });
                 lyricsGlassEngine.setGlassInvalidationListener(flags -> {
                     if (root.getWidth() <= 0 || root.getHeight() <= 0 || !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
                         return;
@@ -1834,12 +1845,6 @@ public final class LagramMusicPlusHelper {
                             || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
                         lyricsCapture.setPositions(lyricsGlassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged());
                     }
-                    lyricsCapture.setCapture((canvas, position) -> {
-                        lyricsAmbientBg.setBounds(0, 0, root.getWidth(), root.getHeight());
-                        lyricsAmbientBg.draw(canvas);
-                    });
-                    lyricsCapture.setRootView(root);
-                    lyricsCapture.setAllowDownsample(true);
                     lyricsCapture.setOffset(lyricsGlassEngine.getScrollOffsetX(), lyricsGlassEngine.getScrollOffsetY());
                     lyricsCapture.invalidate();
                 });
@@ -2139,6 +2144,9 @@ public final class LagramMusicPlusHelper {
         private void clearLyrics() {
             requestGeneration.incrementAndGet();
             lyricsTrack = null;
+            for (int i = 0; i < lineViews.size(); i++) {
+                lineViews.get(i).animate().cancel();
+            }
             lineViews.clear();
             currentResult = null;
             activeIndex = -1;

@@ -397,6 +397,12 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             menuBar.cancelExpandAnimation();
         }
         stopScroll();
+        isHandlingTouch = false;
+        isDragging = false;
+        if (velocityTracker != null) {
+            velocityTracker.recycle();
+            velocityTracker = null;
+        }
         if (enterSpring != null) {
             enterSpring.cancel();
             enterSpring = null;
