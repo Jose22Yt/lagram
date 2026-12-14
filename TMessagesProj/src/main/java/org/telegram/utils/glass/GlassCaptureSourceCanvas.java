@@ -80,7 +80,6 @@ public class GlassCaptureSourceCanvas {
     }
 
     public void setPositions(GlassPositionsArray positionsArray) {
-        final int oldCount = positionsCount;
         positionsCount = positionsArray.size();
 
         while (positionsCount > positions.size()) {
@@ -98,9 +97,6 @@ public class GlassCaptureSourceCanvas {
                     glassDownsampleOffsetY,
                     frostedGlassDownsampleOffsetX,
                     frostedGlassDownsampleOffsetY);
-        }
-        for (int a = positionsCount; a < oldCount && a < positions.size(); a++) {
-            positions.get(a).discardDisplayLists();
         }
     }
 
@@ -501,15 +497,6 @@ public class GlassCaptureSourceCanvas {
 
         public void set(RectF position) {
             originalPosition.set(position);
-        }
-
-        public void discardDisplayLists() {
-            renderNode.discardDisplayList();
-            renderNodeGlassFrosted.discardDisplayList();
-            renderNodeFiltered.discardDisplayList();
-            renderNodeFrostedFiltered.discardDisplayList();
-            frostedDirty = true;
-            frostedFilteredDirty = true;
         }
 
         public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {

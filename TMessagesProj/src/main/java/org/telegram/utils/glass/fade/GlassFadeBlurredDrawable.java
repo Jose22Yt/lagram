@@ -726,11 +726,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
 
         @Override
         void discard() {
-            contentNode.setRenderEffect(null);
             contentNode.discardDisplayList();
-            if (effectPool != null) {
-                java.util.Arrays.fill(effectPool, null);
-            }
             shaderWidth = -1;
         }
 
