@@ -855,6 +855,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return labRole != 0 && getGlassSettings().isBlurEnabled && colorProvider != null;
     }
 
+    public boolean isGlassLabActive() {
+        return labEnabled();
+    }
+
     private boolean liquidGlassEffectAllowed;
     private int glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
     private int glassTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;

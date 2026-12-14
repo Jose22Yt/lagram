@@ -128,6 +128,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     /** also called on every theme update (Theme.Colorable) */
     @Override
     public void updateColors() {
+        if (centerPillGlassConfigured) {
+            if (leftPillDrawable != null) leftPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
+            if (rightPillDrawable != null) rightPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
+            if (blurredBackgroundDrawable != null) blurredBackgroundDrawable.setGlassLabRole(GlassLabPixels.FIELD, pillResourcesProvider);
+        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
