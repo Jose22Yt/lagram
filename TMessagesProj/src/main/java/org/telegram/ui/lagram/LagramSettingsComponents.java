@@ -2067,6 +2067,7 @@ public final class LagramSettingsComponents {
             this.selectedIndex = selectedIdx;
             final int count = names != null ? names.length : 0;
 
+            final boolean chipMode = descs == null;
             if (cards.size() != count) {
                 row.removeAllViews();
                 cards.clear();
@@ -2078,19 +2079,24 @@ public final class LagramSettingsComponents {
                     final int idx = i;
                     LinearLayout card = new LinearLayout(context);
                     card.setOrientation(LinearLayout.VERTICAL);
-                    card.setPadding(dp(12), dp(10), dp(12), dp(10));
+                    if (chipMode) {
+                        card.setPadding(dp(14), dp(9), dp(14), dp(9));
+                    } else {
+                        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+                    }
 
                     TextView title = new TextView(context);
-                    title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+                    title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, chipMode ? 13f : 13.5f);
                     title.setTypeface(AndroidUtilities.bold());
                     title.setSingleLine(true);
                     title.setEllipsize(TextUtils.TruncateAt.END);
-                    card.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                    card.addView(title, LayoutHelper.createLinear(chipMode ? LayoutHelper.WRAP_CONTENT : LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
                     TextView sub = new TextView(context);
                     sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
                     sub.setSingleLine(true);
                     sub.setEllipsize(TextUtils.TruncateAt.END);
+                    sub.setVisibility(chipMode ? GONE : VISIBLE);
                     card.addView(sub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                     card.setOnClickListener(v -> {
@@ -2105,13 +2111,15 @@ public final class LagramSettingsComponents {
                     cards.add(card);
                     titles.add(title);
                     subtitles.add(sub);
-                    row.addView(card, LayoutHelper.createLinear(134, LayoutHelper.WRAP_CONTENT, 0, 0, i == count - 1 ? 0 : 8, 0));
+                    row.addView(card, LayoutHelper.createLinear(chipMode ? LayoutHelper.WRAP_CONTENT : 134, LayoutHelper.WRAP_CONTENT, 0, 0, i == count - 1 ? 0 : 8, 0));
                 }
             }
 
             for (int i = 0; i < count; i++) {
                 titles.get(i).setText(names[i]);
-                subtitles.get(i).setText(descs != null && i < descs.length ? descs[i] : "");
+                String desc = descs != null && i < descs.length ? descs[i] : "";
+                subtitles.get(i).setText(desc);
+                subtitles.get(i).setVisibility(TextUtils.isEmpty(desc) ? GONE : VISIBLE);
             }
             updateSelectionVisuals();
         }
@@ -2131,10 +2139,11 @@ public final class LagramSettingsComponents {
 
             for (int i = 0; i < cards.size(); i++) {
                 boolean active = i == selectedIndex;
+                final boolean isChip = subtitles.get(i).getVisibility() == GONE;
                 LagramGlassSurface.apply(cards.get(i),
                         Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
                         active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg,
-                        14, true, resourcesProvider, active ? ColorUtils.setAlphaComponent(accent, 190) : 0);
+                        isChip ? 18 : 14, true, resourcesProvider, active ? ColorUtils.setAlphaComponent(accent, 190) : 0);
 
                 cards.get(i).setSelected(active);
                 titles.get(i).setTextColor(active ? accent : textColor);
