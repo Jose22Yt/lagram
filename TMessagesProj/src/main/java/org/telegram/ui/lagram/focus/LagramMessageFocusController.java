@@ -463,7 +463,7 @@ public final class LagramMessageFocusController {
             clipProgress = val;
             updateTranslations();
         });
-        progressAnimator.setDuration(LagramConfig.getTransitionDurationMs(200L));
+        progressAnimator.setDuration((long) LagramConfig.getTransitionDurationMs(true));
         progressAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
         progressAnimator.start();
 
@@ -768,7 +768,7 @@ public final class LagramMessageFocusController {
                 }
             }
         });
-        progressAnimator.setDuration(LagramConfig.getTransitionDurationMs(220L));
+        progressAnimator.setDuration((long) LagramConfig.getTransitionDurationMs(false));
         progressAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
         progressAnimator.start();
     }

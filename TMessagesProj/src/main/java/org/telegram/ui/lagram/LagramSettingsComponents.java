@@ -1977,7 +1977,7 @@ public final class LagramSettingsComponents {
         @Override
         public void didReceivedNotification(int id, int account, Object... args) {
             if (id == NotificationCenter.updateInterfaces && args != null && args.length > 0 && args[0] instanceof Integer) {
-                if ((((Integer) args[0]) & MessagesController.UPDATE_MASK_DIALOGS_UNREAD) == 0) {
+                if ((((Integer) args[0]) & (MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE | MessagesController.UPDATE_MASK_NEW_MESSAGE)) == 0) {
                     return;
                 }
             }

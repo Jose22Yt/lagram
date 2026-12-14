@@ -1297,7 +1297,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final int gen = ++adaptiveGeneration;
             org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(did, photoId, bmp, isDark, (c1, c2, btn) -> {
-                if (isFinished || isFinishing || gen != adaptiveGeneration || peerColor != null || fragmentView == null || topView != this) {
+                if (isFinished || gen != adaptiveGeneration || peerColor != null || fragmentView == null || topView != this) {
                     return;
                 }
                 if (!LagramConfig.profileV2Enabled || !LagramConfig.profileAdaptiveAvatarColor) {

@@ -6924,10 +6924,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         voipLaunchedInBackground = false;
     }
 
-    @Override
     private Runnable delayedResumeRunnable;
     private Runnable delayedStartCustomTabsRunnable;
 
+    @Override
     protected void onPause() {
         super.onPause();
         isResumed = false;
@@ -7283,7 +7283,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
         updateCurrentConnectionState(currentAccount);
         MessagesController resumeMc = MessagesController.getInstance(currentAccount);
-        if (!resumeMc.allDialogs.isEmpty()) {
+        if (resumeMc.dialogs_dict.size() > 0) {
             resumeMc.sortDialogs(null);
         }
         showLanguageAlert(false);

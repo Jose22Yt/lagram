@@ -141,7 +141,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             if ((mask & (MessagesController.UPDATE_MASK_NAME
                     | MessagesController.UPDATE_MASK_AVATAR
                     | MessagesController.UPDATE_MASK_STATUS
-                    | MessagesController.UPDATE_MASK_DIALOGS_UNREAD)) == 0) {
+                    | (MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE | MessagesController.UPDATE_MASK_NEW_MESSAGE))) == 0) {
                 return;
             }
         }
