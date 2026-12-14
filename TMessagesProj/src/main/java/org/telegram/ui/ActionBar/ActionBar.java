@@ -1590,7 +1590,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
             int extra = chatHeaderBackExtraWidth();
-            backButtonImageView.setPadding(extra > 0 ? 0 : (separatedChatHeader ? dp(2) : dp(1)), 0, extra > 0 ? extra + dp(10) : extra, 0);
+            final int backPadLeft;
+            final int backPadRight;
+            if (extra > 0) {
+                backPadLeft = 0;
+                backPadRight = extra + dp(10);
+            } else if (separatedChatHeader && glassMode) {
+                backPadLeft = 0;
+                backPadRight = dp(2);
+            } else {
+                backPadLeft = dp(1);
+                backPadRight = 0;
+            }
+            backButtonImageView.setPadding(backPadLeft, 0, backPadRight, 0);
             backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54) + extra, MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
