@@ -18,7 +18,7 @@ public final class GlassLabPixels {
         double w=width/scale,h=height/scale,r=Math.min(radius/scale,Math.min(w,h)*.5);
         boolean disk=width==height, field=kind==FIELD, card=kind==CARD;
         double top=card?.53:field?.51:disk?.59:.57, bottom=card?.48:field?.59:disk?.50:.48;
-        double exponent=card?2.46:w>h?2.14:2, sigma=Math.sqrt((dark?1.48:1.92)+1/(scale*scale*6));
+        double exponent=card?2.46:2, sigma=Math.sqrt((dark?1.48:1.92)+1/(scale*scale*6));
         double wash=card?.425:.4;
         int flat=live?0:dark?0xd1272727:(byteValue(wash)<<24)|0xffffff;
         for (int j=0;j<rows;j++) {

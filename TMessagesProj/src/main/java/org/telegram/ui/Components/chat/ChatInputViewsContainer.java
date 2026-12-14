@@ -308,7 +308,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
-            leftPillDrawable.setRadius(dp(20));
+            leftPillDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
             leftPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
@@ -320,7 +320,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
-            rightPillDrawable.setRadius(dp(20));
+            rightPillDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
             rightPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
@@ -330,7 +330,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
-            blurredBackgroundDrawable.setRadius(dp(20));
+            blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
             blurredBackgroundDrawable.setGlassLabRole(GlassLabPixels.FIELD, pillResourcesProvider);
             blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
