@@ -373,10 +373,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (labEnabled()) {
             // The chat's appearance controls the base, even on a white wallpaper.
             labDark = labTheme != null ? labTheme.isDark() : Theme.isCurrentThemeDark();
-            // The shader or fallback supplies the body. Never tint it twice.
+            // The shader or fallback supplies the body. Never tint or outline it twice.
             backgroundColor = Color.TRANSPARENT;
             shadowColor = labDark ? 0x44000000 : 0x17172315;
             outlineShadowColor = Color.TRANSPARENT;
+            outlineColor = Color.TRANSPARENT;
+            outlineWidth = 0f;
+            strokeColorTop = Color.TRANSPARENT;
+            strokeColorBottom = Color.TRANSPARENT;
             setShadowParams(dpf2(labDark ? 4.7f : 3f), 0, dpf2(labDark ? 1.5f : .85f));
         }
         rimFromColors = null;
