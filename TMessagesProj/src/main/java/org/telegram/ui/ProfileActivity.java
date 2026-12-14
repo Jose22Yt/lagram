@@ -1266,9 +1266,55 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public final Matrix backgroundGradientMatrix = new Matrix();
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        public boolean hasAdaptiveAvatarColor;
+        private int adaptiveGeneration;
+
+        public void requestAdaptiveAvatarBackdrop(boolean animated) {
+            LagramConfig.ensureLoaded();
+            if (!LagramConfig.profileV2Enabled || !LagramConfig.profileAdaptiveAvatarColor || peerColor != null) {
+                return;
+            }
+            if (avatarImage == null || avatarImage.getImageReceiver() == null) {
+                return;
+            }
+            final Bitmap bmp = avatarImage.getImageReceiver().getBitmap();
+            final long did = getDialogId();
+            if (did == 0) {
+                return;
+            }
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final int gen = ++adaptiveGeneration;
+            org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(did, bmp, isDark, (c1, c2, btn) -> {
+                if (gen != adaptiveGeneration || peerColor != null || fragmentView == null || topView != this) {
+                    return;
+                }
+                if (!LagramConfig.profileV2Enabled || !LagramConfig.profileAdaptiveAvatarColor) {
+                    return;
+                }
+                hasColorById = true;
+                hasAdaptiveAvatarColor = true;
+                color1 = c1;
+                color2 = c2;
+                actionBarBackgroundColor = ColorUtils.blendARGB(c1, c2, 0.25f);
+                emojiColor = PeerColorActivity.adaptProfileEmojiColor(c1);
+                btnColor = btn;
+                if (!animated) {
+                    color1Animated.set(color1, true);
+                    color2Animated.set(color2, true);
+                }
+                if (actionBar != null) {
+                    actionBar.setItemsColor(ColorUtils.blendARGB(Color.WHITE, getThemedColor(Theme.key_actionBarActionModeDefaultIcon), mediaHeaderAnimationProgress), false);
+                }
+                updateLagramProfileSurfaceColors();
+                invalidate();
+            });
+        }
+
         public void setBackgroundColorId(MessagesController.PeerColor peerColor, boolean animated) {
             if (peerColor != null) {
                 hasColorById = true;
+                hasAdaptiveAvatarColor = false;
+                adaptiveGeneration++;
                 color1 = peerColor.getBgColor1(Theme.isCurrentThemeDark());
                 color2 = peerColor.getBgColor2(Theme.isCurrentThemeDark());
                 actionBarBackgroundColor = ColorUtils.blendARGB(color1, color2, 0.25f);
@@ -1292,8 +1338,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     emojiColor = PeerColorActivity.adaptProfileEmojiColor(getThemedColor(Theme.key_actionBarDefault));
                     btnColor = Theme.multAlpha(PeerColorActivity.adaptProfileEmojiColor(getThemedColor(Theme.key_actionBarDefault)), .15f);
                 }
-                // The default profile follows the active Telegram theme. Avatar colors
-                // must not tint the header or the shared Glass source of its controls.
+                hasAdaptiveAvatarColor = false;
                 color1 = color2 = currentColor;
                 btnColor = Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), .88f);
             }
@@ -1303,6 +1348,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             updateLagramProfileSurfaceColors();
             invalidate();
+            if (peerColor == null) {
+                requestAdaptiveAvatarBackdrop(animated);
+            }
         }
 
         private int emojiColor;
@@ -5350,7 +5398,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
+                boolean pulsed = false;
+                if (LagramConfig.profileV2Enabled && LagramConfig.profileMusicSync
+                        && MediaController.getInstance().getPlayingMessageObject() != null
+                        && !MediaController.getInstance().isMessagePaused()
+                        && currentExpandAnimatorValue < 0.95f) {
+                    final double sec = (android.os.SystemClock.uptimeMillis() % 60000L) / 1000.0;
+                    final float beat = (float) Math.pow(0.5 + 0.5 * Math.sin(sec * Math.PI * 4.133), 4.0);
+                    final float pulse = 1.0f + 0.032f * beat * (1.0f - currentExpandAnimatorValue);
+                    canvas.save();
+                    canvas.scale(pulse, pulse, getWidth() * 0.5f, getHeight() * 0.5f);
+                    pulsed = true;
+                }
                 super.dispatchDraw(canvas);
+                if (pulsed) {
+                    canvas.restore();
+                    if (isAttachedToWindow() && hasWindowFocus()) {
+                        postInvalidateOnAnimation();
+                    }
+                }
                 if (animatedEmojiDrawable != null && animatedEmojiDrawable.getImageReceiver() != null) {
                     animatedEmojiDrawable.getImageReceiver().startAnimation();
                 }
@@ -5358,6 +5424,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         };
         avatarImage.createBlurEffect(getActionsExtraHeight());
         avatarImage.getImageReceiver().setAllowDecodeSingleFrame(true);
+        avatarImage.getImageReceiver().setDelegate((imageReceiver, set, thumb, memCache) -> {
+            if (set && topView != null && peerColor == null) {
+                topView.requestAdaptiveAvatarBackdrop(!memCache);
+            }
+        });
         avatarImage.setRoundRadiusForExpand(getSmallAvatarRoundRadius());
         avatarImage.setPivotX(0);
         avatarImage.setPivotY(0);
@@ -12723,6 +12794,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private boolean lagramProfileSurfaceInitialized;
     private boolean lastLagramProfileGlass;
     private boolean lastLagramProfileDark;
+    private boolean lastLagramProfileGlassCards;
     private int lastLagramProfileBgColor;
     private final float[] lagramProfileHsv = new float[3];
 
@@ -12742,21 +12814,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (listView == null) {
             return;
         }
+        LagramConfig.ensureLoaded();
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final boolean hasProfileColor = topView != null && topView.hasColorById && topView.color1 != 0;
+        final boolean useGlassCards = hasProfileColor && (!LagramConfig.profileV2Enabled || LagramConfig.profileGlassCards);
         final int targetBg = hasProfileColor ? topView.color1 : getThemedColor(Theme.key_windowBackgroundGray);
         if (lagramProfileSurfaceInitialized
                 && lastLagramProfileGlass == hasProfileColor
+                && lastLagramProfileGlassCards == useGlassCards
                 && lastLagramProfileDark == isDark
                 && lastLagramProfileBgColor == targetBg) {
             return;
         }
         lagramProfileSurfaceInitialized = true;
         lastLagramProfileGlass = hasProfileColor;
+        lastLagramProfileGlassCards = useGlassCards;
         lastLagramProfileDark = isDark;
         lastLagramProfileBgColor = targetBg;
         listView.setBackgroundColor(targetBg);
-        listView.setSectionBackgroundColorOverride(hasProfileColor ? computeAdaptiveProfileFragmentColor(targetBg, isDark) : 0);
+        listView.setSectionBackgroundColorOverride(useGlassCards ? computeAdaptiveProfileFragmentColor(targetBg, isDark) : 0);
         if (fragmentView != null) {
             fragmentView.setBackgroundColor(targetBg);
         }

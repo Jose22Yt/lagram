@@ -39,6 +39,7 @@ import androidx.core.math.MathUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -64,6 +65,12 @@ public class ProfileActionsView extends View {
             0f, 0f, 0f, 1f,
             new int[]{0x7AFFFFFF, 0x16FFFFFF, 0x38FFFFFF},
             new float[]{0f, 0.55f, 1f},
+            Shader.TileMode.CLAMP
+    );
+    private final LinearGradient glassRimBrightShader = new LinearGradient(
+            0f, 0f, 0f, 1f,
+            new int[]{0xCCFFFFFF, 0x36FFFFFF, 0x72FFFFFF},
+            new float[]{0f, 0.50f, 1f},
             Shader.TileMode.CLAMP
     );
     private final Matrix glassRimMatrix = new Matrix();
@@ -188,7 +195,17 @@ public class ProfileActionsView extends View {
         drawable.draw(canvas);
     }
 
+    private boolean isCircularButtonsMode() {
+        LagramConfig.ensureLoaded();
+        return LagramConfig.profileV2Enabled && LagramConfig.profileCircularButtons;
+    }
+
     private void computeActionShape(Action action, RectF out) {
+        if (isCircularButtonsMode()) {
+            final float captionH = action.text != null ? action.text.getHeight() : dpf2(13f);
+            org.telegram.ui.lagram.LagramProfileLayout.actionCircle(action.rect, out, AndroidUtilities.density, captionH);
+            return;
+        }
         org.telegram.ui.lagram.LagramProfileLayout.actionShape(action.rect, action.isPrimaryPill, out, AndroidUtilities.density);
     }
 
@@ -196,9 +213,17 @@ public class ProfileActionsView extends View {
         if (circleRect.width() <= 0f || circleRect.height() <= 0f || alpha <= 0.01f) {
             return;
         }
+        final int rimStyle = LagramConfig.profileV2Enabled ? LagramConfig.profileRimStyle : LagramConfig.PROFILE_RIM_NORMAL;
+        if (rimStyle == LagramConfig.PROFILE_RIM_OFF) {
+            return;
+        }
+        final boolean bright = rimStyle == LagramConfig.PROFILE_RIM_BRIGHT;
+        final LinearGradient activeShader = bright ? glassRimBrightShader : glassRimShader;
         glassRimMatrix.setScale(circleRect.width(), circleRect.height());
         glassRimMatrix.postTranslate(circleRect.left, circleRect.top);
-        glassRimShader.setLocalMatrix(glassRimMatrix);
+        activeShader.setLocalMatrix(glassRimMatrix);
+        glassRimPaint.setShader(activeShader);
+        glassRimPaint.setStrokeWidth(dpf2(bright ? 1.35f : 1.1f));
         glassRimPaint.setAlpha(Math.round(255f * alpha));
         canvas.drawRoundRect(circleRect, radius, radius, glassRimPaint);
     }
@@ -307,10 +332,25 @@ public class ProfileActionsView extends View {
         }
 
         final float availWidth = Math.max(0f, getMeasuredWidth() - xpadding * 2f);
-        org.telegram.ui.lagram.LagramProfileLayout.computeRowMetrics(
-                availWidth, height, activeCount, AndroidUtilities.density, rowMetrics
-        );
-        float left = xpadding + rowMetrics.startOffset;
+        final boolean circularMode = isCircularButtonsMode();
+        float left;
+        final float circularSlotW;
+        final float circularGap;
+        if (circularMode) {
+            circularGap = dpf2(activeCount >= 5 ? 4f : 6f);
+            final float maxSlotW = dpf2(78f);
+            final float rawSlotW = (availWidth - circularGap * Math.max(0, activeCount - 1)) / Math.max(1, activeCount);
+            circularSlotW = Math.min(maxSlotW, Math.max(0f, rawSlotW));
+            final float totalW = circularSlotW * activeCount + circularGap * Math.max(0, activeCount - 1);
+            left = xpadding + Math.max(0f, (availWidth - totalW) * 0.5f);
+        } else {
+            org.telegram.ui.lagram.LagramProfileLayout.computeRowMetrics(
+                    availWidth, height, activeCount, AndroidUtilities.density, rowMetrics
+            );
+            left = xpadding + rowMetrics.startOffset;
+            circularSlotW = 0f;
+            circularGap = 0f;
+        }
 
         Action newFirstAction = null, newLastAction = null;
         int c = actions.size();
@@ -320,11 +360,17 @@ public class ProfileActionsView extends View {
             if (action.isDeleted) continue;
 
             if (!action.isDeleting) {
-                final boolean isPrimary = slotIndex == 0;
-                action.isPrimaryPill = isPrimary;
-                final float slotW = isPrimary ? rowMetrics.pillWidth : rowMetrics.circleDiameter;
-                action.rect.set(left, top, left + slotW, top + height);
-                left += slotW + rowMetrics.gap;
+                if (circularMode) {
+                    action.isPrimaryPill = false;
+                    action.rect.set(left, top, left + circularSlotW, top + height);
+                    left += circularSlotW + circularGap;
+                } else {
+                    final boolean isPrimary = slotIndex == 0;
+                    action.isPrimaryPill = isPrimary;
+                    final float slotW = isPrimary ? rowMetrics.pillWidth : rowMetrics.circleDiameter;
+                    action.rect.set(left, top, left + slotW, top + height);
+                    left += slotW + rowMetrics.gap;
+                }
                 slotIndex++;
 
                 if (newFirstAction == null) {
@@ -364,6 +410,7 @@ public class ProfileActionsView extends View {
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
+                drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
                 continue;
             }
             int wasAlpha = paint.getAlpha();
@@ -483,14 +530,20 @@ public class ProfileActionsView extends View {
         canvas.scale(fraction, fraction, cx, cy);
         canvas.clipRect(action.rect);
 
+        action.ensureLabelCase();
         updateBounds(action);
         if (circleRectTmp.isEmpty()) {
             canvas.restore();
             return;
         }
 
-        // Primary horizontal pill shows icon + inline bold title; secondary circular buttons are clean icon-only glass orbs
-        if (action.isPrimaryPill && action.pillHasInlineText && action.pillText != null) {
+        if (isCircularButtonsMode() && action.text != null) {
+            final float maxCaptionW = Math.max(dp(12), action.rect.width() - dp(2));
+            action.text.ellipsize(maxCaptionW);
+            final float captionX = action.rect.centerX() - Math.min(maxCaptionW, action.text.getCurrentWidth()) * 0.5f;
+            final float captionCy = circleRectTmp.bottom + dpf2(4f) + action.text.getHeight() * 0.5f;
+            action.text.draw(canvas, captionX, captionCy, textColor, alpha * 0.92f);
+        } else if (action.isPrimaryPill && action.pillHasInlineText && action.pillText != null) {
             action.pillText.ellipsize(action.pillTextMaxWidth);
             final float textCy = circleRectTmp.centerY();
             canvas.save();
@@ -1102,12 +1155,33 @@ public class ProfileActionsView extends View {
             }
         }
 
+        private CharSequence rawLabel;
+        private boolean appliedLowercase;
+
         public void setText(CharSequence cs) {
+            rawLabel = cs;
+            appliedLowercase = LagramConfig.profileV2Enabled && LagramConfig.profileLowercaseLabels;
+            rebuildTextObjects(cs, appliedLowercase);
+        }
+
+        public void ensureLabelCase() {
+            if (rawLabel == null) {
+                return;
+            }
+            final boolean wantLower = LagramConfig.profileV2Enabled && LagramConfig.profileLowercaseLabels;
+            if (wantLower != appliedLowercase) {
+                appliedLowercase = wantLower;
+                rebuildTextObjects(rawLabel, wantLower);
+            }
+        }
+
+        private void rebuildTextObjects(CharSequence cs, boolean lower) {
             labelWidth = Float.NaN;
-            this.text = new Text(cs, 11, AndroidUtilities.bold())
-                .multiline(3)
+            final CharSequence display = (lower && cs != null) ? cs.toString().toLowerCase(java.util.Locale.getDefault()) : cs;
+            this.text = new Text(display, 11, AndroidUtilities.bold())
+                .multiline(1)
                 .align(Layout.Alignment.ALIGN_CENTER);
-            this.pillText = new Text(cs, 15, AndroidUtilities.bold());
+            this.pillText = new Text(display, 15, AndroidUtilities.bold());
         }
 
         boolean isOpening = false;
@@ -1265,6 +1339,9 @@ public class ProfileActionsView extends View {
         }
 
         public float getScale() {
+            if (LagramConfig.profileV2Enabled && LagramConfig.profilePressSwell) {
+                return 2.0f - bounce.getScale(0.075f);
+            }
             return bounce.getScale(0.04f);
         }
 

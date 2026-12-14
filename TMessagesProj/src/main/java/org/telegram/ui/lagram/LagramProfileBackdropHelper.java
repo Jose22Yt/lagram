@@ -56,19 +56,37 @@ public final class LagramProfileBackdropHelper {
      */
     @NonNull
     public static int[] buildProfileGradient(int seedColor, boolean isDark) {
+        return buildProfileGradient(seedColor, isDark, org.telegram.messenger.LagramConfig.profilePaletteStyle);
+    }
+
+    @NonNull
+    public static int[] buildProfileGradient(int seedColor, boolean isDark, int paletteStyle) {
         final float[] hsv = rgbToHsv(seedColor);
         final float hue = hsv[0];
-        final float sat = Math.max(0.22f, Math.min(isDark ? 0.62f : 0.58f, hsv[1] < 0.08f ? 0.24f : hsv[1]));
+        float sat = Math.max(0.22f, Math.min(isDark ? 0.62f : 0.58f, hsv[1] < 0.08f ? 0.24f : hsv[1]));
 
-        final float outerVal = isDark ? 0.20f : 0.42f;
-        final float innerVal = isDark ? 0.38f : 0.62f;
+        float outerVal = isDark ? 0.20f : 0.44f;
+        float innerVal = isDark ? 0.38f : 0.64f;
+        if (paletteStyle == org.telegram.messenger.LagramConfig.PROFILE_PALETTE_VIVID) {
+            sat = Math.min(0.82f, Math.max(0.42f, sat * 1.32f));
+            outerVal = isDark ? 0.24f : 0.48f;
+            innerVal = isDark ? 0.46f : 0.70f;
+        } else if (paletteStyle == org.telegram.messenger.LagramConfig.PROFILE_PALETTE_DARK) {
+            sat = Math.min(0.54f, sat * 0.90f);
+            outerVal = isDark ? 0.13f : 0.28f;
+            innerVal = isDark ? 0.26f : 0.44f;
+        } else if (paletteStyle == org.telegram.messenger.LagramConfig.PROFILE_PALETTE_MUTED) {
+            sat = Math.max(0.14f, sat * 0.62f);
+            outerVal = isDark ? 0.20f : 0.46f;
+            innerVal = isDark ? 0.34f : 0.62f;
+        }
         final float innerHue = (hue + 8f) % 360f;
-        final float innerSat = Math.min(0.70f, sat * 1.12f);
+        final float innerSat = Math.min(0.84f, sat * 1.12f);
 
         final int color1 = hsvToRgb(hue, sat, outerVal);
         final int color2 = hsvToRgb(innerHue, innerSat, innerVal);
 
-        final int buttonBase = hsvToRgb(hue, Math.min(0.50f, sat), isDark ? 0.48f : 0.72f);
+        final int buttonBase = hsvToRgb(hue, Math.min(0.55f, sat), isDark ? 0.48f : 0.72f);
         final int buttonColor = (buttonBase & 0x00FFFFFF) | ((isDark ? 0x55 : 0x4A) << 24);
         return new int[]{color1, color2, buttonColor};
     }

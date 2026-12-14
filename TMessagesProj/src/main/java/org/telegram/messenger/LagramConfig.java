@@ -213,6 +213,31 @@ public final class LagramConfig {
     public static boolean chatHeaderUnreadCounter = true;
     public static int chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
     public static boolean chatHeaderQuickCall = false;
+
+    // Profile Redesign (Native Lagram Profile)
+    public static final int PROFILE_PALETTE_AUTO = 0;
+    public static final int PROFILE_PALETTE_VIVID = 1;
+    public static final int PROFILE_PALETTE_DARK = 2;
+    public static final int PROFILE_PALETTE_MUTED = 3;
+
+    public static final int PROFILE_RIM_NORMAL = 0;
+    public static final int PROFILE_RIM_BRIGHT = 1;
+    public static final int PROFILE_RIM_OFF = 2;
+
+    public static boolean profileV2Enabled = true;
+    public static boolean profileAdaptiveAvatarColor = true;
+    public static int profilePaletteStyle = PROFILE_PALETTE_AUTO;
+    public static boolean profileCircularButtons = true;
+    public static boolean profileGlassCards = true;
+    public static boolean profileLowercaseLabels = true;
+    public static boolean profilePressSwell = true;
+    public static int profileRimStyle = PROFILE_RIM_NORMAL;
+    public static boolean profileFloatingGiftBubbles = true;
+    public static boolean profileGiftInteractiveDrag = true;
+    public static int profileGiftBubbleSize = 1;
+    public static int profileGiftOrbitRadius = 1;
+    public static int profileGiftOrbitSpeed = 1;
+    public static boolean profileMusicSync = true;
     public static boolean chatHeaderOnlineDot = true;
 
     public static boolean mainTabsShowLabels = true;
@@ -434,6 +459,22 @@ public final class LagramConfig {
             chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
             chatHeaderSubtitleMode = Math.max(0, Math.min(2, prefs.getInt("chatHeaderSubtitleMode", CHAT_HEADER_SUBTITLE_FULL)));
             chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
+
+            // Profile Redesign
+            profileV2Enabled = prefs.getBoolean("profileV2Enabled", true);
+            profileAdaptiveAvatarColor = prefs.getBoolean("profileAdaptiveAvatarColor", true);
+            profilePaletteStyle = clampInt(prefs.getInt("profilePaletteStyle", PROFILE_PALETTE_AUTO), PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED);
+            profileCircularButtons = prefs.getBoolean("profileCircularButtons", true);
+            profileGlassCards = prefs.getBoolean("profileGlassCards", true);
+            profileLowercaseLabels = prefs.getBoolean("profileLowercaseLabels", true);
+            profilePressSwell = prefs.getBoolean("profilePressSwell", true);
+            profileRimStyle = clampInt(prefs.getInt("profileRimStyle", PROFILE_RIM_NORMAL), PROFILE_RIM_NORMAL, PROFILE_RIM_OFF);
+            profileFloatingGiftBubbles = prefs.getBoolean("profileFloatingGiftBubbles", true);
+            profileGiftInteractiveDrag = prefs.getBoolean("profileGiftInteractiveDrag", true);
+            profileGiftBubbleSize = clampInt(prefs.getInt("profileGiftBubbleSize", 1), 0, 3);
+            profileGiftOrbitRadius = clampInt(prefs.getInt("profileGiftOrbitRadius", 1), 0, 2);
+            profileGiftOrbitSpeed = clampInt(prefs.getInt("profileGiftOrbitSpeed", 1), 0, 3);
+            profileMusicSync = prefs.getBoolean("profileMusicSync", true);
             chatHeaderOnlineDot = prefs.getBoolean("chatHeaderOnlineDot", true);
             if (prefs.contains("mainTabsLabelMode")) {
                 mainTabsLabelMode = clampInt(prefs.getInt("mainTabsLabelMode", MAIN_TABS_LABEL_ACTIVE_ONLY), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
@@ -2296,6 +2337,20 @@ public final class LagramConfig {
             obj.put("keepDisappearingMedia", keepDisappearingMedia);
             obj.put("allowScreenshots", allowScreenshots);
             obj.put("bypassNoForwards", bypassNoForwards);
+            obj.put("profileV2Enabled", profileV2Enabled);
+            obj.put("profileAdaptiveAvatarColor", profileAdaptiveAvatarColor);
+            obj.put("profilePaletteStyle", profilePaletteStyle);
+            obj.put("profileCircularButtons", profileCircularButtons);
+            obj.put("profileGlassCards", profileGlassCards);
+            obj.put("profileLowercaseLabels", profileLowercaseLabels);
+            obj.put("profilePressSwell", profilePressSwell);
+            obj.put("profileRimStyle", profileRimStyle);
+            obj.put("profileFloatingGiftBubbles", profileFloatingGiftBubbles);
+            obj.put("profileGiftInteractiveDrag", profileGiftInteractiveDrag);
+            obj.put("profileGiftBubbleSize", profileGiftBubbleSize);
+            obj.put("profileGiftOrbitRadius", profileGiftOrbitRadius);
+            obj.put("profileGiftOrbitSpeed", profileGiftOrbitSpeed);
+            obj.put("profileMusicSync", profileMusicSync);
             return obj.toString(2);
         } catch (Exception e) {
             FileLog.e(e);
@@ -2462,6 +2517,20 @@ public final class LagramConfig {
             if (obj.has("keepDisappearingMedia")) editor.putBoolean("keepDisappearingMedia", obj.getBoolean("keepDisappearingMedia"));
             if (obj.has("allowScreenshots")) editor.putBoolean("allowScreenshots", obj.getBoolean("allowScreenshots"));
             if (obj.has("bypassNoForwards")) editor.putBoolean("bypassNoForwards", obj.getBoolean("bypassNoForwards"));
+            if (obj.has("profileV2Enabled")) editor.putBoolean("profileV2Enabled", obj.getBoolean("profileV2Enabled"));
+            if (obj.has("profileAdaptiveAvatarColor")) editor.putBoolean("profileAdaptiveAvatarColor", obj.getBoolean("profileAdaptiveAvatarColor"));
+            if (obj.has("profilePaletteStyle")) editor.putInt("profilePaletteStyle", clampInt(obj.getInt("profilePaletteStyle"), PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED));
+            if (obj.has("profileCircularButtons")) editor.putBoolean("profileCircularButtons", obj.getBoolean("profileCircularButtons"));
+            if (obj.has("profileGlassCards")) editor.putBoolean("profileGlassCards", obj.getBoolean("profileGlassCards"));
+            if (obj.has("profileLowercaseLabels")) editor.putBoolean("profileLowercaseLabels", obj.getBoolean("profileLowercaseLabels"));
+            if (obj.has("profilePressSwell")) editor.putBoolean("profilePressSwell", obj.getBoolean("profilePressSwell"));
+            if (obj.has("profileRimStyle")) editor.putInt("profileRimStyle", clampInt(obj.getInt("profileRimStyle"), PROFILE_RIM_NORMAL, PROFILE_RIM_OFF));
+            if (obj.has("profileFloatingGiftBubbles")) editor.putBoolean("profileFloatingGiftBubbles", obj.getBoolean("profileFloatingGiftBubbles"));
+            if (obj.has("profileGiftInteractiveDrag")) editor.putBoolean("profileGiftInteractiveDrag", obj.getBoolean("profileGiftInteractiveDrag"));
+            if (obj.has("profileGiftBubbleSize")) editor.putInt("profileGiftBubbleSize", clampInt(obj.getInt("profileGiftBubbleSize"), 0, 3));
+            if (obj.has("profileGiftOrbitRadius")) editor.putInt("profileGiftOrbitRadius", clampInt(obj.getInt("profileGiftOrbitRadius"), 0, 2));
+            if (obj.has("profileGiftOrbitSpeed")) editor.putInt("profileGiftOrbitSpeed", clampInt(obj.getInt("profileGiftOrbitSpeed"), 0, 3));
+            if (obj.has("profileMusicSync")) editor.putBoolean("profileMusicSync", obj.getBoolean("profileMusicSync"));
             editor.apply();
             loaded = false;
             ensureLoaded();
@@ -2613,6 +2682,20 @@ public final class LagramConfig {
         keepDisappearingMedia = true;
         allowScreenshots = false;
         bypassNoForwards = false;
+        profileV2Enabled = true;
+        profileAdaptiveAvatarColor = true;
+        profilePaletteStyle = PROFILE_PALETTE_AUTO;
+        profileCircularButtons = true;
+        profileGlassCards = true;
+        profileLowercaseLabels = false;
+        profilePressSwell = true;
+        profileRimStyle = PROFILE_RIM_NORMAL;
+        profileFloatingGiftBubbles = true;
+        profileGiftInteractiveDrag = true;
+        profileGiftBubbleSize = 1;
+        profileGiftOrbitRadius = 1;
+        profileGiftOrbitSpeed = 1;
+        profileMusicSync = true;
     }
 
     public static void resetToDefaults() {
@@ -2633,6 +2716,125 @@ public final class LagramConfig {
         ssb.append("  NEW");
         ssb.setSpan(new NewPillBadgeSpan(), ssb.length() - 3, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return ssb;
+    }
+
+    public static boolean toggleProfileV2Enabled() {
+        ensureLoaded();
+        profileV2Enabled = !profileV2Enabled;
+        saveBoolean("profileV2Enabled", profileV2Enabled);
+        return profileV2Enabled;
+    }
+
+    public static boolean toggleProfileAdaptiveAvatarColor() {
+        ensureLoaded();
+        profileAdaptiveAvatarColor = !profileAdaptiveAvatarColor;
+        saveBoolean("profileAdaptiveAvatarColor", profileAdaptiveAvatarColor);
+        return profileAdaptiveAvatarColor;
+    }
+
+    public static void setProfilePaletteStyle(int style) {
+        ensureLoaded();
+        profilePaletteStyle = clampInt(style, PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED);
+        saveInt("profilePaletteStyle", profilePaletteStyle);
+    }
+
+    public static boolean toggleProfileCircularButtons() {
+        ensureLoaded();
+        profileCircularButtons = !profileCircularButtons;
+        saveBoolean("profileCircularButtons", profileCircularButtons);
+        return profileCircularButtons;
+    }
+
+    public static boolean toggleProfileGlassCards() {
+        ensureLoaded();
+        profileGlassCards = !profileGlassCards;
+        saveBoolean("profileGlassCards", profileGlassCards);
+        return profileGlassCards;
+    }
+
+    public static boolean toggleProfileLowercaseLabels() {
+        ensureLoaded();
+        profileLowercaseLabels = !profileLowercaseLabels;
+        saveBoolean("profileLowercaseLabels", profileLowercaseLabels);
+        return profileLowercaseLabels;
+    }
+
+    public static boolean toggleProfilePressSwell() {
+        ensureLoaded();
+        profilePressSwell = !profilePressSwell;
+        saveBoolean("profilePressSwell", profilePressSwell);
+        return profilePressSwell;
+    }
+
+    public static void setProfileRimStyle(int style) {
+        ensureLoaded();
+        profileRimStyle = clampInt(style, PROFILE_RIM_NORMAL, PROFILE_RIM_OFF);
+        saveInt("profileRimStyle", profileRimStyle);
+    }
+
+    public static boolean toggleProfileFloatingGiftBubbles() {
+        ensureLoaded();
+        profileFloatingGiftBubbles = !profileFloatingGiftBubbles;
+        saveBoolean("profileFloatingGiftBubbles", profileFloatingGiftBubbles);
+        return profileFloatingGiftBubbles;
+    }
+
+    public static boolean toggleProfileGiftInteractiveDrag() {
+        ensureLoaded();
+        profileGiftInteractiveDrag = !profileGiftInteractiveDrag;
+        saveBoolean("profileGiftInteractiveDrag", profileGiftInteractiveDrag);
+        return profileGiftInteractiveDrag;
+    }
+
+    public static void setProfileGiftBubbleSize(int size) {
+        ensureLoaded();
+        profileGiftBubbleSize = clampInt(size, 0, 3);
+        saveInt("profileGiftBubbleSize", profileGiftBubbleSize);
+    }
+
+    public static void setProfileGiftOrbitRadius(int radius) {
+        ensureLoaded();
+        profileGiftOrbitRadius = clampInt(radius, 0, 2);
+        saveInt("profileGiftOrbitRadius", profileGiftOrbitRadius);
+    }
+
+    public static void setProfileGiftOrbitSpeed(int speed) {
+        ensureLoaded();
+        profileGiftOrbitSpeed = clampInt(speed, 0, 3);
+        saveInt("profileGiftOrbitSpeed", profileGiftOrbitSpeed);
+    }
+
+    public static boolean toggleProfileMusicSync() {
+        ensureLoaded();
+        profileMusicSync = !profileMusicSync;
+        saveBoolean("profileMusicSync", profileMusicSync);
+        return profileMusicSync;
+    }
+
+    public static float getProfileGiftSizeScale() {
+        switch (profileGiftBubbleSize) {
+            case 0: return 0.85f;
+            case 2: return 1.15f;
+            case 3: return 1.30f;
+            default: return 1.0f;
+        }
+    }
+
+    public static float getProfileGiftOrbitRadiusScale() {
+        switch (profileGiftOrbitRadius) {
+            case 0: return 0.85f;
+            case 2: return 1.15f;
+            default: return 1.0f;
+        }
+    }
+
+    public static float getProfileGiftOrbitSpeedScale() {
+        switch (profileGiftOrbitSpeed) {
+            case 0: return 0.50f;
+            case 2: return 1.60f;
+            case 3: return 2.20f;
+            default: return 1.0f;
+        }
     }
 
     private static final class NewPillBadgeSpan extends ReplacementSpan {

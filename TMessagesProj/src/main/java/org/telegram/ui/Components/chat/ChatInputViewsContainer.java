@@ -333,12 +333,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     }
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        underKeyboardBackgroundDrawable.setBounds(
-            0,
-            getMeasuredHeight() - (int) imeBottomInset,
-            getMeasuredWidth(),
-            Math.max(getMeasuredHeight(), getMeasuredHeight() - (int) imeBottomInset + dp(INPUT_KEYBOARD_RADIUS * 2))
-        );
+        if (underKeyboardBackgroundDrawable != null) {
+            final int ukTop = getMeasuredHeight() - (int) imeBottomInset;
+            final int ukRight = getMeasuredWidth();
+            final int ukBottom = Math.max(getMeasuredHeight(), ukTop + dp(INPUT_KEYBOARD_RADIUS * 2));
+            final Rect curBounds = underKeyboardBackgroundDrawable.getBounds();
+            if (curBounds.left != 0 || curBounds.top != ukTop || curBounds.right != ukRight || curBounds.bottom != ukBottom) {
+                underKeyboardBackgroundDrawable.setBounds(0, ukTop, ukRight, ukBottom);
+            }
+        }
 
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
 
@@ -406,12 +409,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     lastVisL = -1;
                     blurredBackgroundDrawable.clearReservedBounds();
                     blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
-                    if (leftPillDrawable != null) {
-                        leftPillDrawable.discardDisplayList();
-                    }
-                    if (rightPillDrawable != null) {
-                        rightPillDrawable.discardDisplayList();
-                    }
                     blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
                 }
                 tmpRect.set(

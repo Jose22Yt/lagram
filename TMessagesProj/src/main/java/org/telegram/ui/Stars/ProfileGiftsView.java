@@ -8,6 +8,7 @@ import static org.telegram.ui.Stars.StarsController.findAttribute;
 import android.animation.TimeInterpolator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
@@ -21,6 +22,8 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.Utilities;
@@ -47,6 +50,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final ProfileActivity.AvatarImageView avatarImage;
     private final Theme.ResourcesProvider resourcesProvider;
 
+    private final Paint bubbleTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubbleGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubbleSpecularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubbleRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF bubbleSpecularRect = new RectF();
+
     private boolean active = true;
     public void setActive(boolean f) {
         this.active = f;
@@ -62,6 +71,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         this.avatarImage = avatarImage;
 
         this.resourcesProvider = resourcesProvider;
+        bubbleTintPaint.setStyle(Paint.Style.FILL);
+        bubbleGlassPaint.setStyle(Paint.Style.FILL);
+        bubbleGlassPaint.setColor(0x26FFFFFF);
+        bubbleSpecularPaint.setStyle(Paint.Style.FILL);
+        bubbleSpecularPaint.setColor(0x66FFFFFF);
+        bubbleRimPaint.setStyle(Paint.Style.STROKE);
+        bubbleRimPaint.setStrokeWidth(dpf2(1.1f));
+        bubbleRimPaint.setColor(0x88FFFFFF);
     }
 
     public float expandProgress, collapseProgress;
@@ -208,6 +225,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         public final RectF bounds = new RectF();
         public final ButtonBounce bounce = new ButtonBounce(ProfileGiftsView.this);
+        public float dragOffsetX, dragOffsetY;
+        public float velX, velY;
+        public boolean isDragging;
 
         public void copy(Gift b) {
             gradient = b.gradient;
@@ -216,6 +236,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             animatedFloat = b.animatedFloat;
             particles = b.particles;
             position = b.position;
+            dragOffsetX = b.dragOffsetX;
+            dragOffsetY = b.dragOffsetY;
+            velX = b.velX;
+            velY = b.velY;
+            isDragging = b.isDragging;
         }
 
         public void draw(
@@ -226,18 +251,45 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 float gradientAlpha
         ) {
             if (alpha <= 0.0f) return;
-            final float gsz = dp(45);
+            final boolean drawBubble = LagramConfig.profileV2Enabled && LagramConfig.profileFloatingGiftBubbles;
+            final float bubbleScale = drawBubble ? LagramConfig.getProfileGiftBubbleScale() : 1.0f;
+            final float gsz = dp(45) * bubbleScale;
             bounds.set(cx - gsz / 2, cy - gsz / 2, cx + gsz / 2, cy + gsz / 2);
             canvas.save();
             canvas.translate(cx, cy);
             canvas.rotate(rotate);
-            final float scale = ascale * bounce.getScale(0.1f);
+            final float scale = ascale * bubbleScale * bounce.getScale(0.1f);
             canvas.scale(scale, scale);
+            if (drawBubble) {
+                final float r = dpf2(20.5f);
+                bubbleTintPaint.setColor((color & 0x00FFFFFF) | (Math.round(0x3E * alpha) << 24));
+                canvas.drawCircle(0f, 0f, r, bubbleTintPaint);
+                bubbleGlassPaint.setAlpha(Math.round(0x28 * alpha));
+                canvas.drawCircle(0f, 0f, r, bubbleGlassPaint);
+                // Top-left 3D specular crescent highlight
+                bubbleSpecularRect.set(-r * 0.62f, -r * 0.78f, r * 0.28f, -r * 0.26f);
+                bubbleSpecularPaint.setAlpha(Math.round(0x6A * alpha));
+                canvas.save();
+                canvas.rotate(-24f);
+                canvas.drawOval(bubbleSpecularRect, bubbleSpecularPaint);
+                canvas.restore();
+                // Bottom subtle inner bounce glow
+                bubbleTintPaint.setColor((color & 0x00FFFFFF) | (Math.round(0x2E * alpha) << 24));
+                canvas.drawCircle(r * 0.18f, r * 0.36f, r * 0.42f, bubbleTintPaint);
+                final int rimStyle = LagramConfig.profileRimStyle;
+                if (rimStyle != LagramConfig.PROFILE_RIM_OFF) {
+                    final boolean bright = rimStyle == LagramConfig.PROFILE_RIM_BRIGHT;
+                    bubbleRimPaint.setStrokeWidth(dpf2(bright ? 1.35f : 1.05f));
+                    bubbleRimPaint.setAlpha(Math.round((bright ? 0xCC : 0x86) * alpha));
+                    canvas.drawCircle(0f, 0f, r - dpf2(0.55f), bubbleRimPaint);
+                }
+            }
             particles.process();
             particles.draw(canvas, color, alpha);
             if (gradientPaint != null) {
-                gradientPaint.setAlpha((int) (0xFF * alpha * gradientAlpha));
-                canvas.drawRect(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f, gradientPaint);
+                gradientPaint.setAlpha((int) (0xFF * alpha * gradientAlpha * (drawBubble ? 0.65f : 1.0f)));
+                final float baseSz = dp(45);
+                canvas.drawRect(-baseSz / 2.0f, -baseSz / 2.0f, baseSz / 2.0f, baseSz / 2.0f, gradientPaint);
             }
             if (emojiDrawable != null) {
                 final int sz = dp(24);
@@ -398,6 +450,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         float expandScale = expandY / maxExpandY;
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
+        LagramConfig.ensureLoaded();
+        final boolean bubblesOn = LagramConfig.profileV2Enabled && LagramConfig.profileFloatingGiftBubbles;
+        final float orbitRadiusScale = bubblesOn ? LagramConfig.getProfileGiftOrbitRadiusScale() : 1.0f;
+        final float orbitSpeedScale = bubblesOn ? LagramConfig.getProfileGiftOrbitSpeedScale() : 1.0f;
+        final boolean musicPlaying = LagramConfig.profileV2Enabled && LagramConfig.profileMusicSync
+                && MediaController.getInstance().getPlayingMessageObject() != null
+                && !MediaController.getInstance().isMessagePaused();
         final double floatTimeSec = (android.os.SystemClock.uptimeMillis() % 600000L) / 1000.0;
         final float floatEnvelope = (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
         boolean animateFloating = false;
@@ -464,16 +523,43 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
-            // Gentle organic floating motion for original gift artwork (no bubble/sphere enclosure)
+            if (orbitRadiusScale != 1.0f && collapse > 0.01f) {
+                gx = acx + (gx - acx) * AndroidUtilities.lerp(1.0f, orbitRadiusScale, collapse);
+                gy = acy + (gy - acy) * AndroidUtilities.lerp(1.0f, orbitRadiusScale, collapse);
+            }
+
+            // Smooth organic floating motion + optional spring drag return & music beat bounce
             final float giftFloatFactor = collapse * floatEnvelope;
             float rotation = 0f;
             if (giftFloatFactor > 0.02f) {
                 final double phase = gift.position * 1.15 + i * 0.45;
-                gx += (float) (Math.cos(floatTimeSec * 1.15 + phase) * dp(3.5f)) * giftFloatFactor;
-                gy += (float) (Math.sin(floatTimeSec * 1.65 + phase) * dp(4.5f)) * giftFloatFactor;
-                rotation = (float) (Math.sin(floatTimeSec * 1.10 + phase) * 4.0f) * giftFloatFactor;
+                final double t = floatTimeSec * orbitSpeedScale;
+                gx += (float) (Math.cos(t * 1.15 + phase) * dp(3.5f)) * giftFloatFactor;
+                gy += (float) (Math.sin(t * 1.65 + phase) * dp(4.5f)) * giftFloatFactor;
+                rotation = (float) (Math.sin(t * 1.10 + phase) * 4.0f) * giftFloatFactor;
                 animateFloating = true;
             }
+            if (musicPlaying && giftFloatFactor > 0.02f) {
+                final float beat = (float) Math.pow(0.5 + 0.5 * Math.sin(floatTimeSec * Math.PI * 4.133 + i * 0.42), 4.0);
+                scale *= (1.0f + 0.10f * beat * giftFloatFactor);
+                gy -= dp(3.5f) * beat * giftFloatFactor;
+                animateFloating = true;
+            }
+            if (!gift.isDragging && (Math.abs(gift.dragOffsetX) > 0.15f || Math.abs(gift.dragOffsetY) > 0.15f
+                    || Math.abs(gift.velX) > 0.15f || Math.abs(gift.velY) > 0.15f)) {
+                gift.velX = (gift.velX - gift.dragOffsetX * 0.16f) * 0.78f;
+                gift.velY = (gift.velY - gift.dragOffsetY * 0.16f) * 0.78f;
+                gift.dragOffsetX += gift.velX;
+                gift.dragOffsetY += gift.velY;
+                animateFloating = true;
+            } else if (!gift.isDragging) {
+                gift.dragOffsetX = 0f;
+                gift.dragOffsetY = 0f;
+                gift.velX = 0f;
+                gift.velY = 0f;
+            }
+            gx += gift.dragOffsetX;
+            gy += gift.dragOffsetY;
 
             gift.draw(canvas, gx, gy, scale, rotation, alpha, 1f);
         }
@@ -494,29 +580,80 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private Gift pressedGift;
+    private float dragDownX, dragDownY, dragLastX, dragLastY;
+    private boolean isDraggingGift;
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!active) return false;
-        final Gift hit = getGiftUnder(event.getX(), event.getY());
+        final float x = event.getX();
+        final float y = event.getY();
+        final boolean allowDrag = LagramConfig.profileV2Enabled
+                && LagramConfig.profileFloatingGiftBubbles
+                && LagramConfig.profileGiftInteractiveDrag;
+        final Gift hit = getGiftUnder(x, y);
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             pressedGift = hit;
+            isDraggingGift = false;
             if (pressedGift != null) {
+                dragDownX = dragLastX = x;
+                dragDownY = dragLastY = y;
                 pressedGift.bounce.setPressed(true);
             }
         } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
-            if (pressedGift != hit && pressedGift != null) {
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
+            if (pressedGift != null) {
+                if (allowDrag) {
+                    if (!isDraggingGift && (Math.abs(x - dragDownX) > dp(6) || Math.abs(y - dragDownY) > dp(6))) {
+                        isDraggingGift = true;
+                        pressedGift.isDragging = true;
+                        if (getParent() != null) {
+                            getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                    }
+                    if (isDraggingGift) {
+                        final float dx = x - dragLastX;
+                        final float dy = y - dragLastY;
+                        final float maxDisp = dp(96);
+                        pressedGift.dragOffsetX = Utilities.clamp(pressedGift.dragOffsetX + dx, maxDisp, -maxDisp);
+                        pressedGift.dragOffsetY = Utilities.clamp(pressedGift.dragOffsetY + dy, maxDisp, -maxDisp);
+                        pressedGift.velX = dx * 0.85f;
+                        pressedGift.velY = dy * 0.85f;
+                        dragLastX = x;
+                        dragLastY = y;
+                        invalidate();
+                        return true;
+                    }
+                } else if (pressedGift != hit) {
+                    pressedGift.bounce.setPressed(false);
+                    pressedGift = null;
+                }
             }
         } else if (event.getAction() == MotionEvent.ACTION_UP) {
             if (pressedGift != null) {
-                onGiftClick(pressedGift);
+                if (isDraggingGift) {
+                    pressedGift.isDragging = false;
+                    isDraggingGift = false;
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    invalidate();
+                } else {
+                    onGiftClick(pressedGift);
+                }
                 pressedGift.bounce.setPressed(false);
                 pressedGift = null;
+                return true;
             }
         } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
             if (pressedGift != null) {
+                if (isDraggingGift) {
+                    pressedGift.isDragging = false;
+                    isDraggingGift = false;
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    invalidate();
+                }
                 pressedGift.bounce.setPressed(false);
                 pressedGift = null;
             }

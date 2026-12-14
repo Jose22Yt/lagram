@@ -15684,7 +15684,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return LocaleController.formatSeenDate(date);
         }
         String formattedTime = LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
-        if (org.telegram.messenger.LagramMessageHistoryDb.isMessageDeleted(current.currentAccount, current.getDialogId(), current.getId())) {
+        if (org.telegram.messenger.LagramConfig.saveDeletedMessages && org.telegram.messenger.LagramMessageHistoryDb.isMessageDeleted(current.currentAccount, current.getDialogId(), current.getId())) {
             return org.telegram.messenger.LagramConfig.formatDeletedTimeLabel(formattedTime, getString(R.string.LagramDeletedLabel));
         }
         return formattedTime;
