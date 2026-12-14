@@ -87,6 +87,10 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
             final int generation = cacheGeneration;
             HistoryQueueHolder.queue.postRunnable(() -> {
                 try {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                } catch (Throwable ignore) {
+                }
+                try {
                     SQLiteDatabase db = dbHelper.getWritableDatabase();
                     String cutoff = String.valueOf(computeRetentionCutoffSeconds(System.currentTimeMillis() / 1000L));
                     db.delete("deleted_messages", "deleted_at < ?", new String[]{cutoff});

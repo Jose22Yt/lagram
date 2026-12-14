@@ -42,11 +42,14 @@ public final class LagramCrashReporter {
     private static final String PENDING_FLAG_NAME = "lagram_pending_crash.flag";
     private static final int MAX_EVENTS = 48;
 
-    private static final String[] eventRing = new String[MAX_EVENTS];
+    private static final long[] eventTimestamps = new long[MAX_EVENTS];
+    private static final String[] eventTags = new String[MAX_EVENTS];
+    private static final String[] eventDetails = new String[MAX_EVENTS];
     private static int eventHead = 0;
     private static int eventCount = 0;
 
     private static volatile boolean installed;
+    private static volatile boolean pendingCrashChecked;
     private static volatile Context appContext;
     private static volatile String lastScreenName = "Unknown";
 
@@ -110,8 +113,10 @@ public final class LagramCrashReporter {
     }
 
     public static synchronized void logEvent(@NonNull String tag, @NonNull String detail) {
-        String ts = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date());
-        eventRing[eventHead] = ts + " [" + tag + "] " + detail;
+        // Store raw epoch ms to avoid initializing ICU/SimpleDateFormat on the main thread during cold start.
+        eventTimestamps[eventHead] = System.currentTimeMillis();
+        eventTags[eventHead] = tag;
+        eventDetails[eventHead] = detail;
         eventHead = (eventHead + 1) % MAX_EVENTS;
         if (eventCount < MAX_EVENTS) {
             eventCount++;
@@ -151,28 +156,42 @@ public final class LagramCrashReporter {
     }
 
     public static void checkAndShowPendingCrash(@Nullable Activity activity) {
-        if (activity == null) {
+        if (activity == null || pendingCrashChecked) {
             return;
         }
-        try {
-            File flag = new File(activity.getFilesDir(), PENDING_FLAG_NAME);
-            if (!flag.exists()) {
-                return;
+        pendingCrashChecked = true;
+        final Context appCtx = activity.getApplicationContext();
+        final java.lang.ref.WeakReference<Activity> activityRef = new java.lang.ref.WeakReference<>(activity);
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                File flag = new File(appCtx.getFilesDir(), PENDING_FLAG_NAME);
+                if (!flag.exists()) {
+                    return;
+                }
+                // Clear flag immediately to avoid any loop
+                //noinspection ResultOfMethodCallIgnored
+                flag.delete();
+                final String saved = readLastCrash(appCtx);
+                if (TextUtils.isEmpty(saved)) {
+                    return;
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        Activity act = activityRef.get();
+                        if (act == null || act.isFinishing() || act.isDestroyed()) {
+                            return;
+                        }
+                        Intent intent = new Intent(act, LagramCrashActivity.class);
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        intent.putExtra(LagramCrashActivity.EXTRA_REPORT, saved);
+                        intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, true);
+                        act.startActivity(intent);
+                    } catch (Throwable ignore) {
+                    }
+                });
+            } catch (Throwable ignore) {
             }
-            // Clear flag immediately to avoid any loop
-            //noinspection ResultOfMethodCallIgnored
-            flag.delete();
-            String saved = readLastCrash(activity);
-            if (TextUtils.isEmpty(saved)) {
-                return;
-            }
-            Intent intent = new Intent(activity, LagramCrashActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.putExtra(LagramCrashActivity.EXTRA_REPORT, saved);
-            intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, true);
-            activity.startActivity(intent);
-        } catch (Throwable ignore) {
-        }
+        });
     }
 
     public static void openDiagnosticsViewer(@Nullable Context context) {
@@ -291,11 +310,16 @@ public final class LagramCrashReporter {
             if (eventCount == 0) {
                 sb.append("(sin eventos registrados)\n");
             } else {
+                SimpleDateFormat eventFmt = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US);
+                Date tmpDate = new Date();
                 int start = (eventHead - eventCount + MAX_EVENTS) % MAX_EVENTS;
                 for (int i = 0; i < eventCount; i++) {
-                    String entry = eventRing[(start + i) % MAX_EVENTS];
-                    if (entry != null) {
-                        sb.append(entry).append('\n');
+                    int idx = (start + i) % MAX_EVENTS;
+                    String tag = eventTags[idx];
+                    String detail = eventDetails[idx];
+                    if (tag != null && detail != null) {
+                        tmpDate.setTime(eventTimestamps[idx]);
+                        sb.append(eventFmt.format(tmpDate)).append(" [").append(tag).append("] ").append(detail).append('\n');
                     }
                 }
             }

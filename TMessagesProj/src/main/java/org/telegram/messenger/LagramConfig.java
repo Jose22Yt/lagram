@@ -403,6 +403,20 @@ public final class LagramConfig {
 
     private LagramConfig() {}
 
+    /**
+     * Kicks off Android's asynchronous SharedPreferences XML load in the background during
+     * ApplicationLoader.onCreate() so it overlaps with native library initialization.
+     */
+    public static void preloadAsync(Context context) {
+        if (loaded || context == null) {
+            return;
+        }
+        try {
+            context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        } catch (Throwable ignore) {
+        }
+    }
+
     public static void ensureLoaded() {
         if (loaded) {
             return;
@@ -1877,7 +1891,7 @@ public final class LagramConfig {
     // --- Per-Chat Ghost Overrides ---
     private static void parseChatGhostOverridesLocked(String json) {
         chatGhostOverridesMap.clear();
-        if (json == null || json.trim().isEmpty()) {
+        if (json == null || json.length() <= 2 || "{}".equals(json) || json.trim().isEmpty()) {
             return;
         }
         try {

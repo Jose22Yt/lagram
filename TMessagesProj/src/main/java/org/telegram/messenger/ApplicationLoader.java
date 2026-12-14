@@ -347,6 +347,7 @@ public class ApplicationLoader extends Application {
             return;
         }
         LagramCrashReporter.install(this);
+        LagramConfig.preloadAsync(this);
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
