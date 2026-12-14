@@ -53,22 +53,40 @@ half4 main(in float2 fragCoord) {
     float tRim = clamp(len40 / r40, 0.0, 1.0);
     float3 src40;
 
+    float pillAspect = size.x / max(size.y, 1.0);
+    float isDisk40 = 1.0 - smoothstep(1.04, 1.22, pillAspect); // 1.0 for circular buttons ("bolitas"), 0.0 for wide pills
+    float capCurve = (len40 > 0.001) ? clamp(v40.x / len40, 0.0, 1.0) : 0.0; // 1.0 on pill end-caps, 0.0 on straight top/bottom
+    float rimCaustic = 0.0;
+
     if (bend40 > 0.001 && len40 > 0.001) {
-      // Analytical Snell's law convex glass meniscus (IOR = 1.48, eta = 1/1.48)
+      // Analytical Snell's law optical lens (IOR = 1.48, eta = 1/1.48)
+      // Circles ("bolitas"): full 3D spherical convex drop lens across 360°.
+      // Wide pills ("píldoras"): calm crystal center slab + steep cylindrical top/bottom bevel + stronger 2D curved end-caps.
       const float eta40 = 0.67567568;
       float2 n40 = sign(p) * (v40 / len40);
       float t2 = tRim * tRim;
       float t3 = t2 * tRim;
-      // Gentle dome curvature across interior, steep optical lip along outer rim
-      float2 slope40 = n40 * (0.94 * (0.18 * tRim + 0.82 * t2));
+      float t4 = t2 * t2;
+
+      float diskProfile = 0.28 * tRim + 0.72 * t3;
+      float pillStraightProfile = 0.04 * tRim + 0.96 * t4;
+      float pillCapProfile = 0.14 * tRim + 0.86 * t3;
+      float pillProfile = mix(pillStraightProfile, pillCapProfile, capCurve);
+      float lensProfile = mix(pillProfile, diskProfile, isDisk40);
+
+      float2 slope40 = n40 * (0.95 * lensProfile);
       float nz40 = sqrt(max(0.0, 1.0 - dot(slope40, slope40)));
       float sk40 = sqrt(max(0.0, 1.0 - eta40 * eta40 * (1.0 - nz40 * nz40)));
       float2 rayXY = (eta40 * nz40 - sk40) * slope40 / max(eta40 + (sk40 - eta40 * nz40) * nz40, 0.001);
-      float depth40 = r40 * bend40 * (0.24 + 0.76 * t3) * (1.0 - 0.14 * t3 * t3);
+
+      float diskDepth = 0.34 + 0.84 * t3;
+      float pillDepth = mix(0.14 + 0.66 * t4, 0.26 + 0.82 * t3, capCurve);
+      float depth40 = r40 * bend40 * mix(pillDepth, diskDepth, isDisk40) * (1.0 - 0.12 * t4);
       float2 shiftVec = depth40 * rayXY;
 
-      // Subtle chromatic dispersion along the steepest meniscus rim
-      float disp = 0.055 * t3;
+      // Chromatic prism dispersion: strongest on circular rims & pill semicircular end-caps
+      float dispStrength = mix(mix(0.032, 0.072, capCurve), 0.078, isDisk40);
+      float disp = dispStrength * t3;
       if (disp > 0.004) {
         half rCh = sampleRgb(fragCoord + shiftVec * (1.0 + disp), uvMin, uvMax).r;
         half gCh = sampleRgb(fragCoord + shiftVec, uvMin, uvMax).g;
@@ -77,6 +95,7 @@ half4 main(in float2 fragCoord) {
       } else {
         src40 = float3(sampleRgb(fragCoord + shiftVec, uvMin, uvMax));
       }
+      rimCaustic = smoothstep(0.72, 0.98, tRim) * mix(mix(0.07, 0.13, capCurve), 0.14, isDisk40);
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
@@ -103,7 +122,7 @@ half4 main(in float2 fragCoord) {
         : (isDark ? 0.76 : (0.34 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
 
     // Subtle Fresnel inner glass glow near curved rim
-    float fresnel40 = (bend40 > 0.001) ? (0.11 * tRim * tRim * tRim * (isDark ? 0.65 : 1.0)) : 0.0;
+    float fresnel40 = (bend40 > 0.001) ? ((0.06 * tRim * tRim * tRim + rimCaustic) * (isDark ? 0.62 : 1.0)) : 0.0;
     float3 glassCol = mix(back40, tint40, wash40);
     glassCol = clamp(glassCol + float3(fresnel40), 0.0, 1.0);
     return half4(half3(glassCol), 1.0);
