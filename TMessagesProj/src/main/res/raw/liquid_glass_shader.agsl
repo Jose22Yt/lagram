@@ -43,42 +43,70 @@ half4 main(in float2 fragCoord) {
   bool knownTone = opt_tone.y >= 0.0;
   bool isDark = opt_tone.y > 0.5;
 
-  // V40. img is the existing, already blurred chat capture. Sample at
-  // each fragment, independently of the accent, without CPU readback.
+  // Apple iOS 27 Liquid Glass: real Snell's law meniscus refraction + subtle rim dispersion
+  // over crisp glassSource (when Liquid Glass is ON), or clean frosted tint (when Blur-only).
   if (opt_tone.x > 1.5) {
-    float3 src40 = float3(sampleRgb(fragCoord,uvMin,uvMax));
-    float3 lum40 = float3(.2126,.7152,.0722);
-    float y40 = dot(src40,lum40);
-    float hi40 = max(src40.r,max(src40.g,src40.b));
-    float lo40 = min(src40.r,min(src40.g,src40.b));
-    float gain40 = min(.63,64.0/max(1.0,255.0*(hi40-lo40)));
-    float3 tone40 = isDark ? src40 : (.67*src40+.165)*1.09;
-    float3 back40 = clamp(mix(float3(dot(tone40,lum40)),tone40,isDark?.55:1.81),0.0,1.0);
-    float peak40 = (251.0-19.0*smoothstep(195.0,249.0,y40*255.0))/255.0;
-    float3 tint40 = isDark
-       ? clamp(float3(39.0/255.0)+.5*gain40*(src40-y40),20.0/255.0,59.0/255.0)
-       : float3(peak40)+gain40*(src40-hi40);
-    float wash40 = isDark ? .82 : .4+.19*clamp((135.0-255.0*y40)/108.0,0.0,1.0);
-    if (!isDark) {
-      float unit40 = max(.001,opt_extra.z/3.0);
-      float r40 = min(radius.x,min(size.x,size.y));
-      float2 v40 = max(abs(p)-size+r40,0.0);
-      float len40 = length(v40);
-      if (len40>.001 && (r40-len40)<48.0*unit40) {
-        float2 n40 = sign(p)*(v40/len40);
-        float d40 = max(0.0,r40-len40)/unit40;
-        float edge40 = exp(-d40/11.0);
-        float slope40=.92*edge40;
-        float shift40=31.0*tan(asin(slope40)-asin(slope40/1.46))*(1.0-edge40);
-        float2 axis40=n40*unit40*opt_spatial.x;
-        float a40=dot(float3(sampleRgb(fragCoord-axis40*shift40,uvMin,uvMax)),lum40);
-        float b40=dot(float3(sampleRgb(fragCoord+axis40*(d40+12.0),uvMin,uvMax)),lum40);
-        float delta40=mix(a40,b40,.42*edge40)-y40;
-        wash40+=delta40/(1.0+16.0*abs(delta40));
+    float bend40 = opt_spatial.x;
+    float r40 = max(min(radius.x, min(size.x, size.y)), 1.0);
+    float2 v40 = max(abs(p) - size + r40, 0.0);
+    float len40 = length(v40);
+    float tRim = clamp(len40 / r40, 0.0, 1.0);
+    float3 src40;
+
+    if (bend40 > 0.001 && len40 > 0.001) {
+      // Analytical Snell's law convex glass meniscus (IOR = 1.48, eta = 1/1.48)
+      const float eta40 = 0.67567568;
+      float2 n40 = sign(p) * (v40 / len40);
+      float t2 = tRim * tRim;
+      float t3 = t2 * tRim;
+      // Gentle dome curvature across interior, steep optical lip along outer rim
+      float2 slope40 = n40 * (0.94 * (0.18 * tRim + 0.82 * t2));
+      float nz40 = sqrt(max(0.0, 1.0 - dot(slope40, slope40)));
+      float sk40 = sqrt(max(0.0, 1.0 - eta40 * eta40 * (1.0 - nz40 * nz40)));
+      float2 rayXY = (eta40 * nz40 - sk40) * slope40 / max(eta40 + (sk40 - eta40 * nz40) * nz40, 0.001);
+      float depth40 = r40 * bend40 * (0.24 + 0.76 * t3) * (1.0 - 0.14 * t3 * t3);
+      float2 shiftVec = depth40 * rayXY;
+
+      // Subtle chromatic dispersion along the steepest meniscus rim
+      float disp = 0.055 * t3;
+      if (disp > 0.004) {
+        half rCh = sampleRgb(fragCoord + shiftVec * (1.0 + disp), uvMin, uvMax).r;
+        half gCh = sampleRgb(fragCoord + shiftVec, uvMin, uvMax).g;
+        half bCh = sampleRgb(fragCoord + shiftVec * (1.0 - disp), uvMin, uvMax).b;
+        src40 = float3(rCh, gCh, bCh);
+      } else {
+        src40 = float3(sampleRgb(fragCoord + shiftVec, uvMin, uvMax));
       }
+    } else {
+      src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
-    half3 lab = half3(mix(back40,tint40,wash40));
-    return half4(lab,1.0);
+
+    float3 lum40 = float3(0.2126, 0.7152, 0.0722);
+    float y40 = dot(src40, lum40);
+    float hi40 = max(src40.r, max(src40.g, src40.b));
+    float lo40 = min(src40.r, min(src40.g, src40.b));
+    float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
+
+    // Crystal-clear optical glass tone (vibrant refracted body, light luminous wash — never milky fog)
+    float sat40 = (bend40 > 0.001) ? (isDark ? 0.92 : 1.32) : (isDark ? 0.62 : 1.55);
+    float3 tone40 = isDark ? src40 : clamp(src40 * 1.04 + 0.025, 0.0, 1.0);
+    float3 back40 = clamp(mix(float3(dot(tone40, lum40)), tone40, sat40), 0.0, 1.0);
+
+    float peak40 = (252.0 - 16.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
+    float3 tint40 = isDark
+        ? clamp(float3(32.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 16.0 / 255.0, 54.0 / 255.0)
+        : float3(peak40) + 0.65 * gain40 * (src40 - hi40);
+
+    // Lighter translucent wash in Liquid Glass mode so real refracted shapes stay crystal-clear
+    float wash40 = (bend40 > 0.001)
+        ? (isDark ? 0.44 : (0.14 + 0.16 * clamp((145.0 - 255.0 * y40) / 120.0, 0.0, 1.0)))
+        : (isDark ? 0.76 : (0.34 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
+
+    // Subtle Fresnel inner glass glow near curved rim
+    float fresnel40 = (bend40 > 0.001) ? (0.11 * tRim * tRim * tRim * (isDark ? 0.65 : 1.0)) : 0.0;
+    float3 glassCol = mix(back40, tint40, wash40);
+    glassCol = clamp(glassCol + float3(fresnel40), 0.0, 1.0);
+    return half4(half3(glassCol), 1.0);
   }
 
   // Exact V33 capsule geometry for pills/circles; rounded-rect SDF for non-pill tall sheets/cards.

@@ -883,7 +883,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (!getGlassSettings().isBlurEnabled) {
             return staticSource;
         }
-        return !labEnabled() && isLiquidGlassEffectEnabled() ? glassSource : frostedSource;
+        return isLiquidGlassEffectEnabled() ? glassSource : frostedSource;
     }
 
     @Override

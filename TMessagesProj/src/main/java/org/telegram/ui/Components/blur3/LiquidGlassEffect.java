@@ -276,7 +276,7 @@ public class LiquidGlassEffect {
                     org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
                     org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
                 );
-                shader.setFloatUniform("opt_spatial", labSource && shader == plainShader ? 1f : bendScale, rimScale, blurSpreadScale, coreBlurPx);
+                shader.setFloatUniform("opt_spatial", bendScale, rimScale, blurSpreadScale, coreBlurPx);
                 if (shader == arrowShader && arrowShader != null) {
                     final float scaledArrowH = arrowHeight * scale;
                     shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
