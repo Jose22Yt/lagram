@@ -56,7 +56,6 @@ half4 main(in float2 fragCoord) {
     float isDisk40 = 1.0 - smoothstep(1.04, 1.22, pillAspect);
     float capCurve = (len40 > 0.001) ? clamp(v40.x / len40, 0.0, 1.0) : 0.0;
     float3 src40;
-    float rimCaustic = 0.0;
 
     if (bend40 > 0.001 && len40 > 0.001) {
       // Thick convex glass rim physics (IOR = 1.48):
@@ -90,7 +89,6 @@ half4 main(in float2 fragCoord) {
         src40 = mix(src40, float3(rCh, src40.g, bCh), 0.55);
       }
 
-      rimCaustic = smoothstep(0.68, 0.98, tRim) * mix(mix(0.08, 0.15, capCurve), 0.16, isDisk40);
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
@@ -115,9 +113,8 @@ half4 main(in float2 fragCoord) {
         ? (isDark ? 0.52 : (0.24 + 0.18 * clamp((150.0 - 255.0 * y40) / 115.0, 0.0, 1.0)))
         : (isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
 
-    float fresnel40 = (bend40 > 0.001) ? ((0.05 * tRim * tRim * tRim + rimCaustic) * (isDark ? 0.58 : 1.0)) : 0.0;
-    float3 glassCol = clamp(mix(back40, tint40, wash40) + float3(fresnel40), 0.0, 1.0);
-    return half4(half3(glassCol), 1.0);
+    half3 glassCol = half3(mix(back40, tint40, wash40));
+    return half4(glassCol, 1.0);
   }
 
   // Exact V33 capsule geometry for pills/circles; rounded-rect SDF for non-pill tall sheets/cards.
