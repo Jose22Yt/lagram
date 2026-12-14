@@ -428,6 +428,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             backDrawable.setRotation(isActionModeShowed() ? 1 : 0, false);
             backDrawable.setRotatedColor(itemsActionModeColor);
             backDrawable.setColor(itemsColor);
+            backDrawable.setIosChevron(separatedChatHeader);
         } else if (drawable instanceof MenuDrawable) {
             MenuDrawable menuDrawable = (MenuDrawable) drawable;
             menuDrawable.setBackColor(actionBarColor);
@@ -1589,7 +1590,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int textLeft;
         if (backButtonImageView != null && backButtonImageView.getVisibility() != GONE) {
             int extra = chatHeaderBackExtraWidth();
-            backButtonImageView.setPadding(dp(1), 0, extra, 0);
+            backButtonImageView.setPadding(extra > 0 ? 0 : (separatedChatHeader ? dp(2) : dp(1)), 0, extra > 0 ? extra + dp(10) : extra, 0);
             backButtonImageView.measure(MeasureSpec.makeMeasureSpec(dp(54) + extra, MeasureSpec.EXACTLY), actionBarHeightSpec);
             textLeft = dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
@@ -2369,6 +2370,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         separatedChatHeader = enabled;
         separatedChatHeaderUnread = unreadChats;
         chatHeaderBadge.setCount(unreadChats);
+        if (backButtonDrawable instanceof BackDrawable) {
+            ((BackDrawable) backButtonDrawable).setIosChevron(enabled);
+        }
         if (glassDrawable != null) {
             if (enabled) glassDrawable.setRadius(dp(22));
             else if (!glassModeIsForum) glassDrawable.setRadius(dp(23));

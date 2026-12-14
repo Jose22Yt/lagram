@@ -39,6 +39,7 @@ public class BackDrawable extends Drawable {
     private float animationTime = 300.0f;
     private boolean rotated = true;
     private int arrowRotation;
+    private boolean iosChevron;
 
     public float getRotation() {
         return finalRotation;
@@ -98,6 +99,13 @@ public class BackDrawable extends Drawable {
         rotated = value;
     }
 
+    public void setIosChevron(boolean value) {
+        if (iosChevron != value) {
+            iosChevron = value;
+            invalidateSelf();
+        }
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         if (currentRotation != finalRotation) {
@@ -134,13 +142,24 @@ public class BackDrawable extends Drawable {
             canvas.rotate(135 + currentRotation * (reverseAngle ? -180 : 180));
             rotation = 1.0f;
         }
-        canvas.drawLine(AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation)), 0, AndroidUtilities.dp(8) - (paint.getStrokeWidth() / 2f) * (1f - rotation), 0, paint);
-        float startYDiff = AndroidUtilities.dp(-0.25f);
-        float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(7f, 8f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
-        float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-7f - 0.25f, 0f, rotation));
-        float endXDiff = 0;
-        canvas.drawLine(startXDiff, -startYDiff, endXDiff, -endYDiff, paint);
-        canvas.drawLine(startXDiff, startYDiff, endXDiff, endYDiff, paint);
+        if (iosChevron && !alwaysClose && rotation < 0.01f) {
+            final float prevStroke = paint.getStrokeWidth();
+            paint.setStrokeWidth(AndroidUtilities.dpf2(2.2f));
+            final float tipX = AndroidUtilities.dpf2(-3.5f);
+            final float armEndX = AndroidUtilities.dpf2(3.5f);
+            final float armEndY = AndroidUtilities.dpf2(7.0f);
+            canvas.drawLine(tipX, 0f, armEndX, -armEndY, paint);
+            canvas.drawLine(tipX, 0f, armEndX, armEndY, paint);
+            paint.setStrokeWidth(prevStroke);
+        } else {
+            canvas.drawLine(AndroidUtilities.dp(AndroidUtilities.lerp(-6.75f, -8f, rotation)), 0, AndroidUtilities.dp(8) - (paint.getStrokeWidth() / 2f) * (1f - rotation), 0, paint);
+            float startYDiff = AndroidUtilities.dp(-0.25f);
+            float endYDiff = AndroidUtilities.dp(AndroidUtilities.lerp(7f, 8f, rotation)) - (paint.getStrokeWidth() / 4f) * (1f - rotation);
+            float startXDiff = AndroidUtilities.dp(AndroidUtilities.lerp(-7f - 0.25f, 0f, rotation));
+            float endXDiff = 0;
+            canvas.drawLine(startXDiff, -startYDiff, endXDiff, -endYDiff, paint);
+            canvas.drawLine(startXDiff, startYDiff, endXDiff, endYDiff, paint);
+        }
         canvas.restore();
     }
 
