@@ -652,7 +652,7 @@ public class FilterTabsView extends FrameLayout {
 
                 float x;
                 float titleWidth = currentTab.titleWidth;
-                if (animateTextChange) {
+                if (animateTextChange && animateFromTitleWidth > 0) {
                     titleWidth = animateFromTitleWidth * (1f - changeProgress) + currentTab.titleWidth * changeProgress;
                 }
                 if (animateTextChange && titleAnimateOutLayout == null) {
