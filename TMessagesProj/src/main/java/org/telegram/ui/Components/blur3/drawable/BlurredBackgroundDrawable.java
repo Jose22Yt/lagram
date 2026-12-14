@@ -460,9 +460,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
-        // Strict Lagram policy: never draw legacy QrGlass / GlassRim / Blur bevels when Liquid Glass is OFF
-        // (both when Blur+Glass are OFF and when Blur-only is ON -> pills and circles stay completely clean).
-        if (!isShaderEffectEnabled()) {
+        // Blur-only uses its shader on hardware, while the legacy software fallback rim is for Liquid Glass.
+        if (!isLiquidGlassEffectEnabled()) {
             return;
         }
         // When the iOS 27 Liquid Glass AGSL shader is active on standard pills/circles, the shader itself renders
