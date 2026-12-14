@@ -375,7 +375,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
 
     private void notifyBulkSettingsChanged() {
         applyLagramBackdrop();
-        GlassEngine.getGlassSettingsGenerationId();
         if (glassEngine != null) {
             glassEngine.invalidate();
         }
@@ -383,6 +382,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         nc.postNotificationName(NotificationCenter.dialogFiltersUpdated);
         nc.postNotificationName(NotificationCenter.callTabsVisibleToggled);
         nc.postNotificationName(NotificationCenter.storiesEnabledUpdate);
+        nc.postNotificationName(NotificationCenter.updateAllMessages);
         nc.postNotificationName(NotificationCenter.updateInterfaces, 0);
         if (listView != null && listView.adapter != null) {
             listView.adapter.update(true);

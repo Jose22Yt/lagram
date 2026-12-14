@@ -81,7 +81,6 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
     private static final int ID_GHOST_SEND_SILENT = 15;
     private static final int ID_GHOST_READ_ON_SEND_DELAY = 16;
     private static final int ID_GHOST_STRICT_OFFLINE = 18;
-    private static final int ID_GHOST_CHAT_SHORTCUT = 19;
     private static final int ID_GHOST_HIDE_INCOMING_PREVIEW = 22;
     private static final int ID_GHOST_CLEAR_CHAT_OVERRIDES = 23;
 
@@ -524,10 +523,6 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_GHOST_STRICT_OFFLINE:
                 newVal = LagramConfig.toggleGhostStrictOfflineLock();
-                checkChanged = true;
-                break;
-            case ID_GHOST_CHAT_SHORTCUT:
-                newVal = LagramConfig.toggleGhostShowChatShortcut();
                 checkChanged = true;
                 break;
             case ID_GHOST_HIDE_INCOMING_PREVIEW:
