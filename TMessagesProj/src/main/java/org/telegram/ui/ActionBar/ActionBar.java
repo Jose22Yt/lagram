@@ -1594,7 +1594,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int backPadRight;
             if (extra > 0) {
                 backPadLeft = 0;
-                backPadRight = extra + dp(10);
+                backPadRight = extra + dp(14);
             } else if (separatedChatHeader && glassMode) {
                 backPadLeft = 0;
                 backPadRight = dp(2);

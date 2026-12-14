@@ -39,15 +39,15 @@ public class LagramChatHeaderTest {
                     Bitmap bitmap = Bitmap.createBitmap(width, AndroidUtilities.dp(56), Bitmap.Config.ARGB_8888);
                     badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 1);
                     // Interior away from glyphs: pure neutral fill, no theme accent.
-                    int pixel = bitmap.getPixel(AndroidUtilities.dp(45), AndroidUtilities.dp(20));
+                    int pixel = bitmap.getPixel(AndroidUtilities.dp(40), AndroidUtilities.dp(20));
                     assertEquals(dark ? Color.WHITE : 0xff040404, pixel);
                     for (int y = 0; y < bitmap.getHeight(); y++) {
                         assertEquals(0, Color.alpha(bitmap.getPixel(width - 1, y)));
-                        assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(35), y)));
+                        assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(30), y)));
                     }
                     bitmap.eraseColor(Color.TRANSPARENT);
                     badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 0);
-                    assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(45), AndroidUtilities.dp(20))));
+                    assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(40), AndroidUtilities.dp(20))));
                     bitmap.recycle();
                 }
             }

@@ -37,7 +37,7 @@ public final class LagramChatHeaderBadge {
         if (count == 0) return 0;
         ensureMeasured();
         int pillW = Math.max(AndroidUtilities.dp(27), (int) Math.ceil(cachedTextWidth) + AndroidUtilities.dp(10));
-        return Math.max(AndroidUtilities.dp(24), pillW - AndroidUtilities.dp(3));
+        return Math.max(AndroidUtilities.dp(20), pillW - AndroidUtilities.dp(7));
     }
 
     public void draw(Canvas canvas, float centerY, boolean dark, float alpha) {
@@ -45,7 +45,7 @@ public final class LagramChatHeaderBadge {
         ensureMeasured();
         float height = AndroidUtilities.dpf2(18);
         float pillW = Math.max(AndroidUtilities.dpf2(27), cachedTextWidth + AndroidUtilities.dpf2(10));
-        float left = AndroidUtilities.dpf2(37);
+        float left = AndroidUtilities.dpf2(32);
         rect.set(left, centerY - height / 2f, left + pillW, centerY + height / 2f);
         paint.setColor(dark ? 0xFFFFFFFF : 0xFF040404);
         paint.setAlpha((int) (255 * alpha));
