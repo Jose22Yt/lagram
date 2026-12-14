@@ -232,8 +232,8 @@ public final class LagramConfig {
     public static boolean profileLowercaseLabels = true;
     public static boolean profilePressSwell = true;
     public static int profileRimStyle = PROFILE_RIM_NORMAL;
-    public static boolean profileFloatingGiftBubbles = true;
-    public static boolean profileGiftInteractiveDrag = true;
+    public static boolean profileFloatingGiftBubbles = false;
+    public static boolean profileGiftInteractiveDrag = false;
     public static int profileGiftBubbleSize = 1;
     public static int profileGiftOrbitRadius = 1;
     public static int profileGiftOrbitSpeed = 1;
@@ -484,8 +484,8 @@ public final class LagramConfig {
             prefs.getBoolean("profileLowercaseLabels", true);
             prefs.getBoolean("profilePressSwell", true);
             prefs.getInt("profileRimStyle", PROFILE_RIM_NORMAL);
-            prefs.getBoolean("profileFloatingGiftBubbles", true);
-            prefs.getBoolean("profileGiftInteractiveDrag", true);
+            prefs.getBoolean("profileFloatingGiftBubbles", false);
+            prefs.getBoolean("profileGiftInteractiveDrag", false);
             prefs.getInt("profileGiftBubbleSize", 1);
             prefs.getInt("profileGiftOrbitRadius", 1);
             prefs.getInt("profileGiftOrbitSpeed", 1);
@@ -498,8 +498,8 @@ public final class LagramConfig {
             profileLowercaseLabels = true;
             profilePressSwell = true;
             profileRimStyle = PROFILE_RIM_NORMAL;
-            profileFloatingGiftBubbles = true;
-            profileGiftInteractiveDrag = true;
+            profileFloatingGiftBubbles = false;
+            profileGiftInteractiveDrag = false;
             profileGiftBubbleSize = 1;
             profileGiftOrbitRadius = 1;
             profileGiftOrbitSpeed = 1;
@@ -2730,8 +2730,8 @@ public final class LagramConfig {
         profileLowercaseLabels = true;
         profilePressSwell = true;
         profileRimStyle = PROFILE_RIM_NORMAL;
-        profileFloatingGiftBubbles = true;
-        profileGiftInteractiveDrag = true;
+        profileFloatingGiftBubbles = false;
+        profileGiftInteractiveDrag = false;
         profileGiftBubbleSize = 1;
         profileGiftOrbitRadius = 1;
         profileGiftOrbitSpeed = 1;

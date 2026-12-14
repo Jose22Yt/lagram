@@ -2524,6 +2524,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (rect.contains((int) event.getX(), (int) event.getY())) {
                     return false;
                 }
+                if (!isActionModeShowed() && !isSearchFieldVisible() && giftsView != null && giftsView.isVisibleForTouch()) {
+                    float gx = event.getX() + getX() - (avatarContainer2 != null ? avatarContainer2.getX() : 0f) - giftsView.getX();
+                    float gy = event.getY() + getY() - (avatarContainer2 != null ? avatarContainer2.getY() : 0f) - giftsView.getY();
+                    if (giftsView.getGiftUnder(gx, gy) != null) {
+                        return false;
+                    }
+                }
                 return super.onTouchEvent(event);
             }
 
