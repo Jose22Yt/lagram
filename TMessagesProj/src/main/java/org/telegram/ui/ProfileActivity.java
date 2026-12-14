@@ -1282,10 +1282,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (did == 0) {
                 return;
             }
+            long photoId = 0L;
+            if (userId != 0) {
+                TLRPC.User u = getMessagesController().getUser(userId);
+                if (u != null && u.photo != null) {
+                    photoId = u.photo.photo_id;
+                }
+            } else if (chatId != 0) {
+                TLRPC.Chat c = getMessagesController().getChat(chatId);
+                if (c != null && c.photo != null) {
+                    photoId = c.photo.photo_id;
+                }
+            }
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final int gen = ++adaptiveGeneration;
-            org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(did, bmp, isDark, (c1, c2, btn) -> {
-                if (gen != adaptiveGeneration || peerColor != null || fragmentView == null || topView != this) {
+            org.telegram.ui.lagram.LagramProfileBackdropHelper.resolveFromAvatar(did, photoId, bmp, isDark, (c1, c2, btn) -> {
+                if (isFinished || isFinishing || gen != adaptiveGeneration || peerColor != null || fragmentView == null || topView != this) {
                     return;
                 }
                 if (!LagramConfig.profileV2Enabled || !LagramConfig.profileAdaptiveAvatarColor) {
@@ -5400,6 +5412,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             protected void dispatchDraw(Canvas canvas) {
                 boolean pulsed = false;
                 if (LagramConfig.profileV2Enabled && LagramConfig.profileMusicSync
+                        && isShown() && getAlpha() > 0.01f
+                        && LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_CHAT)
                         && MediaController.getInstance().getPlayingMessageObject() != null
                         && !MediaController.getInstance().isMessagePaused()
                         && currentExpandAnimatorValue < 0.95f) {

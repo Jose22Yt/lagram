@@ -109,9 +109,14 @@ public final class LagramProfileBackdropHelper {
      * Asynchronously resolves the adaptive backdrop colors for a profile avatar.
      */
     public static void resolveFromAvatar(long dialogId, @Nullable Bitmap bitmap, boolean isDark, @NonNull Callback callback) {
+        resolveFromAvatar(dialogId, 0L, bitmap, isDark, callback);
+    }
+
+    public static void resolveFromAvatar(long dialogId, long photoId, @Nullable Bitmap bitmap, boolean isDark, @NonNull Callback callback) {
+        final long cacheKey = photoId != 0L ? (dialogId ^ (photoId * 0x9E3779B97F4A7C15L)) : dialogId;
         final Integer cached;
         synchronized (CACHE_LOCK) {
-            cached = AVATAR_COLOR_CACHE.get(dialogId);
+            cached = AVATAR_COLOR_CACHE.get(cacheKey);
         }
         if (cached != null && cached != 0) {
             final int[] colors = buildProfileGradient(cached, isDark);
@@ -122,14 +127,14 @@ public final class LagramProfileBackdropHelper {
             return;
         }
         synchronized (CACHE_LOCK) {
-            ArrayList<PendingCallback> pending = IN_FLIGHT_CALLBACKS.get(dialogId);
+            ArrayList<PendingCallback> pending = IN_FLIGHT_CALLBACKS.get(cacheKey);
             if (pending != null) {
                 pending.add(new PendingCallback(isDark, callback));
                 return;
             }
             pending = new ArrayList<>(1);
             pending.add(new PendingCallback(isDark, callback));
-            IN_FLIGHT_CALLBACKS.put(dialogId, pending);
+            IN_FLIGHT_CALLBACKS.put(cacheKey, pending);
         }
         Bitmap softwareCopy = null;
         final Bitmap sample;
@@ -139,7 +144,7 @@ public final class LagramProfileBackdropHelper {
                 softwareCopy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
                 if (softwareCopy == null) {
                     synchronized (CACHE_LOCK) {
-                        IN_FLIGHT_CALLBACKS.remove(dialogId);
+                        IN_FLIGHT_CALLBACKS.remove(cacheKey);
                     }
                     return;
                 }
@@ -155,7 +160,7 @@ public final class LagramProfileBackdropHelper {
                 softwareCopy.recycle();
             }
             synchronized (CACHE_LOCK) {
-                IN_FLIGHT_CALLBACKS.remove(dialogId);
+                IN_FLIGHT_CALLBACKS.remove(cacheKey);
             }
             return;
         }
@@ -174,9 +179,9 @@ public final class LagramProfileBackdropHelper {
             final ArrayList<PendingCallback> listeners;
             synchronized (CACHE_LOCK) {
                 if (seed != 0) {
-                    AVATAR_COLOR_CACHE.put(dialogId, seed);
+                    AVATAR_COLOR_CACHE.put(cacheKey, seed);
                 }
-                listeners = IN_FLIGHT_CALLBACKS.remove(dialogId);
+                listeners = IN_FLIGHT_CALLBACKS.remove(cacheKey);
             }
             if (seed != 0 && listeners != null && !listeners.isEmpty()) {
                 final int resolvedSeed = seed;

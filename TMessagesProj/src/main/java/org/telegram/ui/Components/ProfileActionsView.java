@@ -432,7 +432,10 @@ public class ProfileActionsView extends View {
                 shaderPaint.setAlpha(wasAlpha2);
             }
             paint.setAlpha(wasAlpha);
-            drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
+            final org.telegram.utils.glass.GlassSettings fallbackGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+            if (fallbackGs != null && fallbackGs.isBlurEnabled && fallbackGs.isLiquidGlassEnabled) {
+                drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
+            }
         }
         hideUnusedGlass();
 
@@ -1051,7 +1054,7 @@ public class ProfileActionsView extends View {
             float maxBottom,
             float fraction
     ) {
-        if (callView == null || getMeasuredWidth() <= 0f) {
+        if (callView == null || callAction == null || getMeasuredWidth() <= 0f) {
             return;
         }
 
@@ -1060,23 +1063,38 @@ public class ProfileActionsView extends View {
         if (isOpen) {
             int c = actions.size();
             final float availWidth = Math.max(0f, getMeasuredWidth() - xpadding * 2f);
-            org.telegram.ui.lagram.LagramProfileLayout.computeRowMetrics(
-                    availWidth, targetHeight, activeCount, AndroidUtilities.density, rowMetrics
-            );
-            float left = xpadding + rowMetrics.startOffset;
+            final boolean circularMode = isCircularButtonsMode();
+            float left;
+            final float circularSlotW;
+            final float circularGap;
+            if (circularMode) {
+                circularGap = dpf2(activeCount >= 5 ? 4f : 6f);
+                final float maxSlotW = dpf2(78f);
+                final float rawSlotW = (availWidth - circularGap * Math.max(0, activeCount - 1)) / Math.max(1, activeCount);
+                circularSlotW = Math.min(maxSlotW, Math.max(0f, rawSlotW));
+                final float totalW = circularSlotW * activeCount + circularGap * Math.max(0, activeCount - 1);
+                left = xpadding + Math.max(0f, (availWidth - totalW) * 0.5f);
+            } else {
+                org.telegram.ui.lagram.LagramProfileLayout.computeRowMetrics(
+                        availWidth, targetHeight, activeCount, AndroidUtilities.density, rowMetrics
+                );
+                left = xpadding + rowMetrics.startOffset;
+                circularSlotW = 0f;
+                circularGap = 0f;
+            }
             int slotIndex = 0;
 
             for (int i = 0; i < c; i++) {
                 Action action = actions.get(i);
                 if (action.isDeleted || action.isDeleting) continue;
-                final boolean isPrimary = slotIndex == 0;
-                final float slotW = isPrimary ? rowMetrics.pillWidth : rowMetrics.circleDiameter;
+                final boolean isPrimary = !circularMode && slotIndex == 0;
+                final float slotW = circularMode ? circularSlotW : (isPrimary ? rowMetrics.pillWidth : rowMetrics.circleDiameter);
                 if (action.key == KEY_CALL) {
                     callAction.isPrimaryPill = isPrimary;
                     callAction.rect.set(left, top, left + slotW, top + targetHeight);
                     break;
                 }
-                left += slotW + rowMetrics.gap;
+                left += slotW + (circularMode ? circularGap : rowMetrics.gap);
                 slotIndex++;
             }
 
@@ -1447,7 +1465,7 @@ public class ProfileActionsView extends View {
                         info.setVisibleToUser(true);
                         info.setClassName(android.widget.Button.class.getName());
 
-                        info.setText(action.text.getText());
+                        if (action.text != null) info.setText(action.text.getText());
 
                         Rect parentBounds = new Rect(
                                 (int) action.rect.left,

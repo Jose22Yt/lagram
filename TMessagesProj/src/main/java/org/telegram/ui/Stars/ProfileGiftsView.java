@@ -160,6 +160,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (pressedGift != null) {
+            pressedGift.isDragging = false;
+            pressedGift.bounce.setPressed(false);
+            pressedGift = null;
+        }
+        isDraggingGift = false;
 
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
 
@@ -573,7 +579,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         canvas.restore();
-        if (isAttachedToWindow() && hasWindowFocus()
+        if (isAttachedToWindow() && hasWindowFocus() && isShown() && getAlpha() > 0.01f
                 && (animateSpring || (animateFloating && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_ANIMATED_EMOJI_CHAT)))) {
             postInvalidateOnAnimation();
         }

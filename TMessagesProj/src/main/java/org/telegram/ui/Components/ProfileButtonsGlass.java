@@ -174,10 +174,11 @@ public final class ProfileButtonsGlass {
 
     /** 0 over the colored header, 1 over the expanded photo. */
     public void setPhotoProgress(float progress) {
-        if (photoProgress != progress) {
+        if (photoProgress != progress && (progress <= 0f || progress >= 1f || Math.abs(photoProgress - progress) >= 0.001f)) {
             photoProgress = progress;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && captureCanvas != null) {
-                setFilter(captureCanvas, progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress, photoMatrixScratch)) : null);
+                final boolean blurOn = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
+                setFilter(captureCanvas, blurOn && progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress, photoMatrixScratch)) : null);
             }
             invalidate();
         }
@@ -328,31 +329,40 @@ public final class ProfileButtonsGlass {
                 && (simpleSource == null || simple != null && simple.isDownsampledSourceSupported());
         }
 
+        @Nullable
         private GlassFadeBlurredDrawable.GlassFadeDownsampledSource finer() {
             final GlassFadeBlurredDrawable.GlassFadeDownsampledSource photo = photoDownsampled(), simple = simpleDownsampled();
-            return simple == null || photo.getDownsample() < simple.getDownsample() ? photo : simple;
+            if (photo == null) return simple;
+            if (simple == null) return photo;
+            return photo.getDownsample() < simple.getDownsample() ? photo : simple;
         }
 
         @Override
         public int getDownsample() {
-            return finer().getDownsample();
+            final GlassFadeBlurredDrawable.GlassFadeDownsampledSource src = finer();
+            return src != null ? src.getDownsample() : 1;
         }
 
         @Override
         public int getDownsampleOffsetX() {
-            return finer().getDownsampleOffsetX();
+            final GlassFadeBlurredDrawable.GlassFadeDownsampledSource src = finer();
+            return src != null ? src.getDownsampleOffsetX() : 0;
         }
 
         @Override
         public int getDownsampleOffsetY() {
-            return finer().getDownsampleOffsetY();
+            final GlassFadeBlurredDrawable.GlassFadeDownsampledSource src = finer();
+            return src != null ? src.getDownsampleOffsetY() : 0;
         }
 
         @Override
         public void drawDownsampled(@NonNull Canvas canvas, @NonNull RectF boundsRelativeRoot, int targetDownsample, float targetOriginX, float targetOriginY) {
             final float simple = simpleSource != null ? simpleProgress : 0f;
             if (simple < 1f) {
-                photoDownsampled().drawDownsampled(canvas, boundsRelativeRoot, targetDownsample, targetOriginX, targetOriginY);
+                final GlassFadeBlurredDrawable.GlassFadeDownsampledSource photo = photoDownsampled();
+                if (photo != null) {
+                    photo.drawDownsampled(canvas, boundsRelativeRoot, targetDownsample, targetOriginX, targetOriginY);
+                }
                 final float fill = (1f - photoProgress) * (GlassEngine.getCurrentGlassSettings().isBlurEnabled ? 0.68f : 1f);
                 if (fill > 0) {
                     canvas.save();
@@ -367,7 +377,10 @@ public final class ProfileButtonsGlass {
                 if (simple < 1f) {
                     canvas.saveLayerAlpha(null, (int) (0xFF * simple));
                 }
-                simpleDownsampled().drawDownsampled(canvas, boundsRelativeRoot, targetDownsample, targetOriginX, targetOriginY);
+                final GlassFadeBlurredDrawable.GlassFadeDownsampledSource simpleDs = simpleDownsampled();
+                if (simpleDs != null) {
+                    simpleDs.drawDownsampled(canvas, boundsRelativeRoot, targetDownsample, targetOriginX, targetOriginY);
+                }
                 if (simple < 1f) {
                     canvas.restore();
                 }
