@@ -2938,9 +2938,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         int currentAccount = accountInstance.getCurrentAccount();
         if (!dialogsLoaded[currentAccount]) {
             MessagesController messagesController = accountInstance.getMessagesController();
-            if (!messagesController.dialogsLoaded && !messagesController.isLoadingDialogs(0)) {
-                messagesController.loadDialogs(0, 0, 100, true);
-            }
+            messagesController.loadDialogs(0, 0, 100, true);
             dialogsLoaded[currentAccount] = true;
             AndroidUtilities.runOnUIThread(() -> {
                 if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
