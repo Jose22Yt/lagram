@@ -4,7 +4,6 @@ uniform shader img;
 uniform float2 center;
 uniform float2 size;
 uniform float4 radius;
-uniform float4 opt_geom;
 uniform float4 opt_extra;
 uniform float4 fg_color;
 uniform float2 opt_tone;

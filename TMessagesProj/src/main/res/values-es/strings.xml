@@ -1591,4 +1591,8 @@
     <string name="LagramProfileMusicSyncSub">Pulso rítmico suave en el avatar y regalos al reproducir audio</string>
     <string name="LagramProfileStateActive">Activo</string>
     <string name="LagramProfileStateStandard">Estándar</string>
+    <string name="LagramDiagnosticsHeader">Diagnóstico y registro de errores</string>
+    <string name="LagramDiagnosticsTitle">Logs de errores y diagnóstico</string>
+    <string name="LagramDiagnosticsSubtitle">Ver, copiar o compartir logs exactos de cierres y estado de Glass/Blur</string>
+    <string name="LagramDiagnosticsAction">Abrir</string>
 </resources>

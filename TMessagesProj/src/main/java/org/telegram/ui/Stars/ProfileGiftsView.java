@@ -261,27 +261,34 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final float scale = ascale * bubbleScale * bounce.getScale(0.1f);
             canvas.scale(scale, scale);
             if (drawBubble) {
+                final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                final boolean blurOn = gs != null && gs.isBlurEnabled;
+                final boolean glassOn = blurOn && gs.isLiquidGlassEnabled;
                 final float r = dpf2(20.5f);
-                bubbleTintPaint.setColor((color & 0x00FFFFFF) | (Math.round(0x3E * alpha) << 24));
-                canvas.drawCircle(0f, 0f, r, bubbleTintPaint);
-                bubbleGlassPaint.setAlpha(Math.round(0x28 * alpha));
-                canvas.drawCircle(0f, 0f, r, bubbleGlassPaint);
-                // Top-left 3D specular crescent highlight
-                bubbleSpecularRect.set(-r * 0.62f, -r * 0.78f, r * 0.28f, -r * 0.26f);
-                bubbleSpecularPaint.setAlpha(Math.round(0x6A * alpha));
-                canvas.save();
-                canvas.rotate(-24f);
-                canvas.drawOval(bubbleSpecularRect, bubbleSpecularPaint);
-                canvas.restore();
-                // Bottom subtle inner bounce glow
-                bubbleTintPaint.setColor((color & 0x00FFFFFF) | (Math.round(0x2E * alpha) << 24));
-                canvas.drawCircle(r * 0.18f, r * 0.36f, r * 0.42f, bubbleTintPaint);
-                final int rimStyle = LagramConfig.profileRimStyle;
-                if (rimStyle != LagramConfig.PROFILE_RIM_OFF) {
-                    final boolean bright = rimStyle == LagramConfig.PROFILE_RIM_BRIGHT;
-                    bubbleRimPaint.setStrokeWidth(dpf2(bright ? 1.35f : 1.05f));
-                    bubbleRimPaint.setAlpha(Math.round((bright ? 0xCC : 0x86) * alpha));
-                    canvas.drawCircle(0f, 0f, r - dpf2(0.55f), bubbleRimPaint);
+                if (!blurOn) {
+                    // Sin desenfoque / Sin Glass: clean flat tinted pill with zero fake glass highlights or rims
+                    bubbleTintPaint.setColor((color & 0x00FFFFFF) | (Math.round(0x4C * alpha) << 24));
+                    canvas.drawCircle(0f, 0f, r, bubbleTintPaint);
+                } else {
+                    bubbleTintPaint.setColor((color & 0x00FFFFFF) | (Math.round(0x3E * alpha) << 24));
+                    canvas.drawCircle(0f, 0f, r, bubbleTintPaint);
+                    if (glassOn) {
+                        bubbleGlassPaint.setAlpha(Math.round(0x24 * alpha));
+                        canvas.drawCircle(0f, 0f, r, bubbleGlassPaint);
+                        bubbleSpecularRect.set(-r * 0.62f, -r * 0.78f, r * 0.28f, -r * 0.26f);
+                        bubbleSpecularPaint.setAlpha(Math.round(0x52 * alpha));
+                        canvas.save();
+                        canvas.rotate(-24f);
+                        canvas.drawOval(bubbleSpecularRect, bubbleSpecularPaint);
+                        canvas.restore();
+                    }
+                    final int rimStyle = LagramConfig.profileRimStyle;
+                    if (rimStyle != LagramConfig.PROFILE_RIM_OFF) {
+                        final boolean bright = glassOn && rimStyle == LagramConfig.PROFILE_RIM_BRIGHT;
+                        bubbleRimPaint.setStrokeWidth(dpf2(bright ? 1.25f : 0.95f));
+                        bubbleRimPaint.setAlpha(Math.round((bright ? 0xB8 : (glassOn ? 0x7A : 0x48)) * alpha));
+                        canvas.drawCircle(0f, 0f, r - dpf2(0.55f), bubbleRimPaint);
+                    }
                 }
             }
             particles.process();

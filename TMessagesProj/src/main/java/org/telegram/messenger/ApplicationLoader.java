@@ -341,10 +341,12 @@ public class ApplicationLoader extends Application {
 
         super.onCreate();
 
-        // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
-        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+        // Isolated processes (widget engine & crash log viewer) must not initialize Telegram native client.
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()
+                || LagramCrashReporter.isCrashProcess(this)) {
             return;
         }
+        LagramCrashReporter.install(this);
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();

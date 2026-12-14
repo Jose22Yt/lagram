@@ -69,6 +69,9 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
+            if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                return 0;
+            }
             if (org.telegram.messenger.LagramConfig.profileV2Enabled
                     && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
                 return 0;
@@ -78,6 +81,9 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorBottom() {
+            if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                return 0;
+            }
             if (org.telegram.messenger.LagramConfig.profileV2Enabled
                     && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
                 return 0;

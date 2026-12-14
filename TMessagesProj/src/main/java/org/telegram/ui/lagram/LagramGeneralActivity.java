@@ -22,6 +22,7 @@ public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_DISABLE_SPONSORED = 20;
     private static final int ID_HIDE_SIMILAR_CHANNELS = 21;
+    private static final int ID_DIAGNOSTICS_LOGS = 30;
 
     @Override
     protected CharSequence getTitle() {
@@ -109,6 +110,17 @@ public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
                 LagramConfig.hideSimilarChannels
         ));
         items.add(UItem.asShadow(null));
+
+        // Section 4: Crash & Diagnostics Logs
+        items.add(UItem.asHeader(LocaleController.getString(R.string.LagramDiagnosticsHeader)));
+        items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                ID_DIAGNOSTICS_LOGS,
+                R.drawable.msg_log,
+                LocaleController.getString(R.string.LagramDiagnosticsTitle),
+                LocaleController.getString(R.string.LagramDiagnosticsSubtitle),
+                LocaleController.getString(R.string.LagramDiagnosticsAction)
+        ));
+        items.add(UItem.asShadow(null));
     }
 
     @Override
@@ -132,6 +144,9 @@ public class LagramGeneralActivity extends LagramUniversalSettingsFragment {
                 newVal = LagramConfig.toggleHideSimilarChannels();
                 checkChanged = true;
                 break;
+            case ID_DIAGNOSTICS_LOGS:
+                org.telegram.messenger.LagramCrashReporter.openDiagnosticsViewer(getParentActivity());
+                return;
         }
         if (checkChanged) {
             item.checked = newVal;

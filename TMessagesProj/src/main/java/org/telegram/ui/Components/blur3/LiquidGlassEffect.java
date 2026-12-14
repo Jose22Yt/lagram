@@ -38,7 +38,8 @@ public class LiquidGlassEffect {
             if (arrowShaderCode == null) {
                 arrowShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader);
             }
-        } catch (Throwable ignore) {
+        } catch (Throwable t) {
+            org.telegram.messenger.LagramCrashReporter.logNonFatal("LiquidGlass", "warmUp shader compile failed", t);
         }
     }
 
@@ -48,6 +49,7 @@ public class LiquidGlassEffect {
     private RuntimeShader arrowShader;
     private RuntimeShader shader;
     private RenderEffect effect;
+    private boolean shaderFailed;
 
     /** The effects by the phase of the node on the grid of the downsample, they keep the uniforms they were made with. */
     private RenderEffect[] effectPool;
@@ -56,12 +58,23 @@ public class LiquidGlassEffect {
 
     public LiquidGlassEffect(RenderNode node) {
         this.node = node;
-        String code = plainShaderCode;
-        if (code == null) {
-            code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
-            plainShaderCode = code;
+        RuntimeShader compiled = null;
+        try {
+            String code = plainShaderCode;
+            if (code == null) {
+                code = AndroidUtilities.readRes(R.raw.liquid_glass_shader);
+                plainShaderCode = code;
+            }
+            if (code != null) {
+                compiled = new RuntimeShader(code);
+            } else {
+                shaderFailed = true;
+            }
+        } catch (Throwable t) {
+            shaderFailed = true;
+            org.telegram.messenger.LagramCrashReporter.logNonFatal("LiquidGlass", "plainShader compile failed", t);
         }
-        shader = plainShader = new RuntimeShader(code);
+        shader = plainShader = compiled;
     }
 
     private int downsample;
@@ -127,7 +140,7 @@ public class LiquidGlassEffect {
         float nodeOffsetX, float nodeOffsetY,
         int downsample
     ) {
-        if (width <= 0f || height <= 0f || downsample <= 0) {
+        if (shaderFailed || plainShader == null || width <= 0f || height <= 0f || downsample <= 0) {
             return;
         }
         if (radiusLeftTop + radiusLeftBottom > height) {
@@ -171,12 +184,18 @@ public class LiquidGlassEffect {
             arrowChanged = false;
             if (arrowHeight > 0) {
                 if (arrowShader == null) {
-                    if (arrowShaderCode == null) {
-                        arrowShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader);
+                    try {
+                        if (arrowShaderCode == null) {
+                            arrowShaderCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader);
+                        }
+                        if (arrowShaderCode != null) {
+                            arrowShader = new RuntimeShader(arrowShaderCode);
+                        }
+                    } catch (Throwable t) {
+                        org.telegram.messenger.LagramCrashReporter.logNonFatal("LiquidGlass", "arrowShader compile failed", t);
                     }
-                    arrowShader = new RuntimeShader(arrowShaderCode);
                 }
-                shader = arrowShader;
+                shader = arrowShader != null ? arrowShader : plainShader;
             } else {
                 shader = plainShader;
             }
@@ -208,20 +227,7 @@ public class LiquidGlassEffect {
             this.tuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
 
             final float minHalf = Math.max(Math.min(halfW, halfH), 1.0f);
-            final float maxHalf = Math.max(Math.max(halfW, halfH), 1.0f);
-            final float circleFactor = clamp(1.0f - (maxHalf / minHalf - 1.0f) * 1.25f, 0.0f, 1.0f);
             final float pxPerDp = Math.max(AndroidUtilities.density, 1.0f) * scale;
-            final float invDp = 1.0f / Math.max(pxPerDp, 0.001f);
-
-            // Exact 1:1 Spatial Inverted iOS 27 Glass calibration:
-            // Gentle edge meniscus (32%) ramping smoothly into an intense, twisting spatial core (135% warp, 95% twist).
-            final float glassBand = Math.max(Math.min(11.5f * pxPerDp, minHalf * (0.54f - 0.14f * circleFactor)), 1.0f);
-            final float invBand = 1.0f / glassBand;
-            final float edgeShiftScale = Math.min(
-                glassBand * (2.15f - 0.90f * circleFactor) * 1.12f,
-                minHalf * (0.90f - 0.38f * circleFactor)
-            ) * 0.32f;
-
             final float invSizeX = 1.0f / Math.max(halfW, 1.0f);
             final float invSizeY = 1.0f / Math.max(halfH, 1.0f);
 
@@ -245,24 +251,31 @@ public class LiquidGlassEffect {
                 darkFlag = -1.0f;
             }
 
-            shader.setFloatUniform("size", halfW, halfH);
-            shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
-            shader.setFloatUniform("opt_geom", invBand, invDp, circleFactor, edgeShiftScale);
-            shader.setFloatUniform("opt_extra", invSizeX, invSizeY, pxPerDp, minHalf);
-            shader.setFloatUniform("fg_color", r, g, b, a);
-            shader.setFloatUniform("opt_tone", headFlag, darkFlag);
-            shader.setFloatUniform(
-                "opt_custom",
-                sideContactScale,
-                org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
-                org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
-            );
-            shader.setFloatUniform("opt_spatial", bendScale, rimScale, blurSpreadScale, coreBlurPx);
-            if (shader == arrowShader) {
-                final float scaledArrowH = arrowHeight * scale;
-                shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
-                shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
-                shader.setFloatUniform("arrow_e", (scaledArrowH + scaledThickness + 2.0f) * 0.5f);
+            try {
+                shader.setFloatUniform("size", halfW, halfH);
+                shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
+                shader.setFloatUniform("opt_extra", invSizeX, invSizeY, pxPerDp, minHalf);
+                shader.setFloatUniform("fg_color", r, g, b, a);
+                shader.setFloatUniform("opt_tone", headFlag, darkFlag);
+                shader.setFloatUniform(
+                    "opt_custom",
+                    sideContactScale,
+                    org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
+                    org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
+                );
+                shader.setFloatUniform("opt_spatial", bendScale, rimScale, blurSpreadScale, coreBlurPx);
+                if (shader == arrowShader && arrowShader != null) {
+                    final float scaledArrowH = arrowHeight * scale;
+                    shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
+                    shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
+                    shader.setFloatUniform("arrow_e", (scaledArrowH + scaledThickness + 2.0f) * 0.5f);
+                }
+            } catch (Throwable t) {
+                shaderFailed = true;
+                node.setRenderEffect(null);
+                effect = null;
+                org.telegram.messenger.LagramCrashReporter.logNonFatal("LiquidGlass", "setFloatUniform failed", t);
+                return;
             }
 
             // and the last one for a node off the grid of the screen, e.g. a view on its way
@@ -286,11 +299,19 @@ public class LiquidGlassEffect {
         if (phaseEffect == null
                 || Math.abs(effectPoolCenterX[effectIndex] - centerX) > 0.01f
                 || Math.abs(effectPoolCenterY[effectIndex] - centerY) > 0.01f) {
-            shader.setFloatUniform("center", centerX, centerY);
-            phaseEffect = RenderEffect.createRuntimeShaderEffect(shader, "img");
-            effectPool[effectIndex] = phaseEffect;
-            effectPoolCenterX[effectIndex] = centerX;
-            effectPoolCenterY[effectIndex] = centerY;
+            try {
+                shader.setFloatUniform("center", centerX, centerY);
+                phaseEffect = RenderEffect.createRuntimeShaderEffect(shader, "img");
+                effectPool[effectIndex] = phaseEffect;
+                effectPoolCenterX[effectIndex] = centerX;
+                effectPoolCenterY[effectIndex] = centerY;
+            } catch (Throwable t) {
+                shaderFailed = true;
+                node.setRenderEffect(null);
+                effect = null;
+                org.telegram.messenger.LagramCrashReporter.logNonFatal("LiquidGlass", "createRuntimeShaderEffect failed", t);
+                return;
+            }
         }
         if (effect != phaseEffect) {
             node.setRenderEffect(effect = phaseEffect);

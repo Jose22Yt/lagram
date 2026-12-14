@@ -410,10 +410,10 @@ public class ProfileActionsView extends View {
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
+                // Native Lagram Glass/Blur (BlurredBackgroundDrawable + LiquidGlassEffect on API 33+) renders its own authentic glass & rim.
+                // Never overlay a separate fake glass rim when Blur/Glass is OFF or when the native AGSL pipeline is active.
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final boolean liquidGlassActive = gs.isBlurEnabled && gs.isLiquidGlassEnabled && android.os.Build.VERSION.SDK_INT >= 33;
-                final boolean wantBrightRim = LagramConfig.profileV2Enabled && LagramConfig.profileRimStyle == LagramConfig.PROFILE_RIM_BRIGHT;
-                if (!liquidGlassActive || wantBrightRim) {
+                if (gs.isBlurEnabled && gs.isLiquidGlassEnabled && android.os.Build.VERSION.SDK_INT < 33) {
                     drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
                 }
                 continue;

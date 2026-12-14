@@ -12320,4 +12320,8 @@
     <string name="LagramProfileMusicSyncSub">Gentle rhythmic pulse on avatar and gifts while playing audio</string>
     <string name="LagramProfileStateActive">Active</string>
     <string name="LagramProfileStateStandard">Standard</string>
+    <string name="LagramDiagnosticsHeader">Diagnostics &amp; Crash Logs</string>
+    <string name="LagramDiagnosticsTitle">Crash &amp; diagnostics log</string>
+    <string name="LagramDiagnosticsSubtitle">View, copy or share exact error logs and live Glass/Blur diagnostics</string>
+    <string name="LagramDiagnosticsAction">Open</string>
 </resources>

@@ -743,6 +743,13 @@
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="org.telegram.messenger.chromecast.ChromecastOptionsProvider" />
 
+        <activity
+            android:name="org.telegram.ui.lagram.LagramCrashActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":lagram_crash"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
     </application>
 
 </manifest>
