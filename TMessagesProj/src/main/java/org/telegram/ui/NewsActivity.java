@@ -3981,12 +3981,20 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private FilterTabsView createTabs(Context context) {
         FilterTabsView view = new FilterTabsView(context, resourceProvider) {
             @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int width = 2 * dp(23.5f - 12) + getPaddingLeft() + getPaddingRight(), tabs = 0;
-                for (int i = 0; i < getTabsCount(); i++) tabs += getTab(i).getWidth(false) + dp(24);
-                // each tab 25% wider than its text + padding (designer 11-20)
-                final int extra = getTabsCount() > 0 ? Math.round(tabs * .25f / getTabsCount()) : 0;
+                final int tabPad = dp(getTabPaddingWidthDp());
+                int baseWidth = 2 * dp(23.5f - 12) + getPaddingLeft() + getPaddingRight(), tabs = 0;
+                for (int i = 0; i < getTabsCount(); i++) tabs += getTab(i).getWidth(false) + tabPad;
+                // each tab 25% wider than its text + padding (designer 11-20), capped so tabs never overlap action buttons
+                int extra = getTabsCount() > 0 ? Math.round(tabs * .25f / getTabsCount()) : 0;
+                int width = baseWidth + tabs + extra * getTabsCount();
+                if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    final int maxWidth = Math.max(dp(160), MeasureSpec.getSize(widthMeasureSpec) - dp(116));
+                    if (width > maxWidth) {
+                        extra = getTabsCount() > 0 ? Math.max(0, (maxWidth - baseWidth - tabs) / getTabsCount()) : 0;
+                        width = Math.min(maxWidth, baseWidth + tabs + extra * getTabsCount());
+                    }
+                }
                 setExtraTabWidth(extra);
-                width += tabs + extra * getTabsCount();
                 super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec);
             }
             @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
