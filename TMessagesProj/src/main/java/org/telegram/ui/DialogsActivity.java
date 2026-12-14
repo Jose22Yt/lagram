@@ -6892,14 +6892,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private int lagramLastRememberedFolderId = Integer.MIN_VALUE;
+
     private void rememberLagramFolder(int position) {
         if (onlySelect || initialDialogsType != DIALOGS_TYPE_DEFAULT || !LagramConfig.rememberLastFolder) {
             return;
         }
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
         if (position >= 0 && position < filters.size()) {
-            getMessagesController().getMainSettings().edit()
-                    .putInt(LAST_LAGRAM_FOLDER_KEY, filters.get(position).id).apply();
+            final int id = filters.get(position).id;
+            if (id != lagramLastRememberedFolderId) {
+                lagramLastRememberedFolderId = id;
+                getMessagesController().getMainSettings().edit()
+                        .putInt(LAST_LAGRAM_FOLDER_KEY, id).apply();
+            }
         }
     }
 
@@ -14312,7 +14318,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void invalidateBlurCaptures(int flags) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null
+                || fragmentView == null || actionBar == null) {
+            return;
+        }
+        if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            if (parentGlassOnCaptured != null && BitwiseUtils.hasFlag(flags,
+                    GlassEngine.FLAG_INVALIDATED_OTHER
+                    | GlassEngine.FLAG_INVALIDATED_LITE_MODE
+                    | GlassEngine.FLAG_INVALIDATED_THEMED)) {
+                parentGlassOnCaptured.run();
+            }
             return;
         }
 

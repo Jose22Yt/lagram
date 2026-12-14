@@ -1882,6 +1882,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private boolean lagramUserOnline;
     private boolean lagramSubtitleActiveStatus;
     private boolean lagramCompactWithCall;
+    private boolean lagramHeaderSettingsApplied;
+    private int lagramLastSubtitleMode = Integer.MIN_VALUE;
+    private boolean lagramLastOnlineDot;
     private Paint lagramOnlineDotPaint;
     private Paint lagramOnlineRingPaint;
 
@@ -1894,18 +1897,28 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void applyLagramHeaderSettings() {
-        applyLagramSubtitleVisibility();
-        if (avatarImageView != null) {
+        final int subtitleMode = org.telegram.messenger.LagramConfig.chatHeaderSubtitleMode;
+        final boolean onlineDot = org.telegram.messenger.LagramConfig.chatHeaderOnlineDot;
+        final boolean visChanged = applyLagramSubtitleVisibility();
+        final boolean settingsChanged = !lagramHeaderSettingsApplied
+                || lagramLastSubtitleMode != subtitleMode
+                || lagramLastOnlineDot != onlineDot;
+        lagramHeaderSettingsApplied = true;
+        lagramLastSubtitleMode = subtitleMode;
+        lagramLastOnlineDot = onlineDot;
+        if (settingsChanged && avatarImageView != null) {
             avatarImageView.invalidate();
         }
-        requestLayout();
-        checkActionBar(false);
+        if (visChanged || settingsChanged) {
+            requestLayout();
+            checkActionBar(false);
+        }
     }
 
-    private void applyLagramSubtitleVisibility() {
+    private boolean applyLagramSubtitleVisibility() {
         View sub = getSubtitleTextView();
-        if (sub == null) return;
-        if (parentFragment == null && !glassMode && !separatedAvatar) return;
+        if (sub == null) return false;
+        if (parentFragment == null && !glassMode && !separatedAvatar) return false;
         final CharSequence currentText;
         if (subtitleTextView != null) {
             currentText = subtitleTextView.getText();
@@ -1930,7 +1943,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (sub.getVisibility() != targetVis) {
             sub.setVisibility(targetVis);
             requestLayout();
+            return true;
         }
+        return false;
     }
 
     public void setSeparatedAvatar(boolean enabled, FrameLayout menuItem) {
@@ -1963,32 +1978,61 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return !separatedAvatar && avatarImageView != null && avatarImageView.getVisibility() == VISIBLE;
     }
 
+    private static final java.util.regex.Pattern P_LAST_SEEN = java.util.regex.Pattern.compile("^(?:últ\\.?\\s*vez|última\\s+vez|ult\\.?\\s*vez|last\\s+seen)\\s+", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+    private static final java.util.regex.Pattern P_AT_PREFIX = java.util.regex.Pattern.compile("^(?:a\\s+las|at|el)\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_HOY_A_LAS = java.util.regex.Pattern.compile("^hoy\\s+a\\s+las\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_AYER_A_LAS = java.util.regex.Pattern.compile("^ayer\\s+a\\s+las\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_TODAY_AT = java.util.regex.Pattern.compile("^today\\s+at\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_YESTERDAY_AT = java.util.regex.Pattern.compile("^yesterday\\s+at\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_MID_A_LAS = java.util.regex.Pattern.compile("\\s+a\\s+las\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_MID_AT = java.util.regex.Pattern.compile("\\s+at\\s+", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_MINUTOS = java.util.regex.Pattern.compile("\\bminutos?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_MINUTES = java.util.regex.Pattern.compile("\\bminutes?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_SEGUNDOS = java.util.regex.Pattern.compile("\\bsegundos?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_SECONDS = java.util.regex.Pattern.compile("\\bseconds?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_HORAS = java.util.regex.Pattern.compile("\\bhoras?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_HOURS = java.util.regex.Pattern.compile("\\bhours?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_HACE_SEMANA = java.util.regex.Pattern.compile("^hace\\s+una\\s+semana$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_HACE_MES = java.util.regex.Pattern.compile("^hace\\s+un\\s+mes$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_HACE_MUCHO = java.util.regex.Pattern.compile("^hace\\s+mucho\\s+tiempo$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_LONG_AGO = java.util.regex.Pattern.compile("^a\\s+long\\s+time\\s+ago$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_WITHIN_WEEK = java.util.regex.Pattern.compile("^within\\s+a\\s+week$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern P_WITHIN_MONTH = java.util.regex.Pattern.compile("^within\\s+a\\s+month$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static String lastCompactStatusIn;
+    private static String lastCompactStatusOut;
+
     private static CharSequence formatCompactGlassStatus(CharSequence status) {
-        String s = status.toString().trim();
-        if (s.isEmpty()) {
+        final String raw = status.toString().trim();
+        if (raw.isEmpty()) {
             return status;
         }
-        s = s.replaceFirst("(?i)^(?:últ\\.?\\s*vez|última\\s+vez|ult\\.?\\s*vez|last\\s+seen)\\s+", "");
-        s = s.replaceFirst("(?i)^(?:a\\s+las|at|el)\\s+", "");
-        s = s.replaceFirst("(?i)^hoy\\s+a\\s+las\\s+", "hoy ");
-        s = s.replaceFirst("(?i)^ayer\\s+a\\s+las\\s+", "ayer ");
-        s = s.replaceFirst("(?i)^today\\s+at\\s+", "today ");
-        s = s.replaceFirst("(?i)^yesterday\\s+at\\s+", "yesterday ");
-        s = s.replaceAll("(?i)\\s+a\\s+las\\s+", " ");
-        s = s.replaceAll("(?i)\\s+at\\s+", " ");
-        s = s.replaceAll("(?i)\\bminutos?\\b", "min");
-        s = s.replaceAll("(?i)\\bminutes?\\b", "min");
-        s = s.replaceAll("(?i)\\bsegundos?\\b", "seg");
-        s = s.replaceAll("(?i)\\bseconds?\\b", "s");
-        s = s.replaceAll("(?i)\\bhoras?\\b", "h");
-        s = s.replaceAll("(?i)\\bhours?\\b", "h");
-        s = s.replaceFirst("(?i)^hace\\s+una\\s+semana$", "esta semana");
-        s = s.replaceFirst("(?i)^hace\\s+un\\s+mes$", "este mes");
-        s = s.replaceFirst("(?i)^hace\\s+mucho\\s+tiempo$", "hace mucho");
-        s = s.replaceFirst("(?i)^a\\s+long\\s+time\\s+ago$", "long ago");
-        s = s.replaceFirst("(?i)^within\\s+a\\s+week$", "this week");
-        s = s.replaceFirst("(?i)^within\\s+a\\s+month$", "this month");
-        return s.trim();
+        if (raw.equals(lastCompactStatusIn) && lastCompactStatusOut != null) {
+            return lastCompactStatusOut;
+        }
+        String s = P_LAST_SEEN.matcher(raw).replaceFirst("");
+        s = P_AT_PREFIX.matcher(s).replaceFirst("");
+        s = P_HOY_A_LAS.matcher(s).replaceFirst("hoy ");
+        s = P_AYER_A_LAS.matcher(s).replaceFirst("ayer ");
+        s = P_TODAY_AT.matcher(s).replaceFirst("today ");
+        s = P_YESTERDAY_AT.matcher(s).replaceFirst("yesterday ");
+        s = P_MID_A_LAS.matcher(s).replaceAll(" ");
+        s = P_MID_AT.matcher(s).replaceAll(" ");
+        s = P_MINUTOS.matcher(s).replaceAll("min");
+        s = P_MINUTES.matcher(s).replaceAll("min");
+        s = P_SEGUNDOS.matcher(s).replaceAll("seg");
+        s = P_SECONDS.matcher(s).replaceAll("s");
+        s = P_HORAS.matcher(s).replaceAll("h");
+        s = P_HOURS.matcher(s).replaceAll("h");
+        s = P_HACE_SEMANA.matcher(s).replaceFirst("esta semana");
+        s = P_HACE_MES.matcher(s).replaceFirst("este mes");
+        s = P_HACE_MUCHO.matcher(s).replaceFirst("hace mucho");
+        s = P_LONG_AGO.matcher(s).replaceFirst("long ago");
+        s = P_WITHIN_WEEK.matcher(s).replaceFirst("this week");
+        s = P_WITHIN_MONTH.matcher(s).replaceFirst("this month");
+        s = s.trim();
+        lastCompactStatusIn = raw;
+        lastCompactStatusOut = s;
+        return s;
     }
 
     private int getTextStart() {

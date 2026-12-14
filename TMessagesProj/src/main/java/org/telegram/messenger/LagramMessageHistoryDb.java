@@ -92,22 +92,49 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
                 }
                 try {
                     SQLiteDatabase db = dbHelper.getWritableDatabase();
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_deleted_at ON deleted_messages(deleted_at)");
+                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_edited_date ON edited_messages(edit_date)");
                     String cutoff = String.valueOf(computeRetentionCutoffSeconds(System.currentTimeMillis() / 1000L));
                     db.delete("deleted_messages", "deleted_at < ?", new String[]{cutoff});
                     db.delete("edited_messages", "edit_date < ?", new String[]{cutoff});
+                    ArrayList<Long> loadedDeleted = new ArrayList<>();
+                    int deletedAccountsMask = 0;
                     try (Cursor c = db.rawQuery(
                             "SELECT account, dialog_id, msg_id FROM deleted_messages ORDER BY deleted_at DESC LIMIT " + MAX_CACHED_KEYS,
                             null)) {
                         while (c.moveToNext()) {
-                            if (!cacheLoadedKey(deletedKeys, packKey(c.getInt(0), c.getLong(1), c.getInt(2)), generation)) return;
+                            int acc = c.getInt(0);
+                            if (acc >= 0 && acc < UserConfig.MAX_ACCOUNT_COUNT) {
+                                deletedAccountsMask |= (1 << acc);
+                            }
+                            loadedDeleted.add(packKey(acc, c.getLong(1), c.getInt(2)));
                         }
                     }
+                    ArrayList<Long> loadedEdited = new ArrayList<>();
                     try (Cursor c = db.rawQuery(
                             "SELECT DISTINCT account, dialog_id, msg_id FROM edited_messages ORDER BY id DESC LIMIT " + MAX_CACHED_KEYS,
                             null)) {
                         while (c.moveToNext()) {
-                            if (!cacheLoadedKey(editedKeys, packKey(c.getInt(0), c.getLong(1), c.getInt(2)), generation)) return;
+                            loadedEdited.add(packKey(c.getInt(0), c.getLong(1), c.getInt(2)));
                         }
+                    }
+                    boolean published;
+                    synchronized (LagramMessageHistoryDb.class) {
+                        published = generation == cacheGeneration;
+                        if (published) {
+                            deletedKeys.addAll(loadedDeleted);
+                            editedKeys.addAll(loadedEdited);
+                        }
+                    }
+                    if (published && deletedAccountsMask != 0) {
+                        final int mask = deletedAccountsMask;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                                if ((mask & (1 << a)) != 0) {
+                                    NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.updateAllMessages);
+                                }
+                            }
+                        });
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -131,7 +158,9 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
                 "msg_id INTEGER NOT NULL, " +
                 "old_text TEXT NOT NULL, " +
                 "edit_date INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_deleted_at ON deleted_messages(deleted_at)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_edited_lookup ON edited_messages(account, dialog_id, msg_id)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_edited_date ON edited_messages(edit_date)");
     }
 
     @Override

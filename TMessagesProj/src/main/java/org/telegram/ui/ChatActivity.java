@@ -3442,6 +3442,13 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onFragmentDestroy() {
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
+        if (messageFocus.isActive || messageFocus.focusLayout != null) {
+            messageFocus.reset();
+            messageFocus.focusLayout = null;
+        }
+        if (org.telegram.messenger.LagramConfig.activeChatDialogId == dialog_id) {
+            org.telegram.messenger.LagramConfig.setActiveChatDialogId(0L);
+        }
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         super.onFragmentDestroy();
@@ -13609,6 +13616,8 @@ public class ChatActivity extends BaseFragment implements
         return dialog_id;
     }
     private boolean lagramSeparatedChatHeader;
+    private boolean lagramHeaderApplied;
+    private boolean lagramHeaderLastQuickCall;
     private ActionBarMenuItem lagramQuickCallItem;
 
     private void applyLagramChatHeader() {
@@ -13619,15 +13628,22 @@ public class ChatActivity extends BaseFragment implements
                 && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
         boolean showQuickCall = lagramQuickCallItem != null && org.telegram.messenger.LagramConfig.chatHeaderQuickCall
                 && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
-        if (lagramQuickCallItem != null) {
-            lagramQuickCallItem.setVisibility(showQuickCall ? View.VISIBLE : View.GONE);
+        boolean layoutChanged = !lagramHeaderApplied
+                || lagramSeparatedChatHeader != enabled
+                || lagramHeaderLastQuickCall != showQuickCall;
+        lagramHeaderApplied = true;
+        lagramHeaderLastQuickCall = showQuickCall;
+        if (layoutChanged) {
+            if (lagramQuickCallItem != null) {
+                lagramQuickCallItem.setVisibility(showQuickCall ? View.VISIBLE : View.GONE);
+            }
+            lagramSeparatedChatHeader = enabled;
+            avatarContainer.setSeparatedAvatar(enabled, headerItem, enabled && showQuickCall);
+            updateTopicsPanelItem();
+            headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);
+            actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null, enabled && showQuickCall ? lagramQuickCallItem : null);
         }
-        lagramSeparatedChatHeader = enabled;
-        avatarContainer.setSeparatedAvatar(enabled, headerItem, enabled && showQuickCall);
         avatarContainer.applyLagramHeaderSettings();
-        updateTopicsPanelItem();
-        headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);
-        actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null, enabled && showQuickCall ? lagramQuickCallItem : null);
         updateLagramChatHeaderCounter();
     }
 
@@ -48878,7 +48894,11 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void invalidateBlurCaptures(int flags) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null
+                || contentView == null || chatListView == null) {
+            return;
+        }
+        if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
             return;
         }
 
