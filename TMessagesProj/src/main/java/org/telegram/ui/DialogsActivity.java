@@ -7151,7 +7151,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lastLagramFolderConfigHash = fHash;
         }
         checkUi_searchFieldStyle();
-        glassEngine.invalidate();
+        if (GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            glassEngine.invalidate();
+        }
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -7163,18 +7165,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             blurredView.setVisibility(View.GONE);
             blurredView.setBackground(null);
         }
-        if (viewPages != null) {
-            for (int a = 0; a < viewPages.length; a++) {
-                viewPages[a].dialogsAdapter.notifyDataSetChanged();
-            }
-        }
         if (resortAfterTopicsPending) {
             resortAfterTopicsPending = false;
             getMessagesController().sortDialogs(null);
-            if (viewPages != null) {
-                for (int a = 0; a < viewPages.length; a++) {
-                    viewPages[a].dialogsAdapter.notifyDataSetChanged();
-                }
+        }
+        if (viewPages != null) {
+            for (int a = 0; a < viewPages.length; a++) {
+                viewPages[a].dialogsAdapter.notifyDataSetChanged();
             }
         }
         updateUnreadOnlyBanner(false);

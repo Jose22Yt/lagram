@@ -370,10 +370,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         final boolean hasPermission = ContactsController.hasContactsPermission();
+        final android.content.SharedPreferences notifPrefs = MessagesController.getGlobalNotificationsSettings();
         if (hasPermission) {
-            MessagesController.getGlobalNotificationsSettings().edit().putBoolean("askAboutContacts2", true).apply();
+            if (!notifPrefs.getBoolean("askAboutContacts2", false)) {
+                notifPrefs.edit().putBoolean("askAboutContacts2", true).apply();
+            }
         }
-        if (UserConfig.getInstance(currentAccount).syncContacts && !hasPermission && MessagesController.getGlobalNotificationsSettings().getBoolean("askAboutContacts2", true)) {
+        if (UserConfig.getInstance(currentAccount).syncContacts && !hasPermission && notifPrefs.getBoolean("askAboutContacts2", true)) {
             tabs[INDEX_CONTACTS].setCounter("!", true, true);
         } else {
             tabs[INDEX_CONTACTS].setCounter(null, true, true);

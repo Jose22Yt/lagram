@@ -241,7 +241,7 @@ public class ApplicationLoader extends Application {
 
             LiteMode.registerBatteryReceiver();
             LiteMode.getValue();
-            if (Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= 33 && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
                 org.telegram.ui.Components.blur3.LiquidGlassEffect.warmUp();
             }
 
@@ -348,6 +348,14 @@ public class ApplicationLoader extends Application {
         }
         LagramCrashReporter.install(this);
         LagramConfig.preloadAsync(this);
+        // Kick off Android's async SharedPreferences XML loaders in parallel with NativeLoader.initNativeLibs().
+        try {
+            final Context preloadCtx = applicationContext != null ? applicationContext : this;
+            preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
+        } catch (Throwable ignore) {
+        }
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
