@@ -461,21 +461,35 @@ public final class LagramConfig {
             chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
 
             // Profile Redesign
+            // Native Lagram profile redesign is fixed by default (read keys for parity, enforce clean native defaults).
             prefs.getBoolean("profileV2Enabled", true);
-            profileV2Enabled = true; // Native Lagram profile design is always active by default
-            profileAdaptiveAvatarColor = prefs.getBoolean("profileAdaptiveAvatarColor", true);
-            profilePaletteStyle = clampInt(prefs.getInt("profilePaletteStyle", PROFILE_PALETTE_AUTO), PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED);
-            profileCircularButtons = prefs.getBoolean("profileCircularButtons", true);
-            profileGlassCards = prefs.getBoolean("profileGlassCards", true);
-            profileLowercaseLabels = prefs.getBoolean("profileLowercaseLabels", true);
-            profilePressSwell = prefs.getBoolean("profilePressSwell", true);
-            profileRimStyle = clampInt(prefs.getInt("profileRimStyle", PROFILE_RIM_NORMAL), PROFILE_RIM_NORMAL, PROFILE_RIM_OFF);
-            profileFloatingGiftBubbles = prefs.getBoolean("profileFloatingGiftBubbles", true);
-            profileGiftInteractiveDrag = prefs.getBoolean("profileGiftInteractiveDrag", true);
-            profileGiftBubbleSize = clampInt(prefs.getInt("profileGiftBubbleSize", 1), 0, 3);
-            profileGiftOrbitRadius = clampInt(prefs.getInt("profileGiftOrbitRadius", 1), 0, 2);
-            profileGiftOrbitSpeed = clampInt(prefs.getInt("profileGiftOrbitSpeed", 1), 0, 3);
-            profileMusicSync = prefs.getBoolean("profileMusicSync", true);
+            prefs.getBoolean("profileAdaptiveAvatarColor", true);
+            prefs.getInt("profilePaletteStyle", PROFILE_PALETTE_AUTO);
+            prefs.getBoolean("profileCircularButtons", true);
+            prefs.getBoolean("profileGlassCards", true);
+            prefs.getBoolean("profileLowercaseLabels", true);
+            prefs.getBoolean("profilePressSwell", true);
+            prefs.getInt("profileRimStyle", PROFILE_RIM_NORMAL);
+            prefs.getBoolean("profileFloatingGiftBubbles", true);
+            prefs.getBoolean("profileGiftInteractiveDrag", true);
+            prefs.getInt("profileGiftBubbleSize", 1);
+            prefs.getInt("profileGiftOrbitRadius", 1);
+            prefs.getInt("profileGiftOrbitSpeed", 1);
+            prefs.getBoolean("profileMusicSync", true);
+            profileV2Enabled = true;
+            profileAdaptiveAvatarColor = true;
+            profilePaletteStyle = PROFILE_PALETTE_AUTO;
+            profileCircularButtons = true;
+            profileGlassCards = true;
+            profileLowercaseLabels = true;
+            profilePressSwell = true;
+            profileRimStyle = PROFILE_RIM_NORMAL;
+            profileFloatingGiftBubbles = true;
+            profileGiftInteractiveDrag = true;
+            profileGiftBubbleSize = 1;
+            profileGiftOrbitRadius = 1;
+            profileGiftOrbitSpeed = 1;
+            profileMusicSync = true;
             chatHeaderOnlineDot = prefs.getBoolean("chatHeaderOnlineDot", true);
             if (prefs.contains("mainTabsLabelMode")) {
                 mainTabsLabelMode = clampInt(prefs.getInt("mainTabsLabelMode", MAIN_TABS_LABEL_ACTIVE_ONLY), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);

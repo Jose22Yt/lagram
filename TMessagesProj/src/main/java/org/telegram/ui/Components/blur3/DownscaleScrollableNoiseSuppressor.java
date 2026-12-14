@@ -162,25 +162,30 @@ public class DownscaleScrollableNoiseSuppressor {
         public void setPrimaryEffectBlur(float radius) {
             final float downsampledRadiusX = downscaleRadius(radius, scaleX);
             final float downsampledRadiusY = downscaleRadius(radius, scaleY);
-            setPrimaryEffect(RenderEffect.createBlurEffect(
-                downsampledRadiusX,
-                downsampledRadiusY,
-                Shader.TileMode.CLAMP
-            ));
+            if (downsampledRadiusX > 0f && downsampledRadiusY > 0f) {
+                setPrimaryEffect(RenderEffect.createBlurEffect(
+                    downsampledRadiusX,
+                    downsampledRadiusY,
+                    Shader.TileMode.CLAMP
+                ));
+            } else {
+                setPrimaryEffect(null);
+            }
         }
 
         public void setPrimaryEffectBlur(float radius, RenderEffect secondEffect) {
             final float downsampledRadiusX = downscaleRadius(radius, scaleX);
             final float downsampledRadiusY = downscaleRadius(radius, scaleY);
-
-            setPrimaryEffect(RenderEffect.createChainEffect(
-                secondEffect,
-                RenderEffect.createBlurEffect(
+            if (downsampledRadiusX > 0f && downsampledRadiusY > 0f) {
+                final RenderEffect blur = RenderEffect.createBlurEffect(
                     downsampledRadiusX,
                     downsampledRadiusY,
                     Shader.TileMode.CLAMP
-                )
-            ));
+                );
+                setPrimaryEffect(secondEffect != null ? RenderEffect.createChainEffect(secondEffect, blur) : blur);
+            } else {
+                setPrimaryEffect(secondEffect);
+            }
         }
 
         public void setSecondaryEffect(int index, RenderEffect renderEffect) {

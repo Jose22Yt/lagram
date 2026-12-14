@@ -680,6 +680,7 @@ public abstract class BaseFragment {
     @CallSuper
     public void onResume() {
         isPaused = false;
+        org.telegram.messenger.LagramCrashReporter.setLastScreen(getClass().getSimpleName());
         glassEngine.invalidate();
         if (actionBar != null) {
             actionBar.onResume();
