@@ -850,13 +850,21 @@ public final class LagramConfig {
 
     private static final Runnable persistGlassTuningRunnable = LagramConfig::flushLiquidGlassTuning;
 
+    private static void cancelPendingGlassTuningSave() {
+        if (ApplicationLoader.applicationHandler != null) {
+            ApplicationLoader.applicationHandler.removeCallbacks(persistGlassTuningRunnable);
+        }
+    }
+
     private static void scheduleGlassTuningSave() {
-        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
-        AndroidUtilities.runOnUIThread(persistGlassTuningRunnable, 150);
+        if (ApplicationLoader.applicationHandler != null) {
+            ApplicationLoader.applicationHandler.removeCallbacks(persistGlassTuningRunnable);
+            ApplicationLoader.applicationHandler.postDelayed(persistGlassTuningRunnable, 150);
+        }
     }
 
     public static void flushLiquidGlassTuning() {
-        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
+        cancelPendingGlassTuningSave();
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit()
@@ -924,7 +932,7 @@ public final class LagramConfig {
 
     public static void resetLiquidGlassTuning() {
         ensureLoaded();
-        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
+        cancelPendingGlassTuningSave();
         glassSideBlackRim = 72;
         glassTopBottomWhiteRim = 94;
         glassInteriorFill = 24;
@@ -2561,7 +2569,7 @@ public final class LagramConfig {
             if (obj.has("profileGiftOrbitRadius")) editor.putInt("profileGiftOrbitRadius", clampInt(obj.getInt("profileGiftOrbitRadius"), 0, 2));
             if (obj.has("profileGiftOrbitSpeed")) editor.putInt("profileGiftOrbitSpeed", clampInt(obj.getInt("profileGiftOrbitSpeed"), 0, 3));
             if (obj.has("profileMusicSync")) editor.putBoolean("profileMusicSync", obj.getBoolean("profileMusicSync"));
-            AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
+            cancelPendingGlassTuningSave();
             editor.apply();
             loaded = false;
             ensureLoaded();
@@ -2731,7 +2739,7 @@ public final class LagramConfig {
     }
 
     public static void resetToDefaults() {
-        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
+        cancelPendingGlassTuningSave();
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext
                     .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
