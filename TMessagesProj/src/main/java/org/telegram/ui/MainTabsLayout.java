@@ -860,6 +860,24 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+        selectedTabPositionOffsetX.cancel();
+        selectedTabPositionX.cancel();
+        scaleX.cancel();
+        scaleY.cancel();
+        isInLongPress = false;
+        lastLongSelectedView = null;
+        if (drawCustomSelector) {
+            setSkipDrawSelector(false);
+        }
+        if (getLayerType() != View.LAYER_TYPE_NONE) {
+            setLayerType(View.LAYER_TYPE_NONE, null);
+        }
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);

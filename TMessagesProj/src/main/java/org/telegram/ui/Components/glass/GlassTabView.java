@@ -171,14 +171,27 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         invalidate();
     }
 
+    private CharSequence cachedActiveText;
+    private float cachedActiveTextSizeDp = -1f;
+    private float cachedActiveTextWidth;
+
     public float measureActiveHorizontalTextWidth(float textSizeDp) {
+        CharSequence txt = textView.getText();
+        if (txt == null || txt.length() == 0) {
+            return 0f;
+        }
+        if (cachedActiveTextSizeDp == textSizeDp && TextUtils.equals(cachedActiveText, txt)) {
+            return cachedActiveTextWidth;
+        }
         if (scaledTextPaint == null) {
             scaledTextPaint = new TextPaint(defaultTextPaint);
         }
         scaledTextPaint.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
         scaledTextPaint.setTextSize(dp(textSizeDp));
-        CharSequence txt = textView.getText();
-        return txt != null ? scaledTextPaint.measureText(txt.toString()) : 0f;
+        cachedActiveText = txt;
+        cachedActiveTextSizeDp = textSizeDp;
+        cachedActiveTextWidth = scaledTextPaint.measureText(txt, 0, txt.length());
+        return cachedActiveTextWidth;
     }
 
     public int getLagramLabelMode() {
@@ -753,6 +766,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public void updateUserAvatar(int currentAccount) {
+        if (backupImageView == null) {
+            return;
+        }
         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
         AvatarDrawable avatarDrawable = new AvatarDrawable(user);
         backupImageView.setForUserOrChat(user, avatarDrawable);

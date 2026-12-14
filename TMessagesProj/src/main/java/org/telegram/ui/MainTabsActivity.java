@@ -527,17 +527,26 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         return contentView;
     }
 
+    private int lastDisplayedUnreadCount = Integer.MIN_VALUE;
+
     private void checkUnreadCount(boolean animated) {
-        if (tabsView == null) {
+        if (tabsView == null || tabs == null || tabs[INDEX_CHATS] == null) {
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
         if (!org.telegram.messenger.LagramConfig.mainTabsShowBadge) {
-            tabs[INDEX_CHATS].setCounter(null, false, animated);
+            if (lastDisplayedUnreadCount != -1) {
+                lastDisplayedUnreadCount = -1;
+                tabs[INDEX_CHATS].setCounter(null, false, animated);
+            }
             return;
         }
 
         final int unreadCount = MessagesStorage.getInstance(currentAccount).getMainUnreadCount();
+        if (unreadCount == lastDisplayedUnreadCount) {
+            return;
+        }
+        lastDisplayedUnreadCount = unreadCount;
         if (unreadCount > 0) {
             final String unreadCountFmt = LocaleController.formatNumber(unreadCount, ',');
             tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
@@ -976,11 +985,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public GlassTabView[] tabs;
 
     public void selectTab(int position, boolean animated) {
+        boolean selectionChanged = false;
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
-            tab.setSelected(isTabMappedToPager(a, position), animated);
+            boolean target = isTabMappedToPager(a, position);
+            if (tab.isTabSelected() != target) {
+                selectionChanged = true;
+            }
+            tab.setSelected(target, animated);
         }
-        if (tabsView != null && org.telegram.messenger.LagramConfig.mainTabsLabelMode == org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+        if (selectionChanged && tabsView != null && org.telegram.messenger.LagramConfig.mainTabsLabelMode == org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             tabsView.requestLayout();
         }
     }
@@ -1097,8 +1111,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.notificationsCountUpdated || id == NotificationCenter.updateInterfaces) {
+        if (id == NotificationCenter.notificationsCountUpdated) {
             checkUnreadCount(fragmentView != null && fragmentView.isAttachedToWindow());
+        } else if (id == NotificationCenter.updateInterfaces) {
+            final int mask = (args != null && args.length > 0 && args[0] instanceof Integer) ? (Integer) args[0] : 0;
+            if ((mask & (MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE
+                    | MessagesController.UPDATE_MASK_NEW_MESSAGE
+                    | MessagesController.UPDATE_MASK_CHAT
+                    | MessagesController.UPDATE_MASK_REACTIONS_READ)) != 0) {
+                checkUnreadCount(fragmentView != null && fragmentView.isAttachedToWindow());
+            }
         } else if (id == NotificationCenter.appUpdateLoading) {
             if (updateLayout != null) {
                 updateLayout.updateFileProgress(null);
@@ -1140,6 +1162,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             checkOptionalTabs(); // news_feed changed (or Premium, for "premium"), or the user's Calls tab
             if (id == NotificationCenter.callTabsVisibleToggled) {
                 applyLagramBottomBarConfig(true);
+                checkContactsTabBadge();
                 checkUnreadCount(true);
             }
         }
@@ -1282,8 +1305,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float scale = lerp(0.85f, 1f, factor);
 
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
-        tabsView.setClickable(factor > 1);
-        tabsView.setEnabled(factor > 1);
+        final boolean interactive = factor > 0.5f;
+        tabsView.setClickable(interactive);
+        tabsView.setEnabled(interactive);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
     }
@@ -1390,15 +1414,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         updateTabsBarBackground();
+        blur3_updateFragmentsGlass();
         tabsView.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint);
         tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode));
         tabsView.requestLayout();
 
         if (viewPager != null) {
             final int curPos = viewPager.getCurrentPosition();
+            final boolean callsOrSettingsHidden = callsTabShown ? !showCalls : !showSettings;
             if ((curPos == POSITION_NEWS_OR_CONTACTS && !showContacts)
                     || (curPos == POSITION_PROFILE && !showProfile)
-                    || (curPos == POSITION_CALLS_OR_SETTINGS && !showSettings && !showCalls)) {
+                    || (curPos == POSITION_CALLS_OR_SETTINGS && callsOrSettingsHidden)) {
                 selectTab(POSITION_CHATS, anim);
                 viewPager.scrollToPosition(POSITION_CHATS);
             } else {
@@ -1484,9 +1510,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         if (accountSwitchHint == null && HintsController.Hint.AccountSwitchHint.show()) {
             AndroidUtilities.runOnUIThread(() -> {
-                if (getContext() == null || tabs == null) return;
+                if (getContext() == null || contentView == null || tabsView == null || tabs == null || isFinished) return;
 
                 final View v = tabs[INDEX_PROFILE];
+                if (v == null || v.getVisibility() != View.VISIBLE || v.getWidth() <= 0) return;
                 final float translate = (contentView.getWidth() - ((tabsView.getX() + v.getX()) + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
 
                 accountSwitchHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
@@ -1543,23 +1570,53 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    private int lastCaptureTop = Integer.MIN_VALUE;
+    private int lastCaptureBottom = Integer.MIN_VALUE;
+    private int lastCaptureWidth = Integer.MIN_VALUE;
+    private int lastCaptureFragHash = Integer.MIN_VALUE;
+    private boolean lastCaptureEnabled;
+
     /** The tabs go to the capture of the page under them: the full width, the place of the shown tabs whatever they do. */
     private void blur3_updateFragmentsGlass() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || iBlur3SourceTabGlass == null || contentView == null) {
             return;
         }
 
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        final boolean captureEnabled = org.telegram.messenger.LagramConfig.mainTabsBarGlass
+                && GlassEngine.getCurrentGlassSettings().isBlurEnabled;
         final int updateLayoutHeight = updateLayoutWrapper != null && updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int bottom = contentView.getHeight() - navigationBarHeight - updateLayoutHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
         final int top = bottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);
+        final int cw = contentView.getWidth();
+        final int fragCount = fragmentsArr.size();
+        int readyHash = 1;
+        for (int a = 0; a < fragCount; a++) {
+            final BaseFragment fragment = fragmentsArr.valueAt(a).fragment;
+            final View view = fragment.fragmentView;
+            if (view != null && view.getWidth() > 0 && fragment instanceof TabFragmentDelegate) {
+                readyHash = 31 * readyHash + System.identityHashCode(fragment);
+            }
+        }
 
-        for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
+        if (captureEnabled == lastCaptureEnabled
+                && (!captureEnabled || (top == lastCaptureTop && bottom == lastCaptureBottom && cw == lastCaptureWidth))
+                && readyHash == lastCaptureFragHash) {
+            return;
+        }
+        lastCaptureEnabled = captureEnabled;
+        lastCaptureTop = top;
+        lastCaptureBottom = bottom;
+        lastCaptureWidth = cw;
+        lastCaptureFragHash = readyHash;
+
+        for (int a = 0; a < fragCount; a++) {
             final BaseFragment fragment = fragmentsArr.valueAt(a).fragment;
             final View view = fragment.fragmentView;
             if (view == null || view.getWidth() <= 0 || !(fragment instanceof TabFragmentDelegate)) {
                 continue;
             }
-            if (top >= view.getHeight()) {
+            if (!captureEnabled || top >= view.getHeight()) {
                 fragment.setParentGlass(null, null);
             } else {
                 tabsCapturePosition.set(0, top - dp(1), view.getWidth(), bottom + dp(1));
@@ -1573,10 +1630,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
 
+        blur3_updateFragmentsGlass();
+        if (!org.telegram.messenger.LagramConfig.mainTabsBarGlass) {
+            return;
+        }
         final int width = fragmentView.getMeasuredWidth();
         final int height = fragmentView.getMeasuredHeight();
-
-        blur3_updateFragmentsGlass();
         final GlassSourceRenderNode source = getActiveTabSource();
         if (source != null) {
             final boolean neededUpdate = source.needUpdateDisplayList(width, height);
