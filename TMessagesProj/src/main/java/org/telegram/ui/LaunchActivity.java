@@ -6929,6 +6929,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             AndroidUtilities.cancelRunOnUIThread(delayedResumeRunnable);
             delayedResumeRunnable = null;
         }
+        if (delayedConnectingTitleRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedConnectingTitleRunnable);
+            delayedConnectingTitleRunnable = null;
+        }
+        connectingTitleShown = false;
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
@@ -7146,6 +7151,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         PipCoordinator.getInstance().onActivityDestroy(this);
         isActive = false;
         activeInstanceCount--;
+        if (delayedConnectingTitleRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedConnectingTitleRunnable);
+            delayedConnectingTitleRunnable = null;
+        }
+        connectingTitleShown = false;
         if (debugThemeReceiver != null) {
             unregisterReceiver(debugThemeReceiver);
             debugThemeReceiver = null;
@@ -8531,6 +8541,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
+    private Runnable delayedConnectingTitleRunnable;
+    private boolean connectingTitleShown;
+
     private void updateCurrentConnectionState(int account) {
         if (actionBarLayout == null) {
             return;
@@ -8539,6 +8552,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         int titleId = 0;
         Runnable action = null;
         currentConnectionState = ConnectionsManager.getInstance(currentAccount).getConnectionState();
+        if (currentConnectionState != ConnectionsManager.ConnectionStateConnecting) {
+            if (delayedConnectingTitleRunnable != null) {
+                AndroidUtilities.cancelRunOnUIThread(delayedConnectingTitleRunnable);
+                delayedConnectingTitleRunnable = null;
+            }
+            connectingTitleShown = false;
+        }
         if (currentConnectionState == ConnectionsManager.ConnectionStateWaitingForNetwork) {
             title = "WaitingForNetwork";
             titleId = R.string.WaitingForNetwork;
@@ -8549,6 +8569,23 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             title = "ConnectingToProxyWithDots";
             titleId = R.string.ConnectingToProxyWithDots;
         } else if (currentConnectionState == ConnectionsManager.ConnectionStateConnecting) {
+            if (!connectingTitleShown) {
+                if (delayedConnectingTitleRunnable == null) {
+                    delayedConnectingTitleRunnable = () -> {
+                        delayedConnectingTitleRunnable = null;
+                        if (isFinishing() || actionBarLayout == null) {
+                            return;
+                        }
+                        if (ConnectionsManager.getInstance(currentAccount).getConnectionState() == ConnectionsManager.ConnectionStateConnecting) {
+                            connectingTitleShown = true;
+                            updateCurrentConnectionState(currentAccount);
+                        }
+                    };
+                    AndroidUtilities.runOnUIThread(delayedConnectingTitleRunnable, 1500);
+                }
+                actionBarLayout.setTitleOverlayText(null, 0, null);
+                return;
+            }
             title = "Connecting";
             titleId = R.string.Connecting;
         }

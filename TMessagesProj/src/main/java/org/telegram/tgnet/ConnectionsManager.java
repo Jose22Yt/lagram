@@ -1238,8 +1238,8 @@ public class ConnectionsManager extends BaseController {
                 if (isUpdating) {
                     return;
                 }
-                // Delay showing "Updating..." for 2s so quick close/reopen catch-up syncs stay silent.
-                AndroidUtilities.runOnUIThread(setUpdatingTrueRunnable, 2000);
+                // Delay showing "Updating..." for 3.5s so quick close/reopen catch-up syncs stay silent.
+                AndroidUtilities.runOnUIThread(setUpdatingTrueRunnable, 3500);
                 return;
             }
             if (!isUpdating) {
