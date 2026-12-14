@@ -461,7 +461,8 @@ public final class LagramConfig {
             chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
 
             // Profile Redesign
-            profileV2Enabled = prefs.getBoolean("profileV2Enabled", true);
+            prefs.getBoolean("profileV2Enabled", true);
+            profileV2Enabled = true; // Native Lagram profile design is always active by default
             profileAdaptiveAvatarColor = prefs.getBoolean("profileAdaptiveAvatarColor", true);
             profilePaletteStyle = clampInt(prefs.getInt("profilePaletteStyle", PROFILE_PALETTE_AUTO), PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED);
             profileCircularButtons = prefs.getBoolean("profileCircularButtons", true);

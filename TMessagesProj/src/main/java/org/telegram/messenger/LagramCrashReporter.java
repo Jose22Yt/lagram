@@ -251,8 +251,7 @@ public final class LagramCrashReporter {
         sb.append("=== LAGRAM DIAGNOSTICS REPORT ===\n");
         sb.append("Tipo: ").append(title).append('\n');
         sb.append("Fecha: ").append(now).append('\n');
-        sb.append("App: ").append(BuildConfig.VERSION_NAME)
-                .append(" (code ").append(BuildConfig.VERSION_CODE).append(")\n");
+        sb.append("App: Lagram ").append(BuildVars.BUILD_VERSION_STRING).append("\n");
         sb.append("Dispositivo: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" | Android ").append(Build.VERSION.RELEASE)
                 .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");

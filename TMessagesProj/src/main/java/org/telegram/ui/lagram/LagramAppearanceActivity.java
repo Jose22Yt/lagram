@@ -29,7 +29,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_DETAILS = 103;
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
-    private static final int ID_NAV_PROFILE_DESIGN = 106;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -143,11 +142,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader("Interfaz principal"));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_NAV_PROFILE_DESIGN, R.drawable.msg_openprofile,
-                    LocaleController.getString(R.string.LagramProfileDesignTitle),
-                    LocaleController.getString(R.string.LagramProfileDesignSummary),
-                    LocaleController.getString(LagramConfig.profileV2Enabled ? R.string.LagramProfileStateActive : R.string.LagramProfileStateStandard)));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_CHAT_HEADER, R.drawable.msg_discussion,
                     LocaleController.getString(R.string.LagramChatHeaderTitle),
@@ -436,9 +430,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-            case ID_NAV_PROFILE_DESIGN:
-                presentFragment(new LagramProfileSettingsActivity());
-                return;
             case ID_NAV_CHAT_HEADER:
                 presentFragment(new LagramChatHeaderActivity());
                 return;
