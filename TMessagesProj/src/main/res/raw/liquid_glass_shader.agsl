@@ -68,7 +68,7 @@ half4 main(in float2 fragCoord) {
     float centerCore40 = 1.0 - rimZone40;
 
     if (isLiquidMode40 && bend40 > 0.001) {
-      // 1) Refraction starts at the outer edge and fades smoothly to ZERO in the center core
+      // 1) Optical meniscus refraction starts at the outer edge and fades smoothly to ZERO in the center core
       float2 rimShift = float2(0.0);
       float rimCurve = rimZone40 * rimZone40 * (1.22 - 0.32 * rimZone40);
       if (len40 > 0.001 && rimZone40 > 0.001) {
@@ -78,19 +78,32 @@ half4 main(in float2 fragCoord) {
       }
 
       float2 pRef = fragCoord + rimShift;
-      src40 = float3(sampleRgb(pRef, uvMin, uvMax));
+      float3 c0 = float3(sampleRgb(pRef, uvMin, uvMax));
 
-      // 2) Calm frosted-crystal diffusion in the center core (fades out cleanly toward the clear glass rim)
-      if (centerCore40 > 0.02) {
-        float coreEps = (1.6 + 1.8 * centerCore40) * max(r40 / 22.0, 0.5);
-        float3 soft40 = 0.25 * (
-            float3(sampleRgb(pRef + float2(coreEps, coreEps * 0.45), uvMin, uvMax))
-          + float3(sampleRgb(pRef - float2(coreEps, coreEps * 0.45), uvMin, uvMax))
-          + float3(sampleRgb(pRef + float2(-coreEps * 0.45, coreEps), uvMin, uvMax))
-          + float3(sampleRgb(pRef - float2(-coreEps * 0.45, coreEps), uvMin, uvMax))
-        );
-        src40 = mix(src40, soft40, 0.68 * centerCore40);
-      }
+      // 2) True 13-tap 2-ring Gaussian optical softness (ZERO double-vision ghosting):
+      //    Silky ~2.0dp depth-of-field in the calm center, tapering to crisp ~0.6dp at the refractive rim.
+      float dpUnit = max(r40 / 22.0, 0.5);
+      float r1 = mix(0.55, 1.15, centerCore40) * dpUnit;
+      float r2 = mix(1.05, 2.20, centerCore40) * dpUnit;
+      float d2 = r2 * 0.7071;
+      float3 ringIn = 0.25 * (
+          float3(sampleRgb(pRef + float2( r1,  r1 * 0.42), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(-r1, -r1 * 0.42), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(-r1 * 0.42,  r1), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2( r1 * 0.42, -r1), uvMin, uvMax))
+      );
+      float3 ringOut = 0.125 * (
+          float3(sampleRgb(pRef + float2( r2, 0.0), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(-r2, 0.0), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(0.0,  r2), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(0.0, -r2), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2( d2,  d2), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(-d2,  d2), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2( d2, -d2), uvMin, uvMax))
+        + float3(sampleRgb(pRef + float2(-d2, -d2), uvMin, uvMax))
+      );
+      float3 gauss40 = 0.18 * c0 + 0.46 * ringIn + 0.36 * ringOut;
+      src40 = mix(c0, gauss40, mix(0.28, 0.92, centerCore40));
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
     }
