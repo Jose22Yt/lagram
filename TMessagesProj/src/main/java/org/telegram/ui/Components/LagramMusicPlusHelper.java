@@ -916,7 +916,7 @@ public final class LagramMusicPlusHelper {
             setClipToPadding(false);
 
             playerGlassEngine.setRoot(this);
-            playerGlassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
+            playerGlassEngine.setPositionsMerger(new GlassPositionsMerger(GlassPositionsMerger.Distance.INFINITE, GlassPositionsMerger.Distance.dp(48)));
             playerColorSource.setColor(Theme.isCurrentThemeDark() ? 0xFF161920 : 0xFFF7F9FC);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 playerCaptureCanvas = new GlassCaptureSourceCanvas();
@@ -1816,7 +1816,7 @@ public final class LagramMusicPlusHelper {
 
             final GlassEngine lyricsGlassEngine = new GlassEngine();
             lyricsGlassEngine.setRoot(root);
-            lyricsGlassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
+            lyricsGlassEngine.setPositionsMerger(new GlassPositionsMerger(GlassPositionsMerger.Distance.INFINITE, GlassPositionsMerger.Distance.dp(48)));
             final GlassSourceColor lyricsColorSource = new GlassSourceColor();
             lyricsColorSource.setColor(isDark ? 0xFF161920 : 0xFFF7F9FC);
             final BlurredBackgroundDrawableViewFactory lyricsGlassFactory;

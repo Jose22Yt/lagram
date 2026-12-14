@@ -101,9 +101,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private boolean actionModeVisible;
 
     private BlurredBackgroundDrawable glassBack;
-    private BlurredBackgroundDrawable glassTitle;
+    private BlurredBackgroundDrawable lagramGlassTitle;
     private boolean drawTitlePill = true;
-    private final RectF titlePillRect = new RectF();
     private BlurredBackgroundDrawable glassMenu;
     private BlurredBackgroundDrawable glassDone;
     private BlurredBackgroundDrawable glassSearchClose;
@@ -178,7 +177,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         final BlurredBackgroundColorProvider buttonsColors = buttonsGlassColorProvider != null ? buttonsGlassColorProvider : glassColorProvider;
         glassBack = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
-        glassTitle = (glassFactory != null ? glassFactory : factory).create(this).setColorProvider(glassColorProvider != null ? glassColorProvider : buttonsColors).setRadius(dp(23)).setPadding(dp(6));
+        lagramGlassTitle = (glassFactory != null ? glassFactory : factory).create(this).setColorProvider(glassColorProvider != null ? glassColorProvider : buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassMenu = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassDone = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassSearchClose = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
@@ -232,7 +231,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     public void updateButtonsGlassColors() {
         if (glassBack != null) {
             glassBack.updateColors();
-            if (glassTitle != null) glassTitle.updateColors();
+            if (lagramGlassTitle != null) lagramGlassTitle.updateColors();
             glassMenu.updateColors();
             glassDone.updateColors();
             glassSearchClose.updateColors();
@@ -591,12 +590,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassSearchClose.draw(canvas);
         }
 
-        if (glassTitle != null) {
+        if (lagramGlassTitle != null && !titleGlass) {
             final float titleGlassAlpha = computeTitlePill(titlePillRect);
             if (titleGlassAlpha > 0.01f && titlePillRect.width() > 0) {
-                glassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
-                glassTitle.setAlpha((int) (255 * titleGlassAlpha));
-                glassTitle.draw(canvas);
+                lagramGlassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
+                lagramGlassTitle.setAlpha((int) (255 * titleGlassAlpha));
+                lagramGlassTitle.draw(canvas);
             }
         }
 
@@ -646,7 +645,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             occlusionPath.addRoundRect(occlusionRect, occlusionRect.height() / 2f, occlusionRect.height() / 2f, Path.Direction.CW);
             shapes.run(occlusionPath);
         }
-        if (glassTitle != null && computeTitlePill(occlusionRect) > 0.01f && occlusionRect.width() > 0) {
+        if (lagramGlassTitle != null && !titleGlass && computeTitlePill(occlusionRect) > 0.01f && occlusionRect.width() > 0) {
             occlusionPath.rewind();
             occlusionPath.addRoundRect(occlusionRect, occlusionRect.height() / 2f, occlusionRect.height() / 2f, Path.Direction.CW);
             shapes.run(occlusionPath);
@@ -1046,7 +1045,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (glassBack != null) {
             glassBack.updateColors();
-            if (glassTitle != null) glassTitle.updateColors();
+            if (lagramGlassTitle != null) lagramGlassTitle.updateColors();
         }
         if (glassMenu != null) {
             glassMenu.updateColors();
