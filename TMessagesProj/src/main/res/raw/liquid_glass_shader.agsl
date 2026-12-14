@@ -101,43 +101,33 @@ half4 main(in float2 fragCoord) {
     float lo40 = min(src40.r, min(src40.g, src40.b));
     float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
 
-    float sat40 = isLiquidMode40 ? (isDark ? 0.94 : mix(1.06, 1.20, rimZone40)) : (isDark ? 0.60 : 1.50);
-    float3 tone40 = isDark ? src40 : clamp(src40 * 1.02 + 0.01, 0.0, 1.0);
+    float sat40 = isLiquidMode40 ? (isDark ? 0.96 : 1.14) : (isDark ? 0.60 : 1.50);
+    float3 tone40 = isDark ? src40 : clamp(src40 * 1.015 + 0.008, 0.0, 1.0);
     float3 back40 = clamp(mix(float3(dot(tone40, lum40)), tone40, sat40), 0.0, 1.0);
 
-    float whiteBg40 = smoothstep(0.72, 0.96, y40);
-    float peak40 = (252.0 - 16.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
+    float whiteBg40 = smoothstep(0.74, 0.96, y40);
+    float peak40 = (250.0 - 14.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
     float3 tint40 = isDark
         ? clamp(float3(28.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 14.0 / 255.0, 52.0 / 255.0)
-        : mix(float3(peak40) + 0.65 * gain40 * (src40 - hi40), float3(0.948, 0.964, 0.974), whiteBg40 * 0.68);
+        : mix(float3(peak40) + 0.65 * gain40 * (src40 - hi40), float3(0.946, 0.962, 0.972), whiteBg40 * 0.65);
 
-    // Clear transparent glass at the outer rim -> calm frosted-crystal body in the center core
-    float baseWash40;
-    if (isLiquidMode40) {
-      float rimWash40 = isDark ? 0.16 : 0.06;
-      float coreWash40 = isDark
-          ? 0.56
-          : (0.34 + 0.12 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.10 * whiteBg40);
-      baseWash40 = mix(coreWash40, rimWash40, rimZone40);
-    } else {
-      baseWash40 = isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0));
-    }
+    // Seamless uniform crystal glass tint across the entire pill/circle (ZERO white center patch or seam).
+    // Only the optical lens refraction fades from the border inward to the calm center.
+    float baseWash40 = isLiquidMode40
+        ? (isDark ? 0.36 : (0.13 + 0.12 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.08 * whiteBg40))
+        : (isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
     float wash40 = isLiquidMode40 ? clamp(baseWash40 * washScale40, 0.0, 0.92) : baseWash40;
 
     float3 col40 = mix(back40, tint40, wash40);
 
-    // 3) Real 3D optical glass volume (upper dome specular lift + lower/curved thickness depth)
+    // Subtle, seamless 3D thickness depth without any white glow in the center
     if (isLiquidMode40) {
-      float upperDome = smoothstep(0.05, 0.92, -yNorm40) * (1.0 - 0.30 * rimZone40);
-      float lowerCushion = smoothstep(0.05, 0.96, yNorm40);
+      float lowerCushion = smoothstep(-0.10, 0.98, yNorm40);
       if (isDark) {
-        col40 += float3(0.050) * upperDome;
-        col40 *= (1.0 - 0.11 * lowerCushion * (0.45 + 0.55 * rimZone40));
+        col40 *= (1.0 - 0.07 * lowerCushion * (0.4 + 0.6 * rimZone40));
       } else {
-        float depthWeight = 0.045 + 0.055 * whiteBg40;
-        float volumeShadow = depthWeight * (0.40 * lowerCushion + 0.60 * rimZone40 * (0.38 + 0.62 * clamp(yNorm40 + 0.35, 0.0, 1.0)));
-        col40 += float3(0.065 * (1.0 - 0.40 * whiteBg40)) * upperDome;
-        col40 *= (1.0 - volumeShadow);
+        float depthWeight = 0.026 + 0.048 * whiteBg40;
+        col40 *= (1.0 - depthWeight * lowerCushion);
       }
     }
 
