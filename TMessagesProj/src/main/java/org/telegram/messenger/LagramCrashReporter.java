@@ -147,11 +147,33 @@ public final class LagramCrashReporter {
         try {
             Intent intent = new Intent(ctx, LagramCrashActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-            intent.putExtra(LagramCrashActivity.EXTRA_REPORT, report);
+            intent.putExtra(LagramCrashActivity.EXTRA_REPORT, clampForBinder(report));
             intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, true);
             ctx.startActivity(intent);
         } catch (Throwable ignore) {
             // Fallback: LaunchActivity.onResume() will read PENDING_FLAG_NAME on next launch.
+        }
+    }
+
+    private static final int MAX_BINDER_REPORT_CHARS = 120_000;
+
+    private static String clampForBinder(@Nullable String text) {
+        if (text == null || text.length() <= MAX_BINDER_REPORT_CHARS) {
+            return text;
+        }
+        return text.substring(0, MAX_BINDER_REPORT_CHARS) + "
+
+... [truncado por límite IPC; ver archivo completo]";
+    }
+
+    public static void clearPendingFlag(@Nullable Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            //noinspection ResultOfMethodCallIgnored
+            new File(context.getFilesDir(), PENDING_FLAG_NAME).delete();
+        } catch (Throwable ignore) {
         }
     }
 
@@ -183,7 +205,7 @@ public final class LagramCrashReporter {
                         }
                         Intent intent = new Intent(act, LagramCrashActivity.class);
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        intent.putExtra(LagramCrashActivity.EXTRA_REPORT, saved);
+                        intent.putExtra(LagramCrashActivity.EXTRA_REPORT, clampForBinder(saved));
                         intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, true);
                         act.startActivity(intent);
                     } catch (Throwable ignore) {
@@ -210,7 +232,7 @@ public final class LagramCrashReporter {
             if (!(context instanceof Activity)) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             }
-            intent.putExtra(LagramCrashActivity.EXTRA_REPORT, sb.toString());
+            intent.putExtra(LagramCrashActivity.EXTRA_REPORT, clampForBinder(sb.toString()));
             intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, false);
             context.startActivity(intent);
         } catch (Throwable t) {

@@ -44,6 +44,10 @@ public class LagramCrashActivity extends Activity {
 
         reportText = getIntent() != null ? getIntent().getStringExtra(EXTRA_REPORT) : null;
         final boolean isCrash = getIntent() != null && getIntent().getBooleanExtra(EXTRA_IS_CRASH, false);
+        if (isCrash) {
+            // Crash viewer is already on screen; clear pending flag so tapping Restart won't re-open it.
+            LagramCrashReporter.clearPendingFlag(this);
+        }
         if (TextUtils.isEmpty(reportText)) {
             reportText = LagramCrashReporter.readLastCrash(this);
         }
@@ -57,7 +61,16 @@ public class LagramCrashActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF0E1117);
-        root.setPadding(pad, Math.round(28 * density), pad, pad);
+        final int defaultTopPad = Math.round(28 * density);
+        root.setPadding(pad, defaultTopPad, pad, pad);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                final int topInset = Math.max(defaultTopPad, insets.getSystemWindowInsetTop() + Math.round(12 * density));
+                final int bottomInset = Math.max(pad, insets.getSystemWindowInsetBottom() + pad);
+                v.setPadding(pad + insets.getSystemWindowInsetLeft(), topInset, pad + insets.getSystemWindowInsetRight(), bottomInset);
+                return insets;
+            });
+        }
 
         // Title
         TextView titleView = new TextView(this);
