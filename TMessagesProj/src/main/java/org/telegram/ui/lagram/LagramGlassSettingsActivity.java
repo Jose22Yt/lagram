@@ -45,6 +45,7 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.GlassLabPixels;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.DialogsActivity;
@@ -211,27 +212,27 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 SWITCH_BLUR,
                 R.drawable.msg_photo_blur,
-                "Desenfoque (Blur fuerte)",
-                "Desenfoque de fondo con el mismo acabado y bordes de Glass",
+                "Desenfoque (Blur)",
+                "Activa el motor de desenfoque y cristal translúcido en barras y controles",
                 blurEnabled
         ));
         if (Build.VERSION.SDK_INT >= 33) {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "Glass Espacial Invertido",
-                    "Borde suave que intensifica y tuerce la refracción hacia el centro con blur progresivo",
+                    "Liquid Glass (Vidrio transparente)",
+                    "Cristal transparente estilo iOS 27 con lente óptico real que deforma el fondo en píldoras y bolitas",
                     liquidEnabled
             ));
         }
         items.add(UItem.asShadow(null));
 
         if (Build.VERSION.SDK_INT >= 33 && blurEnabled) {
-            items.add(UItem.asHeader("Ajuste fino de Glass Espacial"));
+            items.add(UItem.asHeader("Personalización de Liquid Glass"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
-                    "Refracción en el centro",
-                    0, 220, LagramConfig.glassSpatialCoreWarp, 135, "%",
+                    "Intensidad del lente (Refracción)",
+                    0, 200, LagramConfig.glassSpatialCoreWarp, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialCoreWarp) return;
                         LagramConfig.setGlassSpatialCoreWarp(value);
@@ -240,8 +241,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_SPATIAL_TWIST,
-                    "Torcedura espacial (onda/vórtice)",
-                    0, 180, LagramConfig.glassSpatialTwist, 95, "%",
+                    "Curvatura de bordes y bolitas",
+                    0, 160, LagramConfig.glassSpatialTwist, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialTwist) return;
                         LagramConfig.setGlassSpatialTwist(value);
@@ -249,9 +250,19 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     }
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_FILL,
+                    "Tinte y opacidad del vidrio",
+                    0, 100, LagramConfig.glassInteriorFill, 18, "%",
+                    value -> {
+                        if (value == LagramConfig.glassInteriorFill) return;
+                        LagramConfig.setGlassInteriorFill(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
-                    "Brillo blanco (12h / 6h)",
-                    0, 100, LagramConfig.glassTopBottomWhiteRim, 94, "%",
+                    "Brillo especular del borde",
+                    0, 150, LagramConfig.glassTopBottomWhiteRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
                         LagramConfig.setGlassTopBottomWhiteRim(value);
@@ -260,25 +271,15 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_BLACK_RIM,
-                    "Contorno lateral negro (3h / 9h)",
-                    0, 100, LagramConfig.glassSideBlackRim, 72, "%",
+                    "Contraste y sombra lateral",
+                    0, 150, LagramConfig.glassSideBlackRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSideBlackRim) return;
                         LagramConfig.setGlassSideBlackRim(value);
                         notifyGlassTuningChanged();
                     }
             ));
-            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    SLIDER_FILL,
-                    "Relleno interior del cristal",
-                    0, 100, LagramConfig.glassInteriorFill, 24, "%",
-                    value -> {
-                        if (value == LagramConfig.glassInteriorFill) return;
-                        LagramConfig.setGlassInteriorFill(value);
-                        notifyGlassTuningChanged();
-                    }
-            ));
-            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Glass Espacial"));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Liquid Glass"));
             items.add(UItem.asShadow(null));
         }
     }
@@ -362,7 +363,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         private final ImageView emojiIcon;
         private final ImageView micIcon;
         private final PreviewBackdropSource backdropSource;
-        private final PreviewFrostedBackdropSource glassBlurSource;
         private final PreviewFrostedBackdropSource frostedSource;
         private final GlassSourceColor staticSource;
         private final RectF stageRect = new RectF();
@@ -382,12 +382,11 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
             backdropSource = new PreviewBackdropSource();
             backdropSource.setStyle(backdropIndex);
-            glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 1.6f);
             frostedSource = new PreviewFrostedBackdropSource(backdropSource, 18f);
             staticSource = new GlassSourceColor();
             staticSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
 
-            BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(glassBlurSource, frostedSource, staticSource);
+            BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(backdropSource, frostedSource, staticSource);
             factory.setSourceRootView(new ViewPositionWatcher(this), this);
             factory.setLiquidGlassEffectAllowed(true);
 
@@ -424,6 +423,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             FrameLayout attachCircle = new FrameLayout(context);
             attachBg = factory.create(attachCircle, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
             attachBg.setRadius(dp(20));
+            attachBg.setGlassLabRole(GlassLabPixels.CONTROL, getResourceProvider());
             attachCircle.setBackground(attachBg);
 
             attachIcon = new ImageView(context);
@@ -438,6 +438,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             msgPill.setPadding(dp(14), 0, dp(9), 0);
             pillBg = factory.create(msgPill, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
             pillBg.setRadius(dp(20));
+            pillBg.setGlassLabRole(GlassLabPixels.FIELD, getResourceProvider());
             msgPill.setBackground(pillBg);
 
             pillLabel = new TextView(context);
@@ -454,6 +455,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             FrameLayout micCircle = new FrameLayout(context);
             micBg = factory.create(micCircle, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
             micBg.setRadius(dp(20));
+            micBg.setGlassLabRole(GlassLabPixels.CONTROL, getResourceProvider());
             micCircle.setBackground(micBg);
 
             micIcon = new ImageView(context);
@@ -470,7 +472,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
         void setBackdropIndex(int index) {
             backdropSource.setStyle(index);
-            glassBlurSource.invalidateCache();
             frostedSource.invalidateCache();
             refreshGlass();
         }
@@ -506,7 +507,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             attachBg.discardDisplayList();
             pillBg.discardDisplayList();
             micBg.discardDisplayList();
-            glassBlurSource.discard();
             frostedSource.discard();
         }
 
@@ -515,7 +515,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             super.onSizeChanged(w, h, oldw, oldh);
             stageRect.set(dp(6), dp(6), w - dp(6), h - dp(6));
             backdropSource.setStageBounds(stageRect.left, stageRect.top, stageRect.right, stageRect.bottom);
-            glassBlurSource.invalidateCache();
             frostedSource.invalidateCache();
             invalidateOutline();
         }
@@ -589,6 +588,9 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final class PreviewBackdropSource implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner {
         private final Paint gradPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF cardRect = new RectF();
         private int style = 0;
         private float stageL, stageT, stageR, stageB;
         private float cachedL = Float.NaN, cachedT = Float.NaN, cachedR = Float.NaN, cachedB = Float.NaN;
@@ -624,19 +626,27 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 case 1: // Perfil Coral
                     c0 = 0xFFD66F68; c1 = 0xFFBF5B57; c2 = 0xFFA64B49;
                     dotPaint.setColor(0x28000000);
+                    cardPaint.setColor(0xCCFFF4F2);
+                    accentPaint.setColor(0xAAFF7A59);
                     break;
                 case 2: // Perfil Morado
                     c0 = 0xFF956AD8; c1 = 0xFF7D53C2; c2 = 0xFF6741A8;
                     dotPaint.setColor(0x28000000);
+                    cardPaint.setColor(0xCCF5F0FF);
+                    accentPaint.setColor(0xAAC084FC);
                     break;
                 case 3: // Noche Oscura
                     c0 = 0xFF0E172A; c1 = 0xFF1A2540; c2 = 0xFF121826;
                     dotPaint.setColor(0x2638BDF8);
+                    cardPaint.setColor(0xCC1E293B);
+                    accentPaint.setColor(0xAA0EA5E9);
                     break;
                 case 0: // Chat Verde Lagram
                 default:
                     c0 = 0xFFC8EAB3; c1 = 0xFFA2D498; c2 = 0xFFB8E1A8;
                     dotPaint.setColor(0x222A6430);
+                    cardPaint.setColor(0xD9FFFFFF);
+                    accentPaint.setColor(0xAA22C55E);
                     break;
             }
             gradPaint.setShader(new LinearGradient(
@@ -670,6 +680,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     canvas.drawCircle(x, y, radius, dotPaint);
                 }
             }
+            // Crisp mock message bubbles behind header & input pills so optical glass refraction is immediately visible
+            float wStage = r - l;
+            cardRect.set(l + dp(14), t + dp(34), l + wStage * 0.62f, t + dp(78));
+            canvas.drawRoundRect(cardRect, dp(16), dp(16), cardPaint);
+            cardRect.set(l + wStage * 0.34f, b - dp(62), r - dp(14), b - dp(18));
+            canvas.drawRoundRect(cardRect, dp(16), dp(16), accentPaint);
         }
     }
 

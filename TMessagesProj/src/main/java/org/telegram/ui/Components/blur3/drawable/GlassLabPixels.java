@@ -24,10 +24,17 @@ public final class GlassLabPixels {
 
     /** Width, height and radius are physical pixels. The returned buffer includes padding on each side. */
     public static int[] render(int width, int height, double radius, double scale, int kind, boolean dark, boolean live) {
+        return render(width, height, radius, scale, kind, dark, live, 1.0, 1.0);
+    }
+
+    /** Width, height and radius are physical pixels. Scales specular rim shine and lateral shadow/outer contrast. */
+    public static int[] render(int width, int height, double radius, double scale, int kind, boolean dark, boolean live, double whiteScale, double blackScale) {
         if (width < 1 || height < 1 || !(scale > 0) || radius <= 0 || width > 8192 || height > 8192 ||
                 scale > 8 || (long) width * height > 4000000L) {
             throw new IllegalArgumentException("Invalid glass bounds");
         }
+        final double wScale = Math.max(0.0, Math.min(1.5, whiteScale));
+        final double bScale = Math.max(0.0, Math.min(1.5, blackScale));
         final int pad = padding(scale);
         final int stride = width + 2 * pad;
         final int rows = height + 2 * pad;
@@ -127,9 +134,9 @@ public final class GlassLabPixels {
                     final double edge = Math.exp(-depth * inv11);
                     final double t = clamp(0.5 + d * scale * invNorm);
                     final double coverage = t * t * (3.0 - 2.0 * t);
-                    final double outer = (dark
+                    final double outer = clamp(((dark
                         ? 0.07 + 0.34 * side + 0.045 * (1.0 - up)
-                        : 0.018 + 0.355 * side + 0.012 * (1.0 - up)) * Math.exp(-sq((d + 0.85) * inv155));
+                        : 0.018 + 0.355 * side + 0.012 * (1.0 - up)) * Math.exp(-sq((d + 0.85) * inv155))) * bScale);
                     if (coverage == 0.0 && outer < 0.002) continue;
 
                     final double line = Math.exp(-sq((depth - 1.45) * invSigma)) * lineAmp;
@@ -149,14 +156,15 @@ public final class GlassLabPixels {
                     final double occ = side * (12.0 * Math.exp(-depth * inv18) + 3.8 * edge)
                         + axial * (2.1 + 2.7 * up) * Math.exp(-sq((depth - 16.0) * 0.1));
                     final double roll = depth * inv13;
-                    final double shadow = clamp(occ * inv160 + (dark ? 0.0 : 0.014 * axial * sq(roll) * Math.exp(2.0 - 2.0 * roll)));
+                    final double shadow = clamp((occ * inv160 + (dark ? 0.0 : 0.014 * axial * sq(roll) * Math.exp(2.0 - 2.0 * roll))) * bScale);
                     transmission = (float) (coverage * (1.0 - shadow));
                     ink = (float) (shadow * coverage + outer * (1.0 - coverage));
                     reuse = dx == 0.0;
                 }
 
-                double shine = cached ? (float) (base + gain * (x * invW - 0.5)) : base;
+                double shine = (cached ? (float) (base + gain * (x * invW - 0.5)) : base) * wScale;
                 if (!dark && shine > 0.98) shine = 0.98;
+                else if (dark && shine > 1.35) shine = 1.35;
                 if (live) {
                     // Source-over factorization of V40. Shading and highlights stay at
                     // display resolution even when the live capture is downsampled.
