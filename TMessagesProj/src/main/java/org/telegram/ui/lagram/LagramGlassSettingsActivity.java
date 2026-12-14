@@ -325,6 +325,13 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
         } else if (item.id == RESET_GLASS) {
+            // Ensure Blur + Liquid Glass are automatically active so 07 Smoked Crystal + P3 applies immediately 1:1
+            int flags = LiteMode.getValue(true);
+            flags |= LiteMode.FLAG_CHAT_BLUR;
+            if (Build.VERSION.SDK_INT >= 33) {
+                flags |= LiteMode.FLAG_LIQUID_GLASS;
+            }
+            LiteMode.setAllFlags(flags);
             LagramConfig.resetLiquidGlassTuning();
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
