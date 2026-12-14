@@ -418,6 +418,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
+        if (UserConfig.getInstance(currentAccount).isClientActivated()) {
+            MessagesController launchMc = MessagesController.getInstance(currentAccount);
+            if (!launchMc.dialogsLoaded && !launchMc.isLoadingDialogs(0)) {
+                launchMc.loadDialogs(0, 0, 100, true);
+            }
+        }
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
             registerDebugThemeReceiver();
         }
@@ -7259,7 +7265,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 4096);
         MediaController.getInstance().setFeedbackView(feedbackView = actionBarLayout.getView(), true);
         ApplicationLoader.mainInterfacePaused = false;
-        MessagesController.getInstance(currentAccount).sortDialogs(null);
+        ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
+        updateCurrentConnectionState(currentAccount);
+        MessagesController resumeMc = MessagesController.getInstance(currentAccount);
+        if (!resumeMc.allDialogs.isEmpty()) {
+            resumeMc.sortDialogs(null);
+        }
         showLanguageAlert(false);
         Utilities.stageQueue.postRunnable(() -> {
             ApplicationLoader.mainInterfacePausedStageQueue = false;
@@ -7292,8 +7303,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 overlay.onResume();
             }
         }
-        ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
-        updateCurrentConnectionState(currentAccount);
         if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             PhotoViewer.getInstance().onResume();
         }
@@ -7327,7 +7336,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 }
                 VoIPPiPView.checkWindowType(this);
             }
-        }, 150);
+        }, 450);
         invalidateTabletMode();
         SpoilerEffect2.pause(false);
 

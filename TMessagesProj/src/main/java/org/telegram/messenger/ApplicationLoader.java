@@ -189,12 +189,13 @@ public class ApplicationLoader extends Application {
     }
 
     public static void postInitApplication() {
-        LagramConfig.ensureLoaded();
         if (applicationInited || applicationContext == null) {
+            LagramConfig.ensureLoaded();
             return;
         }
         applicationInited = true;
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
+        LagramConfig.ensureLoaded();
 
         try {
             LocaleController.getInstance(); //TODO improve

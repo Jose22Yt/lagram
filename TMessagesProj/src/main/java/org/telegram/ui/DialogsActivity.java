@@ -2914,17 +2914,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             getMessagesController().getStoriesController().loadStories();
         }
 
-        getContactsController().loadGlobalPrivacySetting();
-
-        if (getMessagesController().savedViewAsChats) {
-            getMessagesController().getSavedMessagesController().preloadDialogs(true);
-        }
-
         if (communityId != 0) {
             getMessagesController().loadFullChat(communityId, 0, true);
         }
 
-        BirthdayController.getInstance(currentAccount).check();
+        AndroidUtilities.runOnUIThread(() -> {
+            if (isFinished) {
+                return;
+            }
+            getContactsController().loadGlobalPrivacySetting();
+            if (getMessagesController().savedViewAsChats) {
+                getMessagesController().getSavedMessagesController().preloadDialogs(true);
+            }
+            BirthdayController.getInstance(currentAccount).check();
+        }, 450);
         additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
         additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
 
@@ -2935,17 +2938,34 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         int currentAccount = accountInstance.getCurrentAccount();
         if (!dialogsLoaded[currentAccount]) {
             MessagesController messagesController = accountInstance.getMessagesController();
-            messagesController.loadGlobalNotificationsSettings();
-            messagesController.loadDialogs(0, 0, 100, true);
-            messagesController.loadHintDialogs();
-            messagesController.loadUserInfo(accountInstance.getUserConfig().getCurrentUser(), false, 0);
-            accountInstance.getContactsController().checkInviteText();
-            accountInstance.getMediaDataController().checkAllMedia(false);
-            AndroidUtilities.runOnUIThread(() -> accountInstance.getDownloadController().loadDownloadingFiles(), 200);
-            for (String emoji : messagesController.diceEmojies) {
-                accountInstance.getMediaDataController().loadStickersByEmojiOrName(emoji, true, true);
+            if (!messagesController.dialogsLoaded && !messagesController.isLoadingDialogs(0)) {
+                messagesController.loadDialogs(0, 0, 100, true);
             }
             dialogsLoaded[currentAccount] = true;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+                    return;
+                }
+                accountInstance.getDownloadController().loadDownloadingFiles();
+            }, 250);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+                    return;
+                }
+                messagesController.loadGlobalNotificationsSettings();
+                messagesController.loadHintDialogs();
+                messagesController.loadUserInfo(accountInstance.getUserConfig().getCurrentUser(), false, 0);
+                accountInstance.getContactsController().checkInviteText();
+                accountInstance.getMediaDataController().checkAllMedia(false);
+            }, 400);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+                    return;
+                }
+                for (String emoji : messagesController.diceEmojies) {
+                    accountInstance.getMediaDataController().loadStickersByEmojiOrName(emoji, true, true);
+                }
+            }, 650);
         }
     }
 
