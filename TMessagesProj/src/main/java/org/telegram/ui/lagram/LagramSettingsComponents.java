@@ -1087,6 +1087,9 @@ public final class LagramSettingsComponents {
         protected void onDetachedFromWindow() {
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewWallpapper);
             removeCallbacks(refreshPreviewOnFrame);
+            if (menuBar != null) {
+                menuBar.cancelExpandAnimation();
+            }
             releaseGradientWallpaper();
             super.onDetachedFromWindow();
         }
@@ -1332,7 +1335,10 @@ public final class LagramSettingsComponents {
                 }
                 foregroundStage.removeView(menuPreview);
                 menuPreview = null;
-                menuGlass = null;
+                if (menuGlass != null) {
+                    menuGlass.discardDisplayList();
+                    menuGlass = null;
+                }
             }
             if (menuPreview != null) {
                 return;
@@ -1519,6 +1525,15 @@ public final class LagramSettingsComponents {
             if (focusSpring != null) {
                 focusSpring.cancel();
                 focusSpring = null;
+            }
+            if (menuBar != null) {
+                menuBar.cancelExpandAnimation();
+            }
+            if (reactionsGlass != null) {
+                reactionsGlass.discardDisplayList();
+            }
+            if (menuGlass != null) {
+                menuGlass.discardDisplayList();
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backgroundLayer != null) {
                 backgroundLayer.setRenderEffect(null);

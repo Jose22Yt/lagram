@@ -26,8 +26,13 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.lagram.LagramUniversalSettingsFragment;
 import org.telegram.ui.lagram.LagramAppearanceActivity;
+import org.telegram.ui.lagram.LagramBottomBarActivity;
+import org.telegram.ui.lagram.LagramBubblesActivity;
+import org.telegram.ui.lagram.LagramChatHeaderActivity;
 import org.telegram.ui.lagram.LagramChatsActivity;
+import org.telegram.ui.lagram.LagramFolderBarActivity;
 import org.telegram.ui.lagram.LagramGeneralActivity;
+import org.telegram.ui.lagram.LagramGlassSettingsActivity;
 import org.telegram.ui.lagram.LagramMediaActivity;
 import org.telegram.ui.lagram.LagramPrivacyActivity;
 import org.telegram.ui.lagram.LagramSettingsComponents;
@@ -44,6 +49,11 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     private static final int ID_CAT_CHATS = 3;
     private static final int ID_CAT_MEDIA = 4;
     private static final int ID_CAT_PRIVACY = 5;
+    private static final int ID_CAT_GLASS = 6;
+    private static final int ID_CAT_BOTTOM_BAR = 7;
+    private static final int ID_CAT_FOLDER_BAR = 8;
+    private static final int ID_CAT_CHAT_HEADER = 9;
+    private static final int ID_CAT_BUBBLES = 11;
 
     private static final int ID_GHOST_MASTER = 10;
     private static final int ID_BACKUP_EXPORT = 20;
@@ -67,9 +77,13 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         final int targetCategory;
 
         SearchEntry(int id, int titleRes, int subtitleRes, String categoryName, int iconResId, int targetCategory) {
+            this(id, LocaleController.getString(titleRes), subtitleRes != 0 ? LocaleController.getString(subtitleRes) : null, categoryName, iconResId, targetCategory);
+        }
+
+        SearchEntry(int id, String title, String subtitle, String categoryName, int iconResId, int targetCategory) {
             this.id = id;
-            this.title = LocaleController.getString(titleRes);
-            this.subtitle = subtitleRes != 0 ? LocaleController.getString(subtitleRes) : null;
+            this.title = title;
+            this.subtitle = subtitle;
             this.breadcrumbs = new String[]{LocaleController.getString(R.string.LagramSettings), categoryName};
             this.iconResId = iconResId;
             this.targetCategory = targetCategory;
@@ -85,27 +99,29 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         String catPrivacy = LocaleController.getString(R.string.LagramCategoryPrivacy);
 
         // General
-        list.add(new SearchEntry(101, R.string.LagramHighRefreshRate, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
         list.add(new SearchEntry(102, R.string.LagramForcePerfClass, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
         list.add(new SearchEntry(103, R.string.LagramDisableSponsored, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
         list.add(new SearchEntry(104, R.string.LagramHideSimilarChannels, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
         list.add(new SearchEntry(105, R.string.LagramShowJoinDate, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
         list.add(new SearchEntry(106, R.string.LagramOpenArchiveOnPull, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
         list.add(new SearchEntry(107, R.string.LagramHapticsLevel, 0, catGeneral, R.drawable.msg_speed, ID_CAT_GENERAL));
+        list.add(new SearchEntry(108, R.string.LagramDiagnosticsTitle, R.string.LagramDiagnosticsSubtitle, catGeneral, R.drawable.msg_log, ID_CAT_GENERAL));
 
-        // Appearance
+        // Glass & Appearance
+        list.add(new SearchEntry(200, "Glass y Desenfoque", "Desenfoque, Liquid Glass y ajuste fino", catAppearance, R.drawable.msg_photo_blur, ID_CAT_GLASS));
+        list.add(new SearchEntry(201, "Barra inferior", "Pestañas visibles, píldora Glass y etiquetas", catAppearance, R.drawable.msg_list, ID_CAT_BOTTOM_BAR));
         list.add(new SearchEntry(202, R.string.LagramAmoledSettings, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(203, R.string.LagramAnimationSpeed, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(204, R.string.LagramUseSystemFonts, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(205, R.string.LagramShowBubbleTails, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(206, R.string.LagramGlassMessages, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(207, R.string.LagramChatEdgeBlur, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(208, R.string.LagramFolderTabsStyle, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(209, R.string.LagramShowFolderCounters, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(210, R.string.LagramRememberLastFolder, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(211, R.string.LagramRoundingPreset, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
+        list.add(new SearchEntry(205, R.string.LagramShowBubbleTails, 0, catAppearance, R.drawable.msg_theme, ID_CAT_BUBBLES));
+        list.add(new SearchEntry(206, R.string.LagramGlassMessages, 0, catAppearance, R.drawable.msg_theme, ID_CAT_BUBBLES));
+        list.add(new SearchEntry(207, R.string.LagramChatEdgeBlur, 0, catAppearance, R.drawable.msg_theme, ID_CAT_BUBBLES));
+        list.add(new SearchEntry(208, R.string.LagramFolderTabsStyle, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
+        list.add(new SearchEntry(209, R.string.LagramShowFolderCounters, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
+        list.add(new SearchEntry(210, R.string.LagramRememberLastFolder, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
+        list.add(new SearchEntry(211, R.string.LagramChatHeaderTitle, R.string.LagramChatHeaderSummary, catAppearance, R.drawable.msg_discussion, ID_CAT_CHAT_HEADER));
         list.add(new SearchEntry(212, R.string.LagramHideStories, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(213, R.string.LagramHideAllChats, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
+        list.add(new SearchEntry(213, R.string.LagramHideAllChats, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
         list.add(new SearchEntry(214, R.string.LagramHidePhoneNumber, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(215, R.string.LagramShowSeconds, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(216, R.string.LagramShowIdAndDc, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
@@ -114,7 +130,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(301, R.string.LagramMessageFocus, R.string.LagramMessageFocusInfo, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
         list.add(new SearchEntry(302, R.string.LagramMessageFocusBlur, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
         list.add(new SearchEntry(303, R.string.LagramMessageFocusStyle, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
-        list.add(new SearchEntry(304, R.string.LagramDoubleTapAction, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
         list.add(new SearchEntry(305, R.string.LagramDoubleTapOutgoing, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
         list.add(new SearchEntry(306, R.string.LagramDoubleTapIncoming, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
         list.add(new SearchEntry(307, R.string.LagramStickerSize, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
@@ -129,8 +144,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(316, R.string.LagramTextAppearAnimation, 0, catChats, R.drawable.msg_discussion, ID_CAT_CHATS));
 
         // Media
-        list.add(new SearchEntry(401, R.string.LagramDownloadBoost, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
-        list.add(new SearchEntry(402, R.string.LagramTurboUploads, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
         list.add(new SearchEntry(403, R.string.LagramSendPhotosHd, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
         list.add(new SearchEntry(404, R.string.LagramRearCameraRound, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
         list.add(new SearchEntry(405, R.string.LagramAutoplayVoice, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
@@ -157,14 +170,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
         listView.setSegmentedSections();
-        if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
-            fragmentView.setBackgroundColor(0xFF000000);
-            listView.setBackgroundColor(0xFF000000);
-        } else {
-            int bg = Theme.getColor(Theme.key_windowBackgroundGray);
-            fragmentView.setBackgroundColor(bg);
-            listView.setBackgroundColor(bg);
-        }
 
         searchItem = simpleActionBar.createMenu()
                 .addItem(1, R.drawable.outline_header_search)
@@ -306,6 +311,21 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
             case ID_CAT_PRIVACY:
                 presentFragment(new LagramPrivacyActivity());
                 break;
+            case ID_CAT_GLASS:
+                presentFragment(new LagramGlassSettingsActivity());
+                break;
+            case ID_CAT_BOTTOM_BAR:
+                presentFragment(new LagramBottomBarActivity());
+                break;
+            case ID_CAT_FOLDER_BAR:
+                presentFragment(new LagramFolderBarActivity());
+                break;
+            case ID_CAT_CHAT_HEADER:
+                presentFragment(new LagramChatHeaderActivity());
+                break;
+            case ID_CAT_BUBBLES:
+                presentFragment(new LagramBubblesActivity());
+                break;
             case ID_BACKUP_EXPORT: {
                 String json = LagramConfig.exportToJson();
                 AndroidUtilities.addToClipboard(json);
@@ -388,7 +408,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (listView != null) {
+        if (searchQuery != null && listView != null && listView.adapter != null) {
             listView.adapter.update(true);
         }
     }

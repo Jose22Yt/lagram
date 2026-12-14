@@ -128,7 +128,7 @@ public class LagramChatGhostSheet extends BottomSheet {
                 () -> {
                     boolean next = !LagramConfig.shouldSuppressReadMessages(dialogId);
                     chatConfig.dontReadMessages = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
-                    if (next && chatConfig.ghostEnabled == LagramConfig.GHOST_OVERRIDE_OFF) {
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
                         chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
                     }
                     saveAndRefresh();
@@ -140,7 +140,7 @@ public class LagramChatGhostSheet extends BottomSheet {
                 () -> {
                     boolean next = !LagramConfig.shouldSuppressTyping(dialogId);
                     chatConfig.dontSendTyping = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
-                    if (next && chatConfig.ghostEnabled == LagramConfig.GHOST_OVERRIDE_OFF) {
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
                         chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
                     }
                     saveAndRefresh();
@@ -152,7 +152,7 @@ public class LagramChatGhostSheet extends BottomSheet {
                 () -> {
                     boolean next = !LagramConfig.shouldSuppressOnline(dialogId);
                     chatConfig.dontSendOnline = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
-                    if (next && chatConfig.ghostEnabled == LagramConfig.GHOST_OVERRIDE_OFF) {
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
                         chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
                     }
                     saveAndRefresh();
@@ -164,7 +164,7 @@ public class LagramChatGhostSheet extends BottomSheet {
                 () -> {
                     boolean next = !LagramConfig.shouldSuppressReadContents(dialogId);
                     chatConfig.dontReadContents = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
-                    if (next && chatConfig.ghostEnabled == LagramConfig.GHOST_OVERRIDE_OFF) {
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
                         chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
                     }
                     saveAndRefresh();
@@ -185,7 +185,7 @@ public class LagramChatGhostSheet extends BottomSheet {
                 () -> {
                     boolean next = !LagramConfig.shouldSendSilent(dialogId);
                     chatConfig.sendSilent = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
-                    if (next && chatConfig.ghostEnabled == LagramConfig.GHOST_OVERRIDE_OFF) {
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
                         chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
                     }
                     saveAndRefresh();
@@ -198,6 +198,9 @@ public class LagramChatGhostSheet extends BottomSheet {
                     boolean currentlyMark = LagramConfig.isGhostActiveForDialog(dialogId) && LagramConfig.shouldMarkReadOnSend(dialogId);
                     boolean next = !currentlyMark;
                     chatConfig.markReadOnSend = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
+                        chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
+                    }
                     saveAndRefresh();
                 });
 

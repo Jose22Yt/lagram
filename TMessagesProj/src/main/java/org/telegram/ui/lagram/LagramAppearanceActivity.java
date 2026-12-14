@@ -7,7 +7,6 @@ import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
@@ -94,7 +93,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
         listView.setSegmentedSections();
-        updateBackdropColor();
         return view;
     }
 
@@ -105,23 +103,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             listView.adapter.update(true);
         }
         refreshLivePreviews();
-    }
-
-    private void updateBackdropColor() {
-        if (fragmentView == null || listView == null) {
-            return;
-        }
-        if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
-            fragmentView.setBackgroundColor(0xFF000000);
-            listView.setBackgroundColor(0xFF000000);
-        } else {
-            int bg = Theme.getColor(Theme.key_windowBackgroundGray);
-            fragmentView.setBackgroundColor(bg);
-            listView.setBackgroundColor(bg);
-        }
-        if (glassEngine != null) {
-            glassEngine.invalidateThemedColors();
-        }
     }
 
     private void refreshLivePreviews() {
@@ -498,7 +479,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             case ID_AMOLED_BACKDROP:
                 newVal = LagramConfig.toggleAmoledSettingsBackdrop();
                 checkChanged = true;
-                updateBackdropColor();
+                applyLagramBackdrop();
                 if (listView != null) listView.invalidate();
                 break;
             case ID_SYSTEM_FONTS:
@@ -547,7 +528,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             case ID_SHOW_SECONDS:
                 newVal = LagramConfig.toggleShowSecondsInTime();
                 checkChanged = true;
-                refreshLivePreviews();
                 break;
             case ID_SHOW_ID_DC:
                 newVal = LagramConfig.toggleShowIdAndDc();

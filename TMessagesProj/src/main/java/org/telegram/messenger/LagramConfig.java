@@ -2705,7 +2705,7 @@ public final class LagramConfig {
         profilePaletteStyle = PROFILE_PALETTE_AUTO;
         profileCircularButtons = true;
         profileGlassCards = true;
-        profileLowercaseLabels = false;
+        profileLowercaseLabels = true;
         profilePressSwell = true;
         profileRimStyle = PROFILE_RIM_NORMAL;
         profileFloatingGiftBubbles = true;

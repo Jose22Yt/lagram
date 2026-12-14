@@ -3,10 +3,10 @@ package org.telegram.ui.lagram;
 import android.content.Context;
 import android.view.View;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -21,6 +21,38 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
     public static final int SUB_CONFIRM_AND_DETAILS = 3;
 
     private final int subPage;
+    private boolean pendingStickerSizeSave;
+    private boolean pendingGifSizeSave;
+    private final Runnable flushSliderPrefsRunnable = this::flushPendingSliderPrefs;
+
+    private void scheduleSliderPrefsFlush() {
+        AndroidUtilities.cancelRunOnUIThread(flushSliderPrefsRunnable);
+        AndroidUtilities.runOnUIThread(flushSliderPrefsRunnable, 150);
+    }
+
+    private void flushPendingSliderPrefs() {
+        AndroidUtilities.cancelRunOnUIThread(flushSliderPrefsRunnable);
+        if (pendingStickerSizeSave) {
+            pendingStickerSizeSave = false;
+            LagramConfig.setStickerSize(LagramConfig.stickerSize);
+        }
+        if (pendingGifSizeSave) {
+            pendingGifSizeSave = false;
+            LagramConfig.setGifSize(LagramConfig.gifSize);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        flushPendingSliderPrefs();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        flushPendingSliderPrefs();
+        super.onFragmentDestroy();
+    }
 
     private static final int ID_NAV_FOCUS_AND_SIZE = 100;
     private static final int ID_NAV_GESTURES = 101;
@@ -246,8 +278,10 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                     LocaleController.getString(R.string.LagramStickerSize),
                     6, 20, LagramConfig.stickerSize, 14, "",
                     val -> {
-                        LagramConfig.setStickerSize(val);
-                        refreshLivePreviews();
+                        if (val == LagramConfig.stickerSize) return;
+                        LagramConfig.stickerSize = Math.max(4, Math.min(20, val));
+                        pendingStickerSizeSave = true;
+                        scheduleSliderPrefsFlush();
                     }
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
@@ -255,8 +289,10 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                     LocaleController.getString(R.string.LagramGifSize),
                     6, 20, LagramConfig.gifSize, 14, "",
                     val -> {
-                        LagramConfig.setGifSize(val);
-                        refreshLivePreviews();
+                        if (val == LagramConfig.gifSize) return;
+                        LagramConfig.gifSize = Math.max(4, Math.min(20, val));
+                        pendingGifSizeSave = true;
+                        scheduleSliderPrefsFlush();
                     }
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
@@ -435,35 +471,6 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
         }
     }
 
-    private void showDoubleTapDialog(boolean isOutgoing) {
-        if (getParentActivity() == null) {
-            return;
-        }
-        String[] options = new String[]{
-                LocaleController.getString(R.string.LagramDoubleTapReaction),
-                LocaleController.getString(R.string.LagramDoubleTapReply),
-                LocaleController.getString(R.string.LagramDoubleTapCopy),
-                LocaleController.getString(R.string.LagramDoubleTapForward),
-                LocaleController.getString(R.string.LagramDoubleTapEdit),
-                LocaleController.getString(R.string.LagramDoubleTapSave),
-                LocaleController.getString(R.string.LagramDoubleTapNone)
-        };
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(LocaleController.getString(isOutgoing ? R.string.LagramDoubleTapOutgoing : R.string.LagramDoubleTapIncoming));
-        builder.setItems(options, (dialog, which) -> {
-            if (isOutgoing) {
-                LagramConfig.setDoubleTapActionOutgoing(which);
-            } else {
-                LagramConfig.setDoubleTapActionIncoming(which);
-            }
-            if (listView != null && listView.adapter != null) {
-                listView.adapter.update(true);
-            }
-        });
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
-
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
@@ -475,12 +482,6 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                 return;
             case ID_NAV_CONFIRM_DETAILS:
                 presentFragment(new LagramChatsActivity(SUB_CONFIRM_AND_DETAILS));
-                return;
-            case ID_DOUBLE_TAP_OUT:
-                showDoubleTapDialog(true);
-                return;
-            case ID_DOUBLE_TAP_IN:
-                showDoubleTapDialog(false);
                 return;
         }
 
@@ -552,7 +553,6 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
             case ID_SHOW_FORWARD_TIME:
                 newVal = LagramConfig.toggleShowForwardTime();
                 checkChanged = true;
-                refreshLivePreviews();
                 break;
             case ID_SHOW_POLL_PREVIEW:
                 newVal = LagramConfig.toggleShowPollPreview();
@@ -565,7 +565,6 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
             case ID_SHOW_FORWARDS_COUNTER:
                 newVal = LagramConfig.toggleShowForwardsCounter();
                 checkChanged = true;
-                refreshLivePreviews();
                 break;
         }
         if (checkChanged) {

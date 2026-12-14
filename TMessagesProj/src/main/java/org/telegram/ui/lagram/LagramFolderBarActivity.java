@@ -6,7 +6,6 @@ import android.view.View;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
@@ -173,22 +172,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
         listView.setSegmentedSections();
-        updateBackdropColor();
         return view;
-    }
-
-    private void updateBackdropColor() {
-        if (fragmentView == null || listView == null) {
-            return;
-        }
-        if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
-            fragmentView.setBackgroundColor(0xFF000000);
-            listView.setBackgroundColor(0xFF000000);
-        } else {
-            int bg = Theme.getColor(Theme.key_windowBackgroundGray);
-            fragmentView.setBackgroundColor(bg);
-            listView.setBackgroundColor(bg);
-        }
     }
 
     private void refreshLivePreview() {
@@ -373,8 +357,11 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                 LagramConfig.toggleHideAllChatsFolder();
                 break;
             case ID_REMEMBER_LAST:
-                LagramConfig.toggleRememberLastFolder();
-                break;
+                item.checked = LagramConfig.toggleRememberLastFolder();
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+                return;
             case ID_ABBREVIATE:
                 LagramConfig.toggleFolderTabsAbbreviateCount();
                 break;

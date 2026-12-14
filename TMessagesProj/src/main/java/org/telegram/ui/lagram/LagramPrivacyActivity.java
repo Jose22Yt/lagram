@@ -26,6 +26,43 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
     public static final int SUB_DELETED_STYLE = 2;
 
     private final int subPage;
+    private boolean pendingGhostDelaySave;
+    private boolean pendingDeletedTintAlphaSave;
+    private boolean pendingDeletedOpacitySave;
+    private final Runnable flushSliderPrefsRunnable = this::flushPendingSliderPrefs;
+
+    private void scheduleSliderPrefsFlush() {
+        AndroidUtilities.cancelRunOnUIThread(flushSliderPrefsRunnable);
+        AndroidUtilities.runOnUIThread(flushSliderPrefsRunnable, 150);
+    }
+
+    private void flushPendingSliderPrefs() {
+        AndroidUtilities.cancelRunOnUIThread(flushSliderPrefsRunnable);
+        if (pendingGhostDelaySave) {
+            pendingGhostDelaySave = false;
+            LagramConfig.setGhostReadOnSendDelaySec(LagramConfig.ghostReadOnSendDelaySec);
+        }
+        if (pendingDeletedTintAlphaSave) {
+            pendingDeletedTintAlphaSave = false;
+            LagramConfig.setDeletedBubbleTintAlpha(LagramConfig.deletedBubbleTintAlpha);
+        }
+        if (pendingDeletedOpacitySave) {
+            pendingDeletedOpacitySave = false;
+            LagramConfig.setDeletedBubbleOpacity(LagramConfig.deletedBubbleOpacity);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        flushPendingSliderPrefs();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        flushPendingSliderPrefs();
+        super.onFragmentDestroy();
+    }
 
     private static final int ID_NAV_GHOST_DETAILS = 100;
     private static final int ID_NAV_DELETED_STYLE = 101;
@@ -198,7 +235,12 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                         ID_GHOST_READ_ON_SEND_DELAY,
                         "Ventana de lectura al enviar",
                         1, 15, LagramConfig.ghostReadOnSendDelaySec, 3, "s",
-                        LagramConfig::setGhostReadOnSendDelaySec
+                        val -> {
+                            if (val == LagramConfig.ghostReadOnSendDelaySec) return;
+                            LagramConfig.ghostReadOnSendDelaySec = Math.max(1, Math.min(15, val));
+                            pendingGhostDelaySave = true;
+                            scheduleSliderPrefsFlush();
+                        }
                 ));
             }
             items.add(UItem.asShadow(null));
@@ -263,14 +305,24 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                         ID_DELETED_TINT_ALPHA,
                         "Intensidad del tinte",
                         5, 45, LagramConfig.deletedBubbleTintAlpha, 16, "%",
-                        LagramConfig::setDeletedBubbleTintAlpha
+                        val -> {
+                            if (val == LagramConfig.deletedBubbleTintAlpha) return;
+                            LagramConfig.deletedBubbleTintAlpha = Math.max(5, Math.min(45, val));
+                            pendingDeletedTintAlphaSave = true;
+                            scheduleSliderPrefsFlush();
+                        }
                 ));
                 if (LagramConfig.deletedBubbleStyle == LagramConfig.DELETED_BUBBLE_TRANSLUCENT) {
                     items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                             ID_DELETED_OPACITY,
                             "Opacidad de burbuja borrada",
                             40, 100, LagramConfig.deletedBubbleOpacity, 82, "%",
-                            LagramConfig::setDeletedBubbleOpacity
+                            val -> {
+                                if (val == LagramConfig.deletedBubbleOpacity) return;
+                                LagramConfig.deletedBubbleOpacity = Math.max(40, Math.min(100, val));
+                                pendingDeletedOpacitySave = true;
+                                scheduleSliderPrefsFlush();
+                            }
                     ));
                 }
             }
@@ -385,8 +437,16 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
             return;
         }
         if (item.id == ID_CLEAR_HISTORY_DB) {
-            LagramMessageHistoryDb.clearAll();
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.LagramHistoryClearedToast)).show();
+            if (getParentActivity() == null) return;
+            showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                    .setTitle(LocaleController.getString(R.string.LagramClearHistoryDb))
+                    .setMessage("Se eliminarán todos los mensajes borrados y editados guardados localmente.")
+                    .setPositiveButton(LocaleController.getString(R.string.ClearButton), (d, w) -> {
+                        LagramMessageHistoryDb.clearAll();
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.LagramHistoryClearedToast)).show();
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .create());
             return;
         }
         if (item.id == ID_GHOST_CLEAR_CHAT_OVERRIDES) {

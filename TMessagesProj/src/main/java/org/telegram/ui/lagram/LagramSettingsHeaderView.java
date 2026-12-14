@@ -51,12 +51,20 @@ public class LagramSettingsHeaderView extends LinearLayout implements Theme.Colo
         updateColors();
     }
 
+    private static volatile String cachedVersionString;
+
     public static String getVersionString() {
+        String cached = cachedVersionString;
+        if (cached != null) {
+            return cached;
+        }
         try {
             PackageInfo packageInfo = ApplicationLoader.applicationContext
                     .getPackageManager()
                     .getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
-            return String.format(Locale.US, "v%s (%d) • Turbo", packageInfo.versionName, packageInfo.versionCode / 10);
+            cached = String.format(Locale.US, "v%s (%d) • Turbo", packageInfo.versionName, packageInfo.versionCode / 10);
+            cachedVersionString = cached;
+            return cached;
         } catch (Exception e) {
             FileLog.e(e);
             return "v13.4.0 • Turbo";
