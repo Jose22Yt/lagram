@@ -161,9 +161,7 @@ public final class LagramCrashReporter {
         if (text == null || text.length() <= MAX_BINDER_REPORT_CHARS) {
             return text;
         }
-        return text.substring(0, MAX_BINDER_REPORT_CHARS) + "
-
-... [truncado por límite IPC; ver archivo completo]";
+        return text.substring(0, MAX_BINDER_REPORT_CHARS) + "\n\n... [truncado por límite IPC; ver archivo completo]";
     }
 
     public static void clearPendingFlag(@Nullable Context context) {
