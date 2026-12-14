@@ -29,6 +29,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
@@ -134,7 +135,17 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (preview != null) preview.bind();
+        if (preview == null) return;
+        if (id == NotificationCenter.updateInterfaces && args != null && args.length > 0 && args[0] instanceof Integer) {
+            int mask = (Integer) args[0];
+            if ((mask & (MessagesController.UPDATE_MASK_NAME
+                    | MessagesController.UPDATE_MASK_AVATAR
+                    | MessagesController.UPDATE_MASK_STATUS
+                    | MessagesController.UPDATE_MASK_DIALOGS_UNREAD)) == 0) {
+                return;
+            }
+        }
+        preview.bind();
     }
 
     @Override
@@ -155,7 +166,9 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             actionBar.updateColors();
             actionBar.invalidate();
         }
-        glassEngine.invalidate();
+        if (glassEngine != null) {
+            glassEngine.invalidate();
+        }
         if (fragmentView != null) {
             fragmentView.invalidate();
         }
@@ -191,8 +204,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         ));
         items.add(UItem.asShadow(null));
 
-        final boolean blurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
-        final boolean liquidEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        final boolean blurEnabled = LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+        final boolean liquidEnabled = Build.VERSION.SDK_INT >= 33 && blurEnabled && LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
 
         items.add(UItem.asHeader("Motor visual"));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
@@ -286,23 +299,27 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             presentFragment(picker);
             return;
         } else if (item.id == SWITCH_BLUR) {
-            final boolean nextBlur = !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
-            LiteMode.toggleFlag(LiteMode.FLAG_CHAT_BLUR, nextBlur);
-            if (!nextBlur && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
-                LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, false);
+            final boolean nextBlur = !LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+            int flags = LiteMode.getValue(true);
+            if (nextBlur) {
+                flags |= LiteMode.FLAG_CHAT_BLUR;
+            } else {
+                flags &= ~(LiteMode.FLAG_CHAT_BLUR | LiteMode.FLAG_LIQUID_GLASS);
             }
-            LiteMode.savePreference();
+            LiteMode.setAllFlags(flags);
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
         } else if (item.id == SWITCH_LIQUID_GLASS) {
-            final boolean currentlyOn = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR) && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+            final boolean currentlyOn = LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR) && LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
             final boolean nextGlass = !currentlyOn;
-            if (nextGlass && !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) {
-                LiteMode.toggleFlag(LiteMode.FLAG_CHAT_BLUR, true);
+            int flags = LiteMode.getValue(true);
+            if (nextGlass) {
+                flags |= (LiteMode.FLAG_CHAT_BLUR | LiteMode.FLAG_LIQUID_GLASS);
+            } else {
+                flags &= ~LiteMode.FLAG_LIQUID_GLASS;
             }
-            LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, nextGlass);
-            LiteMode.savePreference();
+            LiteMode.setAllFlags(flags);
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
@@ -546,7 +563,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 }
             }
             bar.setSeparatedChatHeader(separated, LagramConfig.chatHeaderUnreadCounter ? LagramChatHeaderCounter.get(currentAccount, 0, 0) : 0);
-            updateColors();
+            avatar.invalidate();
+            bar.invalidate();
         }
 
         @Override

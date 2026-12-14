@@ -3,6 +3,7 @@ package org.telegram.ui.lagram;
 import android.content.Context;
 import android.view.View;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramBubbleMetrics;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
@@ -39,6 +40,38 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     };
 
     private UItem alphaItem, radiusItem;
+    private boolean pendingAlphaSave;
+    private boolean pendingRadiusSave;
+    private final Runnable flushSliderPrefsRunnable = this::flushPendingSliderPrefs;
+
+    private void scheduleSliderPrefsFlush() {
+        AndroidUtilities.cancelRunOnUIThread(flushSliderPrefsRunnable);
+        AndroidUtilities.runOnUIThread(flushSliderPrefsRunnable, 150);
+    }
+
+    private void flushPendingSliderPrefs() {
+        AndroidUtilities.cancelRunOnUIThread(flushSliderPrefsRunnable);
+        if (pendingAlphaSave) {
+            pendingAlphaSave = false;
+            LagramConfig.setGlassMessagesAlpha(LagramConfig.glassMessagesAlpha);
+        }
+        if (pendingRadiusSave) {
+            pendingRadiusSave = false;
+            MessagesController.getGlobalMainSettings().edit().putInt("bubbleRadius", SharedConfig.bubbleRadius).apply();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        flushPendingSliderPrefs();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        flushPendingSliderPrefs();
+        super.onFragmentDestroy();
+    }
 
     @Override
     protected CharSequence getTitle() {
@@ -153,7 +186,9 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                     value -> {
                         if (value == LagramConfig.glassMessagesAlpha) return;
                         int prevPreset = LagramConfig.getBubbleGlassPreset();
-                        LagramConfig.setGlassMessagesAlpha(value);
+                        LagramConfig.glassMessagesAlpha = Math.max(20, Math.min(100, value));
+                        pendingAlphaSave = true;
+                        scheduleSliderPrefsFlush();
                         refreshPreview(false);
                         if (LagramConfig.getBubbleGlassPreset() != prevPreset
                                 && listView != null && listView.adapter != null) {
@@ -171,7 +206,8 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                 value -> {
                     if (value == SharedConfig.bubbleRadius) return;
                     SharedConfig.bubbleRadius = value;
-                    MessagesController.getGlobalMainSettings().edit().putInt("bubbleRadius", value).apply();
+                    pendingRadiusSave = true;
+                    scheduleSliderPrefsFlush();
                     refreshPreview(true);
                 }
         );

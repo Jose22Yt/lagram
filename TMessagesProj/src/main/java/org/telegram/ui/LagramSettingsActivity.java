@@ -13,6 +13,7 @@ import android.widget.EditText;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -31,6 +32,7 @@ import org.telegram.ui.lagram.LagramMediaActivity;
 import org.telegram.ui.lagram.LagramPrivacyActivity;
 import org.telegram.ui.lagram.LagramSettingsComponents;
 import org.telegram.ui.lagram.LagramSettingsHeaderView;
+import org.telegram.utils.glass.GlassEngine;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -53,6 +55,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
 
     private ActionBarMenuItem searchItem;
     private String searchQuery;
+    private ArrayList<SearchEntry> cachedSearchCatalog;
     private final ArrayList<SearchEntry> searchResults = new ArrayList<>();
 
     private static final class SearchEntry {
@@ -191,7 +194,10 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         searchResults.clear();
         if (searchQuery != null) {
             String[] tokens = searchQuery.toLowerCase(Locale.ROOT).split("\\s+");
-            ArrayList<SearchEntry> catalog = buildCatalog();
+            if (cachedSearchCatalog == null) {
+                cachedSearchCatalog = buildCatalog();
+            }
+            ArrayList<SearchEntry> catalog = cachedSearchCatalog;
             for (int i = 0, n = catalog.size(); i < n; i++) {
                 SearchEntry entry = catalog.get(i);
                 String lowerTitle = entry.title.toLowerCase(Locale.ROOT);
@@ -317,7 +323,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                     }
                 }
                 if (LagramConfig.importFromJson(text)) {
-                    if (listView != null) listView.adapter.update(true);
+                    notifyBulkSettingsChanged();
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.LagramImportedToast)).show();
                 } else {
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.LagramImportFailedToast)).show();
@@ -331,7 +337,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 builder.setMessage(LocaleController.getString(R.string.LagramResetConfirmMessage));
                 builder.setPositiveButton(LocaleController.getString(R.string.Reset), (dialog, which) -> {
                     LagramConfig.resetToDefaults();
-                    if (listView != null) listView.adapter.update(true);
+                    notifyBulkSettingsChanged();
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.LagramResetToast)).show();
                 });
                 builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
@@ -344,6 +350,22 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
             case ID_LINK_DEVELOPER:
                 Browser.openUrl(getContext(), "https://github.com/Jose22Yt");
                 break;
+        }
+    }
+
+    private void notifyBulkSettingsChanged() {
+        applyLagramBackdrop();
+        GlassEngine.getGlassSettingsGenerationId();
+        if (glassEngine != null) {
+            glassEngine.invalidate();
+        }
+        NotificationCenter nc = getNotificationCenter();
+        nc.postNotificationName(NotificationCenter.dialogFiltersUpdated);
+        nc.postNotificationName(NotificationCenter.callTabsVisibleToggled);
+        nc.postNotificationName(NotificationCenter.storiesEnabledUpdate);
+        nc.postNotificationName(NotificationCenter.updateInterfaces, 0);
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
         }
     }
 

@@ -119,7 +119,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             fragmentView.setBackgroundColor(bg);
             listView.setBackgroundColor(bg);
         }
-        glassEngine.invalidateThemedColors();
+        if (glassEngine != null) {
+            glassEngine.invalidateThemedColors();
+        }
     }
 
     private void refreshLivePreviews() {

@@ -397,10 +397,6 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
             BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, "Reglas por chat restablecidas").show();
             return;
         }
-        if (item.id == ID_DELETED_TINT_COLOR) {
-            showDeletedTintColorDialog();
-            return;
-        }
         if (item.id == ID_DELETED_LABEL_TEXT) {
             showDeletedLabelTextDialog();
             return;
@@ -410,9 +406,11 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
         switch (item.id) {
             case ID_GHOST_MASTER:
                 newVal = LagramConfig.toggleGhostMode();
-                checkChanged = true;
                 if (subPage == SUB_HOME && listView != null && listView.adapter != null) {
+                    item.checked = newVal;
                     listView.adapter.update(true);
+                } else {
+                    checkChanged = true;
                 }
                 break;
             case ID_GHOST_DONT_READ_MSG:
@@ -457,9 +455,11 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_GHOST_MARK_READ_ON_SEND:
                 newVal = LagramConfig.toggleGhostMarkReadOnSend();
-                checkChanged = true;
+                item.checked = newVal;
                 if (listView != null && listView.adapter != null) {
                     listView.adapter.update(true);
+                } else {
+                    checkChanged = true;
                 }
                 break;
             case ID_GHOST_STRICT_OFFLINE:
@@ -476,9 +476,11 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_DELETED_LABEL_COLORIZE:
                 newVal = LagramConfig.toggleDeletedLabelColorize();
-                checkChanged = true;
+                item.checked = newVal;
                 if (listView != null && listView.adapter != null) {
                     listView.adapter.update(true);
+                } else {
+                    checkChanged = true;
                 }
                 break;
             case ID_KEEP_DISAPPEARING:
@@ -553,22 +555,6 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
         }
     }
 
-    private void showDeletedTintColorDialog() {
-        if (getParentActivity() == null) return;
-        final String[] names = {"Rojo Rubí", "Ámbar", "Violeta Fantasma", "Cian", "Gris Pizarra", "Verde Esmeralda"};
-        final int[] colors = {0xFFE53935, 0xFFFF8F00, 0xFF8E24AA, 0xFF00ACC1, 0xFF607D8B, 0xFF2E7D32};
-        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle("Color de burbuja borrada")
-                .setItems(names, (d, which) -> {
-                    LagramConfig.setDeletedBubbleTintColor(colors[which]);
-                    if (listView != null && listView.adapter != null) {
-                        listView.adapter.update(true);
-                    }
-                })
-                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                .show();
-    }
-
     private void showDeletedLabelTextDialog() {
         if (getParentActivity() == null) return;
         final EditText input = new EditText(getParentActivity());
@@ -583,7 +569,7 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
         container.setPadding(pad, AndroidUtilities.dp(8), pad, 0);
         container.addView(input);
 
-        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                 .setTitle("Etiqueta de mensaje borrado")
                 .setView(container)
                 .setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
@@ -599,6 +585,6 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                     }
                 })
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
-                .show();
+                .create());
     }
 }

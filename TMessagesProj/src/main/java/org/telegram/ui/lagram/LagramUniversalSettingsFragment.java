@@ -60,7 +60,9 @@ public abstract class LagramUniversalSettingsFragment extends UniversalFragment 
         lastAppliedBackdropColor = bg;
         fragmentView.setBackgroundColor(bg);
         listView.setBackgroundColor(bg);
-        glassEngine.invalidateThemedColors();
+        if (glassEngine != null) {
+            glassEngine.invalidateThemedColors();
+        }
     }
 
     @Override

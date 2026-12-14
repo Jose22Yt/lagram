@@ -910,6 +910,7 @@ public final class LagramConfig {
 
     public static void resetLiquidGlassTuning() {
         ensureLoaded();
+        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
         glassSideBlackRim = 72;
         glassTopBottomWhiteRim = 94;
         glassInteriorFill = 24;
@@ -1710,7 +1711,7 @@ public final class LagramConfig {
 
     public static void setForcePerformanceClass(int value) {
         ensureLoaded();
-        forcePerformanceClass = value;
+        forcePerformanceClass = clampInt(value, -1, 2);
         saveInt("forcePerformanceClass", forcePerformanceClass);
     }
 
@@ -1730,7 +1731,7 @@ public final class LagramConfig {
 
     public static void setHapticsLevel(int level) {
         ensureLoaded();
-        hapticsLevel = level;
+        hapticsLevel = clampInt(level, HAPTICS_OFF, HAPTICS_STRONG);
         saveInt("hapticsLevel", hapticsLevel);
     }
 
@@ -2546,9 +2547,11 @@ public final class LagramConfig {
             if (obj.has("profileGiftOrbitRadius")) editor.putInt("profileGiftOrbitRadius", clampInt(obj.getInt("profileGiftOrbitRadius"), 0, 2));
             if (obj.has("profileGiftOrbitSpeed")) editor.putInt("profileGiftOrbitSpeed", clampInt(obj.getInt("profileGiftOrbitSpeed"), 0, 3));
             if (obj.has("profileMusicSync")) editor.putBoolean("profileMusicSync", obj.getBoolean("profileMusicSync"));
+            AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
             editor.apply();
             loaded = false;
             ensureLoaded();
+            liquidGlassTuningVersion++;
             return true;
         } catch (Exception e) {
             FileLog.e(e);
@@ -2714,6 +2717,7 @@ public final class LagramConfig {
     }
 
     public static void resetToDefaults() {
+        AndroidUtilities.cancelRunOnUIThread(persistGlassTuningRunnable);
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext
                     .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -2724,6 +2728,7 @@ public final class LagramConfig {
         resetFieldsToDefaults();
         loaded = false;
         ensureLoaded();
+        liquidGlassTuningVersion++;
     }
 
     public static CharSequence withNewBadge(CharSequence title) {

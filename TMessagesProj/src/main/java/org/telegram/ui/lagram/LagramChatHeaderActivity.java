@@ -19,6 +19,7 @@ import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
@@ -59,13 +60,24 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
     }
 
     @Override public void onFragmentDestroy() {
+        preview = null;
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
         super.onFragmentDestroy();
     }
 
     @Override public void didReceivedNotification(int id, int account, Object... args) {
-        if (preview != null) preview.bind();
+        if (preview == null) return;
+        if (id == NotificationCenter.updateInterfaces && args != null && args.length > 0 && args[0] instanceof Integer) {
+            int mask = (Integer) args[0];
+            if ((mask & (MessagesController.UPDATE_MASK_NAME
+                    | MessagesController.UPDATE_MASK_AVATAR
+                    | MessagesController.UPDATE_MASK_STATUS
+                    | MessagesController.UPDATE_MASK_DIALOGS_UNREAD)) == 0) {
+                return;
+            }
+        }
+        preview.bind();
     }
 
     @Override public void onResume() {
@@ -270,7 +282,7 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
                 if (chat != null) {
                     avatar.setChatAvatar(chat);
                     avatar.setTitle(chat.title);
-                    avatar.setSubtitle(LocaleController.formatPluralString(ChatObject.isChannelAndNotMegaGroup(chat) ? "Subscribers" : "Members", chat.participants_count));
+                    avatar.setSubtitle(LocaleController.formatPluralString(ChatObject.isChannelAndNotMegaGroup(chat) ? "Subscribers" : "Members", Math.max(1, chat.participants_count)));
                 }
             }
             avatar.applyLagramHeaderSettings();

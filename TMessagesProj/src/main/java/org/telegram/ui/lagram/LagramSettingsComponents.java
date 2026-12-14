@@ -1961,12 +1961,20 @@ public final class LagramSettingsComponents {
 
         @Override
         public void didReceivedNotification(int id, int account, Object... args) {
+            if (id == NotificationCenter.updateInterfaces && args != null && args.length > 0 && args[0] instanceof Integer) {
+                if ((((Integer) args[0]) & MessagesController.UPDATE_MASK_DIALOGS_UNREAD) == 0) {
+                    return;
+                }
+            }
             updateUnreadCount();
         }
 
         public void setNeedDivider(boolean divider) {
-            this.needDivider = divider;
-            rebuildPreview();
+            if (this.needDivider != divider) {
+                this.needDivider = divider;
+                invalidate();
+                requestLayout();
+            }
         }
 
         @Override
