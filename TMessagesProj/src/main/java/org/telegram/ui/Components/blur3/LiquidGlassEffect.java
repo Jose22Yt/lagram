@@ -50,6 +50,16 @@ public class LiquidGlassEffect {
     private RuntimeShader shader;
     private RenderEffect effect;
     private boolean shaderFailed;
+    private boolean labSource, recordedLabSource, labNight, recordedLabNight;
+
+    public boolean hasLabMaterial() {
+        return labSource && shader == plainShader && effect != null && !shaderFailed;
+    }
+
+    public void setLabSource(boolean enabled, boolean night) {
+        labNight = enabled && night;
+        labSource = enabled;
+    }
 
     /** The effects by the phase of the node on the grid of the downsample, they keep the uniforms they were made with. */
     private RenderEffect[] effectPool;
@@ -166,7 +176,7 @@ public class LiquidGlassEffect {
 
         final boolean onFrostedSource = !org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
         if (
-            this.downsample != downsample ||
+            labSource != recordedLabSource || labNight != recordedLabNight || this.downsample != downsample ||
             Math.abs(this.width - width) > 0.1f ||
             Math.abs(this.height - height) > 0.1f ||
             Math.abs(this.radiusLeftTop - radiusLeftTop) > 0.1f ||
@@ -207,6 +217,8 @@ public class LiquidGlassEffect {
             final float b = Color.blue(foregroundColor) / 255f;
             final float scale = 1f / downsample;
 
+            recordedLabSource = labSource;
+            recordedLabNight = labNight;
             this.downsample = downsample;
             this.width = width;
             this.height = height;
@@ -256,14 +268,15 @@ public class LiquidGlassEffect {
                 shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
                 shader.setFloatUniform("opt_extra", invSizeX, invSizeY, pxPerDp, minHalf);
                 shader.setFloatUniform("fg_color", r, g, b, a);
-                shader.setFloatUniform("opt_tone", headFlag, darkFlag);
+                shader.setFloatUniform("opt_tone", labSource && shader == plainShader ? 2f : headFlag,
+                    labSource && shader == plainShader ? (labNight ? 1f : 0f) : darkFlag);
                 shader.setFloatUniform(
                     "opt_custom",
                     sideContactScale,
                     org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
                     org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
                 );
-                shader.setFloatUniform("opt_spatial", bendScale, rimScale, blurSpreadScale, coreBlurPx);
+                shader.setFloatUniform("opt_spatial", labSource && shader == plainShader ? 1f : bendScale, rimScale, blurSpreadScale, coreBlurPx);
                 if (shader == arrowShader && arrowShader != null) {
                     final float scaledArrowH = arrowHeight * scale;
                     shader.setFloatUniform("arrow", scaledArrowH, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);

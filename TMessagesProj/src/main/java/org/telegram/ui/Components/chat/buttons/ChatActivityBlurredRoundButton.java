@@ -106,6 +106,10 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         if (imageView == null) {
             return;
         }
+        if (org.telegram.messenger.LagramConfig.ios27BottomBar && backgroundDrawable != null) {
+            boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            color = night ? 0xfffafafa : 0xf1030703;
+        }
         appliedIconColor = color;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -130,6 +134,9 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         backgroundDrawable = drawable;
         backgroundDrawable.setPadding(dp(CLICK_ZONE_MARGIN));
         backgroundDrawable.setRadius(dp(BUTTON_SIZE / 2f));
+        if (org.telegram.messenger.LagramConfig.ios27BottomBar) {
+            backgroundDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.GlassLabPixels.CONTROL, resourcesProvider);
+        }
     }
 
     public void showLoading(boolean loading, boolean animated) {
@@ -218,7 +225,10 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         }
 
         final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-        if (imageView != null && color != appliedIconColor) {
+        final int icon = org.telegram.messenger.LagramConfig.ios27BottomBar && backgroundDrawable != null
+                ? ((resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()) ? 0xfffafafa : 0xf1030703)
+                : color;
+        if (imageView != null && icon != appliedIconColor) {
             setIconColor(color);
         }
         int rad = dp(22);

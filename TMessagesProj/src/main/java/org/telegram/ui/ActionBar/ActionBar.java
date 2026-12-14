@@ -254,6 +254,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 .setColorProvider(colorProvider)
                 .setRadius(dp(23))
                 .setPadding(dp(6));
+        if (separatedChatHeader) {
+            int lab = org.telegram.ui.Components.blur3.drawable.GlassLabPixels.CONTROL;
+            glassDrawable.setGlassLabRole(lab, resourcesProvider);
+            glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
+            glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);
+            glassDrawable.setRadius(dp(22));
+            glassDrawableBack.setRadius(dp(22));
+            glassDrawableMenu.setRadius(dp(22));
+        }
 
         if (menu != null) {
             menu.setTranslationX(-dp(10));
@@ -2386,6 +2395,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         separatedChatHeader = enabled;
         separatedChatHeaderUnread = unreadChats;
         chatHeaderBadge.setCount(unreadChats);
+        int lab = enabled ? org.telegram.ui.Components.blur3.drawable.GlassLabPixels.CONTROL : 0;
+        if (glassDrawable != null) glassDrawable.setGlassLabRole(lab, resourcesProvider);
+        if (glassDrawableBack != null) glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
+        if (glassDrawableMenu != null) glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);
         if (backButtonDrawable instanceof BackDrawable) {
             ((BackDrawable) backButtonDrawable).setIosChevron(enabled);
         }
