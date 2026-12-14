@@ -1221,12 +1221,31 @@ public class ConnectionsManager extends BaseController {
         return lastClassGuid++;
     }
 
+    private final Runnable setUpdatingTrueRunnable = () -> {
+        if (isUpdating) {
+            return;
+        }
+        isUpdating = true;
+        if (connectionState == ConnectionStateConnected) {
+            AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+        }
+    };
+
     public void setIsUpdating(final boolean value) {
         AndroidUtilities.runOnUIThread(() -> {
-            if (isUpdating == value) {
+            AndroidUtilities.cancelRunOnUIThread(setUpdatingTrueRunnable);
+            if (value) {
+                if (isUpdating) {
+                    return;
+                }
+                // Delay showing "Updating..." briefly so fast <600ms catch-up syncs on reopen stay silent.
+                AndroidUtilities.runOnUIThread(setUpdatingTrueRunnable, 600);
                 return;
             }
-            isUpdating = value;
+            if (!isUpdating) {
+                return;
+            }
+            isUpdating = false;
             if (connectionState == ConnectionStateConnected) {
                 AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
             }

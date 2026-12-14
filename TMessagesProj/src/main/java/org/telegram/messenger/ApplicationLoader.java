@@ -206,14 +206,19 @@ public class ApplicationLoader extends Application {
         isScreenOn = true;
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+                ensureCurrentNetworkGet(true);
                 BroadcastReceiver networkStateReceiver = new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
                         try {
-                            currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                            if (connectivityManager != null) {
+                                currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                            }
                         } catch (Throwable ignore) {
 
+                        }
+                        if (isInitialStickyBroadcast()) {
+                            return;
                         }
 
                         boolean isSlow = isConnectionSlow();
@@ -495,31 +500,41 @@ public class ApplicationLoader extends Application {
         lastNetworkCheck = now;
     }
 
+    private static final Object networkLock = new Object();
+
     private static void ensureCurrentNetworkGet(boolean force) {
         if (force || currentNetworkInfo == null) {
-            try {
-                if (connectivityManager == null) {
-                    connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+            synchronized (networkLock) {
+                if (!force && currentNetworkInfo != null) {
+                    return;
                 }
-                currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    if (networkCallback == null) {
-                        networkCallback = new ConnectivityManager.NetworkCallback() {
-                            @Override
-                            public void onAvailable(@NonNull Network network) {
-                                lastKnownNetworkType = -1;
-                            }
-
-                            @Override
-                            public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
-                                lastKnownNetworkType = -1;
-                            }
-                        };
-                        connectivityManager.registerDefaultNetworkCallback(networkCallback);
+                try {
+                    if (connectivityManager == null) {
+                        connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
                     }
-                }
-            } catch (Throwable ignore) {
+                    if (connectivityManager == null) {
+                        return;
+                    }
+                    currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        if (networkCallback == null) {
+                            networkCallback = new ConnectivityManager.NetworkCallback() {
+                                @Override
+                                public void onAvailable(@NonNull Network network) {
+                                    lastKnownNetworkType = -1;
+                                }
 
+                                @Override
+                                public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
+                                    lastKnownNetworkType = -1;
+                                }
+                            };
+                            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+                        }
+                    }
+                } catch (Throwable ignore) {
+
+                }
             }
         }
     }
