@@ -60,35 +60,36 @@ half4 main(in float2 fragCoord) {
     float yNorm40 = clamp(p.y / max(size.y, 1.0), -1.0, 1.0);
     float3 src40;
 
-    if (isLiquidMode40 && bend40 > 0.001) {
-      // 1) Gentle convex glass dome magnification across the interior (never distorts text into blobs)
-      float2 domeShift = -p * (bend40 * mix(0.032, 0.068, isDisk40));
+    // Edge-to-center optical zone:
+    // rimZone = 1.0 at the outer glass border (strong crystal-clear transparent refraction),
+    // smoothly fading to 0.0 in the calm center core so pills & circles NEVER disappear.
+    float rimStart40 = mix(0.34, 0.26, isDisk40);
+    float rimZone40 = smoothstep(rimStart40, 0.96, tRim);
+    float centerCore40 = 1.0 - rimZone40;
 
-      // 2) Strictly monotonic, non-folding meniscus refraction along the curved glass bevel
-      //    Max slope stays well below 1.0 so text NEVER folds back or stretches into vertical spikes.
+    if (isLiquidMode40 && bend40 > 0.001) {
+      // 1) Refraction starts at the outer edge and fades smoothly to ZERO in the center core
       float2 rimShift = float2(0.0);
-      float t2 = tRim * tRim;
-      float rimCurve = t2 * (1.28 - 0.48 * tRim);
-      if (len40 > 0.001) {
+      float rimCurve = rimZone40 * rimZone40 * (1.22 - 0.32 * rimZone40);
+      if (len40 > 0.001 && rimZone40 > 0.001) {
         float2 n40 = sign(p) * (v40 / len40);
-        float lensStrength = mix(mix(0.24, 0.34, capCurve), 0.38, isDisk40);
+        float lensStrength = mix(mix(0.28, 0.38, capCurve), 0.42, isDisk40);
         rimShift = -n40 * (r40 * bend40 * rimScale40 * lensStrength * rimCurve);
       }
 
-      float2 pRef = fragCoord + domeShift + rimShift;
+      float2 pRef = fragCoord + rimShift;
       src40 = float3(sampleRgb(pRef, uvMin, uvMax));
 
-      // 3) Grazing-angle optical micro-softening ONLY in the outer curved bezel (center stays 100% crisp)
-      if (tRim > 0.48) {
-        float rimSoft = smoothstep(0.48, 1.0, tRim);
-        float eps = rimSoft * 1.25 * max(r40 / 22.0, 0.5);
-        float3 ring40 = 0.25 * (
-            float3(sampleRgb(pRef + float2(eps, 0.0), uvMin, uvMax))
-          + float3(sampleRgb(pRef - float2(eps, 0.0), uvMin, uvMax))
-          + float3(sampleRgb(pRef + float2(0.0, eps), uvMin, uvMax))
-          + float3(sampleRgb(pRef - float2(0.0, eps), uvMin, uvMax))
+      // 2) Calm frosted-crystal diffusion in the center core (fades out cleanly toward the clear glass rim)
+      if (centerCore40 > 0.02) {
+        float coreEps = (1.6 + 1.8 * centerCore40) * max(r40 / 22.0, 0.5);
+        float3 soft40 = 0.25 * (
+            float3(sampleRgb(pRef + float2(coreEps, coreEps * 0.45), uvMin, uvMax))
+          + float3(sampleRgb(pRef - float2(coreEps, coreEps * 0.45), uvMin, uvMax))
+          + float3(sampleRgb(pRef + float2(-coreEps * 0.45, coreEps), uvMin, uvMax))
+          + float3(sampleRgb(pRef - float2(-coreEps * 0.45, coreEps), uvMin, uvMax))
         );
-        src40 = mix(src40, ring40, 0.52 * rimSoft);
+        src40 = mix(src40, soft40, 0.68 * centerCore40);
       }
     } else {
       src40 = float3(sampleRgb(fragCoord, uvMin, uvMax));
@@ -100,7 +101,7 @@ half4 main(in float2 fragCoord) {
     float lo40 = min(src40.r, min(src40.g, src40.b));
     float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
 
-    float sat40 = isLiquidMode40 ? (isDark ? 0.96 : 1.15) : (isDark ? 0.60 : 1.50);
+    float sat40 = isLiquidMode40 ? (isDark ? 0.94 : mix(1.06, 1.20, rimZone40)) : (isDark ? 0.60 : 1.50);
     float3 tone40 = isDark ? src40 : clamp(src40 * 1.02 + 0.01, 0.0, 1.0);
     float3 back40 = clamp(mix(float3(dot(tone40, lum40)), tone40, sat40), 0.0, 1.0);
 
@@ -108,28 +109,34 @@ half4 main(in float2 fragCoord) {
     float peak40 = (252.0 - 16.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
     float3 tint40 = isDark
         ? clamp(float3(28.0 / 255.0) + 0.45 * gain40 * (src40 - y40), 14.0 / 255.0, 52.0 / 255.0)
-        : mix(float3(peak40) + 0.65 * gain40 * (src40 - hi40), float3(0.945, 0.962, 0.972), whiteBg40 * 0.65);
+        : mix(float3(peak40) + 0.65 * gain40 * (src40 - hi40), float3(0.948, 0.964, 0.974), whiteBg40 * 0.68);
 
-    float baseWash40 = isLiquidMode40
-        ? (isDark ? 0.34 : (0.09 + 0.14 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.08 * whiteBg40))
-        : (isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0)));
+    // Clear transparent glass at the outer rim -> calm frosted-crystal body in the center core
+    float baseWash40;
+    if (isLiquidMode40) {
+      float rimWash40 = isDark ? 0.16 : 0.06;
+      float coreWash40 = isDark
+          ? 0.56
+          : (0.34 + 0.12 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.10 * whiteBg40);
+      baseWash40 = mix(coreWash40, rimWash40, rimZone40);
+    } else {
+      baseWash40 = isDark ? 0.78 : (0.36 + 0.18 * clamp((135.0 - 255.0 * y40) / 108.0, 0.0, 1.0));
+    }
     float wash40 = isLiquidMode40 ? clamp(baseWash40 * washScale40, 0.0, 0.92) : baseWash40;
 
     float3 col40 = mix(back40, tint40, wash40);
 
-    // 4) Real 3D optical glass volume (upper dome specular lift + lower/curved thickness depth)
-    //    Keeps pills & circular buttons unmistakably 3D even when floating over pure white chat bubbles.
+    // 3) Real 3D optical glass volume (upper dome specular lift + lower/curved thickness depth)
     if (isLiquidMode40) {
-      float upperDome = smoothstep(0.05, 0.92, -yNorm40) * (1.0 - 0.35 * tRim);
+      float upperDome = smoothstep(0.05, 0.92, -yNorm40) * (1.0 - 0.30 * rimZone40);
       float lowerCushion = smoothstep(0.05, 0.96, yNorm40);
-      float bevelThickness = smoothstep(0.42, 0.98, tRim);
       if (isDark) {
-        col40 += float3(0.048) * upperDome;
-        col40 *= (1.0 - 0.10 * lowerCushion * (0.45 + 0.55 * bevelThickness));
+        col40 += float3(0.050) * upperDome;
+        col40 *= (1.0 - 0.11 * lowerCushion * (0.45 + 0.55 * rimZone40));
       } else {
-        float depthWeight = 0.048 + 0.058 * whiteBg40;
-        float volumeShadow = depthWeight * (0.42 * lowerCushion + 0.58 * bevelThickness * (0.38 + 0.62 * clamp(yNorm40 + 0.35, 0.0, 1.0)));
-        col40 += float3(0.062 * (1.0 - 0.45 * whiteBg40)) * upperDome;
+        float depthWeight = 0.045 + 0.055 * whiteBg40;
+        float volumeShadow = depthWeight * (0.40 * lowerCushion + 0.60 * rimZone40 * (0.38 + 0.62 * clamp(yNorm40 + 0.35, 0.0, 1.0)));
+        col40 += float3(0.065 * (1.0 - 0.40 * whiteBg40)) * upperDome;
         col40 *= (1.0 - volumeShadow);
       }
     }
