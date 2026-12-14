@@ -12796,6 +12796,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private boolean lastLagramProfileDark;
     private boolean lastLagramProfileGlassCards;
     private int lastLagramProfileBgColor;
+    private int lastLagramProfileCardColor;
     private final float[] lagramProfileHsv = new float[3];
 
     private int computeAdaptiveProfileFragmentColor(int bgColor, boolean isDark) {
@@ -12831,8 +12832,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         lastLagramProfileGlassCards = useGlassCards;
         lastLagramProfileDark = isDark;
         lastLagramProfileBgColor = targetBg;
+        final int cardColorOverride = useGlassCards ? computeAdaptiveProfileFragmentColor(targetBg, isDark) : 0;
+        final int effectiveCardColor = cardColorOverride != 0 ? ColorUtils.compositeColors(cardColorOverride, targetBg) : 0;
+        lastLagramProfileCardColor = effectiveCardColor;
         listView.setBackgroundColor(targetBg);
-        listView.setSectionBackgroundColorOverride(useGlassCards ? computeAdaptiveProfileFragmentColor(targetBg, isDark) : 0);
+        listView.setSectionBackgroundColorOverride(cardColorOverride);
+        if (aboutLinkCell != null) {
+            aboutLinkCell.setCardBackgroundColorOverride(effectiveCardColor);
+        }
+        AndroidUtilities.forEachViews(listView, v -> {
+            if (v instanceof AboutLinkCell) {
+                ((AboutLinkCell) v).setCardBackgroundColorOverride(effectiveCardColor);
+            }
+        });
         if (fragmentView != null) {
             fragmentView.setBackgroundColor(targetBg);
         }
@@ -14018,6 +14030,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 case VIEW_TYPE_ABOUT_LINK:
                     AboutLinkCell aboutLinkCell = (AboutLinkCell) holder.itemView;
+                    aboutLinkCell.setCardBackgroundColorOverride(lastLagramProfileCardColor);
                     if (position == userInfoRow) {
                         TLRPC.User user = userInfo.user != null ? userInfo.user : getMessagesController().getUser(userInfo.id);
                         boolean addlinks = isBot || (user != null && user.premium && userInfo.about != null);

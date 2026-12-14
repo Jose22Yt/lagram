@@ -79,7 +79,9 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private TextView showMoreTextView;
     private FrameLayout showMoreTextBackgroundView;
     private FrameLayout bottomShadow;
+    private Drawable bottomShadowDrawable;
     private Drawable showMoreBackgroundDrawable;
+    private int cardBackgroundColorOverride;
 
     private LinkSpanDrawable pressedLink;
     private float pressedLinkYOffset;
@@ -133,9 +135,9 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         container.addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 18, 0, 18, 10));
 
         bottomShadow = new FrameLayout(context);
-        Drawable shadowDrawable = context.getResources().getDrawable(R.drawable.gradient_bottom).mutate();
-        ThemeBind.drawableColorFilter(this, shadowDrawable, Theme.key_windowBackgroundWhite, resourcesProvider, PorterDuff.Mode.SRC_ATOP);
-        bottomShadow.setBackground(shadowDrawable);
+        bottomShadowDrawable = context.getResources().getDrawable(R.drawable.gradient_bottom).mutate();
+        bottomShadow.setBackground(bottomShadowDrawable);
+        bottomShadow.setVisibility(GONE);
         addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 12, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 16, 0, 16, 0));
 
         addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.FILL_HORIZONTAL));
@@ -177,8 +179,8 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         showMoreTextView.setPadding(dp(2), 0, dp(2), 0);
         showMoreTextBackgroundView = new FrameLayout(context);
         showMoreBackgroundDrawable = context.getResources().getDrawable(R.drawable.gradient_left).mutate();
-        ThemeBind.drawableColorFilter(this, showMoreBackgroundDrawable, Theme.key_windowBackgroundWhite, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);
+        showMoreTextBackgroundView.setVisibility(GONE);
         showMoreTextBackgroundView.setPadding(
             showMoreTextBackgroundView.getPaddingLeft() + dp(4),
             dp(1),
@@ -187,7 +189,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         );
         showMoreTextBackgroundView.addView(showMoreTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         addView(showMoreTextBackgroundView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM, 18 - showMoreTextBackgroundView.getPaddingLeft() / AndroidUtilities.density, 0, 18 - showMoreTextBackgroundView.getPaddingRight() / AndroidUtilities.density, 6));
-        backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        applyCardBackgroundColor();
 
         setWillNotDraw(false);
     }
@@ -207,9 +209,30 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 lastRippleColor = rippleColor;
                 Theme.setSelectorDrawableColor(rippleBackground, rippleColor, true);
             }
-            backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            applyCardBackgroundColor();
         } catch (Exception e) {
             FileLog.e(e);
+        }
+    }
+
+    public void setCardBackgroundColorOverride(int color) {
+        if (cardBackgroundColorOverride != color) {
+            cardBackgroundColorOverride = color;
+            applyCardBackgroundColor();
+            invalidate();
+        }
+    }
+
+    private void applyCardBackgroundColor() {
+        final int bgColor = cardBackgroundColorOverride != 0
+                ? cardBackgroundColorOverride
+                : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        backgroundPaint.setColor(bgColor);
+        if (bottomShadowDrawable != null) {
+            bottomShadowDrawable.setColorFilter(new PorterDuffColorFilter(bgColor, PorterDuff.Mode.SRC_ATOP));
+        }
+        if (showMoreBackgroundDrawable != null) {
+            showMoreBackgroundDrawable.setColorFilter(new PorterDuffColorFilter(bgColor, PorterDuff.Mode.MULTIPLY));
         }
     }
 
@@ -277,22 +300,24 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
         drawText(canvas);
 
-        float viewAlpha = showMoreTextBackgroundView.getAlpha();
-        if (viewAlpha > 0) {
-            canvas.save();
-            canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
-            showMoreBackgroundDrawable.setAlpha((int) (alpha * 255));
-            canvas.translate(showMoreTextBackgroundView.getLeft(), showMoreTextBackgroundView.getTop());
-            showMoreTextBackgroundView.draw(canvas);
-            canvas.restore();
-        }
-        viewAlpha = bottomShadow.getAlpha();
-        if (viewAlpha > 0) {
-            canvas.save();
-            canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
-            canvas.translate(bottomShadow.getLeft(), bottomShadow.getTop());
-            bottomShadow.draw(canvas);
-            canvas.restore();
+        if (shouldExpand) {
+            float viewAlpha = showMoreTextBackgroundView.getAlpha();
+            if (viewAlpha > 0) {
+                canvas.save();
+                canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
+                showMoreBackgroundDrawable.setAlpha((int) (alpha * 255));
+                canvas.translate(showMoreTextBackgroundView.getLeft(), showMoreTextBackgroundView.getTop());
+                showMoreTextBackgroundView.draw(canvas);
+                canvas.restore();
+            }
+            viewAlpha = bottomShadow.getAlpha();
+            if (viewAlpha > 0) {
+                canvas.save();
+                canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
+                canvas.translate(bottomShadow.getLeft(), bottomShadow.getTop());
+                bottomShadow.draw(canvas);
+                canvas.restore();
+            }
         }
 
         container.draw(canvas);
@@ -771,6 +796,8 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             }
         }
         showMoreTextView.setVisibility(shouldExpand ? View.VISIBLE : View.GONE);
+        showMoreTextBackgroundView.setVisibility(shouldExpand ? View.VISIBLE : View.GONE);
+        bottomShadow.setVisibility(shouldExpand ? View.VISIBLE : View.GONE);
         if (!shouldExpand && container.getBackground() == null) {
             container.setBackground(rippleBackground);
         }
