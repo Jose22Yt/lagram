@@ -460,6 +460,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final double floatTimeSec = (android.os.SystemClock.uptimeMillis() % 600000L) / 1000.0;
         final float floatEnvelope = (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
         boolean animateFloating = false;
+        boolean animateSpring = false;
 
         for (int i = 0; i < gifts.size(); ++i) {
             final Gift gift = gifts.get(i);
@@ -551,7 +552,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 gift.velY = (gift.velY - gift.dragOffsetY * 0.16f) * 0.78f;
                 gift.dragOffsetX += gift.velX;
                 gift.dragOffsetY += gift.velY;
-                animateFloating = true;
+                animateSpring = true;
             } else if (!gift.isDragging) {
                 gift.dragOffsetX = 0f;
                 gift.dragOffsetY = 0f;
@@ -565,8 +566,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         canvas.restore();
-        if (animateFloating && isAttachedToWindow() && hasWindowFocus()
-                && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_ANIMATED_EMOJI_CHAT)) {
+        if (isAttachedToWindow() && hasWindowFocus()
+                && (animateSpring || (animateFloating && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_ANIMATED_EMOJI_CHAT)))) {
             postInvalidateOnAnimation();
         }
     }

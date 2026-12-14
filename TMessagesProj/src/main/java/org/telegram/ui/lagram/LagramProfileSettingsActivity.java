@@ -322,6 +322,9 @@ public class LagramProfileSettingsActivity extends LagramUniversalSettingsFragme
         private static final int SEED_COLOR = 0xFF3E7BF6;
         private static final int[] GIFT_COLORS = {0xFF56B8FF, 0xFFFF7A9E, 0xFFFFC14D, 0xFF6CE5B1};
         private static final String[] GIFT_GLYPHS = {"\u2728", "\uD83C\uDF81", "\u2B50", "\uD83D\uDC8E"};
+        private static final float[][] BASE_OFFSETS = {{-76f, -14f}, {-56f, 22f}, {76f, -14f}, {56f, 22f}};
+        private final String[] rawLabels;
+        private final String onlineLabel;
 
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint avatarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -384,6 +387,13 @@ public class LagramProfileSettingsActivity extends LagramUniversalSettingsFragme
 
             glyphPaint.setTextSize(dp(14));
             glyphPaint.setTextAlign(Paint.Align.CENTER);
+            rawLabels = new String[]{
+                    getString(R.string.ProfileActionsMessage),
+                    getString(R.string.ProfileButtonMute),
+                    getString(R.string.ProfileActionsCall),
+                    getString(R.string.ProfileActionsShare)
+            };
+            onlineLabel = getString(R.string.Online);
         }
 
         void invalidatePalette() {
@@ -456,7 +466,6 @@ public class LagramProfileSettingsActivity extends LagramUniversalSettingsFragme
             final float bubbleScale = showBubbles ? LagramConfig.getProfileGiftBubbleScale() : 0.85f;
             final float orbitScale = showBubbles ? LagramConfig.getProfileGiftOrbitRadiusScale() : 1.0f;
             final float speedScale = showBubbles ? LagramConfig.getProfileGiftOrbitSpeedScale() : 1.0f;
-            final float[][] baseOffsets = {{-76f, -14f}, {-56f, 22f}, {76f, -14f}, {56f, 22f}};
 
             for (int i = 0; i < 4; i++) {
                 if (draggedGift != i && (Math.abs(dragX[i]) > 0.15f || Math.abs(dragY[i]) > 0.15f
@@ -470,8 +479,8 @@ public class LagramProfileSettingsActivity extends LagramUniversalSettingsFragme
                 }
                 final double t = sec * speedScale;
                 final double phase = i * 1.45;
-                final float gx = acx + dp(baseOffsets[i][0]) * orbitScale + (float) Math.cos(t * 1.2 + phase) * dp(3) + dragX[i];
-                final float gy = acy + dp(baseOffsets[i][1]) * orbitScale + (float) Math.sin(t * 1.6 + phase) * dp(3.5f) - dp(3f) * beat + dragY[i];
+                final float gx = acx + dp(BASE_OFFSETS[i][0]) * orbitScale + (float) Math.cos(t * 1.2 + phase) * dp(3) + dragX[i];
+                final float gy = acy + dp(BASE_OFFSETS[i][1]) * orbitScale + (float) Math.sin(t * 1.6 + phase) * dp(3.5f) - dp(3f) * beat + dragY[i];
                 giftX[i] = gx;
                 giftY[i] = gy;
                 final float r = dp(15) * bubbleScale * (1f + 0.08f * beat);
@@ -493,15 +502,9 @@ public class LagramProfileSettingsActivity extends LagramUniversalSettingsFragme
             titlePaint.setColor(fg);
             canvas.drawText("Lagram Profile", acx, dp(109), titlePaint);
             subPaint.setColor(ColorUtils.setAlphaComponent(fg, 0xB8));
-            canvas.drawText(getString(R.string.Online), acx, dp(125), subPaint);
+            canvas.drawText(onlineLabel, acx, dp(125), subPaint);
 
             // Action Buttons
-            final String[] rawLabels = {
-                    getString(R.string.ProfileActionsMessage),
-                    getString(R.string.ProfileButtonMute),
-                    getString(R.string.ProfileActionsCall),
-                    getString(R.string.ProfileActionsShare)
-            };
             final boolean circular = v2 && LagramConfig.profileCircularButtons;
             final boolean lower = v2 && LagramConfig.profileLowercaseLabels;
             final float rowTop = dp(136);
