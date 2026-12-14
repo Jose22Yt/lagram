@@ -69,11 +69,19 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
+            if (org.telegram.messenger.LagramConfig.profileV2Enabled
+                    && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
+                return 0;
+            }
             return 0x46FFFFFF;
         }
 
         @Override
         public int getStrokeColorBottom() {
+            if (org.telegram.messenger.LagramConfig.profileV2Enabled
+                    && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
+                return 0;
+            }
             return 0x32FFFFFF;
         }
     };
@@ -306,6 +314,9 @@ public final class ProfileButtonsGlass {
 
         @Override
         public boolean isDownsampledSourceSupported() {
+            if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                return false;
+            }
             final GlassFadeBlurredDrawable.GlassFadeDownsampledSource photo = photoDownsampled(), simple = simpleDownsampled();
             return photo != null && photo.isDownsampledSourceSupported() && photo.getDownsample() > 1
                 && (simpleSource == null || simple != null && simple.isDownsampledSourceSupported());

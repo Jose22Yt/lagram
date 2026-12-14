@@ -410,7 +410,12 @@ public class ProfileActionsView extends View {
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
-                drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
+                final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                final boolean liquidGlassActive = gs.isBlurEnabled && gs.isLiquidGlassEnabled && android.os.Build.VERSION.SDK_INT >= 33;
+                final boolean wantBrightRim = LagramConfig.profileV2Enabled && LagramConfig.profileRimStyle == LagramConfig.PROFILE_RIM_BRIGHT;
+                if (!liquidGlassActive || wantBrightRim) {
+                    drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
+                }
                 continue;
             }
             int wasAlpha = paint.getAlpha();
