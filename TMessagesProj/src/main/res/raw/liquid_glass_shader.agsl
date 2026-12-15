@@ -216,8 +216,7 @@ half4 main(in float2 fragCoord) {
     reflectedNeutral = mix(paperNeutral, reflectedNeutral, reflectionGain);
     c = mix(c, half3(0.985), mix(neutral, reflectedNeutral, half(fold)));
 
-    // Specular bevel & outer hairline (skip negligible exp() in deep interior)
-    float line = (d < 2.2) ? exp(-5.9 * (d - 0.41) * (d - 0.41)) : 0.0;
+    // Specular bevel (clean luminous crystal rim in Light Mode — no dark outer contour)
     float bevel = (d < 3.6) ? exp(-2.5 * (d - 0.79) * (d - 0.79)) : 0.0;
     half3 rimScene = mix(paper, reflectedScene, reflectionLimit);
     half env = dot(rimScene, weights);
@@ -225,8 +224,7 @@ half4 main(in float2 fragCoord) {
     half3 reflection = half3(1.0) + half(0.41) * (rimScene - env);
     float spec = (1.0 - 0.7 * side) * (0.94 + 0.06 * normal.y);
 
-    c += half(rimScale) * (light * reflection * half(bevel * 0.135 * spec + edge * (0.029 - 0.018 * side))
-         - half(line * (0.014 + 0.025 * side) * opt_custom.x));
+    c += half(rimScale) * (light * reflection * half(bevel * 0.135 * spec + edge * (0.029 - 0.018 * side)));
     c += half(rimScale * 0.026 * curve) * delta2 * reflectionLimit;
 
     // Curved inner shoulder on bright backgrounds
@@ -245,13 +243,13 @@ half4 main(in float2 fragCoord) {
     half3 rimTint = clamp(half3(1.0) + half(0.72) * (paper - paperY), half(0.0), half(1.0));
     c = c + bodyGlow * (half3(1.0) - c) + rimGlow * (rimTint - c) - lowerRoll * mix(half3(1.0), paper, half(0.38));
 
-    // Razor-sharp solid obsidian outer filament (pixel-matched to real iOS 27 Telegram pills & circles)
-    if (d < 0.72) {
-      float filamentMask = 1.0 - smoothstep(0.28, 0.58, d);
-      float sideCurve = sqrt(max(side, 0.0)) * (0.64 + 0.36 * side);
-      float obsidianAlpha = filamentMask * (0.14 + 0.38 * sideCurve + 0.04 * disk) * opt_custom.x;
-      c = mix(c, half3(0.012, 0.016, 0.014), half(clamp(obsidianAlpha, 0.0, 0.58)));
+    // Clean airy pearl-silver glass edge ONLY on pure-white surfaces (0% dark contour on colored/green chat wallpapers)
+    if (d < 1.15 && brightBackdrop > half(0.01)) {
+      float pearlMask = 1.0 - smoothstep(0.25, 1.05, d);
+      float pearlAlpha = pearlMask * (0.065 + 0.055 * side) * float(brightBackdrop);
+      c = mix(c, half3(0.76, 0.79, 0.83), half(clamp(pearlAlpha, 0.0, 0.13)));
     }
+
   } else {
     // === V33 DARK MODE: Smoked Obsidian + Filament & Shoulder Specular Rim (exact glass.frag lines 143-177) ===
     half3 wide = paper;
