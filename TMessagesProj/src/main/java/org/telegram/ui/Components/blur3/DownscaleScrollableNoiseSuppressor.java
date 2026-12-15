@@ -59,7 +59,8 @@ public class DownscaleScrollableNoiseSuppressor {
 
     private float getLiquidGlassBlurRadiusPx() {
         final float pct = Math.max(0f, Math.min(200f, org.telegram.messenger.LagramConfig.glassSpatialCoreWarp));
-        return pct <= 1f ? 0f : dpf2(1.4f * (pct / 100f));
+        // Zero pre-blur up to 100% (1:1 crisp input for AGSL 13-tap Gaussian); extra frosted pre-blur above 100%
+        return pct <= 100.5f ? 0f : dpf2(2.8f * ((pct - 100f) / 100f));
     }
 
     private void syncBlurTuningIfNeeded() {

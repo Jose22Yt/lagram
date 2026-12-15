@@ -245,8 +245,8 @@ public final class GlassLabPixels {
                 }
 
                 float shine = cached ? (base + gain * (x / w - 0.5f)) : base;
-                shine = Math.min(dark ? 0.78f : 0.98f, shine * rimBoost);
-                final float light = transmission * shine * (dark ? 0.74f : 1.0f);
+                shine = Math.min(dark ? 0.76f : 0.98f, shine * rimBoost);
+                final float light = transmission * shine * (dark ? 0.72f : 1.0f);
                 final float alpha = clamp01(light + ink);
                 if (alpha > 0.002f) {
                     final int aByte = byteVal(alpha);

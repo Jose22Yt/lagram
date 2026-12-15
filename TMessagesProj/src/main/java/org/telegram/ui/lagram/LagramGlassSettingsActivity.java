@@ -912,10 +912,10 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             if (forLiquidGlass) {
                 lastAppliedBlurWarp = LagramConfig.glassSpatialCoreWarp;
                 float pct = Math.max(0f, Math.min(200f, LagramConfig.glassSpatialCoreWarp));
-                if (pct <= 1f) {
+                if (pct <= 100.5f) {
                     blurNode.setRenderEffect(null);
                 } else {
-                    float radius = Math.max(0.5f, AndroidUtilities.dpf2(1.4f * (pct / 100f)));
+                    float radius = Math.max(0.5f, AndroidUtilities.dpf2(2.8f * ((pct - 100f) / 100f)));
                     blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
                 }
                 return;

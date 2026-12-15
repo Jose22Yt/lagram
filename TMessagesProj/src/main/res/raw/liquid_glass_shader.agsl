@@ -60,7 +60,7 @@ half4 main(in float2 fragCoord) {
   float rimZone = smoothstep(rimStart, 0.98, tRim);
   float centerCore = 1.0 - rimZone;
 
-  float bendScale = clamp(refract_intensity, 0.0, 1.5);
+  float bendScale = (refract_intensity > 0.001) ? clamp(refract_intensity / 0.90, 0.0, 1.5) : 0.0;
   float2 shift = float2(0.0);
   if (bendScale > 0.001 && len40 > 0.001 && rimZone > 0.001) {
     float rimCurve = mix(
@@ -158,8 +158,8 @@ half4 main(in float2 fragCoord) {
     }
   }
 
-  // Blend subtle explicit tint only if caller passed a colored foreground overlay
-  float fgA = foreground_color_premultiplied.a * 0.25 * clamp(userWash, 0.0, 1.5);
-  float3 outRGB = foreground_color_premultiplied.rgb * (0.25 * clamp(userWash, 0.0, 1.5)) + col * (1.0 - fgA);
+  // Optical glass color is self-contained (zero extra foreground milky/muddy overlay, 1:1 with reference).
+  // Keep foreground_color_premultiplied referenced via zero-weight term so AGSL compiler preserves uniform.
+  float3 outRGB = col + foreground_color_premultiplied.rgb * 0.0;
   return half4(half3(clamp(outRGB, 0.0, 1.0)), 1.0);
 }
