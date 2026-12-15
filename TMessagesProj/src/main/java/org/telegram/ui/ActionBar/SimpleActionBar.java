@@ -1050,6 +1050,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (glassMenu != null) {
             glassMenu.updateColors();
         }
+        if (glassDone != null) {
+            glassDone.updateColors();
+        }
+        if (glassSearchClose != null) {
+            glassSearchClose.updateColors();
+        }
         if (glassTitle != null) {
             glassTitle.updateColors();
         }

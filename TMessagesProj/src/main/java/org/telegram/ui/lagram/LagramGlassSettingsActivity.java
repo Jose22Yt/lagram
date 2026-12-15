@@ -222,17 +222,21 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         ));
         items.add(UItem.asShadow(null));
 
+        final boolean blurSupported = LiteMode.isBlurSupported();
         final boolean glassEnabled = LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
-        final boolean blurEnabled = !glassEnabled && LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+        final boolean blurEnabled = blurSupported && !glassEnabled && LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+        final boolean powerSaverActive = LiteMode.isPowerSaverApplied();
 
         items.add(UItem.asHeader("Motor visual"));
-        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                SWITCH_BLUR,
-                R.drawable.msg_photo_blur,
-                "Desenfoque",
-                "Desenfoque personalizable en barras, píldoras y botones",
-                blurEnabled
-        ));
+        if (blurSupported) {
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    SWITCH_BLUR,
+                    R.drawable.msg_photo_blur,
+                    "Desenfoque",
+                    "Desenfoque personalizable en barras, píldoras y botones",
+                    blurEnabled
+            ));
+        }
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 SWITCH_LIQUID_GLASS,
                 R.drawable.msg_theme,
@@ -240,9 +244,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 "Grafito carboncillo sólido con bordes pulidos y relieve sutil sin transparencias",
                 glassEnabled
         ));
-        items.add(UItem.asShadow(glassEnabled
-                ? "Modo Glass activo: grafito carboncillo sólido con bordes pulidos en barras, píldoras, bolitas, perfiles y menús (sin transparencias)."
-                : (!blurEnabled ? "Sin efectos: grafito carboncillo sólido plano sin bordes ni sombras en todo Lagram." : null)));
+        final String modeFooter = powerSaverActive
+                ? "El modo de ahorro de energía de Telegram está activo y pausa temporalmente los efectos visuales."
+                : (glassEnabled
+                    ? "Modo Glass activo: grafito carboncillo sólido con bordes pulidos en barras, píldoras, bolitas, perfiles y menús (sin transparencias)."
+                    : (!blurEnabled ? "Sin efectos: grafito carboncillo sólido plano sin bordes ni sombras en todo Lagram." : null));
+        items.add(UItem.asShadow(modeFooter));
 
         if (glassEnabled) {
             items.add(UItem.asHeader("Personalizar Glass"));

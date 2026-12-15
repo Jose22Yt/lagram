@@ -349,6 +349,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     @Override
     public void updateColors() {
         themeGeneration = org.telegram.ui.ActionBar.ThemeBind.generation();
+        final int generation = GlassEngine.getGlassSettingsGenerationId();
+        if (glassSettingsGeneration != generation) {
+            glassSettingsGeneration = generation;
+            final GlassSettings current = GlassEngine.getCurrentGlassSettings();
+            if (!java.util.Objects.equals(getGlassSettings(), current)) {
+                setGlassSettings(current);
+                return;
+            }
+        }
         if (colorProvider == null) return;
         if (colorProvider instanceof BlurredBackgroundColorProviderThemed) {
             ((BlurredBackgroundColorProviderThemed) colorProvider).updateColors();
@@ -898,6 +907,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     protected void onGlassSettingsChanged(GlassSettings glassSettings) {
+        glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
         implInvalidated = true;
         // the tint depends on them too
         updateColors();

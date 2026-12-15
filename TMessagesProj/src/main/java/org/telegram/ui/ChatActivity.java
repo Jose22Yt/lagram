@@ -856,6 +856,8 @@ public class ChatActivity extends BaseFragment implements
     private boolean paused = true;
     private boolean pausedOnLastMessage;
     private boolean wasPaused;
+    private int lastResumeGlassGen = -1;
+    private int lastResumeTuningVer = -1;
     boolean firstOpen = true;
     private int replyImageSize;
     private int replyImageCacheType;
@@ -3700,6 +3702,8 @@ public class ChatActivity extends BaseFragment implements
     public View createView(Context context) {
         Timer t = Timer.create("ChatActivity.createView");
 
+        lastResumeGlassGen = GlassEngine.getGlassSettingsGenerationId();
+        lastResumeTuningVer = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
         final GlassEngine glassEngine = getGlassEngine();
         if (parentChatActivity == null) {
             glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
@@ -31557,8 +31561,29 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
         updateGhostShortcutVisual();
         checkShowBlur(false);
-        if (wasPaused && GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+        final int curGlassGen = GlassEngine.getGlassSettingsGenerationId();
+        final int curTuningVer = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+        if (lastResumeGlassGen != curGlassGen) {
+            lastResumeGlassGen = curGlassGen;
+            lastResumeTuningVer = curTuningVer;
             getGlassEngine().invalidate();
+            if (actionBar != null) {
+                actionBar.updateColors();
+                actionBar.invalidate();
+            }
+            if (contentView != null) {
+                contentView.requestLayout();
+                contentView.invalidate();
+            }
+        } else if (wasPaused && (lastResumeTuningVer != curTuningVer || GlassEngine.getCurrentGlassSettings().isBlurEnabled)) {
+            lastResumeTuningVer = curTuningVer;
+            getGlassEngine().invalidate();
+            if (actionBar != null) {
+                actionBar.invalidate();
+            }
+            if (contentView != null) {
+                contentView.invalidate();
+            }
         }
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {

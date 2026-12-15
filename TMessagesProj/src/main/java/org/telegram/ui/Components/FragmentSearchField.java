@@ -186,6 +186,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
+    private int lastGlassGen = -1;
     private org.telegram.ui.Components.blur3.drawable.GlassRimRenderer fallbackRimRenderer;
     private org.telegram.ui.Components.blur3.drawable.GlassRim fallbackRimDark;
     private org.telegram.ui.Components.blur3.drawable.GlassRim fallbackRimLight;
@@ -193,6 +194,10 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        final int glassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
+        if (lastGlassGen != glassGen) {
+            updateColors();
+        }
         canvas.save();
         if (bg != null && (blurredBackgroundDrawable == null || blurredBackgroundDrawable.getAlpha() < 255)) {
             final int l = getPaddingLeft();
@@ -309,6 +314,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
 
     @Override
     public void updateColors() {
+        lastGlassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
         if (!gs.isBlurEnabled) {
@@ -318,6 +324,12 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             bg = isSectionBackground ?
                 Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite)) :
                 Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
+        }
+        if (blurredBackgroundDrawable != null) {
+            if (gs.isLiquidGlassEnabled || gs.isBlurEnabled) {
+                blurredBackgroundDrawable.setAlpha(255);
+            }
+            bg.setAlpha(255 - blurredBackgroundDrawable.getAlpha());
         }
         searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
