@@ -86,7 +86,7 @@ public class StrokeDrawable extends Drawable {
         if (Color.alpha(paintFill.getColor()) > 0) {
             canvas.drawCircle(cx, cy, radius, paintFill);
         }
-        if (rim != null && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
+        if (rim != null && (strokeColorTop != 0 || strokeColorBottom != 0)) {
             Arrays.fill(radii, radius);
             rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, 1f);
         }

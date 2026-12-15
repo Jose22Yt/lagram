@@ -3754,19 +3754,12 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public int getStrokeColorTop() {
-                if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
-                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
-                    return isDark ? 0x46FFFFFF : 0xFFFFFFFF;
-                }
-                return 0;
+                final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
+                return isDark ? 0x8CFFFFFF : 0xFFFFFFFF;
             }
 
             @Override
             public int getStrokeColorBottom() {
-                if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
-                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
-                    return isDark ? 0x32FFFFFF : 0xE6FFFFFF;
-                }
                 return 0;
             }
         }.setCompactOutlineKey(Theme.key_chat_compact_buttonGlassOutline);

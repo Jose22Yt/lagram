@@ -213,8 +213,8 @@ public final class LagramMusicPlusHelper {
             lastShaderBottom = bottom;
             lastShaderDark = isDarkSurface;
             final int[] colors = isDarkSurface
-                    ? new int[]{0x2EFFFFFF, 0x0AFFFFFF, 0x00000000, 0x16FFFFFF}
-                    : new int[]{0x58FFFFFF, 0x18FFFFFF, 0x0A000000, 0x26FFFFFF};
+                    ? new int[]{0x24FFFFFF, 0x08FFFFFF, 0x00000000, 0x18000000}
+                    : new int[]{0x52FFFFFF, 0x16FFFFFF, 0x00000000, 0x0A0F172A};
             final float[] stops = new float[]{0f, 0.26f, 0.68f, 1f};
             domePaint.setShader(new android.graphics.LinearGradient(0f, top, 0f, bottom, colors, stops, android.graphics.Shader.TileMode.CLAMP));
         }
@@ -239,9 +239,15 @@ public final class LagramMusicPlusHelper {
 
             canvas.drawRoundRect(rect, r, r, fillPaint);
             canvas.drawRoundRect(rect, r, r, domePaint);
-            final float halfStroke = edgePaint.getStrokeWidth() * 0.5f;
-            edgeRect.set(rect.left + halfStroke, rect.top + halfStroke, rect.right - halfStroke, rect.bottom - halfStroke);
-            canvas.drawRoundRect(edgeRect, Math.max(0f, r - halfStroke), Math.max(0f, r - halfStroke), edgePaint);
+            final float rimAlpha = drawAlpha / 255f;
+            final boolean drawnSculpted = isDarkSurface
+                    ? org.telegram.ui.QrShare.QrGlass.drawDarkRim(canvas, rect, r, rimAlpha)
+                    : org.telegram.ui.QrShare.QrGlass.drawRim(canvas, rect, r, org.telegram.ui.QrShare.QrGlass.RIM_BIG, rimAlpha);
+            if (!drawnSculpted) {
+                final float halfStroke = edgePaint.getStrokeWidth() * 0.5f;
+                edgeRect.set(rect.left + halfStroke, rect.top + halfStroke, rect.right - halfStroke, rect.bottom - halfStroke);
+                canvas.drawRoundRect(edgeRect, Math.max(0f, r - halfStroke), Math.max(0f, r - halfStroke), edgePaint);
+            }
 
             fillPaint.setAlpha(prevFillAlpha);
             edgePaint.setAlpha(prevEdgeAlpha);

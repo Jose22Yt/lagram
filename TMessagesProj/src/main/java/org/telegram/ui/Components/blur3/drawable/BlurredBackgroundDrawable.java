@@ -445,15 +445,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (rim != null) {
             return rim;
         }
-        if (usesLagramQrGlassRim()) {
-            final boolean sheetSized = boundProps.boundsWithPadding.height() > dp(68);
-            if (rimFromColors == null || lastQrSheetRim != sheetSized) {
-                lastQrSheetRim = sheetSized;
-                GlassRim base = sheetSized ? GlassRim.qrSheet() : GlassRim.qrBig();
-                rimFromColors = base.withLightAngle(lightAngle);
-            }
-            return rimFromColors;
-        }
         if (rimFromColors == null) {
             rimFromColors = evenRim
                 ? GlassRim.evenOf(
