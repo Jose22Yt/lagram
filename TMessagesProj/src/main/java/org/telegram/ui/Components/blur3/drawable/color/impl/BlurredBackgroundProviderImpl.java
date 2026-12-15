@@ -200,47 +200,7 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider bottomPanelChatActivity(Theme.ResourcesProvider resourcesProvider) {
-        return new BlurredBackgroundProviderBuilder(resourcesProvider) {
-            @Override
-            public int getStrokeColorTop() {
-                return compactGlassStroke(super.getStrokeColorTop(), resourcesProvider);
-            }
-
-            @Override
-            public int getStrokeColorBottom() {
-                return compactGlassStroke(super.getStrokeColorBottom(), resourcesProvider);
-            }
-
-            @Override
-            public int getShadowColor() {
-                return Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_glassShadow, resourcesProvider) : super.getShadowColor();
-            }
-
-            @Override
-            public float getShadowRadius() {
-                return Theme.isCompactMode(resourcesProvider) ? dpf2(14) : super.getShadowRadius();
-            }
-
-            @Override
-            public float getShadowDy() {
-                return Theme.isCompactMode(resourcesProvider) ? dpf2(4) : super.getShadowDy();
-            }
-
-            @Override
-            public int getOutlineShadowColor() {
-                return Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_glassHairline, resourcesProvider) : 0;
-            }
-
-            @Override
-            public int getOutlineColor() {
-                return Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_glassOutline, resourcesProvider) : super.getOutlineColor();
-            }
-
-            @Override
-            public float getOutlineWidth() {
-                return Theme.isCompactMode(resourcesProvider) ? dpf2(1) : super.getOutlineWidth();
-            }
-        }
+        return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     if (!checkBlurEnabled(resourcesProvider)) {
                         return getNoEffectsSurfaceColor(isDark, false);
@@ -259,50 +219,7 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider topPanelChatActivity(Theme.ResourcesProvider resourcesProvider) {
-        // compact mode's glass follows the design: no white outline, a soft shadow and a tight one as its outline
-        return new BlurredBackgroundProviderBuilder(resourcesProvider) {
-                @Override
-                public int getStrokeColorTop() {
-                    return compactGlassStroke(super.getStrokeColorTop(), resourcesProvider);
-                }
-
-                @Override
-                public int getStrokeColorBottom() {
-                    return compactGlassStroke(super.getStrokeColorBottom(), resourcesProvider);
-                }
-
-                @Override
-                public int getShadowColor() {
-                    return Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_glassShadow, resourcesProvider) : super.getShadowColor();
-                }
-
-                @Override
-                public float getShadowRadius() {
-                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                    return Theme.isCompactMode(resourcesProvider) ? (isDark ? dpf2(2.25f) : dpf2(8.5f)) : super.getShadowRadius();
-                }
-
-                @Override
-                public float getShadowDy() {
-                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                    return Theme.isCompactMode(resourcesProvider) ? (isDark ? dpf2(1) : dpf2(2.5f)) : super.getShadowDy();
-                }
-
-                @Override
-                public int getOutlineShadowColor() {
-                    return Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_glassHairline, resourcesProvider) : 0;
-                }
-
-                @Override
-                public int getOutlineColor() {
-                    return Theme.isCompactMode(resourcesProvider) ? Theme.getColor(Theme.key_chat_compact_glassOutline, resourcesProvider) : 0;
-                }
-
-                @Override
-                public float getOutlineWidth() {
-                    return dpf2(0.6f);
-                }
-            }
+        return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     if (!checkBlurEnabled(resourcesProvider)) {
                         return getNoEffectsSurfaceColor(isDark, false);

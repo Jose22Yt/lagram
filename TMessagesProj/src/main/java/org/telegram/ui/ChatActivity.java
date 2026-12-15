@@ -3725,31 +3725,11 @@ public class ChatActivity extends BaseFragment implements
         blurredBackgroundColorProvider = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelBackground) {
             @Override
             public int getBackgroundColor() {
+                final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
-                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
                     return BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
                 }
-
-                final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();
-                if (isThemeLight) {
-                    return ColorUtils.setAlphaComponent(super.getBackgroundColor(), 216);
-                }
-                return super.getBackgroundColor();
-            }
-
-            @Override
-            public int getStrokeColorTop() {
-                final int c = super.getStrokeColorTop();
-                // [INPUT-RIM-SOFT] user 11-24: Night — the input field's top edge softer (16 % → 9 % white)
-                return c != 0 && themeDelegate != null && themeDelegate.isDark() ? 0x16FFFFFF : c;
-            }
-        };
-        blurredBackgroundColorProvider.setCompactOutlineKey(Theme.key_chat_compact_inputGlassOutline);
-        // the bottom buttons' glass: as the input field's, with an outline of its own
-        blurredBackgroundButtonsColorProvider = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelBackground) {
-            @Override
-            public int getBackgroundColor() {
-                return blurredBackgroundColorProvider.getBackgroundColor();
+                return isDark ? Theme.multAlpha(0xFF26282E, 0.72f) : Theme.multAlpha(0xFFF4F6F9, 0.76f);
             }
 
             @Override
@@ -3762,7 +3742,75 @@ public class ChatActivity extends BaseFragment implements
             public int getStrokeColorBottom() {
                 return 0;
             }
-        }.setCompactOutlineKey(Theme.key_chat_compact_buttonGlassOutline);
+
+            @Override
+            public int getShadowColor() {
+                final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
+                return isDark ? 0x56000000 : 0x1E0F172A;
+            }
+
+            @Override
+            public float getShadowRadiusOverride() {
+                return dpf2(6.5f);
+            }
+
+            @Override
+            public float getShadowDyOverride() {
+                return dpf2(2.2f);
+            }
+
+            @Override
+            public int getOutlineColor() {
+                return 0;
+            }
+
+            @Override
+            public int getOutlineShadowColor() {
+                return 0;
+            }
+        };
+        // the bottom buttons' glass: identical Style 4 sculpted 3D surface, top-lit rim, and grounded shadow
+        blurredBackgroundButtonsColorProvider = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelBackground) {
+            @Override
+            public int getBackgroundColor() {
+                return blurredBackgroundColorProvider.getBackgroundColor();
+            }
+
+            @Override
+            public int getStrokeColorTop() {
+                return blurredBackgroundColorProvider.getStrokeColorTop();
+            }
+
+            @Override
+            public int getStrokeColorBottom() {
+                return 0;
+            }
+
+            @Override
+            public int getShadowColor() {
+                return blurredBackgroundColorProvider.getShadowColor();
+            }
+
+            @Override
+            public float getShadowRadiusOverride() {
+                return dpf2(6.5f);
+            }
+
+            @Override
+            public float getShadowDyOverride() {
+                return dpf2(2.2f);
+            }
+
+            @Override
+            public int getOutlineColor() {
+                return 0;
+            }
+
+            @Override
+            public int getOutlineShadowColor() {
+                return 0;
+            }
+        };
         blurredBackgroundColorProviderWhite = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_windowBackgroundWhite) {
             @Override
             public int getBackgroundColor() {
