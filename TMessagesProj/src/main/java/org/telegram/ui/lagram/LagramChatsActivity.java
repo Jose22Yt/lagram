@@ -7,12 +7,17 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
 import java.util.ArrayList;
 
+/**
+ * Clean Gemini-style Chats & Message Focus settings:
+ * - Compact real live Lagram message focus preview (real active chat wallpaper, real ChatMessageCell,
+ *   real hardware-blurred reactions pill and real LagramMessageMenuBar)
+ * - Full-width CompactDropdownCell selectors, InlineSliderCells and clean grouped UItem.asCheck switches
+ */
 public class LagramChatsActivity extends LagramUniversalSettingsFragment {
 
     public static final int SUB_HOME = 0;
@@ -102,7 +107,7 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
     protected CharSequence getTitle() {
         switch (subPage) {
             case SUB_FOCUS_AND_SIZE:
-                return LocaleController.getString(R.string.LagramMessageFocusHeader);
+                return LocaleController.getString(R.string.LagramChatLayoutHeader);
             case SUB_GESTURES_AND_EFFECTS:
                 return LocaleController.getString(R.string.LagramChatGesturesHeader);
             case SUB_CONFIRM_AND_DETAILS:
@@ -118,10 +123,6 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
         View view = super.createView(context);
         listView.setSegmentedSections();
-        if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
-            fragmentView.setBackgroundColor(0xFF000000);
-            listView.setBackgroundColor(0xFF000000);
-        }
         return view;
     }
 
@@ -168,16 +169,12 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
         }
     }
 
-    private String getFocusStyleShort() {
-        switch (LagramConfig.messageFocusStyle) {
-            case LagramConfig.FOCUS_STYLE_LIST:
-                return "Lista";
-            case LagramConfig.FOCUS_STYLE_TILES:
-                return "Cuadrícula";
-            case LagramConfig.FOCUS_STYLE_CAPSULE:
-            default:
-                return "Cápsula";
-        }
+    private String[] getFocusStyleOptions() {
+        return new String[]{
+                LocaleController.getString(R.string.LagramFocusStyleList),
+                LocaleController.getString(R.string.LagramFocusStyleTiles),
+                LocaleController.getString(R.string.LagramFocusStyleCapsule)
+        };
     }
 
     @Override
@@ -185,38 +182,43 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramMessageFocusHeader)));
+            // 1. Compact live real Lagram message focus preview
+            items.add(UItem.asHeader("Vista previa en vivo"));
             items.add(LagramSettingsComponents.RealChatMessageFocusPreviewCell.Factory.of(ID_PREVIEW_CHAT_FOCUS));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FOCUS_ENABLED,
-                    R.drawable.msg_discussion,
-                    LocaleController.getString(R.string.LagramMessageFocus),
-                    "Eleva la burbuja al tocarla con desenfoque y menú contextual fluido",
-                    LagramConfig.messageFocusEnabled
-            ));
-            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+            items.add(UItem.asShadow(null));
+
+            // 2. Enfoque de mensaje (Gemini CompactDropdown + clean UItem.asCheck switches)
+            items.add(UItem.asHeader("Enfoque de mensaje"));
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                     ID_FOCUS_STYLE,
+                    R.drawable.msg_list,
                     LocaleController.getString(R.string.LagramMessageFocusStyle),
-                    new String[]{
-                            LocaleController.getString(R.string.LagramFocusStyleList),
-                            LocaleController.getString(R.string.LagramFocusStyleTiles),
-                            LocaleController.getString(R.string.LagramFocusStyleCapsule)
-                    },
-                    LagramConfig.messageFocusStyle,
+                    getFocusStyleOptions(),
+                    Math.max(0, Math.min(2, LagramConfig.messageFocusStyle)),
                     which -> {
                         LagramConfig.setMessageFocusStyle(which);
                         refreshLivePreviews();
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(false);
+                        }
                     }
             ));
+            items.add(UItem.asCheck(ID_FOCUS_ENABLED, LocaleController.getString(R.string.LagramMessageFocus))
+                    .setChecked(LagramConfig.messageFocusEnabled));
+            if (LagramConfig.messageFocusEnabled) {
+                items.add(UItem.asCheck(ID_FOCUS_BLUR, LocaleController.getString(R.string.LagramMessageFocusBlur))
+                        .setChecked(LagramConfig.messageFocusBlur));
+            }
             items.add(UItem.asShadow(null));
 
-            items.add(UItem.asHeader("Multimedia y enfoque"));
+            // 3. Subcategories
+            items.add(UItem.asHeader("Multimedia y selección"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOCUS_AND_SIZE,
                     R.drawable.msg_sticker,
-                    "Menú, stickers y GIFs",
-                    "Tamaño de stickers y GIFs, desenfoque y selección de mensajes",
-                    getFocusStyleShort() + " • " + LagramConfig.stickerSize
+                    "Stickers, GIFs y selección",
+                    "Tamaño de stickers/GIFs y selección rápida",
+                    LagramConfig.stickerSize + " • " + LagramConfig.gifSize
             ));
             items.add(UItem.asShadow(null));
 
@@ -225,14 +227,14 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_GESTURES,
                     R.drawable.msg_reactions,
                     "Gestos, Doble Toque y Efectos",
-                    "Acciones de doble toque, efecto al eliminar, reenvío sin cita y teclado",
+                    "Doble toque, efecto al eliminar y reenvío sin cita",
                     getDoubleTapLabel(LagramConfig.doubleTapActionOutgoing)
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_CONFIRM_DETAILS,
                     R.drawable.msg_calls,
                     "Confirmaciones, Fechas y Reenvíos",
-                    "Confirmar llamadas/stickers, hora original de reenvío y día de semana",
+                    "Confirmaciones, hora de reenvío y detalles del chat",
                     null
             ));
             items.add(UItem.asShadow(null));
@@ -240,39 +242,7 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
         }
 
         if (subPage == SUB_FOCUS_AND_SIZE) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramMessageFocusHeader)));
-            items.add(LagramSettingsComponents.RealChatMessageFocusPreviewCell.Factory.of(ID_PREVIEW_CHAT_FOCUS));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FOCUS_ENABLED,
-                    R.drawable.msg_discussion,
-                    LocaleController.getString(R.string.LagramMessageFocus),
-                    "Eleva la burbuja con animación spring al tocar un mensaje",
-                    LagramConfig.messageFocusEnabled
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FOCUS_BLUR,
-                    R.drawable.msg_photo_blur,
-                    LocaleController.getString(R.string.LagramMessageFocusBlur),
-                    "Desenfoque acelerado por hardware detrás del mensaje enfocado",
-                    LagramConfig.messageFocusBlur
-            ));
-            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
-                    ID_FOCUS_STYLE,
-                    LocaleController.getString(R.string.LagramMessageFocusStyle),
-                    new String[]{
-                            LocaleController.getString(R.string.LagramFocusStyleList),
-                            LocaleController.getString(R.string.LagramFocusStyleTiles),
-                            LocaleController.getString(R.string.LagramFocusStyleCapsule)
-                    },
-                    LagramConfig.messageFocusStyle,
-                    which -> {
-                        LagramConfig.setMessageFocusStyle(which);
-                        refreshLivePreviews();
-                    }
-            ));
-            items.add(UItem.asShadow(null));
-
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatLayoutHeader)));
+            items.add(UItem.asHeader("Tamaño de multimedia"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     ID_STICKER_SIZE,
                     LocaleController.getString(R.string.LagramStickerSize),
@@ -295,33 +265,21 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                         scheduleSliderPrefsFlush();
                     }
             ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_HIDE_SHARE_CHANNELS,
-                    R.drawable.msg_share,
-                    LocaleController.getString(R.string.LagramHideShareInChannels),
-                    "Ocultar el botón lateral de compartir en publicaciones de canales",
-                    LagramConfig.hideShareButtonInChannels
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_UNLIMITED_SELECTION,
-                    R.drawable.msg_check_s,
-                    LocaleController.getString(R.string.LagramUnlimitedSelection),
-                    "Permite seleccionar más de 100 mensajes simultáneamente",
-                    LagramConfig.unlimitedSelection
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FAST_SELECTION,
-                    R.drawable.msg_list,
-                    LocaleController.getString(R.string.LagramFastSelection),
-                    "Deslizar para seleccionar múltiples mensajes rápidamente",
-                    LagramConfig.fastSelection
-            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("Selección y canales"));
+            items.add(UItem.asCheck(ID_HIDE_SHARE_CHANNELS, LocaleController.getString(R.string.LagramHideShareInChannels))
+                    .setChecked(LagramConfig.hideShareButtonInChannels));
+            items.add(UItem.asCheck(ID_UNLIMITED_SELECTION, LocaleController.getString(R.string.LagramUnlimitedSelection))
+                    .setChecked(LagramConfig.unlimitedSelection));
+            items.add(UItem.asCheck(ID_FAST_SELECTION, LocaleController.getString(R.string.LagramFastSelection))
+                    .setChecked(LagramConfig.fastSelection));
             items.add(UItem.asShadow(null));
             return;
         }
 
         if (subPage == SUB_GESTURES_AND_EFFECTS) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatGesturesHeader)));
+            items.add(UItem.asHeader("Acciones y efectos"));
             final String[] doubleTapOptions = new String[]{
                     LocaleController.getString(R.string.LagramDoubleTapReaction),
                     LocaleController.getString(R.string.LagramDoubleTapReply),
@@ -360,113 +318,46 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
                     LagramConfig.deleteEffect,
                     LagramConfig::setDeleteEffect
             ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_TEXT_APPEAR_ANIM,
-                    R.drawable.msg_photo_text2,
-                    LocaleController.getString(R.string.LagramTextAppearAnimation),
-                    "Animación fluida al escribir y enviar mensajes",
-                    LagramConfig.textAppearAnimation
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_HIDE_KEYBOARD_SCROLL,
-                    R.drawable.msg_edit,
-                    LocaleController.getString(R.string.LagramHideKeyboardOnScroll),
-                    "Ocultar automáticamente el teclado al deslizar la conversación",
-                    LagramConfig.hideKeyboardOnScroll
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_DISABLE_NEXT_CHANNEL,
-                    R.drawable.msg_channel,
-                    LocaleController.getString(R.string.LagramDisableNextChannelJump),
-                    "Evitar saltar al siguiente canal no leído al llegar al final",
-                    LagramConfig.disableNextChannelJump
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_FORWARD_NO_QUOTE,
-                    R.drawable.msg_forward,
-                    LocaleController.getString(R.string.LagramForwardWithoutQuote),
-                    "Ocultar el remitente original por defecto al reenviar mensajes",
-                    LagramConfig.forwardWithoutQuote
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SHOW_PAGE_UP,
-                    R.drawable.msg_inputarrow,
-                    LocaleController.getString(R.string.LagramShowPageUpButton),
-                    "Mostrar botón rápido para subir al inicio del chat",
-                    LagramConfig.showPageUpButton
-            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("Comportamiento del chat"));
+            items.add(UItem.asCheck(ID_TEXT_APPEAR_ANIM, LocaleController.getString(R.string.LagramTextAppearAnimation))
+                    .setChecked(LagramConfig.textAppearAnimation));
+            items.add(UItem.asCheck(ID_HIDE_KEYBOARD_SCROLL, LocaleController.getString(R.string.LagramHideKeyboardOnScroll))
+                    .setChecked(LagramConfig.hideKeyboardOnScroll));
+            items.add(UItem.asCheck(ID_DISABLE_NEXT_CHANNEL, LocaleController.getString(R.string.LagramDisableNextChannelJump))
+                    .setChecked(LagramConfig.disableNextChannelJump));
+            items.add(UItem.asCheck(ID_FORWARD_NO_QUOTE, LocaleController.getString(R.string.LagramForwardWithoutQuote))
+                    .setChecked(LagramConfig.forwardWithoutQuote));
+            items.add(UItem.asCheck(ID_SHOW_PAGE_UP, LocaleController.getString(R.string.LagramShowPageUpButton))
+                    .setChecked(LagramConfig.showPageUpButton));
             items.add(UItem.asShadow(null));
             return;
         }
 
         if (subPage == SUB_CONFIRM_AND_DETAILS) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatConfirmHeader)));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_CONFIRM_CALL,
-                    R.drawable.msg_calls,
-                    LocaleController.getString(R.string.LagramConfirmBeforeCall),
-                    "Preguntar antes de iniciar una llamada de voz o video",
-                    LagramConfig.confirmBeforeCall
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_CONFIRM_STICKER,
-                    R.drawable.msg_sticker,
-                    LocaleController.getString(R.string.LagramConfirmBeforeSendSticker),
-                    "Mostrar confirmación antes de enviar un Sticker o GIF",
-                    LagramConfig.confirmBeforeSendSticker
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_DISABLE_VOICE_VIDEO_TOGGLE,
-                    R.drawable.msg_filled_data_voice,
-                    LocaleController.getString(R.string.LagramDisableVoiceVideoToggle),
-                    "Evitar cambiar accidentalmente entre nota de voz y videomensaje",
-                    LagramConfig.disableVoiceVideoToggle
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_DISABLE_PROXIMITY,
-                    R.drawable.msg_calls,
-                    LocaleController.getString(R.string.LagramDisableProximitySensor),
-                    "Ignorar el sensor de proximidad al escuchar notas de voz",
-                    LagramConfig.disableProximitySensor
-            ));
+            items.add(UItem.asHeader("Confirmaciones"));
+            items.add(UItem.asCheck(ID_CONFIRM_CALL, LocaleController.getString(R.string.LagramConfirmBeforeCall))
+                    .setChecked(LagramConfig.confirmBeforeCall));
+            items.add(UItem.asCheck(ID_CONFIRM_STICKER, LocaleController.getString(R.string.LagramConfirmBeforeSendSticker))
+                    .setChecked(LagramConfig.confirmBeforeSendSticker));
+            items.add(UItem.asCheck(ID_DISABLE_VOICE_VIDEO_TOGGLE, LocaleController.getString(R.string.LagramDisableVoiceVideoToggle))
+                    .setChecked(LagramConfig.disableVoiceVideoToggle));
+            items.add(UItem.asCheck(ID_DISABLE_PROXIMITY, LocaleController.getString(R.string.LagramDisableProximitySensor))
+                    .setChecked(LagramConfig.disableProximitySensor));
             items.add(UItem.asShadow(null));
 
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramChatDetailsHeader)));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SHOW_WEEKDAY,
-                    R.drawable.msg_calendar2,
-                    LocaleController.getString(R.string.LagramShowWeekdayInDate),
-                    "Incluir el día de la semana en las cabeceras de fecha del chat",
-                    LagramConfig.showWeekdayInDate
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SHOW_FORWARD_TIME,
-                    R.drawable.msg_recent,
-                    LocaleController.getString(R.string.LagramShowForwardTime),
-                    "Mostrar la fecha y hora original en el encabezado de reenviados",
-                    LagramConfig.showForwardTime
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SHOW_FORWARDS_COUNTER,
-                    R.drawable.msg_forward,
-                    LocaleController.getString(R.string.LagramShowForwardsCounter),
-                    "Mostrar cuántas veces fue reenviado un mensaje (↪ N)",
-                    LagramConfig.showForwardsCounter
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SHOW_POLL_PREVIEW,
-                    R.drawable.filled_chatlist_poll,
-                    LocaleController.getString(R.string.LagramShowPollPreview),
-                    "Ver resultados de encuestas públicas sin necesidad de votar",
-                    LagramConfig.showPollPreview
-            ));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_SHOW_STICKER_OWNER,
-                    R.drawable.msg_openprofile,
-                    LocaleController.getString(R.string.LagramShowStickerPackOwner),
-                    "Mostrar información del creador del pack de stickers",
-                    LagramConfig.showStickerPackOwner
-            ));
+            items.add(UItem.asHeader("Detalles y fechas"));
+            items.add(UItem.asCheck(ID_SHOW_WEEKDAY, LocaleController.getString(R.string.LagramShowWeekdayInDate))
+                    .setChecked(LagramConfig.showWeekdayInDate));
+            items.add(UItem.asCheck(ID_SHOW_FORWARD_TIME, LocaleController.getString(R.string.LagramShowForwardTime))
+                    .setChecked(LagramConfig.showForwardTime));
+            items.add(UItem.asCheck(ID_SHOW_FORWARDS_COUNTER, LocaleController.getString(R.string.LagramShowForwardsCounter))
+                    .setChecked(LagramConfig.showForwardsCounter));
+            items.add(UItem.asCheck(ID_SHOW_POLL_PREVIEW, LocaleController.getString(R.string.LagramShowPollPreview))
+                    .setChecked(LagramConfig.showPollPreview));
+            items.add(UItem.asCheck(ID_SHOW_STICKER_OWNER, LocaleController.getString(R.string.LagramShowStickerPackOwner))
+                    .setChecked(LagramConfig.showStickerPackOwner));
             items.add(UItem.asShadow(null));
         }
     }
@@ -483,95 +374,76 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
             case ID_NAV_CONFIRM_DETAILS:
                 presentFragment(new LagramChatsActivity(SUB_CONFIRM_AND_DETAILS));
                 return;
-        }
-
-        boolean checkChanged = false;
-        boolean newVal = false;
-        switch (item.id) {
             case ID_FOCUS_ENABLED:
-                newVal = LagramConfig.toggleMessageFocusEnabled();
-                checkChanged = true;
+                LagramConfig.toggleMessageFocusEnabled();
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
                 refreshLivePreviews();
-                break;
+                return;
             case ID_FOCUS_BLUR:
-                newVal = LagramConfig.toggleMessageFocusBlur();
-                checkChanged = true;
+                LagramConfig.toggleMessageFocusBlur();
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
                 refreshLivePreviews();
-                break;
+                return;
             case ID_HIDE_SHARE_CHANNELS:
-                newVal = LagramConfig.toggleHideShareButtonInChannels();
-                checkChanged = true;
+                LagramConfig.toggleHideShareButtonInChannels();
                 break;
             case ID_UNLIMITED_SELECTION:
-                newVal = LagramConfig.toggleUnlimitedSelection();
-                checkChanged = true;
+                LagramConfig.toggleUnlimitedSelection();
                 break;
             case ID_FAST_SELECTION:
-                newVal = LagramConfig.toggleFastSelection();
-                checkChanged = true;
+                LagramConfig.toggleFastSelection();
                 break;
             case ID_TEXT_APPEAR_ANIM:
-                newVal = LagramConfig.toggleTextAppearAnimation();
-                checkChanged = true;
+                LagramConfig.toggleTextAppearAnimation();
                 break;
             case ID_HIDE_KEYBOARD_SCROLL:
-                newVal = LagramConfig.toggleHideKeyboardOnScroll();
-                checkChanged = true;
+                LagramConfig.toggleHideKeyboardOnScroll();
                 break;
             case ID_DISABLE_NEXT_CHANNEL:
-                newVal = LagramConfig.toggleDisableNextChannelJump();
-                checkChanged = true;
+                LagramConfig.toggleDisableNextChannelJump();
                 break;
             case ID_FORWARD_NO_QUOTE:
-                newVal = LagramConfig.toggleForwardWithoutQuote();
-                checkChanged = true;
+                LagramConfig.toggleForwardWithoutQuote();
                 break;
             case ID_SHOW_PAGE_UP:
-                newVal = LagramConfig.toggleShowPageUpButton();
-                checkChanged = true;
+                LagramConfig.toggleShowPageUpButton();
                 break;
             case ID_CONFIRM_CALL:
-                newVal = LagramConfig.toggleConfirmBeforeCall();
-                checkChanged = true;
+                LagramConfig.toggleConfirmBeforeCall();
                 break;
             case ID_CONFIRM_STICKER:
-                newVal = LagramConfig.toggleConfirmBeforeSendSticker();
-                checkChanged = true;
+                LagramConfig.toggleConfirmBeforeSendSticker();
                 break;
             case ID_DISABLE_VOICE_VIDEO_TOGGLE:
-                newVal = LagramConfig.toggleDisableVoiceVideoToggle();
-                checkChanged = true;
+                LagramConfig.toggleDisableVoiceVideoToggle();
                 break;
             case ID_DISABLE_PROXIMITY:
-                newVal = LagramConfig.toggleDisableProximitySensor();
-                checkChanged = true;
+                LagramConfig.toggleDisableProximitySensor();
                 break;
             case ID_SHOW_WEEKDAY:
-                newVal = LagramConfig.toggleShowWeekdayInDate();
-                checkChanged = true;
+                LagramConfig.toggleShowWeekdayInDate();
                 break;
             case ID_SHOW_FORWARD_TIME:
-                newVal = LagramConfig.toggleShowForwardTime();
-                checkChanged = true;
+                LagramConfig.toggleShowForwardTime();
                 break;
             case ID_SHOW_POLL_PREVIEW:
-                newVal = LagramConfig.toggleShowPollPreview();
-                checkChanged = true;
+                LagramConfig.toggleShowPollPreview();
                 break;
             case ID_SHOW_STICKER_OWNER:
-                newVal = LagramConfig.toggleShowStickerPackOwner();
-                checkChanged = true;
+                LagramConfig.toggleShowStickerPackOwner();
                 break;
             case ID_SHOW_FORWARDS_COUNTER:
-                newVal = LagramConfig.toggleShowForwardsCounter();
-                checkChanged = true;
+                LagramConfig.toggleShowForwardsCounter();
                 break;
+            default:
+                return;
         }
-        if (checkChanged) {
-            item.checked = newVal;
-            if (view instanceof LagramSettingsComponents.IconSwitchCell) {
-                ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
-            }
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
         }
     }
 
