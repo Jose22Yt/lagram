@@ -474,6 +474,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private static final float[] SCULPTED_STOPS = new float[] { 0f, 0.45f, 1f };
+    private final int[] sculptedColors = new int[3];
     private final Paint sculptedTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int sculptedGradH = -1;
     private int sculptedGradBaseColor;
@@ -523,9 +524,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 cMid = baseColor;
                 cBot = (botRgb & 0x00FFFFFF) | (a << 24);
             }
+            sculptedColors[0] = cTop;
+            sculptedColors[1] = cMid;
+            sculptedColors[2] = cBot;
             sculptedTintPaint.setShader(new LinearGradient(
                     0f, 0f, 0f, h,
-                    new int[] { cTop, cMid, cBot },
+                    sculptedColors,
                     SCULPTED_STOPS,
                     Shader.TileMode.CLAMP));
         }
@@ -547,7 +551,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final boolean explicitQrRim = rim != null && rim.hasRing();
             final boolean hasBg = Color.alpha(backgroundColor) > 0;
             final boolean isDarkSurface = isDarkGlassSurface();
-            if ((usesLagramQrGlassRim() && hasBg) || explicitQrRim) {
+            if (explicitQrRim) {
                 QrGlass.drawTopSheen(canvas, boundProps.body, radius, isDarkSurface, alpha);
             }
             if (usesLagramQrGlassRim() || explicitQrRim) {
