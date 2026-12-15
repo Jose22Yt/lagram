@@ -3729,7 +3729,7 @@ public class ChatActivity extends BaseFragment implements
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
                     return BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
                 }
-                return isDark ? Theme.multAlpha(0xFF30333A, 0.64f) : Theme.multAlpha(0xFFF5F7FA, 0.74f);
+                return isDark ? Theme.multAlpha(0xFF2E2E2E, 0.62f) : Theme.multAlpha(0xFFF1F4F3, 0.72f);
             }
 
             @Override

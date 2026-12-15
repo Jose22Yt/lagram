@@ -507,13 +507,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 } else {
                     final float baseAlpha = Color.alpha(baseColor) / 255f;
                     if (isDark) {
-                        cTop = Theme.multAlpha(0xFF4A4E57, Math.min(1f, baseAlpha * 0.92f));
-                        cMid = Theme.multAlpha(0xFF30333A, baseAlpha);
-                        cBot = Theme.multAlpha(0xFF22242A, Math.min(1f, baseAlpha * 1.06f));
+                        cTop = Theme.multAlpha(0xFF353535, Math.min(1f, baseAlpha * 0.96f));
+                        cMid = Theme.multAlpha(0xFF2E2E2E, baseAlpha);
+                        cBot = Theme.multAlpha(0xFF262626, Math.min(1f, baseAlpha * 1.04f));
                     } else {
-                        cTop = Theme.multAlpha(0xFFFFFFFF, Math.min(1f, baseAlpha * 1.08f));
-                        cMid = Theme.multAlpha(0xFFF5F7FA, baseAlpha);
-                        cBot = Theme.multAlpha(0xFFE9EDF2, Math.max(0f, baseAlpha * 0.95f));
+                        cTop = Theme.multAlpha(0xFFFFFFFF, Math.min(1f, baseAlpha * 1.04f));
+                        cMid = Theme.multAlpha(0xFFF1F4F3, baseAlpha);
+                        cBot = Theme.multAlpha(0xFFEAEFEE, Math.max(0f, baseAlpha * 0.96f));
                     }
                 }
             } else {

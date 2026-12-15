@@ -206,9 +206,9 @@ public class BlurredBackgroundProviderImpl {
                         return getNoEffectsSurfaceColor(isDark, false);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF30333A, 0.64f);
+                        return Theme.multAlpha(0xFF2E2E2E, 0.62f);
                     }
-                    return Theme.multAlpha(0xFFF5F7FA, 0.74f);
+                    return Theme.multAlpha(0xFFF1F4F3, 0.72f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
                 .setStrokeColorBottom(0, 0)
@@ -225,9 +225,9 @@ public class BlurredBackgroundProviderImpl {
                         return getNoEffectsSurfaceColor(isDark, false);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF30333A, 0.64f);
+                        return Theme.multAlpha(0xFF2E2E2E, 0.62f);
                     }
-                    return Theme.multAlpha(0xFFF5F7FA, 0.74f);
+                    return Theme.multAlpha(0xFFF1F4F3, 0.72f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
                 .setStrokeColorBottom(0, 0)

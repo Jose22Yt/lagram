@@ -268,14 +268,14 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Soft sculpted diagonal bevel feather (~2.2dp inward)
-        topPaint.setStrokeWidth(dpf2(4.4f));
-        topPaint.setAlpha(44);
+        // Ultra-soft smoked bevel feather (~1.5dp inward, zero chalkiness)
+        topPaint.setStrokeWidth(dpf2(3.0f));
+        topPaint.setAlpha(20);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Crisp diagonal specular catchlight (~1.1dp inward)
-        topPaint.setStrokeWidth(dpf2(2.2f));
-        topPaint.setAlpha(182);
+        // Razor-fine silky silver diagonal catchlight (~0.85dp inward, peak ~#6B6B6B over #2E2E2E)
+        topPaint.setStrokeWidth(dpf2(1.7f));
+        topPaint.setAlpha(92);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -313,14 +313,14 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Soft pearl top bevel feather (~2.4dp inward)
-        topPaint.setStrokeWidth(dpf2(4.8f));
-        topPaint.setAlpha(88);
+        // Soft pearl diagonal bevel feather (~1.6dp inward)
+        topPaint.setStrokeWidth(dpf2(3.2f));
+        topPaint.setAlpha(52);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Crisp pure-white top-lip specular catchlight (~1.2dp inward)
-        topPaint.setStrokeWidth(dpf2(2.4f));
-        topPaint.setAlpha(244);
+        // Crisp pure-white diagonal catchlight (~0.9dp inward)
+        topPaint.setStrokeWidth(dpf2(1.8f));
+        topPaint.setAlpha(225);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -350,14 +350,14 @@ public final class QrGlass {
             final float dBR = (float) Math.cos(th - Math.toRadians(45.0));  // +1 at bottom-right (4:30)
             final float sn = (float) Math.sin(th); // +1 at bottom (6h)
 
-            // Diagonal dual-arc specular rim: primary bright arc at top-left (10:30) + secondary arc at bottom-right (4:30),
-            // fading cleanly to 0% at top-right (1:30) and bottom-left (7:30) — never a uniform 360° ring.
-            final float tlDark = dTL > 0f ? (float) Math.pow(dTL, 2.2) : 0f;
-            final float brDark = dBR > 0f ? 0.72f * (float) Math.pow(dBR, 2.4) : 0f;
+            // Tight diagonal corner-arc specular rim matching 63088.jpg / 63090.jpg:
+            // concentrated at top-left (10:30) + bottom-right (4:30), fading cleanly to 0% at top-right (1:30) & bottom-left (7:30).
+            final float tlDark = dTL > 0f ? (float) Math.pow(dTL, 3.2) : 0f;
+            final float brDark = dBR > 0f ? 0.82f * (float) Math.pow(dBR, 3.4) : 0f;
             final float topDarkA = Math.min(1f, tlDark + brDark);
 
-            final float tlLight = dTL > 0f ? (float) Math.pow(dTL, 2.0) : 0f;
-            final float brLight = dBR > 0f ? 0.76f * (float) Math.pow(dBR, 2.2) : 0f;
+            final float tlLight = dTL > 0f ? (float) Math.pow(dTL, 2.8) : 0f;
+            final float brLight = dBR > 0f ? 0.84f * (float) Math.pow(dBR, 3.0) : 0f;
             final float topLightA = Math.min(1f, tlLight + brLight);
 
             // Subtle bottom-only micro-contact anchor
