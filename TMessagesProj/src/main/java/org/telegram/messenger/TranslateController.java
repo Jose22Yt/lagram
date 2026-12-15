@@ -1253,10 +1253,13 @@ public class TranslateController extends BaseController {
 
             LagramConfig.ensureLoaded();
             final int maxMessagesBatch = Math.max(10, Math.min(50, LagramConfig.fastTranslateBatchSize));
-            if (pendingTranslation.symbolsCount + messageSymbolsCount >= MAX_SYMBOLS_PER_REQUEST ||
-                pendingTranslation.messageIds.size() + 1 >= maxMessagesBatch) {
-                AndroidUtilities.cancelRunOnUIThread(pendingTranslation.runnable);
-                AndroidUtilities.runOnUIThread(pendingTranslation.runnable); // without timeout
+            if (!pendingTranslation.messageIds.isEmpty() && (
+                pendingTranslation.symbolsCount + messageSymbolsCount >= MAX_SYMBOLS_PER_REQUEST ||
+                pendingTranslation.messageIds.size() + 1 >= maxMessagesBatch)) {
+                if (pendingTranslation.runnable != null) {
+                    AndroidUtilities.cancelRunOnUIThread(pendingTranslation.runnable);
+                    AndroidUtilities.runOnUIThread(pendingTranslation.runnable); // without timeout
+                }
                 dialogPendingTranslations.add(pendingTranslation = new PendingTranslation());
             }
 
@@ -1348,8 +1351,12 @@ public class TranslateController extends BaseController {
                     pendingTranslation1.reqId = reqId;
                 }
             };
-            AndroidUtilities.runOnUIThread(pendingTranslation.runnable, pendingTranslation.delay);
-            pendingTranslation.delay /= 2;
+            if (shouldUseFastAltEngine()) {
+                AndroidUtilities.runOnUIThread(pendingTranslation.runnable, 40);
+            } else {
+                AndroidUtilities.runOnUIThread(pendingTranslation.runnable, pendingTranslation.delay);
+                pendingTranslation.delay /= 2;
+            }
         }
     }
 
