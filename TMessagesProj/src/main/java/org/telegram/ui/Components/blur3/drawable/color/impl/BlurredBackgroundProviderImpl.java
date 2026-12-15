@@ -206,14 +206,14 @@ public class BlurredBackgroundProviderImpl {
                         return getNoEffectsSurfaceColor(isDark, false);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF26282E, 0.72f);
+                        return Theme.multAlpha(0xFF30333A, 0.64f);
                     }
-                    return Theme.multAlpha(0xFFF4F6F9, 0.76f);
+                    return Theme.multAlpha(0xFFF5F7FA, 0.74f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
                 .setStrokeColorBottom(0, 0)
-                .setShadowColor(0x1E0F172A, 0x56000000)
-                .setShadowLayer(dpf2(6.5f), 0, dpf2(2.2f))
+                .setShadowColor(0x240F172A, 0x58000000)
+                .setShadowLayer(dpf2(7.0f), 0, dpf2(2.6f))
                 .setStrokeWidth(dpf2(1.0f), 0)
                 .build();
     }
@@ -225,14 +225,14 @@ public class BlurredBackgroundProviderImpl {
                         return getNoEffectsSurfaceColor(isDark, false);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF26282E, 0.72f);
+                        return Theme.multAlpha(0xFF30333A, 0.64f);
                     }
-                    return Theme.multAlpha(0xFFF4F6F9, 0.76f);
+                    return Theme.multAlpha(0xFFF5F7FA, 0.74f);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
                 .setStrokeColorBottom(0, 0)
-                .setShadowColor(0x1E0F172A, 0x56000000)
-                .setShadowLayer(dpf2(6.5f), 0, dpf2(2.2f))
+                .setShadowColor(0x240F172A, 0x58000000)
+                .setShadowLayer(dpf2(7.0f), 0, dpf2(2.6f))
                 .setStrokeWidth(dpf2(1.0f), 0)
                 .build();
     }

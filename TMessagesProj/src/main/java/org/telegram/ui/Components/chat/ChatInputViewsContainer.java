@@ -307,7 +307,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
-            leftPillDrawable.setRadius(dp(20));
+            leftPillDrawable.setRadius(dp(22));
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
             created = true;
@@ -318,7 +318,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
-            rightPillDrawable.setRadius(dp(20));
+            rightPillDrawable.setRadius(dp(22));
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
             created = true;
@@ -327,7 +327,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
-            blurredBackgroundDrawable.setRadius(dp(20));
+            blurredBackgroundDrawable.setRadius(dp(22));
             blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
     }
@@ -355,8 +355,8 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
             final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
             final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
-            final int pillSize = dp(40);
-            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(6));
+            final int pillSize = dp(44);
+            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(2));
             final int visT = visB - compactHeight;
             final int gap = dp(6);
 

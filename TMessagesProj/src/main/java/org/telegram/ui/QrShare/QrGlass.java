@@ -268,14 +268,14 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Soft sculpted top bevel feather (~2.2dp inward)
+        // Soft sculpted diagonal bevel feather (~2.2dp inward)
         topPaint.setStrokeWidth(dpf2(4.4f));
-        topPaint.setAlpha(34);
+        topPaint.setAlpha(44);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Crisp top-lip specular catchlight (~1.1dp inward)
+        // Crisp diagonal specular catchlight (~1.1dp inward)
         topPaint.setStrokeWidth(dpf2(2.2f));
-        topPaint.setAlpha(154);
+        topPaint.setAlpha(182);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -345,14 +345,24 @@ public final class QrGlass {
         final float[] pos = new float[n];
         for (int i = 0; i < n; i++) {
             final double th = Math.toRadians(i * 5);
-            final float sn = (float) Math.sin(th); // -1 = top (12h), 0 = sides (3h/9h), +1 = bottom (6h)
+            // Android SweepGradient: 0° = 3h right, 45° = 4:30 bottom-right, 135° = 7:30 bottom-left, 225° = 10:30 top-left, 315° = 1:30 top-right
+            final float dTL = (float) Math.cos(th - Math.toRadians(225.0)); // +1 at top-left (10:30)
+            final float dBR = (float) Math.cos(th - Math.toRadians(45.0));  // +1 at bottom-right (4:30)
+            final float sn = (float) Math.sin(th); // +1 at bottom (6h)
 
-            // Top-lit arc: 100% at top lip, wraps upper curved shoulders (~10h-2h), melts smoothly to 0% at sides & bottom
-            final float topDarkA = sn < 0f ? (float) Math.pow(-sn, 1.75) : 0f;
-            final float topLightA = sn < 0f ? (float) Math.pow(-sn, 1.65) : 0f;
-            // Bottom contact arc: only at bottom curve (6h), 0% on sides & top
-            final float botDarkA = sn > 0f ? (float) Math.pow(sn, 1.6) : 0f;
-            final float botLightA = sn > 0f ? (float) Math.pow(sn, 1.55) : 0f;
+            // Diagonal dual-arc specular rim: primary bright arc at top-left (10:30) + secondary arc at bottom-right (4:30),
+            // fading cleanly to 0% at top-right (1:30) and bottom-left (7:30) — never a uniform 360° ring.
+            final float tlDark = dTL > 0f ? (float) Math.pow(dTL, 2.2) : 0f;
+            final float brDark = dBR > 0f ? 0.72f * (float) Math.pow(dBR, 2.4) : 0f;
+            final float topDarkA = Math.min(1f, tlDark + brDark);
+
+            final float tlLight = dTL > 0f ? (float) Math.pow(dTL, 2.0) : 0f;
+            final float brLight = dBR > 0f ? 0.76f * (float) Math.pow(dBR, 2.2) : 0f;
+            final float topLightA = Math.min(1f, tlLight + brLight);
+
+            // Subtle bottom-only micro-contact anchor
+            final float botDarkA = sn > 0f ? (float) Math.pow(sn, 1.8) : 0f;
+            final float botLightA = sn > 0f ? (float) Math.pow(sn, 1.7) : 0f;
 
             topDarkCols[i] = (((int) (255 * topDarkA + 0.5f)) << 24) | 0xFFFFFF;
             botDarkCols[i] = ((int) (255 * botDarkA + 0.5f)) << 24;

@@ -3729,7 +3729,7 @@ public class ChatActivity extends BaseFragment implements
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
                     return BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
                 }
-                return isDark ? Theme.multAlpha(0xFF26282E, 0.72f) : Theme.multAlpha(0xFFF4F6F9, 0.76f);
+                return isDark ? Theme.multAlpha(0xFF30333A, 0.64f) : Theme.multAlpha(0xFFF5F7FA, 0.74f);
             }
 
             @Override
@@ -3746,17 +3746,17 @@ public class ChatActivity extends BaseFragment implements
             @Override
             public int getShadowColor() {
                 final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
-                return isDark ? 0x56000000 : 0x1E0F172A;
+                return isDark ? 0x58000000 : 0x240F172A;
             }
 
             @Override
             public float getShadowRadiusOverride() {
-                return dpf2(6.5f);
+                return dpf2(7.0f);
             }
 
             @Override
             public float getShadowDyOverride() {
-                return dpf2(2.2f);
+                return dpf2(2.6f);
             }
 
             @Override
@@ -3793,12 +3793,12 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public float getShadowRadiusOverride() {
-                return dpf2(6.5f);
+                return dpf2(7.0f);
             }
 
             @Override
             public float getShadowDyOverride() {
-                return dpf2(2.2f);
+                return dpf2(2.6f);
             }
 
             @Override
