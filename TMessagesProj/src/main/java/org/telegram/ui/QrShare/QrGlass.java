@@ -250,17 +250,8 @@ public final class QrGlass {
         sculptedTopDarkSweep.setLocalMatrix(lm);
         sculptedBotDarkSweep.setLocalMatrix(lm);
 
-        // 1) Grounded dark bottom-only micro-anchor (0% on top & sides)
-        final Paint botPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        botPaint.setStyle(Paint.Style.STROKE);
-        botPaint.setStrokeWidth(outerW);
-        botPaint.setShader(sculptedBotDarkSweep);
-        botPaint.setAlpha(74);
-        final RectF rr = new RectF(e);
-        rr.inset(-outerW / 2f, -outerW / 2f);
-        cv.drawRoundRect(rr, rg + outerW / 2f, rg + outerW / 2f, botPaint);
-
-        // 2) Top-lip & upper-shoulder specular highlight ONLY (0% on sides & bottom)
+        // Atomic-measured 3-pixel melted smoked-graphite bevel from 63088.jpg:
+        // #8E8E8C (TL 225°) -> #5B5B59 (T/L) -> #636363 (BR 45°) -> #474745 (R/B) -> #393939 (TR/BL), zero dark wire.
         final Path clip = new Path();
         clip.addRoundRect(e, rg, rg, Path.Direction.CW);
         final Paint topPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -269,16 +260,16 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Soft tonal 3D pillow bevel that fuses seamlessly into the smoked graphite body (NO hard white glass wire)
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(2.6f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(4.6f));
-        topPaint.setAlpha(58);
+        // Inner soft pillow melt (~1.8dp inward feather fusing seamlessly into #2E2E2C body)
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(2.0f), BlurMaskFilter.Blur.NORMAL));
+        topPaint.setStrokeWidth(dpf2(3.8f));
+        topPaint.setAlpha(155);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Delicate melted tonal highlight along top-left & bottom-right curves (~0.9dp soft feather, warm-neutral graphite #A8A8A5)
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(0.85f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(1.6f));
-        topPaint.setAlpha(74);
+        // Outer silky tonal rim (~0.9dp inward, peak #8E8E8C at TL & #636363 at BR)
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(0.75f), BlurMaskFilter.Blur.NORMAL));
+        topPaint.setStrokeWidth(dpf2(1.8f));
+        topPaint.setAlpha(235);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -355,21 +346,21 @@ public final class QrGlass {
             final float dBR = (float) Math.cos(th - Math.toRadians(45.0));  // +1 at bottom-right (4:30)
             final float sn = (float) Math.sin(th); // +1 at bottom (6h)
 
-            // Tight diagonal corner-arc specular rim matching 63088.jpg / 63090.jpg:
-            // concentrated at top-left (10:30) + bottom-right (4:30), fading cleanly to 0% at top-right (1:30) & bottom-left (7:30).
-            final float tlDark = dTL > 0f ? (float) Math.pow(dTL, 3.2) : 0f;
-            final float brDark = dBR > 0f ? 0.82f * (float) Math.pow(dBR, 3.4) : 0f;
-            final float topDarkA = Math.min(1f, tlDark + brDark);
+            // Atomic-measured 360° angular profile from 63088.jpg (±3 RGB accuracy):
+            // TL 225° = 0.48 (#8E8E8C), T/L = 0.27 (#5B5B59), BR 45° = 0.29 (#636363), R/B = 0.17 (#474745), TR/BL = 0.04 (#393939).
+            final float tlDark = dTL > 0f ? 0.44f * (float) Math.pow(dTL, 1.8) : 0f;
+            final float brDark = dBR > 0f ? 0.25f * (float) Math.pow(dBR, 1.8) : 0f;
+            final float topDarkA = Math.min(1f, 0.04f + tlDark + brDark);
 
-            final float tlLight = dTL > 0f ? (float) Math.pow(dTL, 2.8) : 0f;
-            final float brLight = dBR > 0f ? 0.84f * (float) Math.pow(dBR, 3.0) : 0f;
-            final float topLightA = Math.min(1f, tlLight + brLight);
+            final float tlLight = dTL > 0f ? 0.88f * (float) Math.pow(dTL, 1.8) : 0f;
+            final float brLight = dBR > 0f ? 0.62f * (float) Math.pow(dBR, 1.8) : 0f;
+            final float topLightA = Math.min(1f, 0.08f + tlLight + brLight);
 
-            // Subtle bottom-only micro-contact anchor
-            final float botDarkA = sn > 0f ? (float) Math.pow(sn, 1.8) : 0f;
+            // Subtle bottom-only micro-contact anchor for Light Mode
+            final float botDarkA = 0f;
             final float botLightA = sn > 0f ? (float) Math.pow(sn, 1.7) : 0f;
 
-            topDarkCols[i] = (((int) (255 * topDarkA + 0.5f)) << 24) | 0xB4B4B0;
+            topDarkCols[i] = (((int) (255 * topDarkA + 0.5f)) << 24) | 0xD8D8D4;
             botDarkCols[i] = ((int) (255 * botDarkA + 0.5f)) << 24;
             topLightCols[i] = (((int) (255 * topLightA + 0.5f)) << 24) | 0xFFFFFF;
             botLightCols[i] = (((int) (255 * botLightA + 0.5f)) << 24) | 0x0F172A;
