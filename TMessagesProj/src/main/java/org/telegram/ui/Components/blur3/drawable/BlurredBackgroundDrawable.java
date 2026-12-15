@@ -370,19 +370,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         } else if (defaultShadowRadius >= 0) {
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
-        if (labEnabled()) {
-            // The chat's appearance controls the base, even on a white wallpaper.
-            labDark = labTheme != null ? labTheme.isDark() : Theme.isCurrentThemeDark();
-            // 07 Smoked Crystal + P3 Corte de Horizonte: zero external shadow, zero 360° outline.
-            backgroundColor = Color.TRANSPARENT;
-            shadowColor = Color.TRANSPARENT;
-            outlineShadowColor = Color.TRANSPARENT;
-            outlineColor = Color.TRANSPARENT;
-            outlineWidth = 0f;
-            strokeColorTop = Color.TRANSPARENT;
-            strokeColorBottom = Color.TRANSPARENT;
-            setShadowParams(0f, 0f, 0f);
-        }
         rimFromColors = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.onColorsChanged();
@@ -833,32 +820,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Liquid glass and the glass settings */
 
-    // Opt in only from the chat controls. Other surfaces keep their existing material.
-    private int labRole;
-    private GlassLabLayer labLayer;
-    private boolean labDark, labGpu;
-
-    private Theme.ResourcesProvider labTheme;
-
-    public void setGlassLabRole(int role, Theme.ResourcesProvider provider) {
-        if (labRole == role && labTheme == provider) return;
-        labTheme = provider;
-        labRole = role;
-        labLayer = null;
-        implInvalidated = true;
-        updateColors();
-        invalidateDisplayList();
-        invalidateSelf();
-    }
-
-    private boolean labEnabled() {
-        return labRole != 0 && getGlassSettings().isBlurEnabled && colorProvider != null;
-    }
-
-    public boolean isGlassLabActive() {
-        return labEnabled();
-    }
-
     private boolean liquidGlassEffectAllowed;
     private int glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
     private int glassTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
@@ -876,7 +837,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isShaderEffectEnabled() {
-        return (labEnabled() || liquidGlassEffectAllowed) && Build.VERSION.SDK_INT >= 33 && getGlassSettings().isBlurEnabled;
+        return liquidGlassEffectAllowed && Build.VERSION.SDK_INT >= 33 && getGlassSettings().isBlurEnabled;
     }
 
     private GlassSource pickSource() {
@@ -999,17 +960,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         impl.draw(canvas, drawn);
-        if (labEnabled()) {
-            // When GPU AGSL shader is active (labGpu), 07 Smoked Crystal + P3 Corte de Horizonte
-            // is rendered directly at native 1x HD with live backdrop luminance awareness.
-            if (!(impl == renderNodeImpl && labGpu)) {
-                if (labLayer == null) labLayer = new GlassLabLayer();
-                labLayer.draw(canvas, boundProps.body, boundProps.radii[0],
-                    org.telegram.messenger.AndroidUtilities.density, labRole, labDark, getAlpha(), false);
-            }
-        } else {
-            drawRim(canvas, getAlpha() / 255f);
-        }
+        drawRim(canvas, getAlpha() / 255f);
     }
 
     private static GlassSource softwareSource(GlassSource source) {
@@ -1445,7 +1396,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
             final boolean isOpaque = Color.alpha(backgroundColor) == 255;
             final boolean hasLiquid = liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33;
-            labGpu = false;
 
             if (!isOpaque) {
                 final float sL = b.left + getSourceOffsetX();
@@ -1506,7 +1456,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     } else {
                         liquidGlassEffect.clearArrow();
                     }
-                    liquidGlassEffect.setLabSource(labEnabled(), labDark);
                     liquidGlassEffect.update(
                         body.width(), body.height(),
                         body.left - b.left, body.top - b.top,
@@ -1518,7 +1467,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         tx, ty,
                         downsample
                     );
-                    labGpu = liquidGlassEffect.hasLabMaterial();
                 }
 
                 Canvas c = renderNodeFill.beginRecording();

@@ -50,16 +50,6 @@ public class LiquidGlassEffect {
     private RuntimeShader shader;
     private RenderEffect effect;
     private boolean shaderFailed;
-    private boolean labSource, recordedLabSource, labNight, recordedLabNight;
-
-    public boolean hasLabMaterial() {
-        return labSource && shader == plainShader && effect != null && !shaderFailed;
-    }
-
-    public void setLabSource(boolean enabled, boolean night) {
-        labNight = enabled && night;
-        labSource = enabled;
-    }
 
     /** The effects by the phase of the node on the grid of the downsample, they keep the uniforms they were made with. */
     private RenderEffect[] effectPool;
@@ -176,7 +166,7 @@ public class LiquidGlassEffect {
 
         final boolean onFrostedSource = !org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
         if (
-            labSource != recordedLabSource || labNight != recordedLabNight || this.downsample != downsample ||
+            this.downsample != downsample ||
             Math.abs(this.width - width) > 0.1f ||
             Math.abs(this.height - height) > 0.1f ||
             Math.abs(this.radiusLeftTop - radiusLeftTop) > 0.1f ||
@@ -217,8 +207,6 @@ public class LiquidGlassEffect {
             final float b = Color.blue(foregroundColor) / 255f;
             final float scale = 1f / downsample;
 
-            recordedLabSource = labSource;
-            recordedLabNight = labNight;
             this.downsample = downsample;
             this.width = width;
             this.height = height;
@@ -243,16 +231,11 @@ public class LiquidGlassEffect {
             final float invSizeX = 1.0f / Math.max(halfW, 1.0f);
             final float invSizeY = 1.0f / Math.max(halfH, 1.0f);
 
-            // Transparent Liquid Glass (iOS 27 reference) + fallback surface calibration:
-            // Default sliders (coreWarp=100, twist=100, fill=18, whiteRim=100, blackRim=100) map 1:1 to 1.0f in lab mode.
-            final boolean isLab = labSource && shader == plainShader;
-            final float bendScale = onFrostedSource ? 0.0f : clamp(org.telegram.messenger.LagramConfig.glassSpatialCoreWarp / 100f, 0.0f, isLab ? 2.0f : 1.8f);
-            final float rimScale = isLab
-                ? clamp(org.telegram.messenger.LagramConfig.glassSpatialTwist / 100f, 0.0f, 1.6f)
-                : 0.65f * clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f, 0.0f, 1.5f);
-            final float sideContactScale = clamp(org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f, 0.0f, 1.5f);
-            final float whiteRimUniform = clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f, 0.0f, 1.5f);
-            final float fillUniform = clamp(org.telegram.messenger.LagramConfig.glassInteriorFill / 100f, 0.0f, 1.0f);
+            // Exact Glass Lab V33 optical calibration:
+            // Default sliders (warp=135, whiteRim=94, blackRim=72, fill=24) map 1:1 to V33 constants (bend=3.0, rim=0.65, blurRadius=1.44).
+            final float bendScale = onFrostedSource ? 0.0f : clamp(org.telegram.messenger.LagramConfig.glassSpatialCoreWarp / 135f, 0.0f, 1.65f);
+            final float rimScale = 0.65f * clamp(org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 94f, 0.0f, 1.4f);
+            final float sideContactScale = clamp(org.telegram.messenger.LagramConfig.glassSideBlackRim / 72f, 0.0f, 1.4f);
             this.lastOnFrostedSource = onFrostedSource;
             final float blurSpreadScale = onFrostedSource ? 0.45f : 1.0f;
             final float coreBlurPx = onFrostedSource ? 0.0f : (1.44f * pxPerDp);
@@ -273,9 +256,13 @@ public class LiquidGlassEffect {
                 shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
                 shader.setFloatUniform("opt_extra", invSizeX, invSizeY, pxPerDp, minHalf);
                 shader.setFloatUniform("fg_color", r, g, b, a);
-                shader.setFloatUniform("opt_tone", isLab ? 2f : headFlag,
-                    isLab ? (labNight ? 1f : 0f) : darkFlag);
-                shader.setFloatUniform("opt_custom", sideContactScale, whiteRimUniform, fillUniform);
+                shader.setFloatUniform("opt_tone", headFlag, darkFlag);
+                shader.setFloatUniform(
+                    "opt_custom",
+                    sideContactScale,
+                    org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f,
+                    org.telegram.messenger.LagramConfig.glassInteriorFill / 100f
+                );
                 shader.setFloatUniform("opt_spatial", bendScale, rimScale, blurSpreadScale, coreBlurPx);
                 if (shader == arrowShader && arrowShader != null) {
                     final float scaledArrowH = arrowHeight * scale;

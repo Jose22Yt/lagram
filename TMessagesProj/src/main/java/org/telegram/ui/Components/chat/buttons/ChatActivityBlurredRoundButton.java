@@ -106,10 +106,6 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         if (imageView == null) {
             return;
         }
-        if (org.telegram.messenger.LagramConfig.ios27BottomBar && backgroundDrawable != null && backgroundDrawable.isGlassLabActive()) {
-            boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            color = night ? 0xfffafafa : 0xf1030703;
-        }
         appliedIconColor = color;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -134,9 +130,6 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         backgroundDrawable = drawable;
         backgroundDrawable.setPadding(dp(CLICK_ZONE_MARGIN));
         backgroundDrawable.setRadius(dp(BUTTON_SIZE / 2f));
-        if (org.telegram.messenger.LagramConfig.ios27BottomBar) {
-            backgroundDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.GlassLabPixels.CONTROL, resourcesProvider);
-        }
     }
 
     public void showLoading(boolean loading, boolean animated) {
@@ -220,20 +213,12 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     @Override
     public void updateColors() {
         if (backgroundDrawable != null) {
-            backgroundDrawable.setGlassLabRole(
-                org.telegram.messenger.LagramConfig.ios27BottomBar
-                    ? org.telegram.ui.Components.blur3.drawable.GlassLabPixels.CONTROL : 0,
-                resourcesProvider
-            );
             backgroundDrawable.updateColors();
             invalidate();
         }
 
         final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-        final int icon = org.telegram.messenger.LagramConfig.ios27BottomBar && backgroundDrawable != null && backgroundDrawable.isGlassLabActive()
-                ? ((resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()) ? 0xfffafafa : 0xf1030703)
-                : color;
-        if (imageView != null && icon != appliedIconColor) {
+        if (imageView != null && color != appliedIconColor) {
             setIconColor(color);
         }
         int rad = dp(22);

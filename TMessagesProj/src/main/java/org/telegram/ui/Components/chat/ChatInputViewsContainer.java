@@ -21,7 +21,6 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.GlassLabPixels;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.inset.InAppKeyboardInsetView;
@@ -128,11 +127,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     /** also called on every theme update (Theme.Colorable) */
     @Override
     public void updateColors() {
-        if (centerPillGlassConfigured) {
-            if (leftPillDrawable != null) leftPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
-            if (rightPillDrawable != null) rightPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
-            if (blurredBackgroundDrawable != null) blurredBackgroundDrawable.setGlassLabRole(GlassLabPixels.FIELD, pillResourcesProvider);
-        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
@@ -313,8 +307,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
-            leftPillDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
-            leftPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
+            leftPillDrawable.setRadius(dp(20));
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
             created = true;
@@ -325,8 +318,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
-            rightPillDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
-            rightPillDrawable.setGlassLabRole(GlassLabPixels.CONTROL, pillResourcesProvider);
+            rightPillDrawable.setRadius(dp(20));
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
             created = true;
@@ -335,8 +327,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
-            blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
-            blurredBackgroundDrawable.setGlassLabRole(GlassLabPixels.FIELD, pillResourcesProvider);
+            blurredBackgroundDrawable.setRadius(dp(20));
             blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
     }
@@ -415,7 +406,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             } else {
                 if (centerPillGlassConfigured) {
                     centerPillGlassConfigured = false;
-                    blurredBackgroundDrawable.setGlassLabRole(0, null);
                     lastVisL = -1;
                     blurredBackgroundDrawable.clearReservedBounds();
                     blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
