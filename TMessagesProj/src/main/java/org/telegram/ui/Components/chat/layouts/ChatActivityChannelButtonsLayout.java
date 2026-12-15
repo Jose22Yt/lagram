@@ -470,11 +470,14 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     @Override
     public void setVisibility(int visibility) {
+        final boolean changed = getVisibility() != visibility;
         super.setVisibility(visibility);
         updateWrappingVisible(false);
-        checkContainerPaddings(true, getMeasuredWidth());
-        checkButtonsPositionsAndVisibility();
-        invalidate();
+        if (changed && visibility == VISIBLE) {
+            checkContainerPaddings(true, getMeasuredWidth());
+            checkButtonsPositionsAndVisibility();
+            invalidate();
+        }
     }
 
     @Override
