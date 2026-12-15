@@ -18,7 +18,6 @@ import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MediaDataController;
-import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.utils.glass.positions.GlassPositionsArray;

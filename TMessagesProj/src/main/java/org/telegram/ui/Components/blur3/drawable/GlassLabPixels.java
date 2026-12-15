@@ -76,14 +76,15 @@ public final class GlassLabPixels {
             return false;
         }
 
-        // Quantize width/height/radius to integer pixels and user scale to 5% buckets for high cache hit rate
-        final int qw = Math.max(2, Math.round(wPx));
-        final int qh = Math.max(2, Math.round(hPx));
+        // Quantize width/height to 4px buckets and radius to 2px buckets so resize/typing animations
+        // hit the LruCache instead of baking on every 120Hz frame, while GPU bilinear scaling stays crisp.
+        final int qw = Math.max(4, (Math.round(wPx) + 2) & ~3);
+        final int qh = Math.max(4, (Math.round(hPx) + 2) & ~3);
         // Avoid baking huge full-screen sheets pixel-by-pixel; cap to controls/bars/cards <= 1600px
         if (qw > 1600 || qh > 720) {
             return false;
         }
-        final int qr = Math.max(1, Math.round(Math.min(radiusPx, Math.min(wPx, hPx) * 0.5f)));
+        final int qr = Math.max(2, (Math.round(Math.min(radiusPx, Math.min(wPx, hPx) * 0.5f)) + 1) & ~1);
         final boolean circular = LagramConfig.glassCircularCurve;
         final int rimBucket = Math.round(Math.min(2f, effectiveRim) * 20f);
         final int densityBucket = Math.round(Math.max(1f, AndroidUtilities.density) * 10f);
@@ -137,9 +138,9 @@ public final class GlassLabPixels {
     }
 
     private static Entry bake(int widthPx, int heightPx, int radiusPx, int role, boolean dark, boolean circular, float rimBoost) {
-        // Bake at up to 2x effective pixel resolution to keep baking sub-2ms while staying razor-sharp on QHD displays
+        // Bake at up to 1.75x effective pixel resolution to keep baking <1.5ms & low RAM while staying crisp on QHD displays
         final float density = Math.max(1f, AndroidUtilities.density);
-        final float bakeRatio = density > 2.25f ? (2.0f / density) : 1.0f;
+        final float bakeRatio = density > 1.9f ? (1.75f / density) : 1.0f;
         final int width = Math.max(2, Math.round(widthPx * bakeRatio));
         final int height = Math.max(2, Math.round(heightPx * bakeRatio));
         final float radius = radiusPx * bakeRatio;
@@ -163,6 +164,7 @@ public final class GlassLabPixels {
         final double invExp = 1.0 / exponent;
         final double sigma = Math.sqrt((dark ? 0.88 : 1.92) + 1.0 / (scale * scale * 6.0));
         final double invSigma = 1.0 / sigma;
+        final float maxInteriorDepth = dark ? 24f : 48f;
 
         for (int j = 0; j < rows; j++) {
             final float y = (j - pad + 0.5f) / scale;
@@ -186,8 +188,12 @@ public final class GlassLabPixels {
                         len = dx + dy;
                     }
                     final float d = (float) (r - len);
-                    if (d < -5f || d > 48f) {
-                        reuse = false;
+                    if (d < -5f || d > maxInteriorDepth) {
+                        base = 0f;
+                        gain = 0f;
+                        transmission = 0f;
+                        ink = 0f;
+                        reuse = (dx == 0f);
                         continue;
                     }
 
@@ -244,6 +250,9 @@ public final class GlassLabPixels {
                     reuse = (dx == 0f);
                 }
 
+                if (cached && base == 0f && ink == 0f) {
+                    continue;
+                }
                 float shine = cached ? (base + gain * (x / w - 0.5f)) : base;
                 shine = Math.min(dark ? 0.76f : 0.98f, shine * rimBoost);
                 final float light = transmission * shine * (dark ? 0.72f : 1.0f);
