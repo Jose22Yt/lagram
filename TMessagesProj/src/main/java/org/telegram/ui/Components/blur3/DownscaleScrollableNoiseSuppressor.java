@@ -32,6 +32,9 @@ public class DownscaleScrollableNoiseSuppressor {
     private final boolean simpleMode;
     private int k;
     private int lastBlurTuningVersion = -1;
+    private int lastAppliedLiquidWarp = -1;
+    private int lastAppliedBlurWarp = -1;
+    private int lastAppliedBlurTwist = -1;
     private int cachedBlurSatPercent = 100;
     private RenderEffect cachedBlurSatEffect;
 
@@ -68,6 +71,21 @@ public class DownscaleScrollableNoiseSuppressor {
             return;
         }
         lastBlurTuningVersion = ver;
+        if (isLiquidGlassEnabled) {
+            final int warp = org.telegram.messenger.LagramConfig.glassSpatialCoreWarp;
+            if (lastAppliedLiquidWarp == warp) {
+                return;
+            }
+            lastAppliedLiquidWarp = warp;
+        } else {
+            final int warp = org.telegram.messenger.LagramConfig.glassSpatialCoreWarp;
+            final int twist = org.telegram.messenger.LagramConfig.glassSpatialTwist;
+            if (lastAppliedBlurWarp == warp && lastAppliedBlurTwist == twist) {
+                return;
+            }
+            lastAppliedBlurWarp = warp;
+            lastAppliedBlurTwist = twist;
+        }
         for (int a = 0; a < rectRenderNodes.size(); a++) {
             rectRenderNodes.get(a).applyBlurTuning();
         }
@@ -99,6 +117,9 @@ public class DownscaleScrollableNoiseSuppressor {
         rectRenderNodes.clear();
         rectRenderNodesCount = 0;
         lastBlurTuningVersion = -1;
+        lastAppliedLiquidWarp = -1;
+        lastAppliedBlurWarp = -1;
+        lastAppliedBlurTwist = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
     }
