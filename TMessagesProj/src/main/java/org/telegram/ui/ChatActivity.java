@@ -3748,21 +3748,14 @@ public class ChatActivity extends BaseFragment implements
                 return blurredBackgroundColorProvider.getBackgroundColor();
             }
 
+            // [BUTTON-RIM-OFF] user 11-24: no light rim on the bottom buttons (send etc.), Day and Night
             @Override
             public int getStrokeColorTop() {
-                if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
-                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
-                    return isDark ? 0x46FFFFFF : 0xFFFFFFFF;
-                }
                 return 0;
             }
 
             @Override
             public int getStrokeColorBottom() {
-                if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
-                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
-                    return isDark ? 0x32FFFFFF : 0xE6FFFFFF;
-                }
                 return 0;
             }
         }.setCompactOutlineKey(Theme.key_chat_compact_buttonGlassOutline);

@@ -248,11 +248,18 @@ public final class ProfileButtonsGlass {
         return out;
     }
 
-    private final class TabsSource implements GlassSource {
+    private final class TabsSource implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner {
         private final GlassSource simpleSource;
 
         private TabsSource(GlassSource simpleSource) {
             this.simpleSource = simpleSource;
+        }
+
+        @Override
+        public BlurredBackgroundDrawable createDrawable() {
+            final BlurredBackgroundDrawable d = new BlurredBackgroundDrawable(this);
+            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, null);
+            return d;
         }
 
         @Override
