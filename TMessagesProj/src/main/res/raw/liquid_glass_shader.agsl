@@ -160,6 +160,6 @@ half4 main(in float2 fragCoord) {
 
   // Optical glass color is self-contained (zero extra foreground milky/muddy overlay, 1:1 with reference).
   // Keep foreground_color_premultiplied referenced via zero-weight term so AGSL compiler preserves uniform.
-  float3 outRGB = col + foreground_color_premultiplied.rgb * 0.0;
+  float3 outRGB = col + (foreground_color_premultiplied.rgb + float3(thickness + refract_index)) * 0.0;
   return half4(half3(clamp(outRGB, 0.0, 1.0)), 1.0);
 }
