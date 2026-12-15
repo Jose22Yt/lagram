@@ -100,9 +100,14 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     public void updateColors() {
         themeGeneration = ThemeBind.generation();
         effectGeneration = GlassEngine.getGlassSettingsGenerationId();
-        if (automaticAlpha) alpha = GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0.85f : 0.76f;
-        final int color = Theme.getColor(backgroundColorId, resourcesProvider);
-        backgroundColor = Theme.multAlpha(color, alpha);
+        final org.telegram.utils.glass.GlassSettings gs = GlassEngine.getCurrentGlassSettings();
+        if (!gs.isBlurEnabled) {
+            backgroundColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark(), false);
+        } else {
+            if (automaticAlpha) alpha = gs.isLiquidGlassEnabled ? 0.85f : 0.76f;
+            final int color = Theme.getColor(backgroundColorId, resourcesProvider);
+            backgroundColor = Theme.multAlpha(color, alpha);
+        }
 
         if (isDark()) {
             strokeColorTop = 0x28FFFFFF;

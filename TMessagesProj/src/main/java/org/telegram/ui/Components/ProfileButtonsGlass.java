@@ -339,17 +339,23 @@ public final class ProfileButtonsGlass {
         public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
             final float simple = simpleSource != null ? simpleProgress : 0f;
             if (simple < 1f) {
-                // without blur, retain the transparent dim/tint fallback over the real photo
-                final boolean photo = GlassEngine.getCurrentGlassSettings().isBlurEnabled && photoSource != null && canvas.isHardwareAccelerated();
-                if (photo) {
-                    photoSource.draw(canvas, left, top, right, bottom);
-                } else if (photoProgress > 0) {
-                    dimPaint.setColor(Theme.multAlpha(0xFF000000, (1f - PHOTO_BRIGHTNESS) * photoProgress));
+                final boolean blurEnabled = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
+                if (!blurEnabled) {
+                    // iOS 27 charcoal pill tone when blur & liquid glass are OFF (keeps white profile icons crisp)
+                    dimPaint.setColor(photoProgress > 0.05f ? 0xDC2B2D32 : org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL);
                     canvas.drawRect(left, top, right, bottom, dimPaint);
-                }
-                final float fill = (1f - photoProgress) * (photo ? 0.68f : 1f);
-                if (fill > 0) {
-                    drawFill(canvas, left, top, right, bottom, fill, 0);
+                } else {
+                    final boolean photo = photoSource != null && canvas.isHardwareAccelerated();
+                    if (photo) {
+                        photoSource.draw(canvas, left, top, right, bottom);
+                    } else if (photoProgress > 0) {
+                        dimPaint.setColor(Theme.multAlpha(0xFF000000, (1f - PHOTO_BRIGHTNESS) * photoProgress));
+                        canvas.drawRect(left, top, right, bottom, dimPaint);
+                    }
+                    final float fill = (1f - photoProgress) * (photo ? 0.68f : 1f);
+                    if (fill > 0) {
+                        drawFill(canvas, left, top, right, bottom, fill, 0);
+                    }
                 }
             }
             if (simple > 0f) {

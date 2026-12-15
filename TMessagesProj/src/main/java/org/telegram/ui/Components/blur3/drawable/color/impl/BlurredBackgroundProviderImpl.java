@@ -155,8 +155,13 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider scrimMenuBackground(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-            .setBackgroundColor((r, isDark) ->
-                Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r), org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? (isDark ? 0.44f : 0.42f) : (isDark ? 0.48f : 0.56f)))
+            .setBackgroundColor((r, isDark) -> {
+                final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                if (!gs.isBlurEnabled) {
+                    return getNoEffectsSurfaceColor(isDark, true);
+                }
+                return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r), gs.isLiquidGlassEnabled ? (isDark ? 0.44f : 0.42f) : (isDark ? 0.48f : 0.56f));
+            })
             .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
             .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
             .setShadowColor(0x26000000, 0)
@@ -343,7 +348,12 @@ public class BlurredBackgroundProviderImpl {
     /** A frosted sheet over the content, e.g. the list over the map: the content shows through its blur. */
     public static BlurredBackgroundProvider frostedSheet(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-            .setBackgroundColor((r, isDark) -> Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), isDark ? 0.82f : 0.78f))
+            .setBackgroundColor((r, isDark) -> {
+                if (!org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                    return getNoEffectsSurfaceColor(isDark, true);
+                }
+                return Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), isDark ? 0.82f : 0.78f);
+            })
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0, 0)
             .setShadowColor(0x16333333, 0)
@@ -375,6 +385,9 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider topPanelChatActivitySearchListBg(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
+                    if (!org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                        return getNoEffectsSurfaceColor(isDark, true);
+                    }
                     final float alpha = 0.7f;
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
@@ -391,7 +404,10 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                final float alpha = !gs.isBlurEnabled ? 0.82f : (isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.42f) : (gs.isLiquidGlassEnabled ? 0.22f : 0.36f));
+                if (!gs.isBlurEnabled) {
+                    return getNoEffectsSurfaceColor(isDark, false);
+                }
+                final float alpha = isDark ? (gs.isLiquidGlassEnabled ? 0.28f : 0.42f) : (gs.isLiquidGlassEnabled ? 0.22f : 0.36f);
                 final int colorBg = Theme.getColor(Theme.key_undo_background, r);
                 return Theme.multAlpha(colorBg, alpha);
             })
@@ -471,8 +487,12 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider premiumButton(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-            .setBackgroundColor((r, isDark) ->
-                Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), 0.78f))
+            .setBackgroundColor((r, isDark) -> {
+                if (!org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+                    return getNoEffectsSurfaceColor(isDark, false);
+                }
+                return Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), 0.78f);
+            })
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0, 0x20FFFFFF)
             .setShadowColor(0x48000000, 0x04FFFFFF)
