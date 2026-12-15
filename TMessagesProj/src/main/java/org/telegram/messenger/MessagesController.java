@@ -2237,16 +2237,18 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
 
-                    allDialogs.clear();
-                    for (int a = 0, size = dialogs_dict.size(); a < size; a++) {
-                        TLRPC.Dialog dialog = dialogs_dict.valueAt(a);
-                        if (deletingDialogs.indexOfKey(dialog.id) >= 0) {
-                            continue;
+                    if (remote != 0 || dialogsLoaded) {
+                        allDialogs.clear();
+                        for (int a = 0, size = dialogs_dict.size(); a < size; a++) {
+                            TLRPC.Dialog dialog = dialogs_dict.valueAt(a);
+                            if (deletingDialogs.indexOfKey(dialog.id) >= 0) {
+                                continue;
+                            }
+                            allDialogs.add(dialog);
                         }
-                        allDialogs.add(dialog);
+                        sortDialogs(null);
+                        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
                     }
-                    sortDialogs(null);
-                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
                 }
                 if (remote != 0) {
                     getUserConfig().filtersLoaded = true;

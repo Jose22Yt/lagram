@@ -112,7 +112,7 @@ public class MessagesStorage extends BaseController {
     private int archiveUnreadCount;
     private volatile int pendingMainUnreadCount;
     private volatile int pendingArchiveUnreadCount;
-    private boolean databaseCreated;
+    private volatile boolean databaseCreated;
 
     private final CountDownLatch openSync = new CountDownLatch(1);
 
@@ -416,8 +416,9 @@ public class MessagesStorage extends BaseController {
         });
         checkDeferredIndexes();
         loadDialogFilters();
-        loadUnreadMessages();
-        loadPendingTasks();
+        // Let the initial chat list cache read (getDialogs) win storageQueue ahead of unread/pending scans.
+        storageQueue.postRunnable(this::loadUnreadMessages, 120);
+        storageQueue.postRunnable(this::loadPendingTasks, 200);
         try {
             openSync.countDown();
         } catch (Throwable ignore) {
@@ -17926,7 +17927,7 @@ public class MessagesStorage extends BaseController {
         } else {
             draftsDialogIds = null;
         }
-        storageQueue.postRunnable(() -> {
+        final Runnable loadDialogsRunnable = () -> {
             TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
             ArrayList<TLRPC.EncryptedChat> encryptedChats = new ArrayList<>();
             SQLiteCursor cursor = null;
@@ -18250,7 +18251,12 @@ public class MessagesStorage extends BaseController {
                     cursor.dispose();
                 }
             }
-        });
+        };
+        if (loadDraftsPeersAndFolders && folderId == 0 && offset == 0 && databaseCreated) {
+            storageQueue.postToFrontRunnable(loadDialogsRunnable);
+        } else {
+            storageQueue.postRunnable(loadDialogsRunnable);
+        }
     }
 
     public void saveDialogFilterCache(int filterId, ArrayList<Pair<Long, Integer>> dialogDates) {
