@@ -2531,7 +2531,7 @@ public class ItemOptions {
                 cachedBitmap = null;
             }
 
-            if (blur || blurForMenu) {
+            if (blur || (blurForMenu && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled)) {
                 blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 if (scrimView != null) {
                     scrimView.setAlpha(0.0f);

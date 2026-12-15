@@ -100,7 +100,7 @@ public class DownscaleScrollableNoiseSuppressor {
     public DownscaleScrollableNoiseSuppressor(boolean simple, boolean allowNoiseSuppress) {
         simpleMode = simple;
         this.allowNoiseSuppress = allowNoiseSuppress;
-        updateGlassSettings(org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled);
+        updateGlassSettings(false);
     }
 
     /** Rebuilds only when the Telegram surface mode changes, never for ordinary frames. */
