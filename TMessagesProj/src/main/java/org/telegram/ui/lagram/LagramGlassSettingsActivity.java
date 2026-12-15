@@ -5,6 +5,12 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import org.telegram.messenger.utils.RenderNodeEffects;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -72,7 +78,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int SLIDER_SPATIAL_TWIST = 11;
 
     private static final String[] BACKDROP_NAMES = {
-            "Chat Verde", "Perfil Coral", "Perfil Morado", "Noche Oscura"
+            "Fondo de chat actual", "Chat Verde", "Perfil Coral", "Perfil Morado", "Noche Oscura"
     };
 
     private LiveGlassPreview preview;
@@ -102,7 +108,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
-        backdropIndex = Theme.isCurrentThemeDark() ? 3 : 0;
+        backdropIndex = 0;
         View result = super.createView(context);
         listView.setSegmentedSections();
         return result;
@@ -113,6 +119,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         if (!super.onFragmentCreate()) return false;
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().addObserver(this, NotificationCenter.updateInterfaces);
+        getNotificationCenter().addObserver(this, NotificationCenter.didSetNewWallpapper);
+        getNotificationCenter().addObserver(this, NotificationCenter.didSetNewTheme);
         return true;
     }
 
@@ -133,12 +141,18 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         tuningRefreshPending = false;
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
+        getNotificationCenter().removeObserver(this, NotificationCenter.didSetNewWallpapper);
+        getNotificationCenter().removeObserver(this, NotificationCenter.didSetNewTheme);
         super.onFragmentDestroy();
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (preview == null) return;
+        if (id == NotificationCenter.didSetNewWallpapper || id == NotificationCenter.didSetNewTheme) {
+            preview.refreshBackdropAndGlass();
+            return;
+        }
         if (id == NotificationCenter.updateInterfaces && args != null && args.length > 0 && args[0] instanceof Integer) {
             int mask = (Integer) args[0];
             if ((mask & (MessagesController.UPDATE_MASK_NAME
@@ -154,7 +168,10 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     @Override
     public void onResume() {
         super.onResume();
-        if (preview != null) preview.bind();
+        if (preview != null) {
+            preview.bind();
+            preview.refreshBackdropAndGlass();
+        }
     }
 
     private void notifyGlassChanged() {
@@ -387,8 +404,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
 
             backdropSource = new PreviewBackdropSource();
             backdropSource.setStyle(backdropIndex);
-            glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, 1.6f);
-            frostedSource = new PreviewFrostedBackdropSource(backdropSource, 18f);
+            glassBlurSource = new PreviewFrostedBackdropSource(backdropSource, true);
+            frostedSource = new PreviewFrostedBackdropSource(backdropSource, false);
             staticSource = new GlassSourceColor();
             staticSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
 
@@ -481,6 +498,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         }
 
         void refreshGlass() {
+            frostedSource.invalidateCache();
             bar.updateColors();
             attachBg.updateColors();
             attachBg.invalidateDisplayList();
@@ -505,6 +523,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             }
             bar.invalidate();
             invalidate();
+        }
+
+        void refreshBackdropAndGlass() {
+            glassBlurSource.invalidateCache();
+            frostedSource.invalidateCache();
+            refreshGlass();
         }
 
         void releaseGpuResources() {
@@ -594,6 +618,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final class PreviewBackdropSource implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner {
         private final Paint gradPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Rect savedWpBounds = new Rect();
         private int style = 0;
         private float stageL, stageT, stageR, stageB;
         private float cachedL = Float.NaN, cachedT = Float.NaN, cachedR = Float.NaN, cachedB = Float.NaN;
@@ -626,19 +651,19 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             cachedB = b;
             int c0, c1, c2;
             switch (style) {
-                case 1: // Perfil Coral
+                case 2: // Perfil Coral
                     c0 = 0xFFD66F68; c1 = 0xFFBF5B57; c2 = 0xFFA64B49;
                     dotPaint.setColor(0x28000000);
                     break;
-                case 2: // Perfil Morado
+                case 3: // Perfil Morado
                     c0 = 0xFF956AD8; c1 = 0xFF7D53C2; c2 = 0xFF6741A8;
                     dotPaint.setColor(0x28000000);
                     break;
-                case 3: // Noche Oscura
+                case 4: // Noche Oscura
                     c0 = 0xFF0E172A; c1 = 0xFF1A2540; c2 = 0xFF121826;
                     dotPaint.setColor(0x2638BDF8);
                     break;
-                case 0: // Chat Verde Lagram
+                case 1: // Chat Verde Lagram
                 default:
                     c0 = 0xFFC8EAB3; c1 = 0xFFA2D498; c2 = 0xFFB8E1A8;
                     dotPaint.setColor(0x222A6430);
@@ -664,6 +689,33 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             float r = stageR > stageL ? stageR : right;
             float b = stageB > stageT ? stageB : bottom;
             if (r <= l || b <= t) return;
+            if (style == 0) {
+                Drawable wp = Theme.getCachedWallpaperNonBlocking();
+                if (wp == null) {
+                    wp = Theme.getCachedWallpaper();
+                }
+                if (wp != null) {
+                    wp.copyBounds(savedWpBounds);
+                    canvas.save();
+                    canvas.clipRect(left, top, right, bottom);
+                    if (wp instanceof BitmapDrawable && wp.getIntrinsicWidth() > 0 && wp.getIntrinsicHeight() > 0) {
+                        int stageW = Math.max(1, Math.round(r - l));
+                        int stageH = Math.max(1, Math.round(b - t));
+                        float scale = Math.max((float) stageW / wp.getIntrinsicWidth(), (float) stageH / wp.getIntrinsicHeight());
+                        int dw = Math.round(wp.getIntrinsicWidth() * scale);
+                        int dh = Math.round(wp.getIntrinsicHeight() * scale);
+                        int dl = Math.round(l + (stageW - dw) * 0.5f);
+                        int dt = Math.round(t + (stageH - dh) * 0.5f);
+                        wp.setBounds(dl, dt, dl + dw, dt + dh);
+                    } else {
+                        wp.setBounds(Math.round(l), Math.round(t), Math.round(r), Math.round(b));
+                    }
+                    wp.draw(canvas);
+                    canvas.restore();
+                    wp.setBounds(savedWpBounds);
+                    return;
+                }
+            }
             ensureShader(l, t, r, b);
             canvas.drawRect(left, top, right, bottom, gradPaint);
             float step = dp(44);
@@ -685,16 +737,47 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
      */
     private static final class PreviewFrostedBackdropSource implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner {
         private final PreviewBackdropSource rawSource;
+        private final boolean forLiquidGlass;
         private RenderNode blurNode;
         private boolean dirty = true;
         private int cachedW = -1, cachedH = -1;
+        private int lastAppliedTuningVersion = -1;
 
-        PreviewFrostedBackdropSource(PreviewBackdropSource rawSource, float radiusDp) {
+        PreviewFrostedBackdropSource(PreviewBackdropSource rawSource, boolean forLiquidGlass) {
             this.rawSource = rawSource;
+            this.forLiquidGlass = forLiquidGlass;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 blurNode = new RenderNode("PreviewFrostedBackdrop");
-                float radius = Math.max(0.5f, dp(radiusDp));
-                blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+                applyEffect();
+            }
+        }
+
+        private void applyEffect() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || blurNode == null) {
+                return;
+            }
+            if (forLiquidGlass) {
+                float radius = Math.max(0.5f, dp(6f));
+                RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
+                RenderEffect sat = RenderNodeEffects.getSaturationX3RenderEffect();
+                blurNode.setRenderEffect(sat != null ? RenderEffect.createChainEffect(sat, blur) : blur);
+                return;
+            }
+            lastAppliedTuningVersion = LagramConfig.liquidGlassTuningVersion;
+            float pct = Math.max(0f, Math.min(200f, LagramConfig.glassSpatialCoreWarp));
+            float satVal = Math.max(0f, Math.min(2f, LagramConfig.glassSpatialTwist / 100f));
+            RenderEffect satEffect = null;
+            if (Math.abs(satVal - 1.0f) > 0.01f) {
+                ColorMatrix cm = new ColorMatrix();
+                cm.setSaturation(satVal);
+                satEffect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm));
+            }
+            if (pct <= 0.5f) {
+                blurNode.setRenderEffect(satEffect);
+            } else {
+                float radius = Math.max(0.5f, dp(18f * (pct / 100f)));
+                RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
+                blurNode.setRenderEffect(satEffect != null ? RenderEffect.createChainEffect(satEffect, blur) : blur);
             }
         }
 
@@ -723,6 +806,10 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 float sb = rawSource.stageB > rawSource.stageT ? rawSource.stageB : bottom;
                 int w = Math.max(1, Math.round(sr - sl));
                 int h = Math.max(1, Math.round(sb - st));
+                if (!forLiquidGlass && lastAppliedTuningVersion != LagramConfig.liquidGlassTuningVersion) {
+                    applyEffect();
+                    dirty = true;
+                }
                 if (dirty || !blurNode.hasDisplayList() || cachedW != w || cachedH != h) {
                     dirty = false;
                     cachedW = w;
