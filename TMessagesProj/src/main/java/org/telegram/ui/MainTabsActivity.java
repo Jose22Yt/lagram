@@ -1701,15 +1701,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private final Runnable onFragmentGlassCaptured = this::blur3_onFragmentGlassCaptured;
 
     private void blur3_onFragmentGlassCaptured() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && iBlur3SourceTabGlass != null) {
-            iBlur3SourceTabGlass.invalidateRenderer();
-            iBlur3SourceTabFrosted.invalidateRenderer();
-            blur3_invalidateBlur();
-            if (tabsViewBackground != null) {
-                tabsViewBackground.invalidateDisplayList();
-            }
-            if (tabsView != null) {
-                tabsView.invalidate();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && org.telegram.messenger.LagramConfig.mainTabsBarGlass) {
+            final GlassSourceRenderNode activeSource = getActiveTabSource();
+            if (activeSource != null) {
+                activeSource.invalidateRenderer();
+                blur3_invalidateBlur();
+                if (tabsViewBackground != null) {
+                    tabsViewBackground.invalidateDisplayList();
+                }
+                if (tabsView != null) {
+                    tabsView.invalidate();
+                }
             }
         }
     }
