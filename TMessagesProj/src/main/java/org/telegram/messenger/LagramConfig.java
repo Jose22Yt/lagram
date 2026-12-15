@@ -1087,9 +1087,23 @@ public final class LagramConfig {
         return sb.toString();
     }
 
+    private static String cachedMainTabsOrderSource;
+    private static String[] cachedMainTabsOrderList;
+
     public static String[] getMainTabsOrderList() {
         ensureLoaded();
-        return sanitizeMainTabsOrder(mainTabsOrder).split(",");
+        String current = mainTabsOrder;
+        if (current == null || current.isEmpty()) {
+            current = MAIN_TABS_ORDER_DEFAULT;
+        }
+        if (cachedMainTabsOrderList != null && current.equals(cachedMainTabsOrderSource)) {
+            return cachedMainTabsOrderList;
+        }
+        String sanitized = sanitizeMainTabsOrder(current);
+        mainTabsOrder = sanitized;
+        cachedMainTabsOrderSource = sanitized;
+        cachedMainTabsOrderList = sanitized.split(",");
+        return cachedMainTabsOrderList;
     }
 
     public static void setMainTabsOrder(String order) {
@@ -1099,33 +1113,53 @@ public final class LagramConfig {
             return;
         }
         mainTabsOrder = sanitized;
+        cachedMainTabsOrderSource = sanitized;
+        cachedMainTabsOrderList = sanitized.split(",");
+        saveString("mainTabsOrder", mainTabsOrder);
+    }
+
+    public static void persistMainTabsOrder() {
+        ensureLoaded();
+        String sanitized = sanitizeMainTabsOrder(mainTabsOrder);
+        mainTabsOrder = sanitized;
+        cachedMainTabsOrderSource = sanitized;
+        cachedMainTabsOrderList = sanitized.split(",");
         saveString("mainTabsOrder", mainTabsOrder);
     }
 
     public static boolean swapMainTabsOrder(String keyA, String keyB) {
+        return swapMainTabsOrder(keyA, keyB, true);
+    }
+
+    public static boolean swapMainTabsOrder(String keyA, String keyB, boolean persist) {
         ensureLoaded();
         if (keyA == null || keyB == null || keyA.equals(keyB)) {
             return false;
         }
-        String[] list = getMainTabsOrderList();
+        String[] currentList = getMainTabsOrderList();
         int idxA = -1, idxB = -1;
-        for (int i = 0; i < list.length; i++) {
-            if (list[i].equals(keyA)) idxA = i;
-            if (list[i].equals(keyB)) idxB = i;
+        for (int i = 0; i < currentList.length; i++) {
+            if (currentList[i].equals(keyA)) idxA = i;
+            if (currentList[i].equals(keyB)) idxB = i;
         }
         if (idxA < 0 || idxB < 0 || idxA == idxB) {
             return false;
         }
+        String[] list = currentList.clone();
         String tmp = list[idxA];
         list[idxA] = list[idxB];
         list[idxB] = tmp;
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(64);
         for (int i = 0; i < list.length; i++) {
             if (i > 0) sb.append(',');
             sb.append(list[i]);
         }
         mainTabsOrder = sb.toString();
-        saveString("mainTabsOrder", mainTabsOrder);
+        cachedMainTabsOrderSource = mainTabsOrder;
+        cachedMainTabsOrderList = list;
+        if (persist) {
+            saveString("mainTabsOrder", mainTabsOrder);
+        }
         return true;
     }
 
@@ -2834,6 +2868,9 @@ public final class LagramConfig {
         mainTabsShowProfile = true;
         mainTabsShowSaved = false;
         mainTabsShowLagram = false;
+        mainTabsOrder = MAIN_TABS_ORDER_DEFAULT;
+        cachedMainTabsOrderSource = null;
+        cachedMainTabsOrderList = null;
         mainTabsShowLabels = true;
         mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
         mainTabsShowBadge = true;

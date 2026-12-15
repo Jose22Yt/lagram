@@ -1965,6 +1965,7 @@ public final class LagramSettingsComponents {
         private float downX, downY, lastTouchX;
         private float dragInitialCenterX, dragStartTouchX, desiredDragCenterX;
         private boolean pendingDragLayoutSync;
+        private boolean dragOrderChanged;
         private final Runnable longPressRunnable = this::startDraggingPressedTab;
 
         public RealMainTabsPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -2002,6 +2003,10 @@ public final class LagramSettingsComponents {
                     pendingDragLayoutSync = false;
                     float newCenter = draggingTab.getLeft() + draggingTab.getWidth() * 0.5f;
                     draggingTab.setTranslationX(desiredDragCenterX - newCenter);
+                    draggingTab.setScaleX(1.10f);
+                    draggingTab.setScaleY(1.10f);
+                    draggingTab.setAlpha(0.94f);
+                    draggingTab.setTranslationZ(dp(8));
                 }
             });
             stage.addView(capsuleRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
@@ -2039,6 +2044,7 @@ public final class LagramSettingsComponents {
         }
 
         private GlassTabView addTab(GlassTabView tab) {
+            capsuleRow.addTabToIgnoreClick(tab);
             capsuleRow.addView(tab);
             tab.setOnClickListener(v -> {
                 if (draggingTab == null) {
@@ -2113,6 +2119,8 @@ public final class LagramSettingsComponents {
             removeCallbacks(longPressRunnable);
             pressedTab = null;
             pendingDragLayoutSync = false;
+            final boolean commitOrder = dragOrderChanged;
+            dragOrderChanged = false;
             if (draggingTab != null) {
                 final GlassTabView tab = draggingTab;
                 draggingTab = null;
@@ -2130,6 +2138,10 @@ public final class LagramSettingsComponents {
             if (getParent() != null) {
                 getParent().requestDisallowInterceptTouchEvent(false);
             }
+            if (commitOrder) {
+                LagramConfig.persistMainTabsOrder();
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+            }
         }
 
         private void handleDragMove(float cellX) {
@@ -2143,6 +2155,10 @@ public final class LagramSettingsComponents {
 
             float currentLayoutCenter = draggingTab.getLeft() + halfW;
             draggingTab.setTranslationX(desiredDragCenterX - currentLayoutCenter);
+
+            if (pendingDragLayoutSync) {
+                return;
+            }
 
             int dragIdx = capsuleRow.indexOfChild(draggingTab);
             if (dragIdx < 0) {
@@ -2166,11 +2182,11 @@ public final class LagramSettingsComponents {
             if (swapTarget != null) {
                 String keyA = getTabKey(draggingTab);
                 String keyB = getTabKey(swapTarget);
-                if (LagramConfig.swapMainTabsOrder(keyA, keyB)) {
+                if (LagramConfig.swapMainTabsOrder(keyA, keyB, false)) {
+                    dragOrderChanged = true;
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                     pendingDragLayoutSync = true;
                     rebuildPreview();
-                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
                 }
             }
         }
