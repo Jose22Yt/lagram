@@ -496,9 +496,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (neutral) {
                 if (opaque) {
                     if (isDark) {
-                        cTop = 0xFF383B42;
-                        cMid = 0xFF26282E;
-                        cBot = 0xFF1C1E23;
+                        cTop = 0xFF424240;
+                        cMid = 0xFF363634;
+                        cBot = 0xFF2E2E2C;
                     } else {
                         cTop = 0xFFFFFFFF;
                         cMid = 0xFFF4F6F9;
@@ -507,9 +507,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 } else {
                     final float baseAlpha = Color.alpha(baseColor) / 255f;
                     if (isDark) {
-                        cTop = Theme.multAlpha(0xFF343432, Math.min(1f, baseAlpha * 0.98f));
-                        cMid = Theme.multAlpha(0xFF2E2E2C, baseAlpha);
-                        cBot = Theme.multAlpha(0xFF292927, Math.min(1f, baseAlpha * 1.02f));
+                        // Alpha-compensated charcoal gray (#60605E -> #50504E -> #444442 @ ~0.66) => composites to true #3F3F3D/#353533/#30302E carboncillo over #000
+                        cTop = Theme.multAlpha(0xFF60605E, Math.min(1f, baseAlpha * 1.04f));
+                        cMid = Theme.multAlpha(0xFF50504E, Math.min(1f, baseAlpha * 1.04f));
+                        cBot = Theme.multAlpha(0xFF444442, Math.min(1f, baseAlpha * 1.10f));
                     } else {
                         cTop = Theme.multAlpha(0xFFFFFFFF, Math.min(1f, baseAlpha * 1.04f));
                         cMid = Theme.multAlpha(0xFFF1F4F3, baseAlpha);

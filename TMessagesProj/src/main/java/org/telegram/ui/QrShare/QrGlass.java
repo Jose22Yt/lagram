@@ -260,16 +260,16 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Inner soft pillow melt (~1.8dp inward feather fusing seamlessly into #2E2E2C body)
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(2.0f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(3.8f));
-        topPaint.setAlpha(155);
+        // Subtle soft inward charcoal sheen for 3D pillow volume
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(1.6f), BlurMaskFilter.Blur.NORMAL));
+        topPaint.setStrokeWidth(dpf2(2.6f));
+        topPaint.setAlpha(95);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Outer silky tonal rim (~0.9dp inward, peak #8E8E8C at TL & #636363 at BR)
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(0.75f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(1.8f));
-        topPaint.setAlpha(235);
+        // Crisp 1.15dp diagonal shoulder catchlight rim (top-left + bottom-right only, dissolves cleanly into charcoal body)
+        topPaint.setMaskFilter(null);
+        topPaint.setStrokeWidth(dpf2(1.15f));
+        topPaint.setAlpha(245);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -346,11 +346,10 @@ public final class QrGlass {
             final float dBR = (float) Math.cos(th - Math.toRadians(45.0));  // +1 at bottom-right (4:30)
             final float sn = (float) Math.sin(th); // +1 at bottom (6h)
 
-            // Atomic-measured 360° angular profile from 63088.jpg (±3 RGB accuracy):
-            // TL 225° = 0.48 (#8E8E8C), T/L = 0.27 (#5B5B59), BR 45° = 0.29 (#636363), R/B = 0.17 (#474745), TR/BL = 0.04 (#393939).
-            final float tlDark = dTL > 0f ? 0.44f * (float) Math.pow(dTL, 1.8) : 0f;
-            final float brDark = dBR > 0f ? 0.25f * (float) Math.pow(dBR, 1.8) : 0f;
-            final float topDarkA = Math.min(1f, 0.04f + tlDark + brDark);
+            // Crisp diagonal shoulder catchlight matching 63088.jpg: TL 225° = 0.56, BR 45° = 0.36, TR/BL = 0.00 (dissolves cleanly).
+            final float tlDark = dTL > 0f ? 0.56f * (float) Math.pow(dTL, 2.2) : 0f;
+            final float brDark = dBR > 0f ? 0.36f * (float) Math.pow(dBR, 2.2) : 0f;
+            final float topDarkA = Math.min(1f, tlDark + brDark);
 
             final float tlLight = dTL > 0f ? 0.88f * (float) Math.pow(dTL, 1.8) : 0f;
             final float brLight = dBR > 0f ? 0.62f * (float) Math.pow(dBR, 1.8) : 0f;
