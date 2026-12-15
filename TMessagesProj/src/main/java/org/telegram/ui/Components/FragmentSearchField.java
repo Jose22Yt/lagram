@@ -186,18 +186,47 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
+    private org.telegram.ui.Components.blur3.drawable.GlassRimRenderer fallbackRimRenderer;
+    private org.telegram.ui.Components.blur3.drawable.GlassRim fallbackRimDark;
+    private org.telegram.ui.Components.blur3.drawable.GlassRim fallbackRimLight;
+    private float[] fallbackRimRadii;
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
         if (bg != null && (blurredBackgroundDrawable == null || blurredBackgroundDrawable.getAlpha() < 255)) {
-            bg.setBounds(
-                getPaddingLeft(),
-                getPaddingTop(),
-                getWidth() - getPaddingRight(),
-                getHeight() - getPaddingBottom()
-            );
+            final int l = getPaddingLeft();
+            final int t = getPaddingTop();
+            final int r = getWidth() - getPaddingRight();
+            final int b = getHeight() - getPaddingBottom();
+            bg.setBounds(l, t, r, b);
             bg.draw(canvas);
+            if (blurredBackgroundDrawable == null && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
+                final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
+                if (rimScale > 0.005f) {
+                    if (fallbackRimRenderer == null) {
+                        fallbackRimRenderer = new org.telegram.ui.Components.blur3.drawable.GlassRimRenderer();
+                        final float rad = dp(20);
+                        fallbackRimRadii = new float[]{rad, rad, rad, rad, rad, rad, rad, rad};
+                    }
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    final org.telegram.ui.Components.blur3.drawable.GlassRim rim;
+                    if (isDark) {
+                        if (fallbackRimDark == null) {
+                            fallbackRimDark = org.telegram.ui.Components.blur3.drawable.GlassRim.of(
+                                    135f, AndroidUtilities.dpf2(0.75f), 0x46FFFFFF, AndroidUtilities.dpf2(0.65f), 0x32FFFFFF, 0f, 0);
+                        }
+                        rim = fallbackRimDark;
+                    } else {
+                        if (fallbackRimLight == null) {
+                            fallbackRimLight = org.telegram.ui.Components.blur3.drawable.GlassRim.of(
+                                    135f, AndroidUtilities.dpf2(0.75f), 0xFFFFFFFF, AndroidUtilities.dpf2(0.65f), 0xE6FFFFFF, 0f, 0);
+                        }
+                        rim = fallbackRimLight;
+                    }
+                    fallbackRimRenderer.draw(canvas, l, t, r, b, fallbackRimRadii, rim, Math.min(1f, 0.45f * rimScale));
+                }
+            }
         }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setBounds(
@@ -216,7 +245,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         drawable.setPadding(dp(4));
         blurredBackgroundDrawable = drawable;
         final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        if (gs.isLiquidGlassEnabled || (gs.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) {
+        if (gs.isLiquidGlassEnabled || gs.isBlurEnabled) {
             setBlurredBackgroundVisibility(1f);
         }
     }
@@ -281,9 +310,15 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     @Override
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        bg = isSectionBackground ?
-            Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite)) :
-            Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
+        final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+        if (!gs.isBlurEnabled) {
+            bg = Theme.createRoundRectDrawable(dp(20),
+                org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false));
+        } else {
+            bg = isSectionBackground ?
+                Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite)) :
+                Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
+        }
         searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));

@@ -1552,8 +1552,9 @@ public class ItemOptions {
             return this;
         }
 
+        final org.telegram.utils.glass.GlassSettings ioGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
         if (!blurForMenu
-                && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
+                && (ioGs.isBlurEnabled || ioGs.isLiquidGlassEnabled)
                 && layout != null
                 && !(layout.getBackground() instanceof BlurredBackgroundDrawable)) {
             blurForMenu = true;

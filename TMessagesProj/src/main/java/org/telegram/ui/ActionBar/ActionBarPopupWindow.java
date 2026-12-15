@@ -133,6 +133,11 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         private int backgroundColor = Color.WHITE;
         protected Drawable backgroundDrawable;
+        private Paint lagramFlatBgPaint;
+        private org.telegram.ui.Components.blur3.drawable.GlassRimRenderer lagramPopupRimRenderer;
+        private org.telegram.ui.Components.blur3.drawable.GlassRim lagramPopupRimDark;
+        private org.telegram.ui.Components.blur3.drawable.GlassRim lagramPopupRimLight;
+        private float[] lagramPopupRimRadii;
 
         private boolean fitItems;
         private final Theme.ResourcesProvider resourcesProvider;
@@ -546,7 +551,66 @@ public class ActionBarPopupWindow extends PopupWindow {
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);
                     }
                     backgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    backgroundDrawable.draw(canvas);
+                    final boolean isBlurredPopupBg = backgroundDrawable instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+                    final org.telegram.utils.glass.GlassSettings popupGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                    if (!isBlurredPopupBg && !popupGs.isBlurEnabled && !popupGs.isLiquidGlassEnabled) {
+                        if (lagramFlatBgPaint == null) {
+                            lagramFlatBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        }
+                        final boolean isDarkPopup = backgroundColor != 0
+                                ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
+                                : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+                        final int flatColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDarkPopup, true);
+                        lagramFlatBgPaint.setColor(flatColor);
+                        lagramFlatBgPaint.setAlpha(applyAlpha ? backAlpha : 255);
+                        AndroidUtilities.rectTmp.set(
+                                AndroidUtilities.rectTmp2.left + bgPaddings.left,
+                                AndroidUtilities.rectTmp2.top + bgPaddings.top,
+                                AndroidUtilities.rectTmp2.right - bgPaddings.right,
+                                AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom
+                        );
+                        canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(12), dp(12), lagramFlatBgPaint);
+                    } else {
+                        backgroundDrawable.draw(canvas);
+                        if (!isBlurredPopupBg && popupGs.isLiquidGlassEnabled) {
+                            final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
+                            if (rimScale > 0.005f) {
+                                if (lagramPopupRimRenderer == null) {
+                                    lagramPopupRimRenderer = new org.telegram.ui.Components.blur3.drawable.GlassRimRenderer();
+                                    final float rad = dp(12);
+                                    lagramPopupRimRadii = new float[]{rad, rad, rad, rad, rad, rad, rad, rad};
+                                }
+                                final boolean isDarkPopup = backgroundColor != 0
+                                        ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
+                                        : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+                                final org.telegram.ui.Components.blur3.drawable.GlassRim rim;
+                                if (isDarkPopup) {
+                                    if (lagramPopupRimDark == null) {
+                                        lagramPopupRimDark = org.telegram.ui.Components.blur3.drawable.GlassRim.of(
+                                                135f, AndroidUtilities.dpf2(0.75f), 0x46FFFFFF, AndroidUtilities.dpf2(0.65f), 0x32FFFFFF, 0f, 0);
+                                    }
+                                    rim = lagramPopupRimDark;
+                                } else {
+                                    if (lagramPopupRimLight == null) {
+                                        lagramPopupRimLight = org.telegram.ui.Components.blur3.drawable.GlassRim.of(
+                                                135f, AndroidUtilities.dpf2(0.75f), 0xFFFFFFFF, AndroidUtilities.dpf2(0.65f), 0xE6FFFFFF, 0f, 0);
+                                    }
+                                    rim = lagramPopupRimLight;
+                                }
+                                final float baseAlpha = (applyAlpha ? backAlpha : 255) / 255f;
+                                lagramPopupRimRenderer.draw(
+                                        canvas,
+                                        AndroidUtilities.rectTmp2.left + bgPaddings.left,
+                                        AndroidUtilities.rectTmp2.top + bgPaddings.top,
+                                        AndroidUtilities.rectTmp2.right - bgPaddings.right,
+                                        AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom,
+                                        lagramPopupRimRadii,
+                                        rim,
+                                        Math.min(1f, baseAlpha * 0.45f * rimScale)
+                                );
+                            }
+                        }
+                    }
                     if (clipChildren) {
                         AndroidUtilities.rectTmp2.left += bgPaddings.left;
                         AndroidUtilities.rectTmp2.top += bgPaddings.top;
