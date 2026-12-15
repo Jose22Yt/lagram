@@ -297,6 +297,11 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         public void setBackgroundColor(int color) {
+            if (!org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
+                    && color != 0 && Color.alpha(color) >= 240) {
+                final boolean isDarkMenu = AndroidUtilities.computePerceivedBrightness(color) < 0.721f;
+                color = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDarkMenu, true);
+            }
             if (backgroundColor != color && backgroundDrawable != null) {
                 backgroundDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor = color, PorterDuff.Mode.MULTIPLY));
             }
