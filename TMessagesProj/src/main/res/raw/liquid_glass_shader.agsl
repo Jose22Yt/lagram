@@ -131,7 +131,7 @@ half4 main(in float2 fragCoord) {
 
   float peak40 = (250.0 - 14.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
   float3 tintLightRaw = float3(peak40) + 0.65 * gain40 * (float3(sr) - float3(hi40));
-  float3 tintLight = mix(tintLightRaw, float3(0.946, 0.962, 0.972), whiteBg * 0.65);
+  float3 tintLight = mix(tintLightRaw, float3(0.968, 0.975, 0.984), whiteBg * 0.58);
 
   float3 tint = mix(tintLight, tintDark, isDark);
   float baseWash = mix(
@@ -149,11 +149,12 @@ half4 main(in float2 fragCoord) {
     float botDepth = 1.0 - 0.10 * lowerCushion;
     col = clamp(col * botDepth + float3(topSpec, topSpec, topSpec * 1.08), 0.0, 1.0);
   } else {
-    float depthWeight = 0.026 + 0.048 * whiteBg;
-    col = clamp(col * (1.0 - depthWeight * lowerCushion), 0.0, 1.0);
+    float topGlow = (1.0 - smoothstep(-0.98, 0.18, yNorm)) * (0.028 + 0.024 * whiteBg) * lightHi;
+    float depthWeight = 0.016 + 0.014 * whiteBg;
+    col = clamp(col * (1.0 - depthWeight * lowerCushion) + float3(topGlow), 0.0, 1.0);
     if (isClean > 0.5 && rimZone > 0.01) {
       float fresnel = clamp(rimZone * rimZone * (0.14 + 0.08 * userRimBlur) * lightHi, 0.0, 0.45);
-      col = mix(col, float3(0.99, 0.995, 1.0), fresnel);
+      col = mix(col, float3(0.995, 0.997, 1.0), fresnel);
     }
   }
 

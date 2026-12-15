@@ -207,8 +207,8 @@ public final class GlassLabPixels {
 
                     final double outerBase = dark
                             ? (0.07 + 0.34 * side + 0.045 * (1f - up))
-                            : (0.018 + 0.355 * side + 0.012 * (1f - up));
-                    final float outer = (float) (outerBase * Math.exp(-Math.pow((d + 0.85) / 1.55, 2.0)));
+                            : (0.042 + 0.195 * side + 0.026 * (1f - up));
+                    final float outer = (float) (outerBase * Math.exp(-Math.pow((d + 0.80) / 1.42, 2.0)));
                     if (coverage == 0f && outer < 0.002f) {
                         reuse = false;
                         continue;
@@ -217,7 +217,7 @@ public final class GlassLabPixels {
                     final double line = dark
                             ? Math.exp(-Math.pow((depth - 1.15) * invSigma, 2.0)) * 1.05 * invSigma
                             : Math.exp(-Math.pow((depth - 1.45) * invSigma, 2.0)) * 1.39 * invSigma;
-                    final double shoulder = Math.exp(-depth / (dark ? (1.8 + 1.3 * up) : (6.5 + 2.5 * up)));
+                    final double shoulder = Math.exp(-depth / (dark ? (1.8 + 1.3 * up) : (8.0 + 3.2 * up)));
                     final double axial = Math.pow(Math.max(0.0, 1.0 - side), dark ? 0.85 : 0.94);
                     final float filament = bottom + (top - bottom) * up;
                     final float along = dx == 0f ? 0.5f : (x / w);
@@ -236,11 +236,8 @@ public final class GlassLabPixels {
 
                     gain = dx == 0f ? (float) (filament * 0.12 * (1f - 2f * up) * line) : 0f;
 
-                    final double occ = side * (12.0 * Math.exp(-depth / 1.8) + 3.8 * edge)
-                            + axial * (2.1 + 2.7 * up) * Math.exp(-Math.pow((depth - 16.0) / 10.0, 2.0));
-                    final double roll = depth / 13.0;
-                    final float shadow = clamp01((float) (occ / (dark ? 210.0 : 160.0)
-                            + (dark ? 0.0 : 0.014 * axial * roll * roll * Math.exp(2.0 - 2.0 * roll))));
+                    final double occ = side * (7.2 * Math.exp(-depth / 1.6) + 1.6 * edge);
+                    final float shadow = clamp01((float) (occ / (dark ? 220.0 : 210.0)));
 
                     transmission = coverage * (1f - shadow);
                     ink = shadow * coverage + outer * (1f - coverage);
