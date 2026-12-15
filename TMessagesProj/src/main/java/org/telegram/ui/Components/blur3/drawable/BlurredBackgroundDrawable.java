@@ -460,7 +460,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isBlurOnlyMode() {
-        return getGlassSettings().isBlurEnabled && !isLiquidGlassEffectEnabled();
+        return getGlassSettings().isBlurEnabled
+                && !isLiquidGlassEffectEnabled()
+                && Color.alpha(backgroundColor) < 255
+                && !(unwrap(source) instanceof GlassSourceColor);
     }
 
     private void drawRim(Canvas canvas, float alpha) {

@@ -69,6 +69,7 @@ public class DownscaleScrollableNoiseSuppressor {
         for (int a = 0; a < rectRenderNodes.size(); a++) {
             rectRenderNodes.get(a).applyBlurTuning();
         }
+        lastBlurTuningVersion = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
     }
@@ -203,6 +204,10 @@ public class DownscaleScrollableNoiseSuppressor {
         }
 
         public void setPrimaryEffectBlur(float radius) {
+            if (radius <= 0f) {
+                setPrimaryEffect(null);
+                return;
+            }
             final float downsampledRadiusX = downscaleRadius(radius, scaleX);
             final float downsampledRadiusY = downscaleRadius(radius, scaleY);
             if (downsampledRadiusX > 0f && downsampledRadiusY > 0f) {
@@ -217,6 +222,10 @@ public class DownscaleScrollableNoiseSuppressor {
         }
 
         public void setPrimaryEffectBlur(float radius, RenderEffect secondEffect) {
+            if (radius <= 0f) {
+                setPrimaryEffect(secondEffect);
+                return;
+            }
             final float downsampledRadiusX = downscaleRadius(radius, scaleX);
             final float downsampledRadiusY = downscaleRadius(radius, scaleY);
             if (downsampledRadiusX > 0f && downsampledRadiusY > 0f) {
