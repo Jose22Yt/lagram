@@ -1246,10 +1246,6 @@ public final class LagramSettingsComponents {
 
             private void drawRawBackdrop(Canvas canvas, int w, int h) {
                 drawRealWallpaper(canvas, w, h, false);
-                if (focusProgress > 0.01f) {
-                    scrimGlassPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, Math.round(58 * focusProgress)));
-                    canvas.drawRect(0, 0, w, h, scrimGlassPaint);
-                }
             }
 
             @Override
@@ -1282,6 +1278,10 @@ public final class LagramSettingsComponents {
                     canvas.drawRenderNode(blurNode);
                 } else {
                     drawRawBackdrop(canvas, w, h);
+                }
+                if (focusProgress > 0.01f) {
+                    scrimGlassPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, Math.round(58 * focusProgress)));
+                    canvas.drawRect(0, 0, w, h, scrimGlassPaint);
                 }
             }
         }
@@ -1541,7 +1541,6 @@ public final class LagramSettingsComponents {
                     .setDampingRatio(0.82f));
             focusSpring.addUpdateListener((animation, value, velocity) -> {
                 focusProgress = Utilities.clamp(value / 1000f, 0f, 1f);
-                backdropBlurSource.invalidateCache();
                 applyFocusVisuals();
             });
             focusSpring.start();

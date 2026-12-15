@@ -477,11 +477,13 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                     FileLog.e(e);
                 }
                 final String importedJson = content;
+                final boolean imported = LagramConfig.importFromJson(importedJson);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (getParentActivity() == null) {
                         return;
                     }
-                    if (LagramConfig.importBackupFileJson(importedJson)) {
+                    if (imported) {
+                        LagramConfig.applyBackupLiteModeFlags(importedJson);
                         notifyBulkSettingsChanged();
                         BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.LagramImportedToast)).show();
                     } else {

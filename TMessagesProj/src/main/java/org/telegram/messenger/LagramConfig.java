@@ -2482,7 +2482,19 @@ public final class LagramConfig {
         if (!importFromJson(cleaned)) {
             return false;
         }
+        applyBackupLiteModeFlags(cleaned);
+        return true;
+    }
+
+    public static void applyBackupLiteModeFlags(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return;
+        }
         try {
+            String cleaned = json.trim();
+            if (cleaned.startsWith("\uFEFF")) {
+                cleaned = cleaned.substring(1).trim();
+            }
             JSONObject obj = new JSONObject(cleaned);
             boolean hasBlur = obj.opt("_liteModeChatBlur") instanceof Boolean;
             boolean hasLiquid = obj.opt("_liteModeLiquidGlass") instanceof Boolean;
@@ -2505,7 +2517,6 @@ public final class LagramConfig {
         } catch (Exception e) {
             FileLog.e(e);
         }
-        return true;
     }
 
     public static boolean importFromJson(String json) {

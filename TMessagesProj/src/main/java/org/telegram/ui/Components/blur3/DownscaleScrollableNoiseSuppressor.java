@@ -69,7 +69,6 @@ public class DownscaleScrollableNoiseSuppressor {
         for (int a = 0; a < rectRenderNodes.size(); a++) {
             rectRenderNodes.get(a).applyBlurTuning();
         }
-        lastBlurTuningVersion = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
     }
@@ -97,6 +96,7 @@ public class DownscaleScrollableNoiseSuppressor {
         for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode(null);
         rectRenderNodes.clear();
         rectRenderNodesCount = 0;
+        lastBlurTuningVersion = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
     }
