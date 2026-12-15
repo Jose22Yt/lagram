@@ -75,20 +75,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int RESET_GLASS = 8;
     private static final int SLIDER_CORE_WARP = 10;
     private static final int SLIDER_SPATIAL_TWIST = 11;
-    private static final int PRESET_GLASS = 12;
-    private static final int SWITCH_CLEAN_CORNERS = 13;
-    private static final int SWITCH_CIRCULAR_CURVE = 14;
-    private static final int SLIDER_EDGE_BEND = 15;
-    private static final int SLIDER_RIM_SOFTNESS = 16;
-    private static final int SLIDER_LIGHT_HIGHLIGHT = 17;
-    private static final int SLIDER_DARK_HIGHLIGHT = 18;
-
     private static final String[] BACKDROP_NAMES = {
             "Fondo de chat actual", "Chat Verde", "Perfil Coral", "Perfil Morado", "Noche Oscura"
-    };
-
-    private static final String[] PRESET_NAMES = {
-            "iOS 27 Limpio", "Cristal Puro", "Seda Frosted", "Noche Brillante", "Original v40", "Personalizado"
     };
 
     private LiveGlassPreview preview;
@@ -382,16 +370,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
-        } else if (item.id == SWITCH_CLEAN_CORNERS) {
-            LagramConfig.setGlassCleanCorners(!LagramConfig.glassCleanCorners);
-            notifyGlassChanged();
-            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            return;
-        } else if (item.id == SWITCH_CIRCULAR_CURVE) {
-            LagramConfig.setGlassCircularCurve(!LagramConfig.glassCircularCurve);
-            notifyGlassChanged();
-            if (listView != null && listView.adapter != null) listView.adapter.update(true);
-            return;
+
         } else if (item.id == RESET_GLASS) {
             LagramConfig.resetLiquidGlassTuning();
             notifyGlassChanged();

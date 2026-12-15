@@ -470,7 +470,8 @@ public final class LagramConfig {
             glassLightHighlight = clampInt(prefs.getInt("glassLightHighlight", 100), 0, 200);
             glassDarkHighlight = clampInt(prefs.getInt("glassDarkHighlight", 100), 0, 200);
             glassCleanCorners = prefs.getBoolean("glassCleanCorners", true);
-            glassCircularCurve = prefs.getBoolean("glassCircularCurve", true);
+            prefs.getBoolean("glassCircularCurve", true);
+            glassCircularCurve = true;
             glassPreset = clampInt(prefs.getInt("glassPreset", 0), 0, 5);
             migrateBlurTuningIfNeeded(prefs);
             harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
@@ -1023,11 +1024,7 @@ public final class LagramConfig {
 
     public static void setGlassCircularCurve(boolean enabled) {
         ensureLoaded();
-        if (glassCircularCurve == enabled) return;
-        glassCircularCurve = enabled;
-        glassPreset = 5;
-        liquidGlassTuningVersion++;
-        scheduleGlassTuningSave();
+        glassCircularCurve = true;
     }
 
     public static void applyLiquidGlassPreset(int preset) {
@@ -1085,7 +1082,7 @@ public final class LagramConfig {
                 glassLightHighlight = 100;
                 glassDarkHighlight = 100;
                 glassCleanCorners = false;
-                glassCircularCurve = false;
+                glassCircularCurve = true;
                 break;
             case 0: // iOS 27 Limpio (default aprobado)
             default:
