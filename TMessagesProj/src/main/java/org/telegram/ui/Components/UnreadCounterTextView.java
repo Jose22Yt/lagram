@@ -56,6 +56,33 @@ public class UnreadCounterTextView extends View {
     private boolean rollChangedWords;
     private StaticLayout rollPrefix, rollOut, rollIn;
     private float rollPrefixWidth, rollOutWidth;
+    private Runnable onContentWidthChanged;
+    private int lastReportedContentWidth = -1;
+
+    public void setOnContentWidthChanged(Runnable listener) {
+        onContentWidthChanged = listener;
+    }
+
+    public int getContentWidth() {
+        int w = layoutTextWidth;
+        if (icon != null) {
+            w += icon.getIntrinsicWidth() + AndroidUtilities.dp(6);
+        }
+        if (circleWidth > 0) {
+            w += circleWidth + AndroidUtilities.dp(6);
+        }
+        return w;
+    }
+
+    private void notifyContentWidthChanged() {
+        final int w = getContentWidth();
+        if (w != lastReportedContentWidth) {
+            lastReportedContentWidth = w;
+            if (onContentWidthChanged != null) {
+                onContentWidthChanged.run();
+            }
+        }
+    }
 
     public void setRollChangedWords(boolean roll) {
         rollChangedWords = roll;
@@ -115,6 +142,7 @@ public class UnreadCounterTextView extends View {
         icon = null;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
+        notifyContentWidthChanged();
         invalidate();
 
         rollPrefix = rollOut = rollIn = null;
@@ -152,6 +180,7 @@ public class UnreadCounterTextView extends View {
         icon = null;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
+        notifyContentWidthChanged();
         invalidate();
     }
 
@@ -161,6 +190,7 @@ public class UnreadCounterTextView extends View {
         icon = null;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth + 1, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
+        notifyContentWidthChanged();
         invalidate();
     }
 
@@ -170,6 +200,7 @@ public class UnreadCounterTextView extends View {
         this.icon = icon;
         textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth + 1, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
         setContentDescription(text);
+        notifyContentWidthChanged();
         invalidate();
     }
 
@@ -222,6 +253,7 @@ public class UnreadCounterTextView extends View {
                     circleWidth = newWidth;
                 }
             }
+            notifyContentWidthChanged();
             invalidate();
         }
     }

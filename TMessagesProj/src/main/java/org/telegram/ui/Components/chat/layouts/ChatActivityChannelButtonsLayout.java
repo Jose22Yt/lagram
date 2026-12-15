@@ -22,7 +22,9 @@ import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
+import org.telegram.ui.Components.UnreadCounterTextView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
@@ -191,7 +193,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        checkContainerPaddings(false);
+        checkContainerPaddings(false, MeasureSpec.getSize(widthMeasureSpec));
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         checkButtonsPositionsAndVisibility();
@@ -230,6 +232,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             return;
         }
         if (id == WRAPPING_BUTTON_ANIMATOR_ID) {
+            checkContainerPaddings(true, getMeasuredWidth());
             checkButtonsPositionsAndVisibility();
             invalidate();
         }
@@ -241,7 +244,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         }
 
         if (animatorId == VISIBILITY_ANIMATOR_ID) {
-            checkContainerPaddings(true);
+            checkContainerPaddings(true, getMeasuredWidth());
             checkButtonsPositionsAndVisibility();
             invalidate();
         }
@@ -271,15 +274,74 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     }
 
     private float totalWidthLeft, totalWidthRight;
+    private final float[] tmpCompactInsets = new float[2];
 
-    private void checkContainerPaddings(boolean canRequestLayout) {
-        int paddingLeft = dp(7), paddingRight = dp(7);
+    /**
+     * Prevents the channel bottom pill (e.g. "Añadido a Chats" / "Mute") from stretching across the
+     * entire bottom width when side buttons are absent, keeping it compact, balanced, and centered.
+     */
+    private void computeCompactPillInsets(int measuredWidth, float buttonsLeft, float buttonsRight, float[] outExtra) {
+        outExtra[0] = 0f;
+        outExtra[1] = 0f;
+        if (measuredWidth <= 0 || container == null || getVisibility() != VISIBLE || container.getVisibility() != VISIBLE) {
+            return;
+        }
+        if (animatorWrappingButton.getFloatValue() > 0.01f) {
+            return;
+        }
+        UnreadCounterTextView unreadView = null;
+        for (int i = 0; i < container.getChildCount(); ++i) {
+            final View child = container.getChildAt(i);
+            if (child instanceof UnreadCounterTextView) {
+                if (child.getVisibility() != GONE) {
+                    unreadView = (UnreadCounterTextView) child;
+                }
+            } else if (!(child instanceof RadialProgressView) && child.getVisibility() == VISIBLE) {
+                return;
+            }
+        }
+        if (unreadView == null) {
+            return;
+        }
+        final int contentW = unreadView.getContentWidth();
+        if (contentW <= 0) {
+            return;
+        }
+        final float minVisualLeft = dp(7) + buttonsLeft;
+        final float maxVisualRight = measuredWidth - dp(7) - buttonsRight;
+        final float slotWidth = maxVisualRight - minVisualLeft;
+        if (slotWidth <= 0f) {
+            return;
+        }
+        final float desiredW = Math.max(dp(156), contentW + dp(48));
+        if (slotWidth - desiredW < dp(16)) {
+            return;
+        }
+        final float pillW = Math.min(slotWidth, desiredW);
+        final float idealLeft = (measuredWidth - pillW) / 2f;
+        final float visualLeft = Math.max(minVisualLeft, Math.min(idealLeft, maxVisualRight - pillW));
+        final float visualRight = visualLeft + pillW;
+        outExtra[0] = Math.max(0f, visualLeft - minVisualLeft);
+        outExtra[1] = Math.max(0f, maxVisualRight - visualRight);
+    }
+
+    public void onCenterContentWidthChanged() {
+        checkContainerPaddings(true, getMeasuredWidth());
+        checkButtonsPositionsAndVisibility();
+        invalidate();
+    }
+
+    private void checkContainerPaddings(boolean canRequestLayout, int measuredWidth) {
+        if (container == null) {
+            return;
+        }
+        float buttonsLeft = 0f, buttonsRight = 0f;
         for (final int buttonId : buttonsOrderLeft) {
             final ButtonHolder holder = buttonHolders[buttonId];
             if (holder == null) {
                 continue;
             }
-            paddingLeft += Math.round(holder.visibilityAnimator.getFloatValue() * dp(44 + 10)); // [CHANNEL-BAR]
+            buttonsLeft += holder.visibilityAnimator.getFloatValue() * dp(44 + 10); // [CHANNEL-BAR]
         }
 
         for (final int buttonId : buttonsOrderRight) {
@@ -287,8 +349,12 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingRight += Math.round(holder.visibilityAnimator.getFloatValue() * dp(44 + 10));
+            buttonsRight += holder.visibilityAnimator.getFloatValue() * dp(44 + 10);
         }
+
+        computeCompactPillInsets(measuredWidth, buttonsLeft, buttonsRight, tmpCompactInsets);
+        final int paddingLeft = dp(7) + Math.round(buttonsLeft + tmpCompactInsets[0]);
+        final int paddingRight = dp(7) + Math.round(buttonsRight + tmpCompactInsets[1]);
 
         final MarginLayoutParams lp = (MarginLayoutParams) container.getLayoutParams();
 
@@ -363,6 +429,11 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         }
 
         final float wrapping = animatorWrappingButton.getFloatValue();
+        if (wrapping <= 0.01f && getMeasuredWidth() > 0) {
+            computeCompactPillInsets(getMeasuredWidth(), totalWidthLeft, totalWidthRight, tmpCompactInsets);
+            totalWidthLeft += tmpCompactInsets[0];
+            totalWidthRight += tmpCompactInsets[1];
+        }
         if (wrapping > 0 && getMeasuredWidth() > 0) {
             float left = getMeasuredWidth(), right = 0;
             for (int i = 0; i < getContainer().getChildCount(); ++i) {
@@ -401,6 +472,9 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     public void setVisibility(int visibility) {
         super.setVisibility(visibility);
         updateWrappingVisible(false);
+        checkContainerPaddings(true, getMeasuredWidth());
+        checkButtonsPositionsAndVisibility();
+        invalidate();
     }
 
     @Override

@@ -8777,6 +8777,11 @@ public class ChatActivity extends BaseFragment implements
             }
         };
         bottomChannelButtonsLayout.getContainer().addView(bottomOverlayChatText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 0));
+        bottomOverlayChatText.setOnContentWidthChanged(() -> {
+            if (bottomChannelButtonsLayout != null) {
+                bottomChannelButtonsLayout.onCenterContentWidthChanged();
+            }
+        });
         bottomOverlayChatText.setOnClickListener(view -> {
             if (getParentActivity() == null || pullingDownOffset != 0) {
                 return;
