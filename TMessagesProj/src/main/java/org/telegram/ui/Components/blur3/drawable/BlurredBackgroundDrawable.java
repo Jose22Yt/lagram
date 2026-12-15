@@ -379,6 +379,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         } else if (defaultShadowRadius >= 0) {
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
+        if (labEnabled()) {
+            // The chat's appearance controls the base, even on a white wallpaper.
+            labDark = labTheme != null ? labTheme.isDark() : Theme.isCurrentThemeDark();
+            // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
+            backgroundColor = Color.TRANSPARENT;
+            strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
+            outlineWidth = 0;
+            shadowColor = labDark ? 0x80000000 : 0x1a233728;
+            setShadowParams(dpf2(labDark ? 6f : 5.4f), 0, dpf2(labDark ? 3.2f : 1.8f));
+        }
         rimFromColors = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.onColorsChanged();
@@ -888,6 +898,27 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Liquid glass and the glass settings */
 
+    // Opt in only from the chat controls. Other surfaces keep their existing material.
+    private int labRole;
+    private PearlV4 labLayer;
+    private boolean labDark;
+    private Theme.ResourcesProvider labTheme;
+
+    public void setGlassLabRole(int role, Theme.ResourcesProvider provider) {
+        if (labRole == role && labTheme == provider) return;
+        labTheme = provider;
+        labRole = role;
+        labLayer = null;
+        implInvalidated = true;
+        updateColors();
+        invalidateDisplayList();
+        invalidateSelf();
+    }
+
+    private boolean labEnabled() {
+        return labRole != 0 && colorProvider != null;
+    }
+
     private boolean liquidGlassEffectAllowed;
     private int glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
     private int glassTuningVersion = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
@@ -1031,7 +1062,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         impl.draw(canvas, drawn);
-        drawRim(canvas, getAlpha() / 255f);
+        if (labEnabled()) {
+            if (labLayer == null) labLayer = new PearlV4();
+            labLayer.draw(org.telegram.messenger.ApplicationLoader.applicationContext.getAssets(),
+                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
+        } else {
+            drawRim(canvas, getAlpha() / 255f);
+        }
     }
 
     private static GlassSource softwareSource(GlassSource source) {
