@@ -8,6 +8,7 @@ import android.graphics.RuntimeShader;
 import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.R;
 
 import java.util.Arrays;
@@ -56,6 +57,8 @@ public class LiquidGlassEffect {
     private float intensity;
     private float index;
     private int foregroundColor;
+    private boolean isDark;
+    private int lastTuningVersion = -1;
 
     private float arrowHeight, arrowTipRadius, arrowFilletRadius, arrowStripe;
     private float arrowAxisX, arrowAxisY, arrowDirX, arrowDirY;
@@ -103,6 +106,28 @@ public class LiquidGlassEffect {
         float nodeOffsetX, float nodeOffsetY,
         int downsample
     ) {
+        update(
+            width, height, bodyX, bodyY,
+            radiusLeftTop, radiusRightTop, radiusRightBottom, radiusLeftBottom,
+            thickness, intensity, index, foregroundColor,
+            nodeOffsetX, nodeOffsetY, downsample, false
+        );
+    }
+
+    public void update(
+        float width, float height,
+        float bodyX, float bodyY,
+        float radiusLeftTop, float radiusRightTop, float radiusRightBottom, float radiusLeftBottom,
+
+        float thickness,
+        float intensity,
+        float index,
+        int foregroundColor,
+
+        float nodeOffsetX, float nodeOffsetY,
+        int downsample,
+        boolean isDark
+    ) {
         if (radiusLeftTop + radiusLeftBottom > height) {
             float a = radiusLeftTop / (radiusLeftTop + radiusLeftBottom);
             radiusLeftTop = height * a;
@@ -126,6 +151,8 @@ public class LiquidGlassEffect {
             Math.abs(this.intensity - intensity) > 0.1f ||
             Math.abs(this.index - index) > 0.1f ||
             this.foregroundColor != foregroundColor ||
+            this.isDark != isDark ||
+            this.lastTuningVersion != LagramConfig.liquidGlassTuningVersion ||
             arrowChanged
         ) {
             arrowChanged = false;
@@ -160,7 +187,29 @@ public class LiquidGlassEffect {
             shader.setFloatUniform("refract_intensity", this.intensity = intensity);
             shader.setFloatUniform("refract_index", this.index = index);
             shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
-            if (shader == arrowShader) {
+            this.isDark = isDark;
+            this.lastTuningVersion = LagramConfig.liquidGlassTuningVersion;
+            if (shader == plainShader) {
+                shader.setFloatUniform(
+                    "optical_a",
+                    isDark ? 1f : 0f,
+                    Math.max(0f, Math.min(1f, LagramConfig.glassEdgeBend / 100f)),
+                    Math.max(0f, Math.min(1f, LagramConfig.glassRimSoftness / 100f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassSpatialCoreWarp / 100f))
+                );
+                shader.setFloatUniform(
+                    "optical_b",
+                    Math.max(0f, Math.min(2f, LagramConfig.glassSpatialTwist / 100f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassInteriorFill / 50f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassLightHighlight / 100f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassDarkHighlight / 100f))
+                );
+                shader.setFloatUniform(
+                    "optical_c",
+                    LagramConfig.glassCircularCurve ? 2.0f : 2.14f,
+                    LagramConfig.glassCleanCorners ? 1.0f : 0.0f
+                );
+            } else if (shader == arrowShader) {
                 shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
                 shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
             }

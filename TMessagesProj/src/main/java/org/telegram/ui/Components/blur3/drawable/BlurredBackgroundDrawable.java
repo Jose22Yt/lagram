@@ -466,18 +466,38 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 && !(unwrap(source) instanceof GlassSourceColor);
     }
 
+    private boolean isDarkGlassSurface() {
+        final boolean hasBg = Color.alpha(backgroundColor) > 0;
+        return hasBg
+                ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
+                : (Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark());
+    }
+
     private void drawRim(Canvas canvas, float alpha) {
         final boolean liquidOn = isLiquidGlassEffectEnabled();
         final boolean blurOnly = isBlurOnlyMode();
         if (!liquidOn && !blurOnly) {
             return;
         }
+        if (liquidOn && !boundProps.hasArrow() && boundProps.radiiAreSame
+                && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
+            if (org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim <= 0) {
+                return;
+            }
+            final float radius = Math.min(boundProps.radii[0], Math.min(boundProps.body.width(), boundProps.body.height()) / 2f);
+            final int role = boundProps.body.height() > dp(68)
+                    ? GlassLabPixels.ROLE_CARD
+                    : (boundProps.body.width() > boundProps.body.height() * 2.2f ? GlassLabPixels.ROLE_FIELD : GlassLabPixels.ROLE_CONTROL);
+            if (GlassLabPixels.draw(canvas, boundProps.body, radius, role, isDarkGlassSurface(), alpha)) {
+                return;
+            }
+        }
         if (blurOnly) {
-            final float rimScale = Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
+            final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
             if (rimScale <= 0.005f) {
                 return;
             }
-            alpha *= rimScale;
+            alpha = Math.min(1f, alpha * rimScale);
         }
         final Rect r = boundProps.boundsWithPadding;
         final boolean qrActive = isLagramQrGlassActive();
@@ -1470,7 +1490,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         boundProps.liquidIndex,
                         backgroundColor,
                         tx, ty,
-                        downsample
+                        downsample,
+                        isDarkGlassSurface()
                     );
                 }
 
@@ -1522,16 +1543,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         @Override
         void draw(Canvas canvas, GlassSource source) {
             final boolean blurOnly = isBlurOnlyMode();
-            final boolean tuningChanged = blurOnly
+            final boolean hasLiquid = liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33;
+            final boolean tuningChanged = (blurOnly || hasLiquid)
                     && lastRecordedTuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
             if (!hasDisplayList() || invalidated || tuningChanged) {
                 record();
             }
 
-            final float blurShadowScale = blurOnly
+            final float shadowScale = (blurOnly || hasLiquid)
                     ? Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f))
                     : 1f;
-            final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha * blurShadowScale;
+            final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha * shadowScale;
             final int color = Theme.multAlpha(shadowColor, effectiveShadowAlpha);
             if (Color.alpha(color) != 0) {
                 if (color != lastShadowColor || shadowLayerRadius != lastShadowRadius

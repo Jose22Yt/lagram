@@ -76,9 +76,20 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int RESET_GLASS = 8;
     private static final int SLIDER_CORE_WARP = 10;
     private static final int SLIDER_SPATIAL_TWIST = 11;
+    private static final int PRESET_GLASS = 12;
+    private static final int SWITCH_CLEAN_CORNERS = 13;
+    private static final int SWITCH_CIRCULAR_CURVE = 14;
+    private static final int SLIDER_EDGE_BEND = 15;
+    private static final int SLIDER_RIM_SOFTNESS = 16;
+    private static final int SLIDER_LIGHT_HIGHLIGHT = 17;
+    private static final int SLIDER_DARK_HIGHLIGHT = 18;
 
     private static final String[] BACKDROP_NAMES = {
             "Fondo de chat actual", "Chat Verde", "Perfil Coral", "Perfil Morado", "Noche Oscura"
+    };
+
+    private static final String[] PRESET_NAMES = {
+            "iOS 27 Limpio", "Cristal Puro", "Seda Frosted", "Noche Brillante", "Original v40", "Personalizado"
     };
 
     private LiveGlassPreview preview;
@@ -239,14 +250,146 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "Liquid Glass (Telegram original)",
-                    "Vidrio líquido oficial de Telegram sin modificaciones",
+                    "Liquid Glass (iOS 27)",
+                    "Vidrio líquido transparente con refracción óptica limpia y brillo especular",
                     liquidEnabled
             ));
         }
         items.add(UItem.asShadow(liquidEnabled
-                ? "Liquid Glass usa el motor original de Telegram. Desactívalo para personalizar el Desenfoque."
+                ? "Motor óptico Liquid Glass activo en barras, píldoras, bolitas y menús con adaptación para Modo Claro y Oscuro."
                 : null));
+
+        if (Build.VERSION.SDK_INT >= 33 && liquidEnabled) {
+            items.add(UItem.asHeader("Estilo y geometría"));
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    PRESET_GLASS,
+                    R.drawable.msg_theme,
+                    "Preset de Liquid Glass",
+                    PRESET_NAMES,
+                    Math.max(0, Math.min(PRESET_NAMES.length - 1, LagramConfig.glassPreset)),
+                    which -> {
+                        if (which == LagramConfig.glassPreset) return;
+                        LagramConfig.applyLiquidGlassPreset(which);
+                        notifyGlassChanged();
+                        if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                    }
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    SWITCH_CLEAN_CORNERS,
+                    R.drawable.msg_photo_blur,
+                    "Esquinas y bolitas limpias",
+                    "Suaviza el borde curvo para evitar ruido y rayas al hacer scroll",
+                    LagramConfig.glassCleanCorners
+            ));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    SWITCH_CIRCULAR_CURVE,
+                    R.drawable.msg_theme,
+                    "Curva circular iOS 27",
+                    "Cápsulas circulares suaves en lugar de esquinas cuadradas clásicas",
+                    LagramConfig.glassCircularCurve
+            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("Refracción y desenfoque"));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_EDGE_BEND,
+                    "Curvatura de refracción",
+                    0, 100, LagramConfig.glassEdgeBend, 38, "%",
+                    value -> {
+                        if (value == LagramConfig.glassEdgeBend) return;
+                        LagramConfig.setGlassEdgeBend(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_RIM_SOFTNESS,
+                    "Suavizado de esquinas y bolitas",
+                    0, 100, LagramConfig.glassRimSoftness, 72, "%",
+                    value -> {
+                        if (value == LagramConfig.glassRimSoftness) return;
+                        LagramConfig.setGlassRimSoftness(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_CORE_WARP,
+                    "Borrosidad / Desenfoque",
+                    0, 200, LagramConfig.glassSpatialCoreWarp, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassSpatialCoreWarp) return;
+                        LagramConfig.setGlassSpatialCoreWarp(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_SPATIAL_TWIST,
+                    "Saturación óptica",
+                    0, 200, LagramConfig.glassSpatialTwist, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassSpatialTwist) return;
+                        LagramConfig.setGlassSpatialTwist(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("Transparencia, brillos y sombras"));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_FILL,
+                    "Transparencia / Velo del vidrio",
+                    0, 100, LagramConfig.glassInteriorFill, 50, "%",
+                    value -> {
+                        if (value == LagramConfig.glassInteriorFill) return;
+                        LagramConfig.setGlassInteriorFill(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_WHITE_RIM,
+                    "Brillo del filo especular",
+                    0, 200, LagramConfig.glassTopBottomWhiteRim, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassTopBottomWhiteRim) return;
+                        LagramConfig.setGlassTopBottomWhiteRim(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_BLACK_RIM,
+                    "Intensidad de sombras",
+                    0, 100, LagramConfig.glassSideBlackRim, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassSideBlackRim) return;
+                        LagramConfig.setGlassSideBlackRim(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(UItem.asShadow(null));
+
+            items.add(UItem.asHeader("Resalte por modo"));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_LIGHT_HIGHLIGHT,
+                    "Resalte en Modo Claro",
+                    0, 200, LagramConfig.glassLightHighlight, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassLightHighlight) return;
+                        LagramConfig.setGlassLightHighlight(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_DARK_HIGHLIGHT,
+                    "Resalte en Modo Oscuro",
+                    0, 200, LagramConfig.glassDarkHighlight, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassDarkHighlight) return;
+                        LagramConfig.setGlassDarkHighlight(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Liquid Glass"));
+            items.add(UItem.asShadow(null));
+        }
 
         if (Build.VERSION.SDK_INT >= 31 && blurEnabled && !liquidEnabled) {
             items.add(UItem.asHeader("Personalizar Desenfoque"));
@@ -283,7 +426,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
                     "Brillo del borde",
-                    0, 100, LagramConfig.glassTopBottomWhiteRim, 100, "%",
+                    0, 200, LagramConfig.glassTopBottomWhiteRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
                         LagramConfig.setGlassTopBottomWhiteRim(value);
@@ -342,6 +485,16 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 flags &= ~LiteMode.FLAG_LIQUID_GLASS;
             }
             LiteMode.setAllFlags(flags);
+            notifyGlassChanged();
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            return;
+        } else if (item.id == SWITCH_CLEAN_CORNERS) {
+            LagramConfig.setGlassCleanCorners(!LagramConfig.glassCleanCorners);
+            notifyGlassChanged();
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            return;
+        } else if (item.id == SWITCH_CIRCULAR_CURVE) {
+            LagramConfig.setGlassCircularCurve(!LagramConfig.glassCircularCurve);
             notifyGlassChanged();
             if (listView != null && listView.adapter != null) listView.adapter.update(true);
             return;
@@ -757,10 +910,14 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 return;
             }
             if (forLiquidGlass) {
-                float radius = Math.max(0.5f, dp(6f));
-                RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
-                RenderEffect sat = RenderNodeEffects.getSaturationX3RenderEffect();
-                blurNode.setRenderEffect(sat != null ? RenderEffect.createChainEffect(sat, blur) : blur);
+                lastAppliedBlurWarp = LagramConfig.glassSpatialCoreWarp;
+                float pct = Math.max(0f, Math.min(200f, LagramConfig.glassSpatialCoreWarp));
+                if (pct <= 1f) {
+                    blurNode.setRenderEffect(null);
+                } else {
+                    float radius = Math.max(0.5f, AndroidUtilities.dpf2(1.4f * (pct / 100f)));
+                    blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+                }
                 return;
             }
             lastAppliedBlurWarp = LagramConfig.glassSpatialCoreWarp;
@@ -807,8 +964,12 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 float sb = rawSource.stageB > rawSource.stageT ? rawSource.stageB : bottom;
                 int w = Math.max(1, Math.round(sr - sl));
                 int h = Math.max(1, Math.round(sb - st));
-                if (!forLiquidGlass && (lastAppliedBlurWarp != LagramConfig.glassSpatialCoreWarp
-                        || lastAppliedBlurTwist != LagramConfig.glassSpatialTwist)) {
+                if (forLiquidGlass) {
+                    if (lastAppliedBlurWarp != LagramConfig.glassSpatialCoreWarp) {
+                        applyEffect();
+                    }
+                } else if (lastAppliedBlurWarp != LagramConfig.glassSpatialCoreWarp
+                        || lastAppliedBlurTwist != LagramConfig.glassSpatialTwist) {
                     applyEffect();
                 }
                 if (dirty || !blurNode.hasDisplayList() || cachedW != w || cachedH != h) {

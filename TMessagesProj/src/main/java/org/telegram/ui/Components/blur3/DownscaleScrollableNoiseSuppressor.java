@@ -57,10 +57,12 @@ public class DownscaleScrollableNoiseSuppressor {
         return pct <= 0.5f ? 0f : dpf2(18f * (pct / 100f));
     }
 
+    private float getLiquidGlassBlurRadiusPx() {
+        final float pct = Math.max(0f, Math.min(200f, org.telegram.messenger.LagramConfig.glassSpatialCoreWarp));
+        return pct <= 1f ? 0f : dpf2(1.4f * (pct / 100f));
+    }
+
     private void syncBlurTuningIfNeeded() {
-        if (isLiquidGlassEnabled) {
-            return;
-        }
         final int ver = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
         if (lastBlurTuningVersion == ver) {
             return;
@@ -509,20 +511,19 @@ public class DownscaleScrollableNoiseSuppressor {
 
         private SourcePart() {
             if (isLiquidGlassEnabled) {
-                // Original Telegram Liquid Glass capture pipeline (upstream DrKLO/Telegram 13.4.6)
+                // Lagram iOS 27 optical Liquid Glass capture pipeline: crisp 2x scale + subtle tunable pre-blur
+                // (optical softening, saturation & anti-noise run inside liquid_glass_shader.agsl)
                 if (simpleMode) {
                     renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
-                    renderNodesForGlass.setScale(4, 4);
-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());
+                    renderNodesForGlass.setScale(2, 2);
                 } else {
                     renderNodesForGlass = new DownscaledRenderNode("glass", 1, true);
-                    renderNodesForGlass.setScale(4, 4);
-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f));
-                    renderNodesForGlass.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
+                    renderNodesForGlass.setScale(2, 2);
                 }
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(8, 8);
                 renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
+                applyBlurTuning();
             } else if (simpleMode) {
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(4, 4);
@@ -537,7 +538,20 @@ public class DownscaleScrollableNoiseSuppressor {
         }
 
         private void applyBlurTuning() {
-            if (isLiquidGlassEnabled || renderNodesForBlur == null) {
+            if (isLiquidGlassEnabled) {
+                if (renderNodesForGlass == null) {
+                    return;
+                }
+                final float radiusPx = getLiquidGlassBlurRadiusPx();
+                if (simpleMode) {
+                    renderNodesForGlass.setPrimaryEffectBlur(radiusPx, null);
+                } else {
+                    renderNodesForGlass.setPrimaryEffectBlur(radiusPx);
+                    renderNodesForGlass.setSecondaryEffect(0, null);
+                }
+                return;
+            }
+            if (renderNodesForBlur == null) {
                 return;
             }
             final float radiusPx = getBlurRadiusPx();

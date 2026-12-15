@@ -8,40 +8,157 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float4 foreground_color_premultiplied;
 
-half sdfRect(half2 p, half4 r) {
-  r.xy = (p.x > 0.0) ? r.xy : r.zw;
-  r.x  = (p.y > 0.0) ? r.x  : r.y;
-  half2 q = abs(p) - size + r.x;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
-}
+// Lagram iOS 27 Optical Liquid Glass uniforms:
+// optical_a: x = is_dark (0/1), y = bend_strength (0..1), z = rim_softness (0..1), w = blur_strength (0..2)
+// optical_b: x = saturation (0..2), y = transparency_wash (0..2), z = light_highlight (0..2), w = dark_highlight (0..2)
+// optical_c: x = curve_exp (2.0 circular iOS 27 / 2.14 classic), y = clean_rim (1.0 clean / 0.0 raw v40)
+uniform float4 optical_a;
+uniform float4 optical_b;
+uniform float2 optical_c;
 
-half4 srcOver(half4 src, half4 dst) {
-    half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
-    float outA = src.a + (1.0 - src.a) * dst.a;
-    return half4(outRGB, outA);
+half3 sampleClamped(float2 uv, float2 minUV, float2 maxUV) {
+  return img.eval(clamp(uv, minUV, maxUV)).rgb;
 }
 
 half4 main(in float2 fragCoord) {
-  half2 p = fragCoord - center;
-  half sdRaw = sdfRect(p, radius);
-  half2 uv = fragCoord;
-  // past the edge the lens goes on as at the edge: the outline clips it, but a downsampled glass is upscaled over it
-  half sd = min(sdRaw, 0.0);
-  half sdX = sdfRect(p + half2(1.0, 0.0), radius);
-  half sdY = sdfRect(p + half2(0.0, 1.0), radius);
+  float2 p = fragCoord - center;
+  float2 minUV = center - size + 0.5;
+  float2 maxUV = center + size - 0.5;
 
-  half n_cos = max(thickness + sd, 0.0) / thickness;
-  half n_cos2 = n_cos * n_cos;
-  half n_sin = sqrt(1.0 - n_cos2);
-  half3 normal = normalize(half3((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos, n_sin));
+  // Select per-corner radius (rRightBottom, rRightTop, rLeftBottom, rLeftTop)
+  float2 rPair = (p.x > 0.0) ? radius.xy : radius.zw;
+  float cornerR = (p.y > 0.0) ? rPair.x : rPair.y;
+  float r40 = max(1.0, min(cornerR, min(size.x, size.y)));
 
-  half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
-  half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
-  half refract_length = (h + 8.0 * thickness) / -refract_vec.z;
+  float exp40 = optical_c.x;
+  float isClean = optical_c.y;
+  float isDark = optical_a.x;
+  float userBend = optical_a.y;
+  float userRimBlur = optical_a.z;
+  float userBlur = optical_a.w;
+  float userSat = optical_b.x;
+  float userWash = optical_b.y;
+  float lightHi = optical_b.z;
+  float darkHi = optical_b.w;
 
-  uv += refract_vec.xy * refract_length * refract_intensity;
-  // on a small shape the edge samples past the far side: stay within the shape, whatever the grid of a downsampled node
-  uv = clamp(uv, center - size + 0.5, center + size - 0.5);
+  float2 v = max(abs(p) - size + r40, 0.0);
+  float len40 = (v.x > 0.0001 && v.y > 0.0001)
+    ? ((exp40 <= 2.01) ? length(v) : pow(pow(v.x, exp40) + pow(v.y, exp40), 1.0 / exp40))
+    : (v.x + v.y);
+  float tRim = clamp(len40 / r40, 0.0, 1.0);
 
-  return srcOver(half4(foreground_color_premultiplied), img.eval(uv));
+  float pillAspect = size.x / max(size.y, 1.0);
+  float isDisk = 1.0 - smoothstep(1.04, 1.22, pillAspect);
+  float capCurve = len40 > 0.001 ? clamp(v.x / len40, 0.0, 1.0) : 0.0;
+  float yNorm = clamp(p.y / max(size.y, 1.0), -1.0, 1.0);
+
+  float rimStart = mix(
+    mix(0.34, 0.26, isDisk),
+    mix(0.54, 0.48, isDisk),
+    isClean
+  );
+  float rimZone = smoothstep(rimStart, 0.98, tRim);
+  float centerCore = 1.0 - rimZone;
+
+  float bendScale = clamp(refract_intensity, 0.0, 1.5);
+  float2 shift = float2(0.0);
+  if (bendScale > 0.001 && len40 > 0.001 && rimZone > 0.001) {
+    float rimCurve = mix(
+      rimZone * rimZone * (1.22 - 0.32 * rimZone),
+      rimZone * rimZone * (1.0 - 0.26 * rimZone),
+      isClean
+    );
+    float nx = (v.x <= 0.0001) ? 0.0 : sign(p.x) * ((exp40 <= 2.01) ? (v.x / len40) : pow(v.x / len40, exp40 - 1.0));
+    float ny = (v.y <= 0.0001) ? 0.0 : sign(p.y) * ((exp40 <= 2.01) ? (v.y / len40) : pow(v.y / len40, exp40 - 1.0));
+    float pillStr = mix(mix(0.28, 0.38, capCurve), 0.26 + 0.08 * capCurve, isClean);
+    float diskTarget = mix(0.42, 0.34, isClean);
+    float lensStr = mix(pillStr, diskTarget, isDisk) * mix(1.0, userBend, isClean);
+    float rimMag = r40 * bendScale * lensStr * rimCurve;
+    shift = -float2(nx, ny) * rimMag;
+  }
+
+  float2 rx = fragCoord + shift;
+  half3 c0 = sampleClamped(rx, minUV, maxUV);
+
+  // 13-tap 2-ring Gaussian optical smoothing kernel (anti-noise at curved corners & orbs)
+  float dpUnit = max(r40 / 22.0, 0.5) * max(0.0, userBlur);
+  float rimR1 = mix(0.55, 1.25 + 1.55 * userRimBlur, isClean);
+  float rimR2 = mix(1.05, 2.35 + 2.65 * userRimBlur, isClean);
+  float r1 = mix(rimR1, 1.15, centerCore) * dpUnit;
+  float r2 = mix(rimR2, 2.20, centerCore) * dpUnit;
+  float d2 = r2 * 0.7071;
+
+  half3 sr = c0;
+  if (dpUnit > 0.02) {
+    half3 inSum =
+      sampleClamped(rx + float2(r1, r1 * 0.42), minUV, maxUV) +
+      sampleClamped(rx - float2(r1, r1 * 0.42), minUV, maxUV) +
+      sampleClamped(rx + float2(-r1 * 0.42, r1), minUV, maxUV) +
+      sampleClamped(rx + float2(r1 * 0.42, -r1), minUV, maxUV);
+
+    half3 outSum =
+      sampleClamped(rx + float2(r2, 0.0), minUV, maxUV) +
+      sampleClamped(rx - float2(r2, 0.0), minUV, maxUV) +
+      sampleClamped(rx + float2(0.0, r2), minUV, maxUV) +
+      sampleClamped(rx - float2(0.0, r2), minUV, maxUV) +
+      sampleClamped(rx + float2(d2, d2), minUV, maxUV) +
+      sampleClamped(rx + float2(-d2, d2), minUV, maxUV) +
+      sampleClamped(rx + float2(d2, -d2), minUV, maxUV) +
+      sampleClamped(rx - float2(d2, d2), minUV, maxUV);
+
+    half3 gCol = 0.16 * c0 + 0.11 * inSum + 0.05 * outSum;
+    float kG = mix(mix(0.28, 0.92, centerCore), 0.86 + 0.12 * userRimBlur, isClean);
+    sr = mix(c0, gCol, half(clamp(kG, 0.0, 1.0)));
+  }
+
+  // Adaptive optical luminance, saturation & crystal clarity
+  float y40 = dot(float3(sr), float3(0.2126, 0.7152, 0.0722));
+  float hi40 = max(sr.r, max(sr.g, sr.b));
+  float lo40 = min(sr.r, min(sr.g, sr.b));
+  float gain40 = min(0.55, 56.0 / max(1.0, 255.0 * (hi40 - lo40)));
+
+  float baseSat = mix(1.14, 1.18, isDark) * userSat;
+  float3 tone = mix(
+    clamp(float3(sr) * 1.015 + 0.008, 0.0, 1.0),
+    clamp(float3(sr) * 1.08 + float3(0.012, 0.012, 0.014), 0.0, 1.0),
+    isDark
+  );
+  float toneLum = dot(tone, float3(0.2126, 0.7152, 0.0722));
+  float3 br = clamp(float3(toneLum) + (tone - float3(toneLum)) * baseSat, 0.0, 1.0);
+
+  float whiteBg = smoothstep(0.74, 0.96, y40);
+  float3 tintDark = clamp(float3(28.0 / 255.0) + 0.45 * gain40 * (float3(sr) - float3(y40)), 14.0 / 255.0, 52.0 / 255.0);
+
+  float peak40 = (250.0 - 14.0 * smoothstep(195.0, 249.0, y40 * 255.0)) / 255.0;
+  float3 tintLightRaw = float3(peak40) + 0.65 * gain40 * (float3(sr) - float3(hi40));
+  float3 tintLight = mix(tintLightRaw, float3(0.946, 0.962, 0.972), whiteBg * 0.65);
+
+  float3 tint = mix(tintLight, tintDark, isDark);
+  float baseWash = mix(
+    0.13 + 0.12 * clamp((140.0 - 255.0 * y40) / 115.0, 0.0, 1.0) + 0.08 * whiteBg,
+    0.17 + 0.08 * smoothstep(0.0, 0.35, y40),
+    isDark
+  );
+  float wash = clamp(baseWash * userWash, 0.0, 0.88);
+  float3 col = mix(br, tint, wash);
+
+  // Subtle vertical optical depth + theme-aware luminous highlight (zero grey aura in dark mode)
+  float lowerCushion = smoothstep(-0.10, 0.98, yNorm);
+  if (isDark > 0.5) {
+    float topSpec = (1.0 - smoothstep(-0.95, 0.05, yNorm)) * 0.045 * darkHi;
+    float botDepth = 1.0 - 0.10 * lowerCushion;
+    col = clamp(col * botDepth + float3(topSpec, topSpec, topSpec * 1.08), 0.0, 1.0);
+  } else {
+    float depthWeight = 0.026 + 0.048 * whiteBg;
+    col = clamp(col * (1.0 - depthWeight * lowerCushion), 0.0, 1.0);
+    if (isClean > 0.5 && rimZone > 0.01) {
+      float fresnel = clamp(rimZone * rimZone * (0.14 + 0.08 * userRimBlur) * lightHi, 0.0, 0.45);
+      col = mix(col, float3(0.99, 0.995, 1.0), fresnel);
+    }
+  }
+
+  // Blend subtle explicit tint only if caller passed a colored foreground overlay
+  float fgA = foreground_color_premultiplied.a * 0.25 * clamp(userWash, 0.0, 1.5);
+  float3 outRGB = foreground_color_premultiplied.rgb * (0.25 * clamp(userWash, 0.0, 1.5)) + col * (1.0 - fgA);
+  return half4(half3(clamp(outRGB, 0.0, 1.0)), 1.0);
 }
