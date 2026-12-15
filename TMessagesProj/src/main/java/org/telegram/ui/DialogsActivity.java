@@ -2924,7 +2924,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     return;
                 }
                 accountInstance.getDownloadController().loadDownloadingFiles();
-            }, 250);
+            }, 450);
             AndroidUtilities.runOnUIThread(() -> {
                 if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
                     return;
@@ -2934,7 +2934,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 messagesController.loadUserInfo(accountInstance.getUserConfig().getCurrentUser(), false, 0);
                 accountInstance.getContactsController().checkInviteText();
                 accountInstance.getMediaDataController().checkAllMedia(false);
-            }, 400);
+            }, 700);
             AndroidUtilities.runOnUIThread(() -> {
                 if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
                     return;
@@ -2942,7 +2942,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 for (String emoji : messagesController.diceEmojies) {
                     accountInstance.getMediaDataController().loadStickersByEmojiOrName(emoji, true, true);
                 }
-            }, 650);
+            }, 1100);
         }
     }
 

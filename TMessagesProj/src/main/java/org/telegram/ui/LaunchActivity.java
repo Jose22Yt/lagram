@@ -418,6 +418,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
+        if (UserConfig.getInstance(currentAccount).isClientActivated()) {
+            // Start reading the first 100 cached chats on storageQueue in parallel with Theme & UI inflation.
+            DialogsActivity.loadDialogs(AccountInstance.getInstance(currentAccount));
+        }
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
             registerDebugThemeReceiver();
         }

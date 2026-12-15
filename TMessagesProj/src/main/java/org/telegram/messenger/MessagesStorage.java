@@ -417,8 +417,8 @@ public class MessagesStorage extends BaseController {
         checkDeferredIndexes();
         loadDialogFilters();
         // Let the initial chat list cache read (getDialogs) win storageQueue ahead of unread/pending scans.
-        storageQueue.postRunnable(this::loadUnreadMessages, 120);
-        storageQueue.postRunnable(this::loadPendingTasks, 200);
+        storageQueue.postRunnable(this::loadUnreadMessages, 350);
+        storageQueue.postRunnable(this::loadPendingTasks, 500);
         try {
             openSync.countDown();
         } catch (Throwable ignore) {
