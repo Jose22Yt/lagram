@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -268,14 +269,16 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Ultra-soft smoked bevel feather (~1.5dp inward, zero chalkiness)
-        topPaint.setStrokeWidth(dpf2(3.0f));
-        topPaint.setAlpha(20);
+        // Soft tonal 3D pillow bevel that fuses seamlessly into the smoked graphite body (NO hard white glass wire)
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(2.6f), BlurMaskFilter.Blur.NORMAL));
+        topPaint.setStrokeWidth(dpf2(4.6f));
+        topPaint.setAlpha(58);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Razor-fine silky silver diagonal catchlight (~0.85dp inward, peak ~#6B6B6B over #2E2E2E)
-        topPaint.setStrokeWidth(dpf2(1.7f));
-        topPaint.setAlpha(92);
+        // Delicate melted tonal highlight along top-left & bottom-right curves (~0.9dp soft feather, warm-neutral graphite #A8A8A5)
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(0.85f), BlurMaskFilter.Blur.NORMAL));
+        topPaint.setStrokeWidth(dpf2(1.6f));
+        topPaint.setAlpha(74);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -313,14 +316,16 @@ public final class QrGlass {
 
         cv.save();
         cv.clipPath(clip);
-        // Soft pearl diagonal bevel feather (~1.6dp inward)
-        topPaint.setStrokeWidth(dpf2(3.2f));
-        topPaint.setAlpha(52);
+        // Soft 3D pearl pillow bevel that melts smoothly into the frosted white body (NO hard wireframe stroke)
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(2.8f), BlurMaskFilter.Blur.NORMAL));
+        topPaint.setStrokeWidth(dpf2(5.0f));
+        topPaint.setAlpha(130);
         cv.drawRoundRect(e, rg, rg, topPaint);
 
-        // Crisp pure-white diagonal catchlight (~0.9dp inward)
+        // Silky melted pure-white top-left & bottom-right pillow highlight
+        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(0.9f), BlurMaskFilter.Blur.NORMAL));
         topPaint.setStrokeWidth(dpf2(1.8f));
-        topPaint.setAlpha(225);
+        topPaint.setAlpha(190);
         cv.drawRoundRect(e, rg, rg, topPaint);
         cv.restore();
 
@@ -364,7 +369,7 @@ public final class QrGlass {
             final float botDarkA = sn > 0f ? (float) Math.pow(sn, 1.8) : 0f;
             final float botLightA = sn > 0f ? (float) Math.pow(sn, 1.7) : 0f;
 
-            topDarkCols[i] = (((int) (255 * topDarkA + 0.5f)) << 24) | 0xFFFFFF;
+            topDarkCols[i] = (((int) (255 * topDarkA + 0.5f)) << 24) | 0xB4B4B0;
             botDarkCols[i] = ((int) (255 * botDarkA + 0.5f)) << 24;
             topLightCols[i] = (((int) (255 * topLightA + 0.5f)) << 24) | 0xFFFFFF;
             botLightCols[i] = (((int) (255 * botLightA + 0.5f)) << 24) | 0x0F172A;
