@@ -423,11 +423,13 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider hint(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                final boolean lg = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-                final float alpha = lg ? 0.72f : 0.76f;
+                final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                if (!gs.isBlurEnabled) {
+                    return IOS27_OFF_CHARCOAL_CARD;
+                }
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = 0xFF282828;
-                return isDark ? Theme.multAlpha(0xFF1A1B1E, lg ? 0.68f : 0.9f) : solveSrcColor(colorBg, colorTarget, alpha);
+                return isDark ? Theme.multAlpha(0xFF1A1B1E, 0.9f) : solveSrcColor(colorBg, colorTarget, 0.76f);
             })
             .setStrokeColorTop(0x33FFFFFF, 0x33FFFFFF)
             .setStrokeColorBottom(0x1AFFFFFF, 0x1AFFFFFF)
@@ -478,7 +480,7 @@ public class BlurredBackgroundProviderImpl {
 
     public static BlurredBackgroundProvider photoViewerMenu(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-                .setBackgroundColor((r, isDark) -> 0x40000000)
+                .setBackgroundColor((r, isDark) -> !org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled ? IOS27_OFF_CHARCOAL_CARD : 0x40000000)
                 .setStrokeColorTop(0x28FFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0x14FFFFFF, 0x14FFFFFF)
                 .setStrokeWidth(dpf2(2 / 3f), dpf2(2 / 3f))
@@ -546,6 +548,9 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static boolean checkBlurEnabled(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
+        if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
+            return false;
+        }
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final boolean isLight = !isDark;
         boolean blurEnabled = SharedConfig.chatBlurEnabled();

@@ -59,6 +59,10 @@ public final class ProfileButtonsGlass {
     public static final BlurredBackgroundColorProvider NO_COLORS = new BlurredBackgroundColorProvider() {
         @Override
         public int getShadowColor() {
+            final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
+            if (!gs.isBlurEnabled && !gs.isLiquidGlassEnabled) {
+                return 0;
+            }
             return 0x28000000;
         }
 
@@ -69,7 +73,8 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
-            if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
+            if (!gs.isBlurEnabled && !gs.isLiquidGlassEnabled) {
                 return 0;
             }
             if (org.telegram.messenger.LagramConfig.profileV2Enabled
@@ -81,7 +86,8 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorBottom() {
-            if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
+            if (!gs.isBlurEnabled && !gs.isLiquidGlassEnabled) {
                 return 0;
             }
             if (org.telegram.messenger.LagramConfig.profileV2Enabled
@@ -341,8 +347,8 @@ public final class ProfileButtonsGlass {
             if (simple < 1f) {
                 final boolean blurEnabled = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
                 if (!blurEnabled) {
-                    // iOS 27 charcoal pill tone when blur & liquid glass are OFF (keeps white profile icons crisp)
-                    dimPaint.setColor(photoProgress > 0.05f ? 0xDC2B2D32 : org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL);
+                    // Solid opaque graphite charcoal pill tone (zero transparency even over expanded photos)
+                    dimPaint.setColor(org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL);
                     canvas.drawRect(left, top, right, bottom, dimPaint);
                 } else {
                     final boolean photo = photoSource != null && canvas.isHardwareAccelerated();

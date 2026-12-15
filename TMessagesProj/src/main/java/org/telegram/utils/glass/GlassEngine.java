@@ -339,7 +339,7 @@ public class GlassEngine {
             flags |= FLAG_INVALIDATED_LITE_MODE | FLAG_INVALIDATED_POSITIONS;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 for (DownscaleScrollableNoiseSuppressor suppressor : downscaleScrollableNoiseSuppressors) {
-                    suppressor.updateGlassSettings(glassSettings.isLiquidGlassEnabled);
+                    suppressor.updateGlassSettings(false);
                 }
             }
             // a glass may go over to a source without a capture and back
@@ -691,8 +691,9 @@ public class GlassEngine {
     private static int glassSettingsGenerationId;
 
     private static void checkGlassSettings() {
-        final boolean isBlurEnabled = LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR));
-        final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, isBlurEnabled, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+        final boolean rawBlur = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, rawBlur, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+        final boolean isBlurEnabled = !isLiquidGlassEnabled && LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, rawBlur);
         final boolean isHarmonyInBlurMode = org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
 
         final boolean glassSettingsInvalidated = glassSettings == null

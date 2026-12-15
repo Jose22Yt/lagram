@@ -127,12 +127,9 @@ public class LagramHeaderSearchPillView extends LinearLayout {
                 setBackground(blurredBackground);
             }
         } else {
-            final int fillColor = isDark
-                    ? (bgColor == 0xFF000000 ? 0xFF1A1D22 : ColorUtils.blendARGB(bgColor, 0xFFFFFFFF, 0.085f))
-                    : (bgColor == 0xFFFFFFFF ? 0xFFEEF2F6 : ColorUtils.blendARGB(bgColor, 0xFF000000, 0.055f));
-            final int strokeColor = isDark ? 0x18FFFFFF : 0x18000000;
+            final int fillColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
             solidBackground.setColor(fillColor);
-            solidBackground.setStroke(Math.max(1, (int) dpf2(1f)), strokeColor);
+            solidBackground.setStroke(0, 0);
             if (getBackground() != solidBackground) {
                 setBackground(solidBackground);
             }

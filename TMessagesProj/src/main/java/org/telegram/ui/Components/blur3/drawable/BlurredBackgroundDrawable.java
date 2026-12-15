@@ -355,13 +355,31 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
 
         backgroundColor = colorProvider.getBackgroundColor();
-        shadowColor = colorProvider.getShadowColor();
-        strokeColorTop = colorProvider.getStrokeColorTop();
-        strokeColorBottom = colorProvider.getStrokeColorBottom();
-        // the outline and the shadow may follow the theme too (e.g. compact mode's glass)
-        outlineShadowColor = colorProvider.getOutlineShadowColor();
-        outlineColor = colorProvider.getOutlineColor();
-        outlineWidth = colorProvider.getOutlineWidth();
+        final GlassSettings gs = getGlassSettings();
+        final boolean flatNoEffects = !gs.isBlurEnabled && !gs.isLiquidGlassEnabled;
+        if (flatNoEffects) {
+            shadowColor = 0;
+            strokeColorTop = 0;
+            strokeColorBottom = 0;
+            outlineShadowColor = 0;
+            outlineColor = 0;
+            outlineWidth = 0f;
+        } else {
+            final float shadowScale = gs.isLiquidGlassEnabled
+                    ? Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f))
+                    : 1f;
+            shadowColor = shadowScale < 0.999f
+                    ? Theme.multAlpha(colorProvider.getShadowColor(), shadowScale)
+                    : colorProvider.getShadowColor();
+            strokeColorTop = colorProvider.getStrokeColorTop();
+            strokeColorBottom = colorProvider.getStrokeColorBottom();
+            // the outline and the shadow may follow the theme too (e.g. compact mode's glass)
+            outlineShadowColor = shadowScale < 0.999f
+                    ? Theme.multAlpha(colorProvider.getOutlineShadowColor(), shadowScale)
+                    : colorProvider.getOutlineShadowColor();
+            outlineColor = colorProvider.getOutlineColor();
+            outlineWidth = colorProvider.getOutlineWidth();
+        }
         if (colorProvider instanceof BlurredBackgroundProvider) {
             final BlurredBackgroundProvider provider = (BlurredBackgroundProvider) colorProvider;
             setShadowParams(provider.getShadowRadius(), provider.getShadowDx(), provider.getShadowDy());
@@ -474,31 +492,28 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
-        final boolean liquidOn = isLiquidGlassEffectEnabled();
+        final GlassSettings gs = getGlassSettings();
+        final boolean solidGlassOn = gs.isLiquidGlassEnabled;
         final boolean blurOnly = isBlurOnlyMode();
-        if (!liquidOn && !blurOnly) {
-            if (!getGlassSettings().isBlurEnabled && Color.alpha(backgroundColor) == 255 && colorProvider != null) {
-                final Rect r = boundProps.boundsWithPadding;
-                if (boundProps.hasArrow()) {
-                    rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha * 0.45f);
-                } else {
-                    rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), alpha * 0.45f);
-                }
-            }
+        if (!solidGlassOn && !blurOnly) {
             return;
         }
-        if (liquidOn && !boundProps.hasArrow() && boundProps.radiiAreSame
-                && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
-            if (org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim <= 0) {
+        if (solidGlassOn) {
+            if (colorProvider == null) {
                 return;
             }
-            final float radius = Math.min(boundProps.radii[0], Math.min(boundProps.body.width(), boundProps.body.height()) / 2f);
-            final int role = boundProps.body.height() > dp(68)
-                    ? GlassLabPixels.ROLE_CARD
-                    : (boundProps.body.width() > boundProps.body.height() * 2.2f ? GlassLabPixels.ROLE_FIELD : GlassLabPixels.ROLE_CONTROL);
-            if (GlassLabPixels.draw(canvas, boundProps.body, radius, role, isDarkGlassSurface(), alpha)) {
+            final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
+            if (rimScale <= 0.005f) {
                 return;
             }
+            final float rimAlpha = Math.min(1f, alpha * 0.45f * rimScale);
+            final Rect r = boundProps.boundsWithPadding;
+            if (boundProps.hasArrow()) {
+                rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), rimAlpha);
+            } else {
+                rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), rimAlpha);
+            }
+            return;
         }
         if (blurOnly) {
             final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
@@ -866,18 +881,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isLiquidGlassEffectEnabled() {
-        return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
+        return getGlassSettings().isLiquidGlassEnabled;
     }
 
     private boolean isShaderEffectEnabled() {
-        return isLiquidGlassEffectEnabled();
+        return false;
     }
 
     private GlassSource pickSource() {
-        if (!getGlassSettings().isBlurEnabled) {
+        final GlassSettings gs = getGlassSettings();
+        if (!gs.isBlurEnabled || gs.isLiquidGlassEnabled) {
             return staticSource;
         }
-        return isLiquidGlassEffectEnabled() ? glassSource : frostedSource;
+        return frostedSource;
     }
 
     @Override
@@ -905,6 +921,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         final int tuning = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
         if (glassTuningVersion != tuning) {
             glassTuningVersion = tuning;
+            updateColors();
             if (renderNodeImpl != null) {
                 renderNodeImpl.invalidate();
             }
