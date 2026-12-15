@@ -364,31 +364,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
 
         backgroundColor = colorProvider.getBackgroundColor();
-        final GlassSettings gs = getGlassSettings();
-        final boolean flatNoEffects = !gs.isBlurEnabled && !gs.isLiquidGlassEnabled;
-        if (flatNoEffects) {
-            shadowColor = 0;
-            strokeColorTop = 0;
-            strokeColorBottom = 0;
-            outlineShadowColor = 0;
-            outlineColor = 0;
-            outlineWidth = 0f;
-        } else {
-            final float shadowScale = gs.isLiquidGlassEnabled
-                    ? Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f))
-                    : 1f;
-            shadowColor = shadowScale < 0.999f
-                    ? Theme.multAlpha(colorProvider.getShadowColor(), shadowScale)
-                    : colorProvider.getShadowColor();
-            strokeColorTop = colorProvider.getStrokeColorTop();
-            strokeColorBottom = colorProvider.getStrokeColorBottom();
-            // the outline and the shadow may follow the theme too (e.g. compact mode's glass)
-            outlineShadowColor = shadowScale < 0.999f
-                    ? Theme.multAlpha(colorProvider.getOutlineShadowColor(), shadowScale)
-                    : colorProvider.getOutlineShadowColor();
-            outlineColor = colorProvider.getOutlineColor();
-            outlineWidth = colorProvider.getOutlineWidth();
-        }
+        shadowColor = colorProvider.getShadowColor();
+        strokeColorTop = colorProvider.getStrokeColorTop();
+        strokeColorBottom = colorProvider.getStrokeColorBottom();
+        // the outline and the shadow may follow the theme too (e.g. compact mode's glass)
+        outlineShadowColor = colorProvider.getOutlineShadowColor();
+        outlineColor = colorProvider.getOutlineColor();
+        outlineWidth = colorProvider.getOutlineWidth();
         if (colorProvider instanceof BlurredBackgroundProvider) {
             final BlurredBackgroundProvider provider = (BlurredBackgroundProvider) colorProvider;
             setShadowParams(provider.getShadowRadius(), provider.getShadowDx(), provider.getShadowDy());
@@ -500,54 +482,85 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 : (Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark());
     }
 
-    private void drawRim(Canvas canvas, float alpha) {
-        final GlassSettings gs = getGlassSettings();
-        final boolean solidGlassOn = gs.isLiquidGlassEnabled;
-        final boolean blurOnly = isBlurOnlyMode();
-        if (!solidGlassOn && !blurOnly) {
-            return;
-        }
-        if (solidGlassOn) {
-            if (colorProvider == null) {
-                return;
-            }
-            final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
-            if (rimScale <= 0.005f) {
-                return;
-            }
-            final float rimAlpha = Math.min(1f, alpha * 0.45f * rimScale);
-            final Rect r = boundProps.boundsWithPadding;
-            if (boundProps.hasArrow()) {
-                rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), rimAlpha);
+    private static final float[] SCULPTED_STOPS = new float[] { 0f, 0.45f, 1f };
+    private final Paint sculptedTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int sculptedGradH = -1;
+    private int sculptedGradBaseColor;
+    private boolean sculptedGradDark;
+    private boolean sculptedGradOpaque;
+
+    private Paint getSculptedTintPaint(int baseColor, int heightPx, boolean isDark, boolean opaque) {
+        final int h = Math.max(1, heightPx);
+        if (sculptedGradH != h || sculptedGradBaseColor != baseColor || sculptedGradDark != isDark || sculptedGradOpaque != opaque) {
+            sculptedGradH = h;
+            sculptedGradBaseColor = baseColor;
+            sculptedGradDark = isDark;
+            sculptedGradOpaque = opaque;
+            final int r = Color.red(baseColor);
+            final int g = Color.green(baseColor);
+            final int b = Color.blue(baseColor);
+            final boolean neutral = (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b))) <= 28;
+            final int cTop, cMid, cBot;
+            if (neutral) {
+                if (opaque) {
+                    if (isDark) {
+                        cTop = 0xFF383B42;
+                        cMid = 0xFF26282E;
+                        cBot = 0xFF1C1E23;
+                    } else {
+                        cTop = 0xFFFFFFFF;
+                        cMid = 0xFFF4F6F9;
+                        cBot = 0xFFE6E9EE;
+                    }
+                } else {
+                    final float baseAlpha = Color.alpha(baseColor) / 255f;
+                    if (isDark) {
+                        cTop = Theme.multAlpha(0xFF3A3D44, Math.min(1f, baseAlpha * 0.90f));
+                        cMid = Theme.multAlpha(0xFF26282E, baseAlpha);
+                        cBot = Theme.multAlpha(0xFF1B1D22, Math.min(1f, baseAlpha * 1.10f));
+                    } else {
+                        cTop = Theme.multAlpha(0xFFFFFFFF, Math.min(1f, baseAlpha * 1.06f));
+                        cMid = Theme.multAlpha(0xFFF4F6F9, baseAlpha);
+                        cBot = Theme.multAlpha(0xFFE6E9EE, Math.max(0f, baseAlpha * 0.96f));
+                    }
+                }
             } else {
-                rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), rimAlpha);
+                final int a = Color.alpha(baseColor);
+                final int topRgb = ColorUtils.blendARGB(baseColor | 0xFF000000, Color.WHITE, isDark ? 0.12f : 0.18f);
+                final int botRgb = ColorUtils.blendARGB(baseColor | 0xFF000000, Color.BLACK, isDark ? 0.14f : 0.06f);
+                cTop = (topRgb & 0x00FFFFFF) | (a << 24);
+                cMid = baseColor;
+                cBot = (botRgb & 0x00FFFFFF) | (a << 24);
             }
+            sculptedTintPaint.setShader(new LinearGradient(
+                    0f, 0f, 0f, h,
+                    new int[] { cTop, cMid, cBot },
+                    SCULPTED_STOPS,
+                    Shader.TileMode.CLAMP));
+        }
+        return sculptedTintPaint;
+    }
+
+    private void drawRim(Canvas canvas, float alpha) {
+        if (alpha <= 0.004f) {
             return;
         }
-        if (blurOnly) {
-            final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
-            if (rimScale <= 0.005f) {
-                return;
-            }
-            alpha = Math.min(1f, alpha * rimScale);
+        if (rim == null && strokeColorTop == 0 && strokeColorBottom == 0 && (outlineColor == 0 || outlineWidth <= 0f)) {
+            return;
         }
         final Rect r = boundProps.boundsWithPadding;
         final boolean qrActive = isLagramQrGlassActive();
         if (qrActive && !boundProps.hasArrow() && boundProps.radiiAreSame && boundProps.body.width() > 0 && boundProps.body.height() > 0) {
             final float radius = Math.min(boundProps.radii[0], Math.min(boundProps.body.width(), boundProps.body.height()) / 2f);
-            // Native round controls and sheets use the same attached QR edge. Explicit
-            // custom rims keep their own colors/angle through GlassRimRenderer below.
             final int group = boundProps.body.height() > dp(68) ? QrGlass.RIM_SHEET : QrGlass.RIM_BIG;
             final boolean explicitQrRim = rim != null && rim.hasRing();
             final boolean hasBg = Color.alpha(backgroundColor) > 0;
             if ((usesLagramQrGlassRim() && hasBg) || explicitQrRim) {
-                final boolean isDarkSurface = hasBg
-                        ? (Color.red(backgroundColor) * 299 + Color.green(backgroundColor) * 587 + Color.blue(backgroundColor) * 114) < 128000
-                        : (Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark());
+                final boolean isDarkSurface = isDarkGlassSurface();
+                QrGlass.drawTopSheen(canvas, boundProps.body, radius, isDarkSurface, alpha);
                 if (isDarkSurface && QrGlass.drawDarkRim(canvas, boundProps.body, radius, alpha)) {
                     return;
                 }
-                QrGlass.drawTopSheen(canvas, boundProps.body, radius, isDarkSurface, alpha);
             }
             if (usesLagramQrGlassRim() && QrGlass.drawRim(canvas, boundProps.body, radius, group, alpha)) {
                 return;
@@ -1353,6 +1366,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private boolean outerRecordedOpaque;
         private boolean outerRecordedHasLiquid;
         private int outerRecordedBgColor;
+        private int outerRecordedW;
+        private int outerRecordedH;
         private LiquidGlassEffect liquidGlassEffect;
         private int lastRecordedTuningVersion = -1;
         private boolean invalidated = true;
@@ -1543,32 +1558,33 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 renderNodeFill.endRecording();
             }
 
-            // Outer renderNode only wraps renderNodeFill (or a solid fill): avoid re-recording its display list on every 120Hz scroll tick.
-            int tunedBlurOverlay = backgroundColor;
-            if (!isOpaque && !hasLiquid && getGlassSettings().isBlurEnabled && Color.alpha(backgroundColor) != 0) {
-                final float fillMult = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassInteriorFill / 50f));
-                final int newAlpha = Math.max(0, Math.min(255, Math.round(Color.alpha(backgroundColor) * fillMult)));
-                tunedBlurOverlay = (backgroundColor & 0x00FFFFFF) | (newAlpha << 24);
-            }
-            final int effectiveOverlayColor = (isOpaque || !hasLiquid) ? tunedBlurOverlay : 0;
+            // Outer renderNode wraps renderNodeFill + sculpted 3D vertical gradient: cached across 120Hz scroll ticks.
+            final int effectiveOverlayColor = (isOpaque || !hasLiquid) ? backgroundColor : 0;
+            final int bw = b.width();
+            final int bh = b.height();
             if (!outerRecordedValid
                     || !renderNode.hasDisplayList()
                     || outerRecordedOpaque != isOpaque
                     || outerRecordedHasLiquid != hasLiquid
-                    || outerRecordedBgColor != effectiveOverlayColor) {
+                    || outerRecordedBgColor != effectiveOverlayColor
+                    || outerRecordedW != bw
+                    || outerRecordedH != bh) {
                 outerRecordedValid = true;
                 outerRecordedOpaque = isOpaque;
                 outerRecordedHasLiquid = hasLiquid;
                 outerRecordedBgColor = effectiveOverlayColor;
+                outerRecordedW = bw;
+                outerRecordedH = bh;
 
                 Canvas c = renderNode.beginRecording();
                 if (isOpaque) {
-                    // nothing shows through an opaque tint (the glass without blur)
-                    c.drawColor(backgroundColor);
+                    final Paint p = getSculptedTintPaint(backgroundColor, bh, isDarkGlassSurface(), true);
+                    c.drawRect(0f, 0f, bw, bh, p);
                 } else {
                     c.drawRenderNode(renderNodeFill);
-                    if (!hasLiquid && Color.alpha(tunedBlurOverlay) != 0) {
-                        c.drawColor(tunedBlurOverlay);
+                    if (!hasLiquid && Color.alpha(backgroundColor) != 0) {
+                        final Paint p = getSculptedTintPaint(backgroundColor, bh, isDarkGlassSurface(), false);
+                        c.drawRect(0f, 0f, bw, bh, p);
                     }
                 }
                 renderNode.endRecording();
@@ -1585,10 +1601,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 record();
             }
 
-            final float shadowScale = (blurOnly || hasLiquid)
-                    ? Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f))
-                    : 1f;
-            final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha * shadowScale;
+            final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha;
             final int color = Theme.multAlpha(shadowColor, effectiveShadowAlpha);
             if (Color.alpha(color) != 0) {
                 if (color != lastShadowColor || shadowLayerRadius != lastShadowRadius

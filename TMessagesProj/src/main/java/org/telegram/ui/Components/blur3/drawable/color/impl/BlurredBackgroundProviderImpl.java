@@ -16,10 +16,10 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
 
 public class BlurredBackgroundProviderImpl {
-    public static final int IOS27_OFF_CHARCOAL_CONTROL = 0xFF2B2D32;
-    public static final int IOS27_OFF_CHARCOAL_CARD = 0xFF24262B;
-    public static final int IOS27_OFF_GREY_CONTROL = 0xFFE7EAEF;
-    public static final int IOS27_OFF_GREY_CARD = 0xFFECEEF2;
+    public static final int IOS27_OFF_CHARCOAL_CONTROL = 0xFF26282E;
+    public static final int IOS27_OFF_CHARCOAL_CARD = 0xFF202227;
+    public static final int IOS27_OFF_GREY_CONTROL = 0xFFF2F4F7;
+    public static final int IOS27_OFF_GREY_CARD = 0xFFECEFF3;
 
     public static int getNoEffectsSurfaceColor(boolean isDark, boolean isCard) {
         if (isDark) {
@@ -33,15 +33,15 @@ public class BlurredBackgroundProviderImpl {
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
                 if (gs.isBlurEnabled) {
-                    return isDark ? Theme.multAlpha(0xFF202124, 0.33f) : Theme.multAlpha(0xFFFFFFFF, 0.26f);
+                    return isDark ? Theme.multAlpha(0xFF26282E, 0.72f) : Theme.multAlpha(0xFFF4F6F9, 0.76f);
                 }
                 return getNoEffectsSurfaceColor(isDark, false);
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-            .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-            .setShadowColor(0x1A000000, 0x30000000)
-            .setShadowLayer(dpf2(8.5f), 0, dpf2(2.5f))
-            .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
+            .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+            .setStrokeColorBottom(0, 0)
+            .setShadowColor(0x1E0F172A, 0x56000000)
+            .setShadowLayer(dpf2(9.0f), 0, dpf2(3.0f))
+            .setStrokeWidth(dpf2(1.0f), 0)
             .build();
     }
 
@@ -50,15 +50,15 @@ public class BlurredBackgroundProviderImpl {
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
                 if (gs.isBlurEnabled) {
-                    return isDark ? Theme.multAlpha(0xFF202124, 0.26f) : Theme.multAlpha(0xFFFFFFFF, 0.22f);
+                    return isDark ? Theme.multAlpha(0xFF26282E, 0.70f) : Theme.multAlpha(0xFFF4F6F9, 0.74f);
                 }
                 return getNoEffectsSurfaceColor(isDark, false);
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-            .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-            .setShadowColor(0x1A000000, 0x30000000)
-            .setShadowLayer(dpf2(8.5f), 0, dpf2(2.5f))
-            .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
+            .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+            .setStrokeColorBottom(0, 0)
+            .setShadowColor(0x1C0F172A, 0x52000000)
+            .setShadowLayer(dpf2(8.5f), 0, dpf2(2.8f))
+            .setStrokeWidth(dpf2(1.0f), 0)
             .build();
     }
 
@@ -68,15 +68,15 @@ public class BlurredBackgroundProviderImpl {
             .setBackgroundColor((r, isDark) -> {
                 final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
                 if (gs.isBlurEnabled) {
-                    return isDark ? Theme.multAlpha(0xFF202124, 0.26f) : Theme.multAlpha(0xFFFFFFFF, 0.22f);
+                    return isDark ? Theme.multAlpha(0xFF26282E, 0.70f) : Theme.multAlpha(0xFFF4F6F9, 0.74f);
                 }
                 return getNoEffectsSurfaceColor(isDark, false);
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-            .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-            .setShadowColor(0x1A000000, 0x30000000)
-            .setShadowLayer(dpf2(7.5f), 0, dpf2(2.2f))
-            .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
+            .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+            .setStrokeColorBottom(0, 0)
+            .setShadowColor(0x1A0F172A, 0x4C000000)
+            .setShadowLayer(dpf2(7.5f), 0, dpf2(2.4f))
+            .setStrokeWidth(dpf2(1.0f), 0)
             .build();
     }
 
@@ -109,8 +109,8 @@ public class BlurredBackgroundProviderImpl {
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
                 .setShadowColor(0x30000000, 0x30000000)
                 .setShadowLayer(dpf2(11 / 3f), 0, dpf2(2 / 3f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
@@ -145,8 +145,8 @@ public class BlurredBackgroundProviderImpl {
                     final boolean lg = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
                     return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r), lg ? (isDark ? 0.44f : 0.42f) : (isDark ? 0.48f : 0.56f));
                 })
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
                 .setShadowColor(0x38000000, 0)
                 .setShadowLayer(dpf2(3.5f), 0, 0)
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
@@ -162,8 +162,8 @@ public class BlurredBackgroundProviderImpl {
                 }
                 return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r), gs.isLiquidGlassEnabled ? (isDark ? 0.44f : 0.42f) : (isDark ? 0.48f : 0.56f));
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-            .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
+            .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+            .setStrokeColorBottom(0, 0)
             .setShadowColor(0x26000000, 0)
             .setShadowLayer(dpf2(4f), 0, 0)
             .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
@@ -181,8 +181,8 @@ public class BlurredBackgroundProviderImpl {
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
                 .setShadowColor(0x20000000, 0x30000000)
                 .setShadowLayer(dpf2(3.5f), 0, dpf2(1.2f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
@@ -192,8 +192,8 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider searchFloatingDate(Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> 0x33000000)
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
                 .setShadowColor(0, 0)
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
                 .build();
@@ -246,15 +246,15 @@ public class BlurredBackgroundProviderImpl {
                         return getNoEffectsSurfaceColor(isDark, false);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF202124, 0.26f);
+                        return Theme.multAlpha(0xFF26282E, 0.72f);
                     }
-                    return Theme.multAlpha(0xFFFFFFFF, 0.22f);
+                    return Theme.multAlpha(0xFFF4F6F9, 0.76f);
                 })
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x14293C23, 0x44000000)
-                .setShadowLayer(dpf2(4.2f), 0, dpf2(1.0f))
-                .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
+                .setShadowColor(0x1E0F172A, 0x5A000000)
+                .setShadowLayer(dpf2(8.5f), 0, dpf2(2.8f))
+                .setStrokeWidth(dpf2(1.0f), 0)
                 .build();
     }
 
@@ -308,15 +308,15 @@ public class BlurredBackgroundProviderImpl {
                         return getNoEffectsSurfaceColor(isDark, false);
                     }
                     if (isDark) {
-                        return Theme.multAlpha(0xFF202124, 0.26f);
+                        return Theme.multAlpha(0xFF26282E, 0.72f);
                     }
-                    return Theme.multAlpha(0xFFFFFFFF, 0.22f);
+                    return Theme.multAlpha(0xFFF4F6F9, 0.76f);
                 })
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-                .setShadowColor(0x14293C23, 0x44000000)
-                .setShadowLayer(dpf2(4.2f), 0, dpf2(1.0f))
-                .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
+                .setShadowColor(0x1E0F172A, 0x5A000000)
+                .setShadowLayer(dpf2(8.5f), 0, dpf2(2.8f))
+                .setStrokeWidth(dpf2(1.0f), 0)
                 .build();
     }
 
@@ -332,16 +332,13 @@ public class BlurredBackgroundProviderImpl {
                 if (!gs.isBlurEnabled) {
                     return getNoEffectsSurfaceColor(isDark, false);
                 }
-                final float alpha = gs.isLiquidGlassEnabled ? (isDark ? 0.34f : 0.22f) : (isDark ? 0.40f : 0.36f);
-                final int colorBg = Theme.getColor(Theme.key_windowBackgroundGray, r);
-                final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                return solveSrcColor(colorBg, colorTarget, alpha);
+                return isDark ? Theme.multAlpha(0xFF26282E, 0.72f) : Theme.multAlpha(0xFFF4F6F9, 0.76f);
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-            .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
-            .setShadowColor(0x16333333, 0)
-            .setShadowLayer(dpf2(24 / 3f), 0, dpf2(7f / 3f))
-            .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
+            .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+            .setStrokeColorBottom(0, 0)
+            .setShadowColor(0x1C0F172A, 0x52000000)
+            .setShadowLayer(dpf2(8.5f), 0, dpf2(2.8f))
+            .setStrokeWidth(dpf2(1.0f), 0)
             .build();
     }
 
@@ -455,8 +452,8 @@ public class BlurredBackgroundProviderImpl {
                     final int colorTarget = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                     return solveSrcColor(colorBg, colorTarget, alpha);
                 })
-                .setStrokeColorTop(0xFFFFFFFF, 0x46FFFFFF)
-                .setStrokeColorBottom(0xE6FFFFFF, 0x32FFFFFF)
+                .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
+                .setStrokeColorBottom(0, 0)
                 .setShadowColor(0x24000000, 0x30000000)
                 .setShadowLayer(dpf2(4.0f), 0, dpf2(1.4f))
                 .setStrokeWidth(dpf2(0.75f), dpf2(0.65f))
@@ -548,22 +545,7 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static boolean checkBlurEnabled(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
-        if (org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
-            return false;
-        }
-        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        final boolean isLight = !isDark;
-        boolean blurEnabled = SharedConfig.chatBlurEnabled();
-        if (blurEnabled && isLight) {
-            if (MessagesController.getInstance(currentAccount).config.disableBlurInLightTheme.get()) {
-                blurEnabled = false;
-            }
-        }
-        if (blurEnabled && isDark) {
-            if (MessagesController.getInstance(currentAccount).config.disableBlurInDarkTheme.get()) {
-                blurEnabled = false;
-            }
-        }
+        final boolean blurEnabled = SharedConfig.chatBlurEnabled();
         return org.telegram.ui.lagram.LagramGlassPolicy.blurEnabled(android.os.Build.VERSION.SDK_INT, blurEnabled);
     }
 }

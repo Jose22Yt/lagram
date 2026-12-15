@@ -73,28 +73,16 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
-            final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
-            if (!gs.isBlurEnabled && !gs.isLiquidGlassEnabled) {
-                return 0;
-            }
             if (org.telegram.messenger.LagramConfig.profileV2Enabled
                     && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
                 return 0;
             }
-            return Theme.isCurrentThemeDark() ? 0x46FFFFFF : 0xFFFFFFFF;
+            return Theme.isCurrentThemeDark() ? 0x8CFFFFFF : 0xFFFFFFFF;
         }
 
         @Override
         public int getStrokeColorBottom() {
-            final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
-            if (!gs.isBlurEnabled && !gs.isLiquidGlassEnabled) {
-                return 0;
-            }
-            if (org.telegram.messenger.LagramConfig.profileV2Enabled
-                    && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
-                return 0;
-            }
-            return Theme.isCurrentThemeDark() ? 0x32FFFFFF : 0xE6FFFFFF;
+            return 0;
         }
     };
 

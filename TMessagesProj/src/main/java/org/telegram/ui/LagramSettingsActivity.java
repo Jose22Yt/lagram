@@ -36,7 +36,6 @@ import org.telegram.ui.lagram.LagramChatHeaderActivity;
 import org.telegram.ui.lagram.LagramChatsActivity;
 import org.telegram.ui.lagram.LagramFolderBarActivity;
 import org.telegram.ui.lagram.LagramGeneralActivity;
-import org.telegram.ui.lagram.LagramGlassSettingsActivity;
 import org.telegram.ui.lagram.LagramMediaActivity;
 import org.telegram.ui.lagram.LagramPrivacyActivity;
 import org.telegram.ui.lagram.LagramSettingsComponents;
@@ -59,7 +58,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     private static final int ID_CAT_CHATS = 3;
     private static final int ID_CAT_MEDIA = 4;
     private static final int ID_CAT_PRIVACY = 5;
-    private static final int ID_CAT_GLASS = 6;
     private static final int ID_CAT_BOTTOM_BAR = 7;
     private static final int ID_CAT_FOLDER_BAR = 8;
     private static final int ID_CAT_CHAT_HEADER = 9;
@@ -122,7 +120,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(108, R.string.LagramDiagnosticsTitle, R.string.LagramDiagnosticsSubtitle, catGeneral, R.drawable.msg_log, ID_CAT_GENERAL));
 
         // Glass & Appearance
-        list.add(new SearchEntry(200, "Glass y Desenfoque", "Desenfoque, Liquid Glass y ajuste fino", catAppearance, R.drawable.msg_photo_blur, ID_CAT_GLASS));
         list.add(new SearchEntry(201, "Barra inferior", "Pestañas visibles, píldora Glass y etiquetas", catAppearance, R.drawable.msg_list, ID_CAT_BOTTOM_BAR));
         list.add(new SearchEntry(202, R.string.LagramAmoledSettings, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(203, R.string.LagramAnimationSpeed, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
@@ -324,9 +321,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_CAT_PRIVACY:
                 presentFragment(new LagramPrivacyActivity());
-                break;
-            case ID_CAT_GLASS:
-                presentFragment(new LagramGlassSettingsActivity());
                 break;
             case ID_CAT_BOTTOM_BAR:
                 presentFragment(new LagramBottomBarActivity());

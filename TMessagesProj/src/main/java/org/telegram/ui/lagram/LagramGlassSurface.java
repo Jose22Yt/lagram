@@ -10,10 +10,9 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
-import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.source.GlassSourceColor;
 
-/** Native glass for controls over a solid sheet/card, without a separate screen capture per control. */
+/** Native sculpted 3D top-lit surface for controls over a solid sheet/card, without a separate screen capture per control. */
 public final class LagramGlassSurface {
     private LagramGlassSurface() {}
 
@@ -62,7 +61,7 @@ public final class LagramGlassSurface {
         private final GlassSourceColor source;
         private int base, tint, outline, selectorColor;
         private float radius = -1;
-        private boolean dark, blurEnabled, initialized;
+        private boolean dark, initialized;
 
         Surface() {
             this(new GlassSourceColor());
@@ -76,16 +75,10 @@ public final class LagramGlassSurface {
                 @Override public int getShadowColor() { return 0; }
                 @Override public int getBackgroundColor() { return tint; }
                 @Override public int getStrokeColorTop() {
-                    if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
-                        return 0;
-                    }
-                    return dark ? 0x46FFFFFF : 0xFFFFFFFF;
+                    return dark ? 0x8CFFFFFF : 0xFFFFFFFF;
                 }
                 @Override public int getStrokeColorBottom() {
-                    if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
-                        return 0;
-                    }
-                    return dark ? 0x32FFFFFF : 0xE6FFFFFF;
+                    return 0;
                 }
                 @Override public int getOutlineColor() { return outline; }
                 @Override public float getOutlineWidth() { return outline == 0 ? 0 : AndroidUtilities.dpf2(1.4f); }
@@ -94,14 +87,12 @@ public final class LagramGlassSurface {
 
         void update(int baseColor, int tintColor, float newRadius, int outlineColor) {
             boolean isDark = Theme.isCurrentThemeDark();
-            boolean isBlur = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
-            if (initialized && base == baseColor && tint == tintColor && radius == newRadius && dark == isDark && blurEnabled == isBlur && outline == outlineColor) {
+            if (initialized && base == baseColor && tint == tintColor && radius == newRadius && dark == isDark && outline == outlineColor) {
                 return;
             }
             base = baseColor;
             tint = tintColor;
             dark = isDark;
-            blurEnabled = isBlur;
             outline = outlineColor;
             source.setColor(baseColor);
             if (radius != newRadius) {

@@ -110,13 +110,13 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
         }
 
         if (isDark()) {
-            strokeColorTop = 0x28FFFFFF;
-            strokeColorBottom = 0x14FFFFFF;
-            shadowColor = 0;
+            strokeColorTop = 0x8CFFFFFF;
+            strokeColorBottom = 0;
+            shadowColor = 0x52000000;
         } else {
             strokeColorTop = 0xFFFFFFFF;
-            strokeColorBottom = 0xFFFFFFFF;
-            shadowColor = 0x20000000; //0x19000000;
+            strokeColorBottom = 0;
+            shadowColor = 0x1C0F172A;
         }
     }
 

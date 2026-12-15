@@ -1503,15 +1503,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         @Override
         public int getStrokeColorTop() {
             final BlurredBackgroundColorProvider base = base();
-            final boolean allowStroke = stroke() || org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-            return base != null && allowStroke ? base.getStrokeColorTop() : 0;
+            return base != null ? base.getStrokeColorTop() : 0;
         }
 
         @Override
         public int getStrokeColorBottom() {
-            final BlurredBackgroundColorProvider base = base();
-            final boolean allowStroke = stroke() || org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-            return base != null && allowStroke ? base.getStrokeColorBottom() : 0;
+            return 0;
         }
 
         @Override
@@ -6617,18 +6614,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public int getStrokeColorTop() {
-            final int baseStroke = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
-                    ? (Theme.isCurrentThemeDark() ? 0x46FFFFFF : 0xFFFFFFFF)
-                    : 0x20FFFFFF;
+            final int baseStroke = Theme.isCurrentThemeDark() ? 0x8CFFFFFF : 0xFFFFFFFF;
             return ColorUtils.blendARGB(baseStroke, headerMenuGlassColors.getStrokeColorTop(), getHeaderButtonsSimpleFactor());
         }
 
         @Override
         public int getStrokeColorBottom() {
-            final int baseStroke = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
-                    ? (Theme.isCurrentThemeDark() ? 0x32FFFFFF : 0xE6FFFFFF)
-                    : 0x14FFFFFF;
-            return ColorUtils.blendARGB(baseStroke, headerMenuGlassColors.getStrokeColorBottom(), getHeaderButtonsSimpleFactor());
+            return 0;
         }
     };
 
