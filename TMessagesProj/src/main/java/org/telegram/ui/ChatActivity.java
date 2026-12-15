@@ -3722,7 +3722,8 @@ public class ChatActivity extends BaseFragment implements
             @Override
             public int getBackgroundColor() {
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
-                    return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelBackground), 255);
+                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
+                    return BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
                 }
 
                 final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();
@@ -3762,7 +3763,8 @@ public class ChatActivity extends BaseFragment implements
             @Override
             public int getBackgroundColor() {
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
-                    return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 255);
+                    final boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
+                    return BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, true);
                 }
 
                 final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();

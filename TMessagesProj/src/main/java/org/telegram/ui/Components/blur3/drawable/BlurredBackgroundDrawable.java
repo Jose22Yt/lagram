@@ -477,6 +477,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         final boolean liquidOn = isLiquidGlassEffectEnabled();
         final boolean blurOnly = isBlurOnlyMode();
         if (!liquidOn && !blurOnly) {
+            if (!getGlassSettings().isBlurEnabled && Color.alpha(backgroundColor) == 255 && colorProvider != null) {
+                final Rect r = boundProps.boundsWithPadding;
+                if (boundProps.hasArrow()) {
+                    rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha * 0.45f);
+                } else {
+                    rimRenderer.draw(canvas, r.left, r.top, r.right, r.bottom, boundProps.radii, getRim(), alpha * 0.45f);
+                }
+            }
             return;
         }
         if (liquidOn && !boundProps.hasArrow() && boundProps.radiiAreSame
