@@ -68,6 +68,7 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private static final int PICK_CHAT = 1;
     private static final int CYCLE_BACKDROP = 2;
     private static final int SWITCH_BLUR = 3;
+    private static final int SWITCH_LIQUID_GLASS = 4;
     private static final int SLIDER_BLACK_RIM = 5;
     private static final int SLIDER_WHITE_RIM = 6;
     private static final int SLIDER_FILL = 7;
@@ -221,19 +222,55 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         ));
         items.add(UItem.asShadow(null));
 
-        final boolean blurEnabled = LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+        final boolean glassEnabled = LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+        final boolean blurEnabled = !glassEnabled && LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
 
         items.add(UItem.asHeader("Motor visual"));
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 SWITCH_BLUR,
                 R.drawable.msg_photo_blur,
                 "Desenfoque",
-                "Fondo desenfocado en vivo detrás del material nativo Pearl V4",
+                "Desenfoque personalizable en barras, píldoras y botones",
                 blurEnabled
         ));
-        items.add(UItem.asShadow("Pearl V4 está activo nativamente en todo Lagram (chats, barra inferior, carpetas, búsqueda, noticias y perfiles)."));
+        items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                SWITCH_LIQUID_GLASS,
+                R.drawable.msg_theme,
+                "Glass (Grafito Pulido)",
+                "Grafito carboncillo sólido con bordes pulidos y relieve sutil sin transparencias",
+                glassEnabled
+        ));
+        items.add(UItem.asShadow(glassEnabled
+                ? "Modo Glass activo: grafito carboncillo sólido con bordes pulidos en barras, píldoras, bolitas, perfiles y menús (sin transparencias)."
+                : (!blurEnabled ? "Sin efectos: grafito carboncillo sólido plano sin bordes ni sombras en todo Lagram." : null)));
 
-        if (Build.VERSION.SDK_INT >= 31 && blurEnabled) {
+        if (glassEnabled) {
+            items.add(UItem.asHeader("Personalizar Glass"));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_WHITE_RIM,
+                    "Brillo del borde pulido",
+                    0, 200, LagramConfig.glassTopBottomWhiteRim, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassTopBottomWhiteRim) return;
+                        LagramConfig.setGlassTopBottomWhiteRim(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_BLACK_RIM,
+                    "Intensidad de sombra",
+                    0, 100, LagramConfig.glassSideBlackRim, 100, "%",
+                    value -> {
+                        if (value == LagramConfig.glassSideBlackRim) return;
+                        LagramConfig.setGlassSideBlackRim(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Glass"));
+            items.add(UItem.asShadow(null));
+        }
+
+        if (Build.VERSION.SDK_INT >= 31 && blurEnabled && !glassEnabled) {
             items.add(UItem.asHeader("Personalizar Desenfoque"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
@@ -306,12 +343,28 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             presentFragment(picker);
             return;
         } else if (item.id == SWITCH_BLUR) {
-            final boolean nextBlur = !LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+            final boolean currentlyGlass = LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+            final boolean currentlyBlur = !currentlyGlass && LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+            final boolean nextBlur = !currentlyBlur;
             int flags = LiteMode.getValue(true);
             if (nextBlur) {
                 flags |= LiteMode.FLAG_CHAT_BLUR;
+                flags &= ~LiteMode.FLAG_LIQUID_GLASS;
             } else {
-                flags &= ~(LiteMode.FLAG_CHAT_BLUR | LiteMode.FLAG_LIQUID_GLASS);
+                flags &= ~LiteMode.FLAG_CHAT_BLUR;
+            }
+            LiteMode.setAllFlags(flags);
+            notifyGlassChanged();
+            if (listView != null && listView.adapter != null) listView.adapter.update(true);
+            return;
+        } else if (item.id == SWITCH_LIQUID_GLASS) {
+            final boolean nextGlass = !LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+            int flags = LiteMode.getValue(true);
+            if (nextGlass) {
+                flags |= LiteMode.FLAG_LIQUID_GLASS;
+                flags &= ~LiteMode.FLAG_CHAT_BLUR;
+            } else {
+                flags &= ~LiteMode.FLAG_LIQUID_GLASS;
             }
             LiteMode.setAllFlags(flags);
             notifyGlassChanged();
@@ -419,7 +472,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             FrameLayout attachCircle = new FrameLayout(context);
             attachBg = factory.create(attachCircle, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
             attachBg.setRadius(dp(20));
-            attachBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, getResourceProvider());
             attachCircle.setBackground(attachBg);
 
             attachIcon = new ImageView(context);
@@ -434,7 +486,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             msgPill.setPadding(dp(14), 0, dp(9), 0);
             pillBg = factory.create(msgPill, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
             pillBg.setRadius(dp(20));
-            pillBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, getResourceProvider());
             msgPill.setBackground(pillBg);
 
             pillLabel = new TextView(context);
@@ -451,7 +502,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             FrameLayout micCircle = new FrameLayout(context);
             micBg = factory.create(micCircle, BlurredBackgroundProviderImpl.bottomPanelChatActivity(getResourceProvider()));
             micBg.setRadius(dp(20));
-            micBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, getResourceProvider());
             micCircle.setBackground(micBg);
 
             micIcon = new ImageView(context);

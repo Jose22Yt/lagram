@@ -98,7 +98,6 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             iBlur3Background.setStrokeWidth(dpf2(0.75f), dpf2(0.65f));
             iBlur3Background.setRadius(dp(18));
             iBlur3Background.setPadding(dp(5.66f));
-            iBlur3Background.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
         }
 
         updateColors();

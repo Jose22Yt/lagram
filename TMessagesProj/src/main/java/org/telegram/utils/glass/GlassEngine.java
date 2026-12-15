@@ -691,8 +691,9 @@ public class GlassEngine {
     private static int glassSettingsGenerationId;
 
     private static void checkGlassSettings() {
-        final boolean isBlurEnabled = LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR));
-        final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, isBlurEnabled, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+        final boolean rawBlur = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, rawBlur, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
+        final boolean isBlurEnabled = !isLiquidGlassEnabled && LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, rawBlur);
         final boolean isHarmonyInBlurMode = org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
 
         final boolean glassSettingsInvalidated = glassSettings == null

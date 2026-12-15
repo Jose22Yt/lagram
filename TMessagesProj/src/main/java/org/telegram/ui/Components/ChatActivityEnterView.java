@@ -144,7 +144,6 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
-import org.telegram.ui.Components.blur3.drawable.PearlV4;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SharedPrefsHelper;
@@ -4085,11 +4084,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     bin.draw(canvas);
                     return;
                 }
-                if (ios27BottomBar && getCurrentState() != State.KEYBOARD && !isFormatMode() && dictEmojiTint == 0) {
-                    pearlIcons.icon(getContext().getAssets(), canvas, PearlV4.STICKER, pearlDark(), getWidth(), getHeight());
-                } else {
-                    super.onDraw(canvas);
-                }
+                super.onDraw(canvas);
                 if (getTag() != null && attachLayout != null && !emojiViewVisible && !isFormatMode() && !MediaDataController.getInstance(currentAccount).getUnreadStickerSets().isEmpty() && dotPaint != null) {
                     int x = getWidth() / 2 + dp(4 + 5);
                     int y = getHeight() / 2 - dp(13 - 5);
@@ -4240,15 +4235,6 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             attachButton = new ImageView(context) {
-                @Override
-                protected void onDraw(Canvas canvas) {
-                    if (ios27BottomBar) {
-                        pearlIcons.icon(getContext().getAssets(), canvas, PearlV4.CLIP, pearlDark(), getWidth(), getHeight());
-                    } else {
-                        super.onDraw(canvas);
-                    }
-                }
-
                 @Override
                 public boolean dispatchTouchEvent(MotionEvent event) {
                     if (getAlpha() < 0.5f || dictationButtonsHidden > 0f) return false;
@@ -4919,8 +4905,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                     final int cx = getMeasuredWidth() / 2, cy = getMeasuredHeight() / 2, h = dp(12);
                     dictHoldIcon.setBounds(cx - h, cy - h, cx + h, cy + h);
                     dictHoldIcon.draw(canvas);
-                } else if (ios27BottomBar && !audioVideoButtonContainerForbidden && getCurrentState() == State.VOICE) {
-                    pearlIcons.icon(getContext().getAssets(), canvas, PearlV4.MIC, pearlDark(), getWidth(), getHeight());
                 } else if (audioVideoButtonContainerForbidden || ios27BottomBar) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
                     tmpRectF.inset(dp(7.5f), dp(7.5f));
@@ -8539,7 +8523,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.highlightColor(messageEditText, Theme.key_chat_inTextSelectionHighlight, resourcesProvider);
         ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
-        pearlHint();
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
         messageEditTextContainer.addView(messageEditText, isChat ? 0 : 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, isChat ? 14 : 52, 0, isChat ? 48 : 2, isChat ? 3.5f : 1.5f));
@@ -15227,7 +15210,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         try {
             if (messageEditText != null) {
                 ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
-                pearlHint();
                 ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
                 ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
             }
@@ -19666,20 +19648,6 @@ public class ChatActivityEnterView extends FrameLayout implements
             canvas.translate(0, -emojiView.getStickersExpandOffset());
             super.dispatchDraw(canvas);
             canvas.restore();
-        }
-    }
-
-    private final PearlV4 pearlIcons = new PearlV4();
-
-    private boolean pearlDark() {
-        return resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-    }
-
-    private void pearlHint() {
-        if (isChat && LagramConfig.ios27BottomBar && messageEditText != null) {
-            int hint = pearlDark() ? 0xff868688 : 0xff69716c;
-            messageEditText.setHintTextColor(hint);
-            messageEditText.setHintColor(hint);
         }
     }
 
