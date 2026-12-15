@@ -1,8 +1,10 @@
 package org.telegram.ui;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.app.Activity;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -11,10 +13,12 @@ import android.view.View;
 import android.widget.EditText;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -39,7 +43,13 @@ import org.telegram.ui.lagram.LagramSettingsComponents;
 import org.telegram.ui.lagram.LagramSettingsHeaderView;
 import org.telegram.utils.glass.GlassEngine;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.Locale;
 
 public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
@@ -62,6 +72,10 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
 
     private static final int ID_LINK_GITHUB = 30;
     private static final int ID_LINK_DEVELOPER = 31;
+
+    private static final int REQUEST_CODE_EXPORT_SETTINGS = 2401;
+    private static final int REQUEST_CODE_IMPORT_SETTINGS = 2402;
+    private static final int MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
     private ActionBarMenuItem searchItem;
     private String searchQuery;
@@ -248,7 +262,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramBackupHeader)));
-            items.add(UItem.asButton(ID_BACKUP_EXPORT, R.drawable.msg_copy, LocaleController.getString(R.string.LagramExportSettings)));
+            items.add(UItem.asButton(ID_BACKUP_EXPORT, R.drawable.msg_shareout, LocaleController.getString(R.string.LagramExportSettings)));
             items.add(UItem.asButton(ID_BACKUP_IMPORT, R.drawable.msg_download, LocaleController.getString(R.string.LagramImportSettings)));
             items.add(UItem.asShadow(null));
 
@@ -327,27 +341,11 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 presentFragment(new LagramBubblesActivity());
                 break;
             case ID_BACKUP_EXPORT: {
-                String json = LagramConfig.exportToJson();
-                AndroidUtilities.addToClipboard(json);
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.LagramExportedToast)).show();
+                startExportToFile();
                 break;
             }
             case ID_BACKUP_IMPORT: {
-                if (getParentActivity() == null) return;
-                ClipboardManager cm = (ClipboardManager) getParentActivity().getSystemService(Context.CLIPBOARD_SERVICE);
-                String text = null;
-                if (cm != null && cm.hasPrimaryClip()) {
-                    ClipData clip = cm.getPrimaryClip();
-                    if (clip != null && clip.getItemCount() > 0 && clip.getItemAt(0).getText() != null) {
-                        text = clip.getItemAt(0).getText().toString();
-                    }
-                }
-                if (LagramConfig.importFromJson(text)) {
-                    notifyBulkSettingsChanged();
-                    BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.LagramImportedToast)).show();
-                } else {
-                    BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.LagramImportFailedToast)).show();
-                }
+                startImportFromFile();
                 break;
             }
             case ID_BACKUP_RESET: {
@@ -373,10 +371,139 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         }
     }
 
+    private void startExportToFile() {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        String dateStamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, "lagram-settings-" + dateStamp + ".json");
+        try {
+            startActivityForResult(intent, REQUEST_CODE_EXPORT_SETTINGS);
+        } catch (Exception e) {
+            FileLog.e(e);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.LagramExportFailedToast)).show();
+        }
+    }
+
+    private void startImportFromFile() {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+        try {
+            startActivityForResult(intent, REQUEST_CODE_IMPORT_SETTINGS);
+        } catch (Exception e) {
+            FileLog.e(e);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.LagramImportFailedToast)).show();
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final Uri uri = data.getData();
+        final Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        final ContentResolver resolver = activity.getContentResolver();
+        if (requestCode == REQUEST_CODE_EXPORT_SETTINGS) {
+            final String json = LagramConfig.exportBackupFileJson();
+            Utilities.globalQueue.postRunnable(() -> {
+                boolean ok = false;
+                try {
+                    OutputStream os = null;
+                    try {
+                        os = resolver.openOutputStream(uri, "wt");
+                    } catch (Exception ignored) {
+                        os = resolver.openOutputStream(uri);
+                    }
+                    if (os != null) {
+                        try (OutputStream out = os) {
+                            out.write(json.getBytes(StandardCharsets.UTF_8));
+                            out.flush();
+                            ok = true;
+                        }
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                final boolean success = ok;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    if (success) {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.LagramExportedToast)).show();
+                    } else {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.LagramExportFailedToast)).show();
+                    }
+                });
+            });
+        } else if (requestCode == REQUEST_CODE_IMPORT_SETTINGS) {
+            Utilities.globalQueue.postRunnable(() -> {
+                String content = null;
+                try (InputStream is = resolver.openInputStream(uri)) {
+                    if (is != null) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int total = 0;
+                        int read;
+                        boolean tooLarge = false;
+                        while ((read = is.read(buf)) != -1) {
+                            total += read;
+                            if (total > MAX_IMPORT_BYTES) {
+                                tooLarge = true;
+                                break;
+                            }
+                            baos.write(buf, 0, read);
+                        }
+                        if (!tooLarge) {
+                            content = new String(baos.toByteArray(), StandardCharsets.UTF_8);
+                        }
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                final String importedJson = content;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    if (LagramConfig.importBackupFileJson(importedJson)) {
+                        notifyBulkSettingsChanged();
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.LagramImportedToast)).show();
+                    } else {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.LagramImportFailedToast)).show();
+                    }
+                });
+            });
+        }
+    }
+
     private void notifyBulkSettingsChanged() {
         applyLagramBackdrop();
+        GlassEngine.getGlassSettingsGenerationId();
         if (glassEngine != null) {
             glassEngine.invalidate();
+        }
+        if (simpleActionBar != null) {
+            simpleActionBar.updateColors();
+            simpleActionBar.invalidate();
+        } else if (actionBar != null) {
+            actionBar.updateColors();
+            actionBar.invalidate();
         }
         NotificationCenter nc = getNotificationCenter();
         nc.postNotificationName(NotificationCenter.dialogFiltersUpdated);
@@ -384,8 +511,17 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         nc.postNotificationName(NotificationCenter.storiesEnabledUpdate);
         nc.postNotificationName(NotificationCenter.updateAllMessages);
         nc.postNotificationName(NotificationCenter.updateInterfaces, 0);
+        nc.postNotificationName(NotificationCenter.mainUserInfoChanged);
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, false);
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        if (parentLayout != null) {
+            parentLayout.rebuildFragments(0);
+        }
         if (listView != null && listView.adapter != null) {
             listView.adapter.update(true);
+        }
+        if (fragmentView != null) {
+            fragmentView.invalidate();
         }
     }
 

@@ -3,6 +3,7 @@ package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -2419,178 +2420,285 @@ public final class LagramConfig {
         return Math.max(min, Math.min(max, value));
     }
 
+    private static int importBool(JSONObject obj, SharedPreferences.Editor editor, String key) {
+        Object v = obj.opt(key);
+        if (v instanceof Boolean) {
+            editor.putBoolean(key, (Boolean) v);
+            return 1;
+        }
+        return 0;
+    }
+
+    private static int importInt(JSONObject obj, SharedPreferences.Editor editor, String key, int min, int max) {
+        Object v = obj.opt(key);
+        if (v instanceof Number) {
+            editor.putInt(key, clampInt(((Number) v).intValue(), min, max));
+            return 1;
+        }
+        return 0;
+    }
+
+    private static int importIntRaw(JSONObject obj, SharedPreferences.Editor editor, String key) {
+        Object v = obj.opt(key);
+        if (v instanceof Number) {
+            editor.putInt(key, ((Number) v).intValue());
+            return 1;
+        }
+        return 0;
+    }
+
+    private static int importString(JSONObject obj, SharedPreferences.Editor editor, String key) {
+        Object v = obj.opt(key);
+        if (v instanceof String) {
+            editor.putString(key, (String) v);
+            return 1;
+        }
+        return 0;
+    }
+
+    public static String exportBackupFileJson() {
+        ensureLoaded();
+        try {
+            JSONObject obj = new JSONObject(exportToJson());
+            obj.put("_lagramBackupVersion", 2);
+            obj.put("_exportedAt", System.currentTimeMillis());
+            obj.put("_liteModeChatBlur", LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR));
+            obj.put("_liteModeLiquidGlass", LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS));
+            return obj.toString(2);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return exportToJson();
+        }
+    }
+
+    public static boolean importBackupFileJson(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return false;
+        }
+        String cleaned = json.trim();
+        if (cleaned.startsWith("\uFEFF")) {
+            cleaned = cleaned.substring(1).trim();
+        }
+        if (!importFromJson(cleaned)) {
+            return false;
+        }
+        try {
+            JSONObject obj = new JSONObject(cleaned);
+            boolean hasBlur = obj.opt("_liteModeChatBlur") instanceof Boolean;
+            boolean hasLiquid = obj.opt("_liteModeLiquidGlass") instanceof Boolean;
+            if (hasBlur || hasLiquid) {
+                int flags = LiteMode.getValue(true);
+                boolean blurOn = hasBlur ? obj.getBoolean("_liteModeChatBlur") : LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
+                boolean liquidOn = hasLiquid ? obj.getBoolean("_liteModeLiquidGlass") : LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+                if (blurOn) {
+                    flags |= LiteMode.FLAG_CHAT_BLUR;
+                    if (liquidOn && Build.VERSION.SDK_INT >= 33) {
+                        flags |= LiteMode.FLAG_LIQUID_GLASS;
+                    } else {
+                        flags &= ~LiteMode.FLAG_LIQUID_GLASS;
+                    }
+                } else {
+                    flags &= ~(LiteMode.FLAG_CHAT_BLUR | LiteMode.FLAG_LIQUID_GLASS);
+                }
+                LiteMode.setAllFlags(flags);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return true;
+    }
+
     public static boolean importFromJson(String json) {
         if (json == null || json.trim().isEmpty() || ApplicationLoader.applicationContext == null) {
             return false;
         }
         try {
-            JSONObject obj = new JSONObject(json.trim());
+            String cleaned = json.trim();
+            if (cleaned.startsWith("\uFEFF")) {
+                cleaned = cleaned.substring(1).trim();
+            }
+            JSONObject obj = new JSONObject(cleaned);
             SharedPreferences.Editor editor = ApplicationLoader.applicationContext
                     .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit();
-            if (obj.has("ios27BottomBar")) editor.putBoolean("ios27BottomBar", obj.getBoolean("ios27BottomBar"));
-            if (obj.has("amoledSettingsBackdrop")) editor.putBoolean("amoledSettingsBackdrop", obj.getBoolean("amoledSettingsBackdrop"));
-            if (obj.has("animationSpeed")) editor.putInt("animationSpeed", clampInt(obj.getInt("animationSpeed"), ANIM_SPEED_NORMAL, ANIM_SPEED_INSTANT));
-            if (obj.has("hideStories")) editor.putBoolean("hideStories", obj.getBoolean("hideStories"));
-            if (obj.has("hideStoriesInProfile")) editor.putBoolean("hideStoriesInProfile", obj.getBoolean("hideStoriesInProfile"));
-            if (obj.has("hideStoryPosting")) editor.putBoolean("hideStoryPosting", obj.getBoolean("hideStoryPosting"));
-            if (obj.has("hideAllChatsFolder")) editor.putBoolean("hideAllChatsFolder", obj.getBoolean("hideAllChatsFolder"));
-            if (obj.has("hidePhoneNumber")) editor.putBoolean("hidePhoneNumber", obj.getBoolean("hidePhoneNumber"));
-            if (obj.has("hideTelegramBloat")) editor.putBoolean("hideTelegramBloat", obj.getBoolean("hideTelegramBloat"));
-            if (obj.has("showSecondsInTime")) editor.putBoolean("showSecondsInTime", obj.getBoolean("showSecondsInTime"));
-            if (obj.has("showIdAndDc")) editor.putBoolean("showIdAndDc", obj.getBoolean("showIdAndDc"));
-            if (obj.has("idFormatBotApi")) editor.putBoolean("idFormatBotApi", obj.getBoolean("idFormatBotApi"));
-            if (obj.has("useSystemFonts")) editor.putBoolean("useSystemFonts", obj.getBoolean("useSystemFonts"));
-            if (obj.has("showBubbleTails")) editor.putBoolean("showBubbleTails", obj.getBoolean("showBubbleTails"));
-            if (obj.has("glassMessages")) editor.putBoolean("glassMessages", obj.getBoolean("glassMessages"));
-            if (obj.has("glassMessagesAlpha")) editor.putInt("glassMessagesAlpha", clampInt(obj.getInt("glassMessagesAlpha"), 20, 100));
-            if (obj.has("glassSideBlackRim")) editor.putInt("glassSideBlackRim", clampInt(obj.getInt("glassSideBlackRim"), 0, 100));
-            if (obj.has("glassTopBottomWhiteRim")) editor.putInt("glassTopBottomWhiteRim", clampInt(obj.getInt("glassTopBottomWhiteRim"), 0, 100));
-            if (obj.has("glassInteriorFill")) editor.putInt("glassInteriorFill", clampInt(obj.getInt("glassInteriorFill"), 0, 100));
-            if (obj.has("glassSpatialCoreWarp")) editor.putInt("glassSpatialCoreWarp", clampInt(obj.getInt("glassSpatialCoreWarp"), 0, 220));
-            if (obj.has("glassSpatialTwist")) editor.putInt("glassSpatialTwist", clampInt(obj.getInt("glassSpatialTwist"), 0, 180));
-            if (obj.has("harmonyLightInBlurMode")) editor.putBoolean("harmonyLightInBlurMode", obj.getBoolean("harmonyLightInBlurMode"));
-            if (obj.has("glassMessagesBorder")) editor.putBoolean("glassMessagesBorder", obj.getBoolean("glassMessagesBorder"));
-            if (obj.has("messageTickStyle")) editor.putInt("messageTickStyle", clampInt(obj.getInt("messageTickStyle"), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL));
-            if (obj.has("chatEdgeBlur")) editor.putBoolean("chatEdgeBlur", obj.getBoolean("chatEdgeBlur"));
-            if (obj.has("folderTabsStyle")) editor.putInt("folderTabsStyle", clampInt(obj.getInt("folderTabsStyle"), FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY));
-            if (obj.has("showFolderCounters")) editor.putBoolean("showFolderCounters", obj.getBoolean("showFolderCounters"));
-            if (obj.has("rememberLastFolder")) editor.putBoolean("rememberLastFolder", obj.getBoolean("rememberLastFolder"));
-            if (obj.has("mainTabsShowContacts")) editor.putBoolean("mainTabsShowContacts", obj.getBoolean("mainTabsShowContacts"));
-            if (obj.has("mainTabsShowCalls")) editor.putBoolean("mainTabsShowCalls", obj.getBoolean("mainTabsShowCalls"));
-            if (obj.has("mainTabsShowSettings")) editor.putBoolean("mainTabsShowSettings", obj.getBoolean("mainTabsShowSettings"));
-            if (obj.has("mainTabsShowProfile")) editor.putBoolean("mainTabsShowProfile", obj.getBoolean("mainTabsShowProfile"));
-            if (obj.has("mainTabsShowSaved")) editor.putBoolean("mainTabsShowSaved", obj.getBoolean("mainTabsShowSaved"));
-            if (obj.has("mainTabsShowLagram")) editor.putBoolean("mainTabsShowLagram", obj.getBoolean("mainTabsShowLagram"));
-            if (obj.has("chatHeaderStyle")) editor.putInt("chatHeaderStyle", Math.max(0, Math.min(1, obj.getInt("chatHeaderStyle"))));
-            if (obj.has("chatHeaderUnreadCounter")) editor.putBoolean("chatHeaderUnreadCounter", obj.getBoolean("chatHeaderUnreadCounter"));
-            if (obj.has("chatHeaderSubtitleMode")) editor.putInt("chatHeaderSubtitleMode", Math.max(0, Math.min(2, obj.getInt("chatHeaderSubtitleMode"))));
-            if (obj.has("chatHeaderQuickCall")) editor.putBoolean("chatHeaderQuickCall", obj.getBoolean("chatHeaderQuickCall"));
-            if (obj.has("chatHeaderOnlineDot")) editor.putBoolean("chatHeaderOnlineDot", obj.getBoolean("chatHeaderOnlineDot"));
-            if (obj.has("mainTabsShowLabels")) editor.putBoolean("mainTabsShowLabels", obj.getBoolean("mainTabsShowLabels"));
+            int applied = 0;
+            if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
+            if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
+            if (obj.has("animationSpeed")) applied += importInt(obj, editor, "animationSpeed", ANIM_SPEED_NORMAL, ANIM_SPEED_INSTANT);
+            if (obj.has("hideStories")) applied += importBool(obj, editor, "hideStories");
+            if (obj.has("hideStoriesInProfile")) applied += importBool(obj, editor, "hideStoriesInProfile");
+            if (obj.has("hideStoryPosting")) applied += importBool(obj, editor, "hideStoryPosting");
+            if (obj.has("hideAllChatsFolder")) applied += importBool(obj, editor, "hideAllChatsFolder");
+            if (obj.has("hidePhoneNumber")) applied += importBool(obj, editor, "hidePhoneNumber");
+            if (obj.has("hideTelegramBloat")) applied += importBool(obj, editor, "hideTelegramBloat");
+            if (obj.has("showSecondsInTime")) applied += importBool(obj, editor, "showSecondsInTime");
+            if (obj.has("showIdAndDc")) applied += importBool(obj, editor, "showIdAndDc");
+            if (obj.has("idFormatBotApi")) applied += importBool(obj, editor, "idFormatBotApi");
+            if (obj.has("useSystemFonts")) applied += importBool(obj, editor, "useSystemFonts");
+            if (obj.has("showBubbleTails")) applied += importBool(obj, editor, "showBubbleTails");
+            if (obj.has("glassMessages")) applied += importBool(obj, editor, "glassMessages");
+            if (obj.has("glassMessagesAlpha")) applied += importInt(obj, editor, "glassMessagesAlpha", 20, 100);
+            if (obj.has("glassSideBlackRim")) applied += importInt(obj, editor, "glassSideBlackRim", 0, 100);
+            if (obj.has("glassTopBottomWhiteRim")) applied += importInt(obj, editor, "glassTopBottomWhiteRim", 0, 100);
+            if (obj.has("glassInteriorFill")) applied += importInt(obj, editor, "glassInteriorFill", 0, 100);
+            if (obj.has("glassSpatialCoreWarp")) applied += importInt(obj, editor, "glassSpatialCoreWarp", 0, 200);
+            if (obj.has("glassSpatialTwist")) applied += importInt(obj, editor, "glassSpatialTwist", 0, 200);
+            if (obj.has("harmonyLightInBlurMode")) applied += importBool(obj, editor, "harmonyLightInBlurMode");
+            if (obj.has("glassMessagesBorder")) applied += importBool(obj, editor, "glassMessagesBorder");
+            if (obj.has("messageTickStyle")) applied += importInt(obj, editor, "messageTickStyle", TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
+            if (obj.has("chatEdgeBlur")) applied += importBool(obj, editor, "chatEdgeBlur");
+            if (obj.has("folderTabsStyle")) applied += importInt(obj, editor, "folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY);
+            if (obj.has("showFolderCounters")) applied += importBool(obj, editor, "showFolderCounters");
+            if (obj.has("rememberLastFolder")) applied += importBool(obj, editor, "rememberLastFolder");
+            if (obj.has("mainTabsShowContacts")) applied += importBool(obj, editor, "mainTabsShowContacts");
+            if (obj.has("mainTabsShowCalls")) applied += importBool(obj, editor, "mainTabsShowCalls");
+            if (obj.has("mainTabsShowSettings")) applied += importBool(obj, editor, "mainTabsShowSettings");
+            if (obj.has("mainTabsShowProfile")) applied += importBool(obj, editor, "mainTabsShowProfile");
+            if (obj.has("mainTabsShowSaved")) applied += importBool(obj, editor, "mainTabsShowSaved");
+            if (obj.has("mainTabsShowLagram")) applied += importBool(obj, editor, "mainTabsShowLagram");
+            if (obj.has("chatHeaderStyle")) applied += importInt(obj, editor, "chatHeaderStyle", 0, 1);
+            if (obj.has("chatHeaderUnreadCounter")) applied += importBool(obj, editor, "chatHeaderUnreadCounter");
+            if (obj.has("chatHeaderSubtitleMode")) applied += importInt(obj, editor, "chatHeaderSubtitleMode", 0, 2);
+            if (obj.has("chatHeaderQuickCall")) applied += importBool(obj, editor, "chatHeaderQuickCall");
+            if (obj.has("chatHeaderOnlineDot")) applied += importBool(obj, editor, "chatHeaderOnlineDot");
+            if (obj.has("mainTabsShowLabels")) applied += importBool(obj, editor, "mainTabsShowLabels");
             if (obj.has("mainTabsLabelMode")) {
-                editor.putInt("mainTabsLabelMode", clampInt(obj.getInt("mainTabsLabelMode"), MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY));
+                applied += importInt(obj, editor, "mainTabsLabelMode", MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
             } else if (obj.has("mainTabsShowLabels")) {
-                editor.putInt("mainTabsLabelMode", obj.getBoolean("mainTabsShowLabels")
-                        ? MAIN_TABS_LABEL_ALWAYS : MAIN_TABS_LABEL_ICONS_ONLY);
+                Object v = obj.opt("mainTabsShowLabels");
+                if (v instanceof Boolean) {
+                    editor.putInt("mainTabsLabelMode", ((Boolean) v)
+                            ? MAIN_TABS_LABEL_ALWAYS : MAIN_TABS_LABEL_ICONS_ONLY);
+                    applied++;
+                }
             }
-            if (obj.has("mainTabsShowBadge")) editor.putBoolean("mainTabsShowBadge", obj.getBoolean("mainTabsShowBadge"));
-            if (obj.has("mainTabsShowBottomFade")) editor.putBoolean("mainTabsShowBottomFade", obj.getBoolean("mainTabsShowBottomFade"));
-            if (obj.has("mainTabsWidthMode")) editor.putInt("mainTabsWidthMode", clampInt(obj.getInt("mainTabsWidthMode"), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE));
-            if (obj.has("mainTabsBarGlass")) editor.putBoolean("mainTabsBarGlass", obj.getBoolean("mainTabsBarGlass"));
-            if (obj.has("mainTabsPillStyle")) editor.putInt("mainTabsPillStyle", clampInt(obj.getInt("mainTabsPillStyle"), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_TEXT));
-            if (obj.has("mainTabsPillGlass")) editor.putBoolean("mainTabsPillGlass", obj.getBoolean("mainTabsPillGlass"));
-            if (obj.has("mainTabsPillAccentTint")) editor.putBoolean("mainTabsPillAccentTint", obj.getBoolean("mainTabsPillAccentTint"));
-            if (obj.has("folderTabsIndicator")) editor.putInt("folderTabsIndicator", clampInt(obj.getInt("folderTabsIndicator"), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT));
-            if (obj.has("folderTabsContainer")) editor.putInt("folderTabsContainer", clampInt(obj.getInt("folderTabsContainer"), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED));
-            if (obj.has("folderTabsCounter")) editor.putInt("folderTabsCounter", clampInt(obj.getInt("folderTabsCounter"), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE));
-            if (obj.has("folderTabsCompact")) editor.putBoolean("folderTabsCompact", obj.getBoolean("folderTabsCompact"));
-            if (obj.has("folderTabsCentered")) editor.putBoolean("folderTabsCentered", obj.getBoolean("folderTabsCentered"));
-            if (obj.has("folderTabsGlassAccentTint")) editor.putBoolean("folderTabsGlassAccentTint", obj.getBoolean("folderTabsGlassAccentTint"));
-            if (obj.has("folderTabsGlassEnabled")) editor.putBoolean("folderTabsGlassEnabled", obj.getBoolean("folderTabsGlassEnabled"));
-            if (obj.has("folderTabsAbbreviateCount")) editor.putBoolean("folderTabsAbbreviateCount", obj.getBoolean("folderTabsAbbreviateCount"));
-            if (obj.has("folderTabsPillLength")) editor.putInt("folderTabsPillLength", clampInt(obj.getInt("folderTabsPillLength"), FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT));
-            if (obj.has("folderTabsPillShape")) editor.putInt("folderTabsPillShape", clampInt(obj.getInt("folderTabsPillShape"), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE));
-            if (obj.has("folderTabsCounterHarmony")) editor.putInt("folderTabsCounterHarmony", clampInt(obj.getInt("folderTabsCounterHarmony"), FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG));
-            if (obj.has("folderTabsIdleCounterAccent")) editor.putBoolean("folderTabsIdleCounterAccent", obj.getBoolean("folderTabsIdleCounterAccent"));
-            if (obj.has("messageFocusEnabled")) editor.putBoolean("messageFocusEnabled", obj.getBoolean("messageFocusEnabled"));
-            if (obj.has("messageFocusBlur")) editor.putBoolean("messageFocusBlur", obj.getBoolean("messageFocusBlur"));
-            if (obj.has("messageFocusStyle")) editor.putInt("messageFocusStyle", clampInt(obj.getInt("messageFocusStyle"), FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE));
-            if (obj.has("doubleTapAction")) editor.putInt("doubleTapAction", clampInt(obj.getInt("doubleTapAction"), DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE));
-            if (obj.has("doubleTapActionOutgoing")) editor.putInt("doubleTapActionOutgoing", clampInt(obj.getInt("doubleTapActionOutgoing"), DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE));
-            if (obj.has("doubleTapActionIncoming")) editor.putInt("doubleTapActionIncoming", clampInt(obj.getInt("doubleTapActionIncoming"), DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE));
-            if (obj.has("hideKeyboardOnScroll")) editor.putBoolean("hideKeyboardOnScroll", obj.getBoolean("hideKeyboardOnScroll"));
-            if (obj.has("disableNextChannelJump")) editor.putBoolean("disableNextChannelJump", obj.getBoolean("disableNextChannelJump"));
-            if (obj.has("confirmBeforeCall")) editor.putBoolean("confirmBeforeCall", obj.getBoolean("confirmBeforeCall"));
-            if (obj.has("confirmBeforeSendSticker")) editor.putBoolean("confirmBeforeSendSticker", obj.getBoolean("confirmBeforeSendSticker"));
-            if (obj.has("disableVoiceVideoToggle")) editor.putBoolean("disableVoiceVideoToggle", obj.getBoolean("disableVoiceVideoToggle"));
-            if (obj.has("disableProximitySensor")) editor.putBoolean("disableProximitySensor", obj.getBoolean("disableProximitySensor"));
-            if (obj.has("forwardWithoutQuote")) editor.putBoolean("forwardWithoutQuote", obj.getBoolean("forwardWithoutQuote"));
-            if (obj.has("hideShareButtonInChannels")) editor.putBoolean("hideShareButtonInChannels", obj.getBoolean("hideShareButtonInChannels"));
-            if (obj.has("stickerSize")) editor.putInt("stickerSize", clampInt(obj.getInt("stickerSize"), 4, 20));
-            if (obj.has("gifSize")) editor.putInt("gifSize", clampInt(obj.getInt("gifSize"), 4, 20));
-            if (obj.has("deleteEffect")) editor.putInt("deleteEffect", clampInt(obj.getInt("deleteEffect"), DELETE_EFFECT_DEFAULT, DELETE_EFFECT_PORTAL));
-            if (obj.has("showPageUpButton")) editor.putBoolean("showPageUpButton", obj.getBoolean("showPageUpButton"));
-            if (obj.has("unlimitedSelection")) editor.putBoolean("unlimitedSelection", obj.getBoolean("unlimitedSelection"));
-            if (obj.has("fastSelection")) editor.putBoolean("fastSelection", obj.getBoolean("fastSelection"));
-            if (obj.has("showWeekdayInDate")) editor.putBoolean("showWeekdayInDate", obj.getBoolean("showWeekdayInDate"));
-            if (obj.has("showForwardTime")) editor.putBoolean("showForwardTime", obj.getBoolean("showForwardTime"));
-            if (obj.has("showPollPreview")) editor.putBoolean("showPollPreview", obj.getBoolean("showPollPreview"));
-            if (obj.has("showStickerPackOwner")) editor.putBoolean("showStickerPackOwner", obj.getBoolean("showStickerPackOwner"));
-            if (obj.has("showForwardsCounter")) editor.putBoolean("showForwardsCounter", obj.getBoolean("showForwardsCounter"));
-            if (obj.has("textAppearAnimation")) editor.putBoolean("textAppearAnimation", obj.getBoolean("textAppearAnimation"));
+            if (obj.has("mainTabsShowBadge")) applied += importBool(obj, editor, "mainTabsShowBadge");
+            if (obj.has("mainTabsShowBottomFade")) applied += importBool(obj, editor, "mainTabsShowBottomFade");
+            if (obj.has("mainTabsWidthMode")) applied += importInt(obj, editor, "mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
+            if (obj.has("mainTabsBarGlass")) applied += importBool(obj, editor, "mainTabsBarGlass");
+            if (obj.has("mainTabsPillStyle")) applied += importInt(obj, editor, "mainTabsPillStyle", MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_TEXT);
+            if (obj.has("mainTabsPillGlass")) applied += importBool(obj, editor, "mainTabsPillGlass");
+            if (obj.has("mainTabsPillAccentTint")) applied += importBool(obj, editor, "mainTabsPillAccentTint");
+            if (obj.has("folderTabsIndicator")) applied += importInt(obj, editor, "folderTabsIndicator", FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_DOT);
+            if (obj.has("folderTabsContainer")) applied += importInt(obj, editor, "folderTabsContainer", FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
+            if (obj.has("folderTabsCounter")) applied += importInt(obj, editor, "folderTabsCounter", FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
+            if (obj.has("folderTabsCompact")) applied += importBool(obj, editor, "folderTabsCompact");
+            if (obj.has("folderTabsCentered")) applied += importBool(obj, editor, "folderTabsCentered");
+            if (obj.has("folderTabsGlassAccentTint")) applied += importBool(obj, editor, "folderTabsGlassAccentTint");
+            if (obj.has("folderTabsGlassEnabled")) applied += importBool(obj, editor, "folderTabsGlassEnabled");
+            if (obj.has("folderTabsAbbreviateCount")) applied += importBool(obj, editor, "folderTabsAbbreviateCount");
+            if (obj.has("folderTabsPillLength")) applied += importInt(obj, editor, "folderTabsPillLength", FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT);
+            if (obj.has("folderTabsPillShape")) applied += importInt(obj, editor, "folderTabsPillShape", FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
+            if (obj.has("folderTabsCounterHarmony")) applied += importInt(obj, editor, "folderTabsCounterHarmony", FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG);
+            if (obj.has("folderTabsIdleCounterAccent")) applied += importBool(obj, editor, "folderTabsIdleCounterAccent");
+            if (obj.has("messageFocusEnabled")) applied += importBool(obj, editor, "messageFocusEnabled");
+            if (obj.has("messageFocusBlur")) applied += importBool(obj, editor, "messageFocusBlur");
+            if (obj.has("messageFocusStyle")) applied += importInt(obj, editor, "messageFocusStyle", FOCUS_STYLE_LIST, FOCUS_STYLE_CAPSULE);
+            if (obj.has("doubleTapAction")) applied += importInt(obj, editor, "doubleTapAction", DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE);
+            if (obj.has("doubleTapActionOutgoing")) applied += importInt(obj, editor, "doubleTapActionOutgoing", DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE);
+            if (obj.has("doubleTapActionIncoming")) applied += importInt(obj, editor, "doubleTapActionIncoming", DOUBLE_TAP_REACTION, DOUBLE_TAP_NONE);
+            if (obj.has("hideKeyboardOnScroll")) applied += importBool(obj, editor, "hideKeyboardOnScroll");
+            if (obj.has("disableNextChannelJump")) applied += importBool(obj, editor, "disableNextChannelJump");
+            if (obj.has("confirmBeforeCall")) applied += importBool(obj, editor, "confirmBeforeCall");
+            if (obj.has("confirmBeforeSendSticker")) applied += importBool(obj, editor, "confirmBeforeSendSticker");
+            if (obj.has("disableVoiceVideoToggle")) applied += importBool(obj, editor, "disableVoiceVideoToggle");
+            if (obj.has("disableProximitySensor")) applied += importBool(obj, editor, "disableProximitySensor");
+            if (obj.has("forwardWithoutQuote")) applied += importBool(obj, editor, "forwardWithoutQuote");
+            if (obj.has("hideShareButtonInChannels")) applied += importBool(obj, editor, "hideShareButtonInChannels");
+            if (obj.has("stickerSize")) applied += importInt(obj, editor, "stickerSize", 4, 20);
+            if (obj.has("gifSize")) applied += importInt(obj, editor, "gifSize", 4, 20);
+            if (obj.has("deleteEffect")) applied += importInt(obj, editor, "deleteEffect", DELETE_EFFECT_DEFAULT, DELETE_EFFECT_PORTAL);
+            if (obj.has("showPageUpButton")) applied += importBool(obj, editor, "showPageUpButton");
+            if (obj.has("unlimitedSelection")) applied += importBool(obj, editor, "unlimitedSelection");
+            if (obj.has("fastSelection")) applied += importBool(obj, editor, "fastSelection");
+            if (obj.has("showWeekdayInDate")) applied += importBool(obj, editor, "showWeekdayInDate");
+            if (obj.has("showForwardTime")) applied += importBool(obj, editor, "showForwardTime");
+            if (obj.has("showPollPreview")) applied += importBool(obj, editor, "showPollPreview");
+            if (obj.has("showStickerPackOwner")) applied += importBool(obj, editor, "showStickerPackOwner");
+            if (obj.has("showForwardsCounter")) applied += importBool(obj, editor, "showForwardsCounter");
+            if (obj.has("textAppearAnimation")) applied += importBool(obj, editor, "textAppearAnimation");
             if (obj.has("downloadSpeedBoost")) {
-                int boost = clampInt(obj.getInt("downloadSpeedBoost"), DOWNLOAD_BOOST_OFF, DOWNLOAD_BOOST_EXTREME);
-                editor.putInt("downloadSpeedBoost", boost);
-                editor.putBoolean("turboDownloads", boost > DOWNLOAD_BOOST_OFF);
+                Object v = obj.opt("downloadSpeedBoost");
+                if (v instanceof Number) {
+                    int boost = clampInt(((Number) v).intValue(), DOWNLOAD_BOOST_OFF, DOWNLOAD_BOOST_EXTREME);
+                    editor.putInt("downloadSpeedBoost", boost);
+                    editor.putBoolean("turboDownloads", boost > DOWNLOAD_BOOST_OFF);
+                    applied++;
+                }
             }
-            if (obj.has("turboUploads")) editor.putBoolean("turboUploads", obj.getBoolean("turboUploads"));
-            if (obj.has("sendPhotosInHd")) editor.putBoolean("sendPhotosInHd", obj.getBoolean("sendPhotosInHd"));
-            if (obj.has("rearCameraForRoundVideo")) editor.putBoolean("rearCameraForRoundVideo", obj.getBoolean("rearCameraForRoundVideo"));
-            if (obj.has("pauseVideoOnMinimize")) editor.putBoolean("pauseVideoOnMinimize", obj.getBoolean("pauseVideoOnMinimize"));
-            if (obj.has("autoplayVoiceInRow")) editor.putBoolean("autoplayVoiceInRow", obj.getBoolean("autoplayVoiceInRow"));
-            if (obj.has("autoplayRoundInRow")) editor.putBoolean("autoplayRoundInRow", obj.getBoolean("autoplayRoundInRow"));
-            if (obj.has("autoplayMusicInRow")) editor.putBoolean("autoplayMusicInRow", obj.getBoolean("autoplayMusicInRow"));
-            if (obj.has("mediaGlow")) editor.putBoolean("mediaGlow", obj.getBoolean("mediaGlow"));
-            if (obj.has("compactRoundCamera")) editor.putBoolean("compactRoundCamera", obj.getBoolean("compactRoundCamera"));
-            if (obj.has("highRefreshRateScroll")) editor.putBoolean("highRefreshRateScroll", obj.getBoolean("highRefreshRateScroll"));
-            if (obj.has("disableSponsoredMessages")) editor.putBoolean("disableSponsoredMessages", obj.getBoolean("disableSponsoredMessages"));
-            if (obj.has("hideSimilarChannels")) editor.putBoolean("hideSimilarChannels", obj.getBoolean("hideSimilarChannels"));
-            if (obj.has("forcePerformanceClass")) editor.putInt("forcePerformanceClass", clampInt(obj.getInt("forcePerformanceClass"), -1, 2));
-            if (obj.has("showJoinDate")) editor.putBoolean("showJoinDate", obj.getBoolean("showJoinDate"));
-            if (obj.has("openArchiveOnPull")) editor.putBoolean("openArchiveOnPull", obj.getBoolean("openArchiveOnPull"));
-            if (obj.has("hapticsLevel")) editor.putInt("hapticsLevel", clampInt(obj.getInt("hapticsLevel"), HAPTICS_OFF, HAPTICS_STRONG));
-            if (obj.has("ghostModeEnabled")) editor.putBoolean("ghostModeEnabled", obj.getBoolean("ghostModeEnabled"));
-            if (obj.has("ghostDontReadMessages")) editor.putBoolean("ghostDontReadMessages", obj.getBoolean("ghostDontReadMessages"));
-            if (obj.has("ghostDontReadContents")) editor.putBoolean("ghostDontReadContents", obj.getBoolean("ghostDontReadContents"));
-            if (obj.has("ghostDontReadStories")) editor.putBoolean("ghostDontReadStories", obj.getBoolean("ghostDontReadStories"));
-            if (obj.has("ghostDontReadReactions")) editor.putBoolean("ghostDontReadReactions", obj.getBoolean("ghostDontReadReactions"));
-            if (obj.has("ghostDontSendTyping")) editor.putBoolean("ghostDontSendTyping", obj.getBoolean("ghostDontSendTyping"));
-            if (obj.has("ghostDontSendOnline")) editor.putBoolean("ghostDontSendOnline", obj.getBoolean("ghostDontSendOnline"));
-            if (obj.has("ghostDontSendScreenshot")) editor.putBoolean("ghostDontSendScreenshot", obj.getBoolean("ghostDontSendScreenshot"));
-            if (obj.has("ghostDontSendChannelViews")) editor.putBoolean("ghostDontSendChannelViews", obj.getBoolean("ghostDontSendChannelViews"));
-            if (obj.has("ghostSendSilentByDefault")) editor.putBoolean("ghostSendSilentByDefault", obj.getBoolean("ghostSendSilentByDefault"));
-            if (obj.has("ghostSendOfflineAfterSend")) editor.putBoolean("ghostSendOfflineAfterSend", obj.getBoolean("ghostSendOfflineAfterSend"));
-            if (obj.has("ghostMarkReadOnSend")) editor.putBoolean("ghostMarkReadOnSend", obj.getBoolean("ghostMarkReadOnSend"));
-            if (obj.has("ghostReadOnSendDelaySec")) editor.putInt("ghostReadOnSendDelaySec", clampInt(obj.getInt("ghostReadOnSendDelaySec"), 1, 15));
-            if (obj.has("ghostStrictOfflineLock")) editor.putBoolean("ghostStrictOfflineLock", obj.getBoolean("ghostStrictOfflineLock"));
-            if (obj.has("ghostShowChatShortcut")) editor.putBoolean("ghostShowChatShortcut", obj.getBoolean("ghostShowChatShortcut"));
-            if (obj.has("ghostHideIncomingPreview")) editor.putBoolean("ghostHideIncomingPreview", obj.getBoolean("ghostHideIncomingPreview"));
-            if (obj.has("ghostChatOverrides")) editor.putString("ghostChatOverrides", obj.getString("ghostChatOverrides"));
-            if (obj.has("deletedBubbleStyle")) editor.putInt("deletedBubbleStyle", clampInt(obj.getInt("deletedBubbleStyle"), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT));
-            if (obj.has("deletedBubbleTintColor")) editor.putInt("deletedBubbleTintColor", obj.getInt("deletedBubbleTintColor"));
-            if (obj.has("deletedBubbleTintAlpha")) editor.putInt("deletedBubbleTintAlpha", clampInt(obj.getInt("deletedBubbleTintAlpha"), 5, 45));
-            if (obj.has("deletedBubbleOpacity")) editor.putInt("deletedBubbleOpacity", clampInt(obj.getInt("deletedBubbleOpacity"), 40, 100));
-            if (obj.has("deletedLabelText")) editor.putString("deletedLabelText", obj.getString("deletedLabelText"));
-            if (obj.has("deletedLabelStyle")) editor.putInt("deletedLabelStyle", clampInt(obj.getInt("deletedLabelStyle"), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY));
-            if (obj.has("deletedLabelColorize")) editor.putBoolean("deletedLabelColorize", obj.getBoolean("deletedLabelColorize"));
-            if (obj.has("fastChatTranslateEnabled")) editor.putBoolean("fastChatTranslateEnabled", obj.getBoolean("fastChatTranslateEnabled"));
-            if (obj.has("fastTranslateEngine")) editor.putInt("fastTranslateEngine", clampInt(obj.getInt("fastTranslateEngine"), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT));
-            if (obj.has("fastTranslateUnlockNoPremium")) editor.putBoolean("fastTranslateUnlockNoPremium", obj.getBoolean("fastTranslateUnlockNoPremium"));
-            if (obj.has("fastTranslateBatchSize")) editor.putInt("fastTranslateBatchSize", clampInt(obj.getInt("fastTranslateBatchSize"), 10, 50));
-            if (obj.has("fastTranslateCacheEnabled")) editor.putBoolean("fastTranslateCacheEnabled", obj.getBoolean("fastTranslateCacheEnabled"));
-            if (obj.has("saveDeletedMessages")) editor.putBoolean("saveDeletedMessages", obj.getBoolean("saveDeletedMessages"));
-            if (obj.has("saveEditedMessages")) editor.putBoolean("saveEditedMessages", obj.getBoolean("saveEditedMessages"));
-            if (obj.has("keepDisappearingMedia")) editor.putBoolean("keepDisappearingMedia", obj.getBoolean("keepDisappearingMedia"));
-            if (obj.has("allowScreenshots")) editor.putBoolean("allowScreenshots", obj.getBoolean("allowScreenshots"));
-            if (obj.has("bypassNoForwards")) editor.putBoolean("bypassNoForwards", obj.getBoolean("bypassNoForwards"));
-            if (obj.has("profileV2Enabled")) editor.putBoolean("profileV2Enabled", obj.getBoolean("profileV2Enabled"));
-            if (obj.has("profileAdaptiveAvatarColor")) editor.putBoolean("profileAdaptiveAvatarColor", obj.getBoolean("profileAdaptiveAvatarColor"));
-            if (obj.has("profilePaletteStyle")) editor.putInt("profilePaletteStyle", clampInt(obj.getInt("profilePaletteStyle"), PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED));
-            if (obj.has("profileCircularButtons")) editor.putBoolean("profileCircularButtons", obj.getBoolean("profileCircularButtons"));
-            if (obj.has("profileGlassCards")) editor.putBoolean("profileGlassCards", obj.getBoolean("profileGlassCards"));
-            if (obj.has("profileLowercaseLabels")) editor.putBoolean("profileLowercaseLabels", obj.getBoolean("profileLowercaseLabels"));
-            if (obj.has("profilePressSwell")) editor.putBoolean("profilePressSwell", obj.getBoolean("profilePressSwell"));
-            if (obj.has("profileRimStyle")) editor.putInt("profileRimStyle", clampInt(obj.getInt("profileRimStyle"), PROFILE_RIM_NORMAL, PROFILE_RIM_OFF));
-            if (obj.has("profileFloatingGiftBubbles")) editor.putBoolean("profileFloatingGiftBubbles", obj.getBoolean("profileFloatingGiftBubbles"));
-            if (obj.has("profileGiftInteractiveDrag")) editor.putBoolean("profileGiftInteractiveDrag", obj.getBoolean("profileGiftInteractiveDrag"));
-            if (obj.has("profileGiftBubbleSize")) editor.putInt("profileGiftBubbleSize", clampInt(obj.getInt("profileGiftBubbleSize"), 0, 3));
-            if (obj.has("profileGiftOrbitRadius")) editor.putInt("profileGiftOrbitRadius", clampInt(obj.getInt("profileGiftOrbitRadius"), 0, 2));
-            if (obj.has("profileGiftOrbitSpeed")) editor.putInt("profileGiftOrbitSpeed", clampInt(obj.getInt("profileGiftOrbitSpeed"), 0, 3));
-            if (obj.has("profileMusicSync")) editor.putBoolean("profileMusicSync", obj.getBoolean("profileMusicSync"));
+            if (obj.has("turboUploads")) applied += importBool(obj, editor, "turboUploads");
+            if (obj.has("sendPhotosInHd")) applied += importBool(obj, editor, "sendPhotosInHd");
+            if (obj.has("rearCameraForRoundVideo")) applied += importBool(obj, editor, "rearCameraForRoundVideo");
+            if (obj.has("pauseVideoOnMinimize")) applied += importBool(obj, editor, "pauseVideoOnMinimize");
+            if (obj.has("autoplayVoiceInRow")) applied += importBool(obj, editor, "autoplayVoiceInRow");
+            if (obj.has("autoplayRoundInRow")) applied += importBool(obj, editor, "autoplayRoundInRow");
+            if (obj.has("autoplayMusicInRow")) applied += importBool(obj, editor, "autoplayMusicInRow");
+            if (obj.has("mediaGlow")) applied += importBool(obj, editor, "mediaGlow");
+            if (obj.has("compactRoundCamera")) applied += importBool(obj, editor, "compactRoundCamera");
+            if (obj.has("highRefreshRateScroll")) applied += importBool(obj, editor, "highRefreshRateScroll");
+            if (obj.has("disableSponsoredMessages")) applied += importBool(obj, editor, "disableSponsoredMessages");
+            if (obj.has("hideSimilarChannels")) applied += importBool(obj, editor, "hideSimilarChannels");
+            if (obj.has("forcePerformanceClass")) applied += importInt(obj, editor, "forcePerformanceClass", -1, 2);
+            if (obj.has("showJoinDate")) applied += importBool(obj, editor, "showJoinDate");
+            if (obj.has("openArchiveOnPull")) applied += importBool(obj, editor, "openArchiveOnPull");
+            if (obj.has("hapticsLevel")) applied += importInt(obj, editor, "hapticsLevel", HAPTICS_OFF, HAPTICS_STRONG);
+            if (obj.has("ghostModeEnabled")) applied += importBool(obj, editor, "ghostModeEnabled");
+            if (obj.has("ghostDontReadMessages")) applied += importBool(obj, editor, "ghostDontReadMessages");
+            if (obj.has("ghostDontReadContents")) applied += importBool(obj, editor, "ghostDontReadContents");
+            if (obj.has("ghostDontReadStories")) applied += importBool(obj, editor, "ghostDontReadStories");
+            if (obj.has("ghostDontReadReactions")) applied += importBool(obj, editor, "ghostDontReadReactions");
+            if (obj.has("ghostDontSendTyping")) applied += importBool(obj, editor, "ghostDontSendTyping");
+            if (obj.has("ghostDontSendOnline")) applied += importBool(obj, editor, "ghostDontSendOnline");
+            if (obj.has("ghostDontSendScreenshot")) applied += importBool(obj, editor, "ghostDontSendScreenshot");
+            if (obj.has("ghostDontSendChannelViews")) applied += importBool(obj, editor, "ghostDontSendChannelViews");
+            if (obj.has("ghostSendSilentByDefault")) applied += importBool(obj, editor, "ghostSendSilentByDefault");
+            if (obj.has("ghostSendOfflineAfterSend")) applied += importBool(obj, editor, "ghostSendOfflineAfterSend");
+            if (obj.has("ghostMarkReadOnSend")) applied += importBool(obj, editor, "ghostMarkReadOnSend");
+            if (obj.has("ghostReadOnSendDelaySec")) applied += importInt(obj, editor, "ghostReadOnSendDelaySec", 1, 15);
+            if (obj.has("ghostStrictOfflineLock")) applied += importBool(obj, editor, "ghostStrictOfflineLock");
+            if (obj.has("ghostShowChatShortcut")) applied += importBool(obj, editor, "ghostShowChatShortcut");
+            if (obj.has("ghostHideIncomingPreview")) applied += importBool(obj, editor, "ghostHideIncomingPreview");
+            if (obj.has("ghostChatOverrides")) applied += importString(obj, editor, "ghostChatOverrides");
+            if (obj.has("deletedBubbleStyle")) applied += importInt(obj, editor, "deletedBubbleStyle", DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
+            if (obj.has("deletedBubbleTintColor")) applied += importIntRaw(obj, editor, "deletedBubbleTintColor");
+            if (obj.has("deletedBubbleTintAlpha")) applied += importInt(obj, editor, "deletedBubbleTintAlpha", 5, 45);
+            if (obj.has("deletedBubbleOpacity")) applied += importInt(obj, editor, "deletedBubbleOpacity", 40, 100);
+            if (obj.has("deletedLabelText")) applied += importString(obj, editor, "deletedLabelText");
+            if (obj.has("deletedLabelStyle")) applied += importInt(obj, editor, "deletedLabelStyle", DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
+            if (obj.has("deletedLabelColorize")) applied += importBool(obj, editor, "deletedLabelColorize");
+            if (obj.has("fastChatTranslateEnabled")) applied += importBool(obj, editor, "fastChatTranslateEnabled");
+            if (obj.has("fastTranslateEngine")) applied += importInt(obj, editor, "fastTranslateEngine", TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
+            if (obj.has("fastTranslateUnlockNoPremium")) applied += importBool(obj, editor, "fastTranslateUnlockNoPremium");
+            if (obj.has("fastTranslateBatchSize")) applied += importInt(obj, editor, "fastTranslateBatchSize", 10, 50);
+            if (obj.has("fastTranslateCacheEnabled")) applied += importBool(obj, editor, "fastTranslateCacheEnabled");
+            if (obj.has("saveDeletedMessages")) applied += importBool(obj, editor, "saveDeletedMessages");
+            if (obj.has("saveEditedMessages")) applied += importBool(obj, editor, "saveEditedMessages");
+            if (obj.has("keepDisappearingMedia")) applied += importBool(obj, editor, "keepDisappearingMedia");
+            if (obj.has("allowScreenshots")) applied += importBool(obj, editor, "allowScreenshots");
+            if (obj.has("bypassNoForwards")) applied += importBool(obj, editor, "bypassNoForwards");
+            if (obj.has("profileV2Enabled")) applied += importBool(obj, editor, "profileV2Enabled");
+            if (obj.has("profileAdaptiveAvatarColor")) applied += importBool(obj, editor, "profileAdaptiveAvatarColor");
+            if (obj.has("profilePaletteStyle")) applied += importInt(obj, editor, "profilePaletteStyle", PROFILE_PALETTE_AUTO, PROFILE_PALETTE_MUTED);
+            if (obj.has("profileCircularButtons")) applied += importBool(obj, editor, "profileCircularButtons");
+            if (obj.has("profileGlassCards")) applied += importBool(obj, editor, "profileGlassCards");
+            if (obj.has("profileLowercaseLabels")) applied += importBool(obj, editor, "profileLowercaseLabels");
+            if (obj.has("profilePressSwell")) applied += importBool(obj, editor, "profilePressSwell");
+            if (obj.has("profileRimStyle")) applied += importInt(obj, editor, "profileRimStyle", PROFILE_RIM_NORMAL, PROFILE_RIM_OFF);
+            if (obj.has("profileFloatingGiftBubbles")) applied += importBool(obj, editor, "profileFloatingGiftBubbles");
+            if (obj.has("profileGiftInteractiveDrag")) applied += importBool(obj, editor, "profileGiftInteractiveDrag");
+            if (obj.has("profileGiftBubbleSize")) applied += importInt(obj, editor, "profileGiftBubbleSize", 0, 3);
+            if (obj.has("profileGiftOrbitRadius")) applied += importInt(obj, editor, "profileGiftOrbitRadius", 0, 2);
+            if (obj.has("profileGiftOrbitSpeed")) applied += importInt(obj, editor, "profileGiftOrbitSpeed", 0, 3);
+            if (obj.has("profileMusicSync")) applied += importBool(obj, editor, "profileMusicSync");
+            if (applied <= 0) {
+                return false;
+            }
+            editor.putInt("glassTuningSchemaVersion", 4);
             cancelPendingGlassTuningSave();
-            editor.apply();
-            loaded = false;
+            editor.commit();
+            synchronized (LagramConfig.class) {
+                loaded = false;
+            }
             ensureLoaded();
             liquidGlassTuningVersion++;
             return true;
@@ -2622,11 +2730,11 @@ public final class LagramConfig {
         showBubbleTails = true;
         glassMessages = false;
         glassMessagesAlpha = 75;
-        glassSideBlackRim = 72;
-        glassTopBottomWhiteRim = 94;
-        glassInteriorFill = 24;
-        glassSpatialCoreWarp = 135;
-        glassSpatialTwist = 95;
+        glassSideBlackRim = 100;
+        glassTopBottomWhiteRim = 100;
+        glassInteriorFill = 50;
+        glassSpatialCoreWarp = 100;
+        glassSpatialTwist = 100;
         harmonyLightInBlurMode = false;
         liquidGlassTuningVersion++;
         glassMessagesBorder = true;

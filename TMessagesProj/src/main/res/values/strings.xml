@@ -12188,14 +12188,15 @@
     <string name="LagramCategoryPrivacy">Privacy</string>
     <string name="LagramCategoryMedia">Media</string>
     <string name="LagramCategoryGeneral">Performance</string>
-    <string name="LagramExportSettings">Export settings to clipboard</string>
-    <string name="LagramImportSettings">Import settings from clipboard</string>
+    <string name="LagramExportSettings">Export settings to file</string>
+    <string name="LagramImportSettings">Import settings from file</string>
     <string name="LagramResetSettings">Reset Lagram settings</string>
     <string name="LagramResetConfirmTitle">Reset Lagram settings?</string>
     <string name="LagramResetConfirmMessage">All Lagram preferences will be restored to their default values.</string>
-    <string name="LagramExportedToast">Lagram settings copied to clipboard</string>
-    <string name="LagramImportedToast">Lagram settings imported successfully</string>
-    <string name="LagramImportFailedToast">Clipboard does not contain valid Lagram settings JSON</string>
+    <string name="LagramExportedToast">Lagram settings exported to storage</string>
+    <string name="LagramExportFailedToast">Could not export Lagram settings file</string>
+    <string name="LagramImportedToast">Lagram settings imported and applied</string>
+    <string name="LagramImportFailedToast">Selected file does not contain valid Lagram settings</string>
     <string name="LagramResetToast">Lagram settings restored to defaults</string>
     <string name="LagramAboutFooter">Lagram Turbo — Liquid Glass UI, 120Hz performance, Ghost Mode &amp; power-user controls.</string>
 

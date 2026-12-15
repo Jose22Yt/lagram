@@ -1328,14 +1328,15 @@
     <string name="LagramCategoryPrivacy">Privacidad</string>
     <string name="LagramCategoryMedia">Multimedia</string>
     <string name="LagramCategoryGeneral">Rendimiento</string>
-    <string name="LagramExportSettings">Exportar ajustes al portapapeles</string>
-    <string name="LagramImportSettings">Importar ajustes desde portapapeles</string>
+    <string name="LagramExportSettings">Exportar ajustes a archivo</string>
+    <string name="LagramImportSettings">Importar ajustes desde archivo</string>
     <string name="LagramResetSettings">Restablecer ajustes de Lagram</string>
     <string name="LagramResetConfirmTitle">¿Restablecer ajustes de Lagram?</string>
     <string name="LagramResetConfirmMessage">Todas las preferencias de Lagram volverán a sus valores por defecto.</string>
-    <string name="LagramExportedToast">Ajustes de Lagram copiados al portapapeles</string>
-    <string name="LagramImportedToast">Ajustes de Lagram importados correctamente</string>
-    <string name="LagramImportFailedToast">El portapapeles no contiene un JSON válido de Lagram</string>
+    <string name="LagramExportedToast">Ajustes de Lagram exportados correctamente</string>
+    <string name="LagramExportFailedToast">No se pudo exportar el archivo de ajustes</string>
+    <string name="LagramImportedToast">Ajustes de Lagram importados y aplicados</string>
+    <string name="LagramImportFailedToast">El archivo no contiene ajustes válidos de Lagram</string>
     <string name="LagramResetToast">Ajustes de Lagram restablecidos</string>
     <string name="LagramAboutFooter">Lagram Turbo — Interfaz Liquid Glass, fluidez 120 Hz, Modo Fantasma y control total.</string>
 
