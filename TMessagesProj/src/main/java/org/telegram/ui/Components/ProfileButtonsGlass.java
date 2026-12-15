@@ -81,7 +81,7 @@ public final class ProfileButtonsGlass {
                     && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
                 return 0;
             }
-            return 0x46FFFFFF;
+            return Theme.isCurrentThemeDark() ? 0x46FFFFFF : 0xFFFFFFFF;
         }
 
         @Override
@@ -94,7 +94,7 @@ public final class ProfileButtonsGlass {
                     && org.telegram.messenger.LagramConfig.profileRimStyle == org.telegram.messenger.LagramConfig.PROFILE_RIM_OFF) {
                 return 0;
             }
-            return 0x32FFFFFF;
+            return Theme.isCurrentThemeDark() ? 0x32FFFFFF : 0xE6FFFFFF;
         }
     };
 
@@ -231,10 +231,27 @@ public final class ProfileButtonsGlass {
         }
     }
 
-    /** The drawables record the source into their display lists: they are recorded again for its new state. */
-    private void invalidate() {
+    /** Refreshes photo capture filter and all linked drawables after a live Glass/Blur/Theme mode change. */
+    public void onGlassSettingsChanged() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && captureCanvas != null) {
+            final boolean blurOn = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
+            setFilter(captureCanvas, blurOn && photoProgress > 0f
+                    ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, photoProgress, photoMatrixScratch))
+                    : null);
+        }
         for (BlurredBackgroundDrawable drawable : drawables) {
             drawable.updateColors();
+            drawable.invalidateDisplayList();
+        }
+        for (View view : views) {
+            view.invalidate();
+        }
+    }
+
+    /** The drawables record the source into their display lists: they are recorded again for its new state without wiping rim caches per scroll frame. */
+    private void invalidate() {
+        for (BlurredBackgroundDrawable drawable : drawables) {
+            drawable.invalidateDisplayList();
         }
         for (View view : views) {
             view.invalidate();
@@ -347,8 +364,18 @@ public final class ProfileButtonsGlass {
             if (simple < 1f) {
                 final boolean blurEnabled = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
                 if (!blurEnabled) {
-                    // Solid opaque graphite charcoal pill tone (zero transparency even over expanded photos)
-                    dimPaint.setColor(org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL);
+                    // Solid opaque graphite charcoal in Dark/colored/expanded-photo headers, cool-grey in Light uncolored headers
+                    final boolean lightButton = !hasColorById && AndroidUtilities.computePerceivedBrightness(buttonColor) > 0.72f;
+                    final int baseColor = lightButton
+                            ? org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_GREY_CONTROL
+                            : org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL;
+                    final int fillColor = (lightButton && photoProgress > 0f)
+                            ? androidx.core.graphics.ColorUtils.blendARGB(
+                                    baseColor,
+                                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL,
+                                    photoProgress)
+                            : baseColor;
+                    dimPaint.setColor(fillColor);
                     canvas.drawRect(left, top, right, bottom, dimPaint);
                 } else {
                     final boolean photo = photoSource != null && canvas.isHardwareAccelerated();

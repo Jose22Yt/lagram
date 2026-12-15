@@ -1503,13 +1503,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         @Override
         public int getStrokeColorTop() {
             final BlurredBackgroundColorProvider base = base();
-            return base != null && stroke() ? base.getStrokeColorTop() : 0;
+            final boolean allowStroke = stroke() || org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
+            return base != null && allowStroke ? base.getStrokeColorTop() : 0;
         }
 
         @Override
         public int getStrokeColorBottom() {
             final BlurredBackgroundColorProvider base = base();
-            return base != null && stroke() ? base.getStrokeColorBottom() : 0;
+            final boolean allowStroke = stroke() || org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
+            return base != null && allowStroke ? base.getStrokeColorBottom() : 0;
         }
 
         @Override
@@ -6615,12 +6617,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public int getStrokeColorTop() {
-            return ColorUtils.blendARGB(0x20FFFFFF, headerMenuGlassColors.getStrokeColorTop(), getHeaderButtonsSimpleFactor());
+            final int baseStroke = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
+                    ? (Theme.isCurrentThemeDark() ? 0x46FFFFFF : 0xFFFFFFFF)
+                    : 0x20FFFFFF;
+            return ColorUtils.blendARGB(baseStroke, headerMenuGlassColors.getStrokeColorTop(), getHeaderButtonsSimpleFactor());
         }
 
         @Override
         public int getStrokeColorBottom() {
-            return ColorUtils.blendARGB(0x14FFFFFF, headerMenuGlassColors.getStrokeColorBottom(), getHeaderButtonsSimpleFactor());
+            final int baseStroke = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
+                    ? (Theme.isCurrentThemeDark() ? 0x32FFFFFF : 0xE6FFFFFF)
+                    : 0x14FFFFFF;
+            return ColorUtils.blendARGB(baseStroke, headerMenuGlassColors.getStrokeColorBottom(), getHeaderButtonsSimpleFactor());
         }
     };
 
@@ -6707,6 +6715,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int lastHeaderGlassColor;
+    private int lastResumeGlassGen = -1;
+    private int lastResumeTuningVer = -1;
 
     private void updateHeaderButtonsColors() {
         if (simpleActionBar == null || headerMenuGlassColors == null) {
@@ -8784,6 +8794,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         simpleActionBar.setBackground(null);
         headerMenuGlassColors = BlurredBackgroundProviderImpl.simpleActionBar(resourcesProvider);
         simpleActionBar.setButtonsGlassColorProvider(headerButtonsGlassColors);
+        lastResumeGlassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
+        lastResumeTuningVer = LagramConfig.liquidGlassTuningVersion;
         updateHeaderButtonsColors();
         glass.setCapture(iBlur3Capture);
         // under the tabs of the media, so it is in their layout, up over the header when the media reach it
@@ -10582,6 +10594,38 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             flagSecure.attach();
         }
         updateItemsUsername();
+        final int curGlassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
+        final int curTuningVer = LagramConfig.liquidGlassTuningVersion;
+        if (lastResumeGlassGen != curGlassGen || lastResumeTuningVer != curTuningVer) {
+            lastResumeGlassGen = curGlassGen;
+            lastResumeTuningVer = curTuningVer;
+            lastHeaderGlassColor = Integer.MIN_VALUE;
+            if (buttonsGlass != null) {
+                buttonsGlass.onGlassSettingsChanged();
+            }
+            updateHeaderButtonsColors();
+            updateLagramProfileSurfaceColors();
+            if (simpleActionBar != null) {
+                simpleActionBar.updateColors();
+                simpleActionBar.updateButtonsGlassColors();
+                simpleActionBar.invalidate();
+            }
+            if (glassEngine != null) {
+                glassEngine.invalidate();
+            }
+            if (actionsView != null) {
+                actionsView.invalidate();
+            }
+            if (musicView != null) {
+                musicView.invalidate();
+            }
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.invalidate();
+            }
+            if (fragmentView != null) {
+                fragmentView.invalidate();
+            }
+        }
         needLayout(false);
     }
 

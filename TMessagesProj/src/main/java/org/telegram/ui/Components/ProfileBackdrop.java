@@ -30,6 +30,7 @@ public class ProfileBackdrop {
     private static final float MIDDLE_STOP = 0.5f;
 
     private Bitmap bitmap, sectionsBitmap;
+    private Canvas sectionsCanvas;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint sectionsPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF dst = new RectF();
@@ -106,6 +107,7 @@ public class ProfileBackdrop {
         if (bitmap == null || bitmap.getWidth() != nx || bitmap.getHeight() != ny) {
             bitmap = Bitmap.createBitmap(nx, ny, Bitmap.Config.ARGB_8888);
             sectionsBitmap = Bitmap.createBitmap(nx, ny, Bitmap.Config.ARGB_8888);
+            sectionsCanvas = new Canvas(sectionsBitmap);
         }
 
         final float centerX = width / 2f, centerY = height * CENTER_Y;
@@ -122,7 +124,7 @@ public class ProfileBackdrop {
         Utilities.generateQrBackdrop(bitmap, null, cell, 1, geom, colors, null);
 
         sectionsBitmap.eraseColor(0);
-        new Canvas(sectionsBitmap).drawBitmap(bitmap, 0, 0, sectionsPaint);
+        sectionsCanvas.drawBitmap(bitmap, 0, 0, sectionsPaint);
         sectionsSource.setBitmap(sectionsBitmap);
         generation++;
 
