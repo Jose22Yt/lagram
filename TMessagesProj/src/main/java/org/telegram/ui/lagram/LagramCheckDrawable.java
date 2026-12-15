@@ -27,6 +27,8 @@ public final class LagramCheckDrawable extends Drawable {
 
     private final boolean isHalf;
     private final boolean isReadFirst;
+    private final int widthDp;
+    private final int heightDp;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final CheckState constantState;
@@ -37,9 +39,15 @@ public final class LagramCheckDrawable extends Drawable {
     private int cachedH = -1;
 
     public LagramCheckDrawable(boolean isHalf, boolean isReadFirst) {
+        this(isHalf, isReadFirst, 12, 12);
+    }
+
+    public LagramCheckDrawable(boolean isHalf, boolean isReadFirst, int widthDp, int heightDp) {
         this.isHalf = isHalf;
         this.isReadFirst = isReadFirst;
-        this.constantState = new CheckState(isHalf, isReadFirst);
+        this.widthDp = widthDp;
+        this.heightDp = heightDp;
+        this.constantState = new CheckState(isHalf, isReadFirst, widthDp, heightDp);
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(Color.WHITE);
         paint.setStrokeCap(Paint.Cap.ROUND);
@@ -48,12 +56,12 @@ public final class LagramCheckDrawable extends Drawable {
 
     @Override
     public int getIntrinsicWidth() {
-        return dp(12);
+        return dp(widthDp);
     }
 
     @Override
     public int getIntrinsicHeight() {
-        return dp(12);
+        return dp(heightDp);
     }
 
     @Override
@@ -160,16 +168,20 @@ public final class LagramCheckDrawable extends Drawable {
     private static final class CheckState extends ConstantState {
         private final boolean isHalf;
         private final boolean isReadFirst;
+        private final int widthDp;
+        private final int heightDp;
 
-        CheckState(boolean isHalf, boolean isReadFirst) {
+        CheckState(boolean isHalf, boolean isReadFirst, int widthDp, int heightDp) {
             this.isHalf = isHalf;
             this.isReadFirst = isReadFirst;
+            this.widthDp = widthDp;
+            this.heightDp = heightDp;
         }
 
         @NonNull
         @Override
         public Drawable newDrawable() {
-            return new LagramCheckDrawable(isHalf, isReadFirst);
+            return new LagramCheckDrawable(isHalf, isReadFirst, widthDp, heightDp);
         }
 
         @Override

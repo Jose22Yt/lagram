@@ -7646,11 +7646,11 @@ public class Theme {
 
             dialogs_lockDrawable = resources.getDrawable(R.drawable.list_secret);
             dialogs_lock2Drawable = resources.getDrawable(R.drawable.msg_mini_lock2);
-            dialogs_checkDrawable = resources.getDrawable(R.drawable.list_check).mutate();
+            dialogs_checkDrawable = new org.telegram.ui.lagram.LagramCheckDrawable(false, false, 14, 12);
             dialogs_communityCardsDrawable = resources.getDrawable(R.drawable.community_cards).mutate();
             dialogs_playDrawable = resources.getDrawable(R.drawable.minithumb_play).mutate();
-            dialogs_checkReadDrawable = resources.getDrawable(R.drawable.list_check).mutate();
-            dialogs_halfCheckDrawable = resources.getDrawable(R.drawable.list_halfcheck);
+            dialogs_checkReadDrawable = new org.telegram.ui.lagram.LagramCheckDrawable(false, true, 14, 12);
+            dialogs_halfCheckDrawable = new org.telegram.ui.lagram.LagramCheckDrawable(true, false, 14, 12);
             dialogs_clockDrawable = new MsgClockDrawable();
             dialogs_errorDrawable = resources.getDrawable(R.drawable.list_warning_sign);
             dialogs_reorderDrawable = resources.getDrawable(R.drawable.list_reorder).mutate();

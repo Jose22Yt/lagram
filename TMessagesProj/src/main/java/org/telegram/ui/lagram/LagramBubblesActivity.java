@@ -174,6 +174,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                 which -> {
                     LagramConfig.setMessageTickStyle(which);
                     notifyBubbleVisualChanged(false, false);
+                    getNotificationCenter().postNotificationName(org.telegram.messenger.NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE);
                 }
         ));
 
