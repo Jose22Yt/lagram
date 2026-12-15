@@ -160,11 +160,11 @@ public final class LagramConfig {
     public static boolean showBubbleTails = true;
     public static boolean glassMessages = false;
     public static int glassMessagesAlpha = 75;
-    public static int glassSideBlackRim = 72;
-    public static int glassTopBottomWhiteRim = 94;
-    public static int glassInteriorFill = 24;
-    public static int glassSpatialCoreWarp = 135;
-    public static int glassSpatialTwist = 95;
+    public static int glassSideBlackRim = 100;
+    public static int glassTopBottomWhiteRim = 100;
+    public static int glassInteriorFill = 50;
+    public static int glassSpatialCoreWarp = 100;
+    public static int glassSpatialTwist = 100;
     public static boolean harmonyLightInBlurMode = false;
     public static volatile int liquidGlassTuningVersion = 1;
     public static final int TICK_STYLE_DEFAULT = 0;
@@ -449,12 +449,12 @@ public final class LagramConfig {
             showBubbleTails = prefs.getBoolean("showBubbleTails", true);
             glassMessages = prefs.getBoolean("glassMessages", false);
             glassMessagesAlpha = prefs.getInt("glassMessagesAlpha", 75);
-            glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 72), 0, 100);
-            glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 94), 0, 100);
-            glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 24), 0, 100);
-            glassSpatialCoreWarp = clampInt(prefs.getInt("glassSpatialCoreWarp", 135), 0, 220);
-            glassSpatialTwist = clampInt(prefs.getInt("glassSpatialTwist", 95), 0, 180);
-            migrateLiquidGlassTuningToV33IfNeeded(prefs);
+            glassSideBlackRim = clampInt(prefs.getInt("glassSideBlackRim", 100), 0, 100);
+            glassTopBottomWhiteRim = clampInt(prefs.getInt("glassTopBottomWhiteRim", 100), 0, 100);
+            glassInteriorFill = clampInt(prefs.getInt("glassInteriorFill", 50), 0, 100);
+            glassSpatialCoreWarp = clampInt(prefs.getInt("glassSpatialCoreWarp", 100), 0, 200);
+            glassSpatialTwist = clampInt(prefs.getInt("glassSpatialTwist", 100), 0, 200);
+            migrateBlurTuningIfNeeded(prefs);
             harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
             glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
             messageTickStyle = clampInt(prefs.getInt("messageTickStyle", TICK_STYLE_DEFAULT), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
@@ -878,15 +878,15 @@ public final class LagramConfig {
         }
     }
 
-    private static void migrateLiquidGlassTuningToV33IfNeeded(SharedPreferences prefs) {
-        if (prefs.getInt("glassTuningSchemaVersion", 0) < 3) {
-            glassSideBlackRim = 72;
-            glassTopBottomWhiteRim = 94;
-            glassInteriorFill = 24;
-            glassSpatialCoreWarp = 135;
-            glassSpatialTwist = 95;
+    private static void migrateBlurTuningIfNeeded(SharedPreferences prefs) {
+        if (prefs.getInt("glassTuningSchemaVersion", 0) < 4) {
+            glassSideBlackRim = 100;
+            glassTopBottomWhiteRim = 100;
+            glassInteriorFill = 50;
+            glassSpatialCoreWarp = 100;
+            glassSpatialTwist = 100;
             prefs.edit()
-                    .putInt("glassTuningSchemaVersion", 3)
+                    .putInt("glassTuningSchemaVersion", 4)
                     .putInt("glassSideBlackRim", glassSideBlackRim)
                     .putInt("glassTopBottomWhiteRim", glassTopBottomWhiteRim)
                     .putInt("glassInteriorFill", glassInteriorFill)
@@ -925,7 +925,7 @@ public final class LagramConfig {
 
     public static void setGlassSpatialCoreWarp(int value) {
         ensureLoaded();
-        int clamped = clampInt(value, 0, 220);
+        int clamped = clampInt(value, 0, 200);
         if (glassSpatialCoreWarp == clamped) return;
         glassSpatialCoreWarp = clamped;
         liquidGlassTuningVersion++;
@@ -934,7 +934,7 @@ public final class LagramConfig {
 
     public static void setGlassSpatialTwist(int value) {
         ensureLoaded();
-        int clamped = clampInt(value, 0, 180);
+        int clamped = clampInt(value, 0, 200);
         if (glassSpatialTwist == clamped) return;
         glassSpatialTwist = clamped;
         liquidGlassTuningVersion++;
@@ -952,11 +952,11 @@ public final class LagramConfig {
     public static void resetLiquidGlassTuning() {
         ensureLoaded();
         cancelPendingGlassTuningSave();
-        glassSideBlackRim = 72;
-        glassTopBottomWhiteRim = 94;
-        glassInteriorFill = 24;
-        glassSpatialCoreWarp = 135;
-        glassSpatialTwist = 95;
+        glassSideBlackRim = 100;
+        glassTopBottomWhiteRim = 100;
+        glassInteriorFill = 50;
+        glassSpatialCoreWarp = 100;
+        glassSpatialTwist = 100;
         liquidGlassTuningVersion++;
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

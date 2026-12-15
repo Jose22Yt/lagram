@@ -3,6 +3,8 @@ package org.telegram.ui.Components.blur3;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.RecordingCanvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -30,6 +32,46 @@ public class DownscaleScrollableNoiseSuppressor {
     public final boolean allowNoiseSuppress;
     private final boolean simpleMode;
     private int k;
+    private int lastBlurTuningVersion = -1;
+    private int cachedBlurSatPercent = 100;
+    private RenderEffect cachedBlurSatEffect;
+
+    private RenderEffect getBlurSaturationEffect() {
+        final int satPercent = org.telegram.messenger.LagramConfig.glassSpatialTwist;
+        if (satPercent == 100) {
+            cachedBlurSatPercent = 100;
+            cachedBlurSatEffect = null;
+            return null;
+        }
+        if (cachedBlurSatEffect == null || cachedBlurSatPercent != satPercent) {
+            cachedBlurSatPercent = satPercent;
+            final ColorMatrix cm = new ColorMatrix();
+            cm.setSaturation(Math.max(0f, Math.min(2f, satPercent / 100f)));
+            cachedBlurSatEffect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm));
+        }
+        return cachedBlurSatEffect;
+    }
+
+    private float getBlurRadiusPx() {
+        final float pct = Math.max(0f, Math.min(200f, org.telegram.messenger.LagramConfig.glassSpatialCoreWarp));
+        return pct <= 0.5f ? 0f : dpf2(18f * (pct / 100f));
+    }
+
+    private void syncBlurTuningIfNeeded() {
+        if (isLiquidGlassEnabled) {
+            return;
+        }
+        final int ver = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+        if (lastBlurTuningVersion == ver) {
+            return;
+        }
+        lastBlurTuningVersion = ver;
+        for (int a = 0; a < rectRenderNodes.size(); a++) {
+            rectRenderNodes.get(a).applyBlurTuning();
+        }
+        lastHash = 0;
+        hasLostDisplayLists = true;
+    }
 
     public DownscaleScrollableNoiseSuppressor() {
         this(true, false);
@@ -66,6 +108,7 @@ public class DownscaleScrollableNoiseSuppressor {
         if (!canvas.isHardwareAccelerated()) {
             throw new IllegalStateException();
         }
+        syncBlurTuningIfNeeded();
 
         if (!isLiquidGlassEnabled && simpleMode) {
             canvas.drawRenderNode(resultRenderNodes[0]);
@@ -411,6 +454,7 @@ public class DownscaleScrollableNoiseSuppressor {
     private final Blur3HashImpl builder = new Blur3HashImpl();
 
     public boolean invalidateResultRenderNodes(IBlur3Capture capture, int width, int height) {
+        syncBlurTuningIfNeeded();
         if (!org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
             return false;
         }
@@ -456,26 +500,44 @@ public class DownscaleScrollableNoiseSuppressor {
 
         private SourcePart() {
             if (isLiquidGlassEnabled) {
-                // iOS 27 Liquid Glass crisp 2x2 capture without SaturationX3 (avoids torch/neon color blowout)
-                renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
-                renderNodesForGlass.setScale(2, 2);
-                renderNodesForGlass.setPrimaryEffectBlur(dpf2(1.6f));
-                // Frosted-only overlays (e.g. chat 3-dots menu) while Liquid Glass is active:
-                // GPU executes this node only when DRAW_FROSTED_GLASS is actually drawn.
+                // Original Telegram Liquid Glass capture pipeline (upstream DrKLO/Telegram 13.4.6)
+                if (simpleMode) {
+                    renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
+                    renderNodesForGlass.setScale(4, 4);
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());
+                } else {
+                    renderNodesForGlass = new DownscaledRenderNode("glass", 1, true);
+                    renderNodesForGlass.setScale(4, 4);
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f));
+                    renderNodesForGlass.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
+                }
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
-                renderNodesForBlur.setScale(4, 4);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(28f), RenderNodeEffects.getIosMaterialSaturationRenderEffect());
+                renderNodesForBlur.setScale(8, 8);
+                renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
             } else if (simpleMode) {
-                // Clean frosted backdrop (no extra saturation) so V33 transfer curve & obsidian filament match Glass 1:1
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(4, 4);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(18f));
                 renderNodesForGlass = null;
+                applyBlurTuning();
             } else {
                 renderNodesForBlur = new DownscaledRenderNode("blur", 1);
                 renderNodesForBlur.setScale(4, 4);
-                renderNodesForBlur.setPrimaryEffectBlur(dpf2(18f));
                 renderNodesForGlass = null;
+                applyBlurTuning();
+            }
+        }
+
+        private void applyBlurTuning() {
+            if (isLiquidGlassEnabled || renderNodesForBlur == null) {
+                return;
+            }
+            final float radiusPx = getBlurRadiusPx();
+            final RenderEffect satEffect = getBlurSaturationEffect();
+            if (simpleMode) {
+                renderNodesForBlur.setPrimaryEffectBlur(radiusPx, satEffect);
+            } else {
+                renderNodesForBlur.setPrimaryEffectBlur(radiusPx);
+                renderNodesForBlur.setSecondaryEffect(0, satEffect);
             }
         }
 

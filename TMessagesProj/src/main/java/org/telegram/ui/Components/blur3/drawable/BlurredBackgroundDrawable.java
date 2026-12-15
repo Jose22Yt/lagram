@@ -459,20 +459,22 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return rimFromColors;
     }
 
+    private boolean isBlurOnlyMode() {
+        return getGlassSettings().isBlurEnabled && !isLiquidGlassEffectEnabled();
+    }
+
     private void drawRim(Canvas canvas, float alpha) {
-        // Blur-only uses its shader on hardware, while the legacy software fallback rim is for Liquid Glass.
-        if (!isLiquidGlassEffectEnabled()) {
+        final boolean liquidOn = isLiquidGlassEffectEnabled();
+        final boolean blurOnly = isBlurOnlyMode();
+        if (!liquidOn && !blurOnly) {
             return;
         }
-        // When the iOS 27 Liquid Glass AGSL shader is active on standard pills/circles, the shader itself renders
-        // the dual-pole vertical white hairline (12h/6h) and lateral pure-black Fresnel edge (3h/9h).
-        final boolean shaderGlassActive = Build.VERSION.SDK_INT >= 33
-                && canvas.isHardwareAccelerated()
-                && Color.alpha(backgroundColor) < 255
-                && impl == renderNodeImpl
-                && renderNodeImpl != null;
-        if (shaderGlassActive) {
-            return;
+        if (blurOnly) {
+            final float rimScale = Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
+            if (rimScale <= 0.005f) {
+                return;
+            }
+            alpha *= rimScale;
         }
         final Rect r = boundProps.boundsWithPadding;
         final boolean qrActive = isLagramQrGlassActive();
@@ -837,7 +839,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isShaderEffectEnabled() {
-        return liquidGlassEffectAllowed && Build.VERSION.SDK_INT >= 33 && getGlassSettings().isBlurEnabled;
+        return isLiquidGlassEffectEnabled();
     }
 
     private GlassSource pickSource() {
@@ -1483,7 +1485,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
 
             // Outer renderNode only wraps renderNodeFill (or a solid fill): avoid re-recording its display list on every 120Hz scroll tick.
-            final int effectiveOverlayColor = (isOpaque || !hasLiquid) ? backgroundColor : 0;
+            int tunedBlurOverlay = backgroundColor;
+            if (!isOpaque && !hasLiquid && getGlassSettings().isBlurEnabled && Color.alpha(backgroundColor) != 0) {
+                final float fillMult = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassInteriorFill / 50f));
+                final int newAlpha = Math.max(0, Math.min(255, Math.round(Color.alpha(backgroundColor) * fillMult)));
+                tunedBlurOverlay = (backgroundColor & 0x00FFFFFF) | (newAlpha << 24);
+            }
+            final int effectiveOverlayColor = (isOpaque || !hasLiquid) ? tunedBlurOverlay : 0;
             if (!outerRecordedValid
                     || !renderNode.hasDisplayList()
                     || outerRecordedOpaque != isOpaque
@@ -1500,8 +1508,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     c.drawColor(backgroundColor);
                 } else {
                     c.drawRenderNode(renderNodeFill);
-                    if (!hasLiquid && Color.alpha(backgroundColor) != 0) {
-                        c.drawColor(backgroundColor);
+                    if (!hasLiquid && Color.alpha(tunedBlurOverlay) != 0) {
+                        c.drawColor(tunedBlurOverlay);
                     }
                 }
                 renderNode.endRecording();
@@ -1510,13 +1518,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void draw(Canvas canvas, GlassSource source) {
-            final boolean tuningChanged = liquidGlassEffect != null
+            final boolean blurOnly = isBlurOnlyMode();
+            final boolean tuningChanged = blurOnly
                     && lastRecordedTuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
             if (!hasDisplayList() || invalidated || tuningChanged) {
                 record();
             }
 
-            final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha;
+            final float blurShadowScale = blurOnly
+                    ? Math.max(0f, Math.min(1f, org.telegram.messenger.LagramConfig.glassSideBlackRim / 100f))
+                    : 1f;
+            final float effectiveShadowAlpha = renderNode.getAlpha() * shadowAlpha * blurShadowScale;
             final int color = Theme.multAlpha(shadowColor, effectiveShadowAlpha);
             if (Color.alpha(color) != 0) {
                 if (color != lastShadowColor || shadowLayerRadius != lastShadowRadius

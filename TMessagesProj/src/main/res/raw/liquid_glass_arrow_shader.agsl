@@ -1,25 +1,26 @@
-// Lagram Glass V33 (with arrow for tooltips/hints) — Exact Optical Refraction, Transfer Curve & Specular Bevel AGSL Shader
+// liquid_glass_shader.agsl with an arrow out of a side (a hint): only for such a shape, the plain one stays cheaper
 uniform shader img;
 
 uniform float2 center;
 uniform float2 size;
 uniform float4 radius;
-uniform float4 opt_extra;
-uniform float4 fg_color;
-uniform float2 opt_tone;
-uniform float3 opt_custom;
-uniform float4 opt_spatial;
+uniform float thickness;
+uniform float refract_index;
+uniform float refract_intensity;
+uniform float4 foreground_color_premultiplied;
+// the arrow: its height, the radius of its tip, of the fillets at the edge, the half width of the stripe it changes
 uniform float4 arrow;
+// xy: the point of the edge on its axis, from the center; zw: the direction out of the body
 uniform float4 arrow_axis;
-uniform float arrow_e;
 
-float sdfRect(float2 p, float2 sz, float4 r) {
+half sdfRect(half2 p, half2 sz, half4 r) {
   r.xy = (p.x > 0.0) ? r.xy : r.zw;
   r.x  = (p.y > 0.0) ? r.x  : r.y;
-  float2 q = abs(p) - sz + r.x;
+  half2 q = abs(p) - sz + r.x;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r.x;
 }
 
+// the edge with the arrow, u along it (folded), v out of the body: the tip arc, the side at 45°, the fillet, the edge
 float sdArrowEdge(float u, float v) {
   const float SQ2 = 1.41421356;
   const float S = 0.70710678;
@@ -31,7 +32,7 @@ float sdArrowEdge(float u, float v) {
   float2 p = float2(u, v);
 
   float2 ab = b - a;
-  float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+  float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
   float d = length(p - a - ab * t);
   float2 qt = p - ct;
   if (qt.y >= qt.x) {
@@ -50,205 +51,48 @@ float sdArrowEdge(float u, float v) {
   return v < f ? -d : d;
 }
 
-float sdShape(float2 p) {
+half sdShape(float2 p) {
   float2 q = p - arrow_axis.xy;
   float2 dir = arrow_axis.zw;
   float u = abs(q.x * dir.y - q.y * dir.x);
   if (u < arrow.w) {
-    float body = sdfRect(p - dir * arrow_e, size + abs(dir) * arrow_e, radius);
-    return max(body, sdArrowEdge(u, dot(q, dir)));
+    // within the stripe: the body without its edge there, cut by the edge with the arrow
+    float e = (arrow.x + thickness + 2.0) * 0.5;
+    float body = sdfRect(p - dir * e, size + abs(dir) * e, radius);
+    return half(max(body, sdArrowEdge(u, dot(q, dir))));
   }
   return sdfRect(p, size, radius);
 }
 
-half3 sampleRgb(float2 uv, float2 uvMin, float2 uvMax) {
-  half4 s = img.eval(clamp(uv, uvMin, uvMax));
-  half safeA = max(s.a, half(0.001));
-  return clamp(s.rgb / safeA, half(0.0), half(1.0));
+half4 srcOver(half4 src, half4 dst) {
+    half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
+    float outA = src.a + (1.0 - src.a) * dst.a;
+    return half4(outRGB, outA);
 }
 
 half4 main(in float2 fragCoord) {
   float2 p = fragCoord - center;
-  float2 fullSize = size * 2.0;
-  float2 qa = p - arrow_axis.xy;
-  float2 arrowDir = arrow_axis.zw;
-  float uStripe = abs(qa.x * arrowDir.y - qa.y * arrowDir.x);
+  half sdRaw = sdShape(p);
+  float2 uv = fragCoord;
+  // past the edge the lens goes on as at the edge: the outline clips it, but a downsampled glass is upscaled over it
+  half sd = min(sdRaw, 0.0);
+  half sdX = sdShape(p + float2(1.0, 0.0));
+  half sdY = sdShape(p + float2(0.0, 1.0));
 
-  float4 rr = radius;
-  rr.xy = (p.x > 0.0) ? rr.xy : rr.zw;
-  float cornerR = min((p.y > 0.0) ? rr.x : rr.y, min(size.x, size.y));
+  half n_cos = max(thickness + sd, 0.0) / thickness;
+  half n_cos2 = n_cos * n_cos;
+  half n_sin = sqrt(1.0 - n_cos2);
+  half3 normal = normalize(half3((sdX - sdRaw) * n_cos, (sdY - sdRaw) * n_cos, n_sin));
 
-  float sdRaw;
-  float2 normal;
-  if (uStripe >= arrow.w + 1.5) {
-    float2 sgn = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
-    float2 qr = abs(p) - size + cornerR;
-    float2 qPos = max(qr, 0.0);
-    float qPosLen = length(qPos);
-    sdRaw = qPosLen + min(max(qr.x, qr.y), 0.0) - cornerR;
-    if (qPosLen > 0.0001) {
-      normal = (qPos / qPosLen) * sgn;
-    } else if (qr.x > qr.y) {
-      normal = float2(sgn.x, 0.0);
-    } else {
-      normal = float2(0.0, sgn.y);
-    }
-  } else {
-    sdRaw = sdShape(p);
-    float eps = 0.75;
-    float2 grad = float2(sdShape(p + float2(eps, 0.0)) - sdRaw, sdShape(p + float2(0.0, eps)) - sdRaw);
-    float gLen = length(grad);
-    normal = (gLen > 0.0001) ? (grad / gLen) : arrowDir;
-  }
+  half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
+  half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
+  half refract_length = (h + 8.0 * thickness) / -refract_vec.z;
 
-  float2 safeHalf = max(size - 0.5, 0.0);
-  float2 tip = arrowDir * arrow.x;
-  float2 uvMin = center - safeHalf + min(tip, 0.0);
-  float2 uvMax = center + safeHalf + max(tip, 0.0);
+  uv += refract_vec.xy * refract_length * refract_intensity;
+  // on a small shape the edge samples past the far side: stay within the shape, whatever the grid of a downsampled node
+  // and the arrow
+  float2 tip = arrow_axis.zw * arrow.x;
+  uv = clamp(uv, center - size + 0.5 + min(tip, 0.0), center + size - 0.5 + max(tip, 0.0));
 
-  const half3 weights = half3(0.2126, 0.7152, 0.0722);
-  bool knownTone = opt_tone.y >= 0.0;
-  bool isDark = opt_tone.y > 0.5;
-
-  float dist = -sdRaw;
-  float r = max(cornerR, 1.0);
-  float pxPerDp = opt_extra.z;
-  float refHeight = min(fullSize.y, 56.0 * pxPerDp);
-  float scale = max(refHeight / 52.67, 0.25);
-  float d = max(dist, 0.0) / scale;
-  float tCurve = d / 3.25;
-  float curve = tCurve * exp(1.0 - tCurve);
-  float edge = exp(-d / 3.6);
-
-  float bendScale = opt_spatial.x;
-  float rimScale = opt_spatial.y;
-  float blurSpreadScale = opt_spatial.z;
-
-  float2 pLens = fragCoord;
-  if (bendScale > 0.001) {
-    float t = clamp(1.0 - max(dist, 0.0) / r, 0.0, 1.0);
-    float2 slope = 0.94 * normal * t;
-    float nz = sqrt(max(0.0, 1.0 - dot(slope, slope)));
-    const float eta = 0.67567568;
-    float k = max(0.0, 1.0 - eta * eta * (1.0 - nz * nz));
-    float sk = sqrt(k);
-    float2 rayXY = (eta * nz - sk) * slope;
-    float negRayZ = max(eta + (sk - eta * nz) * nz, 0.001);
-    float t2 = t * t;
-    float depth = r * bendScale * (0.28 + 0.55 * t2 * t2) * (1.0 - t2 * t2 * t2);
-    pLens = fragCoord + depth * rayXY / negRayZ;
-  }
-
-  half4 s0 = img.eval(clamp(pLens, uvMin, uvMax));
-  half srcAlpha = s0.a;
-  half3 src = clamp(s0.rgb / max(srcAlpha, half(0.001)), half(0.0), half(1.0));
-  if (!knownTone) {
-    isDark = dot(src, weights) < half(0.45);
-  }
-  half3 diffuse = src;
-  half3 paper = src;
-  if (bendScale > 0.001) {
-    float spread = min(1.44 * 1.19 * blurSpreadScale, 8.0) * scale;
-    float2 dx = float2(spread, 0.0);
-    float2 dy = float2(0.0, spread);
-    half3 axial = half(0.25) * (
-        sampleRgb(pLens + dx, uvMin, uvMax) + sampleRgb(pLens - dx, uvMin, uvMax)
-      + sampleRgb(pLens + dy, uvMin, uvMax) + sampleRgb(pLens - dy, uvMin, uvMax)
-    );
-    half3 ambient = half(0.35) * src + half(0.65) * axial;
-    half detail = smoothstep(half(0.012), half(0.11), abs(dot(src - ambient, weights)));
-    diffuse = mix(src, ambient, half(0.43) + half(0.40) * detail + half(0.13) * half(curve));
-
-    float wideR = (isDark ? 6.0 : 4.2) * scale;
-    float2 w1 = float2(wideR, wideR * 0.414);
-    float2 w2 = float2(-wideR * 0.414, wideR);
-    half3 wideRing = half(0.25) * (
-        sampleRgb(pLens + w1, uvMin, uvMax) + sampleRgb(pLens - w1, uvMin, uvMax)
-      + sampleRgb(pLens + w2, uvMin, uvMax) + sampleRgb(pLens - w2, uvMin, uvMax)
-    );
-    paper = mix(ambient, wideRing, half(0.72));
-  }
-  half paperY = dot(paper, weights);
-
-  float u = max(0.0, dist / r);
-  float fold = bendScale > 0.001 ? (1.0 - smoothstep(0.26, 0.58, u)) * 0.72 : 0.0;
-  half3 reflectedScene = diffuse;
-  if (bendScale > 0.001 && (fold > 0.001 || (!isDark && d < 12.0))) {
-    float reach = min(0.43 * r, max(dist, 0.0) * 0.94);
-    reflectedScene = sampleRgb(fragCoord + normal * (max(dist, 0.0) + reach), uvMin, uvMax);
-  }
-
-  float side = normal.x * normal.x;
-  half3 c;
-
-  if (!isDark) {
-    half3 base = paper + half(0.34) * (half3(1.0) - paper) + half(0.312) * (paper - paperY);
-    half3 delta = diffuse - paper;
-    half3 delta2 = reflectedScene - paper;
-    half deltaY = dot(delta, weights);
-    half deltaY2 = dot(delta2, weights);
-    half bright = smoothstep(half(-0.21), half(0.12), deltaY);
-    half bright2 = smoothstep(half(-0.21), half(0.12), deltaY2);
-    half pale = smoothstep(half(0.72), half(0.94), paperY);
-    half detailGain = half(0.75) - half(0.15) * pale * smoothstep(half(0.015), half(0.13), -deltaY);
-    half reflectionLimit = half(1.0) - half(0.45) * smoothstep(half(0.10), half(0.34), deltaY2);
-    half reflectionGain = (half(0.75) - half(0.15) * pale * smoothstep(half(0.015), half(0.13), -deltaY2)) * reflectionLimit;
-    c = base + mix(delta * mix(half(0.079), half(0.323), bright) * detailGain, delta2 * mix(half(0.094), half(0.315), bright2) * reflectionGain, half(fold));
-
-    float line = exp(-5.9 * (d - 0.41) * (d - 0.41));
-    float bevel = exp(-2.5 * (d - 0.79) * (d - 0.79));
-    half3 rimScene = mix(paper, reflectedScene, reflectionLimit);
-    half env = dot(rimScene, weights);
-    half light = half(0.84) + half(0.2) * env + half(0.12) * abs(env - paperY);
-    half3 reflection = half3(1.0) + half(0.41) * (rimScene - env);
-    float spec = (1.0 - 0.7 * side) * (0.94 + 0.06 * normal.y);
-    c += half(rimScale) * (light * reflection * half(bevel * 0.135 * spec + edge * (0.029 - 0.018 * side)) - half(line * (0.014 + 0.025 * side)));
-
-    float rimDepth = (d - 0.86) / 0.54;
-    half rimGlow = half(0.22 * (0.30 + 0.70 * (1.0 - side)) * (0.91 + 0.09 * normal.y) * exp(-rimDepth * rimDepth));
-    half3 rimTint = clamp(half3(1.0) + half(0.72) * (paper - paperY), half(0.0), half(1.0));
-    c = c + rimGlow * (rimTint - c);
-
-    if (d < 0.72) {
-      float filamentMask = 1.0 - smoothstep(0.28, 0.58, d);
-      float sideCurve = sqrt(max(side, 0.0)) * (0.64 + 0.36 * side);
-      float obsidianAlpha = filamentMask * (0.14 + 0.38 * sideCurve) * opt_custom.x;
-      c = mix(c, half3(0.012, 0.016, 0.014), half(clamp(obsidianAlpha, 0.0, 0.58)));
-    }
-  } else {
-    half3 wide = paper;
-    half3 central = mix(src, diffuse, half(0.36));
-    half3 incident = mix(central, reflectedScene, half(fold * 0.65));
-    half l = dot(incident, weights);
-    half broad = dot(wide, weights);
-    half ink = smoothstep(half(0.075), half(0.39), abs(l - broad));
-    half3 source = mix(incident, wide, half(0.13) + half(0.60) * ink);
-    half value = dot(source, weights);
-    half3 chroma = source - value;
-    half sat = smoothstep(half(0.055), half(0.34), length(chroma));
-
-    float fillOffset = (opt_custom.z - 0.24) * 0.12;
-    float lift = clamp(0.143 + fillOffset, 0.06, 0.30);
-    half3 smoke = half3(half(lift), half(lift), half(lift + 0.003));
-    half3 room = half(0.105) * wide + half(0.20) * (wide - broad);
-    half transfer = half(0.34) / (half(1.0) + half(4.25) * value);
-    half3 glassColor = smoke + source * transfer + room;
-    glassColor = mix(glassColor, half(0.60) * smoke + half(0.48) * source + half(0.08) * chroma + half(0.042) * wide, sat);
-
-    float vertical = 1.0 - side;
-    float axialRim = 0.14 + 0.86 * vertical;
-    half3 rimLight = half3(1.0) + half(0.55) * (wide - broad) + half(0.22) * chroma;
-    float filament = exp(-5.4 * (d - 0.48) * (d - 0.48));
-    float bevelDark = exp(-1.08 * (d - 1.36) * (d - 1.36));
-    float shoulderDark = exp(-d / 2.8);
-    float edgeLight = (0.182 * filament + 0.059 * bevelDark) * axialRim * (1.0 + 0.045 * normal.y);
-    float innerDark = 0.044 * shoulderDark * (0.48 + 0.52 * vertical) - 0.013 * side * edge;
-    glassColor += half(rimScale) * rimLight * half(edgeLight + innerDark);
-    c = glassColor;
-  }
-
-  c = clamp(c, half(0.0), half(1.0));
-  half fgA = half(fg_color.a);
-  half outA = fgA + (half(1.0) - fgA) * srcAlpha;
-  return half4(c * outA, outA);
+  return srcOver(half4(foreground_color_premultiplied), img.eval(uv));
 }

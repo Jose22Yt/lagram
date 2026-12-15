@@ -82,7 +82,10 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
     private final Runnable tuningRefreshRunnable = () -> {
         tuningRefreshPending = false;
         if (preview != null) {
-            preview.refreshShaderTuningOnly();
+            preview.refreshGlass();
+        }
+        if (glassEngine != null) {
+            glassEngine.invalidate();
         }
         if (simpleActionBar != null) {
             simpleActionBar.invalidate();
@@ -211,27 +214,29 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                 SWITCH_BLUR,
                 R.drawable.msg_photo_blur,
-                "Desenfoque (Blur fuerte)",
-                "Desenfoque de fondo con el mismo acabado y bordes de Glass",
+                "Desenfoque",
+                "Desenfoque personalizable en barras, píldoras y botones",
                 blurEnabled
         ));
         if (Build.VERSION.SDK_INT >= 33) {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     SWITCH_LIQUID_GLASS,
                     R.drawable.msg_theme,
-                    "Glass Espacial Invertido",
-                    "Borde suave que intensifica y tuerce la refracción hacia el centro con blur progresivo",
+                    "Liquid Glass (Telegram original)",
+                    "Vidrio líquido oficial de Telegram sin modificaciones",
                     liquidEnabled
             ));
         }
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asShadow(liquidEnabled
+                ? "Liquid Glass usa el motor original de Telegram. Desactívalo para personalizar el Desenfoque."
+                : null));
 
-        if (Build.VERSION.SDK_INT >= 33 && blurEnabled) {
-            items.add(UItem.asHeader("Ajuste fino de Glass Espacial"));
+        if (Build.VERSION.SDK_INT >= 31 && blurEnabled && !liquidEnabled) {
+            items.add(UItem.asHeader("Personalizar Desenfoque"));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_CORE_WARP,
-                    "Refracción en el centro",
-                    0, 220, LagramConfig.glassSpatialCoreWarp, 135, "%",
+                    "Intensidad del desenfoque",
+                    0, 200, LagramConfig.glassSpatialCoreWarp, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialCoreWarp) return;
                         LagramConfig.setGlassSpatialCoreWarp(value);
@@ -240,8 +245,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_SPATIAL_TWIST,
-                    "Torcedura espacial (onda/vórtice)",
-                    0, 180, LagramConfig.glassSpatialTwist, 95, "%",
+                    "Saturación del color",
+                    0, 200, LagramConfig.glassSpatialTwist, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSpatialTwist) return;
                         LagramConfig.setGlassSpatialTwist(value);
@@ -249,9 +254,19 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                     }
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    SLIDER_FILL,
+                    "Opacidad del tinte",
+                    0, 100, LagramConfig.glassInteriorFill, 50, "%",
+                    value -> {
+                        if (value == LagramConfig.glassInteriorFill) return;
+                        LagramConfig.setGlassInteriorFill(value);
+                        notifyGlassTuningChanged();
+                    }
+            ));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_WHITE_RIM,
-                    "Brillo blanco (12h / 6h)",
-                    0, 100, LagramConfig.glassTopBottomWhiteRim, 94, "%",
+                    "Brillo del borde",
+                    0, 100, LagramConfig.glassTopBottomWhiteRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassTopBottomWhiteRim) return;
                         LagramConfig.setGlassTopBottomWhiteRim(value);
@@ -260,25 +275,15 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
             ));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     SLIDER_BLACK_RIM,
-                    "Contorno lateral negro (3h / 9h)",
-                    0, 100, LagramConfig.glassSideBlackRim, 72, "%",
+                    "Sombra del desenfoque",
+                    0, 100, LagramConfig.glassSideBlackRim, 100, "%",
                     value -> {
                         if (value == LagramConfig.glassSideBlackRim) return;
                         LagramConfig.setGlassSideBlackRim(value);
                         notifyGlassTuningChanged();
                     }
             ));
-            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    SLIDER_FILL,
-                    "Relleno interior del cristal",
-                    0, 100, LagramConfig.glassInteriorFill, 24, "%",
-                    value -> {
-                        if (value == LagramConfig.glassInteriorFill) return;
-                        LagramConfig.setGlassInteriorFill(value);
-                        notifyGlassTuningChanged();
-                    }
-            ));
-            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Glass Espacial"));
+            items.add(UItem.asButton(RESET_GLASS, R.drawable.msg_reset, "Restablecer Desenfoque"));
             items.add(UItem.asShadow(null));
         }
     }
