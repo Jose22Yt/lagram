@@ -11,6 +11,6 @@ public final class LagramGlassPolicy {
     }
 
     public static boolean liquidEnabled(int sdkInt, boolean telegramBlurEnabled, boolean telegramLiquidEnabled) {
-        return telegramLiquidEnabled;
+        return sdkInt >= 33 && blurEnabled(sdkInt, telegramBlurEnabled) && telegramLiquidEnabled;
     }
 }

@@ -214,11 +214,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
+        drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         blurredBackgroundDrawable = drawable;
-        final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        if (gs.isLiquidGlassEnabled || (gs.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) {
-            setBlurredBackgroundVisibility(1f);
-        }
+        setBlurredBackgroundVisibility(1f);
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {

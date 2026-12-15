@@ -322,6 +322,18 @@ public final class ProfileButtonsGlass {
         }
     }
 
+    private final Theme.ResourcesProvider pearlProfileTheme = new Theme.ResourcesProvider() {
+        @Override
+        public int getColor(int key) {
+            return Theme.getColor(key);
+        }
+
+        @Override
+        public boolean isDark() {
+            return simpleProgress < 0.5f || Theme.isCurrentThemeDark();
+        }
+    };
+
     private final class Source implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner, GlassFadeBlurredDrawable.GlassFadeDownsampledSource {
         @Nullable
         private final GlassSource simpleSource;
@@ -338,7 +350,9 @@ public final class ProfileButtonsGlass {
 
         @Override
         public BlurredBackgroundDrawable createDrawable() {
-            return new BlurredBackgroundDrawable(this);
+            final BlurredBackgroundDrawable d = new BlurredBackgroundDrawable(this);
+            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, pearlProfileTheme);
+            return d;
         }
 
         @Override

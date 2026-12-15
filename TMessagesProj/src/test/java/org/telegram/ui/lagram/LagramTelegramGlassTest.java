@@ -58,8 +58,8 @@ public class LagramTelegramGlassTest {
                 int generation = GlassEngine.getGlassSettingsGenerationId();
                 Preferences.blur = blur; Preferences.liquid = liquid;
                 GlassSettings after = GlassEngine.getCurrentGlassSettings();
-                assertEquals(!liquid && blur, after.isBlurEnabled);
-                assertEquals(liquid, after.isLiquidGlassEnabled);
+                assertEquals(blur, after.isBlurEnabled);
+                assertEquals(blur && liquid, after.isLiquidGlassEnabled);
                 assertEquals(generation + (before.equals(after) ? 0 : 1), GlassEngine.getGlassSettingsGenerationId());
                 assertSame(after, GlassEngine.getCurrentGlassSettings());
             }
@@ -91,14 +91,14 @@ public class LagramTelegramGlassTest {
                 Preferences.blur = blur; Preferences.liquid = liquid;
                 Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
                 drawable.draw(new Canvas(image));
-                assertSame((!blur || liquid) ? plain : frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
-                assertEquals(liquid, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                assertEquals((!blur || liquid) ? Color.BLUE : Color.GREEN, image.getPixel(350, 110));
-                if (liquid) {
-                    // Solid Graphite Glass keeps the polished rim when Glass is active.
+                assertSame(!blur ? plain : liquid ? glass : frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
+                assertEquals(blur && liquid, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
+                assertEquals(!blur ? Color.BLUE : liquid ? Color.RED : Color.GREEN, image.getPixel(350, 110));
+                if (blur && liquid) {
+                    // Software canvas fallback keeps the polished rim when Liquid Glass is active.
                     assertTrue(Color.alpha(image.getPixel(47, 108)) > 15);
                 } else {
-                    // Strict Lagram policy: OFF and Blur-only (transparent bg) stay clean with no extra rim.
+                    // Strict Lagram policy: Blur-only and OFF states stay completely clean with no legacy rim.
                     assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                 }
                 image.recycle();
