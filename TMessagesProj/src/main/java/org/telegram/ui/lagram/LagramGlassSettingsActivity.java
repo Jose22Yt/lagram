@@ -119,8 +119,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         if (!super.onFragmentCreate()) return false;
         getNotificationCenter().addObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().addObserver(this, NotificationCenter.updateInterfaces);
-        getNotificationCenter().addObserver(this, NotificationCenter.didSetNewWallpapper);
-        getNotificationCenter().addObserver(this, NotificationCenter.didSetNewTheme);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewWallpapper);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
         return true;
     }
 
@@ -141,8 +141,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         tuningRefreshPending = false;
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
-        getNotificationCenter().removeObserver(this, NotificationCenter.didSetNewWallpapper);
-        getNotificationCenter().removeObserver(this, NotificationCenter.didSetNewTheme);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewWallpapper);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
         super.onFragmentDestroy();
     }
 
@@ -498,7 +498,6 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         }
 
         void refreshGlass() {
-            frostedSource.invalidateCache();
             bar.updateColors();
             attachBg.updateColors();
             attachBg.invalidateDisplayList();
@@ -741,7 +740,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
         private RenderNode blurNode;
         private boolean dirty = true;
         private int cachedW = -1, cachedH = -1;
-        private int lastAppliedTuningVersion = -1;
+        private int lastAppliedBlurWarp = -1;
+        private int lastAppliedBlurTwist = -1;
 
         PreviewFrostedBackdropSource(PreviewBackdropSource rawSource, boolean forLiquidGlass) {
             this.rawSource = rawSource;
@@ -763,7 +763,8 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 blurNode.setRenderEffect(sat != null ? RenderEffect.createChainEffect(sat, blur) : blur);
                 return;
             }
-            lastAppliedTuningVersion = LagramConfig.liquidGlassTuningVersion;
+            lastAppliedBlurWarp = LagramConfig.glassSpatialCoreWarp;
+            lastAppliedBlurTwist = LagramConfig.glassSpatialTwist;
             float pct = Math.max(0f, Math.min(200f, LagramConfig.glassSpatialCoreWarp));
             float satVal = Math.max(0f, Math.min(2f, LagramConfig.glassSpatialTwist / 100f));
             RenderEffect satEffect = null;
@@ -806,9 +807,9 @@ public class LagramGlassSettingsActivity extends LagramUniversalSettingsFragment
                 float sb = rawSource.stageB > rawSource.stageT ? rawSource.stageB : bottom;
                 int w = Math.max(1, Math.round(sr - sl));
                 int h = Math.max(1, Math.round(sb - st));
-                if (!forLiquidGlass && lastAppliedTuningVersion != LagramConfig.liquidGlassTuningVersion) {
+                if (!forLiquidGlass && (lastAppliedBlurWarp != LagramConfig.glassSpatialCoreWarp
+                        || lastAppliedBlurTwist != LagramConfig.glassSpatialTwist)) {
                     applyEffect();
-                    dirty = true;
                 }
                 if (dirty || !blurNode.hasDisplayList() || cachedW != w || cachedH != h) {
                     dirty = false;
