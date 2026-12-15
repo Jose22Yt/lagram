@@ -248,9 +248,6 @@ public class ApplicationLoader extends Application {
 
             LiteMode.registerBatteryReceiver();
             LiteMode.getValue();
-            if (Build.VERSION.SDK_INT >= 33 && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled) {
-                org.telegram.ui.Components.blur3.LiquidGlassEffect.warmUp();
-            }
 
             try {
                 PowerManager pm = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);

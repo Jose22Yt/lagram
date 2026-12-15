@@ -343,14 +343,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int lastResumeTuningVer = Integer.MIN_VALUE;
     private int lastResumeThemeSig = Integer.MIN_VALUE;
 
+    private int computeResumeThemeSig() {
+        return (Theme.isCurrentThemeDark() ? 1 : 0)
+                ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
+                ^ (Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider) * 131);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         final int glassGen = GlassEngine.getGlassSettingsGenerationId();
         final int tuningVer = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
-        final int themeSig = (Theme.isCurrentThemeDark() ? 1 : 0)
-                ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
-                ^ (Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider) * 131);
+        final int themeSig = computeResumeThemeSig();
         final boolean glassOrThemeChanged = (lastResumeGlassGen != glassGen)
                 || (lastResumeTuningVer != tuningVer)
                 || (lastResumeThemeSig != themeSig);
@@ -484,28 +488,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 viewPager.scrollToPosition(position);
             });
 
-            tabsView.addView(tabs[index]);
         }
-        savedTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages);
-        String savedLabel = LocaleController.getString(R.string.SavedMessages);
-        if (savedLabel != null && savedLabel.length() > 11) {
-            savedTabView.setText(savedLabel.toLowerCase().contains("guardad") ? "Guardados" : "Saved");
-        }
-        savedTabView.setOnClickListener(v -> {
-            Bundle args = new Bundle();
-            args.putLong("user_id", getUserConfig().getClientUserId());
-            presentFragment(new ChatActivity(args));
-        });
-        tabsView.addTabToIgnoreClick(savedTabView);
-        tabsView.addView(savedTabView);
-        tabsView.setViewVisible(savedTabView, false, false);
-
-        lagramTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings);
-        lagramTabView.setText("Lagram");
-        lagramTabView.setOnClickListener(v -> presentFragment(new LagramSettingsActivity()));
-        tabsView.addTabToIgnoreClick(lagramTabView);
-        tabsView.addView(lagramTabView);
-        tabsView.setViewVisible(lagramTabView, false, false);
+        savedTabView = null;
+        lagramTabView = null;
 
         applyLagramBottomBarConfig(false);
 
@@ -553,6 +538,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         updateLayout();
         checkUnreadCount(false);
+        lastResumeGlassGen = GlassEngine.getGlassSettingsGenerationId();
+        lastResumeTuningVer = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
+        lastResumeThemeSig = computeResumeThemeSig();
         return contentView;
     }
 
@@ -1464,6 +1452,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         lastAppliedBottomBarHash = configHash;
 
+        if (showSaved) {
+            ensureSavedTabView();
+        }
+        if (showLagram) {
+            ensureLagramTabView();
+        }
         final boolean orderChanged = applyMainTabsOrderToLayout();
         final boolean anim = !orderChanged && animated && fragmentView != null && fragmentView.isAttachedToWindow();
         setBottomTabVisible(tabs[INDEX_CHATS], true, anim);
@@ -1510,6 +1504,35 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         checkUi_fadeView();
     }
 
+    private void ensureSavedTabView() {
+        if (savedTabView != null || tabsView == null) {
+            return;
+        }
+        final Context context = tabsView.getContext();
+        savedTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages);
+        String savedLabel = LocaleController.getString(R.string.SavedMessages);
+        if (savedLabel != null && savedLabel.length() > 11) {
+            savedTabView.setText(savedLabel.toLowerCase().contains("guardad") ? "Guardados" : "Saved");
+        }
+        savedTabView.setOnClickListener(v -> {
+            Bundle args = new Bundle();
+            args.putLong("user_id", getUserConfig().getClientUserId());
+            presentFragment(new ChatActivity(args));
+        });
+        tabsView.addTabToIgnoreClick(savedTabView);
+    }
+
+    private void ensureLagramTabView() {
+        if (lagramTabView != null || tabsView == null) {
+            return;
+        }
+        final Context context = tabsView.getContext();
+        lagramTabView = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.LAGRAM, R.string.LagramSettings);
+        lagramTabView.setText("Lagram");
+        lagramTabView.setOnClickListener(v -> presentFragment(new LagramSettingsActivity()));
+        tabsView.addTabToIgnoreClick(lagramTabView);
+    }
+
     private boolean applyMainTabsOrderToLayout() {
         if (tabsView == null || tabs == null) {
             return false;
@@ -1546,7 +1569,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (matches) {
             return false;
         }
-        tabsView.removeAllViews();
+        if (tabsView.getChildCount() > 0) {
+            tabsView.removeAllViews();
+        }
         for (int i = 0; i < desired.size(); i++) {
             tabsView.addView(desired.get(i));
         }
