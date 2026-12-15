@@ -1594,11 +1594,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
         @Override
         void draw(Canvas canvas, GlassSource source) {
-            final boolean blurOnly = isBlurOnlyMode();
-            final boolean hasLiquid = liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33;
-            final boolean tuningChanged = (blurOnly || hasLiquid)
-                    && lastRecordedTuningVersion != org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
-            if (!hasDisplayList() || invalidated || tuningChanged) {
+            if (!hasDisplayList() || invalidated) {
                 record();
             }
 
