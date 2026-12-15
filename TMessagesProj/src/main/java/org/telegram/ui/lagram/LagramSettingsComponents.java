@@ -2194,6 +2194,10 @@ public final class LagramSettingsComponents {
         @Override
         public boolean onInterceptTouchEvent(MotionEvent ev) {
             if (draggingTab != null) {
+                final int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    finishDragging();
+                }
                 return true;
             }
             switch (ev.getActionMasked()) {
