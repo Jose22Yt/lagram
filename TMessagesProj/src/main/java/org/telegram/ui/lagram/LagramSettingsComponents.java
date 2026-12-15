@@ -26,8 +26,10 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -1936,6 +1938,7 @@ public final class LagramSettingsComponents {
 
         private final int currentAccount = UserConfig.selectedAccount;
         private final Theme.ResourcesProvider resourcesProvider;
+        private final FrameLayout stage;
         private final View fadeStrip;
         private final MainTabsLayout capsuleRow;
         private final BlurredBackgroundDrawable glassBarBackground;
@@ -1951,16 +1954,30 @@ public final class LagramSettingsComponents {
         private final GlassTabView savedTab;
         private final GlassTabView lagramTab;
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int touchSlop;
         private GlassTabView selectedTab;
         private int displayedUnreadCount = -1;
         private boolean needDivider;
 
+        // Long-press drag-to-swap state
+        private GlassTabView pressedTab;
+        private GlassTabView draggingTab;
+        private float downX, downY, lastTouchX;
+        private float dragInitialCenterX, dragStartTouchX, desiredDragCenterX;
+        private boolean pendingDragLayoutSync;
+        private final Runnable longPressRunnable = this::startDraggingPressedTab;
+
         public RealMainTabsPreviewCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             this.resourcesProvider = resourcesProvider;
+            this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
             setWillNotDraw(false);
+            setClipChildren(false);
+            setClipToPadding(false);
 
-            FrameLayout stage = new FrameLayout(context);
+            stage = new FrameLayout(context);
+            stage.setClipChildren(false);
+            stage.setClipToPadding(false);
             stage.setBackground(Theme.createRoundRectDrawable(dp(16), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
             addView(stage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 86, Gravity.CENTER, 8, 8, 8, 8));
 
@@ -1972,12 +1989,21 @@ public final class LagramSettingsComponents {
             stage.addView(fadeStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 60, Gravity.BOTTOM));
 
             capsuleRow = new MainTabsLayout(context, resourcesProvider);
+            capsuleRow.setClipChildren(false);
+            capsuleRow.setClipToPadding(false);
             int padding = dp(DialogsActivity.MAIN_TABS_MARGIN + 4);
             capsuleRow.setPadding(padding, padding, padding, padding);
             glassBarBackground = glassFactory.create(capsuleRow, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
             glassBarBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
             glassBarBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
             capsuleRow.setBackground(glassBarBackground);
+            capsuleRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (pendingDragLayoutSync && draggingTab != null) {
+                    pendingDragLayoutSync = false;
+                    float newCenter = draggingTab.getLeft() + draggingTab.getWidth() * 0.5f;
+                    draggingTab.setTranslationX(desiredDragCenterX - newCenter);
+                }
+            });
             stage.addView(capsuleRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                     DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
@@ -2001,10 +2027,202 @@ public final class LagramSettingsComponents {
             rebuildPreview();
         }
 
+        private String getTabKey(GlassTabView tab) {
+            if (tab == chatsTab) return "chats";
+            if (tab == newsTab || tab == contactsTab) return "contacts";
+            if (tab == settingsTab) return "settings";
+            if (tab == callsTab) return "calls";
+            if (tab == profileTab) return "profile";
+            if (tab == savedTab) return "saved";
+            if (tab == lagramTab) return "lagram";
+            return null;
+        }
+
         private GlassTabView addTab(GlassTabView tab) {
             capsuleRow.addView(tab);
-            tab.setOnClickListener(v -> selectTab(tab, true));
+            tab.setOnClickListener(v -> {
+                if (draggingTab == null) {
+                    selectTab(tab, true);
+                }
+            });
             return tab;
+        }
+
+        private GlassTabView findVisibleTabAt(float cellX, float cellY) {
+            float localX = cellX - stage.getLeft() - capsuleRow.getLeft();
+            float localY = cellY - stage.getTop() - capsuleRow.getTop();
+            if (localY < 0 || localY > capsuleRow.getHeight()) {
+                return null;
+            }
+            for (int i = 0; i < capsuleRow.getChildCount(); i++) {
+                View child = capsuleRow.getChildAt(i);
+                if (child instanceof GlassTabView && child.getVisibility() == VISIBLE && capsuleRow.isViewVisible(child)) {
+                    float left = child.getLeft() + child.getTranslationX();
+                    float right = child.getRight() + child.getTranslationX();
+                    if (localX >= left && localX <= right) {
+                        return (GlassTabView) child;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void startDraggingPressedTab() {
+            if (pressedTab == null || pressedTab.getVisibility() != VISIBLE) {
+                return;
+            }
+            // Need at least 2 visible tabs to reorder
+            int visCount = 0;
+            for (int i = 0; i < capsuleRow.getChildCount(); i++) {
+                View child = capsuleRow.getChildAt(i);
+                if (child instanceof GlassTabView && child.getVisibility() == VISIBLE && capsuleRow.isViewVisible(child)) {
+                    visCount++;
+                }
+            }
+            if (visCount < 2) {
+                return;
+            }
+            draggingTab = pressedTab;
+            dragInitialCenterX = draggingTab.getLeft() + draggingTab.getWidth() * 0.5f;
+            dragStartTouchX = lastTouchX;
+            desiredDragCenterX = dragInitialCenterX;
+
+            if (getParent() != null) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+
+            // Cancel any in-progress touch on capsuleRow so its clickHelper resets cleanly
+            long now = android.os.SystemClock.uptimeMillis();
+            MotionEvent cancelEv = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
+            capsuleRow.dispatchTouchEvent(cancelEv);
+            cancelEv.recycle();
+
+            draggingTab.animate().cancel();
+            draggingTab.setTranslationZ(dp(8));
+            draggingTab.animate()
+                    .scaleX(1.10f)
+                    .scaleY(1.10f)
+                    .alpha(0.94f)
+                    .setDuration(140)
+                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                    .start();
+        }
+
+        private void finishDragging() {
+            removeCallbacks(longPressRunnable);
+            pressedTab = null;
+            pendingDragLayoutSync = false;
+            if (draggingTab != null) {
+                final GlassTabView tab = draggingTab;
+                draggingTab = null;
+                tab.animate().cancel();
+                tab.animate()
+                        .translationX(0f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(180)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                        .withEndAction(() -> tab.setTranslationZ(0f))
+                        .start();
+            }
+            if (getParent() != null) {
+                getParent().requestDisallowInterceptTouchEvent(false);
+            }
+        }
+
+        private void handleDragMove(float cellX) {
+            if (draggingTab == null) {
+                return;
+            }
+            float halfW = draggingTab.getWidth() * 0.5f;
+            float minCenter = capsuleRow.getPaddingLeft() + halfW;
+            float maxCenter = Math.max(minCenter, capsuleRow.getWidth() - capsuleRow.getPaddingRight() - halfW);
+            desiredDragCenterX = Utilities.clamp(dragInitialCenterX + (cellX - dragStartTouchX), minCenter, maxCenter);
+
+            float currentLayoutCenter = draggingTab.getLeft() + halfW;
+            draggingTab.setTranslationX(desiredDragCenterX - currentLayoutCenter);
+
+            int dragIdx = capsuleRow.indexOfChild(draggingTab);
+            if (dragIdx < 0) {
+                return;
+            }
+            GlassTabView swapTarget = null;
+            for (int i = 0; i < capsuleRow.getChildCount(); i++) {
+                View child = capsuleRow.getChildAt(i);
+                if (child == draggingTab || !(child instanceof GlassTabView)
+                        || child.getVisibility() != VISIBLE || !capsuleRow.isViewVisible(child)) {
+                    continue;
+                }
+                float otherCenter = child.getLeft() + child.getWidth() * 0.5f;
+                if (i > dragIdx && desiredDragCenterX > otherCenter) {
+                    swapTarget = (GlassTabView) child;
+                } else if (i < dragIdx && desiredDragCenterX < otherCenter) {
+                    swapTarget = (GlassTabView) child;
+                    break;
+                }
+            }
+            if (swapTarget != null) {
+                String keyA = getTabKey(draggingTab);
+                String keyB = getTabKey(swapTarget);
+                if (LagramConfig.swapMainTabsOrder(keyA, keyB)) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    pendingDragLayoutSync = true;
+                    rebuildPreview();
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+                }
+            }
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (draggingTab != null) {
+                return true;
+            }
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = lastTouchX = ev.getX();
+                    downY = ev.getY();
+                    pressedTab = findVisibleTabAt(downX, downY);
+                    removeCallbacks(longPressRunnable);
+                    if (pressedTab != null) {
+                        postDelayed(longPressRunnable, 260);
+                    }
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    lastTouchX = ev.getX();
+                    if (pressedTab != null && (Math.abs(ev.getX() - downX) > touchSlop || Math.abs(ev.getY() - downY) > touchSlop)) {
+                        removeCallbacks(longPressRunnable);
+                        pressedTab = null;
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    removeCallbacks(longPressRunnable);
+                    pressedTab = null;
+                    break;
+            }
+            return false;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (draggingTab == null) {
+                return super.onTouchEvent(ev);
+            }
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    lastTouchX = ev.getX();
+                    handleDragMove(lastTouchX);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    finishDragging();
+                    return true;
+            }
+            return true;
         }
 
         private void selectTab(GlassTabView tab, boolean animated) {
@@ -2019,6 +2237,44 @@ public final class LagramSettingsComponents {
         private void setTabVisible(GlassTabView tab, boolean visible) {
             capsuleRow.setViewVisible(tab, visible, false);
             tab.setVisibility(visible ? VISIBLE : GONE);
+        }
+
+        private void applyOrderToCapsuleRow() {
+            String[] order = LagramConfig.getMainTabsOrderList();
+            ArrayList<View> desired = new ArrayList<>(8);
+            for (String key : order) {
+                if ("contacts".equals(key)) {
+                    desired.add(newsTab);
+                    desired.add(contactsTab);
+                } else if ("chats".equals(key)) {
+                    desired.add(chatsTab);
+                } else if ("settings".equals(key)) {
+                    desired.add(settingsTab);
+                } else if ("calls".equals(key)) {
+                    desired.add(callsTab);
+                } else if ("profile".equals(key)) {
+                    desired.add(profileTab);
+                } else if ("saved".equals(key)) {
+                    desired.add(savedTab);
+                } else if ("lagram".equals(key)) {
+                    desired.add(lagramTab);
+                }
+            }
+            boolean matches = desired.size() == capsuleRow.getChildCount();
+            if (matches) {
+                for (int i = 0; i < desired.size(); i++) {
+                    if (capsuleRow.getChildAt(i) != desired.get(i)) {
+                        matches = false;
+                        break;
+                    }
+                }
+            }
+            if (!matches) {
+                capsuleRow.removeAllViews();
+                for (int i = 0; i < desired.size(); i++) {
+                    capsuleRow.addView(desired.get(i));
+                }
+            }
         }
 
         private void updatePreviewBarBackground() {
@@ -2046,6 +2302,7 @@ public final class LagramSettingsComponents {
 
         public void rebuildPreview() {
             LagramConfig.ensureLoaded();
+            applyOrderToCapsuleRow();
             boolean showNews = MessagesController.getInstance(currentAccount).newsFeedAllowed();
             fadeStrip.setVisibility(LagramConfig.mainTabsShowBottomFade ? VISIBLE : GONE);
             setTabVisible(chatsTab, true);
@@ -2059,6 +2316,8 @@ public final class LagramSettingsComponents {
 
             if (!capsuleRow.isViewVisible(selectedTab)) {
                 selectTab(chatsTab, false);
+            } else {
+                capsuleRow.setTabSelected(selectedTab, false);
             }
             final int visibleCount = LagramConfig.getMainTabsVisibleCount();
             final int labelMode = LagramConfig.mainTabsLabelMode;
@@ -2100,6 +2359,7 @@ public final class LagramSettingsComponents {
 
         @Override
         protected void onDetachedFromWindow() {
+            finishDragging();
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.updateInterfaces);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.notificationsCountUpdated);
             super.onDetachedFromWindow();

@@ -155,7 +155,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
         // 1. Vista previa en vivo
         items.add(UItem.asHeader("Vista previa en vivo"));
         items.add(LagramSettingsComponents.RealMainTabsPreviewCell.Factory.of(ID_PREVIEW));
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asShadow("Mantén presionada una pestaña en la vista previa y arrástrala para cambiar su posición."));
 
         // 2. Barra inferior (estructura, etiquetas, ancho y contenedor)
         int activePreset = LagramConfig.getCurrentMainTabsPreset();

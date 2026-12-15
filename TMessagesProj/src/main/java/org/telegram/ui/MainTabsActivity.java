@@ -1456,6 +1456,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (widthMode << 16)
                 | (pillStyle << 19);
         final int configHash = baseConfigHash
+                ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
                 ^ (Theme.getColor(Theme.key_glass_tabSelected, resourceProvider) * 131);
         if (configHash == lastAppliedBottomBarHash) {
@@ -1463,7 +1464,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         lastAppliedBottomBarHash = configHash;
 
-        final boolean anim = animated && fragmentView != null && fragmentView.isAttachedToWindow();
+        final boolean orderChanged = applyMainTabsOrderToLayout();
+        final boolean anim = !orderChanged && animated && fragmentView != null && fragmentView.isAttachedToWindow();
         setBottomTabVisible(tabs[INDEX_CHATS], true, anim);
         setBottomTabVisible(tabs[INDEX_NEWS], newsTabShown && showContacts, anim);
         setBottomTabVisible(tabs[INDEX_CONTACTS], !newsTabShown && showContacts, anim);
@@ -1506,6 +1508,49 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         checkUi_fadeView();
+    }
+
+    private boolean applyMainTabsOrderToLayout() {
+        if (tabsView == null || tabs == null) {
+            return false;
+        }
+        String[] order = org.telegram.messenger.LagramConfig.getMainTabsOrderList();
+        java.util.ArrayList<View> desired = new java.util.ArrayList<>(8);
+        for (String key : order) {
+            if ("contacts".equals(key)) {
+                if (tabs[INDEX_NEWS] != null) desired.add(tabs[INDEX_NEWS]);
+                if (tabs[INDEX_CONTACTS] != null) desired.add(tabs[INDEX_CONTACTS]);
+            } else if ("chats".equals(key)) {
+                if (tabs[INDEX_CHATS] != null) desired.add(tabs[INDEX_CHATS]);
+            } else if ("settings".equals(key)) {
+                if (tabs[INDEX_SETTINGS] != null) desired.add(tabs[INDEX_SETTINGS]);
+            } else if ("calls".equals(key)) {
+                if (tabs[INDEX_CALLS] != null) desired.add(tabs[INDEX_CALLS]);
+            } else if ("profile".equals(key)) {
+                if (tabs[INDEX_PROFILE] != null) desired.add(tabs[INDEX_PROFILE]);
+            } else if ("saved".equals(key)) {
+                if (savedTabView != null) desired.add(savedTabView);
+            } else if ("lagram".equals(key)) {
+                if (lagramTabView != null) desired.add(lagramTabView);
+            }
+        }
+        boolean matches = desired.size() == tabsView.getChildCount();
+        if (matches) {
+            for (int i = 0; i < desired.size(); i++) {
+                if (tabsView.getChildAt(i) != desired.get(i)) {
+                    matches = false;
+                    break;
+                }
+            }
+        }
+        if (matches) {
+            return false;
+        }
+        tabsView.removeAllViews();
+        for (int i = 0; i < desired.size(); i++) {
+            tabsView.addView(desired.get(i));
+        }
+        return true;
     }
 
     private void setBottomTabVisible(View tab, boolean visible, boolean animated) {

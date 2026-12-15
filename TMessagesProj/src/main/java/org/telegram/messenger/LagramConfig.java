@@ -207,6 +207,9 @@ public final class LagramConfig {
     public static boolean mainTabsShowProfile = true;
     public static boolean mainTabsShowSaved = false;
     public static boolean mainTabsShowLagram = false;
+    public static final String MAIN_TABS_ORDER_DEFAULT = "contacts,chats,settings,calls,profile,saved,lagram";
+    private static final String[] MAIN_TABS_CANONICAL_KEYS = new String[]{"contacts", "chats", "settings", "calls", "profile", "saved", "lagram"};
+    public static String mainTabsOrder = MAIN_TABS_ORDER_DEFAULT;
     public static final int CHAT_HEADER_SUBTITLE_FULL = 0;
     public static final int CHAT_HEADER_SUBTITLE_ONLINE_ONLY = 1;
     public static final int CHAT_HEADER_SUBTITLE_HIDDEN = 2;
@@ -471,6 +474,7 @@ public final class LagramConfig {
             mainTabsShowProfile = prefs.getBoolean("mainTabsShowProfile", true);
             mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
             mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
+            mainTabsOrder = sanitizeMainTabsOrder(prefs.getString("mainTabsOrder", MAIN_TABS_ORDER_DEFAULT));
             chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 0)));
             chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
             chatHeaderSubtitleMode = Math.max(0, Math.min(2, prefs.getInt("chatHeaderSubtitleMode", CHAT_HEADER_SUBTITLE_FULL)));
@@ -1058,6 +1062,73 @@ public final class LagramConfig {
         return mainTabsShowLagram;
     }
 
+    public static String sanitizeMainTabsOrder(String raw) {
+        java.util.LinkedHashSet<String> ordered = new java.util.LinkedHashSet<>();
+        if (raw != null && !raw.trim().isEmpty()) {
+            String[] parts = raw.split(",");
+            for (String part : parts) {
+                String key = part.trim().toLowerCase(java.util.Locale.US);
+                for (String canonical : MAIN_TABS_CANONICAL_KEYS) {
+                    if (canonical.equals(key)) {
+                        ordered.add(canonical);
+                        break;
+                    }
+                }
+            }
+        }
+        for (String canonical : MAIN_TABS_CANONICAL_KEYS) {
+            ordered.add(canonical);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String k : ordered) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(k);
+        }
+        return sb.toString();
+    }
+
+    public static String[] getMainTabsOrderList() {
+        ensureLoaded();
+        return sanitizeMainTabsOrder(mainTabsOrder).split(",");
+    }
+
+    public static void setMainTabsOrder(String order) {
+        ensureLoaded();
+        String sanitized = sanitizeMainTabsOrder(order);
+        if (sanitized.equals(mainTabsOrder)) {
+            return;
+        }
+        mainTabsOrder = sanitized;
+        saveString("mainTabsOrder", mainTabsOrder);
+    }
+
+    public static boolean swapMainTabsOrder(String keyA, String keyB) {
+        ensureLoaded();
+        if (keyA == null || keyB == null || keyA.equals(keyB)) {
+            return false;
+        }
+        String[] list = getMainTabsOrderList();
+        int idxA = -1, idxB = -1;
+        for (int i = 0; i < list.length; i++) {
+            if (list[i].equals(keyA)) idxA = i;
+            if (list[i].equals(keyB)) idxB = i;
+        }
+        if (idxA < 0 || idxB < 0 || idxA == idxB) {
+            return false;
+        }
+        String tmp = list[idxA];
+        list[idxA] = list[idxB];
+        list[idxB] = tmp;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(list[i]);
+        }
+        mainTabsOrder = sb.toString();
+        saveString("mainTabsOrder", mainTabsOrder);
+        return true;
+    }
+
     public static boolean toggleMainTabsShowLabels() {
         ensureLoaded();
         mainTabsShowLabels = !mainTabsShowLabels;
@@ -1383,6 +1454,7 @@ public final class LagramConfig {
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
+        mainTabsOrder = MAIN_TABS_ORDER_DEFAULT;
                 mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
                 mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
@@ -2292,6 +2364,7 @@ public final class LagramConfig {
             obj.put("mainTabsShowProfile", mainTabsShowProfile);
             obj.put("mainTabsShowSaved", mainTabsShowSaved);
             obj.put("mainTabsShowLagram", mainTabsShowLagram);
+            obj.put("mainTabsOrder", mainTabsOrder);
             obj.put("chatHeaderStyle", chatHeaderStyle);
             obj.put("chatHeaderUnreadCounter", chatHeaderUnreadCounter);
             obj.put("chatHeaderSubtitleMode", chatHeaderSubtitleMode);
@@ -2567,6 +2640,7 @@ public final class LagramConfig {
             if (obj.has("mainTabsShowProfile")) applied += importBool(obj, editor, "mainTabsShowProfile");
             if (obj.has("mainTabsShowSaved")) applied += importBool(obj, editor, "mainTabsShowSaved");
             if (obj.has("mainTabsShowLagram")) applied += importBool(obj, editor, "mainTabsShowLagram");
+            if (obj.has("mainTabsOrder")) applied += importString(obj, editor, "mainTabsOrder");
             if (obj.has("chatHeaderStyle")) applied += importInt(obj, editor, "chatHeaderStyle", 0, 1);
             if (obj.has("chatHeaderUnreadCounter")) applied += importBool(obj, editor, "chatHeaderUnreadCounter");
             if (obj.has("chatHeaderSubtitleMode")) applied += importInt(obj, editor, "chatHeaderSubtitleMode", 0, 2);
