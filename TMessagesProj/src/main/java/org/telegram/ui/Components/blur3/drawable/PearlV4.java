@@ -2,81 +2,354 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Rect;
+import android.graphics.Path;
 import android.graphics.RectF;
-import java.io.IOException;
-import java.io.InputStream;
+import android.graphics.RuntimeShader;
+import android.os.Build;
 
-/** Material V4. Draw on the UI thread after Lagram's frosted background, before content. */
+import androidx.annotation.RequiresApi;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Procedural Material V4 (Grafito Esculpido) — 100% code, zero PNG assets.
+ * Evaluates the exact SDF relief formula from relief.py on GPU via AGSL RuntimeShader
+ * (Android 13+ hardware Canvas) with an LRU-cached procedural Bitmap fallback (Android < 13
+ * or software Canvas), and renders the 3 chat input icons as native vector Paths.
+ */
 public final class PearlV4 {
-    public static final int CONTROL=1, FIELD=2, CLIP=3, MIC=4, STICKER=5;
-    private static final String[] NAMES={"circle","pill","header","clip","mic","sticker"};
-    private static final Bitmap[] CACHE=new Bitmap[12];
-    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Rect src=new Rect();
-    private final RectF dst=new RectF();
-    private final int[] x=new int[4], y=new int[4], sx=new int[4], sy=new int[4];
+    public static final int CONTROL = 1, FIELD = 2, CLIP = 3, MIC = 4, STICKER = 5;
 
-    private static synchronized Bitmap texture(AssetManager assets,int index,boolean night) {
-        int key=index+(night?6:0);
-        if(CACHE[key]==null) {
-            String path="lagram_v4/"+(night?"night_":"day_")+NAMES[index]+".png";
-            try(InputStream stream=assets.open(path)) {
-                CACHE[key]=BitmapFactory.decodeStream(stream);
-                if(CACHE[key]==null) throw new IllegalStateException(path);
-            } catch(IOException e) {
-                throw new IllegalStateException("Missing asset: "+path,e);
-            }
-        }
-        return CACHE[key];
+    private static final int MAX_BITMAP_CACHE = 16;
+    private static final int MAX_FALLBACK_DIM = 320;
+
+    private static final LinkedHashMap<Long, Bitmap> BITMAP_CACHE =
+            new LinkedHashMap<Long, Bitmap>(MAX_BITMAP_CACHE, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<Long, Bitmap> eldest) {
+                    return size() > MAX_BITMAP_CACHE;
+                }
+            };
+
+    private static final Path CLIP_PATH = buildClipPath();
+    private static final Path MIC_PATH = buildMicPath();
+    private static final Path STICKER_PATH = buildStickerPath();
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint darkTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF dst = new RectF();
+    private Object gpuRenderer;
+
+    public PearlV4() {
+        darkTintPaint.setColor(0xFF000000);
+        iconPaint.setStyle(Paint.Style.STROKE);
+        iconPaint.setStrokeCap(Paint.Cap.ROUND);
+        iconPaint.setStrokeJoin(Paint.Join.ROUND);
     }
 
-    public void icon(AssetManager assets,Canvas c,int type,boolean dark,int w,int h) {
-        if(type<CLIP || type>STICKER) throw new IllegalArgumentException();
-        float half=Math.min(w,h)*.5f*(type==STICKER?65f/125f:1f);
-        dst.set(w*.5f-half,h*.5f-half,w*.5f+half,h*.5f+half);
-        paint.setAlpha(255);
-        c.drawBitmap(texture(assets,type,dark),null,dst,paint);
-    }
-
-    public void draw(AssetManager assets,Canvas canvas,RectF body,float radius,
-                     int role,boolean night,int alpha) {
-        if(body.isEmpty() || alpha<=0 || role==0)return;
-        int id=role==FIELD?1:(body.width()<=body.height()*1.05f?0:2);
-        drawTexture(canvas,texture(assets,id,night),body,radius,night,alpha);
-    }
-
-    // Preserve the two curved ends. Stretch only the flat runs on wider screens
-    // and the middle band when the editor grows to accommodate several lines.
-    void drawTexture(Canvas canvas,Bitmap bitmap,RectF body,float radius,boolean night,int alpha) {
-        int w=bitmap.getWidth(),h=bitmap.getHeight();
-        int l=Math.round(body.left),t=Math.round(body.top);
-        int r=Math.round(body.right),b=Math.round(body.bottom);
-        int small=Math.min(r-l,b-t);
-        if(small<1 || alpha<=0)return;
-        int cap=Math.min(small/2,Math.round(radius>0?radius:small*.5f));
-        if(night) {
-            paint.setColor(0xff000000);
-            paint.setAlpha(Math.round(alpha*.12f));
-            canvas.drawRoundRect(body,cap,cap,paint);
-        }
-        paint.setAlpha(alpha);
-        if(w==h || cap<1 || (Math.abs((r-l)*h-(b-t)*w)<=h && Math.abs(2*cap-(b-t))<=1)) {
-            canvas.drawBitmap(bitmap,null,body,paint);
+    public void icon(AssetManager assets, Canvas c, int type, boolean dark, int w, int h) {
+        if (type < CLIP || type > STICKER || w <= 0 || h <= 0) {
             return;
         }
-        x[0]=l; x[1]=l+cap; x[2]=r-cap; x[3]=r;
-        y[0]=t; y[1]=t+cap; y[2]=b-cap; y[3]=b;
-        sx[0]=0; sx[1]=h/2; sx[2]=w-h/2; sx[3]=w;
-        sy[0]=0; sy[1]=h/2-1; sy[2]=h/2+1; sy[3]=h;
-        for(int j=0;j<3;j++) for(int i=0;i<3;i++) {
-            if(x[i]>=x[i+1] || y[j]>=y[j+1])continue;
-            src.set(sx[i],sy[j],sx[i+1],sy[j+1]);
-            dst.set(x[i],y[j],x[i+1],y[j+1]);
-            canvas.drawBitmap(bitmap,src,dst,paint);
+        final float minDim = Math.min(w, h);
+        final float box = minDim * (type == STICKER ? (65f / 125f) : 1f);
+        final float viewSize = (type == STICKER) ? 65f : 125f;
+        final float scale = box / viewSize;
+
+        final Path path;
+        final float strokeWidth;
+        final int color;
+        if (type == CLIP) {
+            path = CLIP_PATH;
+            strokeWidth = 5.5f;
+            color = dark ? 0xFFFAFAFA : 0xFF414744;
+        } else if (type == MIC) {
+            path = MIC_PATH;
+            strokeWidth = 4.2f;
+            color = dark ? 0xFFFAFAFA : 0xFF363C39;
+        } else {
+            path = STICKER_PATH;
+            strokeWidth = 5.0f;
+            color = dark ? 0xFFFAFAFA : 0xFF535955;
+        }
+
+        iconPaint.setColor(color);
+        iconPaint.setStrokeWidth(strokeWidth);
+        c.save();
+        c.translate(w * 0.5f - box * 0.5f, h * 0.5f - box * 0.5f);
+        c.scale(scale, scale);
+        c.drawPath(path, iconPaint);
+        c.restore();
+    }
+
+    public void draw(AssetManager assets, Canvas canvas, RectF body, float radius,
+                     int role, boolean night, int alpha) {
+        if (body == null || body.isEmpty() || alpha <= 0 || role == 0) {
+            return;
+        }
+        final float w = body.width();
+        final float h = body.height();
+        final float small = Math.min(w, h);
+        if (small < 1f) {
+            return;
+        }
+        final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
+        if (night) {
+            darkTintPaint.setAlpha(Math.round(alpha * 0.12f));
+            canvas.drawRoundRect(body, cap, cap, darkTintPaint);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+            drawGpu(canvas, body, cap, night, alpha / 255f);
+        } else {
+            drawProceduralBitmap(canvas, body, cap, night, alpha);
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private void drawGpu(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
+        if (gpuRenderer == null) {
+            gpuRenderer = new GpuRenderer();
+        }
+        ((GpuRenderer) gpuRenderer).draw(canvas, body, radius, night, alpha);
+    }
+
+    private void drawProceduralBitmap(Canvas canvas, RectF body, float radius, boolean night, int alpha) {
+        final float w = body.width();
+        final float h = body.height();
+        final float maxDim = Math.max(w, h);
+        final float scale = maxDim > MAX_FALLBACK_DIM ? (MAX_FALLBACK_DIM / maxDim) : 1f;
+        final int bw = Math.max(2, (Math.round(w * scale) + 1) & ~1);
+        final int bh = Math.max(2, (Math.round(h * scale) + 1) & ~1);
+        final int br = Math.max(1, Math.min(Math.min(bw, bh) / 2, Math.round(radius * scale)));
+        final Bitmap bmp = getOrCreateBitmap(bw, bh, br, night);
+        paint.setAlpha(alpha);
+        dst.set(body);
+        canvas.drawBitmap(bmp, null, dst, paint);
+    }
+
+    private static Bitmap getOrCreateBitmap(int w, int h, int r, boolean night) {
+        final long key = (((long) w) << 33) | (((long) h) << 17) | (((long) r) << 1) | (night ? 1L : 0L);
+        synchronized (BITMAP_CACHE) {
+            Bitmap cached = BITMAP_CACHE.get(key);
+            if (cached != null && !cached.isRecycled()) {
+                return cached;
+            }
+        }
+        final Bitmap rendered = renderProceduralSurface(w, h, r, night);
+        synchronized (BITMAP_CACHE) {
+            BITMAP_CACHE.put(key, rendered);
+        }
+        return rendered;
+    }
+
+    /** Exact Java port of referencia/relief.py for API < 33 and software Canvas. */
+    private static Bitmap renderProceduralSurface(int w, int h, int rInt, boolean night) {
+        final int[] pixels = new int[w * h];
+        final float fw = w;
+        final float fh = h;
+        final float r = Math.max(1f, Math.min(Math.min(fw, fh) * 0.5f, rInt));
+        final float halfW = fw * 0.5f;
+        final float halfH = fh * 0.5f;
+        final float bx = Math.max(0f, halfW - r);
+        final float by = Math.max(0f, halfH - r);
+        final float invRef = 62.5f / r;
+        final float invHalfW = 1f / Math.max(halfW, 1f);
+        final float invHalfHNorm = 62.5f / Math.max(halfH, 1f);
+        final boolean isWide = fw > fh * 1.05f;
+
+        for (int py = 0; py < h; py++) {
+            final float y = (py + 0.5f) - halfH;
+            final float absY = Math.abs(y);
+            final float dy = Math.max(0f, absY - by);
+            final float ySigned = y < 0f ? -dy : dy;
+            final float t = Math.max(0f, Math.min(1f, (y + halfH) / fh));
+            final float center;
+            if (!night) {
+                if (isWide) {
+                    final float yc = (y * invHalfHNorm) / 25f;
+                    center = (float) Math.exp(-yc * yc);
+                } else {
+                    center = 0.28f;
+                }
+            } else {
+                center = 0f;
+            }
+            final int row = py * w;
+            for (int px = 0; px < w; px++) {
+                final float x = (px + 0.5f) - halfW;
+                final float dx = Math.max(0f, Math.abs(x) - bx);
+                final float rDist = (float) Math.hypot(dx, dy);
+                final float coverage = Math.max(0f, Math.min(1f, 0.5f + (r - rDist)));
+                if (coverage <= 0f) {
+                    continue;
+                }
+                final float depth = Math.max(0f, r - rDist) * invRef;
+                final float rSafe = Math.max(rDist, 0.01f);
+                final float rr, gg, bb, a;
+                if (!night) {
+                    final float normalAbs = dy / rSafe;
+                    final float incidence = 0.12f + 0.88f * (float) Math.pow(normalAbs, 2.6);
+                    final float d1 = depth / 6.4f;
+                    final float d2 = depth / 16f;
+                    final float shoulder = 0.51f * (float) Math.exp(-d1 * d1)
+                            + 0.49f * (float) Math.exp(-d2 * d2);
+                    final float reflection = shoulder * incidence;
+                    final float d3 = depth / 12f;
+                    final float base = 240f + 11f * center
+                            - 4f * (float) Math.exp(-d3 * d3) * (1f - incidence);
+                    final float level = base + (255f - base) * reflection;
+                    rr = level - 1.5f;
+                    gg = level;
+                    bb = level - 1f;
+                    a = 0.86f + 0.115f * reflection;
+                } else {
+                    final float top = Math.max(0f, Math.min(1f, -ySigned / rSafe));
+                    final float xNorm = Math.max(-1f, Math.min(1f, x * invHalfW));
+                    final float bias = 1f - 0.37f * xNorm;
+                    final float d1 = depth / 2.35f;
+                    final float d2 = depth / 9.4f;
+                    final float spec = (float) Math.pow(top, 1.85) * bias
+                            * (0.73f * (float) Math.exp(-d1 * d1)
+                            + 0.27f * (float) Math.exp(-d2 * d2));
+                    final float d3 = depth / 9f;
+                    final float level = 76f - 12f * t - 4f * t * t
+                            + 76f * spec - 6f * (float) Math.exp(-d3 * d3) * (1f - top);
+                    rr = level;
+                    gg = level;
+                    bb = level + 1.3f;
+                    a = 0.625f + 0.155f * Math.min(1f, spec) + 0.075f * t;
+                }
+                final int ia = clamp255(255f * coverage * Math.max(0f, Math.min(1f, a)));
+                final int ir = clamp255(rr);
+                final int ig = clamp255(gg);
+                final int ib = clamp255(bb);
+                pixels[row + px] = (ia << 24) | (ir << 16) | (ig << 8) | ib;
+            }
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888);
+    }
+
+    private static int clamp255(float v) {
+        if (v <= 0f) return 0;
+        if (v >= 255f) return 255;
+        return Math.round(v);
+    }
+
+    private static Path buildClipPath() {
+        final Path p = new Path();
+        p.moveTo(34f, 52f);
+        p.lineTo(52f, 34f);
+        p.cubicTo(76f, 11f, 107f, 43f, 85f, 66f);
+        p.lineTo(58f, 92f);
+        p.cubicTo(45f, 105f, 23f, 84f, 40f, 68f);
+        p.lineTo(61f, 47f);
+        p.cubicTo(70f, 38f, 83f, 50f, 74f, 59f);
+        p.lineTo(55f, 77f);
+        return p;
+    }
+
+    private static Path buildMicPath() {
+        final Path p = new Path();
+        p.addRoundRect(51f, 33f, 73f, 76f, 11f, 11f, Path.Direction.CW);
+        p.addArc(41f, 42f, 83f, 84f, 180f, -180f);
+        p.moveTo(62f, 84f);
+        p.lineTo(62f, 93f);
+        return p;
+    }
+
+    private static Path buildStickerPath() {
+        final Path p = new Path();
+        p.moveTo(33f, 5f);
+        p.cubicTo(16f, 6f, 5f, 18f, 5f, 32f);
+        p.arcTo(4.957f, 7.457f, 57.043f, 59.543f, -176.70f, -180.0f, false);
+        p.quadTo(54f, 25f, 45f, 16f);
+        p.quadTo(39f, 9f, 33f, 5f);
+        p.close();
+        p.moveTo(33f, 6f);
+        p.quadTo(36f, 31f, 56f, 35f);
+        return p;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private static final class GpuRenderer {
+        private static final String AGSL =
+                "uniform float2 uSize;\n" +
+                "uniform float uRadius;\n" +
+                "uniform float uNight;\n" +
+                "uniform float uAlpha;\n" +
+                "half4 main(float2 fragCoord) {\n" +
+                "    float w = max(uSize.x, 1.0);\n" +
+                "    float h = max(uSize.y, 1.0);\n" +
+                "    float r = clamp(uRadius, 1.0, min(w, h) * 0.5);\n" +
+                "    float2 p = fragCoord - uSize * 0.5;\n" +
+                "    float bx = max(0.0, w * 0.5 - r);\n" +
+                "    float by = max(0.0, h * 0.5 - r);\n" +
+                "    float dx = max(0.0, abs(p.x) - bx);\n" +
+                "    float dy = max(0.0, abs(p.y) - by);\n" +
+                "    float rDist = length(float2(dx, dy));\n" +
+                "    float coverage = clamp(0.5 + (r - rDist), 0.0, 1.0);\n" +
+                "    if (coverage <= 0.0) {\n" +
+                "        return half4(0.0);\n" +
+                "    }\n" +
+                "    float invRef = 62.5 / r;\n" +
+                "    float depth = max(0.0, r - rDist) * invRef;\n" +
+                "    float ySigned = (p.y < 0.0 ? -dy : dy);\n" +
+                "    float rSafe = max(rDist, 0.01);\n" +
+                "    float3 rgb;\n" +
+                "    float a;\n" +
+                "    if (uNight < 0.5) {\n" +
+                "        float normalAbs = dy / rSafe;\n" +
+                "        float incidence = 0.12 + 0.88 * (normalAbs > 0.0 ? pow(normalAbs, 2.6) : 0.0);\n" +
+                "        float d1 = depth / 6.4;\n" +
+                "        float d2 = depth / 16.0;\n" +
+                "        float shoulder = 0.51 * exp(-d1 * d1) + 0.49 * exp(-d2 * d2);\n" +
+                "        float reflection = shoulder * incidence;\n" +
+                "        float yNorm = p.y * (62.5 / max(h * 0.5, 1.0));\n" +
+                "        float yc = yNorm / 25.0;\n" +
+                "        float center = (w > h * 1.05) ? exp(-yc * yc) : 0.28;\n" +
+                "        float d3 = depth / 12.0;\n" +
+                "        float base = 240.0 + 11.0 * center - 4.0 * exp(-d3 * d3) * (1.0 - incidence);\n" +
+                "        float level = base + (255.0 - base) * reflection;\n" +
+                "        rgb = clamp(float3(level - 1.5, level, level - 1.0) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.86 + 0.115 * reflection, 0.0, 1.0);\n" +
+                "    } else {\n" +
+                "        float top = clamp(-ySigned / rSafe, 0.0, 1.0);\n" +
+                "        float bias = 1.0 - 0.37 * clamp(p.x / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
+                "        float d1 = depth / 2.35;\n" +
+                "        float d2 = depth / 9.4;\n" +
+                "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
+                "        float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
+                "        float d3 = depth / 9.0;\n" +
+                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
+                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t, 0.0, 1.0);\n" +
+                "    }\n" +
+                "    float outA = coverage * a * uAlpha;\n" +
+                "    return half4(half3(rgb * outA), half(outA));\n" +
+                "}\n";
+
+        private final RuntimeShader shader = new RuntimeShader(AGSL);
+        private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        GpuRenderer() {
+            shaderPaint.setShader(shader);
+        }
+
+        void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
+            final float w = body.width();
+            final float h = body.height();
+            shader.setFloatUniform("uSize", w, h);
+            shader.setFloatUniform("uRadius", radius);
+            shader.setFloatUniform("uNight", night ? 1f : 0f);
+            shader.setFloatUniform("uAlpha", alpha);
+            canvas.save();
+            canvas.translate(body.left, body.top);
+            canvas.drawRect(0f, 0f, w, h, shaderPaint);
+            canvas.restore();
         }
     }
 }
