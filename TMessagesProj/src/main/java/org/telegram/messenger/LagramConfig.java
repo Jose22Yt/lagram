@@ -236,7 +236,7 @@ public final class LagramConfig {
     public static final int PROFILE_RIM_OFF = 2;
 
     public static boolean profileV2Enabled = true;
-    public static boolean profileAdaptiveAvatarColor = true;
+    public static boolean profileAdaptiveAvatarColor = false;
     public static int profilePaletteStyle = PROFILE_PALETTE_AUTO;
     public static boolean profileCircularButtons = true;
     public static boolean profileGlassCards = true;
@@ -498,7 +498,7 @@ public final class LagramConfig {
             // Profile Redesign
             // Native Lagram profile redesign is fixed by default (read keys for parity, enforce clean native defaults).
             prefs.getBoolean("profileV2Enabled", true);
-            prefs.getBoolean("profileAdaptiveAvatarColor", true);
+            prefs.getBoolean("profileAdaptiveAvatarColor", false);
             prefs.getInt("profilePaletteStyle", PROFILE_PALETTE_AUTO);
             prefs.getBoolean("profileCircularButtons", true);
             prefs.getBoolean("profileGlassCards", true);
@@ -512,7 +512,7 @@ public final class LagramConfig {
             prefs.getInt("profileGiftOrbitSpeed", 1);
             prefs.getBoolean("profileMusicSync", true);
             profileV2Enabled = true;
-            profileAdaptiveAvatarColor = true;
+            profileAdaptiveAvatarColor = false;
             profilePaletteStyle = PROFILE_PALETTE_AUTO;
             profileCircularButtons = true;
             profileGlassCards = true;
@@ -3150,7 +3150,7 @@ public final class LagramConfig {
         allowScreenshots = false;
         bypassNoForwards = false;
         profileV2Enabled = true;
-        profileAdaptiveAvatarColor = true;
+        profileAdaptiveAvatarColor = false;
         profilePaletteStyle = PROFILE_PALETTE_AUTO;
         profileCircularButtons = true;
         profileGlassCards = true;
