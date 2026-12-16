@@ -164,7 +164,7 @@ public class BlurredBackgroundDrawableViewFactory {
         }
 
         drawable.setColorProvider(provider);
-        drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, null);
+        drawable.setDefaultGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL);
         drawable.setOutset(outsetX, outsetY);
 
         if (linkedViews != null && view != null) {

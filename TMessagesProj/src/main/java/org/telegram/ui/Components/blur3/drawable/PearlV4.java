@@ -23,7 +23,9 @@ import java.util.Map;
 public final class PearlV4 {
     public static final int CONTROL = 1, FIELD = 2, CLIP = 3, MIC = 4, STICKER = 5;
 
-    private static final int MAX_BITMAP_CACHE = 16;
+    public static final PearlV4 SHARED = new PearlV4();
+
+    private static final int MAX_BITMAP_CACHE = 48;
     private static final int MAX_FALLBACK_DIM = 192;
 
     private static final LinkedHashMap<Long, Bitmap> BITMAP_CACHE =
@@ -122,8 +124,8 @@ public final class PearlV4 {
         final float h = body.height();
         final float maxDim = Math.max(w, h);
         final float scale = maxDim > MAX_FALLBACK_DIM ? (MAX_FALLBACK_DIM / maxDim) : 1f;
-        final int bw = Math.max(2, (Math.round(w * scale) + 1) & ~1);
-        final int bh = Math.max(2, (Math.round(h * scale) + 1) & ~1);
+        final int bw = Math.max(4, (Math.round(w * scale) + 3) & ~3);
+        final int bh = Math.max(4, (Math.round(h * scale) + 3) & ~3);
         final int br = Math.max(1, Math.min(Math.min(bw, bh) / 2, Math.round(radius * scale)));
         final Bitmap bmp = getOrCreateBitmap(bw, bh, br, night);
         paint.setAlpha(alpha);
@@ -203,7 +205,7 @@ public final class PearlV4 {
                     final float bias = 1f - 0.37f * xNorm;
                     final float d1 = depth / 2.35f;
                     final float d2 = depth / 9.4f;
-                    final float spec = (float) Math.pow(top, 1.85) * bias
+                    final float spec = (top > 0f ? (float) Math.pow(top, 1.85) : 0f) * bias
                             * (0.73f * (float) Math.exp(-d1 * d1)
                             + 0.27f * (float) Math.exp(-d2 * d2));
                     final float d3 = depth / 9f;

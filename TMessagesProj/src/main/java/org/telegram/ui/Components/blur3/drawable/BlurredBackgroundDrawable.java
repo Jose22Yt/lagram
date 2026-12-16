@@ -326,7 +326,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (colorProvider instanceof BlurredBackgroundProvider) {
             BlurredBackgroundProvider provider = (BlurredBackgroundProvider) colorProvider;
             setStrokeWidth(provider.getStrokeWidthTop(), provider.getStrokeWidthBottom());
-            setShadowParams(provider.getShadowRadius(), provider.getShadowDx(), provider.getShadowDy());
+            if (!labEnabled()) {
+                setShadowParams(provider.getShadowRadius(), provider.getShadowDx(), provider.getShadowDy());
+            }
         }
         return this;
     }
@@ -925,11 +927,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Liquid glass and the glass settings */
 
-    // Opt in only from the chat controls. Other surfaces keep their existing material.
     private int labRole;
-    private PearlV4 labLayer;
     private boolean labDark;
     private Theme.ResourcesProvider labTheme;
+
+    public void setDefaultGlassLabRole(int role) {
+        if (labRole == 0 && role != 0) {
+            setGlassLabRole(role, null);
+        }
+    }
 
     public void setGlassLabRole(int role, Theme.ResourcesProvider provider) {
         if (labRole == role && labTheme == provider) return;
@@ -1094,8 +1100,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         impl.draw(canvas, drawn);
         if (labEnabled()) {
-            if (labLayer == null) labLayer = new PearlV4();
-            labLayer.draw(null,
+            PearlV4.SHARED.draw(null,
                     canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
         } else {
             drawRim(canvas, getAlpha() / 255f);

@@ -895,7 +895,6 @@ public final class LagramMusicPlusHelper {
         private final BlurredBackgroundDrawableViewFactory playerGlassFactory;
         private @Nullable GlassCaptureSourceCanvas playerCaptureCanvas;
         private final ArrayList<BlurredBackgroundDrawable> playerGlassDrawables = new ArrayList<>();
-        private final PearlV4 queueRowPearl = new PearlV4();
         private @Nullable Drawable ambientBackgroundDrawable;
 
         private int ambientColor;
@@ -1693,7 +1692,7 @@ public final class LagramMusicPlusHelper {
                 if (b.isEmpty()) return;
                 body.set(b);
                 float radius = body.height() * 0.5f;
-                queueRowPearl.draw(null, canvas, body, radius, PearlV4.CONTROL, dark, alpha);
+                PearlV4.SHARED.draw(null, canvas, body, radius, PearlV4.CONTROL, dark, alpha);
                 if (active) {
                     activePaint.setColor(dark ? 0x28FFFFFF : 0x18000000);
                     if (alpha < 255) {
