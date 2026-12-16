@@ -811,7 +811,7 @@ public final class LagramMusicPlusHelper {
             float w = getWidth() - pad * 2;
             if (!isEnabled() || w <= 0) return false;
             float p = Math.max(0f, Math.min(1f, (event.getX() - pad) / w));
-            switch (event.getAction()) {
+            switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     progressBeforeDrag = progress;
                     dragging = true;
@@ -822,6 +822,7 @@ public final class LagramMusicPlusHelper {
                     invalidate();
                     return true;
                 case MotionEvent.ACTION_MOVE:
+                    if (!dragging) return false;
                     progress = p;
                     invalidate();
                     return true;
@@ -829,6 +830,7 @@ public final class LagramMusicPlusHelper {
                     cancelDrag();
                     return true;
                 case MotionEvent.ACTION_UP:
+                    if (!dragging) return false;
                     dragging = false;
                     if (getParent() != null) {
                         getParent().requestDisallowInterceptTouchEvent(false);

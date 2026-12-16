@@ -1535,17 +1535,19 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
         super.setOnScrollListener(new OnScrollListener() {
             private float lastContentVelocity = -1f;
+            private boolean highFrameRateActive;
 
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
                 checkStopHeavyOperations(newState);
                 if (Build.VERSION.SDK_INT >= 35) {
-                    LagramConfig.ensureLoaded();
-                    if( LagramConfig.highRefreshRateScroll && (newState != SCROLL_STATE_IDLE)) {
-                        setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
-                        } else {
-                        setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
-                        lastContentVelocity = -1f;
+                    final boolean wantHigh = LagramConfig.highRefreshRateScroll && newState != SCROLL_STATE_IDLE;
+                    if (wantHigh != highFrameRateActive) {
+                        highFrameRateActive = wantHigh;
+                        setRequestedFrameRate(wantHigh ? View.REQUESTED_FRAME_RATE_CATEGORY_HIGH : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
+                        if (!wantHigh) {
+                            lastContentVelocity = -1f;
+                        }
                     }
                 }
                 if (newState != SCROLL_STATE_IDLE && currentChildView != null) {
@@ -1578,14 +1580,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                if (Build.VERSION.SDK_INT >= 35 && (dx != 0 || dy != 0)) {
-                    LagramConfig.ensureLoaded();
-                    if (LagramConfig.highRefreshRateScroll) {
-                        float velocity = (Math.abs(dx) + Math.abs(dy)) * Math.max(60f, AndroidUtilities.screenRefreshRate);
-                    if (Math.abs(velocity - lastContentVelocity) > 250f) {
+                if (Build.VERSION.SDK_INT >= 35 && LagramConfig.highRefreshRateScroll && (dx != 0 || dy != 0)) {
+                    float velocity = (Math.abs(dx) + Math.abs(dy)) * Math.max(60f, AndroidUtilities.screenRefreshRate);
+                    if (Math.abs(velocity - lastContentVelocity) > 800f) {
                         lastContentVelocity = velocity;
                         setFrameContentVelocity(velocity);
-                    }
                     }
                 }
                 if (onScrollListener != null) {

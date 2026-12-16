@@ -52,6 +52,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
     private float downX;
     private float downY;
     private float lastY;
+    private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private boolean popupScrollable;
 
     int currentScrollOffset;
@@ -245,6 +246,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             stopScroll();
+            activePointerId = ev.getPointerId(0);
             downX = ev.getX();
             downY = ev.getY();
             lastY = downY;
@@ -315,8 +317,26 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         if (velocityTracker != null) {
             velocityTracker.addMovement(ev);
         }
+        if (action == MotionEvent.ACTION_POINTER_UP) {
+            final int pointerIndex = ev.getActionIndex();
+            if (ev.getPointerId(pointerIndex) == activePointerId) {
+                final int newIndex = pointerIndex == 0 ? 1 : 0;
+                if (newIndex < ev.getPointerCount()) {
+                    activePointerId = ev.getPointerId(newIndex);
+                    lastY = ev.getY(newIndex);
+                    downY = lastY;
+                }
+            }
+            return;
+        }
         if (action == MotionEvent.ACTION_MOVE) {
-            float y = ev.getY();
+            int pointerIndex = activePointerId != MotionEvent.INVALID_POINTER_ID ? ev.findPointerIndex(activePointerId) : 0;
+            if (pointerIndex < 0) {
+                pointerIndex = 0;
+                activePointerId = ev.getPointerId(0);
+                lastY = ev.getY(0);
+            }
+            float y = ev.getY(pointerIndex);
             if (!isDragging && Math.abs(y - downY) > touchSlop) {
                 isDragging = true;
                 lastY = y;
@@ -350,6 +370,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             }
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            activePointerId = MotionEvent.INVALID_POINTER_ID;
             isHandlingTouch = false;
             isDragging = false;
             if (velocityTracker != null) {
@@ -397,6 +418,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             menuBar.cancelExpandAnimation();
         }
         stopScroll();
+        activePointerId = MotionEvent.INVALID_POINTER_ID;
         isHandlingTouch = false;
         isDragging = false;
         if (velocityTracker != null) {
