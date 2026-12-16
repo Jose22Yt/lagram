@@ -112,7 +112,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (boundProps.padding != padding) {
             boundProps.padding = padding;
             boundProps.build();
-
+            if (labEnabled()) {
+                updateColors();
+            }
             onBoundPropsChanged();
         }
         return this;
@@ -410,8 +412,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             backgroundColor = Color.TRANSPARENT;
             strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
             outlineWidth = 0;
-            shadowColor = labDark ? 0x80000000 : 0x1a233728;
-            setShadowParams(dpf2(labDark ? 6f : 5.4f), 0, dpf2(labDark ? 3.2f : 1.8f));
+            final int pad = boundProps.padding;
+            if (pad < dpf2(2f)) {
+                shadowColor = Color.TRANSPARENT;
+                setShadowParams(0f, 0f, 0f);
+            } else {
+                shadowColor = labDark ? 0x80000000 : 0x1a233728;
+                final float maxR = Math.min(dpf2(labDark ? 6f : 5.4f), pad * 0.65f);
+                final float maxDy = Math.min(dpf2(labDark ? 3.2f : 1.8f), pad * 0.30f);
+                setShadowParams(maxR, 0f, maxDy);
+            }
         }
         rimFromColors = null;
         if (renderNodeImpl != null) {
