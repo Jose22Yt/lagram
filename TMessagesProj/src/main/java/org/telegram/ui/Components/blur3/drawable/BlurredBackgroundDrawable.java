@@ -1063,7 +1063,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         impl.draw(canvas, drawn);
         if (labEnabled()) {
             if (labLayer == null) labLayer = new PearlV4();
-            labLayer.draw(org.telegram.messenger.ApplicationLoader.applicationContext.getAssets(),
+            labLayer.draw(null,
                     canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
         } else {
             drawRim(canvas, getAlpha() / 255f);
