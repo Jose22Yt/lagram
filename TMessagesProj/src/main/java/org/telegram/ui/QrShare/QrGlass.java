@@ -5,7 +5,6 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -18,9 +17,9 @@ import android.graphics.SweepGradient;
 import android.util.LruCache;
 
 /**
- * Shared Sculpted 3D Top-Lit rim & top-sheen renderer for Lagram floating pills, circles, and sheets.
- * Every rim is baked once per geometry into a 9-patch bitmap (LRU cached) with top-lip-only specular light
- * that wraps the upper curved shoulders and fades smoothly to 0% along the sides and bottom.
+ * The parts of the QR glass shared by every view that draws it (the QR screen, the scanner, the emoji islands): the top
+ * sheen and the "Dark out" outline, both pre-rendered bitmaps drawn as plain bitmap draws — no gradient shaders, clip-out
+ * paths or Plus blend on the GPU (each was a GPU program of its own, compiled on the screens' first open).
  * UI thread only.
  */
 public final class QrGlass {
@@ -88,20 +87,30 @@ public final class QrGlass {
         return glassSheenRamp;
     }
 
-    /** Top-only quadratic sculpted dome sheen (no bottom reflection) reinforcing 3D top-lit curvature. */
+    /** Quadratic top/bottom glass sheen for light surfaces; dark glass stays pure smoked graphite (iOS 27/28). */
     public static void drawTopSheen(Canvas c, RectF r, float radius, boolean isDark, float alpha) {
-        if (r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
+        if (isDark || r.width() < 1f || r.height() < 1f || alpha <= 0.004f) return;
         final Bitmap ramp = glassSheenRamp();
         if (glassSheenShader == null) {
             glassSheenShader = new BitmapShader(ramp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             glassSheenPaint.setShader(glassSheenShader);
         }
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
-        final float topHeight = Math.min(r.height() * 0.36f, dp(15));
+
+        // 1) Upper glass highlight (quadratic t^2 falloff over top 38%, max 16dp)
+        final float topHeight = Math.min(r.height() * 0.38f, dp(16));
         sheenMatrix.setScale(r.width() / ramp.getWidth(), Math.max(1f, topHeight) / ramp.getHeight());
         sheenMatrix.postTranslate(r.left, r.top);
         glassSheenShader.setLocalMatrix(sheenMatrix);
-        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.22f : 0.58f)));
+        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.56f : 0.88f)));
+        c.drawRoundRect(r, radius, radius, glassSheenPaint);
+
+        // 2) Subtle lower inner reflection (quadratic t^2 falloff over bottom 22%, max 9dp)
+        final float bottomHeight = Math.min(r.height() * 0.22f, dp(9));
+        sheenMatrix.setScale(r.width() / ramp.getWidth(), -Math.max(1f, bottomHeight) / ramp.getHeight());
+        sheenMatrix.postTranslate(r.left, r.bottom);
+        glassSheenShader.setLocalMatrix(sheenMatrix);
+        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.26f : 0.38f)));
         c.drawRoundRect(r, radius, radius, glassSheenPaint);
     }
 
@@ -119,18 +128,19 @@ public final class QrGlass {
         c.drawRoundRect(r, radius, radius, sheenRoundPaint);
     }
 
-    // ---- Sculpted 3D Top-Lit Rim (9-patch LRU cached): crisp top-lip & upper-shoulder specular highlight ONLY,
-    // fading smoothly to 0% on sides and bottom, paired with a grounded bottom micro-contact edge.
+    // ---- the outline (rounded rects, Android 10+): the dark ring and both white crescents rendered once per group /
+    // radius / size into a bitmap and drawn in 9 slices (the corners as they are, the straight parts stretched). The
+    // light is from above (no tilt), the crescents plain white at their level (the Plus of a grey of it, over the glass)
 
     private static final LruCache<Long, Bitmap> rimBakes = new LruCache<Long, Bitmap>(2 * 1024 * 1024) {
         @Override protected int sizeOf(Long key, Bitmap value) {
             return value.getByteCount();
         }
     };
-    private static SweepGradient sculptedTopDarkSweep;
-    private static SweepGradient sculptedBotDarkSweep;
-    private static SweepGradient sculptedTopLightSweep;
-    private static SweepGradient sculptedBotLightSweep;
+    private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
+    private static final SweepGradient[] rimLightSweeps = new SweepGradient[RimTune.NG];
+    private static SweepGradient darkBevelSweep;
+    private static SweepGradient darkHairlineSweep;
     private static int rimVersion = -1;
     private static final Paint rimPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private static final Rect rimSrc = new Rect();
@@ -139,74 +149,41 @@ public final class QrGlass {
     private static final float[] rimDx = new float[4], rimDy = new float[4];
 
     /**
-     * Sculpted 3D Top-Lit Light Mode rim (9-patch cached): pure white specular catchlight on the top lip
-     * and upper curved shoulders only (0% on sides & bottom) + ultra-subtle cool-slate bottom contact.
+     * The outline of the rounded rect (r, radius) in group grp. False where it is not baked (before Android 10: no Plus
+     * there, the crescents are tinted per scene): the caller draws it itself.
      */
     public static boolean drawRim(Canvas c, RectF r, float radius, int grp, float alpha) {
         if (!QrRender.hasNodes()) return false;
         if (alpha <= 0.004f) return true;
         ensureRims();
-        final float gl = r.left, gt = r.top, gr = r.right, gbt = r.bottom;
+        final float[] gk = RimTune.g[grp];
+        final float inset = dpf2(gk[RimTune.INSET]); // < 0: the outline's geometry grows
+        final float gl = r.left + inset, gt = r.top + inset, gr = r.right - inset, gbt = r.bottom - inset;
         final float w = gr - gl, h = gbt - gt;
         if (w < 1f || h < 1f) return true;
-        final float rg = Math.min(Math.max(0f, radius), Math.min(w, h) / 2f);
-        final float outerW = dpf2(0.6f);
-        final int pad = (int) Math.ceil(outerW) + 2;
-        final int corner = (int) Math.ceil(rg + dpf2(3.0f)) + 1;
+        final float rg = Math.min(Math.max(0f, radius - inset), Math.min(w, h) / 2f);
+        final float dw = dpf2(gk[RimTune.D_W]), t = Math.max(dpf2(gk[RimTune.T_TOP]), dpf2(gk[RimTune.T_BOT]));
+        final int pad = (int) Math.ceil(dw) + 2;
+        // a corner slice reaches past the arc and the crescents' taper (else the stretched rows would carry a sliver)
+        final int corner = (int) Math.ceil(rg + t) + 1;
         final int rw = Math.round(w), rh = Math.round(h);
         final boolean sliceX = rw >= 2 * corner + 2, sliceY = rh >= 2 * corner + 2;
         final int ew = sliceX ? 2 * corner + 2 : rw, eh = sliceY ? 2 * corner + 2 : rh;
+        // Density/stroke geometry is part of the cache identity too: two controls with
+        // equal pixel bounds can have different dp widths after a density change.
         long key = 0xcbf29ce484222325L;
-        key = mix(key, 41);
         key = mix(key, grp);
         key = mix(key, Math.round(rg * 4));
         key = mix(key, ew);
         key = mix(key, eh);
-        key = mix(key, Float.floatToIntBits(outerW));
+        key = mix(key, Float.floatToIntBits(dw));
+        key = mix(key, Float.floatToIntBits(dpf2(gk[RimTune.T_TOP])));
+        key = mix(key, Float.floatToIntBits(dpf2(gk[RimTune.T_BOT])));
         Bitmap b = rimBakes.get(key);
         if (b == null) {
-            b = bakeLightRim(rg, ew, eh, pad, outerW);
+            b = bakeRim(grp, rg, ew, eh, pad);
             rimBakes.put(key, b);
         }
-        drawNinePatch(c, b, gl, gt, gr, gbt, pad, corner, sliceX, sliceY, alpha);
-        return true;
-    }
-
-    /**
-     * Sculpted 3D Top-Lit Dark Mode rim (9-patch cached): cool-white specular catchlight on the top lip
-     * and upper curved shoulders only (0% on sides & bottom) + subtle dark bottom anchor.
-     */
-    public static boolean drawDarkRim(Canvas c, RectF r, float radius, float alpha) {
-        if (!QrRender.hasNodes()) return false;
-        if (alpha <= 0.004f) return true;
-        ensureRims();
-        final float gl = r.left, gt = r.top, gr = r.right, gbt = r.bottom;
-        final float w = gr - gl, h = gbt - gt;
-        if (w < 1f || h < 1f) return true;
-        final float rg = Math.min(Math.max(0f, radius), Math.min(w, h) / 2f);
-        final float outerW = dpf2(0.65f);
-        final int pad = (int) Math.ceil(outerW) + 2;
-        final int corner = (int) Math.ceil(rg + dpf2(3.0f)) + 1;
-        final int rw = Math.round(w), rh = Math.round(h);
-        final boolean sliceX = rw >= 2 * corner + 2, sliceY = rh >= 2 * corner + 2;
-        final int ew = sliceX ? 2 * corner + 2 : rw, eh = sliceY ? 2 * corner + 2 : rh;
-        long key = 0x517cc1b727220a95L;
-        key = mix(key, 42);
-        key = mix(key, Math.round(rg * 4));
-        key = mix(key, ew);
-        key = mix(key, eh);
-        key = mix(key, Float.floatToIntBits(outerW));
-        Bitmap b = rimBakes.get(key);
-        if (b == null) {
-            b = bakeDarkRim(rg, ew, eh, pad, outerW);
-            rimBakes.put(key, b);
-        }
-        drawNinePatch(c, b, gl, gt, gr, gbt, pad, corner, sliceX, sliceY, alpha);
-        return true;
-    }
-
-    private static void drawNinePatch(Canvas c, Bitmap b, float gl, float gt, float gr, float gbt,
-                                      int pad, int corner, boolean sliceX, boolean sliceY, float alpha) {
         final int nw = b.getWidth(), nh = b.getHeight();
         final int nx = sliceX ? 3 : 1, ny = sliceY ? 3 : 1;
         rimSx[0] = 0;
@@ -237,87 +214,119 @@ public final class QrGlass {
                 c.drawBitmap(b, rimSrc, rimDst, rimPaint);
             }
         }
+        return true;
     }
 
-    private static Bitmap bakeDarkRim(float rg, int ew, int eh, int pad, float outerW) {
+    /**
+     * Dedicated iOS 27 Dark Glass rim: 3D molded inner bevel (4.5dp/2.4dp/1.1dp) + crisp 0.55dp hairline
+     * concentrated top/bottom (~8-deg diagonal, quiet dark sides) + 0.45dp outer dark anchor, 9-patch cached.
+     */
+    public static boolean drawDarkRim(Canvas c, RectF r, float radius, float alpha) {
+        if (!QrRender.hasNodes()) return false;
+        if (alpha <= 0.004f) return true;
+        ensureRims();
+        final float gl = r.left, gt = r.top, gr = r.right, gbt = r.bottom;
+        final float w = gr - gl, h = gbt - gt;
+        if (w < 1f || h < 1f) return true;
+        final float rg = Math.min(Math.max(0f, radius), Math.min(w, h) / 2f);
+        final float strokeW = dpf2(0.55f);
+        final float outerW = dpf2(0.45f);
+        final int pad = (int) Math.ceil(outerW) + 2;
+        final int corner = (int) Math.ceil(rg + dpf2(4.8f)) + 1;
+        final int rw = Math.round(w), rh = Math.round(h);
+        final boolean sliceX = rw >= 2 * corner + 2, sliceY = rh >= 2 * corner + 2;
+        final int ew = sliceX ? 2 * corner + 2 : rw, eh = sliceY ? 2 * corner + 2 : rh;
+        long key = 0x517cc1b727220a95L;
+        key = mix(key, 99);
+        key = mix(key, Math.round(rg * 4));
+        key = mix(key, ew);
+        key = mix(key, eh);
+        key = mix(key, Float.floatToIntBits(strokeW));
+        Bitmap b = rimBakes.get(key);
+        if (b == null) {
+            b = bakeDarkRim(rg, ew, eh, pad, strokeW, outerW);
+            rimBakes.put(key, b);
+        }
+        final int nw = b.getWidth(), nh = b.getHeight();
+        final int nx = sliceX ? 3 : 1, ny = sliceY ? 3 : 1;
+        rimSx[0] = 0;
+        rimDx[0] = gl - pad;
+        if (sliceX) {
+            rimSx[1] = pad + corner;
+            rimSx[2] = nw - pad - corner;
+            rimDx[1] = gl + corner;
+            rimDx[2] = gr - corner;
+        }
+        rimSx[nx] = nw;
+        rimDx[nx] = gr + pad;
+        rimSy[0] = 0;
+        rimDy[0] = gt - pad;
+        if (sliceY) {
+            rimSy[1] = pad + corner;
+            rimSy[2] = nh - pad - corner;
+            rimDy[1] = gt + corner;
+            rimDy[2] = gbt - corner;
+        }
+        rimSy[ny] = nh;
+        rimDy[ny] = gbt + pad;
+        rimPaint.setAlpha((int) (255 * Math.min(1f, alpha)));
+        for (int j = 0; j < ny; j++) {
+            for (int i = 0; i < nx; i++) {
+                rimSrc.set(rimSx[i], rimSy[j], rimSx[i + 1], rimSy[j + 1]);
+                rimDst.set(rimDx[i], rimDy[j], rimDx[i + 1], rimDy[j + 1]);
+                c.drawBitmap(b, rimSrc, rimDst, rimPaint);
+            }
+        }
+        return true;
+    }
+
+    private static Bitmap bakeDarkRim(float rg, int ew, int eh, int pad, float strokeW, float outerW) {
         final Bitmap b = Bitmap.createBitmap(ew + 2 * pad, eh + 2 * pad, Bitmap.Config.ARGB_8888);
         final Canvas cv = new Canvas(b);
         final RectF e = new RectF(pad, pad, pad + ew, pad + eh);
-
-        final Matrix lm = new Matrix();
-        lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
-        lm.postTranslate(e.centerX(), e.centerY());
-        sculptedTopDarkSweep.setLocalMatrix(lm);
-        sculptedBotDarkSweep.setLocalMatrix(lm);
-
-        // Atomic-measured 3-pixel melted smoked-graphite bevel from 63088.jpg:
-        // #8E8E8C (TL 225°) -> #5B5B59 (T/L) -> #636363 (BR 45°) -> #474745 (R/B) -> #393939 (TR/BL), zero dark wire.
-        final Path clip = new Path();
-        clip.addRoundRect(e, rg, rg, Path.Direction.CW);
-        final Paint topPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        topPaint.setStyle(Paint.Style.STROKE);
-        topPaint.setShader(sculptedTopDarkSweep);
-
-        cv.save();
-        cv.clipPath(clip);
-        // Subtle soft inward charcoal sheen for 3D pillow volume
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(1.6f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(2.6f));
-        topPaint.setAlpha(95);
-        cv.drawRoundRect(e, rg, rg, topPaint);
-
-        // Crisp 1.15dp diagonal shoulder catchlight rim (top-left + bottom-right only, dissolves cleanly into charcoal body)
-        topPaint.setMaskFilter(null);
-        topPaint.setStrokeWidth(dpf2(1.15f));
-        topPaint.setAlpha(245);
-        cv.drawRoundRect(e, rg, rg, topPaint);
-        cv.restore();
-
-        b.prepareToDraw();
-        return b;
-    }
-
-    private static Bitmap bakeLightRim(float rg, int ew, int eh, int pad, float outerW) {
-        final Bitmap b = Bitmap.createBitmap(ew + 2 * pad, eh + 2 * pad, Bitmap.Config.ARGB_8888);
-        final Canvas cv = new Canvas(b);
-        final RectF e = new RectF(pad, pad, pad + ew, pad + eh);
-
-        final Matrix lm = new Matrix();
-        lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
-        lm.postTranslate(e.centerX(), e.centerY());
-        sculptedTopLightSweep.setLocalMatrix(lm);
-        sculptedBotLightSweep.setLocalMatrix(lm);
-
-        // 1) Ultra-subtle cool-slate bottom-only micro-contact so Light Mode pills separate even over white backgrounds
-        final Paint botPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        botPaint.setStyle(Paint.Style.STROKE);
-        botPaint.setStrokeWidth(outerW);
-        botPaint.setShader(sculptedBotLightSweep);
-        botPaint.setAlpha(28);
+        // 1) subtle outer dark hairline so dark glass still separates cleanly over bright photos
+        final Paint outer = new Paint(Paint.ANTI_ALIAS_FLAG);
+        outer.setStyle(Paint.Style.STROKE);
+        outer.setStrokeWidth(outerW);
+        outer.setColor(0x2E000000);
         final RectF rr = new RectF(e);
         rr.inset(-outerW / 2f, -outerW / 2f);
-        cv.drawRoundRect(rr, rg + outerW / 2f, rg + outerW / 2f, botPaint);
+        cv.drawRoundRect(rr, rg + outerW / 2f, rg + outerW / 2f, outer);
 
-        // 2) Pure-white top-lip & upper-shoulder specular highlight ONLY (0% on sides & bottom)
+        // 2) 3D molded inner bevel glow + refraction shoulder + crisp 0.55dp hairline (matched to iOS 27 dark glass)
+        final Matrix lm = new Matrix();
+        lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
+        lm.postTranslate(e.centerX(), e.centerY());
+        darkBevelSweep.setLocalMatrix(lm);
+        darkHairlineSweep.setLocalMatrix(lm);
+
         final Path clip = new Path();
         clip.addRoundRect(e, rg, rg, Path.Direction.CW);
-        final Paint topPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        topPaint.setStyle(Paint.Style.STROKE);
-        topPaint.setShader(sculptedTopLightSweep);
+        final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
+        inner.setStyle(Paint.Style.STROKE);
 
         cv.save();
         cv.clipPath(clip);
-        // Soft 3D pearl pillow bevel that melts smoothly into the frosted white body (NO hard wireframe stroke)
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(2.8f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(5.0f));
-        topPaint.setAlpha(130);
-        cv.drawRoundRect(e, rg, rg, topPaint);
+        // Wide soft 3D bevel (~4.5dp & ~2.4dp inward, drops to 6% on sides)
+        inner.setShader(darkBevelSweep);
+        inner.setStrokeWidth(dpf2(9.0f));
+        inner.setAlpha(12);
+        cv.drawRoundRect(e, rg, rg, inner);
 
-        // Silky melted pure-white top-left & bottom-right pillow highlight
-        topPaint.setMaskFilter(new BlurMaskFilter(dpf2(0.9f), BlurMaskFilter.Blur.NORMAL));
-        topPaint.setStrokeWidth(dpf2(1.8f));
-        topPaint.setAlpha(190);
-        cv.drawRoundRect(e, rg, rg, topPaint);
+        inner.setStrokeWidth(dpf2(4.8f));
+        inner.setAlpha(13);
+        cv.drawRoundRect(e, rg, rg, inner);
+
+        // Inner refraction shoulder (~1.1dp inward)
+        inner.setStrokeWidth(dpf2(2.2f));
+        inner.setAlpha(24);
+        cv.drawRoundRect(e, rg, rg, inner);
+
+        // Crisp 0.55dp edge hairline (quiet 14% whisper on sides, full glow top & bottom)
+        inner.setShader(darkHairlineSweep);
+        inner.setStrokeWidth(strokeW * 2f);
+        inner.setAlpha(34);
+        cv.drawRoundRect(e, rg, rg, inner);
         cv.restore();
 
         b.prepareToDraw();
@@ -328,46 +337,104 @@ public final class QrGlass {
         return (key ^ value) * 0x100000001b3L;
     }
 
-    /** Builds the top-lip-only (0% on sides & bottom) and bottom-contact-only angular sweeps. */
+    /** The dark ring's sweeps a(θ) = tb + (dA − tb)·|cos θ|^exp (73 stops, every 5°), black at that alpha; per group. */
     private static void ensureRims() {
-        if (rimVersion == RimTune.version && sculptedTopDarkSweep != null) return;
+        if (rimVersion == RimTune.version) return;
         rimVersion = RimTune.version;
         rimBakes.evictAll();
         final int n = 73;
-        final int[] topDarkCols = new int[n];
-        final int[] botDarkCols = new int[n];
-        final int[] topLightCols = new int[n];
-        final int[] botLightCols = new int[n];
-        final float[] pos = new float[n];
+        for (int k = 0; k < RimTune.NG; k++) {
+            final float[] gk = RimTune.g[k];
+            final int[] cols = new int[n];
+            final int[] lightCols = new int[n];
+            final float[] pos = new float[n];
+            for (int i = 0; i < n; i++) {
+                final double th = Math.toRadians(i * 5);
+                final float side = (float) Math.pow(Math.abs(Math.cos(th)), gk[RimTune.D_EXP]);
+                final float sn = (float) Math.sin(th); // + = bottom
+                final float tb = (sn < 0 ? gk[RimTune.D_TOP] : gk[RimTune.D_BOT]) / 100f;
+                final float a = Math.max(0f, Math.min(1f, tb + (gk[RimTune.D_A] / 100f - tb) * side));
+                cols[i] = ((int) (255 * a + 0.5f)) << 24;
+                // Smooth angular fade |sin θ|^2.4 on top/bottom white rims so tips melt into sides without sharp moons
+                final float crestFade = (float) Math.pow(Math.abs(sn), 2.4);
+                final float la = Math.max(0f, Math.min(1f, ((sn < 0 ? gk[RimTune.A_TOP] : gk[RimTune.A_BOT]) / 100f) * crestFade));
+                lightCols[i] = (((int) (255 * la + 0.5f)) << 24) | 0xFFFFFF;
+                pos[i] = i / (float) (n - 1);
+            }
+            rimSweeps[k] = new SweepGradient(0, 0, cols, pos);
+            rimLightSweeps[k] = new SweepGradient(0, 0, lightCols, pos);
+        }
+        // iOS 27 dark glass sweeps: top/bottom concentrated glow with subtle ~8° diagonal lean, quiet dark sides
+        final int[] bevelCols = new int[n];
+        final int[] hlCols = new int[n];
+        final float[] darkPos = new float[n];
         for (int i = 0; i < n; i++) {
             final double th = Math.toRadians(i * 5);
-            // Android SweepGradient: 0° = 3h right, 45° = 4:30 bottom-right, 135° = 7:30 bottom-left, 225° = 10:30 top-left, 315° = 1:30 top-right
-            final float dTL = (float) Math.cos(th - Math.toRadians(225.0)); // +1 at top-left (10:30)
-            final float dBR = (float) Math.cos(th - Math.toRadians(45.0));  // +1 at bottom-right (4:30)
-            final float sn = (float) Math.sin(th); // +1 at bottom (6h)
-
-            // Crisp diagonal shoulder catchlight matching 63088.jpg: TL 225° = 0.56, BR 45° = 0.36, TR/BL = 0.00 (dissolves cleanly).
-            final float tlDark = dTL > 0f ? 0.56f * (float) Math.pow(dTL, 2.2) : 0f;
-            final float brDark = dBR > 0f ? 0.36f * (float) Math.pow(dBR, 2.2) : 0f;
-            final float topDarkA = Math.min(1f, tlDark + brDark);
-
-            final float tlLight = dTL > 0f ? 0.88f * (float) Math.pow(dTL, 1.8) : 0f;
-            final float brLight = dBR > 0f ? 0.62f * (float) Math.pow(dBR, 1.8) : 0f;
-            final float topLightA = Math.min(1f, 0.08f + tlLight + brLight);
-
-            // Subtle bottom-only micro-contact anchor for Light Mode
-            final float botDarkA = 0f;
-            final float botLightA = sn > 0f ? (float) Math.pow(sn, 1.7) : 0f;
-
-            topDarkCols[i] = (((int) (255 * topDarkA + 0.5f)) << 24) | 0xD8D8D4;
-            botDarkCols[i] = ((int) (255 * botDarkA + 0.5f)) << 24;
-            topLightCols[i] = (((int) (255 * topLightA + 0.5f)) << 24) | 0xFFFFFF;
-            botLightCols[i] = (((int) (255 * botLightA + 0.5f)) << 24) | 0x0F172A;
-            pos[i] = i / (float) (n - 1);
+            final float cs = (float) Math.cos(th);
+            final float sn = (float) Math.sin(th); // - = top, + = bottom
+            final float topLobe = (float) Math.pow(Math.max(0f, -sn * 0.96f - cs * 0.14f), 1.9);
+            final float botLobe = (float) Math.pow(Math.max(0f, sn * 0.96f + cs * 0.14f), 1.9);
+            final float crest = Math.max(topLobe, 0.82f * botLobe);
+            final float bevelA = Math.min(1f, 0.06f + 0.94f * crest);
+            final float hlA = Math.min(1f, 0.14f + 0.86f * crest);
+            bevelCols[i] = (((int) (255 * bevelA + 0.5f)) << 24) | 0xFFFFFF;
+            hlCols[i] = (((int) (255 * hlA + 0.5f)) << 24) | 0xFFFFFF;
+            darkPos[i] = i / (float) (n - 1);
         }
-        sculptedTopDarkSweep = new SweepGradient(0, 0, topDarkCols, pos);
-        sculptedBotDarkSweep = new SweepGradient(0, 0, botDarkCols, pos);
-        sculptedTopLightSweep = new SweepGradient(0, 0, topLightCols, pos);
-        sculptedBotLightSweep = new SweepGradient(0, 0, botLightCols, pos);
+        darkBevelSweep = new SweepGradient(0, 0, bevelCols, darkPos);
+        darkHairlineSweep = new SweepGradient(0, 0, hlCols, darkPos);
+    }
+
+    /** The outline of a rounded rect ew × eh (radius rg), with pad px around for the ring outside. */
+    private static Bitmap bakeRim(int grp, float rg, int ew, int eh, int pad) {
+        final float[] gk = RimTune.g[grp];
+        final Bitmap b = Bitmap.createBitmap(ew + 2 * pad, eh + 2 * pad, Bitmap.Config.ARGB_8888);
+        final Canvas cv = new Canvas(b);
+        final RectF e = new RectF(pad, pad, pad + ew, pad + eh);
+        // 1) the dark ring outside: the sweep a(θ), black at that alpha
+        final float dw = dpf2(gk[RimTune.D_W]);
+        if (dw > 0.05f) {
+            final Matrix m = new Matrix();
+            m.setScale(e.width() / Math.max(1f, e.height()), 1f);
+            m.postTranslate(e.centerX(), e.centerY());
+            final SweepGradient sweep = rimSweeps[grp];
+            sweep.setLocalMatrix(m);
+            final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(dw);
+            ring.setShader(sweep);
+            final RectF rr = new RectF(e);
+            rr.inset(-dw / 2f, -dw / 2f);
+            cv.drawRoundRect(rr, rg + dw / 2f, rg + dw / 2f, ring);
+        }
+        // 2) feathered inner white top/bottom highlights faded angularly (|sin θ|^2.4 -> 0 at sides, no sharp moon tips)
+        final float maxCrestW = Math.max(dpf2(gk[RimTune.T_TOP]), dpf2(gk[RimTune.T_BOT]));
+        if (maxCrestW > 0.1f && (gk[RimTune.A_TOP] > 0.4f || gk[RimTune.A_BOT] > 0.4f)) {
+            final Matrix lm = new Matrix();
+            lm.setScale(e.width() / Math.max(1f, e.height()), 1f);
+            lm.postTranslate(e.centerX(), e.centerY());
+            final SweepGradient lightSweep = rimLightSweeps[grp];
+            lightSweep.setLocalMatrix(lm);
+
+            final Path clip = new Path();
+            clip.addRoundRect(e, rg, rg, Path.Direction.CW);
+            final Paint lightStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lightStroke.setStyle(Paint.Style.STROKE);
+            lightStroke.setShader(lightSweep);
+
+            cv.save();
+            cv.clipPath(clip);
+            // Soft outer-to-inner feather: wider subtle band + tighter bright edge inside the clip
+            lightStroke.setStrokeWidth(maxCrestW * 2.2f);
+            lightStroke.setAlpha(155);
+            cv.drawRoundRect(e, rg, rg, lightStroke);
+
+            lightStroke.setStrokeWidth(maxCrestW * 1.35f);
+            lightStroke.setAlpha(205);
+            cv.drawRoundRect(e, rg, rg, lightStroke);
+            cv.restore();
+        }
+        b.prepareToDraw();
+        return b;
     }
 }

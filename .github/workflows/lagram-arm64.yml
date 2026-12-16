@@ -73,6 +73,14 @@ jobs:
           restore-keys: |
             lagram-ccache-arm64-
 
+      - name: Cache Robolectric Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: lagram-robolectric-m2-sdk35-v1
+          restore-keys: |
+            lagram-robolectric-m2-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 

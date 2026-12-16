@@ -58,8 +58,8 @@ public class LagramTelegramGlassTest {
                 int generation = GlassEngine.getGlassSettingsGenerationId();
                 Preferences.blur = blur; Preferences.liquid = liquid;
                 GlassSettings after = GlassEngine.getCurrentGlassSettings();
-                assertEquals(!liquid && blur, after.isBlurEnabled);
-                assertEquals(liquid, after.isLiquidGlassEnabled);
+                assertTrue(after.isBlurEnabled);
+                assertFalse(after.isLiquidGlassEnabled);
                 assertEquals(generation + (before.equals(after) ? 0 : 1), GlassEngine.getGlassSettingsGenerationId());
                 assertSame(after, GlassEngine.getCurrentGlassSettings());
             }
@@ -91,16 +91,11 @@ public class LagramTelegramGlassTest {
                 Preferences.blur = blur; Preferences.liquid = liquid;
                 Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
                 drawable.draw(new Canvas(image));
-                assertSame((!blur || liquid) ? plain : frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
-                assertEquals(liquid, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                assertEquals((!blur || liquid) ? Color.BLUE : Color.GREEN, image.getPixel(350, 110));
-                if (liquid) {
-                    // Solid Graphite Glass keeps the polished rim when Glass is active.
-                    assertTrue(Color.alpha(image.getPixel(47, 108)) > 15);
-                } else {
-                    // Strict Lagram policy: OFF and Blur-only (transparent bg) stay clean with no extra rim.
-                    assertEquals(0, Color.alpha(image.getPixel(47, 108)));
-                }
+                assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
+                assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
+                assertEquals(Color.GREEN, image.getPixel(350, 110));
+                // Strict Lagram policy: native default blur only (no Liquid Glass, transparent bg stays clean).
+                assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                 image.recycle();
             }
         }
