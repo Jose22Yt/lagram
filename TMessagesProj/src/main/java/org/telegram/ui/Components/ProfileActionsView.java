@@ -259,6 +259,9 @@ public class ProfileActionsView extends View {
     }
 
     private boolean isButtonColorLight() {
+        if (glassFactory != null && !Theme.isCurrentThemeDark()) {
+            return true;
+        }
         return AndroidUtilities.computePerceivedBrightness(color) > 0.72f;
     }
 

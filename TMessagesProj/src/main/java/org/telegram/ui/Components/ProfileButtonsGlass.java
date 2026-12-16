@@ -206,10 +206,14 @@ public final class ProfileButtonsGlass {
     /** 0 over the colored header, 1 over the expanded photo. */
     public void setPhotoProgress(float progress) {
         if (photoProgress != progress && (progress <= 0f || progress >= 1f || Math.abs(photoProgress - progress) >= 0.001f)) {
+            final boolean wasPhoto = photoProgress >= 0.5f;
             photoProgress = progress;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && captureCanvas != null) {
                 final boolean blurOn = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
                 setFilter(captureCanvas, blurOn && progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress, photoMatrixScratch)) : null);
+            }
+            if (wasPhoto != (progress >= 0.5f)) {
+                updateLinkedColors();
             }
             invalidate();
         }
@@ -275,7 +279,7 @@ public final class ProfileButtonsGlass {
 
         @Override
         public boolean isDark() {
-            return simpleProgress < 0.5f || Theme.isCurrentThemeDark();
+            return Theme.isCurrentThemeDark() || photoProgress >= 0.5f;
         }
     };
 
@@ -287,7 +291,7 @@ public final class ProfileButtonsGlass {
 
         @Override
         public boolean isDark() {
-            return (coloredSource != null && coloredProgress >= 0.5f) || Theme.isCurrentThemeDark();
+            return Theme.isCurrentThemeDark();
         }
     };
 
@@ -399,8 +403,8 @@ public final class ProfileButtonsGlass {
             if (simple < 1f) {
                 final boolean blurEnabled = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
                 if (!blurEnabled) {
-                    // Solid opaque graphite charcoal in Dark/colored/expanded-photo headers, cool-grey in Light uncolored headers
-                    final boolean lightButton = !hasColorById && AndroidUtilities.computePerceivedBrightness(buttonColor) > 0.72f;
+                    // Solid opaque graphite charcoal in Dark/expanded-photo headers, cool-grey in Light headers
+                    final boolean lightButton = !Theme.isCurrentThemeDark();
                     final int baseColor = lightButton
                             ? org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_GREY_CONTROL
                             : org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.IOS27_OFF_CHARCOAL_CONTROL;
@@ -422,7 +426,13 @@ public final class ProfileButtonsGlass {
                     }
                     final float fill = (1f - photoProgress) * (photo ? 0.68f : 1f);
                     if (fill > 0) {
-                        drawFill(canvas, left, top, right, bottom, fill, 0);
+                        if (Theme.isCurrentThemeDark()) {
+                            drawFill(canvas, left, top, right, bottom, fill, 0);
+                        } else if (!photo) {
+                            fillPaint.setShader(null);
+                            fillPaint.setColor(Theme.multAlpha(0xFFF4F6FA, fill * 0.72f));
+                            canvas.drawRect(left, top, right, bottom, fillPaint);
+                        }
                     }
                 }
             }
@@ -496,7 +506,7 @@ public final class ProfileButtonsGlass {
                     photo.drawDownsampled(canvas, boundsRelativeRoot, targetDownsample, targetOriginX, targetOriginY);
                 }
                 final float fill = (1f - photoProgress) * (GlassEngine.getCurrentGlassSettings().isBlurEnabled ? 0.68f : 1f);
-                if (fill > 0) {
+                if (fill > 0 && (Theme.isCurrentThemeDark() || photo == null)) {
                     canvas.save();
                     canvas.scale(1f / targetDownsample, 1f / targetDownsample);
                     canvas.translate(-targetOriginX, -targetOriginY);

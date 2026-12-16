@@ -136,6 +136,9 @@ public class ProfileMusicView extends View {
     }
 
     private boolean isButtonColorLight() {
+        if (glass != null && !Theme.isCurrentThemeDark()) {
+            return true;
+        }
         return AndroidUtilities.computePerceivedBrightness(buttonColor) > 0.72f;
     }
 
@@ -231,6 +234,7 @@ public class ProfileMusicView extends View {
         if (trailingView != null) trailingView.setGlassFactory(factory);
         glass = factory != null ? factory.create(this, ProfileButtonsGlass.NO_COLORS) : null;
         glassRadius = 0;
+        checkTextColor();
         invalidate();
     }
 

@@ -6718,7 +6718,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             buttonsGlass.setSimpleProgress(getHeaderButtonsSimpleFactor());
             buttonsGlass.setColoredProgress(getBackdropProgress());
         }
-        final int iconsColor = ColorUtils.blendARGB(profileIconsColor, getContentColor(Theme.key_windowBackgroundWhiteBlackText), getHeaderSimpleFactor());
+        final int lightSurfaceIconColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        final int baseProfileIconColor = (!Theme.isCurrentThemeDark() && buttonsGlass != null)
+                ? ColorUtils.blendARGB(lightSurfaceIconColor, Color.WHITE, MathUtils.clamp((buttonsPhotoProgress - 0.5f) / 0.35f, 0f, 1f))
+                : profileIconsColor;
+        final int iconsColor = ColorUtils.blendARGB(baseProfileIconColor, getContentColor(Theme.key_windowBackgroundWhiteBlackText), getHeaderSimpleFactor());
         if (headerIconsColor != iconsColor) {
             headerIconsColor = iconsColor;
             simpleActionBar.setItemsColor(iconsColor, false);
