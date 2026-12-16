@@ -414,9 +414,9 @@ public class MessagesStorage extends BaseController {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
             }
         });
-        checkDeferredIndexes();
         loadDialogFilters();
-        // Let the initial chat list cache read (getDialogs) win storageQueue ahead of unread/pending scans.
+        // Let the initial chat list cache read (getDialogs) win storageQueue ahead of index/unread/pending scans.
+        storageQueue.postRunnable(this::checkDeferredIndexes, 250);
         storageQueue.postRunnable(this::loadUnreadMessages, 350);
         storageQueue.postRunnable(this::loadPendingTasks, 500);
         try {
