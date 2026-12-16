@@ -79,9 +79,19 @@ public final class LagramMessageFocusController {
         private final RenderNode sourceNode = new RenderNode("LagramFocusSource");
         private final RenderNode blurNode = new RenderNode("LagramFocusBlur");
         boolean isRecording;
+        private boolean blurCached;
+        private int cachedW = -1;
+        private int cachedH = -1;
         private float lastRadius = -1f;
 
+        boolean needsCapture(int width, int height) {
+            return !blurCached || cachedW != width || cachedH != height || !blurNode.hasDisplayList();
+        }
+
         Canvas beginRecording(int width, int height) {
+            if (!needsCapture(width, height)) {
+                return null;
+            }
             if (isRecording) {
                 try {
                     sourceNode.endRecording();
@@ -102,33 +112,37 @@ public final class LagramMessageFocusController {
                 } finally {
                     isRecording = false;
                 }
+                if (sourceNode.hasDisplayList()) {
+                    if (alpha < 1.0f) {
+                        canvas.drawRenderNode(sourceNode);
+                    }
+                    float downscaledRadius = Math.max(0.5f, radiusPx / 4.0f);
+                    if (lastRadius != downscaledRadius) {
+                        lastRadius = downscaledRadius;
+                        blurNode.setRenderEffect(RenderEffect.createColorFilterEffect(
+                                SATURATION_FILTER,
+                                RenderEffect.createBlurEffect(downscaledRadius, downscaledRadius, Shader.TileMode.CLAMP)
+                        ));
+                    }
+                    int scaledW = Math.max(1, (width + 3) / 4);
+                    int scaledH = Math.max(1, (height + 3) / 4);
+                    blurNode.setPosition(0, 0, scaledW, scaledH);
+                    RecordingCanvas rec = blurNode.beginRecording(scaledW, scaledH);
+                    try {
+                        rec.scale(0.25f, 0.25f);
+                        rec.drawRenderNode(sourceNode);
+                    } finally {
+                        blurNode.endRecording();
+                    }
+                    // Release full-res sourceNode immediately; cached 1/4-res blurNode serves all remaining frames at 120Hz
+                    sourceNode.discardDisplayList();
+                    cachedW = width;
+                    cachedH = height;
+                    blurCached = true;
+                }
             }
-            if (!sourceNode.hasDisplayList()) {
+            if (alpha <= 0.0f || !blurCached || !blurNode.hasDisplayList()) {
                 return;
-            }
-            if (alpha < 1.0f) {
-                canvas.drawRenderNode(sourceNode);
-            }
-            if (alpha <= 0.0f) {
-                return;
-            }
-            float downscaledRadius = Math.max(0.5f, radiusPx / 4.0f);
-            if (lastRadius != downscaledRadius) {
-                lastRadius = downscaledRadius;
-                blurNode.setRenderEffect(RenderEffect.createColorFilterEffect(
-                        SATURATION_FILTER,
-                        RenderEffect.createBlurEffect(downscaledRadius, downscaledRadius, Shader.TileMode.CLAMP)
-                ));
-            }
-            int scaledW = Math.max(1, (width + 3) / 4);
-            int scaledH = Math.max(1, (height + 3) / 4);
-            blurNode.setPosition(0, 0, scaledW, scaledH);
-            RecordingCanvas rec = blurNode.beginRecording(scaledW, scaledH);
-            try {
-                rec.scale(0.25f, 0.25f);
-                rec.drawRenderNode(sourceNode);
-            } finally {
-                blurNode.endRecording();
             }
             blurNode.setAlpha(alpha);
             canvas.save();
@@ -139,9 +153,16 @@ public final class LagramMessageFocusController {
 
         void release() {
             if (isRecording) {
-                sourceNode.endRecording();
-                isRecording = false;
+                try {
+                    sourceNode.endRecording();
+                } catch (Throwable ignore) {
+                } finally {
+                    isRecording = false;
+                }
             }
+            blurCached = false;
+            cachedW = -1;
+            cachedH = -1;
             blurNode.setRenderEffect(null);
             lastRadius = -1f;
             sourceNode.discardDisplayList();
@@ -612,7 +633,7 @@ public final class LagramMessageFocusController {
             return;
         }
         float progress = blurProgress;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRenderer.hardwareNode != null && ((HardwareBlurNode) blurRenderer.hardwareNode).isRecording) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRenderer.mode == 1 && blurRenderer.hardwareNode != null) {
             ((HardwareBlurNode) blurRenderer.hardwareNode).drawBlurred(canvas, width, height, progress, AndroidUtilities.dpf2(24.0f));
         } else if (blurRenderer.mode == 2 && blurRenderer.blurBitmap != null && progress > 0.0f) {
             blurRenderer.bitmapPaint.setAlpha((int) (255.0f * progress));
@@ -634,7 +655,22 @@ public final class LagramMessageFocusController {
             return -1;
         }
         applyTopFade = hasFocusLayout && state.isTallScrollable;
-        chromeOverlayAlpha = chromeViews != null ? 1.0f - blurProgress : 0.0f;
+        chromeOverlayAlpha = 0.0f;
+        if (chromeViews != null && blurProgress < 1.0f && listView != null && targetCell != null) {
+            final float shiftY = currentShiftY + scrollOffsetY;
+            final float rawTop = (hasFocusLayout && !state.bubbleBounds.isEmpty()) ? state.bubbleBounds.top : (targetCell.getY() + listView.getY());
+            final float rawBot = (hasFocusLayout && !state.bubbleBounds.isEmpty()) ? state.bubbleBounds.bottom : (targetCell.getY() + listView.getY() + targetCell.getHeight());
+            final float bTop = Math.max(0.0f, rawTop + shiftY);
+            final float bBot = Math.min(height, rawBot + shiftY);
+            if (bBot > bTop) {
+                for (View cv : chromeViews) {
+                    if (overlapsVertically(cv, bTop, bBot)) {
+                        chromeOverlayAlpha = 1.0f - blurProgress;
+                        break;
+                    }
+                }
+            }
+        }
         int saveCount;
         if (scrimViewAlpha < 1.0f || applyTopFade || chromeOverlayAlpha > 0.0f) {
             saveCount = canvas.saveLayerAlpha(0.0f, 0.0f, width, height, (int) (Utilities.clamp(scrimViewAlpha, 1.0f, 0.0f) * 255.0f), Canvas.ALL_SAVE_FLAG);
@@ -759,6 +795,7 @@ public final class LagramMessageFocusController {
             @Override
             public void onAnimationEnd(Animator animation) {
                 progressAnimator = null;
+                isActive = false;
                 isDismissing = false;
                 blurProgress = 0.0f;
                 clipProgress = 0.0f;
@@ -766,7 +803,12 @@ public final class LagramMessageFocusController {
                 scrollOffsetY = 0.0f;
                 dismissDeltaY = 0.0f;
                 focusLayout = null;
+                targetCell = null;
+                chromeViews = null;
                 blurRenderer.release();
+                if (listView != null) {
+                    listView.invalidate();
+                }
                 if (containerView != null) {
                     containerView.invalidate();
                 }
