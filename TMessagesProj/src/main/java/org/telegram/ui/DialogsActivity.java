@@ -825,7 +825,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             getParent().requestDisallowInterceptTouchEvent(true);
             maybeStartTracking = false;
             startedTracking = true;
-            startedTrackingX = (int) (ev.getX() + additionalOffset);
+            final int pIdx = ev.findPointerIndex(startedTrackingPointerId);
+            startedTrackingX = (int) ((pIdx >= 0 ? ev.getX(pIdx) : ev.getX()) + additionalOffset);
             actionBar.setEnabled(false);
             filterTabsView.setEnabled(false);
             viewPages[1].selectedType = id;
@@ -1338,7 +1339,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (action == MotionEvent.ACTION_DOWN && filterTabsView != null && filterTabsView.isAnimatingIndicator()) {
                 filterTabsView.stopAnimatingIndicator();
             }
-            return checkTabsAnimationInProgress() || onTouchEvent(ev);
+            final boolean animInProgress = checkTabsAnimationInProgress();
+            final boolean handled = onTouchEvent(ev);
+            return animInProgress || handled;
         }
 
         @Override
@@ -1465,20 +1468,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
                 } else if (ev == null || actionMasked == MotionEvent.ACTION_CANCEL || actionMasked == MotionEvent.ACTION_UP || (actionMasked == MotionEvent.ACTION_POINTER_UP && ev.getPointerId(ev.getActionIndex()) == startedTrackingPointerId)) {
-                    velocityTracker.computeCurrentVelocity(1000, maximumVelocity);
-                    float velX;
-                    float velY;
-                    if (ev != null && actionMasked != MotionEvent.ACTION_CANCEL) {
-                        velX = velocityTracker.getXVelocity();
-                        velY = velocityTracker.getYVelocity();
-                        if (!startedTracking) {
-                            if (Math.abs(velX) >= 1400 && Math.abs(velX) > Math.abs(velY) * 1.15f) {
-                                prepareForMoving(ev, velX < 0);
+                    float velX = 0;
+                    float velY = 0;
+                    if (velocityTracker != null) {
+                        velocityTracker.computeCurrentVelocity(1000, maximumVelocity);
+                        if (ev != null && actionMasked != MotionEvent.ACTION_CANCEL) {
+                            velX = velocityTracker.getXVelocity();
+                            velY = velocityTracker.getYVelocity();
+                            if (maybeStartTracking && !startedTracking) {
+                                if (Math.abs(velX) >= 1400 && Math.abs(velX) > Math.abs(velY) * 1.15f) {
+                                    prepareForMoving(ev, velX < 0);
+                                }
                             }
                         }
-                    } else {
-                        velX = 0;
-                        velY = 0;
                     }
                     if (startedTracking) {
                         float x = viewPages[0].getX();
