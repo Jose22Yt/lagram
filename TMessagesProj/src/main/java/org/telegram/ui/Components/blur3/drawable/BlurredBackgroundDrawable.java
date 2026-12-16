@@ -130,26 +130,37 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public BlurredBackgroundDrawable setRadius(float radius) {
+        final boolean wasLab = labEnabled();
         Arrays.fill(boundProps.radii, radius);
         Arrays.fill(boundProps.shaderRadii, radius);
         boundProps.build();
 
+        if (wasLab != labEnabled()) {
+            implInvalidated = true;
+            updateColors();
+        }
         onBoundPropsChanged();
         return this;
     }
 
     public BlurredBackgroundDrawable setRadius(float topLeft, float topRight, float bottomRight, float bottomLeft) {
+        final boolean wasLab = labEnabled();
         boundProps.radii[0] = boundProps.radii[1] = topLeft;
         boundProps.radii[2] = boundProps.radii[3] = topRight;
         boundProps.radii[4] = boundProps.radii[5] = bottomRight;
         boundProps.radii[6] = boundProps.radii[7] = bottomLeft;
         boundProps.build();
 
+        if (wasLab != labEnabled()) {
+            implInvalidated = true;
+            updateColors();
+        }
         onBoundPropsChanged();
         return this;
     }
 
     public void setRadius(float topLeft, float topRight, float bottomRight, float bottomLeft, boolean forceBottomZero) {
+        final boolean wasLab = labEnabled();
         boundProps.radii[0] = boundProps.radii[1] = topLeft;
         boundProps.radii[2] = boundProps.radii[3] = topRight;
         boundProps.radii[4] = boundProps.radii[5] = forceBottomZero ? 0 : bottomRight;
@@ -160,6 +171,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         boundProps.shaderRadii[6] = boundProps.shaderRadii[7] = bottomLeft;
         boundProps.build();
 
+        if (wasLab != labEnabled()) {
+            implInvalidated = true;
+            updateColors();
+        }
         onBoundPropsChanged();
     }
 
@@ -195,8 +210,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             p.arrowHeight = height;
             p.arrowTipRadius = tipRadius;
             p.arrowFilletRadius = filletRadius;
+            final boolean wasLab = labEnabled();
             p.build();
 
+            if (wasLab != labEnabled()) {
+                implInvalidated = true;
+                updateColors();
+            }
             onBoundPropsChanged();
             invalidateSelf();
         }
@@ -380,8 +400,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
         if (labEnabled()) {
-            // The chat's appearance controls the base, even on a white wallpaper.
-            labDark = labTheme != null ? labTheme.isDark() : Theme.isCurrentThemeDark();
+            // Respect explicit theme when provided, otherwise infer from dark surfaces (e.g. PhotoViewer/Stories) or current theme.
+            labDark = labTheme != null
+                    ? labTheme.isDark()
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
             // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
             backgroundColor = Color.TRANSPARENT;
             strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
@@ -413,7 +435,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /** A rim of its own (e.g. {@link GlassRim#qrBig()}); null for the crescents and the outline of the color provider. */
     public BlurredBackgroundDrawable setRim(@Nullable GlassRim rim) {
+        final boolean wasLab = labEnabled();
         this.rim = rim;
+        if (wasLab != labEnabled()) {
+            implInvalidated = true;
+            updateColors();
+        }
         invalidateSelf();
         return this;
     }
@@ -915,7 +942,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean labEnabled() {
-        return labRole != 0 && colorProvider != null;
+        return labRole != 0
+                && colorProvider != null
+                && !boundProps.hasArrow()
+                && boundProps.radiiAreSame
+                && boundProps.radii[0] > 0f
+                && (rim == null || !rim.hasRing());
     }
 
     private boolean liquidGlassEffectAllowed;
