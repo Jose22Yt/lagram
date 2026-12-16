@@ -65,6 +65,7 @@ import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.PearlV4;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
@@ -894,6 +895,7 @@ public final class LagramMusicPlusHelper {
         private final BlurredBackgroundDrawableViewFactory playerGlassFactory;
         private @Nullable GlassCaptureSourceCanvas playerCaptureCanvas;
         private final ArrayList<BlurredBackgroundDrawable> playerGlassDrawables = new ArrayList<>();
+        private final PearlV4 queueRowPearl = new PearlV4();
         private @Nullable Drawable ambientBackgroundDrawable;
 
         private int ambientColor;
@@ -1012,11 +1014,11 @@ public final class LagramMusicPlusHelper {
             queuePill.setTypeface(AndroidUtilities.bold());
             queuePill.setTextColor(primaryInk);
             queuePill.setGravity(Gravity.CENTER);
-            queuePill.setPadding(dp(14), dp(7), dp(14), dp(7));
+            queuePill.setPadding(dp(16), 0, dp(16), 0);
             queuePill.setSingleLine(true);
             ScaleStateListAnimator.apply(queuePill, 0.05f, 1.4f);
             queuePill.setOnClickListener(v -> openQueue());
-            pillWrap.addView(queuePill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+            pillWrap.addView(queuePill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 36, Gravity.CENTER));
             topBar.addView(pillWrap, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
             playlistBtn = new ImageView(context);
@@ -1186,7 +1188,7 @@ public final class LagramMusicPlusHelper {
             lyricsPill.setGravity(Gravity.CENTER);
             lyricsPill.setSingleLine();
             lyricsPill.setEllipsize(TextUtils.TruncateAt.END);
-            lyricsPill.setPadding(dp(8), 0, dp(8), 0);
+            lyricsPill.setPadding(dp(12), 0, dp(12), 0);
             ScaleStateListAnimator.apply(lyricsPill, 0.06f, 1.4f);
             lyricsPill.setOnClickListener(v -> {
                 if (callbacks != null) callbacks.onLyricsRequested();
@@ -1202,7 +1204,7 @@ public final class LagramMusicPlusHelper {
                 SharedConfig.setRepeatMode(nextMode);
                 updateRepeatIcon();
             });
-            actionsRow.addView(repeatBtn, LayoutHelper.createLinear(40, 40, 0, 0, 10, 0));
+            actionsRow.addView(repeatBtn, LayoutHelper.createLinear(44, 44, 0, 0, 10, 0));
 
             speedPill = new TextView(context);
             speedPill.setText("1x");
@@ -1210,7 +1212,9 @@ public final class LagramMusicPlusHelper {
             speedPill.setTypeface(AndroidUtilities.bold());
             speedPill.setTextColor(primaryInk);
             speedPill.setGravity(Gravity.CENTER);
-            speedPill.setPadding(dp(14), dp(10), dp(14), dp(10));
+            speedPill.setSingleLine(true);
+            speedPill.setMinWidth(dp(44));
+            speedPill.setPadding(dp(14), 0, dp(14), 0);
             ScaleStateListAnimator.apply(speedPill, 0.06f, 1.4f);
             speedPill.setOnClickListener(v -> {
                 float cur = MediaController.getInstance().getPlaybackSpeed(true);
@@ -1224,17 +1228,17 @@ public final class LagramMusicPlusHelper {
                 MediaController.getInstance().setPlaybackSpeed(true, next);
                 updateSpeedLabel();
             });
-            actionsRow.addView(speedPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40, 0, 0, 10, 0));
+            actionsRow.addView(speedPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, 0, 0, 10, 0));
 
             timerPill = new TextView(context);
             timerPill.setText(LocaleController.getString(R.string.LagramMusicTimer));
-            timerPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            timerPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
             timerPill.setTypeface(AndroidUtilities.bold());
             timerPill.setTextColor(primaryInk);
             timerPill.setGravity(Gravity.CENTER);
             timerPill.setSingleLine();
             timerPill.setEllipsize(TextUtils.TruncateAt.END);
-            timerPill.setPadding(dp(8), 0, dp(8), 0);
+            timerPill.setPadding(dp(12), 0, dp(12), 0);
             ScaleStateListAnimator.apply(timerPill, 0.06f, 1.4f);
             timerPill.setOnClickListener(v -> {
                 if (callbacks != null) callbacks.onSleepTimerRequested();
@@ -1257,17 +1261,21 @@ public final class LagramMusicPlusHelper {
             bindNativeGlass(playPauseBtn, 37f);
             bindNativeGlass(nextBtn, 27f);
             bindNativeGlass(lyricsPill, 22f);
-            bindNativeGlass(repeatBtn, 20f);
-            bindNativeGlass(speedPill, 20f);
+            bindNativeGlass(repeatBtn, 22f);
+            bindNativeGlass(speedPill, 22f);
             bindNativeGlass(timerPill, 22f);
 
             applyLiquidGlassTheme(0);
         }
 
         private void bindNativeGlass(View view, float radiusDp) {
+            bindNativeGlass(view, radiusDp, PearlV4.CONTROL);
+        }
+
+        private void bindNativeGlass(View view, float radiusDp, int pearlRole) {
             BlurredBackgroundDrawable d = playerGlassFactory.create(view, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
             d.setRadius(dp(radiusDp));
-            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            d.setGlassLabRole(pearlRole, resourcesProvider);
             view.setBackground(d);
             playerGlassDrawables.add(d);
         }
@@ -1455,6 +1463,7 @@ public final class LagramMusicPlusHelper {
             queuePanel.setVisibility(VISIBLE);
             queuePanel.requestFocus();
             scroller.setVisibility(INVISIBLE);
+            playerGlassEngine.invalidate();
             refreshQueue();
             int index = queueAdapter.indexOfCurrent();
             if (index >= 0) {
@@ -1474,6 +1483,7 @@ public final class LagramMusicPlusHelper {
             queuePanel.setVisibility(GONE);
             queueSearch.setText("");
             scroller.setVisibility(VISIBLE);
+            playerGlassEngine.invalidate();
             return true;
         }
 
@@ -1483,19 +1493,26 @@ public final class LagramMusicPlusHelper {
             int ink = dark ? Color.WHITE : 0xFF121418;
             queuePanel = new FrameLayout(context);
             queuePanel.setFocusableInTouchMode(true);
+            queuePanel.setClipChildren(false);
+            queuePanel.setClipToPadding(false);
             queuePanel.setBackground(createAmbientScreenBackground(ambientColor, dark));
             LinearLayout content = new LinearLayout(context);
             content.setOrientation(LinearLayout.VERTICAL);
+            content.setClipChildren(false);
+            content.setClipToPadding(false);
             content.setPadding(dp(22), AndroidUtilities.statusBarHeight + dp(10), dp(22), AndroidUtilities.navigationBarHeight + dp(18));
             queuePanel.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             LinearLayout header = new LinearLayout(context);
             header.setGravity(Gravity.CENTER_VERTICAL);
+            header.setClipChildren(false);
+            header.setClipToPadding(false);
             ImageView back = new ImageView(context);
             back.setScaleType(ImageView.ScaleType.CENTER);
             back.setImageResource(R.drawable.ic_ab_back);
             back.setColorFilter(ink);
-            bindNativeGlass(back, 20f);
+            bindNativeGlass(back, 22f);
+            ScaleStateListAnimator.apply(back, 0.08f, 1.5f);
             back.setContentDescription(LocaleController.getString(R.string.Back));
             back.setOnClickListener(v -> closeQueue());
             header.addView(back, LayoutHelper.createLinear(44, 44));
@@ -1512,9 +1529,11 @@ public final class LagramMusicPlusHelper {
             shuffle.setTextColor(SharedConfig.shuffleMusic
                     ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
             shuffle.setGravity(Gravity.CENTER);
-            shuffle.setPadding(dp(12), 0, dp(12), 0);
+            shuffle.setSingleLine(true);
+            shuffle.setPadding(dp(16), 0, dp(16), 0);
             shuffle.setSelected(SharedConfig.shuffleMusic);
-            bindNativeGlass(shuffle, 18f);
+            bindNativeGlass(shuffle, 22f);
+            ScaleStateListAnimator.apply(shuffle, 0.06f, 1.4f);
             shuffle.setOnClickListener(v -> {
                 MediaController media = MediaController.getInstance();
                 if (SharedConfig.shuffleMusic) {
@@ -1534,8 +1553,9 @@ public final class LagramMusicPlusHelper {
             orderButton = new TextView(context);
             orderButton.setText(LocaleController.getString(R.string.LagramMusicReverse));
             orderButton.setGravity(Gravity.CENTER_VERTICAL);
-            orderButton.setPadding(dp(14), 0, dp(14), 0);
-            bindNativeGlass(orderButton, 14f);
+            orderButton.setPadding(dp(18), 0, dp(18), 0);
+            bindNativeGlass(orderButton, 22f);
+            ScaleStateListAnimator.apply(orderButton, 0.03f, 1.3f);
             updateQueueOrderButton();
             orderButton.setOnClickListener(v -> {
                 MediaController.getInstance().setPlaybackOrderType(SharedConfig.playOrderReversed ? 0 : 1);
@@ -1546,14 +1566,17 @@ public final class LagramMusicPlusHelper {
             queueList = new RecyclerView(context);
             queueList.setLayoutManager(new LinearLayoutManager(context));
             queueList.setItemAnimator(null);
+            queueList.setClipChildren(false);
+            queueList.setClipToPadding(false);
             queueList.setAdapter(queueAdapter = new QueueAdapter());
             queueSearch = new EditText(context);
             queueSearch.setSingleLine();
+            queueSearch.setGravity(Gravity.CENTER_VERTICAL);
             queueSearch.setHint(LocaleController.getString(R.string.Search));
             queueSearch.setTextColor(ink);
             queueSearch.setHintTextColor(ColorUtils.setAlphaComponent(ink, 168));
-            queueSearch.setPadding(dp(14), 0, dp(14), 0);
-            bindNativeGlass(queueSearch, 14f);
+            queueSearch.setPadding(dp(18), 0, dp(18), 0);
+            bindNativeGlass(queueSearch, 22f, PearlV4.FIELD);
             queueSearch.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -1649,10 +1672,56 @@ public final class LagramMusicPlusHelper {
             }
         }
 
+        private final class QueuePillDrawable extends Drawable {
+            private final RectF body = new RectF();
+            private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private boolean dark;
+            private boolean active;
+            private int alpha = 255;
+
+            void setStyle(boolean dark, boolean active) {
+                if (this.dark != dark || this.active != active) {
+                    this.dark = dark;
+                    this.active = active;
+                    invalidateSelf();
+                }
+            }
+
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                Rect b = getBounds();
+                if (b.isEmpty()) return;
+                body.set(b);
+                float radius = body.height() * 0.5f;
+                queueRowPearl.draw(null, canvas, body, radius, PearlV4.CONTROL, dark, alpha);
+                if (active) {
+                    activePaint.setColor(dark ? 0x28FFFFFF : 0x18000000);
+                    if (alpha < 255) {
+                        activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
+                    }
+                    canvas.drawRoundRect(body, radius, radius, activePaint);
+                }
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                this.alpha = alpha;
+                invalidateSelf();
+            }
+
+            @Override
+            public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        }
+
         private final class QueueHolder extends RecyclerView.ViewHolder {
             private final TextView title;
             private final TextView artist;
-            private final GradientDrawable rowBg = new GradientDrawable();
+            private final QueuePillDrawable rowBg = new QueuePillDrawable();
             private MessageObject boundMessage;
 
             QueueHolder(Context context) {
@@ -1660,10 +1729,10 @@ public final class LagramMusicPlusHelper {
                 LinearLayout row = (LinearLayout) itemView;
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setMinimumHeight(dp(60));
-                row.setPadding(dp(14), dp(8), dp(14), dp(8));
-                rowBg.setCornerRadius(dp(14));
+                row.setMinimumHeight(dp(58));
+                row.setPadding(dp(22), dp(8), dp(22), dp(8));
                 row.setBackground(rowBg);
+                ScaleStateListAnimator.apply(row, 0.025f, 1.3f);
                 row.setOnClickListener(v -> {
                     MessageObject msg = boundMessage;
                     if (msg != null && (sameTrack(msg, currentTrack) || MediaController.getInstance().playMusicQueueItem(msg))) {
@@ -1671,7 +1740,7 @@ public final class LagramMusicPlusHelper {
                     }
                 });
                 RecyclerView.LayoutParams layoutParams = new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT);
-                layoutParams.bottomMargin = dp(4);
+                layoutParams.bottomMargin = dp(8);
                 row.setLayoutParams(layoutParams);
                 title = new TextView(context);
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
@@ -1695,10 +1764,7 @@ public final class LagramMusicPlusHelper {
                 artist.setText(trackArtist(message));
                 artist.setTextColor(ColorUtils.setAlphaComponent(ink, 175));
                 itemView.setSelected(active);
-                int rowColor = dark
-                        ? ColorUtils.setAlphaComponent(active ? 0xFFFFFFFF : 0xFF282A2F, active ? 36 : 115)
-                        : ColorUtils.setAlphaComponent(active ? 0xFF000000 : 0xFFFFFFFF, active ? 18 : 165);
-                rowBg.setColor(rowColor);
+                rowBg.setStyle(dark, active);
             }
         }
 
@@ -1919,9 +1985,11 @@ public final class LagramMusicPlusHelper {
             syncBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
             syncBadge.setTypeface(AndroidUtilities.bold());
             syncBadge.setTextColor(normalTextColor);
-            syncBadge.setPadding(dp(10), dp(5), dp(10), dp(5));
+            syncBadge.setGravity(Gravity.CENTER);
+            syncBadge.setMinHeight(dp(26));
+            syncBadge.setPadding(dp(12), dp(4), dp(12), dp(4));
             BlurredBackgroundDrawable syncBadgeGlass = lyricsGlassFactory.create(syncBadge, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(14));
-            syncBadgeGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            syncBadgeGlass.setGlassLabRole(PearlV4.CONTROL, resourcesProvider);
             syncBadge.setBackground(syncBadgeGlass);
             syncBadge.setVisibility(View.GONE);
             headerRow.addView(syncBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
@@ -1963,8 +2031,8 @@ public final class LagramMusicPlusHelper {
             miniControls.setOrientation(LinearLayout.HORIZONTAL);
             miniControls.setGravity(Gravity.CENTER);
             miniControls.setPadding(dp(18), dp(8), dp(18), dp(8));
-            BlurredBackgroundDrawable miniControlsGlass = lyricsGlassFactory.create(miniControls, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(28));
-            miniControlsGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            BlurredBackgroundDrawable miniControlsGlass = lyricsGlassFactory.create(miniControls, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(33));
+            miniControlsGlass.setGlassLabRole(PearlV4.CONTROL, resourcesProvider);
             miniControls.setBackground(miniControlsGlass);
 
             TransportGlyphView miniPrev = new TransportGlyphView(context, TransportGlyphView.TYPE_PREV);
