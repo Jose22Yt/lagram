@@ -76,8 +76,10 @@ jobs:
       - name: Cache Robolectric Maven artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository
-          key: lagram-robolectric-m2-sdk35-v1
+          path: |
+            ~/.m2/repository
+            ~/.robolectric-res
+          key: lagram-robolectric-m2-sdk35-v2
           restore-keys: |
             lagram-robolectric-m2-
 
@@ -103,7 +105,16 @@ jobs:
 
       - name: Fast-fail Lagram unit tests
         run: |
-          ./gradlew :TMessagesProj:testDebugUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4
+          for attempt in 1 2 3; do
+            if ./gradlew :TMessagesProj:testDebugUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4 --rerun-tasks; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Unit tests failed on attempt $attempt (retrying in 5s in case of transient Robolectric Maven fetch)..."
+              sleep 5
+            fi
+          done
+          exit 1
 
       - name: Build afatStandalone APK
         if: ${{ !inputs.verify_only }}
