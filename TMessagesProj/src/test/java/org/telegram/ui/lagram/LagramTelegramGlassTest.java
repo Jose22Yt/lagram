@@ -94,8 +94,8 @@ public class LagramTelegramGlassTest {
                 assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                 assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
                 assertEquals(Color.GREEN, image.getPixel(350, 110));
-                // Strict Lagram policy: native default blur only (no Liquid Glass, transparent bg stays clean).
-                assertEquals(0, Color.alpha(image.getPixel(47, 108)));
+                // Native default blur keeps the standard sculpted rim on non-PearlV4 controls with strokes.
+                assertTrue(Color.alpha(image.getPixel(47, 108)) > 15);
                 image.recycle();
             }
         }
