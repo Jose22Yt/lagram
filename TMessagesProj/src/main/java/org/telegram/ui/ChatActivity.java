@@ -1305,6 +1305,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GIFT = 108;
     public final static int OPTION_EDIT_TODO = 109;
     public final static int OPTION_EDIT_HISTORY = 919;
+    public final static int OPTION_DELETE_LOCAL_FILE = 920;
     public final static int OPTION_ADD_TO_TODO = 110;
 
     public final static int OPTION_SUGGESTION_EDIT_PRICE = 111;
@@ -35362,6 +35363,51 @@ public class ChatActivity extends BaseFragment implements
                 });
                 break;
             }
+            case OPTION_DELETE_LOCAL_FILE: {
+                final MessageObject targetObj = selectedObject;
+                final MessageObject.GroupedMessages targetGroup = selectedObjectGroup;
+                org.telegram.ui.lagram.LagramLocalMediaCleaner.deleteLocalMediaAsync(
+                        currentAccount,
+                        targetObj,
+                        targetGroup,
+                        (deletedFiles, freedBytes) -> {
+                            if (getParentActivity() == null || fragmentView == null) {
+                                return;
+                            }
+                            if (chatListView != null) {
+                                final int count = chatListView.getChildCount();
+                                for (int i = 0; i < count; i++) {
+                                    final View child = chatListView.getChildAt(i);
+                                    if (child instanceof ChatMessageCell) {
+                                        final ChatMessageCell cell = (ChatMessageCell) child;
+                                        cell.updateButtonState(false, true, false);
+                                        cell.invalidate();
+                                    }
+                                }
+                            }
+                            final String text;
+                            if (deletedFiles <= 0) {
+                                text = LocaleController.getString(R.string.LagramNothingToDeleteFromDevice);
+                            } else if (deletedFiles == 1) {
+                                text = LocaleController.formatString(
+                                        R.string.LagramDeletedFromDeviceOne,
+                                        AndroidUtilities.formatFileSize(freedBytes)
+                                );
+                            } else {
+                                text = LocaleController.formatString(
+                                        R.string.LagramDeletedFromDeviceMany,
+                                        deletedFiles,
+                                        AndroidUtilities.formatFileSize(freedBytes)
+                                );
+                            }
+                            BulletinFactory.of(this).createSimpleBulletin(
+                                    deletedFiles > 0 ? R.raw.ic_delete : R.raw.chats_infotip,
+                                    text
+                            ).show();
+                        }
+                );
+                break;
+            }
             case OPTION_DELETE: {
                 if (getParentActivity() == null) {
                     selectedObject = null;
@@ -48258,6 +48304,31 @@ public class ChatActivity extends BaseFragment implements
             items.add(getString(R.string.WelcomeMessageRevert));
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
+        }
+
+        if (!options.contains(OPTION_DELETE_LOCAL_FILE)
+                && org.telegram.ui.lagram.LagramLocalMediaCleaner.hasLocalMedia(currentAccount, selectedObject, selectedObjectGroup)) {
+            int insertIdx = options.indexOf(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
+            if (insertIdx < 0) {
+                insertIdx = options.indexOf(OPTION_SAVE_TO_GALLERY);
+            }
+            if (insertIdx < 0) {
+                insertIdx = options.indexOf(OPTION_SAVE_TO_GALLERY2);
+            }
+            if (insertIdx >= 0) {
+                insertIdx++;
+            } else {
+                insertIdx = options.indexOf(OPTION_DELETE);
+                if (insertIdx < 0) {
+                    insertIdx = options.indexOf(OPTION_REPORT_CHAT);
+                }
+                if (insertIdx < 0) {
+                    insertIdx = options.size();
+                }
+            }
+            items.add(insertIdx, LocaleController.getString(R.string.LagramDeleteFromDevice));
+            options.add(insertIdx, OPTION_DELETE_LOCAL_FILE);
+            icons.add(insertIdx, R.drawable.msg_clearcache);
         }
     }
 

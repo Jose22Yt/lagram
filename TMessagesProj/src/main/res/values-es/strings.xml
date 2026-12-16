@@ -1596,4 +1596,8 @@
     <string name="LagramDiagnosticsTitle">Logs de errores y diagnóstico</string>
     <string name="LagramDiagnosticsSubtitle">Ver, copiar o compartir logs exactos de cierres y estado de Glass/Blur</string>
     <string name="LagramDiagnosticsAction">Abrir</string>
+    <string name="LagramDeleteFromDevice">Borrar del dispositivo</string>
+    <string name="LagramDeletedFromDeviceOne">Eliminado del dispositivo (%1$s liberados)</string>
+    <string name="LagramDeletedFromDeviceMany">%1$d archivos eliminados del dispositivo (%2$s liberados)</string>
+    <string name="LagramNothingToDeleteFromDevice">No hay archivos descargados en el dispositivo</string>
 </resources>

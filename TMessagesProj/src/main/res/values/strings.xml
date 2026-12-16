@@ -12456,4 +12456,8 @@
     <string name="LagramDiagnosticsTitle">Crash &amp; diagnostics log</string>
     <string name="LagramDiagnosticsSubtitle">View, copy or share exact error logs and live Glass/Blur diagnostics</string>
     <string name="LagramDiagnosticsAction">Open</string>
+    <string name="LagramDeleteFromDevice">Delete from device</string>
+    <string name="LagramDeletedFromDeviceOne">Deleted from device (%1$s freed)</string>
+    <string name="LagramDeletedFromDeviceMany">%1$d files deleted from device (%2$s freed)</string>
+    <string name="LagramNothingToDeleteFromDevice">No downloaded files found on device</string>
 </resources>
