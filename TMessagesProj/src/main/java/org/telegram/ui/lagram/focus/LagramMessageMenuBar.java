@@ -723,6 +723,12 @@ public final class LagramMessageMenuBar {
             dividerPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.12f));
         }
 
+        @Override
+        protected void onDetachedFromWindow() {
+            cancelExpandAnimation();
+            super.onDetachedFromWindow();
+        }
+
         private int measureVisibleChildren(int totalWidth, int visibleCount, int heightSpec) {
             int baseW = totalWidth / visibleCount;
             int rem = totalWidth - (visibleCount * baseW);

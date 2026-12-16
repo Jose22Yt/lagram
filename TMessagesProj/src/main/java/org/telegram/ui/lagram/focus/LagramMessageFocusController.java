@@ -70,6 +70,12 @@ public final class LagramMessageFocusController {
 
     @RequiresApi(api = Build.VERSION_CODES.S)
     private static final class HardwareBlurNode {
+        private static final ColorMatrixColorFilter SATURATION_FILTER;
+        static {
+            ColorMatrix cm = new ColorMatrix();
+            cm.setSaturation(1.8f);
+            SATURATION_FILTER = new ColorMatrixColorFilter(cm);
+        }
         private final RenderNode sourceNode = new RenderNode("LagramFocusSource");
         private final RenderNode blurNode = new RenderNode("LagramFocusBlur");
         boolean isRecording;
@@ -109,10 +115,8 @@ public final class LagramMessageFocusController {
             float downscaledRadius = Math.max(0.5f, radiusPx / 4.0f);
             if (lastRadius != downscaledRadius) {
                 lastRadius = downscaledRadius;
-                ColorMatrix cm = new ColorMatrix();
-                cm.setSaturation(1.8f);
                 blurNode.setRenderEffect(RenderEffect.createColorFilterEffect(
-                        new ColorMatrixColorFilter(cm),
+                        SATURATION_FILTER,
                         RenderEffect.createBlurEffect(downscaledRadius, downscaledRadius, Shader.TileMode.CLAMP)
                 ));
             }

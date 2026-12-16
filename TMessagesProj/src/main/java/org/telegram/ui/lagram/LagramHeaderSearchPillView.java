@@ -97,7 +97,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     }
 
     public void updateColors() {
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider);
         final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
