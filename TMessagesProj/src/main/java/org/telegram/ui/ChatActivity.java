@@ -3751,12 +3751,12 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public float getShadowRadiusOverride() {
-                return dpf2(7.0f);
+                return AndroidUtilities.dpf2(7.0f);
             }
 
             @Override
             public float getShadowDyOverride() {
-                return dpf2(2.6f);
+                return AndroidUtilities.dpf2(2.6f);
             }
 
             @Override
@@ -3793,12 +3793,12 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public float getShadowRadiusOverride() {
-                return dpf2(7.0f);
+                return AndroidUtilities.dpf2(7.0f);
             }
 
             @Override
             public float getShadowDyOverride() {
-                return dpf2(2.6f);
+                return AndroidUtilities.dpf2(2.6f);
             }
 
             @Override
