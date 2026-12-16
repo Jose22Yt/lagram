@@ -1937,8 +1937,6 @@ public class FilterTabsView extends FrameLayout {
         }
     }
 
-    private Paint lagramIdlePillFillPaint;
-    private Paint lagramIdlePillStrokePaint;
     private Paint lagramGlassSheenPaint;
     private android.graphics.LinearGradient lagramGlassSheenShader;
     private int lagramGlassSheenHeight = -1;
@@ -1955,7 +1953,6 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private void drawLagramInactivePills(Canvas canvas) {
-        org.telegram.messenger.LagramConfig.ensureLoaded();
         if (listView == null) {
             return;
         }
@@ -1963,38 +1960,16 @@ public class FilterTabsView extends FrameLayout {
         if (count == 0) {
             return;
         }
+        final int pearlAlpha = Math.max(0, Math.min(255, Math.round(255f * listView.getAlpha())));
+        if (pearlAlpha <= 0) {
+            return;
+        }
         final boolean compact = org.telegram.messenger.LagramConfig.folderTabsCompact;
-        final boolean glassOn = org.telegram.messenger.LagramConfig.folderTabsGlassEnabled;
         final boolean isDark = Theme.isCurrentThemeDark();
-        final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
-        final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(compact ? 4 : 4));
+        final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(4));
         final int pillH = Math.min(dp(compact ? 28 : 32), maxPillH);
         final int y = listView.getTop() + (listView.getMeasuredHeight() - pillH) / 2;
         final float radius = resolveLagramPillRadius(pillH, false);
-        final float alphaScale = listView.getAlpha();
-
-        if (lagramIdlePillFillPaint == null) {
-            lagramIdlePillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            lagramIdlePillFillPaint.setStyle(Paint.Style.FILL);
-        }
-        if (lagramIdlePillStrokePaint == null) {
-            lagramIdlePillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            lagramIdlePillStrokePaint.setStyle(Paint.Style.STROKE);
-            lagramIdlePillStrokePaint.setStrokeWidth(dpf2(1f));
-        }
-
-        // Folder pills stay solid/opaque in all styles (never transparent, even with Glass rim enabled).
-        final int fillColor;
-        final int strokeColor;
-        if (isDark) {
-            fillColor = bgColor == 0xFF000000 ? 0xFF1C1F26 : ColorUtils.blendARGB(bgColor, 0xFFFFFFFF, 0.085f);
-            strokeColor = glassOn ? 0x2CFFFFFF : 0x16FFFFFF;
-        } else {
-            fillColor = bgColor == 0xFFFFFFFF ? 0xFFF1F4F8 : 0xFFFFFFFF;
-            strokeColor = glassOn ? 0x22000000 : 0x16000000;
-        }
-        lagramIdlePillFillPaint.setColor(ColorUtils.setAlphaComponent(fillColor, (int) (Color.alpha(fillColor) * alphaScale)));
-        lagramIdlePillStrokePaint.setColor(ColorUtils.setAlphaComponent(strokeColor, (int) (Color.alpha(strokeColor) * alphaScale)));
 
         canvas.save();
         canvas.clipRect(listView.getLeft(), 0, listView.getRight(), getMeasuredHeight());
@@ -2012,7 +1987,6 @@ public class FilterTabsView extends FrameLayout {
                 continue;
             }
             AndroidUtilities.rectTmp.set(left, y, right, y + pillH);
-            final int pearlAlpha = Math.max(0, Math.min(255, Math.round(255f * alphaScale)));
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(null, canvas, AndroidUtilities.rectTmp, radius,
                     org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, isDark, pearlAlpha);
         }

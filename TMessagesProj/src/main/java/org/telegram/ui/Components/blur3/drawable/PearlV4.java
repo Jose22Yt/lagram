@@ -41,13 +41,11 @@ public final class PearlV4 {
     private static final Path STICKER_PATH = buildStickerPath();
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Paint darkTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
     private static Object sharedGpuRenderer;
 
     public PearlV4() {
-        darkTintPaint.setColor(0xFF000000);
         iconPaint.setStyle(Paint.Style.STROKE);
         iconPaint.setStrokeCap(Paint.Cap.ROUND);
         iconPaint.setStrokeJoin(Paint.Join.ROUND);
@@ -100,10 +98,6 @@ public final class PearlV4 {
             return;
         }
         final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
-        if (night) {
-            darkTintPaint.setAlpha(Math.round(alpha * 0.12f));
-            canvas.drawRoundRect(body, cap, cap, darkTintPaint);
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             drawGpu(canvas, body, cap, night, alpha / 255f);
         } else {
@@ -216,10 +210,20 @@ public final class PearlV4 {
                     bb = level + 1.3f;
                     a = 0.625f + 0.155f * Math.min(1f, spec) + 0.075f * t;
                 }
-                final int ia = clamp255(255f * coverage * Math.max(0f, Math.min(1f, a)));
-                final int ir = clamp255(rr);
-                final int ig = clamp255(gg);
-                final int ib = clamp255(bb);
+                final float aClamped = Math.max(0f, Math.min(1f, a));
+                final float outA;
+                final float rgbScale;
+                if (night) {
+                    outA = aClamped + 0.12f * (1f - aClamped);
+                    rgbScale = outA > 0f ? (aClamped / outA) : 0f;
+                } else {
+                    outA = aClamped;
+                    rgbScale = 1f;
+                }
+                final int ia = clamp255(255f * coverage * outA);
+                final int ir = clamp255(rr * rgbScale);
+                final int ig = clamp255(gg * rgbScale);
+                final int ib = clamp255(bb * rgbScale);
                 pixels[row + px] = (ia << 24) | (ir << 16) | (ig << 8) | ib;
             }
         }
@@ -270,15 +274,14 @@ public final class PearlV4 {
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     private static final class GpuRenderer {
         private static final String AGSL =
-                "uniform float2 uSize;\n" +
-                "uniform float uRadius;\n" +
-                "uniform float uNight;\n" +
-                "uniform float uAlpha;\n" +
+                "uniform float4 uParams;\n" +
                 "half4 main(float2 fragCoord) {\n" +
-                "    float w = max(uSize.x, 1.0);\n" +
-                "    float h = max(uSize.y, 1.0);\n" +
-                "    float r = clamp(uRadius, 1.0, min(w, h) * 0.5);\n" +
-                "    float2 p = fragCoord - uSize * 0.5;\n" +
+                "    float w = max(uParams.x, 1.0);\n" +
+                "    float h = max(uParams.y, 1.0);\n" +
+                "    float r = clamp(uParams.z, 1.0, min(w, h) * 0.5);\n" +
+                "    float uAlpha = abs(uParams.w);\n" +
+                "    bool isNight = uParams.w > 0.0;\n" +
+                "    float2 p = fragCoord - float2(w, h) * 0.5;\n" +
                 "    float bx = max(0.0, w * 0.5 - r);\n" +
                 "    float by = max(0.0, h * 0.5 - r);\n" +
                 "    float dx = max(0.0, abs(p.x) - bx);\n" +
@@ -294,7 +297,7 @@ public final class PearlV4 {
                 "    float rSafe = max(rDist, 0.01);\n" +
                 "    float3 rgb;\n" +
                 "    float a;\n" +
-                "    if (uNight < 0.5) {\n" +
+                "    if (!isNight) {\n" +
                 "        float top = clamp(-ySigned / rSafe, 0.0, 1.0);\n" +
                 "        float bias = 1.0 - 0.37 * clamp(p.x / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "        float dSpec1 = (depth - 3.2) / 3.2;\n" +
@@ -321,8 +324,9 @@ public final class PearlV4 {
                 "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
                 "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t, 0.0, 1.0);\n" +
                 "    }\n" +
-                "    float outA = coverage * a * uAlpha;\n" +
-                "    return half4(half3(rgb * outA), half(outA));\n" +
+                "    float a2 = coverage * a * uAlpha;\n" +
+                "    float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
+                "    return half4(half3(rgb * a2), half(outA));\n" +
                 "}\n";
 
         private final RuntimeShader shader = new RuntimeShader(AGSL);
@@ -335,10 +339,7 @@ public final class PearlV4 {
         void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
             final float w = body.width();
             final float h = body.height();
-            shader.setFloatUniform("uSize", w, h);
-            shader.setFloatUniform("uRadius", radius);
-            shader.setFloatUniform("uNight", night ? 1f : 0f);
-            shader.setFloatUniform("uAlpha", alpha);
+            shader.setFloatUniform("uParams", w, h, radius, night ? alpha : -alpha);
             canvas.save();
             canvas.translate(body.left, body.top);
             canvas.drawRect(0f, 0f, w, h, shaderPaint);

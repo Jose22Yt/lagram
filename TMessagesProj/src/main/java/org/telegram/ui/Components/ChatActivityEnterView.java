@@ -4086,7 +4086,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     return;
                 }
                 if (ios27BottomBar && getCurrentState() != State.KEYBOARD && !isFormatMode() && dictEmojiTint == 0) {
-                    pearlIcons.icon(getContext().getAssets(), canvas, PearlV4.STICKER, pearlDark(), getWidth(), getHeight());
+                    PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.STICKER, pearlDark(), getWidth(), getHeight());
                 } else {
                     super.onDraw(canvas);
                 }
@@ -4243,7 +4243,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 @Override
                 protected void onDraw(Canvas canvas) {
                     if (ios27BottomBar) {
-                        pearlIcons.icon(getContext().getAssets(), canvas, PearlV4.CLIP, pearlDark(), getWidth(), getHeight());
+                        PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.CLIP, pearlDark(), getWidth(), getHeight());
                     } else {
                         super.onDraw(canvas);
                     }
@@ -4920,7 +4920,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     dictHoldIcon.setBounds(cx - h, cy - h, cx + h, cy + h);
                     dictHoldIcon.draw(canvas);
                 } else if (ios27BottomBar && !audioVideoButtonContainerForbidden && getCurrentState() == State.VOICE) {
-                    pearlIcons.icon(getContext().getAssets(), canvas, PearlV4.MIC, pearlDark(), getWidth(), getHeight());
+                    PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.MIC, pearlDark(), getWidth(), getHeight());
                 } else if (audioVideoButtonContainerForbidden || ios27BottomBar) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
                     tmpRectF.inset(dp(7.5f), dp(7.5f));
@@ -19669,7 +19669,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
-    private final PearlV4 pearlIcons = new PearlV4();
 
     private boolean pearlDark() {
         return resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();

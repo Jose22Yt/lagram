@@ -430,7 +430,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Rim */
 
-    private final GlassRimRenderer rimRenderer = new GlassRimRenderer();
+    private GlassRimRenderer rimRenderer;
     @Nullable private GlassRim rim;
     @Nullable private GlassRim rimFromColors;
     private float lightAngle = GlassRim.LIGHT_TOP;
@@ -513,8 +513,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private static final float[] SCULPTED_STOPS = new float[] { 0f, 0.45f, 1f };
-    private final int[] sculptedColors = new int[3];
-    private final Paint sculptedTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int[] sculptedColors;
+    private Paint sculptedTintPaint;
     private int sculptedGradH = -1;
     private int sculptedGradBaseColor;
     private boolean sculptedGradDark;
@@ -564,6 +564,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 cMid = baseColor;
                 cBot = (botRgb & 0x00FFFFFF) | (a << 24);
             }
+            if (sculptedColors == null) {
+                sculptedColors = new int[3];
+            }
+            if (sculptedTintPaint == null) {
+                sculptedTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            }
             sculptedColors[0] = cTop;
             sculptedColors[1] = cMid;
             sculptedColors[2] = cBot;
@@ -602,6 +608,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     return;
                 }
             }
+        }
+        if (rimRenderer == null) {
+            rimRenderer = new GlassRimRenderer();
         }
         if (boundProps.hasArrow()) {
             rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha);
@@ -1121,7 +1130,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private GlassSource resolvedFor;
     private boolean resolvedOpaque;
 
-    private final ImplColor colorImpl = new ImplColor();
+    private ImplColor colorImpl;
+
+    private ImplColor getColorImpl() {
+        if (colorImpl == null) {
+            colorImpl = new ImplColor();
+        }
+        return colorImpl;
+    }
     private ImplBitmap bitmapImpl;
     private ImplCanvas canvasImpl;
     // typed as Impl: the render node one is only loaded on Android 10+
@@ -1172,7 +1188,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private Impl directImpl(GlassSource source) {
         source = unwrap(source);
         if (Color.alpha(backgroundColor) == 255 || source instanceof GlassSourceColor) {
-            return colorImpl;
+            return getColorImpl();
         }
         if (source instanceof GlassSourceBitmap) {
             if (bitmapImpl == null) {
@@ -1343,7 +1359,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
 
             if (Color.alpha(shadowColor) > 0) {
-                colorImpl.drawFill(canvas, 0);
+                getColorImpl().drawFill(canvas, 0);
             }
 
             if (bitmapShader != null && newBitmap != null && !newBitmap.isRecycled() && alpha > 0) {
