@@ -257,6 +257,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (separatedChatHeader) {
             final int lab = org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL;
             glassDrawable.setRadius(dp(22));
+            glassDrawableBack.setRadius(dp(22));
+            glassDrawableMenu.setRadius(dp(22));
             glassDrawable.setGlassLabRole(lab, resourcesProvider);
             glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
             glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);

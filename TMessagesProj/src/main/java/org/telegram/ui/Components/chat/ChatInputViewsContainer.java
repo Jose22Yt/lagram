@@ -308,7 +308,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
-            leftPillDrawable.setRadius(dp(22));
+            leftPillDrawable.setRadius(dp(20));
             leftPillDrawable.setGlassLabRole(PearlV4.CONTROL, pillResourcesProvider);
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
@@ -320,7 +320,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
-            rightPillDrawable.setRadius(dp(22));
+            rightPillDrawable.setRadius(dp(20));
             rightPillDrawable.setGlassLabRole(PearlV4.CONTROL, pillResourcesProvider);
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
@@ -330,7 +330,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
-            blurredBackgroundDrawable.setRadius(dp(22));
+            blurredBackgroundDrawable.setRadius(dp(20));
             blurredBackgroundDrawable.setGlassLabRole(PearlV4.FIELD, pillResourcesProvider);
             blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
@@ -359,8 +359,8 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
             final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
             final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
-            final int pillSize = dp(44);
-            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(2));
+            final int pillSize = dp(40);
+            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(6));
             final int visT = visB - compactHeight;
             final int gap = dp(6);
 
