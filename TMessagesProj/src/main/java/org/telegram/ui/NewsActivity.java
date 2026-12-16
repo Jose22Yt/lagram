@@ -3852,8 +3852,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         field.editText.setContentDescription(getString(R.string.Search));
         // As on the chat list, the pill is the field: focusing it opens search, typing searches.
         field.setupBlurredBackground(getBaseSimpleGlass().factory.create(field).setColorProvider(BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
-        final org.telegram.utils.glass.GlassSettings gsNews1 = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        field.setBlurredBackgroundVisibility((gsNews1.isLiquidGlassEnabled || (gsNews1.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) ? 1f : 0f);
+        field.setBlurredBackgroundVisibility(1f);
         field.editText.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) openSearch();
         });
@@ -3935,8 +3934,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         float alpha = AndroidUtilities.lerp(1f - collapse / height, 1f, searchFieldOpen);
         searchField.setAlpha(alpha);
         searchField.setVisibility(alpha > 0 ? View.VISIBLE : View.INVISIBLE);
-        final org.telegram.utils.glass.GlassSettings gsNews2 = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        searchField.setBlurredBackgroundVisibility((gsNews2.isLiquidGlassEnabled || (gsNews2.isBlurEnabled && org.telegram.messenger.LagramConfig.harmonyLightInBlurMode)) ? 1f : searchFieldOpen);
+        searchField.setBlurredBackgroundVisibility(1f);
         // In the header row it sits above the header, so its X and its text take the touches there.
         searchField.setTranslationZ(searchFieldOpen > 0 ? dp(1) : 0);
         float header = 1f - searchFieldOpen;
