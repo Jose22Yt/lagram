@@ -2340,11 +2340,6 @@ public final class LagramSettingsComponents {
             return true;
         }
 
-        @Override
-        protected void onDetachedFromWindow() {
-            super.onDetachedFromWindow();
-            finishDragging();
-        }
 
         private void selectTab(GlassTabView tab, boolean animated) {
             if (selectedTab == tab) {
