@@ -24,7 +24,7 @@ public final class PearlV4 {
     public static final int CONTROL = 1, FIELD = 2, CLIP = 3, MIC = 4, STICKER = 5;
 
     private static final int MAX_BITMAP_CACHE = 16;
-    private static final int MAX_FALLBACK_DIM = 320;
+    private static final int MAX_FALLBACK_DIM = 192;
 
     private static final LinkedHashMap<Long, Bitmap> BITMAP_CACHE =
             new LinkedHashMap<Long, Bitmap>(MAX_BITMAP_CACHE, 0.75f, true) {
@@ -42,7 +42,7 @@ public final class PearlV4 {
     private final Paint darkTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
-    private Object gpuRenderer;
+    private static Object sharedGpuRenderer;
 
     public PearlV4() {
         darkTintPaint.setColor(0xFF000000);
@@ -111,10 +111,10 @@ public final class PearlV4 {
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     private void drawGpu(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
-        if (gpuRenderer == null) {
-            gpuRenderer = new GpuRenderer();
+        if (sharedGpuRenderer == null) {
+            sharedGpuRenderer = new GpuRenderer();
         }
-        ((GpuRenderer) gpuRenderer).draw(canvas, body, radius, night, alpha);
+        ((GpuRenderer) sharedGpuRenderer).draw(canvas, body, radius, night, alpha);
     }
 
     private void drawProceduralBitmap(Canvas canvas, RectF body, float radius, boolean night, int alpha) {

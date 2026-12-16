@@ -908,7 +908,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (labRole == role && labTheme == provider) return;
         labTheme = provider;
         labRole = role;
-        labLayer = null;
         implInvalidated = true;
         updateColors();
         invalidateDisplayList();
