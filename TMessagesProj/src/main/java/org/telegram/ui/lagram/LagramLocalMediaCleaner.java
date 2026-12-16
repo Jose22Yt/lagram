@@ -14,7 +14,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
@@ -55,7 +54,9 @@ public final class LagramLocalMediaCleaner {
     }
 
     /**
-     * Fast O(1) check used when building the message context menu.
+     * Fast UI-thread-safe check used when building the message context menu.
+     * Checks in-memory flags and active downloads first (zero disk I/O), and caps
+     * fallback disk stat checks so large undownloaded albums never stall the UI thread.
      */
     public static boolean hasLocalMedia(int currentAccount, MessageObject selectedObject, MessageObject.GroupedMessages group) {
         final List<MessageObject> targets = collectTargets(selectedObject, group);
@@ -63,13 +64,39 @@ public final class LagramLocalMediaCleaner {
             return false;
         }
         final FileLoader loader = FileLoader.getInstance(currentAccount);
+        // Pass 1: O(1) in-memory check (zero filesystem syscalls)
         for (int i = 0; i < targets.size(); i++) {
             final MessageObject msg = targets.get(i);
             if (!isCleanableMedia(msg)) {
                 continue;
             }
-            if (hasAnyLocalFileForMessage(loader, msg)) {
+            if (msg.mediaExists || msg.attachPathExists) {
                 return true;
+            }
+            final TLRPC.Document doc = msg.getDocument();
+            if (doc != null) {
+                final String name = FileLoader.getAttachFileName(doc);
+                if (!TextUtils.isEmpty(name) && loader.isLoadingFile(name)) {
+                    return true;
+                }
+            }
+        }
+        // Pass 2: bounded fallback stat check (max 4 items) for cached files without mediaExists set
+        final int probeLimit = Math.min(targets.size(), 4);
+        for (int i = 0; i < probeLimit; i++) {
+            final MessageObject msg = targets.get(i);
+            if (!isCleanableMedia(msg)) {
+                continue;
+            }
+            final File msgFile = loader.getPathToMessage(msg.messageOwner);
+            if (msgFile != null && msgFile.exists() && msgFile.length() > 0) {
+                return true;
+            }
+            if (!TextUtils.isEmpty(msg.messageOwner.attachPath)) {
+                final File attach = new File(msg.messageOwner.attachPath);
+                if (isSafeAppOwnedPath(attach) && attach.exists() && attach.length() > 0) {
+                    return true;
+                }
             }
         }
         return false;
@@ -152,9 +179,6 @@ public final class LagramLocalMediaCleaner {
                         msg.mediaExists = false;
                     }
                 }
-                if (finalCount > 0) {
-                    ImageLoader.getInstance().clearMemory();
-                }
                 if (callback != null) {
                     callback.onComplete(finalCount, finalBytes);
                 }
@@ -180,61 +204,6 @@ public final class LagramLocalMediaCleaner {
             return FileLoader.getClosestPhotoSizeWithSize(msg.messageOwner.media.photo.sizes, AndroidUtilities.getPhotoSize());
         }
         return null;
-    }
-
-    private static boolean hasAnyLocalFileForMessage(FileLoader loader, MessageObject msg) {
-        if (msg.mediaExists || msg.attachPathExists) {
-            return true;
-        }
-        final File msgFile = loader.getPathToMessage(msg.messageOwner);
-        if (msgFile != null && msgFile.exists() && msgFile.length() > 0) {
-            return true;
-        }
-        final TLRPC.Document doc = msg.getDocument();
-        if (doc != null) {
-            final File f1 = loader.getPathToAttach(doc, false);
-            if (f1 != null && f1.exists() && f1.length() > 0) {
-                return true;
-            }
-            final File f2 = loader.getPathToAttach(doc, true);
-            if (f2 != null && f2.exists() && f2.length() > 0) {
-                return true;
-            }
-            if (hasTempVariant(f1) || hasTempVariant(f2)) {
-                return true;
-            }
-        }
-        final TLRPC.PhotoSize photo = getBestPhotoSize(msg);
-        if (photo != null) {
-            final File p1 = loader.getPathToAttach(photo, false);
-            if (p1 != null && p1.exists() && p1.length() > 0) {
-                return true;
-            }
-            final File p2 = loader.getPathToAttach(photo, true);
-            if (p2 != null && p2.exists() && p2.length() > 0) {
-                return true;
-            }
-        }
-        if (!TextUtils.isEmpty(msg.messageOwner.attachPath)) {
-            final File attach = new File(msg.messageOwner.attachPath);
-            if (isSafeAppOwnedPath(attach) && attach.exists() && attach.length() > 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasTempVariant(File base) {
-        if (base == null) {
-            return false;
-        }
-        final String path = base.getAbsolutePath();
-        final File temp = new File(path + ".temp");
-        if (temp.exists() && temp.length() > 0) {
-            return true;
-        }
-        final File preload = new File(path + ".preload");
-        return preload.exists() && preload.length() > 0;
     }
 
     private static ArrayList<File> collectLocalFilesForMessage(
@@ -346,20 +315,30 @@ public final class LagramLocalMediaCleaner {
                     MediaStore.MediaColumns._ID,
                     MediaStore.MediaColumns.SIZE
             };
+            final ArrayList<String> cleanNames = new ArrayList<>(names.size());
             for (String name : names) {
-                if (TextUtils.isEmpty(name)) {
-                    continue;
+                if (!TextUtils.isEmpty(name)) {
+                    cleanNames.add(name);
                 }
+            }
+            if (!cleanNames.isEmpty()) {
+                final StringBuilder placeholders = new StringBuilder(cleanNames.size() * 2);
+                final String[] selectionArgs = new String[cleanNames.size() + 1];
+                for (int i = 0; i < cleanNames.size(); i++) {
+                    if (i > 0) {
+                        placeholders.append(',');
+                    }
+                    placeholders.append('?');
+                    selectionArgs[i] = cleanNames.get(i);
+                }
+                selectionArgs[cleanNames.size()] = "%Telegram%";
+                final String selection = MediaStore.MediaColumns.DISPLAY_NAME + " IN (" + placeholders + ") AND "
+                        + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?";
+
                 for (Uri collection : collections) {
                     Cursor cursor = null;
                     try {
-                        cursor = resolver.query(
-                                collection,
-                                projection,
-                                MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
-                                new String[]{name, "%Telegram%"},
-                                null
-                        );
+                        cursor = resolver.query(collection, projection, selection, selectionArgs, null);
                         if (cursor != null) {
                             while (cursor.moveToNext()) {
                                 final long id = cursor.getLong(0);

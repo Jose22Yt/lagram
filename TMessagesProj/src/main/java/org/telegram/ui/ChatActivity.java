@@ -35380,8 +35380,14 @@ public class ChatActivity extends BaseFragment implements
                                     final View child = chatListView.getChildAt(i);
                                     if (child instanceof ChatMessageCell) {
                                         final ChatMessageCell cell = (ChatMessageCell) child;
-                                        cell.updateButtonState(false, true, false);
-                                        cell.invalidate();
+                                        final MessageObject cellMsg = cell.getMessageObject();
+                                        final boolean matches = (targetObj != null && cellMsg == targetObj)
+                                                || (targetGroup != null && (cell.getCurrentMessagesGroup() == targetGroup
+                                                || (cellMsg != null && targetGroup.messages != null && targetGroup.messages.contains(cellMsg))));
+                                        if (matches) {
+                                            cell.updateButtonState(false, true, false);
+                                            cell.invalidate();
+                                        }
                                     }
                                 }
                             }

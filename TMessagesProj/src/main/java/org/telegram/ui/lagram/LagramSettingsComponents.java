@@ -1079,11 +1079,6 @@ public final class LagramSettingsComponents {
         }
 
         @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(304), MeasureSpec.EXACTLY));
-        }
-
-        @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
             if (menuBar != null && w != oldw) {
@@ -1222,7 +1217,7 @@ public final class LagramSettingsComponents {
                     return;
                 }
                 final boolean blurOn = LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
-                final boolean liquidOn = Build.VERSION.SDK_INT >= 33 && blurOn && LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+                final boolean liquidOn = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, blurOn, LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS));
                 lastTuningVersion = LagramConfig.liquidGlassTuningVersion;
                 lastBlurEnabled = blurOn;
                 lastLiquidEnabled = liquidOn;
@@ -1269,7 +1264,7 @@ public final class LagramSettingsComponents {
                 int h = Math.max(1, getHeight());
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurNode != null && canvas.isHardwareAccelerated()) {
                     boolean blurOn = LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR);
-                    boolean liquidOn = Build.VERSION.SDK_INT >= 33 && blurOn && LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+                    boolean liquidOn = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, blurOn, LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS));
                     if (lastTuningVersion != LagramConfig.liquidGlassTuningVersion
                             || lastBlurEnabled != blurOn
                             || lastLiquidEnabled != liquidOn) {
@@ -1289,8 +1284,9 @@ public final class LagramSettingsComponents {
                 } else {
                     drawRawBackdrop(canvas, w, h);
                 }
-                if (focusProgress > 0.01f) {
-                    scrimGlassPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, Math.round(58 * focusProgress)));
+                final float scrimP = Utilities.clamp(focusProgress, 1f, 0f);
+                if (scrimP > 0.01f) {
+                    scrimGlassPaint.setColor(ColorUtils.setAlphaComponent(Color.BLACK, Math.round(58 * scrimP)));
                     canvas.drawRect(0, 0, w, h, scrimGlassPaint);
                 }
             }
@@ -1625,8 +1621,11 @@ public final class LagramSettingsComponents {
             final boolean focusMode = LagramConfig.messageFocusEnabled;
             final boolean allowBlur = focusMode && LagramConfig.messageFocusBlur;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                float radius = allowBlur ? dp(14) * clampedP : 0f;
-                if (Math.abs(radius - lastAppliedBlurRadius) > 0.25f || (radius <= 0.5f && lastAppliedBlurRadius > 0.5f)) {
+                final float maxRadius = dp(14);
+                final float radius = allowBlur ? maxRadius * clampedP : 0f;
+                final boolean snapEdge = (radius <= 0.5f && lastAppliedBlurRadius > 0.5f)
+                        || (allowBlur && clampedP >= 0.999f && Math.abs(lastAppliedBlurRadius - maxRadius) > 0.5f);
+                if (snapEdge || Math.abs(radius - lastAppliedBlurRadius) >= dp(0.8f)) {
                     lastAppliedBlurRadius = radius;
                     if (radius > 0.5f) {
                         if (focusSatFilter == null) {
@@ -1718,6 +1717,11 @@ public final class LagramSettingsComponents {
         }
 
         @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(304), MeasureSpec.EXACTLY));
+        }
+
+        @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
             backdropBlurSource.invalidateCache();
@@ -1742,6 +1746,9 @@ public final class LagramSettingsComponents {
             if (focusSpring != null) {
                 focusSpring.cancel();
                 focusSpring = null;
+            }
+            for (int i = 0; i < reactionsPill.getChildCount(); i++) {
+                reactionsPill.getChildAt(i).animate().cancel();
             }
             if (menuBar != null) {
                 menuBar.cancelExpandAnimation();
