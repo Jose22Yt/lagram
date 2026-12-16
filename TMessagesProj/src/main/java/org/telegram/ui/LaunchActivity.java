@@ -297,10 +297,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private final ArrayList<BaseFragment> layerFragmentsStack = new ArrayList<>();
     private final ArrayList<BaseFragment> rightFragmentsStack = new ArrayList<>();
     private ViewTreeObserver.OnGlobalLayoutListener onGlobalLayoutListener;
-    private ViewTreeObserver.OnPreDrawListener coldStartPreDrawListener;
-    private Runnable coldStartReleaseRunnable;
-    private NotificationCenter.NotificationCenterDelegate coldStartDialogsObserver;
-    private int coldStartObserverAccount = -1;
     private ArrayList<Parcelable> importingStickers;
     private ArrayList<String> importingStickersEmoji;
     private String importingStickersSoftware;
@@ -479,65 +475,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
-        if (UserConfig.getInstance(currentAccount).isClientActivated()
-                && !(SharedConfig.passcodeHash.length() != 0 && SharedConfig.appLocked)
-                && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
-            final long holdStartMs = SystemClock.elapsedRealtime();
-            final int holdAccount = currentAccount;
-            final boolean[] postLoadLayoutDone = new boolean[]{false};
-            coldStartObserverAccount = holdAccount;
-            coldStartDialogsObserver = (id, account, args) -> {
-                if (MessagesController.getInstance(holdAccount).dialogsLoaded) {
-                    if (frameLayout != null) {
-                        frameLayout.post(() -> {
-                            postLoadLayoutDone[0] = true;
-                            if (frameLayout != null) {
-                                frameLayout.invalidate();
-                            }
-                        });
-                    }
-                }
-            };
-            NotificationCenter.getInstance(holdAccount).addObserver(coldStartDialogsObserver, NotificationCenter.dialogsNeedReload);
-            coldStartPreDrawListener = new ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    final boolean timedOut = (SystemClock.elapsedRealtime() - holdStartMs) >= 1200L;
-                    final boolean loaded = MessagesController.getInstance(holdAccount).dialogsLoaded;
-                    if (loaded && !postLoadLayoutDone[0] && !timedOut) {
-                        postLoadLayoutDone[0] = true;
-                        frameLayout.invalidate();
-                        return false;
-                    }
-                    if (!loaded && !timedOut) {
-                        return false;
-                    }
-                    if (coldStartReleaseRunnable != null) {
-                        AndroidUtilities.cancelRunOnUIThread(coldStartReleaseRunnable);
-                        coldStartReleaseRunnable = null;
-                    }
-                    if (coldStartDialogsObserver != null && coldStartObserverAccount >= 0) {
-                        NotificationCenter.getInstance(coldStartObserverAccount).removeObserver(coldStartDialogsObserver, NotificationCenter.dialogsNeedReload);
-                        coldStartDialogsObserver = null;
-                        coldStartObserverAccount = -1;
-                    }
-                    final ViewTreeObserver vto = frameLayout.getViewTreeObserver();
-                    if (vto.isAlive()) {
-                        vto.removeOnPreDrawListener(this);
-                    }
-                    coldStartPreDrawListener = null;
-                    return true;
-                }
-            };
-            frameLayout.getViewTreeObserver().addOnPreDrawListener(coldStartPreDrawListener);
-            coldStartReleaseRunnable = () -> {
-                coldStartReleaseRunnable = null;
-                if (frameLayout != null) {
-                    frameLayout.invalidate();
-                }
-            };
-            AndroidUtilities.runOnUIThread(coldStartReleaseRunnable, 1210L);
-        }
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
 
@@ -7251,22 +7188,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (onGlobalLayoutListener != null) {
                 final View view = getWindow().getDecorView().getRootView();
                 view.getViewTreeObserver().removeOnGlobalLayoutListener(onGlobalLayoutListener);
-            }
-            if (coldStartReleaseRunnable != null) {
-                AndroidUtilities.cancelRunOnUIThread(coldStartReleaseRunnable);
-                coldStartReleaseRunnable = null;
-            }
-            if (coldStartDialogsObserver != null && coldStartObserverAccount >= 0) {
-                NotificationCenter.getInstance(coldStartObserverAccount).removeObserver(coldStartDialogsObserver, NotificationCenter.dialogsNeedReload);
-                coldStartDialogsObserver = null;
-                coldStartObserverAccount = -1;
-            }
-            if (coldStartPreDrawListener != null && frameLayout != null) {
-                final ViewTreeObserver vto = frameLayout.getViewTreeObserver();
-                if (vto.isAlive()) {
-                    vto.removeOnPreDrawListener(coldStartPreDrawListener);
-                }
-                coldStartPreDrawListener = null;
             }
         } catch (Exception e) {
             FileLog.e(e);
