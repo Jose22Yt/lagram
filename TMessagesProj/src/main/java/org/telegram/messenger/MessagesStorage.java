@@ -303,12 +303,12 @@ public class MessagesStorage extends BaseController {
             int tryCount = 0;
             while (!NativeLoader.loaded()) {
                 try {
-                    Thread.sleep(1000);
+                    Thread.sleep(15);
                 } catch (InterruptedException e) {
                     e.printStackTrace();
                 }
                 tryCount++;
-                if (tryCount > 5) {
+                if (tryCount > 300) {
                     break;
                 }
             }
