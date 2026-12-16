@@ -2900,32 +2900,41 @@ public class EmojiView extends FrameLayout implements
     }
 
     public void setBlurredBackgroundDrawableFactory(BlurredBackgroundDrawableViewFactory factory) {
+        final int pearlRole = org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL;
         if (backspaceButton != null) {
-            backspaceButton.setBackground(factory.create(backspaceButton)
+            BlurredBackgroundDrawable d = factory.create(backspaceButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
                 .setRadius(dp(18))
-                .setPadding(dp(6)));
+                .setPadding(dp(6));
+            d.setGlassLabRole(pearlRole, resourcesProvider);
+            backspaceButton.setBackground(d);
         }
 
         if (searchButton != null) {
-            searchButton.setBackground(factory.create(searchButton)
+            BlurredBackgroundDrawable d = factory.create(searchButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
                 .setRadius(dp(18))
-                .setPadding(dp(6)));
+                .setPadding(dp(6));
+            d.setGlassLabRole(pearlRole, resourcesProvider);
+            searchButton.setBackground(d);
         }
 
         if (typeTabs != null) {
-            typeTabs.setBackground(factory.create(typeTabs)
+            BlurredBackgroundDrawable d = factory.create(typeTabs)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
                 .setRadius(dp(18))
-                .setPadding(dp(6)));
+                .setPadding(dp(6));
+            d.setGlassLabRole(pearlRole, resourcesProvider);
+            typeTabs.setBackground(d);
         }
 
         if (stickerSettingsButton != null) {
-            stickerSettingsButton.setBackground(factory.create(stickerSettingsButton)
+            BlurredBackgroundDrawable d = factory.create(stickerSettingsButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
                 .setRadius(dp(18))
-                .setPadding(dp(6)));
+                .setPadding(dp(6));
+            d.setGlassLabRole(pearlRole, resourcesProvider);
+            stickerSettingsButton.setBackground(d);
         }
     }
 

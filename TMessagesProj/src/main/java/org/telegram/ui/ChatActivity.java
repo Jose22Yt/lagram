@@ -10781,8 +10781,12 @@ public class ChatActivity extends BaseFragment implements
             checkUi_topFade();
         });
 
-        topicsTabs.setSideMenuBackgroundDrawable(glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)));
-        topicsTabs.setTopMenuBackgroundDrawable(glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate)));
+        BlurredBackgroundDrawable topicsSideBg = glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate));
+        topicsSideBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, themeDelegate);
+        topicsTabs.setSideMenuBackgroundDrawable(topicsSideBg);
+        BlurredBackgroundDrawable topicsTopBg = glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate));
+        topicsTopBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, themeDelegate);
+        topicsTabs.setTopMenuBackgroundDrawable(topicsTopBg);
 
         int index = 8;
         topicsTabs.setCurrentTopic(getTopicId());
@@ -33031,10 +33035,12 @@ public class ChatActivity extends BaseFragment implements
 
             updateScrimSourceBitmap();
 
-            popupLayout.setBackground(scrimBlur3Factory.create(popupLayout, true)
+            BlurredBackgroundDrawable messageMenuGlass = scrimBlur3Factory.create(popupLayout, true)
                 .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
                 .setRadius(dp(12))
-                .setPadding(dp(8)));
+                .setPadding(dp(8));
+            messageMenuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            popupLayout.setBackground(messageMenuGlass);
 
             boolean addGap = false;
 
@@ -47177,11 +47183,13 @@ public class ChatActivity extends BaseFragment implements
 
             scrimPopupContainerLayout.setClipToOutline(true);
             scrimPopupContainerLayout.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(12)));
-            scrimPopupContainerLayout.setBackground(scrimBlur3Factory.create(scrimPopupContainerLayout, true)
+            BlurredBackgroundDrawable scrimPopupGlass = scrimBlur3Factory.create(scrimPopupContainerLayout, true)
                 .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourceProvider))
                 .setRadius(dp(12))
                 .setPadding(dp(8))
-                .setHasPadding(true));
+                .setHasPadding(true);
+            scrimPopupGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            scrimPopupContainerLayout.setBackground(scrimPopupGlass);
 
             float bottom = reactionsLayoutInBubble.y + button.y + AndroidUtilities.dp(28);
             float left = reactionsLayoutInBubble.x + button.x;

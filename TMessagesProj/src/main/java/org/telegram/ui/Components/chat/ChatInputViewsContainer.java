@@ -410,12 +410,12 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             } else {
                 if (centerPillGlassConfigured) {
                     centerPillGlassConfigured = false;
-                    blurredBackgroundDrawable.setGlassLabRole(0, null);
                     lastVisL = -1;
                     blurredBackgroundDrawable.clearReservedBounds();
                     blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
                     blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
                 }
+                blurredBackgroundDrawable.setGlassLabRole(PearlV4.CONTROL, pillResourcesProvider);
                 tmpRect.set(
                     Math.round(inputBubbleOffsetLeft),
                     0,

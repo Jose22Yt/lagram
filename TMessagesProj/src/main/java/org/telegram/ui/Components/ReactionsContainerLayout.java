@@ -632,14 +632,17 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             .setColorProvider(backgroundColorProvider)
             .setRadius(dp(24))
             .setPadding(dp(8));
+        this.blurredBackgroundDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
         this.blurredBackgroundDrawable1 = backgroundFactory.create(this, true)
             .setColorProvider(backgroundColorProvider)
             .setRadius(dp(8))
             .setPadding(dp(8));
+        this.blurredBackgroundDrawable1.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
         this.blurredBackgroundDrawable2 = backgroundFactory.create(this, true)
             .setColorProvider(backgroundColorProvider)
             .setRadius(dp(4))
             .setPadding(dp(8));
+        this.blurredBackgroundDrawable2.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
     }
 
 

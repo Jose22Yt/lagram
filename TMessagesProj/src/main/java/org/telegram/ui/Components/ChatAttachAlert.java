@@ -2679,6 +2679,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         BlurredBackgroundDrawable tabsViewBackground = iBlur3FactoryLiquidGlass.create(buttonsRecyclerViewWrapper, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
         tabsViewBackground.setRadius(dp(56 / 2f));
         tabsViewBackground.setPadding(dp(7));
+        tabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
         buttonsRecyclerViewWrapper.setBackground(tabsViewBackground);
         buttonsRecyclerView.setPadding(dp(11), dp(11), dp(11), dp(11));
         buttonsRecyclerView.setClipToOutline(true);
@@ -3010,6 +3011,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         captionContainerBg = iBlur3FactoryLiquidGlass.create(captionContainer, BlurredBackgroundProviderImpl.inputFieldDialogActivity(resourcesProvider));
         captionContainerBg.setRadius(dp(22));
         captionContainerBg.setPadding(dp(7));
+        captionContainerBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         captionContainer.setPadding(dp(7), dp(5), dp(7), dp(5));
 
         frameLayout2.setWillNotDraw(false);
@@ -3442,6 +3444,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         BlurredBackgroundDrawable drawable2 = iBlur3FactoryLiquidGlass.create(topCommentContainer, BlurredBackgroundProviderImpl.inputFieldDialogActivity(resourcesProvider));
         drawable2.setRadius(dp(22));
         drawable2.setPadding(dp(7));
+        drawable2.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         topCommentContainer.setBackground(drawable2);
         topCommentContainer.setPadding(dp(11), dp(9), dp(11), dp(9));
 
