@@ -1466,7 +1466,7 @@ public final class LagramSettingsComponents {
         }
 
         private void updateMenuPreview() {
-            int style = LagramConfig.messageFocusStyle;
+            int style = LagramConfig.messageFocusEnabled ? LagramConfig.messageFocusStyle : LagramConfig.FOCUS_STYLE_LIST;
             if (menuPreview != null && menuStyle != style) {
                 if (menuBar != null) {
                     menuBar.cancelExpandAnimation();
@@ -1486,10 +1486,11 @@ public final class LagramSettingsComponents {
             menuPreview = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), resourcesProvider);
             menuPreview.setFitItems(true);
             menuGlass = liveGlassFactory.create(menuPreview, BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider));
-            menuGlass.setRadius(dp(style == LagramConfig.FOCUS_STYLE_CAPSULE ? 22 : 18));
             menuGlass.setPadding(dp(4));
             menuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             menuPreview.setBackground(menuGlass);
+            // Set radius AFTER setBackground() because ActionBarPopupWindowLayout.setBackgroundDrawable resets it to dp(20)
+            menuGlass.setRadius(dp(style == LagramConfig.FOCUS_STYLE_CAPSULE ? 22 : 18));
             menuPreview.setPivotX(dp(18));
             menuPreview.setPivotY(0f);
 
@@ -1524,7 +1525,8 @@ public final class LagramSettingsComponents {
         private void updatePreview() {
             boolean enabled = LagramConfig.messageFocusEnabled;
             boolean blur = LagramConfig.messageFocusBlur;
-            boolean styleChanged = menuStyle != -1 && menuStyle != LagramConfig.messageFocusStyle;
+            int effectiveStyle = enabled ? LagramConfig.messageFocusStyle : LagramConfig.FOCUS_STYLE_LIST;
+            boolean styleChanged = menuStyle != -1 && menuStyle != effectiveStyle;
 
             updateMenuPreview();
 

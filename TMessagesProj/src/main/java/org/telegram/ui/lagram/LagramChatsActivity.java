@@ -187,25 +187,25 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.RealChatMessageFocusPreviewCell.Factory.of(ID_PREVIEW_CHAT_FOCUS));
             items.add(UItem.asShadow(null));
 
-            // 2. Enfoque de mensaje (Gemini CompactDropdown + clean UItem.asCheck switches)
+            // 2. Enfoque de mensaje (master toggle first; style + blur only active when Focus is enabled)
             items.add(UItem.asHeader("Enfoque de mensaje"));
-            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                    ID_FOCUS_STYLE,
-                    R.drawable.msg_list,
-                    LocaleController.getString(R.string.LagramMessageFocusStyle),
-                    getFocusStyleOptions(),
-                    Math.max(0, Math.min(2, LagramConfig.messageFocusStyle)),
-                    which -> {
-                        LagramConfig.setMessageFocusStyle(which);
-                        refreshLivePreviews();
-                        if (listView != null && listView.adapter != null) {
-                            listView.adapter.update(false);
-                        }
-                    }
-            ));
             items.add(UItem.asCheck(ID_FOCUS_ENABLED, LocaleController.getString(R.string.LagramMessageFocus))
                     .setChecked(LagramConfig.messageFocusEnabled));
             if (LagramConfig.messageFocusEnabled) {
+                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                        ID_FOCUS_STYLE,
+                        R.drawable.msg_list,
+                        LocaleController.getString(R.string.LagramMessageFocusStyle),
+                        getFocusStyleOptions(),
+                        Math.max(0, Math.min(2, LagramConfig.messageFocusStyle)),
+                        which -> {
+                            LagramConfig.setMessageFocusStyle(which);
+                            refreshLivePreviews();
+                            if (listView != null && listView.adapter != null) {
+                                listView.adapter.update(false);
+                            }
+                        }
+                ));
                 items.add(UItem.asCheck(ID_FOCUS_BLUR, LocaleController.getString(R.string.LagramMessageFocusBlur))
                         .setChecked(LagramConfig.messageFocusBlur));
             }
