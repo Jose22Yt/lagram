@@ -9297,10 +9297,12 @@ public class ChatActivity extends BaseFragment implements
         }
 
         checkUi_topPanelLayoutWidth();
-        topPanelLayout.setBlurredBackground(glassBackgroundDrawableFactory.create(topPanelLayout)
+        BlurredBackgroundDrawable chatTopPanelGlass = glassBackgroundDrawableFactory.create(topPanelLayout)
             .setColorProvider(BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate))
             .setRadius(dp(18))
-            .setPadding(dp(7)));
+            .setPadding(dp(7));
+        chatTopPanelGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, themeDelegate);
+        topPanelLayout.setBlurredBackground(chatTopPanelGlass);
 
         if (chatMode == MODE_SEARCH) {
             animatorSearchResultAsListVisibility.setValue(true, false);

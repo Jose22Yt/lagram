@@ -1267,6 +1267,7 @@ public final class LagramMusicPlusHelper {
         private void bindNativeGlass(View view, float radiusDp) {
             BlurredBackgroundDrawable d = playerGlassFactory.create(view, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
             d.setRadius(dp(radiusDp));
+            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             view.setBackground(d);
             playerGlassDrawables.add(d);
         }
@@ -1885,7 +1886,9 @@ public final class LagramMusicPlusHelper {
             } else {
                 miniCover.setImageResource(R.drawable.music_empty);
                 miniCover.setScaleType(ImageView.ScaleType.CENTER);
-                miniCover.setBackground(lyricsGlassFactory.create(miniCover, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(10)));
+                BlurredBackgroundDrawable miniCoverGlass = lyricsGlassFactory.create(miniCover, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(10));
+            miniCoverGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            miniCover.setBackground(miniCoverGlass);
             }
             headerRow.addView(miniCover, LayoutHelper.createLinear(44, 44, 0, 0, 12, 0));
 
@@ -1917,7 +1920,9 @@ public final class LagramMusicPlusHelper {
             syncBadge.setTypeface(AndroidUtilities.bold());
             syncBadge.setTextColor(normalTextColor);
             syncBadge.setPadding(dp(10), dp(5), dp(10), dp(5));
-            syncBadge.setBackground(lyricsGlassFactory.create(syncBadge, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(14)));
+            BlurredBackgroundDrawable syncBadgeGlass = lyricsGlassFactory.create(syncBadge, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(14));
+            syncBadgeGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            syncBadge.setBackground(syncBadgeGlass);
             syncBadge.setVisibility(View.GONE);
             headerRow.addView(syncBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
 
@@ -1926,7 +1931,9 @@ public final class LagramMusicPlusHelper {
             closeBtn.setImageResource(R.drawable.ic_ab_back);
             closeBtn.setRotation(-90f);
             closeBtn.setColorFilter(new PorterDuffColorFilter(normalTextColor, PorterDuff.Mode.SRC_IN));
-            closeBtn.setBackground(lyricsGlassFactory.create(closeBtn, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(19)));
+            BlurredBackgroundDrawable closeBtnGlass = lyricsGlassFactory.create(closeBtn, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(19));
+            closeBtnGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            closeBtn.setBackground(closeBtnGlass);
             ScaleStateListAnimator.apply(closeBtn, 0.08f, 1.5f);
             closeBtn.setOnClickListener(v -> dismiss());
             headerRow.addView(closeBtn, LayoutHelper.createLinear(38, 38));
@@ -1956,7 +1963,9 @@ public final class LagramMusicPlusHelper {
             miniControls.setOrientation(LinearLayout.HORIZONTAL);
             miniControls.setGravity(Gravity.CENTER);
             miniControls.setPadding(dp(18), dp(8), dp(18), dp(8));
-            miniControls.setBackground(lyricsGlassFactory.create(miniControls, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(28)));
+            BlurredBackgroundDrawable miniControlsGlass = lyricsGlassFactory.create(miniControls, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(28));
+            miniControlsGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            miniControls.setBackground(miniControlsGlass);
 
             TransportGlyphView miniPrev = new TransportGlyphView(context, TransportGlyphView.TYPE_PREV);
             miniPrev.setIconColor(normalTextColor);
