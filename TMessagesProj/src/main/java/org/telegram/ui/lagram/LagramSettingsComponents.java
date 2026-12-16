@@ -1183,6 +1183,7 @@ public final class LagramSettingsComponents {
         private float focusProgress = 1f;
         private float lastAppliedBlurRadius = -1f;
         private SpringAnimation focusSpring;
+        private ColorMatrixColorFilter focusSatFilter;
 
         private final class FocusBackdropBlurSource implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner {
             private RenderNode blurNode;
@@ -1357,6 +1358,7 @@ public final class LagramSettingsComponents {
             reactionsGlass = liveGlassFactory.create(reactionsPill, BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider));
             reactionsGlass.setRadius(dp(20));
             reactionsGlass.setPadding(dp(2));
+            reactionsGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             reactionsPill.setBackground(reactionsGlass);
             for (int i = 0; i < PREVIEW_REACTIONS.length; i++) {
                 TextView emojiView = new TextView(context);
@@ -1364,6 +1366,16 @@ public final class LagramSettingsComponents {
                 emojiView.setIncludeFontPadding(false);
                 emojiView.setGravity(Gravity.CENTER);
                 emojiView.setText(Emoji.replaceEmoji(PREVIEW_REACTIONS[i], emojiView.getPaint().getFontMetricsInt(), false));
+                emojiView.setClickable(true);
+                emojiView.setOnClickListener(ev -> {
+                    ev.animate().cancel();
+                    ev.animate().scaleX(1.28f).scaleY(1.28f).setDuration(90).withEndAction(() -> {
+                        ev.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                        if (userFocused) {
+                            togglePreviewFocus(false);
+                        }
+                    }).start();
+                });
                 reactionsPill.addView(emojiView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 24,
                         Gravity.CENTER_VERTICAL, i == 0 ? 0 : 10, 0, 0, 0));
             }
@@ -1383,16 +1395,23 @@ public final class LagramSettingsComponents {
             userFocused = lastFocusEnabled;
             focusProgress = userFocused ? 1f : 0f;
 
-            // Tap preview to interactively toggle real focus spring + hardware blur + real menu
+            // Tap preview (or bubble) to interactively open/close exactly like in real chats
             setClickable(true);
-            setOnClickListener(v -> {
-                if (!LagramConfig.messageFocusEnabled) {
-                    animateFocusTo(0f);
-                    return;
+            setOnClickListener(v -> togglePreviewFocus(!userFocused));
+        }
+
+        private void togglePreviewFocus(boolean open) {
+            userFocused = open;
+            if (!LagramConfig.messageFocusEnabled) {
+                if (focusSpring != null) {
+                    focusSpring.cancel();
+                    focusSpring = null;
                 }
-                userFocused = !userFocused;
-                animateFocusTo(userFocused ? 1f : 0f);
-            });
+                focusProgress = open ? 1f : 0f;
+                applyFocusVisuals();
+                return;
+            }
+            animateFocusTo(open ? 1f : 0f);
         }
 
         private static ChatMessageCell createInertChatCell(Context context, int account, Theme.ResourcesProvider resourcesProvider) {
@@ -1458,21 +1477,25 @@ public final class LagramSettingsComponents {
             menuPreview = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), resourcesProvider);
             menuPreview.setFitItems(true);
             menuGlass = liveGlassFactory.create(menuPreview, BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider));
-            menuGlass.setRadius(dp(style == LagramConfig.FOCUS_STYLE_CAPSULE ? 22 : 14));
+            menuGlass.setRadius(dp(style == LagramConfig.FOCUS_STYLE_CAPSULE ? 22 : 18));
             menuGlass.setPadding(dp(4));
+            menuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             menuPreview.setBackground(menuGlass);
+            menuPreview.setPivotX(dp(18));
+            menuPreview.setPivotY(0f);
 
             int[] strings = style == LagramConfig.FOCUS_STYLE_LIST
-                    ? new int[]{R.string.Reply, R.string.Copy, R.string.Forward}
-                    : new int[]{R.string.Reply, R.string.Copy, R.string.Forward, R.string.Delete};
+                    ? new int[]{R.string.Reply, R.string.Copy, R.string.Forward, R.string.LagramDeleteFromDevice}
+                    : new int[]{R.string.Reply, R.string.Copy, R.string.Forward, R.string.Delete, R.string.LagramDeleteFromDevice};
             int[] icons = style == LagramConfig.FOCUS_STYLE_LIST
-                    ? new int[]{R.drawable.msg_reply_small, R.drawable.msg_copy, R.drawable.msg_forward}
-                    : new int[]{R.drawable.msg_reply_small, R.drawable.msg_copy, R.drawable.msg_forward, R.drawable.msg_delete};
+                    ? new int[]{R.drawable.msg_reply_small, R.drawable.msg_copy, R.drawable.msg_forward, R.drawable.msg_clearcache}
+                    : new int[]{R.drawable.msg_reply_small, R.drawable.msg_copy, R.drawable.msg_forward, R.drawable.msg_delete, R.drawable.msg_clearcache};
             int rowH = style == LagramConfig.FOCUS_STYLE_LIST ? 38 : 44;
             ActionBarMenuSubItem[] actions = new ActionBarMenuSubItem[strings.length];
             for (int i = 0; i < actions.length; i++) {
                 actions[i] = new ActionBarMenuSubItem(getContext(), i == 0, i == actions.length - 1, resourcesProvider);
                 actions[i].setTextAndIcon(LocaleController.getString(strings[i]), icons[i]);
+                actions[i].setOnClickListener(v -> togglePreviewFocus(false));
                 menuPreview.addView(actions[i], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, rowH));
             }
             foregroundStage.addView(menuPreview, LayoutHelper.createLinear(
@@ -1498,15 +1521,38 @@ public final class LagramSettingsComponents {
 
             if (enabled != lastFocusEnabled) {
                 lastFocusEnabled = enabled;
-                userFocused = enabled;
-                animateFocusTo(enabled ? 1f : 0f);
-            } else if (styleChanged && enabled) {
                 userFocused = true;
-                focusProgress = 0.65f;
-                animateFocusTo(1f);
+                if (enabled) {
+                    focusProgress = 0f;
+                    applyFocusVisuals();
+                    animateFocusTo(1f);
+                } else {
+                    if (focusSpring != null) {
+                        focusSpring.cancel();
+                        focusSpring = null;
+                    }
+                    focusProgress = 1f;
+                    applyFocusVisuals();
+                }
+            } else if (styleChanged) {
+                userFocused = true;
+                if (enabled) {
+                    focusProgress = 0f;
+                    applyFocusVisuals();
+                    animateFocusTo(1f);
+                } else {
+                    focusProgress = 1f;
+                    applyFocusVisuals();
+                }
             } else if (blur != lastFocusBlur) {
                 lastFocusBlur = blur;
-                applyFocusVisuals();
+                if (enabled && userFocused) {
+                    focusProgress = 0f;
+                    applyFocusVisuals();
+                    animateFocusTo(1f);
+                } else {
+                    applyFocusVisuals();
+                }
             } else {
                 applyFocusVisuals();
             }
@@ -1538,52 +1584,77 @@ public final class LagramSettingsComponents {
             if (focusSpring != null) {
                 focusSpring.cancel();
             }
-            focusSpring = new SpringAnimation(new FloatValueHolder(focusProgress * 1000f));
-            focusSpring.setSpring(new SpringForce(target * 1000f)
-                    .setStiffness(380f)
-                    .setDampingRatio(0.82f));
+            // Exact same SpringAnimation physics as LagramMessageFocusLayout / LagramMessageFocusController in chats
+            focusSpring = new SpringAnimation(new FloatValueHolder(focusProgress));
+            SpringForce force = new SpringForce(target);
+            force.setStiffness(LagramConfig.getFocusSpringStiffness());
+            force.setDampingRatio(LagramConfig.getFocusSpringDamping());
+            focusSpring.setSpring(force);
+            focusSpring.setMinimumVisibleChange(0.002f);
             focusSpring.addUpdateListener((animation, value, velocity) -> {
-                focusProgress = Utilities.clamp(value / 1000f, 0f, 1f);
+                focusProgress = value;
                 applyFocusVisuals();
+            });
+            focusSpring.addEndListener((animation, canceled, value, velocity) -> {
+                focusSpring = null;
+                if (!canceled) {
+                    focusProgress = target;
+                    applyFocusVisuals();
+                }
             });
             focusSpring.start();
         }
 
         private void applyFocusVisuals() {
-            final float p = focusProgress;
-            final boolean allowBlur = LagramConfig.messageFocusEnabled && LagramConfig.messageFocusBlur;
+            final float rawP = focusProgress;
+            final float clampedP = Utilities.clamp(rawP, 1f, 0f);
+            final boolean focusMode = LagramConfig.messageFocusEnabled;
+            final boolean allowBlur = focusMode && LagramConfig.messageFocusBlur;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                float radius = allowBlur ? dp(10) * p : 0f;
+                float radius = allowBlur ? dp(14) * clampedP : 0f;
                 if (Math.abs(radius - lastAppliedBlurRadius) > 0.25f || (radius <= 0.5f && lastAppliedBlurRadius > 0.5f)) {
                     lastAppliedBlurRadius = radius;
                     if (radius > 0.5f) {
-                        backgroundLayer.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+                        if (focusSatFilter == null) {
+                            ColorMatrix cm = new ColorMatrix();
+                            cm.setSaturation(1.8f);
+                            focusSatFilter = new ColorMatrixColorFilter(cm);
+                        }
+                        backgroundLayer.setRenderEffect(RenderEffect.createColorFilterEffect(
+                                focusSatFilter,
+                                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+                        ));
                     } else {
                         backgroundLayer.setRenderEffect(null);
                     }
                 }
             }
-            dimOverlay.setAlpha(0.24f * p);
+            dimOverlay.setAlpha((focusMode ? 0.34f : 0.16f) * clampedP);
 
-            float bubbleScale = 1f + 0.025f * p;
+            float bubbleScale = focusMode ? (1f + 0.025f * rawP) : 1f;
             focalCell.setScaleX(bubbleScale);
             focalCell.setScaleY(bubbleScale);
-            focalCell.setTranslationY(-dp(1.5f) * p);
+            focalCell.setTranslationY(focusMode ? (-dp(2f) * rawP) : 0f);
             foregroundStage.invalidate();
 
-            reactionsPill.setAlpha(p);
-            float reactScale = 0.88f + 0.12f * p;
+            float enterAlpha = Utilities.clamp(rawP * 5.0f, 1.0f, 0.0f);
+            boolean visible = enterAlpha > 0.01f;
+
+            reactionsPill.setVisibility(visible ? VISIBLE : INVISIBLE);
+            reactionsPill.setAlpha(enterAlpha);
+            float reactScale = focusMode ? Math.max(0.01f, 0.84f + 0.16f * rawP) : 1f;
             reactionsPill.setScaleX(reactScale);
             reactionsPill.setScaleY(reactScale);
-            reactionsPill.setTranslationY(dp(4) * (1f - p));
+            reactionsPill.setTranslationY(focusMode ? (dp(6) * (1f - clampedP)) : 0f);
 
             if (menuPreview != null) {
-                float menuAlpha = LagramConfig.messageFocusEnabled ? p : 0.94f;
-                menuPreview.setAlpha(menuAlpha);
-                float menuScale = LagramConfig.messageFocusEnabled ? (0.92f + 0.08f * p) : 1f;
+                menuPreview.setVisibility(visible ? VISIBLE : INVISIBLE);
+                // Exact LagramMessageFocusLayout.applyEnterProgress formula (allows real spring overshoot)
+                float menuScale = focusMode ? Math.max(0.01f, 0.01f + 0.99f * rawP) : 1f;
+                menuPreview.setAlpha(enterAlpha);
                 menuPreview.setScaleX(menuScale);
                 menuPreview.setScaleY(menuScale);
-                menuPreview.setTranslationY(-dp(4) * (1f - p));
+                menuPreview.setTranslationY(0f);
             }
         }
 
