@@ -2626,6 +2626,9 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                     customEmojiReactionsIconView.setOnClickListener(v -> {
                         showCustomEmojiReactionDialog();
                     });
+                    customReactionsContainer.setOnClickListener(v -> {
+                        showCustomEmojiReactionDialog();
+                    });
                     view = customReactionsContainer;
                     break;
             }

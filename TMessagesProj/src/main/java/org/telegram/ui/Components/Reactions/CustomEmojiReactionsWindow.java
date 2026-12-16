@@ -31,6 +31,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
@@ -43,6 +44,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageReceiver;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
@@ -110,6 +112,7 @@ public class CustomEmojiReactionsWindow {
     private int account;
     private boolean cascadeAnimation;
     private ValueAnimator valueAnimator;
+    private ViewTreeObserver.OnPreDrawListener pendingPreDrawListener;
     private final int type;
 
     public CustomEmojiReactionsWindow(int type, BaseFragment baseFragment, List<ReactionsLayoutInBubble.VisibleReaction> reactions, HashSet<ReactionsLayoutInBubble.VisibleReaction> selectedReactions, ReactionsContainerLayout reactionsContainerLayout, Theme.ResourcesProvider resourcesProvider, boolean forceAttachToParent) {
@@ -306,12 +309,31 @@ public class CustomEmojiReactionsWindow {
         this.reactionsContainerLayout = reactionsContainerLayout;
         reactionsContainerLayout.setOnSwitchedToLoopView(() -> containerView.invalidate()); //fixed emoji freeze
         reactionsContainerLayout.prepareAnimation(true);
-        AndroidUtilities.runOnUIThread(() -> {
+        final Runnable startEnterTransition = () -> {
+            if (dismissed || isShowing) {
+                return;
+            }
             isShowing = true;
             containerView.invalidate();
             reactionsContainerLayout.prepareAnimation(false);
             createTransition(true);
-        }, 50);
+        };
+        pendingPreDrawListener = new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (containerView.getMeasuredWidth() <= 0 || containerView.getMeasuredHeight() <= 0) {
+                    return true;
+                }
+                final ViewTreeObserver vto = containerView.getViewTreeObserver();
+                if (vto.isAlive()) {
+                    vto.removeOnPreDrawListener(this);
+                }
+                pendingPreDrawListener = null;
+                startEnterTransition.run();
+                return true;
+            }
+        };
+        containerView.getViewTreeObserver().addOnPreDrawListener(pendingPreDrawListener);
         if (type != TYPE_MESSAGE_EFFECTS) {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 7);
         }
@@ -444,11 +466,18 @@ public class CustomEmojiReactionsWindow {
         notificationsLocker.lock();
         if (valueAnimator != null) {
             valueAnimator.cancel();
+            valueAnimator = null;
+        }
+        if (!enter && !animators.isEmpty()) {
+            for (int i = animators.size() - 1; i >= 0; i--) {
+                animators.get(i).cancel();
+            }
+            animators.clear();
         }
         transition = true;
-        valueAnimator = type == TYPE_STICKER_SET_EMOJI ? ValueAnimator.ofFloat(enterTransitionProgress, enter ? 1f : 0) : StableAnimator.ofFloat(enterTransitionProgress, enter ? 1f : 0);
-        valueAnimator.addUpdateListener(animation -> {
-            valueAnimator = null;
+        final ValueAnimator animator = type == TYPE_STICKER_SET_EMOJI ? ValueAnimator.ofFloat(enterTransitionProgress, enter ? 1f : 0) : StableAnimator.ofFloat(enterTransitionProgress, enter ? 1f : 0);
+        valueAnimator = animator;
+        animator.addUpdateListener(animation -> {
             enterTransitionProgress = (float) animation.getAnimatedValue();
             updateContainersAlpha();
             updateContentPosition();
@@ -465,17 +494,32 @@ public class CustomEmojiReactionsWindow {
         if (!enter) {
             syncReactionFrames();
         }
-        valueAnimator.addListener(new AnimatorListenerAdapter() {
+        animator.addListener(new AnimatorListenerAdapter() {
+            private boolean canceled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                canceled = true;
+                if (valueAnimator == animation) {
+                    valueAnimator = null;
+                }
+            }
 
             @Override
             public void onAnimationEnd(Animator animation) {
+                if (valueAnimator == animation) {
+                    valueAnimator = null;
+                }
+                if (canceled) {
+                    return;
+                }
+                enterTransitionProgress = enter ? 1f : 0f;
                 updateContainersAlpha();
                 updateContentPosition();
                 checkAnimationEnd(enter);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     selectAnimatedEmojiDialog.invalidateOutline();
                 }
-                enterTransitionProgress = enter ? 1f : 0f;
                 if (enter) {
                     enterTransitionFinished = true;
                     containerView.invalidate();
@@ -485,30 +529,29 @@ public class CustomEmojiReactionsWindow {
                     reactionsContainerLayout.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                     reactionsContainerLayout.setSkipDraw(false);
                     removeView();
-                    Runtime.getRuntime().gc(); //to prevent garbage collection when reopening
                     reactionsContainerLayout.setCustomEmojiReactionsBackground(type != TYPE_STICKER_SET_EMOJI && type != TYPE_MESSAGE_EFFECTS);
                 }
                 transition = false;
             }
         });
 
+        final int speed = LagramConfig.animationSpeed;
         if (type == TYPE_STICKER_SET_EMOJI) {
-            valueAnimator.setDuration(420);
-            valueAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            animator.setDuration(speed == LagramConfig.ANIM_SPEED_INSTANT ? 180 : 320);
+            animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         } else if (cascadeAnimation) {
-            valueAnimator.setDuration(450);
-            valueAnimator.setInterpolator(new OvershootInterpolator(0.5f));
+            animator.setDuration(speed == LagramConfig.ANIM_SPEED_INSTANT ? 160 : (speed == LagramConfig.ANIM_SPEED_FAST ? 300 : 350));
+            animator.setInterpolator(new OvershootInterpolator(0.5f));
         } else {
-            valueAnimator.setDuration(350);
-            valueAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
+            animator.setDuration(speed == LagramConfig.ANIM_SPEED_INSTANT ? 150 : (speed == LagramConfig.ANIM_SPEED_FAST ? 240 : 280));
+            animator.setInterpolator(CubicBezierInterpolator.DEFAULT);
         }
         containerView.invalidate();
         switchLayerType(true);
         if (!enter) {
             reactionsContainerLayout.isHiddenNextReaction = true;
             reactionsContainerLayout.invalidate();
-            valueAnimator.setStartDelay(30);
-            valueAnimator.start();
+            animator.start();
         } else {
             reactionsContainerLayout.setCustomEmojiReactionsBackground(false);
             final ValueAnimator finalAnimator = valueAnimator;
@@ -688,6 +731,26 @@ public class CustomEmojiReactionsWindow {
     }
 
     public void removeView() {
+        if (pendingPreDrawListener != null && containerView != null) {
+            final ViewTreeObserver vto = containerView.getViewTreeObserver();
+            if (vto.isAlive()) {
+                vto.removeOnPreDrawListener(pendingPreDrawListener);
+            }
+            pendingPreDrawListener = null;
+        }
+        if (valueAnimator != null) {
+            valueAnimator.cancel();
+            valueAnimator = null;
+        }
+        if (!animators.isEmpty()) {
+            for (int i = animators.size() - 1; i >= 0; i--) {
+                animators.get(i).cancel();
+            }
+            animators.clear();
+        }
+        if (blurredBackgroundDrawable != null) {
+            blurredBackgroundDrawable.discardDisplayList();
+        }
         if (type != TYPE_MESSAGE_EFFECTS) {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 7);
         }
@@ -864,6 +927,9 @@ public class CustomEmojiReactionsWindow {
         float enterTransitionScalePy = 0;
 
         private final Path clipPath = new Path();
+        private int lastBlurLeft = Integer.MIN_VALUE, lastBlurTop, lastBlurRight, lastBlurBottom;
+        private float lastBlurRadius = -1f;
+        private int lastBlurAlpha = -1;
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
@@ -891,9 +957,25 @@ public class CustomEmojiReactionsWindow {
                     AndroidUtilities.rectTmp.round(AndroidUtilities.rectTmp2);
                     AndroidUtilities.rectTmp2.inset(-dp(8), -dp(8));
 
-                    blurredBackgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    blurredBackgroundDrawable.setAlpha(backgroundPaint.getAlpha());
-                    blurredBackgroundDrawable.setRadius(radius);
+                    if (AndroidUtilities.rectTmp2.left != lastBlurLeft
+                            || AndroidUtilities.rectTmp2.top != lastBlurTop
+                            || AndroidUtilities.rectTmp2.right != lastBlurRight
+                            || AndroidUtilities.rectTmp2.bottom != lastBlurBottom) {
+                        lastBlurLeft = AndroidUtilities.rectTmp2.left;
+                        lastBlurTop = AndroidUtilities.rectTmp2.top;
+                        lastBlurRight = AndroidUtilities.rectTmp2.right;
+                        lastBlurBottom = AndroidUtilities.rectTmp2.bottom;
+                        blurredBackgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
+                    }
+                    final int bgAlpha = backgroundPaint.getAlpha();
+                    if (bgAlpha != lastBlurAlpha) {
+                        lastBlurAlpha = bgAlpha;
+                        blurredBackgroundDrawable.setAlpha(bgAlpha);
+                    }
+                    if (Math.abs(radius - lastBlurRadius) > 0.25f) {
+                        lastBlurRadius = radius;
+                        blurredBackgroundDrawable.setRadius(radius);
+                    }
                     blurredBackgroundDrawable.draw(canvas);
                 } else {
                     shadow.draw(canvas);
@@ -901,12 +983,15 @@ public class CustomEmojiReactionsWindow {
                 }
             }
             if (reactionsContainerLayout.hintView != null) {
-                canvas.save();
-                canvas.translate(drawingRect.left, drawingRect.top + reactionsContainerLayout.hintView.getY() - (type == TYPE_TAGS || type == TYPE_STICKER_SET_EMOJI || type == TYPE_MESSAGE_EFFECTS ? reactionsContainerLayout.rect.top : 0));
-                canvas.saveLayerAlpha( 0, 0, reactionsContainerLayout.hintView.getMeasuredWidth(), reactionsContainerLayout.hintView.getMeasuredHeight(), (int) (255 * reactionsContainerLayout.hintView.getAlpha() * (1f - enterTransitionProgress)), Canvas.ALL_SAVE_FLAG);
-                reactionsContainerLayout.hintView.draw(canvas);
-                canvas.restore();
-                canvas.restore();
+                final int hintAlpha = (int) (255 * reactionsContainerLayout.hintView.getAlpha() * (1f - progressClpamped));
+                if (hintAlpha > 0) {
+                    canvas.save();
+                    canvas.translate(drawingRect.left, drawingRect.top + reactionsContainerLayout.hintView.getY() - (type == TYPE_TAGS || type == TYPE_STICKER_SET_EMOJI || type == TYPE_MESSAGE_EFFECTS ? reactionsContainerLayout.rect.top : 0));
+                    canvas.saveLayerAlpha(0, 0, reactionsContainerLayout.hintView.getMeasuredWidth(), reactionsContainerLayout.hintView.getMeasuredHeight(), hintAlpha, Canvas.ALL_SAVE_FLAG);
+                    reactionsContainerLayout.hintView.draw(canvas);
+                    canvas.restore();
+                    canvas.restore();
+                }
             }
 
             float rightDelta = drawingRect.left - reactionsContainerLayout.rect.left + (drawingRect.width() - reactionsContainerLayout.rect.width());
@@ -1096,11 +1181,15 @@ public class CustomEmojiReactionsWindow {
                             invalidate();
                         }
                     } else {
-                        canvas.translate(child.getX() + drawingRect.width() - reactionsContainerLayout.rect.width(), child.getY() + fromRect.top - drawingRect.top);
-                        canvas.saveLayerAlpha(0, 0, child.getMeasuredWidth(), child.getMeasuredHeight(), (int) (255 * (1f - progressClpamped)), Canvas.ALL_SAVE_FLAG);
-                        canvas.scale(1f - enterTransitionProgress, 1f - enterTransitionProgress, child.getMeasuredWidth() >> 1, child.getMeasuredHeight() >> 1);
-                        child.draw(canvas);
-                        canvas.restore();
+                        final int arrowAlpha = (int) (255 * (1f - progressClpamped));
+                        final float arrowScale = 1f - progressClpamped;
+                        if (arrowAlpha > 0 && arrowScale > 0.01f) {
+                            canvas.translate(child.getX() + drawingRect.width() - reactionsContainerLayout.rect.width(), child.getY() + fromRect.top - drawingRect.top);
+                            canvas.saveLayerAlpha(0, 0, child.getMeasuredWidth(), child.getMeasuredHeight(), arrowAlpha, Canvas.ALL_SAVE_FLAG);
+                            canvas.scale(arrowScale, arrowScale, child.getMeasuredWidth() >> 1, child.getMeasuredHeight() >> 1);
+                            child.draw(canvas);
+                            canvas.restore();
+                        }
                     }
                     canvas.restore();
                 }
