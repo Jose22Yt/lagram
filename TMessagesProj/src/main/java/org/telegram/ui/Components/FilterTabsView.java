@@ -1938,6 +1938,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private Paint lagramIdlePillFillPaint;
+    private final org.telegram.ui.Components.blur3.drawable.PearlV4 lagramPearlIdlePill = new org.telegram.ui.Components.blur3.drawable.PearlV4();
     private Paint lagramIdlePillStrokePaint;
     private Paint lagramGlassSheenPaint;
     private android.graphics.LinearGradient lagramGlassSheenShader;
@@ -2012,8 +2013,9 @@ public class FilterTabsView extends FrameLayout {
                 continue;
             }
             AndroidUtilities.rectTmp.set(left, y, right, y + pillH);
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, lagramIdlePillFillPaint);
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, lagramIdlePillStrokePaint);
+            final int pearlAlpha = Math.max(0, Math.min(255, Math.round(255f * alphaScale)));
+            lagramPearlIdlePill.draw(null, canvas, AndroidUtilities.rectTmp, radius,
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, isDark, pearlAlpha);
         }
         canvas.restore();
     }

@@ -543,6 +543,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 BlurredBackgroundProviderImpl.topPanel(resourceProvider));
         background.setPadding(dp(8));
         background.setRadius(dp(22));
+        background.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
         saveInterestsPill.setBackground(background);
         ScaleStateListAnimator.apply(saveInterestsPill, .02f, 1.2f);
         saveInterestsButton = new ButtonWithCounterView(context, resourceProvider);
@@ -4002,10 +4003,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return super.onInterceptTouchEvent(ev);
             }
         };
-        view.setBlurredBackground(getBaseSimpleGlass().factory.create(view)
+        BlurredBackgroundDrawable newsTabsGlass = getBaseSimpleGlass().factory.create(view)
             .setColorProvider(headerGlassColors(true))
             .setRadius(dp(18))
-            .setPadding(dp(6.666f)));
+            .setPadding(dp(6.666f));
+        newsTabsGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+        view.setBlurredBackground(newsTabsGlass);
         view.setPadding(0, dp(7), 0, dp(7));
         view.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
             @Override public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {

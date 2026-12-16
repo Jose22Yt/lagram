@@ -3512,6 +3512,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             BlurredBackgroundDrawable topPanelLayoutBackground = iBlur3FactoryLiquidGlass.create(topPanelLayout, glassColors);
             topPanelLayoutBackground.setRadius(dp(24));
             topPanelLayoutBackground.setPadding(dp(7));
+            topPanelLayoutBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             topPanelLayout.setBlurredBackground(topPanelLayoutBackground);
 
             fragmentContextViewWrapper = new FrameLayout(context);
@@ -3565,6 +3566,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(scrollSlidingTextTabStrip, glassColors);
             filterTabsViewBackground.setRadius(dp(22));
             filterTabsViewBackground.setPadding(dp(6.666f));
+            filterTabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             scrollSlidingTextTabStrip.setPadding(dp(4), dp(6), dp(4), dp(6));
             scrollSlidingTextTabStrip.setClipToPadding(false);
             scrollSlidingTextTabStrip.setBackground(null);
@@ -3620,6 +3622,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (simpleActionBar == null) {
                 // the selection takes the place of the tabs: the same glass pill
                 final BlurredBackgroundDrawable actionModeBackground = iBlur3FactoryLiquidGlass.create(actionModeLayout, glassColors);
+                actionModeBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
                 actionModeBackground.setRadius(dp(18));
                 actionModeBackground.setPadding(dp(6.666f));
                 actionModeLayout.setBackground(actionModeBackground);

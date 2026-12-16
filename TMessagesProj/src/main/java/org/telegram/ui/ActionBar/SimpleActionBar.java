@@ -182,6 +182,15 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         glassDone = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassSearchClose = factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6));
         glassTitle = titleGlass ? factory.create(this).setColorProvider(buttonsColors).setRadius(dp(23)).setPadding(dp(6)) : null;
+        final int pearlRole = org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL;
+        lagramGlassTitle.setGlassLabRole(pearlRole, resourcesProvider);
+        if (buttonsGlassFactory == null) {
+            glassBack.setGlassLabRole(pearlRole, resourcesProvider);
+            glassMenu.setGlassLabRole(pearlRole, resourcesProvider);
+            glassDone.setGlassLabRole(pearlRole, resourcesProvider);
+            glassSearchClose.setGlassLabRole(pearlRole, resourcesProvider);
+            if (glassTitle != null) glassTitle.setGlassLabRole(pearlRole, resourcesProvider);
+        }
         glassMenuRadius = dp(23);
         invalidate();
     }
@@ -325,7 +334,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (factory == null) {
             return null;
         }
-        return factory.create(owner).setColorProvider(glassColorProvider).setRadius(dp(23)).setPadding(dp(6));
+        BlurredBackgroundDrawable d = factory.create(owner).setColorProvider(glassColorProvider).setRadius(dp(23)).setPadding(dp(6));
+        if (menuGlassFactory == null) {
+            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+        }
+        return d;
     }
 
     /* Menu overlay */

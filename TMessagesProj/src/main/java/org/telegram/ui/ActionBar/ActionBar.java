@@ -254,15 +254,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 .setColorProvider(colorProvider)
                 .setRadius(dp(23))
                 .setPadding(dp(6));
+        final int lab = org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL;
         if (separatedChatHeader) {
-            final int lab = org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL;
             glassDrawable.setRadius(dp(22));
             glassDrawableBack.setRadius(dp(22));
             glassDrawableMenu.setRadius(dp(22));
-            glassDrawable.setGlassLabRole(lab, resourcesProvider);
-            glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
-            glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);
         }
+        glassDrawable.setGlassLabRole(lab, resourcesProvider);
+        glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
+        glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);
 
         if (menu != null) {
             menu.setTranslationX(-dp(10));
@@ -2395,7 +2395,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         separatedChatHeader = enabled;
         separatedChatHeaderUnread = unreadChats;
         chatHeaderBadge.setCount(unreadChats);
-        int lab = enabled ? org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL : 0;
+        int lab = (enabled || glassMode) ? org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL : 0;
         if (glassDrawable != null) glassDrawable.setGlassLabRole(lab, resourcesProvider);
         if (glassDrawableBack != null) glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
         if (glassDrawableMenu != null) glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);

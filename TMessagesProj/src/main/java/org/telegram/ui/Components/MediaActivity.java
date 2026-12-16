@@ -305,6 +305,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
             storiesTabsView.setViewVisible(storiesTabs[i], true, false);
         }
         final BlurredBackgroundDrawable tabsBackground = glass.factory.create(storiesTabsView, BlurredBackgroundProviderImpl.mainTabs(getResourceProvider()));
+        tabsBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, getResourceProvider());
         tabsBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
         tabsBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
         storiesTabsView.setBackground(tabsBackground);
