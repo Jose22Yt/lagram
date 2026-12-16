@@ -182,8 +182,8 @@ public class LagramChatsActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            // 1. Compact live real Lagram message focus preview
-            items.add(UItem.asHeader("Vista previa en vivo"));
+            // 1. Compact static real-time Lagram message focus preview
+            items.add(UItem.asHeader("Vista previa"));
             items.add(LagramSettingsComponents.RealChatMessageFocusPreviewCell.Factory.of(ID_PREVIEW_CHAT_FOCUS));
             items.add(UItem.asShadow(null));
 

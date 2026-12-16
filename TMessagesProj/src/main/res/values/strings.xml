@@ -12323,9 +12323,9 @@
     <string name="LagramHideStoryPosting">Hide story camera / posting button</string>
 
     <string name="LagramMessageFocusHeader">MESSAGE FOCUS &amp; CONTEXT MENU</string>
-    <string name="LagramMessageFocus">Message Focus animation on tap</string>
-    <string name="LagramMessageFocusBlur">Blur chat background on message tap</string>
-    <string name="LagramMessageFocusStyle">Message menu layout style</string>
+    <string name="LagramMessageFocus">Message focus on tap</string>
+    <string name="LagramMessageFocusBlur">Blur chat background</string>
+    <string name="LagramMessageFocusStyle">Menu style</string>
     <string name="LagramFocusStyleList">List</string>
     <string name="LagramFocusStyleTiles">Grid</string>
     <string name="LagramFocusStyleCapsule">Capsule</string>

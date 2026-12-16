@@ -1463,9 +1463,9 @@
     <string name="LagramHideStoryPosting">Ocultar botón de publicar historias</string>
 
     <string name="LagramMessageFocusHeader">ENFOQUE DE MENSAJE Y MENÚ</string>
-    <string name="LagramMessageFocus">Animación de enfoque al tocar burbuja</string>
-    <string name="LagramMessageFocusBlur">Desenfocar fondo del chat al tocar burbuja</string>
-    <string name="LagramMessageFocusStyle">Estilo del menú de mensaje</string>
+    <string name="LagramMessageFocus">Enfoque al tocar burbuja</string>
+    <string name="LagramMessageFocusBlur">Desenfocar fondo del chat</string>
+    <string name="LagramMessageFocusStyle">Estilo del menú</string>
     <string name="LagramFocusStyleList">Lista</string>
     <string name="LagramFocusStyleTiles">Cuadrícula</string>
     <string name="LagramFocusStyleCapsule">Cápsula</string>
