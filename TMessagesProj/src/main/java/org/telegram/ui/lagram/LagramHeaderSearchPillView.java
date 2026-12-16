@@ -90,6 +90,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         if (blurredBackground != null) {
             blurredBackground.setRadius(dp(PILL_HEIGHT_DP / 2f));
             blurredBackground.setPadding(0);
+            blurredBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         }
         hasStyledOnce = false;
         updateColors();
@@ -100,8 +101,8 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider);
         final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
-        final boolean useGlassOrBlur = blurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
-        final int glassMode = !useGlassOrBlur ? 0 : (gs.isLiquidGlassEnabled ? 2 : 1);
+        final boolean useGlassOrBlur = blurredBackground != null;
+        final int glassMode = !useGlassOrBlur ? 0 : (gs.isBlurEnabled ? 2 : 1);
 
         if (hasStyledOnce
                 && iconColor == lastIconColor

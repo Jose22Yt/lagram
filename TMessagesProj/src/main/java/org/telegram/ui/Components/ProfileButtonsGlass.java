@@ -183,7 +183,11 @@ public final class ProfileButtonsGlass {
     /** How much the profile's colours are on the screen: the tabs go over from the simple glass to the colored source. */
     public void setColoredProgress(float progress) {
         if (coloredProgress != progress) {
+            final boolean wasColored = coloredProgress >= 0.5f;
             coloredProgress = progress;
+            if (wasColored != (progress >= 0.5f)) {
+                updateLinkedColors();
+            }
             invalidate();
         }
     }
@@ -214,8 +218,18 @@ public final class ProfileButtonsGlass {
     /** 0 for the profile's own header, 1 where the header is the glass of the simple screens; the header's buttons only. */
     public void setSimpleProgress(float progress) {
         if (simpleProgress != progress) {
+            final boolean wasSimple = simpleProgress >= 0.5f;
             simpleProgress = progress;
+            if (wasSimple != (progress >= 0.5f)) {
+                updateLinkedColors();
+            }
             invalidate();
+        }
+    }
+
+    private void updateLinkedColors() {
+        for (BlurredBackgroundDrawable drawable : drawables) {
+            drawable.updateColors();
         }
     }
 
@@ -253,11 +267,42 @@ public final class ProfileButtonsGlass {
         return out;
     }
 
-    private final class TabsSource implements GlassSource {
+    private final Theme.ResourcesProvider pearlProfileTheme = new Theme.ResourcesProvider() {
+        @Override
+        public int getColor(int key) {
+            return Theme.getColor(key);
+        }
+
+        @Override
+        public boolean isDark() {
+            return simpleProgress < 0.5f || Theme.isCurrentThemeDark();
+        }
+    };
+
+    private final Theme.ResourcesProvider pearlTabsTheme = new Theme.ResourcesProvider() {
+        @Override
+        public int getColor(int key) {
+            return Theme.getColor(key);
+        }
+
+        @Override
+        public boolean isDark() {
+            return (coloredSource != null && coloredProgress >= 0.5f) || Theme.isCurrentThemeDark();
+        }
+    };
+
+    private final class TabsSource implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner {
         private final GlassSource simpleSource;
 
         private TabsSource(GlassSource simpleSource) {
             this.simpleSource = simpleSource;
+        }
+
+        @Override
+        public BlurredBackgroundDrawable createDrawable() {
+            final BlurredBackgroundDrawable d = new BlurredBackgroundDrawable(this);
+            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, pearlTabsTheme);
+            return d;
         }
 
         @Override
@@ -343,7 +388,9 @@ public final class ProfileButtonsGlass {
 
         @Override
         public BlurredBackgroundDrawable createDrawable() {
-            return new BlurredBackgroundDrawable(this);
+            final BlurredBackgroundDrawable d = new BlurredBackgroundDrawable(this);
+            d.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, pearlProfileTheme);
+            return d;
         }
 
         @Override

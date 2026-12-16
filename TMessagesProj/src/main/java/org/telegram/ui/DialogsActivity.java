@@ -4732,6 +4732,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         contentView.addView(searchTabsAndFiltersLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SEARCH_TABS_HEIGHT, Gravity.TOP, 4, 0, 4, 0));
 
         BlurredBackgroundDrawable searchTabsViewBackground = iBlur3FactoryLiquidGlass.create(searchTabsAndFiltersLayout, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+        searchTabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
         searchTabsViewBackground.setRadius(dp(18));
         searchTabsViewBackground.setPadding(dp(6.666f));
         searchTabsAndFiltersLayout.setPadding(0, dp(7), 0, dp(7));
@@ -5165,6 +5166,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanelTabs(resourceProvider));
             filterTabsViewBackground.setRadius(dp(18));
             filterTabsViewBackground.setPadding(dp(6.666f));
+            filterTabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
@@ -5193,6 +5195,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItemBlurredBackground = iBlur3FactoryLiquidGlass.create(optionsItem, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
             optionsItemBlurredBackground.setRadius(dp(18));
             optionsItemBlurredBackground.setPadding(0);
+            optionsItemBlurredBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
             updateLagramHeaderPillsStyle();
         }
 
@@ -14139,8 +14142,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_searchFieldStyle() {
-        final org.telegram.utils.glass.GlassSettings gsSearch = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        fragmentSearchField.setBlurredBackgroundVisibility((gsSearch.isLiquidGlassEnabled || gsSearch.isBlurEnabled) ? 1f : animatorSearchVisible.getFloatValue());
+        fragmentSearchField.setBlurredBackgroundVisibility(1f);
         updateLagramHeaderPillsStyle();
     }
 
@@ -14150,8 +14152,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (useLagramHeaderPills && optionsItem != null) {
             final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-            final boolean useGlassOrBlur = optionsItemBlurredBackground != null && (gs.isLiquidGlassEnabled || gs.isBlurEnabled);
-            final int glassMode = !useGlassOrBlur ? 0 : (gs.isLiquidGlassEnabled ? 2 : 1);
+            final boolean useGlassOrBlur = optionsItemBlurredBackground != null;
+            final int glassMode = !useGlassOrBlur ? 0 : (gs.isBlurEnabled ? 2 : 1);
             final boolean isDark = Theme.isCurrentThemeDark();
             final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
             final boolean expectedBgAttached = useGlassOrBlur
