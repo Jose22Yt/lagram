@@ -4148,7 +4148,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (isChat) {
             emojiButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             emojiButton.setPadding(dp(9f), dp(9f), dp(9f), dp(9f));
-            messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 1, 2));
+            messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 0, 2));
             } else {
             messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
         }
@@ -20644,8 +20644,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         private static final int RADIUS = 19;
 
         private void checkBackgroundRect() {
-            final float margin = dpf2(3);
-            final float height = dpf2(38);
+            final int measuredH = getMeasuredHeight();
+            final boolean compact40 = measuredH > 0 && measuredH <= dp(41);
+            final float margin = compact40 ? dpf2(2) : dpf2(3);
+            final float height = compact40 ? dpf2(36) : dpf2(38);
             final float width = lerp(
                 Math.max(height, dpf2(10 + 10) + priceText.getCurrentWidth()),
                 height, sameWidthFactor);
