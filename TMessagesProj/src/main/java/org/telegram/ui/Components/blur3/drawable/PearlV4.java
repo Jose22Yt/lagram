@@ -158,8 +158,6 @@ public final class PearlV4 {
         final float by = Math.max(0f, halfH - r);
         final float invRef = 62.5f / r;
         final float invHalfW = 1f / Math.max(halfW, 1f);
-        final float invHalfHNorm = 62.5f / Math.max(halfH, 1f);
-        final boolean isWide = fw > fh * 1.05f;
 
         for (int py = 0; py < h; py++) {
             final float y = (py + 0.5f) - halfH;
@@ -167,17 +165,6 @@ public final class PearlV4 {
             final float dy = Math.max(0f, absY - by);
             final float ySigned = y < 0f ? -dy : dy;
             final float t = Math.max(0f, Math.min(1f, (y + halfH) / fh));
-            final float center;
-            if (!night) {
-                if (isWide) {
-                    final float yc = (y * invHalfHNorm) / 25f;
-                    center = (float) Math.exp(-yc * yc);
-                } else {
-                    center = 0.28f;
-                }
-            } else {
-                center = 0f;
-            }
             final int row = py * w;
             for (int px = 0; px < w; px++) {
                 final float x = (px + 0.5f) - halfW;
@@ -191,21 +178,25 @@ public final class PearlV4 {
                 final float rSafe = Math.max(rDist, 0.01f);
                 final float rr, gg, bb, a;
                 if (!night) {
-                    final float normalAbs = dy / rSafe;
-                    final float incidence = 0.12f + 0.88f * (float) Math.pow(normalAbs, 2.6);
-                    final float d1 = depth / 6.4f;
-                    final float d2 = depth / 16f;
-                    final float shoulder = 0.51f * (float) Math.exp(-d1 * d1)
-                            + 0.49f * (float) Math.exp(-d2 * d2);
-                    final float reflection = shoulder * incidence;
-                    final float d3 = depth / 12f;
-                    final float base = 240f + 11f * center
-                            - 4f * (float) Math.exp(-d3 * d3) * (1f - incidence);
-                    final float level = base + (255f - base) * reflection;
-                    rr = level - 1.5f;
+                    final float top = Math.max(0f, Math.min(1f, -ySigned / rSafe));
+                    final float xNorm = Math.max(-1f, Math.min(1f, x * invHalfW));
+                    final float bias = 1f - 0.37f * xNorm;
+                    final float dSpec1 = (depth - 3.2f) / 3.2f;
+                    final float dSpec2 = (depth - 6.0f) / 11.0f;
+                    final float spec = (top > 0f ? (float) Math.pow(top, 1.75) : 0f) * bias
+                            * (0.72f * (float) Math.exp(-dSpec1 * dSpec1)
+                            + 0.28f * (float) Math.exp(-dSpec2 * dSpec2));
+                    final float dEdge = depth / 1.5f;
+                    final float edgeGauss = (float) Math.exp(-dEdge * dEdge);
+                    final float outerRim = 24f * edgeGauss * (0.62f + 0.38f * (1f - top));
+                    final float dBot = (depth - 2.0f) / 9.5f;
+                    final float bottomBevel = 8f * (float) Math.exp(-dBot * dBot) * (1f - top);
+                    final float level = 246f - 7f * t - 3f * t * t
+                            + 20f * spec - bottomBevel - outerRim;
+                    rr = level - 0.8f;
                     gg = level;
-                    bb = level - 1f;
-                    a = 0.86f + 0.115f * reflection;
+                    bb = level + 1.5f;
+                    a = 0.54f + 0.20f * Math.min(1f, spec) + 0.04f * t + 0.14f * edgeGauss;
                 } else {
                     final float top = Math.max(0f, Math.min(1f, -ySigned / rSafe));
                     final float xNorm = Math.max(-1f, Math.min(1f, x * invHalfW));
@@ -302,20 +293,20 @@ public final class PearlV4 {
                 "    float3 rgb;\n" +
                 "    float a;\n" +
                 "    if (uNight < 0.5) {\n" +
-                "        float normalAbs = dy / rSafe;\n" +
-                "        float incidence = 0.12 + 0.88 * (normalAbs > 0.0 ? pow(normalAbs, 2.6) : 0.0);\n" +
-                "        float d1 = depth / 6.4;\n" +
-                "        float d2 = depth / 16.0;\n" +
-                "        float shoulder = 0.51 * exp(-d1 * d1) + 0.49 * exp(-d2 * d2);\n" +
-                "        float reflection = shoulder * incidence;\n" +
-                "        float yNorm = p.y * (62.5 / max(h * 0.5, 1.0));\n" +
-                "        float yc = yNorm / 25.0;\n" +
-                "        float center = (w > h * 1.05) ? exp(-yc * yc) : 0.28;\n" +
-                "        float d3 = depth / 12.0;\n" +
-                "        float base = 240.0 + 11.0 * center - 4.0 * exp(-d3 * d3) * (1.0 - incidence);\n" +
-                "        float level = base + (255.0 - base) * reflection;\n" +
-                "        rgb = clamp(float3(level - 1.5, level, level - 1.0) / 255.0, 0.0, 1.0);\n" +
-                "        a = clamp(0.86 + 0.115 * reflection, 0.0, 1.0);\n" +
+                "        float top = clamp(-ySigned / rSafe, 0.0, 1.0);\n" +
+                "        float bias = 1.0 - 0.37 * clamp(p.x / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
+                "        float dSpec1 = (depth - 3.2) / 3.2;\n" +
+                "        float dSpec2 = (depth - 6.0) / 11.0;\n" +
+                "        float spec = (top > 0.0 ? pow(top, 1.75) : 0.0) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
+                "        float dEdge = depth / 1.5;\n" +
+                "        float edgeGauss = exp(-dEdge * dEdge);\n" +
+                "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
+                "        float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
+                "        float dBot = (depth - 2.0) / 9.5;\n" +
+                "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
+                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec - bottomBevel - outerRim;\n" +
+                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss, 0.0, 1.0);\n" +
                 "    } else {\n" +
                 "        float top = clamp(-ySigned / rSafe, 0.0, 1.0);\n" +
                 "        float bias = 1.0 - 0.37 * clamp(p.x / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
