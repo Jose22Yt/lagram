@@ -1079,6 +1079,11 @@ public final class LagramSettingsComponents {
         }
 
         @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(304), MeasureSpec.EXACTLY));
+        }
+
+        @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
             if (menuBar != null && w != oldw) {
@@ -1160,6 +1165,7 @@ public final class LagramSettingsComponents {
         private final LinearLayout foregroundStage;
         private final LinearLayout reactionsPill;
         private final ChatMessageCell bgTopCell;
+        private final ChatMessageCell bgBottomCell;
         private final ChatMessageCell focalCell;
         private final FocusBackdropBlurSource backdropBlurSource;
         private final BlurredBackgroundDrawableViewFactory liveGlassFactory;
@@ -1312,20 +1318,25 @@ public final class LagramSettingsComponents {
             liveGlassFactory.setSourceRootView(new ViewPositionWatcher(this), this);
             liveGlassFactory.setLiquidGlassEffectAllowed(true);
 
-            // 1. Compact real chat background layer (live wallpaper + single context bubble blurred on focus)
+            // 1. Real multi-bubble Lagram chat background layer (live wallpaper + surrounding messages blurred on focus)
             backgroundLayer = new LinearLayout(context) {
                 @Override
                 protected void onDraw(Canvas canvas) {
                     drawRealWallpaper(canvas, getWidth(), getHeight(), true);
                     drawCellBackgroundInParent(canvas, bgTopCell);
+                    drawCellBackgroundInParent(canvas, bgBottomCell);
                 }
             };
             backgroundLayer.setWillNotDraw(false);
             backgroundLayer.setOrientation(LinearLayout.VERTICAL);
-            backgroundLayer.setPadding(0, dp(4), 0, dp(4));
+            backgroundLayer.setPadding(0, dp(8), 0, dp(8));
 
             bgTopCell = createInertChatCell(context, currentAccount, resourcesProvider);
             backgroundLayer.addView(bgTopCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            View spacer = new View(context);
+            backgroundLayer.addView(spacer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 54));
+            bgBottomCell = createInertChatCell(context, currentAccount, resourcesProvider);
+            backgroundLayer.addView(bgBottomCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
             addView(backgroundLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             // 2. Subtle focus scrim between blurred chat layer and lifted foreground
@@ -1387,7 +1398,7 @@ public final class LagramSettingsComponents {
             focalCell.setPivotX(dp(24));
             foregroundStage.addView(focalCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            addView(foregroundStage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+            addView(foregroundStage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, 12, 0, 0));
 
             buildMessages();
             lastFocusEnabled = LagramConfig.messageFocusEnabled;
@@ -1454,6 +1465,8 @@ public final class LagramSettingsComponents {
                     LocaleController.getString(R.string.LagramPreviewOutgoing), true), null, false, false, false);
             focalCell.setMessageObject(RealChatMessagesPreviewCell.createMessage(currentAccount, selfId, 12, now - 60,
                     LocaleController.getString(R.string.LagramPreviewMenuMessage), false), null, false, false, false);
+            bgBottomCell.setMessageObject(RealChatMessagesPreviewCell.createMessage(currentAccount, selfId, 13, now - 15,
+                    LocaleController.getString(R.string.LagramPreviewIncoming), true), null, false, false, false);
         }
 
         private void updateMenuPreview() {
@@ -1558,6 +1571,7 @@ public final class LagramSettingsComponents {
             }
 
             refreshCell(bgTopCell);
+            refreshCell(bgBottomCell);
             refreshCell(focalCell);
             backdropBlurSource.invalidateCache();
             if (reactionsGlass != null) {
