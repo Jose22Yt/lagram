@@ -2,6 +2,9 @@ package org.telegram.ui.Components.chat;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Path;
@@ -13,10 +16,12 @@ import android.view.MotionEvent;
 import android.view.RoundedCorner;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
+import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
@@ -95,6 +100,153 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private BlurredBackgroundDrawable rightPillDrawable;
     private boolean centerPillGlassConfigured = false;
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
+    private float sendLiquidPulse = 0f;
+    private float sendLiquidSettleBounce = 0f;
+    private float sendLiquidBlend = 0f;
+    private float sendLiquidLastRightDx = 0f;
+    private float sendLiquidLastEmojiDx = 0f;
+    private int sendLiquidDirtyTop = Integer.MAX_VALUE;
+    private ValueAnimator sendLiquidAnimator;
+    private final RectF sendLiquidPillRect = new RectF();
+    private View sendLiquidRightButton;
+    private View sendLiquidEmojiButton;
+
+    public void triggerSendLiquidPulse(View rightButton, View emojiButton) {
+        if (!splitIntoThreePills || !drawInputBackground || blurredBackgroundDrawable == null
+                || !SharedConfig.animationsEnabled() || !isAttachedToWindow()) {
+            return;
+        }
+        cancelSendLiquidPulse();
+        sendLiquidRightButton = rightButton;
+        sendLiquidEmojiButton = emojiButton;
+        sendLiquidDirtyTop = lastVisT >= 0 ? lastVisT : Integer.MAX_VALUE;
+        final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(620L);
+        anim.setInterpolator(new LinearInterpolator());
+        anim.addUpdateListener(a -> {
+            final float u = (float) a.getAnimatedValue();
+            if (u < 0.34f) {
+                // Phase 1 (0%..34%): Silky liquid surge — pill reaches smoothly over Send circle
+                final float t = u / 0.34f;
+                sendLiquidPulse = t < 0.5f
+                        ? 4f * t * t * t
+                        : 1f - (float) Math.pow(-2f * t + 2f, 3) * 0.5f;
+                sendLiquidSettleBounce = 0f;
+            } else if (u < 0.44f) {
+                // Phase 2 (34%..44%): Brief molten fused crest
+                sendLiquidPulse = 1f;
+                sendLiquidSettleBounce = 0f;
+            } else {
+                // Phase 3 (44%..100%): Viscous HyperOS-style detachment + gentle cushioned snap-back
+                final float t = (u - 0.44f) / 0.56f;
+                final float c1 = 0.65f;
+                final float c3 = c1 + 1f;
+                final float tm1 = t - 1f;
+                final float back = 1f + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
+                sendLiquidPulse = Math.max(0f, 1f - back);
+                sendLiquidSettleBounce = Math.max(0f, back - 1f);
+            }
+            // Seamless fade-in / fade-out handoff to static PearlV4 drawables (zero pop at crest)
+            final float fadeIn = Math.min(1f, u / 0.06f);
+            final float fadeOut = Math.min(1f, (1f - u) / 0.08f);
+            sendLiquidBlend = Math.max(0f, Math.min(fadeIn, fadeOut));
+
+            // Delta-preserving GPU-only translationX (never clobbers Telegram's own padding/RTL offsets)
+            if (sendLiquidRightButton != null) {
+                final float newDx = -dp(3.0f) * sendLiquidPulse + dp(2.2f) * sendLiquidSettleBounce;
+                sendLiquidRightButton.setTranslationX(
+                        sendLiquidRightButton.getTranslationX() - sendLiquidLastRightDx + newDx);
+                sendLiquidLastRightDx = newDx;
+            }
+            if (sendLiquidEmojiButton != null) {
+                final float newDx = dp(2.6f) * sendLiquidPulse;
+                sendLiquidEmojiButton.setTranslationX(
+                        sendLiquidEmojiButton.getTranslationX() - sendLiquidLastEmojiDx + newDx);
+                sendLiquidLastEmojiDx = newDx;
+            }
+            invalidateSendLiquidDirtyRect();
+        });
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (sendLiquidAnimator == anim) {
+                    sendLiquidAnimator = null;
+                }
+                resetSendLiquidState();
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                if (sendLiquidAnimator == anim) {
+                    sendLiquidAnimator = null;
+                }
+                resetSendLiquidState();
+            }
+        });
+        sendLiquidAnimator = anim;
+        anim.start();
+    }
+
+    public void cancelSendLiquidPulse() {
+        if (sendLiquidAnimator != null) {
+            final ValueAnimator anim = sendLiquidAnimator;
+            sendLiquidAnimator = null;
+            anim.cancel();
+        }
+        resetSendLiquidState();
+    }
+
+    private void invalidateSendLiquidDirtyRect() {
+        if (lastVisR > lastVisL && lastVisB > lastVisT && lastVisL >= 0) {
+            final int top = Math.min(sendLiquidDirtyTop, lastVisT);
+            sendLiquidDirtyTop = top;
+            final int pad = dp(8);
+            invalidate(
+                    Math.max(0, lastVisL - pad),
+                    Math.max(0, top - pad),
+                    Math.min(getMeasuredWidth(), lastVisR + pad),
+                    Math.min(getMeasuredHeight(), lastVisB + pad)
+            );
+        } else {
+            invalidate();
+        }
+    }
+
+    private void resetSendLiquidState() {
+        final boolean hadState = sendLiquidPulse != 0f || sendLiquidSettleBounce != 0f
+                || sendLiquidBlend != 0f
+                || sendLiquidLastRightDx != 0f || sendLiquidLastEmojiDx != 0f
+                || sendLiquidRightButton != null || sendLiquidEmojiButton != null;
+        sendLiquidPulse = 0f;
+        sendLiquidSettleBounce = 0f;
+        sendLiquidBlend = 0f;
+        if (sendLiquidRightButton != null) {
+            if (sendLiquidLastRightDx != 0f) {
+                sendLiquidRightButton.setTranslationX(
+                        sendLiquidRightButton.getTranslationX() - sendLiquidLastRightDx);
+            }
+            sendLiquidRightButton = null;
+        }
+        sendLiquidLastRightDx = 0f;
+        if (sendLiquidEmojiButton != null) {
+            if (sendLiquidLastEmojiDx != 0f) {
+                sendLiquidEmojiButton.setTranslationX(
+                        sendLiquidEmojiButton.getTranslationX() - sendLiquidLastEmojiDx);
+            }
+            sendLiquidEmojiButton = null;
+        }
+        sendLiquidLastEmojiDx = 0f;
+        if (hadState) {
+            invalidateSendLiquidDirtyRect();
+        }
+        sendLiquidDirtyTop = Integer.MAX_VALUE;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelSendLiquidPulse();
+    }
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         if (blurredBackgroundDrawable != null) {
@@ -385,22 +537,71 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
                 // Center text input pill (40dp compact height, grows upward on multiline)
                 if (boundsChanged) {
-                tmpRect.set(visL + pillSize + gap, visT, visR - pillSize - gap, visB);
-                tmpRect.inset(-pad, -pad);
-                blurredBackgroundDrawable.setBounds(tmpRect);
+                    tmpRect.set(visL + pillSize + gap, visT, visR - pillSize - gap, visB);
+                    tmpRect.inset(-pad, -pad);
+                    blurredBackgroundDrawable.setBounds(tmpRect);
                 }
-                blurredBackgroundDrawable.draw(canvas);
-
-                // Right circular voice/send pill (40dp compact, independent RenderNode)
                 if (rightPillDrawable != null) {
                     rightPillDrawable.setSourceOffset(ox, oy);
-                    rightPillDrawable.setAlpha(alpha);
                     if (boundsChanged) {
-                    tmpRect.set(visR - pillSize, visB - pillSize, visR, visB);
-                    tmpRect.inset(-pad, -pad);
-                    rightPillDrawable.setBounds(tmpRect);
+                        tmpRect.set(visR - pillSize, visB - pillSize, visR, visB);
+                        tmpRect.inset(-pad, -pad);
+                        rightPillDrawable.setBounds(tmpRect);
                     }
-                    rightPillDrawable.draw(canvas);
+                }
+
+                if (sendLiquidBlend > 0.001f) {
+                    final float blend = sendLiquidBlend;
+                    final int bgAlpha = Math.round(alpha * (1f - blend));
+                    if (bgAlpha > 0) {
+                        blurredBackgroundDrawable.setAlpha(bgAlpha);
+                        blurredBackgroundDrawable.draw(canvas);
+                        blurredBackgroundDrawable.setAlpha(alpha);
+                        if (rightPillDrawable != null) {
+                            rightPillDrawable.setAlpha(bgAlpha);
+                            rightPillDrawable.draw(canvas);
+                            rightPillDrawable.setAlpha(alpha);
+                        }
+                    } else if (rightPillDrawable != null) {
+                        rightPillDrawable.setAlpha(alpha);
+                    }
+
+                    final float baseR = pillSize * 0.5f;
+                    final float pillLeft = visL + pillSize + gap;
+                    final float pillRightIdle = visR - pillSize - gap;
+                    final float pillRightFused = visR;
+                    final float pillRight = pillRightIdle
+                            + (pillRightFused - pillRightIdle) * sendLiquidPulse
+                            - dp(3.2f) * sendLiquidSettleBounce;
+                    sendLiquidPillRect.set(pillLeft, visT, Math.max(pillLeft + pillSize, pillRight), visB);
+
+                    // Viscous bridge bell curve: 0 at idle & 0 at full flush crest (zero bulge),
+                    // peaking generously during both fusion kiss and viscous droplet pinch-off.
+                    final float bridgeBell = (float) Math.sin(Math.PI * sendLiquidPulse);
+                    final float kMeta = dp(20f) * (float) Math.pow(Math.max(0f, bridgeBell), 0.82);
+
+                    // Right circle pulls magnetically into the bridge, cushions gently outward on detach
+                    final float rightBaseCx = visR - baseR;
+                    final float circleCx = rightBaseCx
+                            - dp(4.2f) * bridgeBell
+                            + dp(2.8f) * sendLiquidSettleBounce;
+                    final float circleCy = visB - baseR;
+                    final float circleR = Math.max(1f, baseR - dp(0.8f) * sendLiquidPulse);
+
+                    final boolean night = pillResourcesProvider != null
+                            ? pillResourcesProvider.isDark()
+                            : Theme.isCurrentThemeDark();
+                    PearlV4.SHARED.drawLiquidSendBridge(
+                            canvas, sendLiquidPillRect, dp(20),
+                            circleCx, circleCy, circleR,
+                            kMeta, night, (alpha / 255f) * blend
+                    );
+                } else {
+                    blurredBackgroundDrawable.draw(canvas);
+                    if (rightPillDrawable != null) {
+                        rightPillDrawable.setAlpha(alpha);
+                        rightPillDrawable.draw(canvas);
+                    }
                 }
                 if (boundsChanged) {
                     lastVisL = visL; lastVisT = visT; lastVisR = visR; lastVisB = visB;
@@ -408,6 +609,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     blurredBackgroundDrawable.setReservedBounds(visL, Math.min(visT, visB - pillSize), visR, visB);
                 }
             } else {
+                if (sendLiquidAnimator != null || sendLiquidBlend > 0.001f) {
+                    cancelSendLiquidPulse();
+                }
                 if (centerPillGlassConfigured) {
                     centerPillGlassConfigured = false;
                     lastVisL = -1;

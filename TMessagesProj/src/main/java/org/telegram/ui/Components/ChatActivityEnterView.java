@@ -11907,6 +11907,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             dismissSendPreviewSent = true;
+            if (isChat && LagramConfig.ios27BottomBar && linkedThreePillsContainer != null
+                    && videoToSendMessageObject == null && audioToSend == null && !recordingAudioVideo) {
+                linkedThreePillsContainer.triggerSendLiquidPulse(sendButtonContainer, emojiButton);
+            }
             if (videoToSendMessageObject != null) {
                 delegate.needStartRecordVideo(4, notify, scheduleDate, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, payStars);
                 sendButton.setEffect(effectId = 0);
