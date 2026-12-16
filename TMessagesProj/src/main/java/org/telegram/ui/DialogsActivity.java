@@ -1335,7 +1335,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     allowMoving = true;
                 }
             }
-            return checkTabsAnimationInProgress() || filterTabsView != null && filterTabsView.isAnimatingIndicator() || onTouchEvent(ev);
+            if (action == MotionEvent.ACTION_DOWN && filterTabsView != null && filterTabsView.isAnimatingIndicator()) {
+                filterTabsView.stopAnimatingIndicator();
+            }
+            return checkTabsAnimationInProgress() || onTouchEvent(ev);
         }
 
         @Override
@@ -1360,6 +1363,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                             ev.getY() > getActionBarTop() + getActionBarFullHeight() && (chatInputViewsContainer == null || chatInputViewsContainer.getVisibility() != VISIBLE || ev.getY() < chatInputViewsContainer.getY())
                             ) && (
                             initialDialogsType == DIALOGS_TYPE_FORWARD ||
+                                    (filterTabsView.getVisibility() == VISIBLE && filterTabsView.getTabsCount() > 1) ||
                                     SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS ||
                                     SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE &&
                                             viewPages[0] != null && (viewPages[0].dialogsAdapter.getDialogsType() == 7 || viewPages[0].dialogsAdapter.getDialogsType() == 8))
@@ -1370,7 +1374,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     velocityTracker.addMovement(ev);
                 }
-                if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && checkTabsAnimationInProgress()) {
+                final int actionMasked = ev != null ? ev.getActionMasked() : MotionEvent.ACTION_CANCEL;
+                if (ev != null && actionMasked == MotionEvent.ACTION_DOWN && checkTabsAnimationInProgress()) {
                     startedTracking = true;
                     startedTrackingPointerId = ev.getPointerId(0);
                     startedTrackingX = (int) ev.getX();
@@ -1408,61 +1413,66 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     tabsAnimation.removeAllListeners();
                     tabsAnimation.cancel();
                     tabsAnimationInProgress = false;
-                } else if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN) {
+                } else if (ev != null && actionMasked == MotionEvent.ACTION_DOWN) {
                     additionalOffset = 0;
                 }
-                if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && filterTabsView.getVisibility() == VISIBLE) {
+                if (ev != null && actionMasked == MotionEvent.ACTION_DOWN && !startedTracking && !maybeStartTracking && filterTabsView.getVisibility() == VISIBLE) {
                     startedTrackingPointerId = ev.getPointerId(0);
                     maybeStartTracking = true;
                     startedTrackingX = (int) ev.getX();
                     startedTrackingY = (int) ev.getY();
                     velocityTracker.clear();
-                } else if (ev != null && ev.getAction() == MotionEvent.ACTION_MOVE && ev.getPointerId(0) == startedTrackingPointerId) {
-                    int dx = (int) (ev.getX() - startedTrackingX + additionalOffset);
-                    int dy = Math.abs((int) ev.getY() - startedTrackingY);
-                    if (startedTracking && (animatingForward && dx > 0 || !animatingForward && dx < 0)) {
-                        if (!prepareForMoving(ev, dx < 0)) {
-                            maybeStartTracking = true;
-                            startedTracking = false;
-                            viewPages[0].setTranslationX(0);
-                            viewPages[1].setTranslationX(animatingForward ? viewPages[0].getMeasuredWidth() : -viewPages[0].getMeasuredWidth());
-                            filterTabsView.selectTabWithId(viewPages[1].selectedType, 0);
+                } else if (ev != null && actionMasked == MotionEvent.ACTION_MOVE) {
+                    final int pointerIndex = ev.findPointerIndex(startedTrackingPointerId);
+                    if (pointerIndex >= 0) {
+                        final float curX = ev.getX(pointerIndex);
+                        final float curY = ev.getY(pointerIndex);
+                        int dx = (int) (curX - startedTrackingX + additionalOffset);
+                        int dy = Math.abs((int) curY - startedTrackingY);
+                        if (startedTracking && (animatingForward && dx > 0 || !animatingForward && dx < 0)) {
+                            if (!prepareForMoving(ev, dx < 0)) {
+                                maybeStartTracking = true;
+                                startedTracking = false;
+                                viewPages[0].setTranslationX(0);
+                                viewPages[1].setTranslationX(animatingForward ? viewPages[0].getMeasuredWidth() : -viewPages[0].getMeasuredWidth());
+                                filterTabsView.selectTabWithId(viewPages[1].selectedType, 0);
+                            }
+                        }
+                        if (maybeStartTracking && !startedTracking) {
+                            float touchSlop = AndroidUtilities.getPixelsInCM(0.3f, true);
+                            int dxLocal = (int) (curX - startedTrackingX);
+                            if (Math.abs(dxLocal) >= touchSlop && Math.abs(dxLocal) > dy * 1.15f) {
+                                prepareForMoving(ev, dx < 0);
+                            }
+                        } else if (startedTracking) {
+                            viewPages[0].setTranslationX(dx);
+                            if (animatingForward) {
+                                viewPages[1].setTranslationX(viewPages[0].getMeasuredWidth() + dx);
+                            } else {
+                                viewPages[1].setTranslationX(dx - viewPages[0].getMeasuredWidth());
+                            }
+                            float scrollProgress = Math.abs(dx) / (float) viewPages[0].getMeasuredWidth();
+                            if (viewPages[1].isLocked && scrollProgress > 0.3f) {
+                                dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0));
+                                filterTabsView.shakeLock(viewPages[1].selectedType);
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    showDialog(new LimitReachedBottomSheet(DialogsActivity.this, getContext(), LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
+                                }, 200);
+                                return false;
+                            } else {
+                                filterTabsView.selectTabWithId(viewPages[1].selectedType, scrollProgress);
+                            }
                         }
                     }
-                    if (maybeStartTracking && !startedTracking) {
-                        float touchSlop = AndroidUtilities.getPixelsInCM(0.3f, true);
-                        int dxLocal = (int) (ev.getX() - startedTrackingX);
-                        if (Math.abs(dxLocal) >= touchSlop && Math.abs(dxLocal) > dy) {
-                            prepareForMoving(ev, dx < 0);
-                        }
-                    } else if (startedTracking) {
-                        viewPages[0].setTranslationX(dx);
-                        if (animatingForward) {
-                            viewPages[1].setTranslationX(viewPages[0].getMeasuredWidth() + dx);
-                        } else {
-                            viewPages[1].setTranslationX(dx - viewPages[0].getMeasuredWidth());
-                        }
-                        float scrollProgress = Math.abs(dx) / (float) viewPages[0].getMeasuredWidth();
-                        if (viewPages[1].isLocked && scrollProgress > 0.3f) {
-                            dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0));
-                            filterTabsView.shakeLock(viewPages[1].selectedType);
-                            AndroidUtilities.runOnUIThread(() -> {
-                                showDialog(new LimitReachedBottomSheet(DialogsActivity.this, getContext(), LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
-                            }, 200);
-                            return false;
-                        } else {
-                            filterTabsView.selectTabWithId(viewPages[1].selectedType, scrollProgress);
-                        }
-                    }
-                } else if (ev == null || ev.getPointerId(0) == startedTrackingPointerId && (ev.getAction() == MotionEvent.ACTION_CANCEL || ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_POINTER_UP)) {
+                } else if (ev == null || actionMasked == MotionEvent.ACTION_CANCEL || actionMasked == MotionEvent.ACTION_UP || (actionMasked == MotionEvent.ACTION_POINTER_UP && ev.getPointerId(ev.getActionIndex()) == startedTrackingPointerId)) {
                     velocityTracker.computeCurrentVelocity(1000, maximumVelocity);
                     float velX;
                     float velY;
-                    if (ev != null && ev.getAction() != MotionEvent.ACTION_CANCEL) {
+                    if (ev != null && actionMasked != MotionEvent.ACTION_CANCEL) {
                         velX = velocityTracker.getXVelocity();
                         velY = velocityTracker.getYVelocity();
                         if (!startedTracking) {
-                            if (Math.abs(velX) >= 3000 && Math.abs(velX) > Math.abs(velY)) {
+                            if (Math.abs(velX) >= 1400 && Math.abs(velX) > Math.abs(velY) * 1.15f) {
                                 prepareForMoving(ev, velX < 0);
                             }
                         }
@@ -1477,7 +1487,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             backAnimation = true;
                         } else {
                             if (additionalOffset != 0) {
-                                if (Math.abs(velX) > 1500) {
+                                if (Math.abs(velX) > 1200) {
                                     backAnimation = animatingForward ? velX > 0 : velX < 0;
                                 } else {
                                     if (animatingForward) {
@@ -1487,7 +1497,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     }
                                 }
                             } else {
-                                backAnimation = Math.abs(x) < viewPages[0].getMeasuredWidth() / 3.0f && (Math.abs(velX) < 3500 || Math.abs(velX) < Math.abs(velY));
+                                backAnimation = Math.abs(x) < viewPages[0].getMeasuredWidth() / 3.5f && (Math.abs(velX) < 1200 || Math.abs(velX) < Math.abs(velY));
                             }
                         }
                         float dx;
@@ -1533,7 +1543,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             float pageDelta = dx / getMeasuredWidth();
                             duration = (int) ((pageDelta + 1.0f) * 100.0f);
                         }
-                        duration = Math.max(150, Math.min(duration, 600));
+                        duration = Math.max(160, Math.min(duration, 320));
 
                         tabsAnimation.setDuration(duration);
                         tabsAnimation.addListener(new AnimatorListenerAdapter() {
@@ -2446,7 +2456,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         currentDialogsType = parentPage.dialogsAdapter.getDialogsType();
                     } catch (Exception ignore) {
                     }
-                    if ((filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS) || !allowSwipeDuringCurrentTouch || ((dialogId == getUserConfig().clientUserId || dialogId == 777000 || currentDialogsType == 7 || currentDialogsType == 8) && SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE) || getMessagesController().isPromoDialog(dialogId, false) && getMessagesController().promoDialogType != MessagesController.PROMO_TYPE_PSA) {
+                    if ((filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (filterTabsView.getTabsCount() > 1 || SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS)) || !allowSwipeDuringCurrentTouch || ((dialogId == getUserConfig().clientUserId || dialogId == 777000 || currentDialogsType == 7 || currentDialogsType == 8) && SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE) || getMessagesController().isPromoDialog(dialogId, false) && getMessagesController().promoDialogType != MessagesController.PROMO_TYPE_PSA) {
                         return 0;
                     }
                     boolean canSwipeBack = folderId == 0 && (ChatObject.isCommunity(currentAccount, dialogId) || SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_MUTE || SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_READ || SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_PIN || SharedConfig.getChatSwipeAction(currentAccount) == SwipeGestureSettingsView.SWIPE_GESTURE_DELETE) && !rightSlidingDialogContainer.hasFragment();
@@ -13699,9 +13709,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return true;
         }
 
+        if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && filterTabsView.getTabsCount() > 1) {
+            return false;
+        }
         final boolean isFirstTab = filterTabsView == null || filterTabsView.getTabsCount() < 2 || filterTabsView.getCurrentTabId() == filterTabsView.getFirstTabId();
         final boolean isLastTab = filterTabsView == null || filterTabsView.getTabsCount() < 2 || filterTabsView.getCurrentTabId() == filterTabsView.getLastTabId();
-        final int chatSwipeAction = SharedConfig.getChatSwipeAction(currentAccount);
         if (forward) {
             return isLastTab && !isFirstTab;
         } else {
