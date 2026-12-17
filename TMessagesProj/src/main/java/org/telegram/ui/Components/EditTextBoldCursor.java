@@ -68,6 +68,7 @@ import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.ui.ActionBar.FloatingActionMode;
 import org.telegram.ui.ActionBar.FloatingToolbar;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.lagram.LagramFallingDeleteAnimator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 
 import java.lang.reflect.Field;
@@ -746,6 +747,9 @@ public class EditTextBoldCursor extends EditTextEffects {
         if (transformHintToHeader && !transformHintToHeaderOnFocus) {
             checkHeaderVisibility(true);
         }
+        if (lagramFallingDeleteAnimator != null) {
+            lagramFallingDeleteAnimator.onTextChanged(text, start, lengthBefore, lengthAfter);
+        }
     }
 
     @Keep
@@ -987,6 +991,9 @@ public class EditTextBoldCursor extends EditTextEffects {
             }
         }
         canvas.restore();
+        if (lagramFallingDeleteAnimator != null) {
+            lagramFallingDeleteAnimator.draw(canvas, topPadding);
+        }
         if (cursorDrawable == null) {
             try {
                 boolean showCursor;
@@ -1148,6 +1155,24 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     /** [DICTATION] the cursor glides to its new position instead of jumping (dictated text grows in bursts). */
     public boolean smoothCursorEnabled;
+    private LagramFallingDeleteAnimator lagramFallingDeleteAnimator;
+
+    public void setLagramFallingDeleteEnabled(boolean enabled) {
+        if (enabled) {
+            if (lagramFallingDeleteAnimator == null) {
+                lagramFallingDeleteAnimator = new LagramFallingDeleteAnimator(this);
+            }
+        } else if (lagramFallingDeleteAnimator != null) {
+            lagramFallingDeleteAnimator.reset();
+            lagramFallingDeleteAnimator = null;
+        }
+    }
+
+    public void suppressLagramFallingDeleteOnSend() {
+        if (lagramFallingDeleteAnimator != null) {
+            lagramFallingDeleteAnimator.suppressPostSendClear();
+        }
+    }
     private float cursorAnimX = Float.NaN, cursorAnimY;
     private long cursorAnimTime;
 
@@ -1263,6 +1288,9 @@ public class EditTextBoldCursor extends EditTextEffects {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (lagramFallingDeleteAnimator != null) {
+            lagramFallingDeleteAnimator.onDetachedFromWindow();
+        }
         attachedToWindow = null;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateCallback);

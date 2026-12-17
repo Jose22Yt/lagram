@@ -8532,6 +8532,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         messageEditText.setGravity(Gravity.BOTTOM);
         LagramConfig.ensureLoaded();
+        messageEditText.setLagramFallingDeleteEnabled(true);
         messageEditText.setPadding(0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 9), 0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 10));
         messageEditText.setBackgroundDrawable(null);
         ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
@@ -12000,6 +12001,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+                if (messageEditText != null) {
+                    messageEditText.suppressLagramFallingDeleteOnSend();
+                }
                 if (isChat && LagramConfig.ios27BottomBar && !recordingAudioVideo) {
                     final ChatInputViewsContainer pillsContainer = linkedThreePillsContainer != null
                             ? linkedThreePillsContainer : findInputViewsContainer();
