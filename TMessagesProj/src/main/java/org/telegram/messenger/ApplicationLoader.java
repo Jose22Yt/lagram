@@ -474,6 +474,35 @@ public class ApplicationLoader extends Application {
     }
 
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()
+                || LagramCrashReporter.isCrashProcess(this)) {
+            return;
+        }
+        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            try {
+                org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+                org.telegram.ui.Components.blur3.drawable.GlassRimRenderer.clearCache();
+                org.telegram.ui.Components.blur3.drawable.GlassLabPixels.clearCache();
+            } catch (Throwable ignore) {
+            }
+        }
+        if (level >= TRIM_MEMORY_COMPLETE && mainInterfacePaused) {
+            try {
+                org.telegram.ui.Components.AnimatedEmojiDrawable.dropGlobalEmojiCache();
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        onTrimMemory(TRIM_MEMORY_COMPLETE);
+    }
+
+    @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         // The widget engine's isolated process skips the client's start in onCreate, and so does every callback after it.
