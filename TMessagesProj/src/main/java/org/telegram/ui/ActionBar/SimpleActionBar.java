@@ -550,7 +550,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
-            if (simpleLiquidActive) {
+            if (simpleLiquidActive && backButton.getAlpha() > 0.25f) {
                 lagramLiquidLeft.set(cx - hw, cy - hh, cx + hw, cy + hh);
             }
             final int backAlpha = Math.round(255 * backButton.getAlpha() * simpleStaticScale);
@@ -609,7 +609,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                     glassMenu.setRadius(radius);
                 }
                 glassMenu.setBounds((int) menuPillRect.left - p, (int) menuPillRect.top - p, (int) menuPillRect.right + p, (int) menuPillRect.bottom + p);
-                if (simpleLiquidActive && !pillInOverlay) {
+                if (simpleLiquidActive && !pillInOverlay && (alpha * menuPillAlpha) > 0.25f) {
                     lagramLiquidRight.set(menuPillRect);
                 }
                 final int menuDrawAlpha = Math.round(getGlassAlphaUnderMenu(pillInOverlay, (int) (255 * alpha * menuPillAlpha)) * (pillInOverlay ? 1f : simpleStaticScale));
@@ -630,7 +630,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float titleGlassAlpha = computeTitlePill(titlePillRect);
             if (titleGlassAlpha > 0.01f && titlePillRect.width() > 0) {
                 lagramGlassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
-                if (simpleLiquidActive) {
+                if (simpleLiquidActive && titleGlassAlpha > 0.25f) {
                     lagramLiquidCenter.set(titlePillRect);
                 }
                 final int titleDrawAlpha = Math.round(255 * titleGlassAlpha * simpleStaticScale);

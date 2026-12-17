@@ -42,6 +42,10 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
 
     private LagramMessageHistoryDb(Context context) {
         super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
+        try {
+            setWriteAheadLoggingEnabled(true);
+        } catch (Throwable ignore) {
+        }
     }
 
     public static LagramMessageHistoryDb getInstance() {
