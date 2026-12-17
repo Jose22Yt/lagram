@@ -5879,18 +5879,18 @@ public class Theme {
             colors.put(key_windowBackgroundWhite, amoled);
             colors.put(key_windowBackgroundGray, amoled);
             colors.put(key_windowBackgroundUnchecked, amoled);
-            colors.put(key_dialogBackground, amoled);
             colors.put(key_actionBarDefault, amoled);
             colors.put(key_actionBarDefaultArchived, amoled);
             colors.put(key_chats_menuBackground, amoled);
             colors.put(key_chat_messagePanelBackground, amoled);
             colors.put(key_chat_emojiPanelBackground, amoled);
             colors.put(key_chat_topPanelBackground, amoled);
-            // Keep subtle contrast for floating submenus, section headers, and dividers over pure #000000
-            colors.put(key_dialogBackgroundGray, 0xFF0C0C0C);
-            colors.put(key_actionBarDefaultSubmenuBackground, 0xFF0D0D0D);
-            colors.put(key_graySection, 0xFF0A0A0A);
-            colors.put(key_divider, 0xFF1A1A1A);
+            // Cohesive elevated dark graphite for BottomSheets, AttachAlert, submenus, headers, and dividers over pure #000000
+            colors.put(key_dialogBackground, 0xFF121214);
+            colors.put(key_dialogBackgroundGray, 0xFF0A0A0C);
+            colors.put(key_actionBarDefaultSubmenuBackground, 0xFF161618);
+            colors.put(key_graySection, 0xFF121214);
+            colors.put(key_divider, 0xFF1E1E22);
         } else {
             final int pureWhite = 0xFFFFFFFF;
             colors.put(key_windowBackgroundWhite, pureWhite);
