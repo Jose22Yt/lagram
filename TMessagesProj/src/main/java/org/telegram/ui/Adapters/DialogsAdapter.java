@@ -944,8 +944,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 customDialog.name = getString(R.string.StoriesForwardTitle);
                 customDialog.message = getString(R.string.StoriesForwardText);
 
-                cell.useSeparator = false; // nextDialog != null;
-                cell.fullSeparator = false; // nextDialog != null && !nextDialog.pinned;
+                cell.useSeparator = nextDialog != null;
+                cell.fullSeparator = nextDialog != null && !nextDialog.pinned;
 
                 cell.setDialog(customDialog);
                 cell.checkHeight();
@@ -953,7 +953,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             case VIEW_TYPE_DIALOG_COMMUNITY: {
                 Object item = getItem(i);
+                Object nextItem = getItem(i + 1);
                 DialogCell cell = (DialogCell) holder.itemView;
+                cell.useSeparator = (nextItem instanceof TLRPC.Chat || nextItem instanceof TLRPC.User);
+                cell.fullSeparator = false;
                 if (item instanceof TLRPC.Chat) {
                     TLRPC.Chat chat = (TLRPC.Chat) item;
                     cell.isHiddenInCommunity = ChatObject.isHiddenInCommunity(currentAccount, chat);
@@ -1038,8 +1041,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 } else {
                     DialogCell cell = (DialogCell) holder.itemView;
                     cell.isHiddenInCommunity = communityId != 0 && ChatObject.isHiddenInCommunity(currentAccount, dialog.id);
-                    cell.useSeparator = false; // nextDialog != null;
-                    cell.fullSeparator = false; // dialog.pinned && nextDialog != null && !nextDialog.pinned;
+                    cell.useSeparator = nextDialog != null;
+                    cell.fullSeparator = dialog.pinned && nextDialog != null && !nextDialog.pinned;
                     if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
                         if (AndroidUtilities.isTablet()) {
                             cell.setDialogSelected(dialog.id == openedDialogId);

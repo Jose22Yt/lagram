@@ -571,6 +571,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public boolean useSeparator;
     public boolean fullSeparator;
     public boolean fullSeparator2;
+    private static Paint iosChatListSeparatorPaint;
 
     private boolean useMeForMyMessages;
 
@@ -4897,26 +4898,37 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (useSeparator) {
-            int left;
-            if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
+            final boolean isFullSep = fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden;
+            final int left;
+            final int rightInset;
+            if (isFullSep) {
                 left = 0;
+                rightInset = 0;
             } else {
-                left = dp(messagePaddingStart);
+                // Match Telegram-iOS ChatListItem.swift: align left with chat title/text start
+                // and end 16pt before the right edge (contentRightSeparatorInset = 16.0).
+                left = dp(messagePaddingStart + (useForceThreeLines || SharedConfig.useThreeLinesLayout ? 6 : 4));
+                rightInset = dp(16);
             }
 
             if (rightFragmentOpenedProgress != 1) {
-                int alpha = Theme.dividerPaint.getAlpha();
-                if (rightFragmentOpenedProgress != 0) {
-                    Theme.dividerPaint.setAlpha((int) (alpha * (1f - rightFragmentOpenedProgress)));
+                if (iosChatListSeparatorPaint == null) {
+                    iosChatListSeparatorPaint = new Paint();
+                    iosChatListSeparatorPaint.setAntiAlias(false);
                 }
-                float y = getMeasuredHeight() - 1 - rightFragmentOffset * rightFragmentOpenedProgress;
+                // Exact Telegram-iOS chatList.itemSeparatorColor:
+                // Dark: 0x545458 @ 55% alpha (0x8C545458), Day: 0xFFC8C7CC
+                final int sepColor = Theme.isCurrentThemeDark() ? 0x8C545458 : 0xFFC8C7CC;
+                iosChatListSeparatorPaint.setColor(sepColor);
+                final int baseAlpha = (sepColor >>> 24) & 0xFF;
+                if (rightFragmentOpenedProgress != 0) {
+                    iosChatListSeparatorPaint.setAlpha((int) (baseAlpha * (1f - rightFragmentOpenedProgress)));
+                }
+                final float y = getMeasuredHeight() - 1f - rightFragmentOffset * rightFragmentOpenedProgress;
                 if (LocaleController.isRTL) {
-                    canvas.drawLine(0, y, getMeasuredWidth() - left, y, Theme.dividerPaint);
+                    canvas.drawRect(rightInset, y, getMeasuredWidth() - left, y + 1f, iosChatListSeparatorPaint);
                 } else {
-                    canvas.drawLine(left, y, getMeasuredWidth(), y, Theme.dividerPaint);
-                }
-                if (rightFragmentOpenedProgress != 0) {
-                    Theme.dividerPaint.setAlpha(alpha);
+                    canvas.drawRect(left, y, getMeasuredWidth() - rightInset, y + 1f, iosChatListSeparatorPaint);
                 }
             }
         }
