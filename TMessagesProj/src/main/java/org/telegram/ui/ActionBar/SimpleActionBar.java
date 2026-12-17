@@ -539,8 +539,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final int p = dp(6);
         final float simpleExpand = Math.max(getSearchFactor(), getActionModeFactor());
         final boolean simpleLiquidActive = buttonsGlassFactory == null && glassMenu != null && simpleExpand > 0.005f && simpleExpand < 0.995f;
-        final float simpleBridgeBell = simpleLiquidActive ? (float) Math.sin(Math.PI * simpleExpand) : 0f;
-        final float simpleLiquidBlend = simpleLiquidActive ? Math.min(1f, simpleBridgeBell * 2.2f) : 0f;
+        final float simpleLiquidBlend = simpleLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(simpleExpand) : 0f;
         final float simpleStaticScale = 1f - simpleLiquidBlend;
         lagramLiquidLeft.setEmpty();
         lagramLiquidCenter.setEmpty();
@@ -642,7 +641,18 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
 
         if (simpleLiquidActive && (!lagramLiquidLeft.isEmpty() || !lagramLiquidCenter.isEmpty() || !lagramLiquidRight.isEmpty())) {
-            final float kMeta = dp(18f) * (float) Math.pow(Math.max(0f, simpleBridgeBell), 0.82);
+            float minGap = Float.POSITIVE_INFINITY;
+            if (!lagramLiquidLeft.isEmpty() && !lagramLiquidCenter.isEmpty()) {
+                minGap = Math.min(minGap, Math.max(0f, lagramLiquidCenter.left - lagramLiquidLeft.right));
+            }
+            if (!lagramLiquidCenter.isEmpty() && !lagramLiquidRight.isEmpty()) {
+                minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
+            }
+            if (!lagramLiquidLeft.isEmpty() && lagramLiquidCenter.isEmpty() && !lagramLiquidRight.isEmpty()) {
+                minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidLeft.right));
+            }
+            final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
+            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(simpleExpand, dp(19f), gapPx);
             final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                     canvas,

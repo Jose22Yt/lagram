@@ -2589,8 +2589,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean headerLiquidActive = glassMode && glassDrawable != null && !glassOnlyBack
                 && drawGlassTitle && !doNotDrawCenterGlass
                 && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
-        final float headerBridgeBell = headerLiquidActive ? (float) Math.sin(Math.PI * headerExpandFactor) : 0f;
-        final float headerLiquidBlend = headerLiquidActive ? Math.min(1f, headerBridgeBell * 2.2f) : 0f;
+        final float headerLiquidBlend = headerLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerExpandFactor) : 0f;
         final int headerStaticAlpha = headerLiquidActive ? Math.round(255f * (1f - headerLiquidBlend)) : 255;
         lagramLiquidCenter.setEmpty();
 
@@ -2657,8 +2656,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? Math.max(searchFactor, actionModeFactor) : 0f;
         final boolean headerLiquidDraw = headerLiquidMorph > 0.005f && headerLiquidMorph < 0.995f;
-        final float headerBridgeBellOuter = headerLiquidDraw ? (float) Math.sin(Math.PI * headerLiquidMorph) : 0f;
-        final float headerLiquidBlendOuter = headerLiquidDraw ? Math.min(1f, headerBridgeBellOuter * 2.2f) : 0f;
+        final float headerLiquidBlendOuter = headerLiquidDraw ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerLiquidMorph) : 0f;
         final int headerOuterStaticAlpha = Math.round(255f * (1f - headerLiquidBlendOuter));
         final boolean drawBackPill = glassDrawableBack != null && hasBackButton;
         if (drawBackPill) {
@@ -2692,7 +2690,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else {
                 lagramLiquidRight.setEmpty();
             }
-            final float kMeta = dp(18f) * (float) Math.pow(Math.max(0f, headerBridgeBellOuter), 0.82);
+            float minGap = Float.POSITIVE_INFINITY;
+            if (drawBackPill && !lagramLiquidCenter.isEmpty()) {
+                minGap = Math.min(minGap, Math.max(0f, lagramLiquidCenter.left - lagramLiquidLeft.right));
+            }
+            if (drawMenuPill && !lagramLiquidCenter.isEmpty()) {
+                minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
+            }
+            final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
+            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(19f), gapPx);
             final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                     canvas,

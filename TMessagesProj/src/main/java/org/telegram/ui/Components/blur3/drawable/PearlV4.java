@@ -127,6 +127,44 @@ public final class PearlV4 {
     }
 
     /**
+     * Smoothstep crossfade envelope for liquid-fusion transitions.
+     * Ramps to full 1.0 within the outer 7% edges so 86% of the morph runs in a single GPU pass
+     * with zero double-layer opacity dip or duplicate drop shadow.
+     */
+    public static float liquidCrossfade(float progress) {
+        if (progress <= 0.002f || progress >= 0.998f) {
+            return 0f;
+        }
+        final float fadeIn = Math.min(1f, progress / 0.07f);
+        final float fadeOut = Math.min(1f, (1f - progress) / 0.07f);
+        final float u = Math.max(0f, Math.min(fadeIn, fadeOut));
+        return u * u * (3f - 2f * u);
+    }
+
+    /**
+     * Asymmetric viscous surface-tension metaball radius (kMeta), dynamically adapted to the
+     * actual pixel gap between pill edges so the bridge stretches organically and snaps cleanly.
+     */
+    public static float liquidNeckK(float progress, float maxK, float gapPx) {
+        if (progress <= 0.002f || progress >= 0.998f || maxK <= 0.01f) {
+            return 0f;
+        }
+        final float t = Math.max(0f, Math.min(1f, progress));
+        final float skewed = (float) Math.pow(t, 0.88);
+        final float bell = (float) Math.sin(Math.PI * skewed);
+        if (bell <= 0.001f) {
+            return 0f;
+        }
+        final float baseK = maxK * (float) Math.pow(bell, 0.80);
+        if (gapPx <= 0f) {
+            return baseK;
+        }
+        final float gapNorm = gapPx / Math.max(maxK * 3.2f, 1f);
+        final float gapScale = Math.max(0.38f, Math.min(1f, 1.32f - gapNorm));
+        return baseK * gapScale;
+    }
+
+    /**
      * Renders a single-pass liquid metaball fusion bridge between the chat input pill and
      * the right Send/Audio circle using the exact PearlV4 sculpted Grafito/Perla material.
      * Vertically clamped to pillBody.top..pillBody.bottom so the fused capsule never bulges.
@@ -584,23 +622,33 @@ public final class PearlV4 {
                 "}\n" +
                 "float smin(float a, float b, float k) {\n" +
                 "    if (k <= 0.001) return min(a, b);\n" +
-                "    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);\n" +
-                "    return mix(b, a, h) - k * h * (1.0 - h);\n" +
+                "    float ke = k * 1.45;\n" +
+                "    float h = max(ke - abs(a - b), 0.0) / ke;\n" +
+                "    return min(a, b) - h * h * h * ke * (1.0 / 6.0);\n" +
                 "}\n" +
-                "float mapLiquid(float2 p) {\n" +
+                "float smax(float a, float b, float k) {\n" +
+                "    if (k <= 0.001) return max(a, b);\n" +
+                "    float h = max(k - abs(a - b), 0.0) / k;\n" +
+                "    return max(a, b) + h * h * h * k * (1.0 / 6.0);\n" +
+                "}\n" +
+                "float2 mapLiquidWithNeck(float2 p) {\n" +
                 "    float cap = abs(uRight.w);\n" +
                 "    float dPill = sdRoundedBox(p, uPill.xy, uPill.zw, cap);\n" +
                 "    float dRight = length(p - uRight.xy) - uRight.z;\n" +
-                "    float dRaw = smin(dPill, dRight, uParams.x);\n" +
-                "    if (uRight.w >= 0.0) {\n" +
-                "        float dVert = abs(p.y - uPill.y) - uPill.w;\n" +
-                "        return max(dRaw, dVert);\n" +
-                "    }\n" +
-                "    float dHoriz = abs(p.x - uPill.x) - max(uPill.z, uRight.z);\n" +
-                "    return max(dRaw, dHoriz);\n" +
+                "    float k = uParams.x;\n" +
+                "    float dRaw = smin(dPill, dRight, k);\n" +
+                "    float neck = k > 0.001 ? clamp(1.0 - abs(dPill - dRight) / (k * 1.45), 0.0, 1.0) : 0.0;\n" +
+                "    float kc = min(4.2, k * 0.24) * neck * neck;\n" +
+                "    float dClamp = uRight.w >= 0.0 ? (abs(p.y - uPill.y) - uPill.w) : (abs(p.x - uPill.x) - max(uPill.z, uRight.z));\n" +
+                "    return float2(smax(dRaw, dClamp, kc), neck);\n" +
+                "}\n" +
+                "float mapLiquid(float2 p) {\n" +
+                "    return mapLiquidWithNeck(p).x;\n" +
                 "}\n" +
                 "half4 main(float2 fragCoord) {\n" +
-                "    float d = mapLiquid(fragCoord);\n" +
+                "    float2 m = mapLiquidWithNeck(fragCoord);\n" +
+                "    float d = m.x;\n" +
+                "    float neck = m.y;\n" +
                 "    float uAlpha = abs(uParams.y);\n" +
                 "    bool isNight = uParams.y > 0.0;\n" +
                 "    float coverage = clamp(0.5 - d, 0.0, 1.0);\n" +
@@ -619,7 +667,7 @@ public final class PearlV4 {
                 "    float r = max(abs(uRight.w), 1.0);\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
-                "    float eps = 1.25;\n" +
+                "    float eps = 0.9;\n" +
                 "    float2 grad = float2(\n" +
                 "        mapLiquid(fragCoord + float2(eps, 0.0)) - mapLiquid(fragCoord - float2(eps, 0.0)),\n" +
                 "        mapLiquid(fragCoord + float2(0.0, eps)) - mapLiquid(fragCoord - float2(0.0, eps))\n" +
@@ -630,6 +678,7 @@ public final class PearlV4 {
                 "    float xNorm = clamp((fragCoord.x - w * 0.5) / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "    float bias = 1.0 - 0.37 * xNorm;\n" +
                 "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
+                "    float neckGlint = neck * neck * exp(-(depth * depth) / 18.0) * clamp(uParams.x / 14.0, 0.0, 1.0);\n" +
                 "    float3 rgb;\n" +
                 "    float a;\n" +
                 "    if (!isNight) {\n" +
@@ -641,17 +690,17 @@ public final class PearlV4 {
                 "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
                 "        float dBot = (depth - 2.0) / 9.5;\n" +
                 "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
-                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec - bottomBevel - outerRim;\n" +
+                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec + 11.0 * neckGlint - bottomBevel - outerRim;\n" +
                 "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
-                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss, 0.0, 1.0);\n" +
+                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss + 0.05 * neckGlint, 0.0, 1.0);\n" +
                 "    } else {\n" +
                 "        float d1 = depth / 2.35;\n" +
                 "        float d2 = depth / 9.4;\n" +
                 "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
                 "        float d3 = depth / 9.0;\n" +
-                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
+                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec + 26.0 * neckGlint * (0.45 + 0.55 * top) - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
                 "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
-                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t, 0.0, 1.0);\n" +
+                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t + 0.06 * neckGlint, 0.0, 1.0);\n" +
                 "    }\n" +
                 "    float a2 = coverage * a * uAlpha;\n" +
                 "    float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
@@ -707,29 +756,52 @@ public final class PearlV4 {
                 "}\n" +
                 "float smin(float a, float b, float k) {\n" +
                 "    if (k <= 0.001) return min(a, b);\n" +
-                "    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);\n" +
-                "    return mix(b, a, h) - k * h * (1.0 - h);\n" +
+                "    float ke = k * 1.45;\n" +
+                "    float h = max(ke - abs(a - b), 0.0) / ke;\n" +
+                "    return min(a, b) - h * h * h * ke * (1.0 / 6.0);\n" +
                 "}\n" +
-                "float mapLiquid(float2 p) {\n" +
+                "float smax(float a, float b, float k) {\n" +
+                "    if (k <= 0.001) return max(a, b);\n" +
+                "    float h = max(k - abs(a - b), 0.0) / k;\n" +
+                "    return max(a, b) + h * h * h * k * (1.0 / 6.0);\n" +
+                "}\n" +
+                "float2 mapLiquidWithNeck(float2 p) {\n" +
                 "    float r = uClamp.z;\n" +
                 "    float k = uParams.x;\n" +
                 "    float d = 1e5;\n" +
+                "    float neck = 0.0;\n" +
                 "    if (uLeft.z > 0.5) {\n" +
                 "        d = sdRoundedBox(p, uLeft.xy, uLeft.zw, r);\n" +
                 "    }\n" +
                 "    if (uCenter.z > 0.5) {\n" +
                 "        float dc = sdRoundedBox(p, uCenter.xy, uCenter.zw, r);\n" +
-                "        d = d > 1e4 ? dc : smin(d, dc, k);\n" +
+                "        if (d > 1e4) {\n" +
+                "            d = dc;\n" +
+                "        } else {\n" +
+                "            if (k > 0.001) neck = max(neck, clamp(1.0 - abs(d - dc) / (k * 1.45), 0.0, 1.0));\n" +
+                "            d = smin(d, dc, k);\n" +
+                "        }\n" +
                 "    }\n" +
                 "    if (uRight.z > 0.5) {\n" +
                 "        float dr = sdRoundedBox(p, uRight.xy, uRight.zw, r);\n" +
-                "        d = d > 1e4 ? dr : smin(d, dr, k);\n" +
+                "        if (d > 1e4) {\n" +
+                "            d = dr;\n" +
+                "        } else {\n" +
+                "            if (k > 0.001) neck = max(neck, clamp(1.0 - abs(d - dr) / (k * 1.45), 0.0, 1.0));\n" +
+                "            d = smin(d, dr, k);\n" +
+                "        }\n" +
                 "    }\n" +
                 "    float dVert = abs(p.y - uClamp.x) - uClamp.y;\n" +
-                "    return max(d, dVert);\n" +
+                "    float kc = min(4.0, k * 0.24) * neck * neck;\n" +
+                "    return float2(smax(d, dVert, kc), neck);\n" +
+                "}\n" +
+                "float mapLiquid(float2 p) {\n" +
+                "    return mapLiquidWithNeck(p).x;\n" +
                 "}\n" +
                 "half4 main(float2 fragCoord) {\n" +
-                "    float d = mapLiquid(fragCoord);\n" +
+                "    float2 m = mapLiquidWithNeck(fragCoord);\n" +
+                "    float d = m.x;\n" +
+                "    float neck = m.y;\n" +
                 "    float uAlpha = abs(uParams.y);\n" +
                 "    bool isNight = uParams.y > 0.0;\n" +
                 "    float coverage = clamp(0.5 - d, 0.0, 1.0);\n" +
@@ -748,7 +820,7 @@ public final class PearlV4 {
                 "    float r = max(uClamp.z, 1.0);\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
-                "    float eps = 1.25;\n" +
+                "    float eps = 0.9;\n" +
                 "    float2 grad = float2(\n" +
                 "        mapLiquid(fragCoord + float2(eps, 0.0)) - mapLiquid(fragCoord - float2(eps, 0.0)),\n" +
                 "        mapLiquid(fragCoord + float2(0.0, eps)) - mapLiquid(fragCoord - float2(0.0, eps))\n" +
@@ -759,6 +831,7 @@ public final class PearlV4 {
                 "    float xNorm = clamp((fragCoord.x - w * 0.5) / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "    float bias = 1.0 - 0.37 * xNorm;\n" +
                 "    float t = clamp((fragCoord.y - (uClamp.x - uClamp.y)) / max(2.0 * uClamp.y, 1.0), 0.0, 1.0);\n" +
+                "    float neckGlint = neck * neck * exp(-(depth * depth) / 18.0) * clamp(uParams.x / 14.0, 0.0, 1.0);\n" +
                 "    float3 rgb;\n" +
                 "    float a;\n" +
                 "    if (!isNight) {\n" +
@@ -770,17 +843,17 @@ public final class PearlV4 {
                 "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
                 "        float dBot = (depth - 2.0) / 9.5;\n" +
                 "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
-                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec - bottomBevel - outerRim;\n" +
+                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec + 11.0 * neckGlint - bottomBevel - outerRim;\n" +
                 "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
-                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss, 0.0, 1.0);\n" +
+                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss + 0.05 * neckGlint, 0.0, 1.0);\n" +
                 "    } else {\n" +
                 "        float d1 = depth / 2.35;\n" +
                 "        float d2 = depth / 9.4;\n" +
                 "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
                 "        float d3 = depth / 9.0;\n" +
-                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
+                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec + 26.0 * neckGlint * (0.45 + 0.55 * top) - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
                 "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
-                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t, 0.0, 1.0);\n" +
+                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t + 0.06 * neckGlint, 0.0, 1.0);\n" +
                 "    }\n" +
                 "    float a2 = coverage * a * uAlpha;\n" +
                 "    float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
