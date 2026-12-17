@@ -121,6 +121,12 @@ public class BaseFragmentSimpleGlass {
         return glassCaptureSourceCanvas;
     }
 
+    public void discardDisplayLists() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glassCaptureSourceCanvas != null) {
+            glassCaptureSourceCanvas.discardDisplayLists();
+        }
+    }
+
     private boolean captureIgnoresBlurSetting;
 
     /**

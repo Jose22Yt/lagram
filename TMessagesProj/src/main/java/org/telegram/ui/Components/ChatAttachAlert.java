@@ -7982,6 +7982,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (topCommentTextView != null) {
             topCommentTextView.onDestroy();
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glassCaptureSourceCanvas != null) {
+            glassCaptureSourceCanvas.discardDisplayLists();
+        }
     }
 
     @Override

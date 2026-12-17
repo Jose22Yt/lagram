@@ -98,6 +98,16 @@ public class GlassCaptureSourceCanvas {
                     frostedGlassDownsampleOffsetX,
                     frostedGlassDownsampleOffsetY);
         }
+        for (int a = positionsCount, n = positions.size(); a < n; a++) {
+            positions.get(a).discardDisplayLists();
+        }
+    }
+
+    public void discardDisplayLists() {
+        for (int a = 0, n = positions.size(); a < n; a++) {
+            positions.get(a).discardDisplayLists();
+        }
+        debugRenderNode.discardDisplayList();
     }
 
     private boolean allowDownsample;
@@ -615,6 +625,27 @@ public class GlassCaptureSourceCanvas {
                     renderNodeFrostedFiltered.endRecording();
                 }
             }
+        }
+
+        public void discardDisplayLists() {
+            if (renderNode.hasDisplayList()) {
+                renderNode.discardDisplayList();
+            }
+            if (renderNodeGlassFrosted.hasDisplayList()) {
+                renderNodeGlassFrosted.discardDisplayList();
+            }
+            if (renderNodeFiltered.hasDisplayList()) {
+                renderNodeFiltered.discardDisplayList();
+            }
+            if (renderNodeFrostedFiltered.hasDisplayList()) {
+                renderNodeFrostedFiltered.discardDisplayList();
+            }
+            lastNodeGlassW = lastNodeGlassH = -1;
+            lastNodeFrostedW = lastNodeFrostedH = -1;
+            lastNodeFilteredW = lastNodeFilteredH = -1;
+            lastNodeFrostedFilteredW = lastNodeFrostedFilteredH = -1;
+            frostedDirty = true;
+            frostedFilteredDirty = true;
         }
 
         /** Shrinks the rect into the root by whole downsampled pixels, so it stays on the downsample grid. */

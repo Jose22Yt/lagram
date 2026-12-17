@@ -1831,6 +1831,9 @@ public final class LagramMusicPlusHelper {
             for (int i = 0, n = playerGlassDrawables.size(); i < n; i++) {
                 playerGlassDrawables.get(i).discardDisplayList();
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && playerCaptureCanvas != null) {
+                playerCaptureCanvas.discardDisplayLists();
+            }
             lastCoverBitmap = null;
             super.onDetachedFromWindow();
         }
@@ -1898,8 +1901,9 @@ public final class LagramMusicPlusHelper {
             final GlassSourceColor lyricsColorSource = new GlassSourceColor();
             lyricsColorSource.setColor(isDark ? 0xFF161920 : 0xFFF7F9FC);
             final BlurredBackgroundDrawableViewFactory lyricsGlassFactory;
+            final GlassCaptureSourceCanvas lyricsCapture;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                final GlassCaptureSourceCanvas lyricsCapture = new GlassCaptureSourceCanvas();
+                lyricsCapture = new GlassCaptureSourceCanvas();
                 GlassSourceRenderNode gNode = new GlassSourceRenderNode(lyricsColorSource);
                 gNode.setUnderSource(lyricsColorSource);
                 gNode.setGlassCaptureSourceCanvas(lyricsCapture, GlassCaptureSourceCanvas.SourceIndex.GLASS);
@@ -1927,6 +1931,7 @@ public final class LagramMusicPlusHelper {
                     lyricsCapture.invalidate();
                 });
             } else {
+                lyricsCapture = null;
                 lyricsGlassFactory = new BlurredBackgroundDrawableViewFactory(lyricsColorSource);
                 lyricsGlassFactory.setGlassEngine(lyricsGlassEngine);
             }
@@ -2091,6 +2096,9 @@ public final class LagramMusicPlusHelper {
             }
             dialog.setOnDismissListener(d -> {
                 lyricsGlassEngine.setRoot(null);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lyricsCapture != null) {
+                    lyricsCapture.discardDisplayLists();
+                }
                 if (dialog == d) {
                     dialog = null;
                     clearLyrics();
