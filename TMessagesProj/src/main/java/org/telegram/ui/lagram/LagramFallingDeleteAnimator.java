@@ -176,7 +176,8 @@ public final class LagramFallingDeleteAnimator {
         }
 
         final int textColor = view.getCurrentTextColor();
-        final int layoutLen = layout.getText().length();
+        final CharSequence layoutText = layout.getText();
+        final int layoutLen = layoutText != null ? layoutText.length() : 0;
         final float fallbackX = Math.max(0f, view.getScrollX() + dp(12));
         final float fallbackY = Math.max(dp(18), view.getScrollY() + view.getHeight() * 0.62f);
 
@@ -329,8 +330,9 @@ public final class LagramFallingDeleteAnimator {
     }
 
     private static boolean shouldSkipGlyph(CharSequence s, int idx, char c0) {
-        if (Character.isWhitespace(c0) || c0 == '￼' || c0 == '‍'
-                || c0 == '︎' || c0 == '️'
+        if (Character.isWhitespace(c0) || Character.isLowSurrogate(c0)
+                || c0 == '\uFFFC' || c0 == '\u200D'
+                || c0 == '\uFE0E' || c0 == '\uFE0F'
                 || Character.getType(c0) == Character.FORMAT) {
             return true;
         }
