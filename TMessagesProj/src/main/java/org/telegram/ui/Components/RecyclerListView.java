@@ -3669,6 +3669,17 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         return false;
     }
 
+    private static int resolveSectionCardColor(Theme.ResourcesProvider resourcesProvider) {
+        final int card = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final int bg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        // When pure AMOLED dark surfaces set both windowBackgroundWhite and windowBackgroundGray to #000000,
+        // elevate rounded list section cards (#161618) so every card segment stays crisp over pure #000000.
+        if (card == bg && Color.red(card) < 16 && Color.green(card) < 16 && Color.blue(card) < 16) {
+            return 0xFF161618;
+        }
+        return card;
+    }
+
     int getSectionColorForDecoration() {
         LagramConfig.ensureLoaded();
         if (LagramConfig.amoledSettingsBackdrop) {
@@ -3677,7 +3688,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 return isDark ? 0xFF1C1F22 : 0xFFF2F4F7;
             }
         }
-        return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        return resolveSectionCardColor(resourcesProvider);
     }
 
     int getSectionsBackgroundColorForDecoration() {
@@ -3844,7 +3855,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (segmentedSections) {
             int background = sectionBackgroundColorOverride != 0
                 ? sectionBackgroundColorOverride
-                : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                : resolveSectionCardColor(resourcesProvider);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 if (child.getVisibility() == View.VISIBLE && child.getAlpha() > 0 && sectionsItemDecoration.isSectionItem.run(child)) {
@@ -4003,7 +4014,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
-        drawFrostedSectionShape(canvas, rect, topRadius, bottomRadius, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha);
+        drawFrostedSectionShape(canvas, rect, topRadius, bottomRadius, resolveSectionCardColor(resourcesProvider), alpha);
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
         if (sectionBackgroundColorOverride != 0) {
@@ -4110,7 +4121,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (prev && next && !forceRound) {
             prev = top(child) >= rect.top;
             next = bottom(child) <= rect.bottom;
-            if (prev && next && !ownSectionsBackground) return Theme.createRoundRectDrawable(0, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            if (prev && next && !ownSectionsBackground) return Theme.createRoundRectDrawable(0, resolveSectionCardColor(resourcesProvider));
         }
         if (ownSectionsBackground) {
             // the card as the list draws it (e.g. a picture under it, not one colour), with its corners
@@ -4161,7 +4172,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 canvas.save();
                 canvas.translate(-child.getX(), -child.getY());
                 canvas.clipPath(clipPath);
-                paint.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), paint.getAlpha()));
+                paint.setColor(ColorUtils.setAlphaComponent(resolveSectionCardColor(resourcesProvider), paint.getAlpha()));
                 canvas.drawRect(rect, paint);
                 canvas.restore();
             }
