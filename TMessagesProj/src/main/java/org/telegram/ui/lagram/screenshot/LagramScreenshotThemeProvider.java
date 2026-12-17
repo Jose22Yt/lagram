@@ -12,6 +12,7 @@ import android.util.SparseIntArray;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.ui.ActionBar.EmojiThemes;
+import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.ArrayList;
@@ -408,28 +409,28 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
             Drawable drawable;
             switch (entry.getKey()) {
                 case Theme.key_drawable_msgIn:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_TEXT, false, false, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, false, false, this);
                     break;
                 case Theme.key_drawable_msgInSelected:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_TEXT, false, true, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, false, true, this);
                     break;
                 case Theme.key_drawable_msgInMedia:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_MEDIA, false, false, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, false, false, this);
                     break;
                 case Theme.key_drawable_msgInMediaSelected:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_MEDIA, false, true, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, false, true, this);
                     break;
                 case Theme.key_drawable_msgOut:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_TEXT, true, false, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, true, false, this);
                     break;
                 case Theme.key_drawable_msgOutSelected:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_TEXT, true, true, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_TEXT, true, true, this);
                     break;
                 case Theme.key_drawable_msgOutMedia:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_MEDIA, true, false, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, true, false, this);
                     break;
                 case Theme.key_drawable_msgOutMediaSelected:
-                    drawable = new Theme.MessageDrawable(Theme.MessageDrawable.TYPE_MEDIA, true, true, this);
+                    drawable = new MessageDrawable(MessageDrawable.TYPE_MEDIA, true, true, this);
                     break;
                 default:
                     Drawable orig = entry.getValue();
