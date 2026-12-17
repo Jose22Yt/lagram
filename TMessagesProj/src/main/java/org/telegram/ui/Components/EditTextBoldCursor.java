@@ -364,6 +364,7 @@ public class EditTextBoldCursor extends EditTextEffects {
             };
             cursorDrawable.setShape(new RectShape());
             gradientDrawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff54a1db, 0xff54a1db});
+            gradientDrawable.setCornerRadius(dp(1));
 
             setTextCursorDrawable(cursorDrawable);
         }
@@ -400,6 +401,7 @@ public class EditTextBoldCursor extends EditTextEffects {
         if (cursorDrawable == null) {
             try {
                 gradientDrawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff54a1db, 0xff54a1db});
+                gradientDrawable.setCornerRadius(dp(1));
                 if (Build.VERSION.SDK_INT >= 29) {
                     setTextCursorDrawable(gradientDrawable);
                 }
@@ -419,7 +421,7 @@ public class EditTextBoldCursor extends EditTextEffects {
 
             }
         }
-        cursorSize = dp(24);
+        cursorSize = dp(18);
     }
 
     @SuppressLint("PrivateApi")

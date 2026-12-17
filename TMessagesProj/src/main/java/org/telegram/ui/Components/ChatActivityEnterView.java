@@ -8566,6 +8566,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setGravity(Gravity.BOTTOM);
         LagramConfig.ensureLoaded();
         messageEditText.setLagramFallingDeleteEnabled(true);
+        messageEditText.setCursorSize(dp(17));
         messageEditText.setPadding(0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 9), 0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 10));
         messageEditText.setBackgroundDrawable(null);
         ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
