@@ -12130,7 +12130,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void openLagramChatGhostSheet() {
-        if (true || getParentActivity() == null) {
+        if (getParentActivity() == null) {
             return;
         }
         CharSequence title = avatarContainer != null && avatarContainer.getTitleTextView() != null
@@ -48202,7 +48202,7 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
                 }
-                if (org.telegram.messenger.LagramConfig.saveEditedMessages && selectedObject != null && org.telegram.messenger.LagramMessageHistoryDb.hasEditHistory(currentAccount, selectedObject.getDialogId(), selectedObject.getId())) {
+                if (selectedObject != null && org.telegram.messenger.LagramMessageHistoryDb.hasEditHistory(currentAccount, selectedObject.getDialogId(), selectedObject.getId())) {
                     items.add(LocaleController.getString(R.string.LagramEditHistoryMenu));
                     options.add(OPTION_EDIT_HISTORY);
                     icons.add(R.drawable.msg_log);

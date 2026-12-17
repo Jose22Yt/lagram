@@ -83,16 +83,15 @@ public class LagramConfigTest {
         assertFalse(LagramConfig.isGhostTypingActive());
         assertFalse(LagramConfig.isGhostOnlineActive());
 
-        // Clean-showcase build: Ghost Mode helpers remain suppressed even if toggled
         LagramConfig.toggleGhostMode();
-        assertFalse(LagramConfig.isGhostReadMessagesActive());
-        assertFalse(LagramConfig.isGhostReadStoriesActive());
-        assertFalse(LagramConfig.isGhostTypingActive());
-        assertFalse(LagramConfig.isGhostOnlineActive());
+        assertTrue(LagramConfig.isGhostReadMessagesActive());
+        assertTrue(LagramConfig.isGhostReadStoriesActive());
+        assertTrue(LagramConfig.isGhostTypingActive());
+        assertTrue(LagramConfig.isGhostOnlineActive());
 
         LagramConfig.toggleGhostDontReadMessages();
         assertFalse(LagramConfig.isGhostReadMessagesActive());
-        assertFalse(LagramConfig.isGhostOnlineActive());
+        assertTrue(LagramConfig.isGhostOnlineActive());
     }
 
     @Test
@@ -176,7 +175,7 @@ public class LagramConfigTest {
 
     @Test
     public void advancedGhostOptionsAndDisappearingMediaHaveSafeDefaultsAndBounds() {
-        assertFalse(LagramConfig.keepDisappearingMedia);
+        assertTrue(LagramConfig.keepDisappearingMedia);
         assertFalse(LagramConfig.ghostDontReadContents);
         assertTrue(LagramConfig.ghostDontReadReactions);
         assertTrue(LagramConfig.ghostDontSendScreenshot);
@@ -189,7 +188,7 @@ public class LagramConfigTest {
         LagramConfig.setGhostReadOnSendDelaySec(60);
         assertEquals(15, LagramConfig.ghostReadOnSendDelaySec);
 
-        assertTrue(LagramConfig.toggleKeepDisappearingMedia());
+        assertFalse(LagramConfig.toggleKeepDisappearingMedia());
         assertTrue(LagramConfig.toggleGhostSendSilentByDefault());
         assertTrue(LagramConfig.toggleGhostDontSendChannelViews());
     }
@@ -332,13 +331,12 @@ public class LagramConfigTest {
 
         assertTrue(LagramConfig.hasChatGhostOverride(chatA));
         assertEquals(1, LagramConfig.getChatGhostOverrideCount());
-        // Clean-showcase build: per-chat ghost overrides stay inactive at runtime
-        assertFalse(LagramConfig.isGhostActiveForDialog(chatA));
-        assertFalse(LagramConfig.shouldSuppressReadMessages(chatA));
-        assertFalse(LagramConfig.shouldSuppressTyping(chatA));
-        assertFalse(LagramConfig.shouldSuppressOnline(chatA));
-        assertFalse(LagramConfig.shouldHideIncoming(chatA));
-        assertTrue(LagramConfig.shouldMarkReadOnSend(chatA));
+        assertTrue(LagramConfig.isGhostActiveForDialog(chatA));
+        assertTrue(LagramConfig.shouldSuppressReadMessages(chatA));
+        assertTrue(LagramConfig.shouldSuppressTyping(chatA));
+        assertTrue(LagramConfig.shouldSuppressOnline(chatA));
+        assertTrue(LagramConfig.shouldHideIncoming(chatA));
+        assertFalse(LagramConfig.shouldMarkReadOnSend(chatA));
 
         assertFalse(LagramConfig.isGhostActiveForDialog(chatB));
         assertFalse(LagramConfig.shouldSuppressReadMessages(chatB));

@@ -408,7 +408,7 @@ public final class LagramConfig {
     // Local History & Anti-Restrictions
     public static boolean saveDeletedMessages = false;
     public static boolean saveEditedMessages = false;
-    public static boolean keepDisappearingMedia = false;
+    public static boolean keepDisappearingMedia = true;
     public static boolean allowScreenshots = false;
     public static boolean bypassNoForwards = false;
 
@@ -648,22 +648,10 @@ public final class LagramConfig {
             // History & Anti-Restrictions
             saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
             saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
-            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", false);
+            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
             allowScreenshots = prefs.getBoolean("allowScreenshots", false);            bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-            // Clean-showcase build: temporarily disable all Ghost Mode & privacy/anti-restriction tricks in memory
-            // (preferences remain preserved for future re-enable via single commit revert).
-            ghostModeEnabled = false;
-            ghostShowChatShortcut = false;
-            ghostHideIncomingPreview = false;
-            chatGhostOverridesMap.clear();
-            saveDeletedMessages = false;
-            saveEditedMessages = false;
-            keepDisappearingMedia = false;
-            allowScreenshots = false;
-            bypassNoForwards = false;
-
-            needHistoryCache = false;
+            needHistoryCache = saveDeletedMessages || saveEditedMessages;
             loaded = true;
         }
         if (needHistoryCache) {
@@ -2151,19 +2139,23 @@ public final class LagramConfig {
     }
 
     public static boolean isGhostReadMessagesActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontReadMessages;
     }
 
     public static boolean isGhostReadStoriesActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontReadStories;
     }
 
     public static boolean isGhostTypingActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontSendTyping;
     }
 
     public static boolean isGhostOnlineActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontSendOnline;
     }
 
     public static boolean toggleGhostStrictOfflineLock() {
@@ -2277,7 +2269,8 @@ public final class LagramConfig {
     }
 
     public static boolean hasAnyGhostRuleActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled || !chatGhostOverridesMap.isEmpty();
     }
 
     public static void setActiveChatDialogId(long dialogId) {
@@ -2291,7 +2284,14 @@ public final class LagramConfig {
     }
 
     public static boolean isGhostActiveForDialog(long dialogId) {
-        return false;
+        ensureLoaded();
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null && cfg.ghostEnabled != GHOST_OVERRIDE_INHERIT) {
+                return cfg.ghostEnabled == GHOST_OVERRIDE_ON;
+            }
+        }
+        return ghostModeEnabled;
     }
 
     public static boolean shouldSuppressReadMessages(long dialogId) {
@@ -2333,7 +2333,14 @@ public final class LagramConfig {
     }
 
     public static boolean shouldHideIncoming(long dialogId) {
-        return false;
+        ensureLoaded();
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null && cfg.hideIncoming != GHOST_OVERRIDE_INHERIT) {
+                return cfg.hideIncoming == GHOST_OVERRIDE_ON;
+            }
+        }
+        return ghostModeEnabled && ghostHideIncomingPreview;
     }
 
     public static boolean shouldSendSilent(long dialogId) {
@@ -3139,7 +3146,7 @@ public final class LagramConfig {
         fastTranslateCacheEnabled = true;
         saveDeletedMessages = false;
         saveEditedMessages = false;
-        keepDisappearingMedia = false;
+        keepDisappearingMedia = true;
         allowScreenshots = false;
         bypassNoForwards = false;
         profileV2Enabled = true;

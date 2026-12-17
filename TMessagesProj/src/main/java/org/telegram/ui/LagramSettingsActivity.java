@@ -162,7 +162,16 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(407, R.string.LagramAutoplayMusic, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
         list.add(new SearchEntry(408, R.string.LagramMediaGlow, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
 
-        // Privacy & Ghost Mode temporarily hidden for this release
+        // Privacy & Ghost Mode
+        list.add(new SearchEntry(501, R.string.LagramGhostModeMaster, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(502, R.string.LagramGhostDontReadMessages, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(503, R.string.LagramGhostDontReadStories, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(504, R.string.LagramGhostDontSendTyping, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(505, R.string.LagramGhostDontSendOnline, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(506, R.string.LagramSaveDeletedMessages, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(507, R.string.LagramSaveEditedMessages, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(508, R.string.LagramAllowScreenshots, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        list.add(new SearchEntry(509, R.string.LagramBypassNoForwards, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
 
         return list;
     }
@@ -245,6 +254,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
             items.add(createCategoryItem(ID_CAT_CHATS, R.drawable.settings_chat, R.string.LagramCategoryChats));
             items.add(createCategoryItem(ID_CAT_MEDIA, R.drawable.filled_widget_music, R.string.LagramCategoryMedia));
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramPreferencesHeader)));
+            items.add(createCategoryItem(ID_CAT_PRIVACY, R.drawable.msg_secret, R.string.LagramCategoryPrivacy));
             items.add(createCategoryItem(ID_CAT_GENERAL, R.drawable.filled_profile_settings, R.string.LagramCategoryGeneral));
             items.add(UItem.asShadow(null));
 
@@ -292,6 +302,10 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
             case ID_GHOST_MASTER:
+                LagramConfig.toggleGhostMode();
+                if (listView != null) {
+                    listView.adapter.update(true);
+                }
                 break;
             case ID_CAT_GENERAL:
                 presentFragment(new LagramGeneralActivity());
@@ -306,6 +320,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 presentFragment(new LagramMediaActivity());
                 break;
             case ID_CAT_PRIVACY:
+                presentFragment(new LagramPrivacyActivity());
                 break;
             case ID_CAT_BOTTOM_BAR:
                 presentFragment(new LagramBottomBarActivity());
