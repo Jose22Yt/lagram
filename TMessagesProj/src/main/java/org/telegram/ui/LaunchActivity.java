@@ -743,14 +743,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             FingerprintController.checkKeyReady();
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-            if (am.isBackgroundRestricted() && System.currentTimeMillis() - SharedConfig.BackgroundActivityPrefs.getLastCheckedBackgroundActivity() >= 86400000L && SharedConfig.BackgroundActivityPrefs.getDismissedCount() < 3) {
-                AlertsCreator.createBackgroundActivityDialog(this).show();
-                SharedConfig.BackgroundActivityPrefs.setLastCheckedBackgroundActivity(System.currentTimeMillis());
-            }
-        }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                         @Override
@@ -776,9 +768,26 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         AndroidUtilities.enableEdgeToEdge(this);
 
-        BackupAgent.requestBackup();
-
-        RestrictedLanguagesSelectActivity.checkRestrictedLanguages(false);
+        AndroidUtilities.runOnUIThread(delayedPostCreateRunnable = () -> {
+            delayedPostCreateRunnable = null;
+            if (isFinishing() || !isResumed) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                    if (am != null && am.isBackgroundRestricted()
+                            && System.currentTimeMillis() - SharedConfig.BackgroundActivityPrefs.getLastCheckedBackgroundActivity() >= 86400000L
+                            && SharedConfig.BackgroundActivityPrefs.getDismissedCount() < 3) {
+                        AlertsCreator.createBackgroundActivityDialog(this).show();
+                        SharedConfig.BackgroundActivityPrefs.setLastCheckedBackgroundActivity(System.currentTimeMillis());
+                    }
+                } catch (Throwable ignore) {
+                }
+            }
+            Utilities.globalQueue.postRunnable(BackupAgent::requestBackup);
+            RestrictedLanguagesSelectActivity.checkRestrictedLanguages(false);
+        }, 1500);
         if (Build.VERSION.SDK_INT >= 34) {
             if (onBackAnimationCallback == null) {
                 onBackAnimationCallback =  new OnBackAnimationCallback() {
@@ -6961,6 +6970,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private Runnable delayedResumeRunnable;
     private Runnable delayedStartCustomTabsRunnable;
+    private Runnable delayedPostCreateRunnable;
 
     @Override
     protected void onPause() {
@@ -6969,6 +6979,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (delayedResumeRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(delayedResumeRunnable);
             delayedResumeRunnable = null;
+        }
+        if (delayedPostCreateRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedPostCreateRunnable);
+            delayedPostCreateRunnable = null;
         }
         if (delayedConnectingTitleRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(delayedConnectingTitleRunnable);

@@ -364,6 +364,9 @@ public class ApplicationLoader extends Application {
             preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
             preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
             preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
         } catch (Throwable ignore) {
         }
 
