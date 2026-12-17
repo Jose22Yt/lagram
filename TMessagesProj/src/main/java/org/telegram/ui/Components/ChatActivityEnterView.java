@@ -12792,7 +12792,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             attachButtonAnimator = null;
                         }
                         if (sideButtons != null) {
-                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !voiceLiveClipActive(), true);
+                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, !(isChat && LagramConfig.ios27BottomBar) && captionNearAttach && !voiceLiveClipActive(), true);
                             if (attachButton != null && !(isChat && LagramConfig.ios27BottomBar)) {
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = attachHiddenBySend(captionNearAttach) ? 0.0f : 1.0f));
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f));
@@ -12959,7 +12959,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         updateFieldRight(0);
 
                         if (sideButtons != null) {
-                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !voiceLiveClipActive(), true);
+                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, !(isChat && LagramConfig.ios27BottomBar) && captionNearAttach && !voiceLiveClipActive(), true);
                             if (attachButton != null && !(isChat && LagramConfig.ios27BottomBar)) {
                                 attachButton.setAlpha(attachButtonAlpha = attachHiddenBySend(captionNearAttach) ? 0.0f : 1.0f);
                                 attachButton.setScaleX(attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f);
@@ -12985,7 +12985,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             } else {
                 if (sideButtons != null) {
-                    sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !voiceLiveClipActive(), true);
+                    sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, !(isChat && LagramConfig.ios27BottomBar) && captionNearAttach && !voiceLiveClipActive(), true);
                     if (attachButton != null && !(isChat && LagramConfig.ios27BottomBar)) {
                         if (attachButtonAnimator != null) {
                             attachButtonAnimator.cancel();
@@ -20749,6 +20749,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             this.sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
         }
         this.sideButtons = sideButtons;
+        if (isChat && LagramConfig.ios27BottomBar) {
+            if (sideButtons != null) {
+                sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
+            }
+            return;
+        }
         if (attachButton == null || attachLayout == null || attachLayout.getVisibility() == VISIBLE) {
             return;
         }

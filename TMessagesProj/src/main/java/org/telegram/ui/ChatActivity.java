@@ -10362,7 +10362,7 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean isSidebarAttach() {
         // Both layouts keep attachments beside the input, so typing never replaces the avatar/menu.
-        return lagramSeparatedChatHeader || topicsPanelItem != null && isTopicsSidebarEnabled();
+        return lagramSeparatedChatHeader || org.telegram.messenger.LagramConfig.ios27BottomBar || topicsPanelItem != null && isTopicsSidebarEnabled();
     }
 
     private boolean lastSidebarAttach;
