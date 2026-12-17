@@ -747,9 +747,6 @@ public class EditTextBoldCursor extends EditTextEffects {
         if (transformHintToHeader && !transformHintToHeaderOnFocus) {
             checkHeaderVisibility(true);
         }
-        if (lagramFallingDeleteAnimator != null) {
-            lagramFallingDeleteAnimator.onTextChanged(text, start, lengthBefore, lengthAfter);
-        }
     }
 
     @Keep
@@ -1163,7 +1160,7 @@ public class EditTextBoldCursor extends EditTextEffects {
                 lagramFallingDeleteAnimator = new LagramFallingDeleteAnimator(this);
             }
         } else if (lagramFallingDeleteAnimator != null) {
-            lagramFallingDeleteAnimator.reset();
+            lagramFallingDeleteAnimator.detach();
             lagramFallingDeleteAnimator = null;
         }
     }

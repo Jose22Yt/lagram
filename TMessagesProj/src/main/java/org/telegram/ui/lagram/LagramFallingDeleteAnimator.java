@@ -6,8 +6,10 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.SystemClock;
+import android.text.Editable;
 import android.text.Layout;
 import android.text.TextPaint;
+import android.text.TextWatcher;
 import android.view.Gravity;
 
 import androidx.annotation.NonNull;
@@ -17,11 +19,13 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 /**
  * Native Lagram falling-letters delete effect for the chat input pill.
  *
- * Guarantees:
- * - Always-on native signature feel (zero settings overhead).
- * - Zero Editable/Span mutation (100% safe for IME composition, Spanish accents & emoji).
+ * Performance & safety guarantees:
+ * - Zero String allocations on typing (hooks beforeTextChanged directly; no text.toString() copy).
+ * - Automatically respects EditTextBoldCursor.setTextWatchersSuppressed(true) on draft swaps.
+ * - Captures exact glyph (x, baseline) from Layout BEFORE deletion (accurate even at multiline wraps).
+ * - Zero Editable/Span mutation (100% safe for GBoard/SwiftKey/Samsung IME, accents & emoji).
  * - Zero per-frame heap allocations (fixed 24-slot pool).
- * - Zero idle CPU/GPU cost (postOnAnimation runs only while letters are actively falling).
+ * - Zero idle CPU/GPU cost (postOnAnimation ticks strictly while letters are falling).
  * - Immune to ANIMATOR_DURATION_SCALE = 0 (SystemClock.uptimeMillis()).
  * - Harmonized with 3-pill liquid send fusion (suppresses post-send setText("") clear).
  */
@@ -37,12 +41,27 @@ public final class LagramFallingDeleteAnimator {
     private final char[] charBuf = new char[2];
 
     private int activeCount = 0;
-    private String lastText = "";
     private long lastStepMs = 0L;
     private long suppressClearUntilMs = 0L;
     private int rngState = 0x6D2B79F5;
     private boolean tickScheduled = false;
+    private boolean watcherAttached = false;
     private final Runnable tickRunnable = this::onFrameTick;
+
+    private final TextWatcher deleteWatcher = new TextWatcher() {
+        @Override
+        public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            onBeforeTextChanged(s, start, count, after);
+        }
+
+        @Override
+        public void onTextChanged(CharSequence s, int start, int before, int count) {
+        }
+
+        @Override
+        public void afterTextChanged(Editable s) {
+        }
+    };
 
     private static final class FallingGlyph {
         float x;
@@ -65,8 +84,22 @@ public final class LagramFallingDeleteAnimator {
         for (int i = 0; i < MAX_GLYPHS; i++) {
             pool[i] = new FallingGlyph();
         }
-        CharSequence existing = view.getText();
-        lastText = existing != null ? existing.toString() : "";
+        attachWatcher();
+    }
+
+    private void attachWatcher() {
+        if (!watcherAttached) {
+            watcherAttached = true;
+            view.addTextChangedListener(deleteWatcher);
+        }
+    }
+
+    public void detach() {
+        reset();
+        if (watcherAttached) {
+            watcherAttached = false;
+            view.removeTextChangedListener(deleteWatcher);
+        }
     }
 
     private float nextFloat() {
@@ -95,33 +128,25 @@ public final class LagramFallingDeleteAnimator {
         activeCount = 0;
         lastStepMs = 0L;
         suppressClearUntilMs = 0L;
-        CharSequence existing = view.getText();
-        lastText = existing != null ? existing.toString() : "";
     }
 
     public void onDetachedFromWindow() {
         reset();
     }
 
-    public void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
-        final String prev = lastText;
-        final String cur = text != null ? text.toString() : "";
-        lastText = cur;
-
+    private void onBeforeTextChanged(CharSequence s, int start, int count, int after) {
+        // Fast path: pure insertions, replacements, or empty source do zero work & zero allocations
+        if (count <= 0 || after != 0 || count > MAX_DELETED_BURST || s == null || s.length() == 0) {
+            return;
+        }
         if (!view.isAttachedToWindow()) {
             return;
         }
 
         final long now = SystemClock.uptimeMillis();
-
-        // Ignore post-send clear (ChatActivityEnterView calls setText("") after 0ms or 200ms)
-        if (cur.isEmpty() && start == 0 && now <= suppressClearUntilMs) {
+        // Suppress false falling letters when ChatActivityEnterView clears sent text (0ms or 200ms)
+        if (start == 0 && count == s.length() && now <= suppressClearUntilMs) {
             suppressClearUntilMs = 0L;
-            return;
-        }
-
-        // Only animate genuine character deletions (skip bulk clear/draft swaps and pure insertions)
-        if (lengthBefore <= 0 || lengthAfter > 0 || lengthBefore > MAX_DELETED_BURST || prev.isEmpty()) {
             return;
         }
 
@@ -130,26 +155,32 @@ public final class LagramFallingDeleteAnimator {
             return;
         }
 
-        final int end = Math.min(prev.length(), start + lengthBefore);
+        final int safeStart = Math.max(0, start);
+        final int end = Math.min(s.length(), safeStart + count);
+        if (safeStart >= end) {
+            return;
+        }
+
         final int textColor = view.getCurrentTextColor();
-        final float gravityFallbackX = Math.max(0f, view.getScrollX() + dp(12));
-        final float gravityFallbackY = Math.max(dp(18), view.getScrollY() + view.getHeight() * 0.62f);
+        final int layoutLen = layout.getText().length();
+        final float fallbackX = Math.max(0f, view.getScrollX() + dp(12));
+        final float fallbackY = Math.max(dp(18), view.getScrollY() + view.getHeight() * 0.62f);
 
         int emitted = 0;
-        int idx = start;
+        int idx = safeStart;
         while (idx < end && emitted < MAX_EMIT_PER_EVENT) {
-            final char c0 = prev.charAt(idx);
+            final char c0 = s.charAt(idx);
             int charLen = 1;
             char c1 = 0;
-            if (Character.isHighSurrogate(c0) && idx + 1 < end && Character.isLowSurrogate(prev.charAt(idx + 1))) {
-                c1 = prev.charAt(idx + 1);
+            if (Character.isHighSurrogate(c0) && idx + 1 < end && Character.isLowSurrogate(s.charAt(idx + 1))) {
+                c1 = s.charAt(idx + 1);
                 charLen = 2;
             }
             if (!Character.isWhitespace(c0)) {
-                float gx = gravityFallbackX;
-                float baseline = gravityFallbackY;
+                float gx = fallbackX;
+                float baseline = fallbackY;
                 try {
-                    final int safeOffset = Math.max(0, Math.min(idx, layout.getText().length()));
+                    final int safeOffset = Math.max(0, Math.min(idx, layoutLen));
                     final int line = layout.getLineForOffset(safeOffset);
                     gx = layout.getPrimaryHorizontal(safeOffset);
                     baseline = layout.getLineBaseline(line);
@@ -216,6 +247,8 @@ public final class LagramFallingDeleteAnimator {
         final int vOffset = getVerticalTextOffset(topPadding) + topPadding;
 
         glyphPaint.set(view.getPaint());
+        glyphPaint.setShader(null);
+        glyphPaint.setMaskFilter(null);
 
         canvas.save();
         canvas.translate(padLeft, vOffset);
