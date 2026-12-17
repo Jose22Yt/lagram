@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.util.SparseIntArray;
@@ -88,6 +89,7 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
     private final HashMap<String, Drawable> currentDrawables = new HashMap<>();
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint patternPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect savedWallpaperBounds = new Rect();
 
     private ThemeOption activeOption;
     private boolean darkMode;
@@ -279,6 +281,7 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
         if (width <= 0 || height <= 0) return;
         // When using the user's own chat look in its matching Day/Night mode, draw the real Lagram chat wallpaper
         if (activeOption.isCurrentChat && darkMode == initialChatDark && currentChatWallpaper != null) {
+            savedWallpaperBounds.set(currentChatWallpaper.getBounds());
             int dw = currentChatWallpaper.getIntrinsicWidth();
             int dh = currentChatWallpaper.getIntrinsicHeight();
             if (dw > 0 && dh > 0) {
@@ -292,6 +295,7 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
                 currentChatWallpaper.setBounds(0, 0, width, height);
             }
             currentChatWallpaper.draw(canvas);
+            currentChatWallpaper.setBounds(savedWallpaperBounds);
             return;
         }
         if (cachedBgGrad == null || cachedBgW != width || cachedBgH != height

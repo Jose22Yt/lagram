@@ -199,9 +199,6 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
         boolean initialDark = Theme.isCurrentThemeDark();
         android.graphics.drawable.Drawable liveWallpaper = Theme.getCachedWallpaperNonBlocking();
-        if (liveWallpaper == null) {
-            liveWallpaper = Theme.getCachedWallpaper();
-        }
         this.themeProvider = new LagramScreenshotThemeProvider(currentAccount, chatActivity.getResourceProvider(), initialDark, liveWallpaper);
         this.themeOptions.addAll(LagramScreenshotThemeProvider.buildDefaultPresets(chatActivity.getResourceProvider()));
 
