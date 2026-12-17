@@ -216,6 +216,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         cancelSendLiquidPulse();
+        if (leftPillDrawable != null) {
+            leftPillDrawable.discardDisplayList();
+        }
+        if (rightPillDrawable != null) {
+            rightPillDrawable.discardDisplayList();
+        }
+        if (blurredBackgroundDrawable != null) {
+            blurredBackgroundDrawable.discardDisplayList();
+        }
+        lastVisL = lastVisT = lastVisR = lastVisB = -1;
     }
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {

@@ -16624,6 +16624,19 @@ public class MessagesController extends BaseController implements NotificationCe
         return updated;
     }
 
+    private volatile boolean lagramDeletedUiRefreshPending;
+    private final Runnable lagramDeletedUiRefreshRunnable = () -> {
+        lagramDeletedUiRefreshPending = false;
+        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT);
+    };
+
+    private void scheduleLagramDeletedUiRefresh() {
+        if (!lagramDeletedUiRefreshPending) {
+            lagramDeletedUiRefreshPending = true;
+            AndroidUtilities.runOnUIThread(lagramDeletedUiRefreshRunnable, 250);
+        }
+    }
+
     public boolean processUpdateArray(ArrayList<TLRPC.Update> updates, ArrayList<TLRPC.User> usersArr, ArrayList<TLRPC.Chat> chatsArr, boolean fromGetDifference, int date) {
         if (updates.isEmpty()) {
             if (usersArr != null || chatsArr != null) {
@@ -19523,7 +19536,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         if (lagramSavedDeletedMessages) {
-            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT));
+            scheduleLagramDeletedUiRefresh();
         }
         if (deletedMessages != null) {
             for (int a = 0, size = deletedMessages.size(); a < size; a++) {

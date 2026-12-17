@@ -175,6 +175,9 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
         if (messageIds == null || messageIds.isEmpty()) return;
         // Update the visual markers immediately; never retain a mutable network update list.
         final ArrayList<Integer> ids = new ArrayList<>(messageIds);
+        if (deletedKeys.size() > MAX_CACHED_KEYS + 4096) {
+            deletedKeys.clear();
+        }
         for (int messageId : ids) {
             deletedKeys.add(packKey(account, dialogId, messageId));
         }
@@ -219,6 +222,9 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
 
     public static void saveEditVersion(int account, long dialogId, int messageId, String oldText, int editDate) {
         if (oldText == null || oldText.isEmpty()) return;
+        if (editedKeys.size() > MAX_CACHED_KEYS + 4096) {
+            editedKeys.clear();
+        }
         editedKeys.add(packKey(account, dialogId, messageId));
         final LagramMessageHistoryDb dbHelper = getInstance();
         if (dbHelper == null) return;

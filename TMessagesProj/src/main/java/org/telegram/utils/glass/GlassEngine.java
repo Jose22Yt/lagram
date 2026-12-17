@@ -464,7 +464,9 @@ public class GlassEngine {
                         state.invalidated = false;
                         if (state.drawable.shouldHaveDisplayList()) {
                             state.drawable.buildDisplayList();
-                            state.view.invalidate();
+                            if (invalidateAll) {
+                                state.view.invalidate();
+                            }
                         } else {
                             state.drawable.invalidateSelf();
                             state.view.invalidate();

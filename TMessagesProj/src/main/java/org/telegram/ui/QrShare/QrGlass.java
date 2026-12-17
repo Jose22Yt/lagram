@@ -137,6 +137,10 @@ public final class QrGlass {
             return value.getByteCount();
         }
     };
+
+    public static void clearCache() {
+        rimBakes.evictAll();
+    }
     private static final SweepGradient[] rimSweeps = new SweepGradient[RimTune.NG];
     private static final SweepGradient[] rimLightSweeps = new SweepGradient[RimTune.NG];
     private static SweepGradient darkBevelSweep;

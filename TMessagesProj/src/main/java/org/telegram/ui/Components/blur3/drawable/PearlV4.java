@@ -36,6 +36,12 @@ public final class PearlV4 {
                 }
             };
 
+    public static void clearCache() {
+        synchronized (BITMAP_CACHE) {
+            BITMAP_CACHE.clear();
+        }
+    }
+
     private static final Path CLIP_PATH = buildClipPath();
     private static final Path MIC_PATH = buildMicPath();
     private static final Path STICKER_PATH = buildStickerPath();

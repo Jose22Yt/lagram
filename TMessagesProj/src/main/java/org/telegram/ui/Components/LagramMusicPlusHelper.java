@@ -1828,6 +1828,10 @@ public final class LagramMusicPlusHelper {
             removeCallbacks(queueSearchUpdater);
             coverCard.animate().cancel();
             seekBar.cancelDrag();
+            for (int i = 0, n = playerGlassDrawables.size(); i < n; i++) {
+                playerGlassDrawables.get(i).discardDisplayList();
+            }
+            lastCoverBitmap = null;
             super.onDetachedFromWindow();
         }
     }

@@ -48,9 +48,9 @@ public class GlassCaptureSourceCanvas {
             GlassFadeBlurredDrawable.GlassFadeDownsampledSource {
     }
 
-    private static final int GLASS_DOWNSAMPLE = 2;
+    private static final int GLASS_DOWNSAMPLE = 4;
     private static final ColorFilter IDENTITY_FILTER = new ColorMatrixColorFilter(new ColorMatrix());
-    private static final int FROSTED_GLASS_DOWNSAMPLE = 4;
+    private static final int FROSTED_GLASS_DOWNSAMPLE = 8;
 
     private final ArrayList<Position> positions = new ArrayList<>();
 

@@ -111,7 +111,7 @@ public class DownscaleScrollableNoiseSuppressor {
             for (SourcePart part : rectRenderNodes) part.discard();
         }
         isLiquidGlassEnabled = liquidEnabled;
-        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 4;
+        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 6;
         resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
         for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode(null);
         rectRenderNodes.clear();

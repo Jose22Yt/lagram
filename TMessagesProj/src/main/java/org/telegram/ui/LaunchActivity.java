@@ -8728,9 +8728,26 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return true;
     }
 
+    private static void trimLagramMemoryCaches() {
+        org.telegram.ui.Components.blur3.drawable.GlassLabPixels.clearCache();
+        org.telegram.ui.Components.blur3.drawable.GlassRimRenderer.clearCache();
+        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+        org.telegram.ui.QrShare.QrGlass.clearCache();
+        org.telegram.ui.lagram.LagramProfileBackdropHelper.clearCache();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            trimLagramMemoryCaches();
+        }
+    }
+
     @Override
     public void onLowMemory() {
         super.onLowMemory();
+        trimLagramMemoryCaches();
         if (actionBarLayout != null) {
             actionBarLayout.onLowMemory();
             if (AndroidUtilities.isTablet()) {

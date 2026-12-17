@@ -42,6 +42,10 @@ public final class GlassRimRenderer {
         }
     };
 
+    public static void clearCache() {
+        cache.evictAll();
+    }
+
     private static final class Entry {
         final NinePatch patch;
         // the exact size one, when there is no patch
