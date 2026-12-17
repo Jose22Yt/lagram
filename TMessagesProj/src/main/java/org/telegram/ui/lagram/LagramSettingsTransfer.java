@@ -82,8 +82,16 @@ public final class LagramSettingsTransfer {
         pendingRead = true;
         final String resolvedName = !TextUtils.isEmpty(displayName) ? displayName : file.getName();
         Utilities.globalQueue.postRunnable(() -> {
-            final String content = readFileBounded(file, MAX_SETTINGS_FILE_BYTES);
-            final boolean valid = content != null && LagramConfig.isValidSettingsJson(content);
+            String readContent = null;
+            boolean isValid = false;
+            try {
+                readContent = readFileBounded(file, MAX_SETTINGS_FILE_BYTES);
+                isValid = readContent != null && LagramConfig.isValidSettingsJson(readContent);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final String content = readContent;
+            final boolean valid = isValid;
             AndroidUtilities.runOnUIThread(() -> {
                 pendingRead = false;
                 if (activity.isFinishing() || activity.isDestroyed()) {
@@ -125,7 +133,13 @@ public final class LagramSettingsTransfer {
             }
             applying = true;
             Utilities.globalQueue.postRunnable(() -> {
-                final boolean applied = LagramConfig.importBackupFileJson(jsonContent);
+                boolean ok = false;
+                try {
+                    ok = LagramConfig.importBackupFileJson(jsonContent);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                final boolean applied = ok;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (applied) {
                         restartLagram(activity);
