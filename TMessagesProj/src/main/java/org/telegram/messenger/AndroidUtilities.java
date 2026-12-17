@@ -191,6 +191,7 @@ import org.telegram.ui.Stories.PeerStoriesView;
 import org.telegram.ui.Stories.StoryMediaAreasView;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.ThemePreviewActivity;
+import org.telegram.ui.lagram.LagramSettingsTransfer;
 import org.telegram.ui.WallpapersListActivity;
 import org.telegram.utils.pip.PipCoordinator;
 
@@ -4316,6 +4317,11 @@ public class AndroidUtilities {
             f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner);
         }
         if (f != null && f.exists()) {
+            final File docFile = f;
+            final String docDisplayName = message.getDocumentName();
+            if (LagramSettingsTransfer.tryOpenSettingsFile(docFile, docDisplayName, activity, parentFragment != null ? parentFragment.getResourceProvider() : null, () -> openForViewDirect(docFile, !TextUtils.isEmpty(docDisplayName) ? docDisplayName : fileName, document.mime_type, activity, parentFragment != null ? parentFragment.getResourceProvider() : null, false))) {
+                return;
+            }
             if (parentFragment != null && f.getName().toLowerCase().endsWith("attheme")) {
                 Theme.ThemeInfo themeInfo = Theme.applyThemeFile(f, message.getDocumentName(), null, true);
                 if (themeInfo != null) {
@@ -4391,6 +4397,16 @@ public class AndroidUtilities {
 
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
+            if (LagramSettingsTransfer.tryOpenSettingsFile(f, fileName, activity, resourcesProvider, () -> openForViewDirect(f, fileName, mimeType, activity, resourcesProvider, restrict))) {
+                return true;
+            }
+            return openForViewDirect(f, fileName, mimeType, activity, resourcesProvider, restrict);
+        }
+        return false;
+    }
+
+    private static boolean openForViewDirect(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
+        if (f != null && f.exists()) {
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -4449,7 +4465,9 @@ public class AndroidUtilities {
             f = FileLoader.getInstance(message.currentAccount).getPathToMessage(message.messageOwner);
         }
         String mimeType = message.type == MessageObject.TYPE_FILE || message.type == MessageObject.TYPE_TEXT ? message.getMimeType() : null;
-        return openForView(f, message.getFileName(), mimeType, activity, resourcesProvider, restrict);
+        String docName = message.getDocumentName();
+        String fileName = !TextUtils.isEmpty(docName) ? docName : message.getFileName();
+        return openForView(f, fileName, mimeType, activity, resourcesProvider, restrict);
     }
 
     public static boolean openForView(TLRPC.Document document, boolean forceCache, Activity activity) {

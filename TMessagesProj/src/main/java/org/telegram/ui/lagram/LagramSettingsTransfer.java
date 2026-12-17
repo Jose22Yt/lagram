@@ -1,0 +1,206 @@
+package org.telegram.ui.lagram;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.text.TextUtils;
+import android.widget.Toast;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Zero-overhead settings transfer helper for Lagram.settings files.
+ * All file I/O and JSON validation run off the UI thread on Utilities.globalQueue.
+ */
+public final class LagramSettingsTransfer {
+
+    public static final String DEFAULT_FILENAME = "Lagram.settings";
+    public static final String FILE_EXTENSION = ".settings";
+    public static final int MAX_SETTINGS_FILE_BYTES = 512 * 1024;
+
+    private LagramSettingsTransfer() {
+    }
+
+    /**
+     * Fast, zero-allocation suffix check for ".settings" files.
+     */
+    public static boolean isSettingsFileName(String fileName) {
+        if (fileName == null) {
+            return false;
+        }
+        int len = fileName.length();
+        int extLen = FILE_EXTENSION.length();
+        return len > extLen && fileName.regionMatches(true, len - extLen, FILE_EXTENSION, 0, extLen);
+    }
+
+    /**
+     * Attempts to intercept a tapped ".settings" document. Returns true if the file matches
+     * the extension and size bounds and was dispatched for async validation; otherwise false
+     * immediately with zero I/O on the UI thread.
+     */
+    public static boolean tryOpenSettingsFile(
+            File file,
+            String displayName,
+            Activity activity,
+            Theme.ResourcesProvider resourcesProvider,
+            Runnable fallbackOpen
+    ) {
+        if (file == null || activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return false;
+        }
+        if (!isSettingsFileName(displayName) && !isSettingsFileName(file.getName())) {
+            return false;
+        }
+        if (!file.exists() || !file.isFile()) {
+            return false;
+        }
+        long length = file.length();
+        if (length <= 0 || length > MAX_SETTINGS_FILE_BYTES) {
+            return false;
+        }
+
+        final String resolvedName = !TextUtils.isEmpty(displayName) ? displayName : file.getName();
+        Utilities.globalQueue.postRunnable(() -> {
+            final String content = readFileBounded(file, MAX_SETTINGS_FILE_BYTES);
+            final boolean valid = content != null && LagramConfig.isValidSettingsJson(content);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    return;
+                }
+                if (valid) {
+                    showApplyDialog(activity, resourcesProvider, resolvedName, content);
+                } else if (fallbackOpen != null) {
+                    fallbackOpen.run();
+                }
+            });
+        });
+        return true;
+    }
+
+    /**
+     * Shows a minimal native confirmation dialog with only Apply & Restart / Cancel.
+     */
+    public static void showApplyDialog(
+            Activity activity,
+            Theme.ResourcesProvider resourcesProvider,
+            String fileName,
+            String jsonContent
+    ) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || TextUtils.isEmpty(jsonContent)) {
+            return;
+        }
+        String label = !TextUtils.isEmpty(fileName) ? fileName : DEFAULT_FILENAME;
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, resourcesProvider);
+        builder.setTitle(LocaleController.getString(R.string.LagramSettingsApplyTitle));
+        builder.setMessage(LocaleController.formatString(R.string.LagramSettingsApplyMessage, label));
+        builder.setPositiveButton(LocaleController.getString(R.string.LagramApplyAndRestart), (dialog, which) -> {
+            Utilities.globalQueue.postRunnable(() -> {
+                final boolean applied = LagramConfig.importBackupFileJson(jsonContent);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (applied) {
+                        restartLagram(activity);
+                    } else if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        Toast.makeText(activity, LocaleController.getString(R.string.LagramImportFailedToast), Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        try {
+            builder.show();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Writes the complete Lagram settings backup to cache as Lagram.settings.
+     * Must be invoked on a background thread (Utilities.globalQueue).
+     */
+    public static File writeExportFileToCache() {
+        try {
+            File cacheDir = AndroidUtilities.getCacheDir();
+            if (cacheDir == null) {
+                return null;
+            }
+            if (!cacheDir.exists()) {
+                cacheDir.mkdirs();
+            }
+            File outFile = new File(cacheDir, DEFAULT_FILENAME);
+            String json = LagramConfig.exportBackupFileJson();
+            byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+            try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
+                fos.write(bytes);
+                fos.flush();
+            }
+            return outFile;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    /**
+     * Cleanly restarts Lagram after synchronous preference commit so every setting applies cleanly.
+     */
+    public static void restartLagram(Activity activity) {
+        Context ctx = activity != null ? activity : ApplicationLoader.applicationContext;
+        if (ctx == null) {
+            return;
+        }
+        try {
+            Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            if (launch != null && launch.getComponent() != null) {
+                Intent restartIntent = Intent.makeRestartActivityTask(launch.getComponent());
+                restartIntent.setPackage(ctx.getPackageName());
+                ctx.startActivity(restartIntent);
+            } else if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                ctx.startActivity(launch);
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        if (activity != null) {
+            try {
+                activity.finishAffinity();
+            } catch (Throwable ignore) {
+            }
+        }
+        Runtime.getRuntime().exit(0);
+    }
+
+    private static String readFileBounded(File file, int maxBytes) {
+        try (FileInputStream fis = new FileInputStream(file)) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream((int) Math.min(file.length(), 16384));
+            byte[] buf = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = fis.read(buf)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    return null;
+                }
+                baos.write(buf, 0, read);
+            }
+            return new String(baos.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+}

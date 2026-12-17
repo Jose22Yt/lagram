@@ -1337,6 +1337,12 @@
     <string name="LagramExportFailedToast">No se pudo exportar el archivo de ajustes</string>
     <string name="LagramImportedToast">Ajustes de Lagram importados y aplicados</string>
     <string name="LagramImportFailedToast">El archivo no contiene ajustes válidos de Lagram</string>
+    <string name="LagramExportSendToChat">Enviar a un chat</string>
+    <string name="LagramExportSaveToDevice">Guardar en el dispositivo</string>
+    <string name="LagramExportSentToast">Lagram.settings enviado al chat</string>
+    <string name="LagramSettingsApplyTitle">Ajustes de Lagram</string>
+    <string name="LagramSettingsApplyMessage">¿Aplicar los ajustes importados desde %1$s?</string>
+    <string name="LagramApplyAndRestart">Aplicar y reiniciar Lagram</string>
     <string name="LagramResetToast">Ajustes de Lagram restablecidos</string>
     <string name="LagramAboutFooter">Lagram Turbo — Interfaz Liquid Glass, fluidez 120 Hz, Modo Fantasma y control total.</string>
 

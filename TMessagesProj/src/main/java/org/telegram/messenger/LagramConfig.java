@@ -2727,14 +2727,51 @@ public final class LagramConfig {
         return 0;
     }
 
+    public static final String SETTINGS_FORMAT_ID = "lagram_settings";
+
+    public static boolean isValidSettingsJson(String json) {
+        if (json == null) {
+            return false;
+        }
+        String cleaned = json.trim();
+        if (cleaned.startsWith("\uFEFF")) {
+            cleaned = cleaned.substring(1).trim();
+        }
+        if (cleaned.isEmpty() || cleaned.charAt(0) != '{') {
+            return false;
+        }
+        try {
+            JSONObject obj = new JSONObject(cleaned);
+            if (SETTINGS_FORMAT_ID.equals(obj.optString("_lagramFormat"))) {
+                return true;
+            }
+            if (obj.opt("_lagramBackupVersion") instanceof Number) {
+                return true;
+            }
+            int knownHits = 0;
+            if (obj.has("ios27BottomBar")) knownHits++;
+            if (obj.has("amoledSettingsBackdrop")) knownHits++;
+            if (obj.has("glassMessages")) knownHits++;
+            if (obj.has("profileV2Enabled")) knownHits++;
+            if (obj.has("chatHeaderStyle")) knownHits++;
+            if (obj.has("mainTabsOrder")) knownHits++;
+            if (obj.has("animationSpeed")) knownHits++;
+            return knownHits >= 2;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public static String exportBackupFileJson() {
         ensureLoaded();
         try {
             JSONObject obj = new JSONObject(exportToJson());
-            obj.put("_lagramBackupVersion", 2);
+            obj.put("_lagramFormat", SETTINGS_FORMAT_ID);
+            obj.put("_lagramBackupVersion", 3);
             obj.put("_exportedAt", System.currentTimeMillis());
             obj.put("_liteModeChatBlur", LiteMode.isEnabledSetting(LiteMode.FLAG_CHAT_BLUR));
             obj.put("_liteModeLiquidGlass", LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS));
+            obj.put("_bubbleRadius", SharedConfig.bubbleRadius);
             return obj.toString(2);
         } catch (Exception e) {
             FileLog.e(e);
@@ -2767,6 +2804,7 @@ public final class LagramConfig {
                 cleaned = cleaned.substring(1).trim();
             }
             JSONObject obj = new JSONObject(cleaned);
+            SharedPreferences.Editor mainEditor = null;
             boolean hasBlur = obj.opt("_liteModeChatBlur") instanceof Boolean;
             boolean hasLiquid = obj.opt("_liteModeLiquidGlass") instanceof Boolean;
             if (hasBlur || hasLiquid) {
@@ -2784,6 +2822,20 @@ public final class LagramConfig {
                     flags &= ~(LiteMode.FLAG_CHAT_BLUR | LiteMode.FLAG_LIQUID_GLASS);
                 }
                 LiteMode.setAllFlags(flags);
+                mainEditor = MessagesController.getGlobalMainSettings().edit();
+                mainEditor.putInt("lite_mode6", flags);
+            }
+            Object rawRadius = obj.opt("_bubbleRadius");
+            if (rawRadius instanceof Number) {
+                int radius = clampInt(((Number) rawRadius).intValue(), 0, 17);
+                SharedConfig.bubbleRadius = radius;
+                if (mainEditor == null) {
+                    mainEditor = MessagesController.getGlobalMainSettings().edit();
+                }
+                mainEditor.putInt("bubbleRadius", radius);
+            }
+            if (mainEditor != null) {
+                mainEditor.commit();
             }
         } catch (Exception e) {
             FileLog.e(e);

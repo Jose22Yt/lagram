@@ -12197,6 +12197,12 @@
     <string name="LagramExportFailedToast">Could not export Lagram settings file</string>
     <string name="LagramImportedToast">Lagram settings imported and applied</string>
     <string name="LagramImportFailedToast">Selected file does not contain valid Lagram settings</string>
+    <string name="LagramExportSendToChat">Send to chat</string>
+    <string name="LagramExportSaveToDevice">Save to device</string>
+    <string name="LagramExportSentToast">Lagram.settings sent to chat</string>
+    <string name="LagramSettingsApplyTitle">Lagram Settings</string>
+    <string name="LagramSettingsApplyMessage">Apply imported settings from %1$s?</string>
+    <string name="LagramApplyAndRestart">Apply and restart Lagram</string>
     <string name="LagramResetToast">Lagram settings restored to defaults</string>
     <string name="LagramAboutFooter">Lagram Turbo — Liquid Glass UI, 120Hz performance, Ghost Mode &amp; power-user controls.</string>
 
