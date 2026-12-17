@@ -255,7 +255,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
 
             items.add(UItem.asHeader(LocaleController.getString(R.string.LagramLinksHeader)));
             items.add(UItem.asSettingsCell(ID_LINK_GITHUB, R.drawable.msg_channel, LocaleController.getString(R.string.LagramRepoTitle), "GitHub"));
-            items.add(UItem.asSettingsCell(ID_LINK_DEVELOPER, R.drawable.msg_openprofile, LocaleController.getString(R.string.LagramDeveloperTitle), "@Jose22Yt"));
+            items.add(UItem.asSettingsCell(ID_LINK_DEVELOPER, R.drawable.msg_openprofile, LocaleController.getString(R.string.LagramDeveloperTitle), "@larrat23"));
             items.add(UItem.asShadow(null));
             items.add(UItem.asButton(ID_BACKUP_RESET, R.drawable.msg_reset, LocaleController.getString(R.string.LagramResetSettings)).red());
             items.add(UItem.asCenterShadow(LagramSettingsHeaderView.getVersionString()));
@@ -345,7 +345,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 Browser.openUrl(getContext(), "https://github.com/Jose22Yt/lagram");
                 break;
             case ID_LINK_DEVELOPER:
-                Browser.openUrl(getContext(), "https://github.com/Jose22Yt");
+                Browser.openUrl(getContext(), "https://t.me/larrat23");
                 break;
         }
     }
