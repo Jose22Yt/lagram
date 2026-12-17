@@ -2151,23 +2151,19 @@ public final class LagramConfig {
     }
 
     public static boolean isGhostReadMessagesActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontReadMessages;
+        return false;
     }
 
     public static boolean isGhostReadStoriesActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontReadStories;
+        return false;
     }
 
     public static boolean isGhostTypingActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontSendTyping;
+        return false;
     }
 
     public static boolean isGhostOnlineActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontSendOnline;
+        return false;
     }
 
     public static boolean toggleGhostStrictOfflineLock() {
@@ -2337,14 +2333,7 @@ public final class LagramConfig {
     }
 
     public static boolean shouldHideIncoming(long dialogId) {
-        ensureLoaded();
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null && cfg.hideIncoming != GHOST_OVERRIDE_INHERIT) {
-                return cfg.hideIncoming == GHOST_OVERRIDE_ON;
-            }
-        }
-        return ghostModeEnabled && ghostHideIncomingPreview;
+        return false;
     }
 
     public static boolean shouldSendSilent(long dialogId) {
