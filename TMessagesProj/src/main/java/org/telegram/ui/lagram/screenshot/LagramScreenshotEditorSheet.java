@@ -591,15 +591,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             pages.add(currentPage);
         }
 
-        // 3. Render each page bitmap & compress to cache files
-        final File outDir = new File(context.getCacheDir(), "lagram_screenshots");
-        if (!outDir.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            outDir.mkdirs();
-        }
-        final ArrayList<String> renderedPaths = new ArrayList<>(pages.size());
-        final long stamp = System.currentTimeMillis();
-
+        // 3. Render each page bitmap on UI thread (fast Canvas draw), then offload PNG compression + recycle to background thread
+        final ArrayList<Bitmap> renderedBitmaps = new ArrayList<>(pages.size());
         for (int p = 0; p < pages.size(); p++) {
             ArrayList<Integer> pageIndices = pages.get(p);
             ArrayList<EditableItem> pageItems = new ArrayList<>(pageIndices.size());
@@ -609,9 +602,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 pageItems.add(items.get(idx));
             }
             int pageH = Math.min(MAX_EXPORT_HEIGHT_PX, topPad + headerHeight + bubblesSum + footerHeight + bottomPad);
-            Bitmap bmp = null;
             try {
-                bmp = Bitmap.createBitmap(targetWidth, pageH, Bitmap.Config.ARGB_8888);
+                Bitmap bmp = Bitmap.createBitmap(targetWidth, pageH, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bmp);
 
                 // Theme wallpaper background
@@ -637,44 +629,80 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
                 // Footer ("Lagram" + plane icon in incoming bubble tint)
                 drawFooterOnCanvas(canvas, targetWidth, pageH - footerHeight - dp(2), footerHeight);
-
-                File file = new File(outDir, "lagram_shot_" + stamp + "_" + p + ".png");
-                try (FileOutputStream fos = new FileOutputStream(file)) {
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
-                    fos.flush();
-                }
-                renderedPaths.add(file.getAbsolutePath());
+                renderedBitmaps.add(bmp);
             } catch (Throwable e) {
                 FileLog.e(e);
-            } finally {
-                if (bmp != null && !bmp.isRecycled()) {
-                    bmp.recycle();
+            }
+        }
+
+        if (renderedBitmaps.isEmpty()) {
+            exporting = false;
+            shareButton.setAlpha(1f);
+            saveButton.setAlpha(1f);
+            return;
+        }
+
+        final File cacheDir = context.getCacheDir();
+        final long stamp = System.currentTimeMillis();
+        Utilities.globalQueue.postRunnable(() -> {
+            final File outDir = new File(cacheDir, "lagram_screenshots");
+            if (!outDir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                outDir.mkdirs();
+            } else {
+                // Prune temporary screenshots older than 24 hours to prevent cache bloat
+                File[] existing = outDir.listFiles();
+                if (existing != null) {
+                    long cutoff = stamp - 86_400_000L;
+                    for (File oldFile : existing) {
+                        if (oldFile.isFile() && oldFile.lastModified() < cutoff) {
+                            //noinspection ResultOfMethodCallIgnored
+                            oldFile.delete();
+                        }
+                    }
                 }
             }
-        }
 
-        exporting = false;
-        shareButton.setAlpha(1f);
-        saveButton.setAlpha(1f);
-
-        if (renderedPaths.isEmpty()) {
-            return;
-        }
-
-        if (saveOnlyToGallery) {
-            for (int i = 0; i < renderedPaths.size(); i++) {
-                MediaController.saveFile(renderedPaths.get(i), context, 0, null, "image/png");
+            final ArrayList<String> renderedPaths = new ArrayList<>(renderedBitmaps.size());
+            for (int p = 0; p < renderedBitmaps.size(); p++) {
+                Bitmap bmp = renderedBitmaps.get(p);
+                try {
+                    File file = new File(outDir, "lagram_shot_" + stamp + "_" + p + ".png");
+                    try (FileOutputStream fos = new FileOutputStream(file)) {
+                        bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                        fos.flush();
+                    }
+                    renderedPaths.add(file.getAbsolutePath());
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                } finally {
+                    if (bmp != null && !bmp.isRecycled()) {
+                        bmp.recycle();
+                    }
+                }
             }
-            dismiss();
-            BulletinFactory.of(parentChat)
-                    .createSimpleBulletin(R.drawable.msg_download, LocaleController.getString(R.string.LagramScreenshotSaved))
-                    .show();
-            return;
-        }
 
-        // Open Telegram's native chat picker (DialogsActivity in forward/share mode)
-        dismiss();
-        openNativeChatSharePicker(renderedPaths);
+            AndroidUtilities.runOnUIThread(() -> {
+                exporting = false;
+                if (shareButton != null) shareButton.setAlpha(1f);
+                if (saveButton != null) saveButton.setAlpha(1f);
+                if (renderedPaths.isEmpty() || parentChat.getParentActivity() == null) {
+                    return;
+                }
+                if (saveOnlyToGallery) {
+                    for (int i = 0; i < renderedPaths.size(); i++) {
+                        MediaController.saveFile(renderedPaths.get(i), parentChat.getParentActivity(), 0, null, "image/png");
+                    }
+                    dismiss();
+                    BulletinFactory.of(parentChat)
+                            .createSimpleBulletin(R.drawable.msg_download, LocaleController.getString(R.string.LagramScreenshotSaved))
+                            .show();
+                    return;
+                }
+                dismiss();
+                openNativeChatSharePicker(renderedPaths);
+            });
+        });
     }
 
     private void drawDateHeaderOnCanvas(Canvas canvas, String dateText, int width, int topY) {
@@ -909,6 +937,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             ItemTouchHelper swipeHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
                 private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 private final Paint eyePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final RectF eyeRect = new RectF();
 
                 @Override
                 public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh, @NonNull RecyclerView.ViewHolder target) {
@@ -947,7 +976,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                         eyePaint.setStyle(Paint.Style.STROKE);
                         eyePaint.setStrokeWidth(dp(1.8f));
                         eyePaint.setStrokeCap(Paint.Cap.ROUND);
-                        RectF eyeRect = new RectF(cx - dp(8), cy - dp(4.5f), cx + dp(8), cy + dp(4.5f));
+                        eyeRect.set(cx - dp(8), cy - dp(4.5f), cx + dp(8), cy + dp(4.5f));
                         c.drawOval(eyeRect, eyePaint);
                         c.drawCircle(cx, cy, dp(2), eyePaint);
                         c.drawLine(cx - dp(7), cy + dp(7), cx + dp(7), cy - dp(7), eyePaint);
@@ -1116,6 +1145,9 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         private int[] colors = new int[]{0xFF333333, 0xFF555555};
         private boolean selected;
         private int accentColor = 0xFF8ED462;
+        private LinearGradient cachedShader;
+        private int cachedW;
+        private int cachedH;
 
         ThemeSwatchView(Context context) {
             super(context);
@@ -1127,6 +1159,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             this.colors = opt.getBgColors(dark);
             this.selected = selected;
             this.accentColor = opt.getAccent(dark);
+            this.cachedShader = null;
             invalidate();
         }
 
@@ -1137,10 +1170,15 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             float outerR = Math.min(cx, cy) - dp(3);
             float innerR = selected ? outerR - dp(4.2f) : outerR - dp(1.5f);
 
-            fillPaint.setShader(new LinearGradient(
-                    cx - innerR, cy - innerR, cx + innerR, cy + innerR,
-                    colors, null, Shader.TileMode.CLAMP
-            ));
+            if (cachedShader == null || cachedW != getWidth() || cachedH != getHeight()) {
+                cachedShader = new LinearGradient(
+                        cx - innerR, cy - innerR, cx + innerR, cy + innerR,
+                        colors, null, Shader.TileMode.CLAMP
+                );
+                cachedW = getWidth();
+                cachedH = getHeight();
+            }
+            fillPaint.setShader(cachedShader);
             canvas.drawCircle(cx, cy, innerR, fillPaint);
 
             if (selected) {

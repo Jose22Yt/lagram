@@ -89,6 +89,11 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
 
     private ThemeOption activeOption;
     private boolean darkMode;
+    private LinearGradient cachedBgGrad;
+    private int cachedBgW;
+    private int cachedBgH;
+    private boolean cachedBgDark;
+    private ThemeOption cachedBgOption;
 
     public LagramScreenshotThemeProvider(int currentAccount, Theme.ResourcesProvider baseProvider, boolean initialDark) {
         this.currentAccount = currentAccount;
@@ -261,14 +266,21 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
 
     public void drawWallpaper(Canvas canvas, int width, int height) {
         if (width <= 0 || height <= 0) return;
-        int[] colors = activeOption.getBgColors(darkMode);
-        LinearGradient grad = new LinearGradient(
-                0f, 0f, width, height,
-                colors,
-                null,
-                Shader.TileMode.CLAMP
-        );
-        bgPaint.setShader(grad);
+        if (cachedBgGrad == null || cachedBgW != width || cachedBgH != height
+                || cachedBgDark != darkMode || cachedBgOption != activeOption) {
+            int[] colors = activeOption.getBgColors(darkMode);
+            cachedBgGrad = new LinearGradient(
+                    0f, 0f, width, height,
+                    colors,
+                    null,
+                    Shader.TileMode.CLAMP
+            );
+            cachedBgW = width;
+            cachedBgH = height;
+            cachedBgDark = darkMode;
+            cachedBgOption = activeOption;
+        }
+        bgPaint.setShader(cachedBgGrad);
         canvas.drawRect(0, 0, width, height, bgPaint);
 
         // Subtle organic pattern dots matching Telegram chat wallpapers
