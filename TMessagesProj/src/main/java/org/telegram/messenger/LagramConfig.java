@@ -408,7 +408,7 @@ public final class LagramConfig {
     // Local History & Anti-Restrictions
     public static boolean saveDeletedMessages = false;
     public static boolean saveEditedMessages = false;
-    public static boolean keepDisappearingMedia = true;
+    public static boolean keepDisappearingMedia = false;
     public static boolean allowScreenshots = false;
     public static boolean bypassNoForwards = false;
 
@@ -648,10 +648,22 @@ public final class LagramConfig {
             // History & Anti-Restrictions
             saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
             saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
-            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
+            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", false);
             allowScreenshots = prefs.getBoolean("allowScreenshots", false);            bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-            needHistoryCache = saveDeletedMessages || saveEditedMessages;
+            // Clean-showcase build: temporarily disable all Ghost Mode & privacy/anti-restriction tricks in memory
+            // (preferences remain preserved for future re-enable via single commit revert).
+            ghostModeEnabled = false;
+            ghostShowChatShortcut = false;
+            ghostHideIncomingPreview = false;
+            chatGhostOverridesMap.clear();
+            saveDeletedMessages = false;
+            saveEditedMessages = false;
+            keepDisappearingMedia = false;
+            allowScreenshots = false;
+            bypassNoForwards = false;
+
+            needHistoryCache = false;
             loaded = true;
         }
         if (needHistoryCache) {
@@ -2269,8 +2281,7 @@ public final class LagramConfig {
     }
 
     public static boolean hasAnyGhostRuleActive() {
-        ensureLoaded();
-        return ghostModeEnabled || !chatGhostOverridesMap.isEmpty();
+        return false;
     }
 
     public static void setActiveChatDialogId(long dialogId) {
@@ -2284,14 +2295,7 @@ public final class LagramConfig {
     }
 
     public static boolean isGhostActiveForDialog(long dialogId) {
-        ensureLoaded();
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null && cfg.ghostEnabled != GHOST_OVERRIDE_INHERIT) {
-                return cfg.ghostEnabled == GHOST_OVERRIDE_ON;
-            }
-        }
-        return ghostModeEnabled;
+        return false;
     }
 
     public static boolean shouldSuppressReadMessages(long dialogId) {
@@ -3146,7 +3150,7 @@ public final class LagramConfig {
         fastTranslateCacheEnabled = true;
         saveDeletedMessages = false;
         saveEditedMessages = false;
-        keepDisappearingMedia = true;
+        keepDisappearingMedia = false;
         allowScreenshots = false;
         bypassNoForwards = false;
         profileV2Enabled = true;
