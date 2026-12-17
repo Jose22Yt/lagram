@@ -4552,30 +4552,30 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
-                    for (int i = 0; i < recyclerView.getChildCount(); i++) {
-                        int position = recyclerView.getChildAdapterPosition(recyclerView.getChildAt(i));
+                    View firstVisibleChild = null;
+                    final int childCount = recyclerView.getChildCount();
+                    for (int i = 0; i < childCount; i++) {
+                        final View child = recyclerView.getChildAt(i);
+                        int position = recyclerView.getChildAdapterPosition(child);
                         if (position >= 0) {
                             if (lastVisiblePosition == -1 || position > lastVisiblePosition) {
                                 lastVisiblePosition = position;
                             }
                             if (firstVisiblePosition == -1 || position < firstVisiblePosition) {
                                 firstVisiblePosition = position;
+                                firstVisibleChild = child;
                             }
                         }
                     }
-                    checkListLoad(viewPage);
+                    checkListLoad(viewPage, firstVisiblePosition, lastVisiblePosition);
                     invalidateScrollY = true;
                     if (fragmentView != null) {
                         fragmentView.invalidate();
                     }
-                    if (initialDialogsType != DIALOGS_TYPE_WIDGET && wasManualScroll && recyclerView.getChildCount() > 0) {
+                    if (initialDialogsType != DIALOGS_TYPE_WIDGET && wasManualScroll && childCount > 0) {
                         if (firstVisiblePosition != RecyclerView.NO_POSITION) {
-                            RecyclerView.ViewHolder holder = recyclerView.findViewHolderForAdapterPosition(firstVisiblePosition);
-                            if (!hasHiddenArchive() || holder != null && holder.getAdapterPosition() >= 0) {
-                                int firstViewTop = 0;
-                                if (holder != null) {
-                                    firstViewTop = holder.itemView.getTop();
-                                }
+                            if (!hasHiddenArchive() || firstVisibleChild != null) {
+                                int firstViewTop = firstVisibleChild != null ? firstVisibleChild.getTop() : 0;
                                 boolean goingDown;
                                 boolean changed = true;
                                 if (prevPosition == firstVisiblePosition) {
@@ -4728,8 +4728,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             viewPage.dialogsAdapter.setArchivedPullDrawable(viewPage.pullForegroundDrawable);
             viewPage.listView.setAdapter(viewPage.dialogsAdapter);
-            viewPage.listView.setItemViewCacheSize(4);
-            viewPage.listView.getRecycledViewPool().setMaxRecycledViews(0, 20);
+            viewPage.listView.setItemViewCacheSize(8);
+            viewPage.listView.getRecycledViewPool().setMaxRecycledViews(0, 24);
+            if (viewPage.layoutManager != null) {
+                viewPage.layoutManager.setItemPrefetchEnabled(true);
+                viewPage.layoutManager.setInitialPrefetchItemCount(6);
+            }
 
             viewPage.listView.setEmptyView(folderId == 0 && communityId == 0 ? viewPage.progressView : null);
             viewPage.scrollHelper = new RecyclerAnimationScrollHelper(viewPage.listView, viewPage.layoutManager);
@@ -9126,14 +9130,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void setScrollY(float value) {
+        if (fragmentView == null || value == scrollYOffset) {
+            return;
+        }
         if (viewPages != null) {
             int glowOffset = viewPages[0].listView.getPaddingTop() + (int) value;
             for (int a = 0; a < viewPages.length; a++) {
                 viewPages[a].listView.setTopGlowOffset(glowOffset);
             }
-        }
-        if (fragmentView == null || value == scrollYOffset) {
-            return;
         }
         scrollYOffset = value;
         if (topBulletin != null) {

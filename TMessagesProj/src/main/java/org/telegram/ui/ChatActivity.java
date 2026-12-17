@@ -6745,7 +6745,7 @@ public class ChatActivity extends BaseFragment implements
         chatListView.setTag(1);
         chatListView.setVerticalScrollBarEnabled(!SharedConfig.chatBlurEnabled());
         chatListView.setAdapter(chatAdapter = new ChatActivityAdapter(context));
-        chatListView.setItemViewCacheSize(4);
+        chatListView.setItemViewCacheSize(6);
         chatListView.getRecycledViewPool().setMaxRecycledViews(0, 24);
         chatListView.getRecycledViewPool().setMaxRecycledViews(1, 8);
         chatListView.setClipToPadding(false);

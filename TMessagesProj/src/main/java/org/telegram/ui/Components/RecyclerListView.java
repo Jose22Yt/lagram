@@ -1581,7 +1581,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                 if (Build.VERSION.SDK_INT >= 35 && LagramConfig.highRefreshRateScroll && (dx != 0 || dy != 0)) {
-                    float velocity = (Math.abs(dx) + Math.abs(dy)) * Math.max(60f, AndroidUtilities.screenRefreshRate);
+                    // Keep a 2400 px/s floor while actively scrolling/decelerating so LTPO VRR panels
+                    // do not prematurely step down from 120Hz to 60Hz during the tail of a fling.
+                    float velocity = Math.max(2400f, (Math.abs(dx) + Math.abs(dy)) * Math.max(60f, AndroidUtilities.screenRefreshRate));
                     if (Math.abs(velocity - lastContentVelocity) > 800f) {
                         lastContentVelocity = velocity;
                         setFrameContentVelocity(velocity);
