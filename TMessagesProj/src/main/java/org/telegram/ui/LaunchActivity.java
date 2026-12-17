@@ -700,6 +700,38 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         MediaController.getInstance().setBaseActivity(this, true);
         ApplicationLoader.startAppCenter(this);
 
+        // Hold the first frame (and Android 12+ splash exit) until the initial 30 cached chats are
+        // loaded from SQLite (capped at 500 ms) so cold start opens directly to the populated chat list
+        // instead of flashing an empty black screen.
+        final View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot != null
+                && !SharedConfig.appLocked
+                && UserConfig.getInstance(currentAccount).isClientActivated()
+                && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
+            final int accountToWait = currentAccount;
+            final long waitUntil = SystemClock.uptimeMillis() + 500L;
+            final ViewTreeObserver vto = contentRoot.getViewTreeObserver();
+            final Runnable safetyRelease = contentRoot::invalidate;
+            vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    final boolean ready = MessagesController.getInstance(accountToWait).dialogsLoaded
+                            || SystemClock.uptimeMillis() >= waitUntil
+                            || isFinishing();
+                    if (!ready) {
+                        return false;
+                    }
+                    contentRoot.removeCallbacks(safetyRelease);
+                    final ViewTreeObserver currentVto = contentRoot.getViewTreeObserver();
+                    if (currentVto.isAlive()) {
+                        currentVto.removeOnPreDrawListener(this);
+                    }
+                    return true;
+                }
+            });
+            contentRoot.postDelayed(safetyRelease, 520L);
+        }
+
         // A locked app still prepares its key immediately. Without a passcode,
         // defer keystore access until the user opens passcode setup.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !TextUtils.isEmpty(SharedConfig.passcodeHash)) {
