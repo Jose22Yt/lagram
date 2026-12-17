@@ -208,13 +208,8 @@ public final class LagramSettingsTransfer {
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        if (activity != null) {
-            try {
-                activity.finishAffinity();
-            } catch (Throwable ignore) {
-            }
-        }
-        AndroidUtilities.runOnUIThread(() -> Runtime.getRuntime().exit(0), 100);
+        android.os.Process.killProcess(android.os.Process.myPid());
+        Runtime.getRuntime().exit(0);
     }
 
     private static String readFileBounded(File file, int maxBytes) {
