@@ -2,26 +2,22 @@ package org.telegram.ui.Components.chat;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.RoundedCorner;
 import android.view.View;
 import android.view.WindowInsets;
-import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
-import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
@@ -46,6 +42,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     public ChatInputViewsContainer(@NonNull Context context) {
         super(context);
+        setWillNotDraw(false);
 
         inputIslandBubbleContainer = new FrameLayout(context);
         addView(inputIslandBubbleContainer,
@@ -100,116 +97,90 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private BlurredBackgroundDrawable rightPillDrawable;
     private boolean centerPillGlassConfigured = false;
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
+    private static final long SEND_LIQUID_DURATION_MS = 620L;
     private float sendLiquidPulse = 0f;
     private float sendLiquidSettleBounce = 0f;
     private float sendLiquidBlend = 0f;
     private float sendLiquidLastRightDx = 0f;
     private float sendLiquidLastEmojiDx = 0f;
-    private int sendLiquidDirtyTop = Integer.MAX_VALUE;
-    private ValueAnimator sendLiquidAnimator;
+    private long sendLiquidStartMs = 0L;
+    private boolean sendLiquidRunning = false;
     private final RectF sendLiquidPillRect = new RectF();
     private View sendLiquidRightButton;
     private View sendLiquidEmojiButton;
+    private final Runnable sendLiquidTick = this::stepSendLiquidPulse;
 
     public void triggerSendLiquidPulse(View rightButton, View emojiButton) {
         if (!splitIntoThreePills || !drawInputBackground || blurredBackgroundDrawable == null
-                || !SharedConfig.animationsEnabled() || !isAttachedToWindow()) {
+                || !isAttachedToWindow()) {
             return;
         }
         cancelSendLiquidPulse();
         sendLiquidRightButton = rightButton;
         sendLiquidEmojiButton = emojiButton;
-        sendLiquidDirtyTop = lastVisT >= 0 ? lastVisT : Integer.MAX_VALUE;
-        final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(620L);
-        anim.setInterpolator(new LinearInterpolator());
-        anim.addUpdateListener(a -> {
-            final float u = (float) a.getAnimatedValue();
-            if (u < 0.34f) {
-                // Phase 1 (0%..34%): Silky liquid surge — pill reaches smoothly over Send circle
-                final float t = u / 0.34f;
-                sendLiquidPulse = t < 0.5f
-                        ? 4f * t * t * t
-                        : 1f - (float) Math.pow(-2f * t + 2f, 3) * 0.5f;
-                sendLiquidSettleBounce = 0f;
-            } else if (u < 0.44f) {
-                // Phase 2 (34%..44%): Brief molten fused crest
-                sendLiquidPulse = 1f;
-                sendLiquidSettleBounce = 0f;
-            } else {
-                // Phase 3 (44%..100%): Viscous HyperOS-style detachment + gentle cushioned snap-back
-                final float t = (u - 0.44f) / 0.56f;
-                final float c1 = 0.65f;
-                final float c3 = c1 + 1f;
-                final float tm1 = t - 1f;
-                final float back = 1f + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
-                sendLiquidPulse = Math.max(0f, 1f - back);
-                sendLiquidSettleBounce = Math.max(0f, back - 1f);
-            }
-            // Seamless fade-in / fade-out handoff to static PearlV4 drawables (zero pop at crest)
-            final float fadeIn = Math.min(1f, u / 0.06f);
-            final float fadeOut = Math.min(1f, (1f - u) / 0.08f);
-            sendLiquidBlend = Math.max(0f, Math.min(fadeIn, fadeOut));
+        sendLiquidStartMs = SystemClock.uptimeMillis();
+        sendLiquidRunning = true;
+        stepSendLiquidPulse();
+    }
 
-            // Delta-preserving GPU-only translationX (never clobbers Telegram's own padding/RTL offsets)
-            if (sendLiquidRightButton != null) {
-                final float newDx = -dp(3.0f) * sendLiquidPulse + dp(2.2f) * sendLiquidSettleBounce;
-                sendLiquidRightButton.setTranslationX(
-                        sendLiquidRightButton.getTranslationX() - sendLiquidLastRightDx + newDx);
-                sendLiquidLastRightDx = newDx;
-            }
-            if (sendLiquidEmojiButton != null) {
-                final float newDx = dp(2.6f) * sendLiquidPulse;
-                sendLiquidEmojiButton.setTranslationX(
-                        sendLiquidEmojiButton.getTranslationX() - sendLiquidLastEmojiDx + newDx);
-                sendLiquidLastEmojiDx = newDx;
-            }
-            invalidateSendLiquidDirtyRect();
-        });
-        anim.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (sendLiquidAnimator == anim) {
-                    sendLiquidAnimator = null;
-                }
-                resetSendLiquidState();
-            }
+    private void stepSendLiquidPulse() {
+        if (!sendLiquidRunning) {
+            return;
+        }
+        final long elapsed = SystemClock.uptimeMillis() - sendLiquidStartMs;
+        if (elapsed >= SEND_LIQUID_DURATION_MS || !isAttachedToWindow()) {
+            sendLiquidRunning = false;
+            resetSendLiquidState();
+            return;
+        }
+        final float u = Math.max(0f, Math.min(1f, elapsed / (float) SEND_LIQUID_DURATION_MS));
+        if (u < 0.34f) {
+            // Phase 1 (0%..34%): Silky liquid surge — pill reaches smoothly over Send circle
+            final float t = u / 0.34f;
+            sendLiquidPulse = t < 0.5f
+                    ? 4f * t * t * t
+                    : 1f - (float) Math.pow(-2f * t + 2f, 3) * 0.5f;
+            sendLiquidSettleBounce = 0f;
+        } else if (u < 0.44f) {
+            // Phase 2 (34%..44%): Brief molten fused crest
+            sendLiquidPulse = 1f;
+            sendLiquidSettleBounce = 0f;
+        } else {
+            // Phase 3 (44%..100%): Viscous HyperOS-style detachment + gentle cushioned snap-back
+            final float t = (u - 0.44f) / 0.56f;
+            final float c1 = 0.65f;
+            final float c3 = c1 + 1f;
+            final float tm1 = t - 1f;
+            final float back = 1f + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
+            sendLiquidPulse = Math.max(0f, 1f - back);
+            sendLiquidSettleBounce = Math.max(0f, back - 1f);
+        }
+        // Seamless fade-in / fade-out handoff to static PearlV4 drawables (zero pop at crest)
+        final float fadeIn = Math.min(1f, u / 0.06f);
+        final float fadeOut = Math.min(1f, (1f - u) / 0.08f);
+        sendLiquidBlend = Math.max(0f, Math.min(fadeIn, fadeOut));
 
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                if (sendLiquidAnimator == anim) {
-                    sendLiquidAnimator = null;
-                }
-                resetSendLiquidState();
-            }
-        });
-        sendLiquidAnimator = anim;
-        anim.start();
+        // Delta-preserving GPU-only translationX (never clobbers Telegram's own padding/RTL offsets)
+        if (sendLiquidRightButton != null) {
+            final float newDx = -dp(3.0f) * sendLiquidPulse + dp(2.2f) * sendLiquidSettleBounce;
+            sendLiquidRightButton.setTranslationX(
+                    sendLiquidRightButton.getTranslationX() - sendLiquidLastRightDx + newDx);
+            sendLiquidLastRightDx = newDx;
+        }
+        if (sendLiquidEmojiButton != null) {
+            final float newDx = dp(2.6f) * sendLiquidPulse;
+            sendLiquidEmojiButton.setTranslationX(
+                    sendLiquidEmojiButton.getTranslationX() - sendLiquidLastEmojiDx + newDx);
+            sendLiquidLastEmojiDx = newDx;
+        }
+        invalidate();
+        postOnAnimation(sendLiquidTick);
     }
 
     public void cancelSendLiquidPulse() {
-        if (sendLiquidAnimator != null) {
-            final ValueAnimator anim = sendLiquidAnimator;
-            sendLiquidAnimator = null;
-            anim.cancel();
-        }
+        removeCallbacks(sendLiquidTick);
+        sendLiquidRunning = false;
         resetSendLiquidState();
-    }
-
-    private void invalidateSendLiquidDirtyRect() {
-        if (lastVisR > lastVisL && lastVisB > lastVisT && lastVisL >= 0) {
-            final int top = Math.min(sendLiquidDirtyTop, lastVisT);
-            sendLiquidDirtyTop = top;
-            final int pad = dp(8);
-            invalidate(
-                    Math.max(0, lastVisL - pad),
-                    Math.max(0, top - pad),
-                    Math.min(getMeasuredWidth(), lastVisR + pad),
-                    Math.min(getMeasuredHeight(), lastVisB + pad)
-            );
-        } else {
-            invalidate();
-        }
     }
 
     private void resetSendLiquidState() {
@@ -237,9 +208,8 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         sendLiquidLastEmojiDx = 0f;
         if (hadState) {
-            invalidateSendLiquidDirtyRect();
+            invalidate();
         }
-        sendLiquidDirtyTop = Integer.MAX_VALUE;
     }
 
     @Override
@@ -609,7 +579,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     blurredBackgroundDrawable.setReservedBounds(visL, Math.min(visT, visB - pillSize), visR, visB);
                 }
             } else {
-                if (sendLiquidAnimator != null || sendLiquidBlend > 0.001f) {
+                if (sendLiquidRunning || sendLiquidBlend > 0.001f) {
                     cancelSendLiquidPulse();
                 }
                 if (centerPillGlassConfigured) {

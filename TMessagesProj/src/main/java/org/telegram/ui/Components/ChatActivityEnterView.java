@@ -11907,10 +11907,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             dismissSendPreviewSent = true;
-            if (isChat && LagramConfig.ios27BottomBar && linkedThreePillsContainer != null
-                    && videoToSendMessageObject == null && audioToSend == null && !recordingAudioVideo) {
-                linkedThreePillsContainer.triggerSendLiquidPulse(sendButtonContainer, emojiButton);
-            }
             if (videoToSendMessageObject != null) {
                 delegate.needStartRecordVideo(4, notify, scheduleDate, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, payStars);
                 sendButton.setEffect(effectId = 0);
@@ -12004,6 +12000,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
             if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+                if (isChat && LagramConfig.ios27BottomBar && !recordingAudioVideo) {
+                    final ChatInputViewsContainer pillsContainer = linkedThreePillsContainer != null
+                            ? linkedThreePillsContainer : findInputViewsContainer();
+                    if (pillsContainer != null) {
+                        pillsContainer.triggerSendLiquidPulse(sendButtonContainer, emojiButton);
+                    }
+                }
                 if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
                     if (messageEditText != null) {
                         messageEditText.setText("");

@@ -48,6 +48,7 @@ public final class PearlV4 {
     private final Paint liquidFallbackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static Object sharedGpuRenderer;
     private static Object sharedLiquidGpuRenderer;
+    private static boolean liquidGpuFailed;
 
     public PearlV4() {
         iconPaint.setStyle(Paint.Style.STROKE);
@@ -131,11 +132,15 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
-            drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
-        } else {
-            drawLiquidFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+        if (!liquidGpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+            try {
+                drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+                return;
+            } catch (Throwable ignored) {
+                liquidGpuFailed = true;
+            }
         }
+        drawLiquidFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
