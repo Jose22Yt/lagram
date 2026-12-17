@@ -625,6 +625,7 @@ public class Theme {
                 currentColors.put(key_chat_outCodeBackground, codeBackground(outBubble, isDarkTheme));
             }
             applyLagramIosVividBubbles(currentColors, isDarkTheme);
+            applyLagramNativeSurfacePalette(currentColors, isDarkTheme);
             applyCalculatedTableColors(currentColorsNoAccent, currentColors, isDarkTheme);
             applyCalculatedArticleCodeColors(currentColorsNoAccent, currentColors, isDarkTheme);
 
@@ -5857,6 +5858,64 @@ public class Theme {
         return Color.HSVToColor(Color.alpha(color), hsv);
     }
 
+    private static boolean isLagramLightSurfaceColor(int color) {
+        final int r = Color.red(color);
+        final int g = Color.green(color);
+        final int b = Color.blue(color);
+        return (r * 299 + g * 587 + b * 114) >= 185000;
+    }
+
+    /**
+     * Native Lagram surface normalization (runs once per theme load, zero per-frame cost):
+     * - Light themes: pure #FFFFFF across chat list and all white UI surfaces (preserving colored ActionBars like Classic Blue).
+     * - Dark themes: true AMOLED #000000 across chat list and primary dark surfaces, with legible dark elevation for menus/dividers.
+     */
+    private static void applyLagramNativeSurfacePalette(SparseIntArray colors, boolean isDarkTheme) {
+        if (colors == null) {
+            return;
+        }
+        if (isDarkTheme) {
+            final int amoled = 0xFF000000;
+            colors.put(key_windowBackgroundWhite, amoled);
+            colors.put(key_windowBackgroundGray, amoled);
+            colors.put(key_windowBackgroundUnchecked, amoled);
+            colors.put(key_dialogBackground, amoled);
+            colors.put(key_actionBarDefault, amoled);
+            colors.put(key_actionBarDefaultArchived, amoled);
+            colors.put(key_chats_menuBackground, amoled);
+            colors.put(key_chat_messagePanelBackground, amoled);
+            colors.put(key_chat_emojiPanelBackground, amoled);
+            colors.put(key_chat_topPanelBackground, amoled);
+            // Keep subtle contrast for floating submenus, section headers, and dividers over pure #000000
+            colors.put(key_dialogBackgroundGray, 0xFF0C0C0C);
+            colors.put(key_actionBarDefaultSubmenuBackground, 0xFF0D0D0D);
+            colors.put(key_graySection, 0xFF0A0A0A);
+            colors.put(key_divider, 0xFF1A1A1A);
+        } else {
+            final int pureWhite = 0xFFFFFFFF;
+            colors.put(key_windowBackgroundWhite, pureWhite);
+            colors.put(key_windowBackgroundUnchecked, pureWhite);
+            colors.put(key_dialogBackground, pureWhite);
+            colors.put(key_chats_menuBackground, pureWhite);
+            colors.put(key_chat_messagePanelBackground, pureWhite);
+            colors.put(key_chat_emojiPanelBackground, pureWhite);
+            colors.put(key_chat_topPanelBackground, pureWhite);
+            colors.put(key_actionBarDefaultSubmenuBackground, pureWhite);
+            final int ab = colors.indexOfKey(key_actionBarDefault) >= 0
+                    ? colors.get(key_actionBarDefault)
+                    : defaultColors[key_actionBarDefault];
+            if (ab == 0 || isLagramLightSurfaceColor(ab)) {
+                colors.put(key_actionBarDefault, pureWhite);
+            }
+            final int abArch = colors.indexOfKey(key_actionBarDefaultArchived) >= 0
+                    ? colors.get(key_actionBarDefaultArchived)
+                    : defaultColors[key_actionBarDefaultArchived];
+            if (abArch == 0 || isLagramLightSurfaceColor(abArch)) {
+                colors.put(key_actionBarDefaultArchived, pureWhite);
+            }
+        }
+    }
+
     private static void applyCalculatedTableColors(SparseIntArray sourceColors, SparseIntArray colors, boolean isDarkTheme) {
         final int inBubble = colors.get(key_chat_inBubble, defaultColors[key_chat_inBubble]);
         final int outBubble = tableOutBubble(colors);
@@ -5948,6 +6007,7 @@ public class Theme {
             gradientIcons = accent.fillAccentColors(currentColorsNoAccent, colors);
         } else {
             applyLagramIosVividBubbles(colors, currentTheme.isDark());
+            applyLagramNativeSurfacePalette(colors, currentTheme.isDark());
         }
         applyCalculatedTableColors(currentColorsNoAccent, colors, currentTheme.isDark());
         applyCalculatedArticleCodeColors(currentColorsNoAccent, colors, currentTheme.isDark());
