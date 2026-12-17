@@ -436,6 +436,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         listView.setFastScrollEnabled(RecyclerListView.FastScroll.LETTER_TYPE);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setAdapter(listViewAdapter);
+        listView.setItemViewCacheSize(4);
+        listView.getRecycledViewPool().setMaxRecycledViews(0, 20);
         listView.setClipToPadding(false);
         scrollHelper = new RecyclerAnimationScrollHelper(listView, layoutManager);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

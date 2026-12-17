@@ -3685,7 +3685,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (LagramConfig.amoledSettingsBackdrop) {
             final boolean isDark = Theme.isCurrentThemeDark();
             if (hasAmoledBackdropSurface(isDark)) {
-                return isDark ? 0xFF1C1F22 : 0xFFF2F4F7;
+                return isDark ? 0xFF161618 : 0xFFF2F4F7;
             }
         }
         return resolveSectionCardColor(resourcesProvider);
