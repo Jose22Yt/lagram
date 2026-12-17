@@ -32,6 +32,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     private static final int BORDER = 7;
     private static final int TAILS = 8;
     private static final int EDGE_BLUR = 9;
+    private static final int GLASS_STYLE_DROP = 10;
 
     private static final String[] TICK_OPTIONS = new String[]{
             "Por defecto",
@@ -141,13 +142,15 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                         "Liquid Glass",
                         text(R.string.LagramBubbleGlassClear),
                         text(R.string.LagramBubbleGlassSolid),
-                        text(R.string.LagramBubbleGlassCompact)
+                        text(R.string.LagramBubbleGlassCompact),
+                        text(R.string.LagramBubbleGlassHaloTop)
                 }
                 : new String[]{
                         "Liquid Glass",
                         text(R.string.LagramBubbleGlassClear),
                         text(R.string.LagramBubbleGlassSolid),
                         text(R.string.LagramBubbleGlassCompact),
+                        text(R.string.LagramBubbleGlassHaloTop),
                         "Personalizado"
                 };
         int selectedPresetIdx = activePreset >= 0 ? activePreset : presetOptions.length - 1;
@@ -159,7 +162,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                 presetOptions,
                 selectedPresetIdx,
                 which -> {
-                    if (which >= 0 && which <= 3 && LagramConfig.applyBubbleGlassPreset(which)) {
+                    if (which >= 0 && which <= 4 && LagramConfig.applyBubbleGlassPreset(which)) {
                         notifyBubbleVisualChanged(true, true);
                     }
                 }
@@ -220,6 +223,25 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asCheck(GLASS, "Efecto Glass en burbujas").setChecked(LagramConfig.glassMessages));
         if (LagramConfig.glassMessages) {
             items.add(UItem.asCheck(BORDER, "Borde brillante especular").setChecked(LagramConfig.glassMessagesBorder));
+            if (LagramConfig.glassMessagesBorder) {
+                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                        GLASS_STYLE_DROP,
+                        R.drawable.msg_theme,
+                        text(R.string.LagramBubbleGlassBorderStyle),
+                        new String[]{
+                                text(R.string.LagramBubbleGlassBorderClassic),
+                                text(R.string.LagramBubbleGlassHaloTop)
+                        },
+                        LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_HALO_TOP ? 1 : 0,
+                        which -> {
+                            int target = which == 1 ? LagramConfig.BUBBLE_GLASS_STYLE_HALO_TOP : LagramConfig.BUBBLE_GLASS_STYLE_CLASSIC;
+                            if (target == LagramConfig.glassMessagesStyle) return;
+                            LagramConfig.setGlassMessagesStyle(target);
+                            notifyBubbleVisualChanged(false, true);
+                            getNotificationCenter().postNotificationName(org.telegram.messenger.NotificationCenter.updateInterfaces, 0);
+                        }
+                ));
+            }
         }
         items.add(UItem.asCheck(TAILS, "Colas de burbuja").setChecked(LagramConfig.showBubbleTails));
         items.add(UItem.asCheck(EDGE_BLUR, "Glass en barras del chat").setChecked(LagramConfig.chatEdgeBlur));

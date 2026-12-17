@@ -49,6 +49,7 @@ public class MessageDrawable extends Drawable {
     private final Matrix glassMatrix = new Matrix();
     private boolean glassShadersReady;
     private boolean lastGlassDark;
+    private int lastGlassStyle = -1;
     private boolean hasCachedDarkSurface;
     private int lastDarkSurfaceColor;
     private boolean lastDarkSurfaceResult;
@@ -705,27 +706,57 @@ public class MessageDrawable extends Drawable {
             // Clip the outer half, retaining a 1.25dp visible rim entirely inside the bubble.
             glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(2.5f));
         }
-        if (!glassShadersReady || isDark != lastGlassDark) {
+        final int glassStyle = LagramConfig.glassMessagesStyle;
+        if (!glassShadersReady || isDark != lastGlassDark || glassStyle != lastGlassStyle) {
             lastGlassDark = isDark;
+            lastGlassStyle = glassStyle;
             glassShadersReady = true;
 
-            int sheenTopColor = isDark ? 0x2AFFFFFF : 0x48FFFFFF;
-            int sheenMidColor = isDark ? 0x08FFFFFF : 0x12FFFFFF;
-            glassSheenShader = new LinearGradient(
-                    0f, 0f, 0f, 1f,
-                    new int[]{sheenTopColor, sheenMidColor, 0x00FFFFFF},
-                    new float[]{0f, 0.45f, 1f},
-                    Shader.TileMode.CLAMP
-            );
-            glassSheenPaint.setShader(glassSheenShader);
+            if (glassStyle == LagramConfig.BUBBLE_GLASS_STYLE_HALO_TOP) {
+                // Halo Superior: 0.70dp visible top-arc hairline (1.40dp stroke clipped in half)
+                // fading cleanly to 0% at mid-height + ultra-subtle 5% top sheen.
+                glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(1.40f));
 
-            int borderTopLeft = isDark ? 0x7AFFFFFF : 0xAAFFFFFF;
-            int borderBottomRight = isDark ? 0x22FFFFFF : 0x38FFFFFF;
-            glassBorderShader = new LinearGradient(
-                    0f, 0f, 1f, 1f,
-                    new int[]{borderTopLeft, borderBottomRight}, null, Shader.TileMode.CLAMP
-            );
-            glassBorderPaint.setShader(glassBorderShader);
+                int sheenTopColor = isDark ? 0x0DFFFFFF : 0x18FFFFFF;
+                int sheenMidColor = isDark ? 0x03FFFFFF : 0x06FFFFFF;
+                glassSheenShader = new LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        new int[]{sheenTopColor, sheenMidColor, 0x00FFFFFF},
+                        new float[]{0f, 0.40f, 1f},
+                        Shader.TileMode.CLAMP
+                );
+                glassSheenPaint.setShader(glassSheenShader);
+
+                int haloTop = isDark ? 0x4DFFFFFF : 0x70FFFFFF;
+                int haloMid = isDark ? 0x12FFFFFF : 0x1EFFFFFF;
+                glassBorderShader = new LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        new int[]{haloTop, haloMid, 0x00FFFFFF},
+                        new float[]{0f, 0.24f, 0.48f},
+                        Shader.TileMode.CLAMP
+                );
+                glassBorderPaint.setShader(glassBorderShader);
+            } else {
+                glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(2.5f));
+
+                int sheenTopColor = isDark ? 0x2AFFFFFF : 0x48FFFFFF;
+                int sheenMidColor = isDark ? 0x08FFFFFF : 0x12FFFFFF;
+                glassSheenShader = new LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        new int[]{sheenTopColor, sheenMidColor, 0x00FFFFFF},
+                        new float[]{0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP
+                );
+                glassSheenPaint.setShader(glassSheenShader);
+
+                int borderTopLeft = isDark ? 0x7AFFFFFF : 0xAAFFFFFF;
+                int borderBottomRight = isDark ? 0x22FFFFFF : 0x38FFFFFF;
+                glassBorderShader = new LinearGradient(
+                        0f, 0f, 1f, 1f,
+                        new int[]{borderTopLeft, borderBottomRight}, null, Shader.TileMode.CLAMP
+                );
+                glassBorderPaint.setShader(glassBorderShader);
+            }
         }
         glassMatrix.setScale(width, height);
         glassMatrix.postTranslate(bounds.left, bounds.top);

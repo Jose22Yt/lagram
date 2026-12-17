@@ -12399,6 +12399,9 @@
     <string name="LagramBubbleGlassClear">Crystal</string>
     <string name="LagramBubbleGlassSolid">Solid Glass</string>
     <string name="LagramBubbleGlassCompact">Compact</string>
+    <string name="LagramBubbleGlassHaloTop">Top Halo</string>
+    <string name="LagramBubbleGlassBorderStyle">Glass border style</string>
+    <string name="LagramBubbleGlassBorderClassic">Classic</string>
     <string name="LagramBubbleGlassLiquidDesc">68% opacity · with tails</string>
     <string name="LagramBubbleGlassClearDesc">48% opacity · with tails</string>
     <string name="LagramBubbleGlassSolidDesc">Solid · with tails</string>

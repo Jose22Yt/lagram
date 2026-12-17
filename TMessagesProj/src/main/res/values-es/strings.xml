@@ -1539,6 +1539,9 @@
     <string name="LagramBubbleGlassClear">Cristalino</string>
     <string name="LagramBubbleGlassSolid">Sólido cristal</string>
     <string name="LagramBubbleGlassCompact">Compacto</string>
+    <string name="LagramBubbleGlassHaloTop">Halo Superior</string>
+    <string name="LagramBubbleGlassBorderStyle">Estilo de borde Glass</string>
+    <string name="LagramBubbleGlassBorderClassic">Clásico</string>
     <string name="LagramBubbleGlassLiquidDesc">68% de opacidad · con colas</string>
     <string name="LagramBubbleGlassClearDesc">48% de opacidad · con colas</string>
     <string name="LagramBubbleGlassSolidDesc">Sólido · con colas</string>
