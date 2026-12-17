@@ -106,11 +106,15 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
         this.initialChatDark = initialDark;
         this.currentChatWallpaper = currentChatWallpaper;
         this.darkMode = initialDark;
-        this.activeOption = createCurrentChatOption(baseProvider);
+        this.activeOption = createCurrentChatOption(baseProvider, initialDark);
         rebuildPalette();
     }
 
     public static ThemeOption createCurrentChatOption(Theme.ResourcesProvider baseProvider) {
+        return createCurrentChatOption(baseProvider, baseProvider != null ? baseProvider.isDark() : Theme.isCurrentThemeDark());
+    }
+
+    public static ThemeOption createCurrentChatOption(Theme.ResourcesProvider baseProvider, boolean isDark) {
         int curOut = baseProvider != null ? baseProvider.getColor(Theme.key_chat_outBubble) : Theme.getColor(Theme.key_chat_outBubble);
         int curIn = baseProvider != null ? baseProvider.getColor(Theme.key_chat_inBubble) : Theme.getColor(Theme.key_chat_inBubble);
         int curBtnAccent = baseProvider != null
@@ -121,19 +125,19 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
         }
         int curBg = baseProvider != null ? baseProvider.getColor(Theme.key_chat_wallpaper) : Theme.getColor(Theme.key_chat_wallpaper);
         if (Color.alpha(curBg) == 0) {
-            curBg = Theme.isCurrentThemeDark() ? 0xFF000000 : 0xFFE6EBF2;
+            curBg = isDark ? 0xFF000000 : 0xFFE6EBF2;
         }
-        int curBg2 = ColorUtils.blendARGB(curBg, curBtnAccent, Theme.isCurrentThemeDark() ? 0.08f : 0.12f);
+        int curBg2 = ColorUtils.blendARGB(curBg, curBtnAccent, isDark ? 0.08f : 0.12f);
         return new ThemeOption(
                 "current",
                 null,
                 true,
-                Theme.isCurrentThemeDark() ? new int[]{0xFFD9E8D2, 0xFFC5DFCA, 0xFFE9F2D9} : new int[]{curBg, curBg2},
-                Theme.isCurrentThemeDark() ? new int[]{curBg, curBg2} : new int[]{0xFF000000, 0xFF0B0E11},
-                Theme.isCurrentThemeDark() ? 0xFFE3FCD4 : curOut,
-                Theme.isCurrentThemeDark() ? curOut : 0xFF2B5278,
+                isDark ? new int[]{0xFFD9E8D2, 0xFFC5DFCA, 0xFFE9F2D9} : new int[]{curBg, curBg2},
+                isDark ? new int[]{curBg, curBg2} : new int[]{0xFF000000, 0xFF0B0E11},
+                isDark ? 0xFFE3FCD4 : curOut,
+                isDark ? curOut : 0xFF2B5278,
                 0xFFFFFFFF,
-                Theme.isCurrentThemeDark() ? curIn : 0xFF1C1E22,
+                isDark ? curIn : 0xFF1C1E22,
                 curBtnAccent,
                 curBtnAccent
         );
@@ -295,7 +299,10 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
             } else {
                 currentChatWallpaper.setBounds(0, 0, width, height);
             }
+            canvas.save();
+            canvas.clipRect(0, 0, width, height);
             currentChatWallpaper.draw(canvas);
+            canvas.restore();
             currentChatWallpaper.setBounds(savedWallpaperBounds);
             return;
         }

@@ -380,11 +380,26 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                     }
                 }
                 if (added > 0) {
+                    LagramScreenshotThemeProvider.ThemeOption activeBefore = themeProvider.getActiveOption();
+                    int newSelected = 0;
+                    if (activeBefore != null && !activeBefore.isCurrentChat) {
+                        int found = -1;
+                        for (int i = 0; i < merged.size(); i++) {
+                            if (activeBefore.id.equals(merged.get(i).id)) {
+                                found = i;
+                                break;
+                            }
+                        }
+                        if (found >= 0) {
+                            newSelected = found;
+                        } else {
+                            merged.add(1, activeBefore);
+                            newSelected = 1;
+                        }
+                    }
                     themeOptions.clear();
                     themeOptions.addAll(merged);
-                    if (selectedThemeIndex >= themeOptions.size()) {
-                        selectedThemeIndex = 0;
-                    }
+                    selectedThemeIndex = newSelected;
                     themesAdapter.notifyDataSetChanged();
                 }
             }
@@ -765,7 +780,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 exporting = false;
                 if (shareButton != null) shareButton.setAlpha(1f);
                 if (saveButton != null) saveButton.setAlpha(1f);
-                if (renderedPaths.isEmpty() || parentChat.getParentActivity() == null) {
+                if (!isShowing() || renderedPaths.isEmpty() || parentChat.getParentActivity() == null) {
                     return;
                 }
                 if (saveOnlyToGallery) {
@@ -1092,23 +1107,23 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             if (selectedIds.isEmpty()) return;
             AccountInstance accountInstance = AccountInstance.getInstance(currentAccount);
             String cap = captionInput.getText() != null ? captionInput.getText().toString().trim() : "";
-            ArrayList<SendMessagesHelper.SendingMediaInfo> mediaList = new ArrayList<>(paths.size());
-            for (int i = 0; i < paths.size(); i++) {
-                SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
-                info.path = paths.get(i);
-                info.uri = Uri.fromFile(new File(paths.get(i)));
-                if (i == 0 && !TextUtils.isEmpty(cap)) {
-                    info.caption = cap;
-                }
-                mediaList.add(info);
-            }
             ArrayList<Long> targetList = new ArrayList<>(selectedIds);
             String firstRecipient = resolveDialogDisplayName(targetList.get(0));
-            for (int i = 0; i < targetList.size(); i++) {
+            for (int t = 0; t < targetList.size(); t++) {
+                ArrayList<SendMessagesHelper.SendingMediaInfo> mediaList = new ArrayList<>(paths.size());
+                for (int i = 0; i < paths.size(); i++) {
+                    SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
+                    info.path = paths.get(i);
+                    info.uri = Uri.fromFile(new File(paths.get(i)));
+                    if (i == 0 && !TextUtils.isEmpty(cap)) {
+                        info.caption = cap;
+                    }
+                    mediaList.add(info);
+                }
                 SendMessagesHelper.prepareSendingMedia(
                         accountInstance,
                         mediaList,
-                        targetList.get(i),
+                        targetList.get(t),
                         null, null, null, null,
                         false,
                         paths.size() > 1,
@@ -1139,6 +1154,9 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     }
 
     private String resolveDialogDisplayName(long did) {
+        if (did == parentChat.getUserConfig().getClientUserId()) {
+            return LocaleController.getString(R.string.SavedMessages);
+        }
         if (did > 0) {
             TLRPC.User user = parentChat.getMessagesController().getUser(did);
             if (user != null) return UserObject.getFirstName(user);
