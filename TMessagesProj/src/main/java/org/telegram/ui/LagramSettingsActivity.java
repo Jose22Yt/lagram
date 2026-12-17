@@ -489,8 +489,8 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         }
         final ContentResolver resolver = activity.getContentResolver();
         if (requestCode == REQUEST_CODE_EXPORT_SETTINGS) {
-            final String json = LagramConfig.exportBackupFileJson();
             Utilities.globalQueue.postRunnable(() -> {
+                final String json = LagramConfig.exportBackupFileJson();
                 boolean ok = false;
                 try {
                     OutputStream os = null;

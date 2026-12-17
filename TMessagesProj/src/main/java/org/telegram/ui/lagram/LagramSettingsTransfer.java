@@ -200,7 +200,7 @@ public final class LagramSettingsTransfer {
             } catch (Throwable ignore) {
             }
         }
-        Runtime.getRuntime().exit(0);
+        AndroidUtilities.runOnUIThread(() -> Runtime.getRuntime().exit(0), 100);
     }
 
     private static String readFileBounded(File file, int maxBytes) {
