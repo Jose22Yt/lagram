@@ -1600,4 +1600,23 @@
     <string name="LagramDeletedFromDeviceOne">Eliminado del dispositivo (%1$s liberados)</string>
     <string name="LagramDeletedFromDeviceMany">%1$d archivos eliminados del dispositivo (%2$s liberados)</string>
     <string name="LagramNothingToDeleteFromDevice">No hay archivos descargados en el dispositivo</string>
+    <string name="LagramScreenshotTaken">Captura tomada</string>
+    <string name="LagramScreenshotTakenSub">Ocultar mensajes o censurar texto</string>
+    <string name="LagramScreenshotCustomize">Personalizar</string>
+    <string name="LagramScreenshotShareTitle">Compártelo con estilo</string>
+    <string name="LagramScreenshotSubtitleSingle">1 captura con %1$d mensajes</string>
+    <string name="LagramScreenshotSubtitleMulti">%1$d capturas con %2$d mensajes</string>
+    <string name="LagramScreenshotShareSingle">Compartir captura</string>
+    <string name="LagramScreenshotShareMulti">Compartir %1$d capturas</string>
+    <string name="LagramScreenshotToggleDayNight">Cambiar Día / Noche</string>
+    <string name="LagramScreenshotEditHint">Desliza a la izquierda para ocultar · Toca texto para censurar</string>
+    <string name="LagramScreenshotCutText">Censurar de la captura</string>
+    <string name="LagramScreenshotCutTextDesc">Toca palabras, nombres o números para cubrirlos con polvo de spoiler. Toca de nuevo para restaurar.</string>
+    <string name="LagramScreenshotRestoreText">Restaurar todo</string>
+    <string name="LagramScreenshotNoTextToCut">Este mensaje no tiene texto para censurar</string>
+    <string name="LagramScreenshotSaved">Captura guardada en la galería</string>
+    <string name="LagramScreenshotSentTo">Captura enviada a %1$s</string>
+    <string name="LagramScreenshotsSentTo">Capturas enviadas a %1$s</string>
+    <string name="LagramScreenshotSentToMany">Captura enviada a %1$s y %2$d más</string>
+    <string name="LagramScreenshotsSentToMany">Capturas enviadas a %1$s y %2$d más</string>
 </resources>

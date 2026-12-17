@@ -12460,4 +12460,23 @@
     <string name="LagramDeletedFromDeviceOne">Deleted from device (%1$s freed)</string>
     <string name="LagramDeletedFromDeviceMany">%1$d files deleted from device (%2$s freed)</string>
     <string name="LagramNothingToDeleteFromDevice">No downloaded files found on device</string>
+    <string name="LagramScreenshotTaken">Screenshot taken</string>
+    <string name="LagramScreenshotTakenSub">Hide messages or cut text</string>
+    <string name="LagramScreenshotCustomize">Customize</string>
+    <string name="LagramScreenshotShareTitle">Share it beautifully</string>
+    <string name="LagramScreenshotSubtitleSingle">1 Screenshot with %1$d messages</string>
+    <string name="LagramScreenshotSubtitleMulti">%1$d Screenshots with %2$d messages</string>
+    <string name="LagramScreenshotShareSingle">Share Screen</string>
+    <string name="LagramScreenshotShareMulti">Share %1$d Screens</string>
+    <string name="LagramScreenshotToggleDayNight">Toggle Day / Night</string>
+    <string name="LagramScreenshotEditHint">Swipe left to hide a message · Tap text to cut</string>
+    <string name="LagramScreenshotCutText">Cut from screenshot</string>
+    <string name="LagramScreenshotCutTextDesc">Tap words, names, or numbers to hide them under spoiler dust. Tap again to restore.</string>
+    <string name="LagramScreenshotRestoreText">Restore all</string>
+    <string name="LagramScreenshotNoTextToCut">This message has no text to censor</string>
+    <string name="LagramScreenshotSaved">Screenshot saved to gallery</string>
+    <string name="LagramScreenshotSentTo">Screenshot sent to %1$s</string>
+    <string name="LagramScreenshotsSentTo">Screenshots sent to %1$s</string>
+    <string name="LagramScreenshotSentToMany">Screenshot sent to %1$s and %2$d others</string>
+    <string name="LagramScreenshotsSentToMany">Screenshots sent to %1$s and %2$d others</string>
 </resources>

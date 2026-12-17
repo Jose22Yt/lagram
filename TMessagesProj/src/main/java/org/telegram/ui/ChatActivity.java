@@ -1719,6 +1719,10 @@ public class ChatActivity extends BaseFragment implements
     private final static int bot_settings = 31;
     private final static int call = 32;
     private final static int video_call = 33;
+    private final static int lagram_customize_screenshot = 34;
+
+    private Object lagramScreenCaptureCallback;
+    private long lastLagramScreenshotPromptTime;
 
     private final static int attach_photo = 0;
     private final static int attach_gallery = 1;
@@ -3990,6 +3994,8 @@ public class ChatActivity extends BaseFragment implements
                     createDeleteMessagesAlert(null, null);
                 } else if (id == forward) {
                     openForward(true);
+                } else if (id == lagram_customize_screenshot) {
+                    openLagramScreenshotFromSelection();
                 } else if (id == share) {
                     share();
                 } else if (id == open_direct) {
@@ -11156,6 +11162,7 @@ public class ChatActivity extends BaseFragment implements
             if (!isSavedMessages && getDialogId() != UserObject.VERIFY) {
                 actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
             }
+            actionModeViews.add(actionMode.addItemWithWidth(lagram_customize_screenshot, R.drawable.msg_photos, dp(48), LocaleController.getString(R.string.LagramScreenshotCustomize)));
             actionModeViews.add(actionMode.addItemWithWidth(share, R.drawable.msg_shareout, dp(48), LocaleController.getString(R.string.ShareFile)));
             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
         } else {
@@ -11169,6 +11176,7 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(star, selectedMessagesCanStarIds[0].size() + selectedMessagesCanStarIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
+        actionMode.setItemVisibility(lagram_customize_screenshot, !isPeerNoForwards() && currentEncryptedChat == null ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(share, View.GONE);
     }
 
@@ -24416,6 +24424,7 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == NotificationCenter.screenshotTook) {
             updateInformationForScreenshotDetector();
+            onLagramScreenshotDetected();
         } else if (id == NotificationCenter.blockedUsersDidLoad) {
             if (currentUser != null && !UserObject.isReplyUser(currentUser)) {
                 boolean oldValue = userBlocked;
@@ -31609,6 +31618,7 @@ public class ChatActivity extends BaseFragment implements
     public void onResume() {
         super.onResume();
         applyLagramChatHeader();
+        registerLagramScreenshotCallback();
         org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
         updateGhostShortcutVisual();
         checkShowBlur(false);
@@ -31863,6 +31873,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        unregisterLagramScreenshotCallback();
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
@@ -32306,6 +32317,106 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+        }
+    }
+
+    private void registerLagramScreenshotCallback() {
+        if (Build.VERSION.SDK_INT < 34 || lagramScreenCaptureCallback != null || currentEncryptedChat != null) {
+            return;
+        }
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        try {
+            Activity.ScreenCaptureCallback cb = this::onLagramScreenshotDetected;
+            activity.registerScreenCaptureCallback(activity.getMainExecutor(), cb);
+            lagramScreenCaptureCallback = cb;
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private void unregisterLagramScreenshotCallback() {
+        if (Build.VERSION.SDK_INT < 34 || lagramScreenCaptureCallback == null) {
+            return;
+        }
+        Activity activity = getParentActivity();
+        if (activity != null) {
+            try {
+                activity.unregisterScreenCaptureCallback((Activity.ScreenCaptureCallback) lagramScreenCaptureCallback);
+            } catch (Throwable ignore) {
+            }
+        }
+        lagramScreenCaptureCallback = null;
+    }
+
+    private void onLagramScreenshotDetected() {
+        if (paused || getParentActivity() == null || chatListView == null || currentEncryptedChat != null || isPeerNoForwards()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastLagramScreenshotPromptTime < 1800) {
+            return;
+        }
+        ArrayList<MessageObject> visible = collectVisibleMessagesForScreenshot();
+        if (visible.isEmpty()) {
+            return;
+        }
+        lastLagramScreenshotPromptTime = now;
+        BulletinFactory.of(this)
+                .createSimpleBulletin(
+                        R.drawable.msg_photos,
+                        LocaleController.getString(R.string.LagramScreenshotTaken),
+                        LocaleController.getString(R.string.LagramScreenshotTakenSub),
+                        LocaleController.getString(R.string.LagramScreenshotCustomize),
+                        () -> org.telegram.ui.lagram.screenshot.LagramScreenshotEditorSheet.show(ChatActivity.this, visible)
+                )
+                .setDuration(5000)
+                .show();
+    }
+
+    private ArrayList<MessageObject> collectVisibleMessagesForScreenshot() {
+        ArrayList<MessageObject> list = new ArrayList<>();
+        if (chatListView == null) {
+            return list;
+        }
+        int count = chatListView.getChildCount();
+        for (int a = 0; a < count; a++) {
+            View child = chatListView.getChildAt(a);
+            if (child instanceof ChatMessageCell) {
+                ChatMessageCell cell = (ChatMessageCell) child;
+                MessageObject msg = cell.getMessageObject();
+                if (msg != null && !msg.isDateObject && msg.messageOwner != null) {
+                    list.add(msg);
+                }
+            }
+        }
+        // Sort oldest-first (top to bottom) by message id/date
+        java.util.Collections.sort(list, (a, b) -> Integer.compare(a.getId(), b.getId()));
+        return list;
+    }
+
+    private void openLagramScreenshotFromSelection() {
+        if (currentEncryptedChat != null || isPeerNoForwards()) {
+            return;
+        }
+        ArrayList<MessageObject> selected = new ArrayList<>();
+        for (int a = 0; a < 2; a++) {
+            for (int b = 0; b < selectedMessagesIds[a].size(); b++) {
+                MessageObject msg = selectedMessagesIds[a].valueAt(b);
+                if (msg != null && !msg.isDateObject && msg.messageOwner != null) {
+                    selected.add(msg);
+                }
+            }
+        }
+        if (selected.isEmpty()) {
+            selected = collectVisibleMessagesForScreenshot();
+        } else {
+            java.util.Collections.sort(selected, (a, b) -> Integer.compare(a.getId(), b.getId()));
+        }
+        clearSelectionMode();
+        if (!selected.isEmpty()) {
+            org.telegram.ui.lagram.screenshot.LagramScreenshotEditorSheet.show(this, selected);
         }
     }
 
