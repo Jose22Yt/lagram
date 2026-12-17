@@ -32,6 +32,9 @@ public final class LagramSettingsTransfer {
     public static final String FILE_EXTENSION = ".settings";
     public static final int MAX_SETTINGS_FILE_BYTES = 512 * 1024;
 
+    private static boolean pendingRead;
+    private static boolean applying;
+
     private LagramSettingsTransfer() {
     }
 
@@ -73,18 +76,27 @@ public final class LagramSettingsTransfer {
             return false;
         }
 
+        if (pendingRead || applying) {
+            return true;
+        }
+        pendingRead = true;
         final String resolvedName = !TextUtils.isEmpty(displayName) ? displayName : file.getName();
         Utilities.globalQueue.postRunnable(() -> {
             final String content = readFileBounded(file, MAX_SETTINGS_FILE_BYTES);
             final boolean valid = content != null && LagramConfig.isValidSettingsJson(content);
             AndroidUtilities.runOnUIThread(() -> {
+                pendingRead = false;
                 if (activity.isFinishing() || activity.isDestroyed()) {
                     return;
                 }
                 if (valid) {
                     showApplyDialog(activity, resourcesProvider, resolvedName, content);
                 } else if (fallbackOpen != null) {
-                    fallbackOpen.run();
+                    try {
+                        fallbackOpen.run();
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
                 }
             });
         });
@@ -108,13 +120,20 @@ public final class LagramSettingsTransfer {
         builder.setTitle(LocaleController.getString(R.string.LagramSettingsApplyTitle));
         builder.setMessage(LocaleController.formatString(R.string.LagramSettingsApplyMessage, label));
         builder.setPositiveButton(LocaleController.getString(R.string.LagramApplyAndRestart), (dialog, which) -> {
+            if (applying) {
+                return;
+            }
+            applying = true;
             Utilities.globalQueue.postRunnable(() -> {
                 final boolean applied = LagramConfig.importBackupFileJson(jsonContent);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (applied) {
                         restartLagram(activity);
-                    } else if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        Toast.makeText(activity, LocaleController.getString(R.string.LagramImportFailedToast), Toast.LENGTH_SHORT).show();
+                    } else {
+                        applying = false;
+                        if (!activity.isFinishing() && !activity.isDestroyed()) {
+                            Toast.makeText(activity, LocaleController.getString(R.string.LagramImportFailedToast), Toast.LENGTH_SHORT).show();
+                        }
                     }
                 });
             });

@@ -468,7 +468,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
         try {
             startActivityForResult(intent, REQUEST_CODE_IMPORT_SETTINGS);
         } catch (Exception e) {
