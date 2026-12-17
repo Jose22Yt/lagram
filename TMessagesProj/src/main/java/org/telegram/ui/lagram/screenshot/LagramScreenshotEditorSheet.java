@@ -198,7 +198,11 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         this.currentAccount = chatActivity.getCurrentAccount();
 
         boolean initialDark = Theme.isCurrentThemeDark();
-        this.themeProvider = new LagramScreenshotThemeProvider(currentAccount, chatActivity.getResourceProvider(), initialDark);
+        android.graphics.drawable.Drawable liveWallpaper = Theme.getCachedWallpaperNonBlocking();
+        if (liveWallpaper == null) {
+            liveWallpaper = Theme.getCachedWallpaper();
+        }
+        this.themeProvider = new LagramScreenshotThemeProvider(currentAccount, chatActivity.getResourceProvider(), initialDark, liveWallpaper);
         this.themeOptions.addAll(LagramScreenshotThemeProvider.buildDefaultPresets(chatActivity.getResourceProvider()));
 
         // Clone messages oldest-first, deduplicating grouped albums
@@ -434,6 +438,30 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         saveButton.setAlpha(hasItems ? 1f : 0.45f);
     }
 
+    private boolean isTopNear(int position) {
+        if (position <= 0 || position >= items.size()) return false;
+        MessageObject cur = items.get(position).workingCopy;
+        MessageObject prev = items.get(position - 1).workingCopy;
+        return areBubblesMerged(prev, cur);
+    }
+
+    private boolean isBottomNear(int position) {
+        if (position < 0 || position >= items.size() - 1) return false;
+        MessageObject cur = items.get(position).workingCopy;
+        MessageObject next = items.get(position + 1).workingCopy;
+        return areBubblesMerged(cur, next);
+    }
+
+    private static boolean areBubblesMerged(MessageObject earlier, MessageObject later) {
+        if (earlier == null || later == null || earlier.messageOwner == null || later.messageOwner == null) {
+            return false;
+        }
+        if (earlier.isOutOwner() != later.isOutOwner()) {
+            return false;
+        }
+        return Math.abs(later.messageOwner.date - earlier.messageOwner.date) <= 300;
+    }
+
     private String formatDateHeader(List<EditableItem> pageItems) {
         if (pageItems == null || pageItems.isEmpty()) {
             return LocaleController.formatDateChat(System.currentTimeMillis() / 1000L);
@@ -616,7 +644,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         for (int i = 0; i < items.size(); i++) {
             EditableItem it = items.get(i);
             ChatMessageCell cell = new ChatMessageCell(context, currentAccount, false, null, themeProvider);
-            cell.setMessageObject(it.workingCopy, null, false, false, false);
+            cell.setMessageObject(it.workingCopy, null, isBottomNear(i), isTopNear(i), i == 0);
             cell.measure(
                     View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -1178,6 +1206,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                     if (pos >= 0 && pos < items.size()) {
                         items.remove(pos);
                         messagesAdapter.notifyItemRemoved(pos);
+                        if (pos > 0) messagesAdapter.notifyItemChanged(pos - 1);
+                        if (pos < items.size()) messagesAdapter.notifyItemChanged(pos);
                         dateHeaderView.setText(formatDateHeader(items));
                         updateHeaderCounts();
                         updateScrollFades();
@@ -1324,7 +1354,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             ChatMessageCell cell = (ChatMessageCell) holder.itemView;
             EditableItem item = items.get(position);
-            cell.setMessageObject(item.workingCopy, null, false, false, false);
+            cell.setMessageObject(item.workingCopy, null, isBottomNear(position), isTopNear(position), position == 0);
         }
 
         @Override

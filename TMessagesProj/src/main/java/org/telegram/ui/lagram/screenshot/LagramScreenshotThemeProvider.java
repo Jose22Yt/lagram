@@ -82,6 +82,8 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
 
     private final int currentAccount;
     private final Theme.ResourcesProvider baseProvider;
+    private final boolean initialChatDark;
+    private final Drawable currentChatWallpaper;
     private final SparseIntArray currentColors = new SparseIntArray();
     private final HashMap<String, Drawable> currentDrawables = new HashMap<>();
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -95,33 +97,42 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
     private boolean cachedBgDark;
     private ThemeOption cachedBgOption;
 
-    public LagramScreenshotThemeProvider(int currentAccount, Theme.ResourcesProvider baseProvider, boolean initialDark) {
+    public LagramScreenshotThemeProvider(int currentAccount, Theme.ResourcesProvider baseProvider, boolean initialDark, Drawable currentChatWallpaper) {
         this.currentAccount = currentAccount;
         this.baseProvider = baseProvider;
+        this.initialChatDark = initialDark;
+        this.currentChatWallpaper = currentChatWallpaper;
         this.darkMode = initialDark;
         this.activeOption = createCurrentChatOption(baseProvider);
         rebuildPalette();
     }
 
     public static ThemeOption createCurrentChatOption(Theme.ResourcesProvider baseProvider) {
-        int curAccent = baseProvider != null ? baseProvider.getColor(Theme.key_chat_outBubble) : Theme.getColor(Theme.key_chat_outBubble);
+        int curOut = baseProvider != null ? baseProvider.getColor(Theme.key_chat_outBubble) : Theme.getColor(Theme.key_chat_outBubble);
         int curIn = baseProvider != null ? baseProvider.getColor(Theme.key_chat_inBubble) : Theme.getColor(Theme.key_chat_inBubble);
+        int curBtnAccent = baseProvider != null
+                ? baseProvider.getColor(Theme.key_featuredStickers_addButton)
+                : Theme.getColor(Theme.key_featuredStickers_addButton);
+        if (Color.alpha(curBtnAccent) == 0) {
+            curBtnAccent = 0xFF8ED462;
+        }
         int curBg = baseProvider != null ? baseProvider.getColor(Theme.key_chat_wallpaper) : Theme.getColor(Theme.key_chat_wallpaper);
         if (Color.alpha(curBg) == 0) {
             curBg = Theme.isCurrentThemeDark() ? 0xFF000000 : 0xFFE6EBF2;
         }
+        int curBg2 = ColorUtils.blendARGB(curBg, curBtnAccent, Theme.isCurrentThemeDark() ? 0.08f : 0.12f);
         return new ThemeOption(
                 "current",
                 null,
                 true,
-                new int[]{0xFFD9E8D2, 0xFFC5DFCA, 0xFFE9F2D9},
-                new int[]{0xFF0A0C0E, 0xFF101518, 0xFF060708},
-                Theme.isCurrentThemeDark() ? 0xFFE3FCD4 : curAccent,
-                Theme.isCurrentThemeDark() ? curAccent : 0xFF2B5278,
+                Theme.isCurrentThemeDark() ? new int[]{0xFFD9E8D2, 0xFFC5DFCA, 0xFFE9F2D9} : new int[]{curBg, curBg2},
+                Theme.isCurrentThemeDark() ? new int[]{curBg, curBg2} : new int[]{0xFF000000, 0xFF0B0E11},
+                Theme.isCurrentThemeDark() ? 0xFFE3FCD4 : curOut,
+                Theme.isCurrentThemeDark() ? curOut : 0xFF2B5278,
                 0xFFFFFFFF,
                 Theme.isCurrentThemeDark() ? curIn : 0xFF1C1E22,
-                0xFF3E9E2E,
-                0xFF8ED462
+                curBtnAccent,
+                curBtnAccent
         );
     }
 
@@ -266,6 +277,23 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
 
     public void drawWallpaper(Canvas canvas, int width, int height) {
         if (width <= 0 || height <= 0) return;
+        // When using the user's own chat look in its matching Day/Night mode, draw the real Lagram chat wallpaper
+        if (activeOption.isCurrentChat && darkMode == initialChatDark && currentChatWallpaper != null) {
+            int dw = currentChatWallpaper.getIntrinsicWidth();
+            int dh = currentChatWallpaper.getIntrinsicHeight();
+            if (dw > 0 && dh > 0) {
+                float scale = Math.max(width / (float) dw, height / (float) dh);
+                int sw = Math.round(dw * scale);
+                int sh = Math.round(dh * scale);
+                int left = (width - sw) / 2;
+                int top = (height - sh) / 2;
+                currentChatWallpaper.setBounds(left, top, left + sw, top + sh);
+            } else {
+                currentChatWallpaper.setBounds(0, 0, width, height);
+            }
+            currentChatWallpaper.draw(canvas);
+            return;
+        }
         if (cachedBgGrad == null || cachedBgW != width || cachedBgH != height
                 || cachedBgDark != darkMode || cachedBgOption != activeOption) {
             int[] colors = activeOption.getBgColors(darkMode);
@@ -301,6 +329,13 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
 
     private void rebuildPalette() {
         currentColors.clear();
+
+        // When previewing the user's current chat look in its active Day/Night mode,
+        // delegate 100% to baseProvider (ChatActivity.ThemeDelegate) for exact Lagram fidelity.
+        if (activeOption.isCurrentChat && darkMode == initialChatDark && baseProvider != null) {
+            rebuildDrawables();
+            return;
+        }
 
         // Pull EmojiThemes preview colors if available
         if (activeOption.emojiTheme != null) {
