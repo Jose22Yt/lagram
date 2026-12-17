@@ -635,7 +635,16 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     @Override
     public void setText(CharSequence text, BufferType type) {
-        super.setText(text, type);
+        if (lagramFallingDeleteAnimator != null) {
+            lagramFallingDeleteAnimator.beginProgrammaticSetText();
+        }
+        try {
+            super.setText(text, type);
+        } finally {
+            if (lagramFallingDeleteAnimator != null) {
+                lagramFallingDeleteAnimator.endProgrammaticSetText();
+            }
+        }
         checkHeaderVisibility(nextSetTextAnimated);
         nextSetTextAnimated = false;
     }

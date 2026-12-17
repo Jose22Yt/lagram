@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.Layout;
+import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -15,6 +16,7 @@ import android.view.Gravity;
 import androidx.annotation.NonNull;
 
 import org.telegram.ui.Components.EditTextBoldCursor;
+import org.telegram.ui.Components.TextStyleSpan;
 
 /**
  * Native Lagram falling-letters delete effect for the chat input pill.
@@ -46,6 +48,7 @@ public final class LagramFallingDeleteAnimator {
     private int rngState = 0x6D2B79F5;
     private boolean tickScheduled = false;
     private boolean watcherAttached = false;
+    private int programmaticSetTextDepth = 0;
     private final Runnable tickRunnable = this::onFrameTick;
 
     private final TextWatcher deleteWatcher = new TextWatcher() {
@@ -115,6 +118,16 @@ public final class LagramFallingDeleteAnimator {
         return min + (max - min) * nextFloat();
     }
 
+    public void beginProgrammaticSetText() {
+        programmaticSetTextDepth++;
+    }
+
+    public void endProgrammaticSetText() {
+        if (programmaticSetTextDepth > 0) {
+            programmaticSetTextDepth--;
+        }
+    }
+
     public void suppressPostSendClear() {
         suppressClearUntilMs = SystemClock.uptimeMillis() + 450L;
     }
@@ -135,8 +148,9 @@ public final class LagramFallingDeleteAnimator {
     }
 
     private void onBeforeTextChanged(CharSequence s, int start, int count, int after) {
-        // Fast path: pure insertions, replacements, or empty source do zero work & zero allocations
-        if (count <= 0 || after != 0 || count > MAX_DELETED_BURST || s == null || s.length() == 0) {
+        // Fast path: ignore programmatic setText(), insertions, replacements, or empty source (0 allocations)
+        if (programmaticSetTextDepth > 0 || count <= 0 || after != 0 || count > MAX_DELETED_BURST
+                || s == null || s.length() == 0) {
             return;
         }
         if (!view.isAttachedToWindow()) {
@@ -176,7 +190,7 @@ public final class LagramFallingDeleteAnimator {
                 c1 = s.charAt(idx + 1);
                 charLen = 2;
             }
-            if (!Character.isWhitespace(c0)) {
+            if (!shouldSkipGlyph(s, idx, c0)) {
                 float gx = fallbackX;
                 float baseline = fallbackY;
                 try {
@@ -312,6 +326,27 @@ public final class LagramFallingDeleteAnimator {
             tickScheduled = true;
             view.postOnAnimation(tickRunnable);
         }
+    }
+
+    private static boolean shouldSkipGlyph(CharSequence s, int idx, char c0) {
+        if (Character.isWhitespace(c0) || c0 == '￼' || c0 == '‍'
+                || c0 == '︎' || c0 == '️'
+                || Character.getType(c0) == Character.FORMAT) {
+            return true;
+        }
+        // Never reveal characters inside an unrevealed spoiler while falling
+        if (s instanceof Spanned) {
+            TextStyleSpan[] spans = ((Spanned) s).getSpans(idx, idx + 1, TextStyleSpan.class);
+            if (spans != null) {
+                for (int i = 0; i < spans.length; i++) {
+                    TextStyleSpan span = spans[i];
+                    if (span != null && span.isSpoiler() && !span.isSpoilerRevealed()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private int getVerticalTextOffset(int extPadTop) {
