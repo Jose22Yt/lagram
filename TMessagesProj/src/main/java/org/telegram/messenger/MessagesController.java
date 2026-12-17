@@ -349,6 +349,7 @@ public class MessagesController extends BaseController implements NotificationCe
     private Runnable currentDeleteTaskRunnable;
 
     public boolean dialogsLoaded;
+    public boolean dialogsSortDirty;
     private SparseIntArray nextDialogsCacheOffset = new SparseIntArray();
     private SparseBooleanArray loadingDialogs = new SparseBooleanArray();
     private SparseBooleanArray dialogsEndReached = new SparseBooleanArray();
@@ -4577,6 +4578,7 @@ public class MessagesController extends BaseController implements NotificationCe
         loadedFullChats.clear();
 
         dialogsLoaded = false;
+        dialogsSortDirty = false;
         nextDialogsCacheOffset.clear();
         loadingDialogs.clear();
         dialogsEndReached.clear();
@@ -20669,8 +20671,10 @@ public class MessagesController extends BaseController implements NotificationCe
     
     public void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict) {
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
+            dialogsSortDirty = true;
             return;
         }
+        dialogsSortDirty = false;
         dialogsServerOnly.clear();
         dialogsCanAddUsers.clear();
         dialogsMyGroups.clear();

@@ -704,7 +704,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         // loaded from SQLite (capped at 500 ms) so cold start opens directly to the populated chat list
         // instead of flashing an empty black screen.
         final View contentRoot = findViewById(android.R.id.content);
+        final boolean openingRootDialogs = actionBarLayout == null || actionBarLayout.getFragmentStack().size() <= 1;
         if (contentRoot != null
+                && openingRootDialogs
                 && !SharedConfig.appLocked
                 && UserConfig.getInstance(currentAccount).isClientActivated()
                 && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
@@ -715,7 +717,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
                 @Override
                 public boolean onPreDraw() {
-                    final boolean ready = MessagesController.getInstance(accountToWait).dialogsLoaded
+                    final MessagesController mc = MessagesController.getInstance(accountToWait);
+                    final boolean ready = mc.dialogsLoaded
+                            || mc.isDialogsEndReached(0)
+                            || (actionBarLayout != null && actionBarLayout.getFragmentStack().size() > 1)
                             || SystemClock.uptimeMillis() >= waitUntil
                             || isFinishing();
                     if (!ready) {
@@ -7321,7 +7326,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         MediaController.getInstance().setFeedbackView(feedbackView = actionBarLayout.getView(), true);
         ApplicationLoader.mainInterfacePaused = false;
         MessagesController resumeMc = MessagesController.getInstance(currentAccount);
-        if (resumeMc.dialogs_dict.size() > 0) {
+        if (resumeMc.dialogsSortDirty && resumeMc.dialogs_dict.size() > 0) {
             resumeMc.sortDialogs(null);
         }
         showLanguageAlert(false);

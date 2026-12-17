@@ -7153,6 +7153,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int lastLagramFolderConfigHash = Integer.MIN_VALUE;
+    private Runnable delayedEmojiStickersCheckRunnable;
 
     @Override
     public void onResume() {
@@ -7212,7 +7213,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             commentView.onResume();
         }
         if (!onlySelect && folderId == 0 && communityId == 0) {
-            getMediaDataController().checkStickers(MediaDataController.TYPE_EMOJI);
+            if (delayedEmojiStickersCheckRunnable != null) {
+                AndroidUtilities.cancelRunOnUIThread(delayedEmojiStickersCheckRunnable);
+            }
+            AndroidUtilities.runOnUIThread(delayedEmojiStickersCheckRunnable = () -> {
+                delayedEmojiStickersCheckRunnable = null;
+                if (!isPaused && !isFinishing()) {
+                    getMediaDataController().checkStickers(MediaDataController.TYPE_EMOJI);
+                }
+            }, 350);
         }
         if (searchViewPager != null) {
             searchViewPager.onResume();
@@ -7413,6 +7422,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
+        if (delayedEmojiStickersCheckRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(delayedEmojiStickersCheckRunnable);
+            delayedEmojiStickersCheckRunnable = null;
+        }
         endListViews();
         if (storiesBulletin != null) {
             storiesBulletin.hide();
@@ -10815,6 +10828,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         int oldItemCount = viewPage.dialogsAdapter.getCurrentCount();
+        int oldDialogsCount = viewPage.dialogsAdapter.getDialogsCount();
 
         if (viewPage.dialogsType == 0 && hasHiddenArchive() && viewPage.listView.getChildCount() == 0 && viewPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
             LinearLayoutManager layoutManager = (LinearLayoutManager) viewPage.listView.getLayoutManager();
@@ -10828,14 +10842,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 viewPage.updateList(true);
             } else {
                 viewPage.updateList(false);
-                if (newItemCount > oldItemCount && initialDialogsType != 11 && initialDialogsType != 12 && initialDialogsType != 13) {
+                final boolean skipInitialFade = oldDialogsCount == 0 && folderId == 0 && communityId == 0 && !onlySelect && viewPage.dialogsType == 0;
+                if (!skipInitialFade && newItemCount > oldItemCount && initialDialogsType != 11 && initialDialogsType != 12 && initialDialogsType != 13) {
                     viewPage.recyclerItemsEnterAnimator.showItemsAnimated(oldItemCount);
                 }
             }
         } else {
             updateVisibleRows(MessagesController.UPDATE_MASK_NEW_MESSAGE);
             int newItemCount = viewPage.dialogsAdapter.getItemCount();
-            if (newItemCount > oldItemCount && initialDialogsType != 11 && initialDialogsType != 12 && initialDialogsType != 13) {
+            final boolean skipInitialFade = oldDialogsCount == 0 && folderId == 0 && communityId == 0 && !onlySelect && viewPage.dialogsType == 0;
+            if (!skipInitialFade && newItemCount > oldItemCount && initialDialogsType != 11 && initialDialogsType != 12 && initialDialogsType != 13) {
                 viewPage.recyclerItemsEnterAnimator.showItemsAnimated(oldItemCount);
             }
         }
