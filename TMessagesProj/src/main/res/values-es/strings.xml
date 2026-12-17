@@ -1619,4 +1619,6 @@
     <string name="LagramScreenshotsSentTo">Capturas enviadas a %1$s</string>
     <string name="LagramScreenshotSentToMany">Captura enviada a %1$s y %2$d más</string>
     <string name="LagramScreenshotsSentToMany">Capturas enviadas a %1$s y %2$d más</string>
+    <string name="LagramScreenshotShareWith">Compartir con</string>
+    <string name="LagramScreenshotHideSelectedText">Ocultar texto</string>
 </resources>

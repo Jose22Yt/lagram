@@ -12479,4 +12479,6 @@
     <string name="LagramScreenshotsSentTo">Screenshots sent to %1$s</string>
     <string name="LagramScreenshotSentToMany">Screenshot sent to %1$s and %2$d others</string>
     <string name="LagramScreenshotsSentToMany">Screenshots sent to %1$s and %2$d others</string>
+    <string name="LagramScreenshotShareWith">Share with</string>
+    <string name="LagramScreenshotHideSelectedText">Hide Text</string>
 </resources>

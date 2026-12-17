@@ -18,7 +18,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.Layout;
 import android.text.SpannableStringBuilder;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.widget.EditText;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -31,6 +34,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -54,7 +58,10 @@ import org.telegram.ui.ActionBar.EmojiThemes;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.lagram.LagramGlassSurface;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.DialogsActivity;
@@ -311,13 +318,17 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         ImageView btn = new ImageView(context);
         btn.setScaleType(ImageView.ScaleType.CENTER);
         btn.setImageResource(iconRes);
-        int bgColor = Theme.isCurrentThemeDark() ? 0xFF222226 : 0xFFF0F1F5;
-        int iconColor = Theme.isCurrentThemeDark() ? 0xFFFFFFFF : 0xFF1C1C1E;
+        boolean isDark = Theme.isCurrentThemeDark();
+        int iconColor = isDark ? 0xFFFFFFFF : 0xFF1C1C1E;
         btn.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(bgColor);
-        btn.setBackground(gd);
+        LagramGlassSurface.apply(
+                btn,
+                isDark ? 0xFF1F2024 : 0xFFF2F3F7,
+                isDark ? 0xD925272C : 0xE6F4F5F8,
+                19f,
+                true,
+                resourcesProvider
+        );
         return btn;
     }
 
@@ -328,10 +339,15 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         primaryBg.setColor(accent);
         shareButton.setBackground(primaryBg);
 
-        GradientDrawable secondaryBg = new GradientDrawable();
-        secondaryBg.setShape(GradientDrawable.OVAL);
-        secondaryBg.setColor(Theme.isCurrentThemeDark() ? 0xFF222226 : 0xFFF0F1F5);
-        saveButton.setBackground(secondaryBg);
+        boolean isDark = Theme.isCurrentThemeDark();
+        LagramGlassSurface.apply(
+                saveButton,
+                isDark ? 0xFF1F2024 : 0xFFF2F3F7,
+                isDark ? 0xD925272C : 0xE6F4F5F8,
+                24f,
+                true,
+                resourcesProvider
+        );
         saveButton.setColorFilter(new PorterDuffColorFilter(
                 Theme.isCurrentThemeDark() ? 0xFFFFFFFF : 0xFF1C1C1E,
                 PorterDuff.Mode.SRC_IN
@@ -447,9 +463,47 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
         TextView desc = new TextView(context);
         desc.setText(LocaleController.getString(R.string.LagramScreenshotCutTextDesc));
-        desc.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         desc.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
-        box.addView(desc, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+        box.addView(desc, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
+
+        // Exact selectable text area (drag to select any substring, then tap "Hide Text", like video 00:13-00:18)
+        EditText selectableArea = new EditText(context);
+        selectableArea.setText(rawText);
+        selectableArea.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+        selectableArea.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        selectableArea.setKeyListener(null);
+        selectableArea.setTextIsSelectable(true);
+        selectableArea.setShowSoftInputOnFocus(false);
+        selectableArea.setPadding(dp(12), dp(10), dp(12), dp(10));
+        selectableArea.setMaxLines(4);
+        GradientDrawable areaBg = new GradientDrawable();
+        areaBg.setCornerRadius(dp(14));
+        areaBg.setColor(Theme.isCurrentThemeDark() ? 0xFF1C1C20 : 0xFFF3F4F8);
+        selectableArea.setBackground(areaBg);
+        box.addView(selectableArea, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
+
+        TextView hideSelectionBtn = new TextView(context);
+        hideSelectionBtn.setText(LocaleController.getString(R.string.LagramScreenshotHideSelectedText));
+        hideSelectionBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+        hideSelectionBtn.setTypeface(AndroidUtilities.bold());
+        hideSelectionBtn.setTextColor(0xFFFFFFFF);
+        hideSelectionBtn.setGravity(Gravity.CENTER);
+        hideSelectionBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
+        GradientDrawable hideBtnBg = new GradientDrawable();
+        hideBtnBg.setCornerRadius(dp(18));
+        hideBtnBg.setColor(themeProvider.getAccentColor());
+        hideSelectionBtn.setBackground(hideBtnBg);
+        hideSelectionBtn.setOnClickListener(v -> {
+            int st = Math.min(selectableArea.getSelectionStart(), selectableArea.getSelectionEnd());
+            int en = Math.max(selectableArea.getSelectionStart(), selectableArea.getSelectionEnd());
+            if (en > st) {
+                item.toggleRedactedRange(currentAccount, st, en);
+                messagesAdapter.notifyItemChanged(position);
+                selectableArea.clearFocus();
+            }
+        });
+        box.addView(hideSelectionBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 12));
 
         // Tokenize text into selectable word/number pills so tapping any name or phone number redacts it cleanly
         ArrayList<int[]> wordSpans = new ArrayList<>();
@@ -694,12 +748,9 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                         MediaController.saveFile(renderedPaths.get(i), parentChat.getParentActivity(), 0, null, "image/png");
                     }
                     dismiss();
-                    BulletinFactory.of(parentChat)
-                            .createSimpleBulletin(R.drawable.msg_download, LocaleController.getString(R.string.LagramScreenshotSaved))
-                            .show();
+                    parentChat.showLagramScreenshotSentBanner(LocaleController.getString(R.string.LagramScreenshotSaved));
                     return;
                 }
-                dismiss();
                 openNativeChatSharePicker(renderedPaths);
             });
         });
@@ -807,82 +858,259 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     }
 
     private void openNativeChatSharePicker(ArrayList<String> paths) {
-        Bundle args = new Bundle();
-        args.putBoolean("onlySelect", true);
-        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
-        args.putBoolean("canSelectTopics", true);
-        DialogsActivity picker = new DialogsActivity(args);
-        picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
-            if (dids == null || dids.isEmpty()) {
-                return false;
+        if (parentChat.getParentActivity() == null) return;
+        final Context ctx = parentChat.getParentActivity();
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final BottomSheet shareSheet = new BottomSheet(ctx, true, parentChat.getResourceProvider());
+        shareSheet.setApplyTopPadding(false);
+        shareSheet.setApplyBottomPadding(false);
+        shareSheet.setBackgroundColor(isDark ? 0xFF141417 : 0xFFFFFFFF);
+
+        // Collect Saved Messages first, then recent dialogs
+        final long selfId = parentChat.getUserConfig().getClientUserId();
+        final ArrayList<Long> allDialogIds = new ArrayList<>();
+        allDialogIds.add(selfId);
+        ArrayList<TLRPC.Dialog> recent = parentChat.getMessagesController().getAllDialogs();
+        if (recent != null) {
+            for (int i = 0; i < recent.size() && allDialogIds.size() < 48; i++) {
+                TLRPC.Dialog d = recent.get(i);
+                if (d != null && d.id != selfId && d.id != 0 && !(d instanceof TLRPC.TL_dialogFolder)) {
+                    allDialogIds.add(d.id);
+                }
             }
+        }
+        final ArrayList<Long> filteredIds = new ArrayList<>(allDialogIds);
+        final HashSet<Long> selectedIds = new HashSet<>();
+
+        LinearLayout container = new LinearLayout(ctx);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(0, dp(10), 0, dp(14));
+
+        // Header: [X]  Share with
+        FrameLayout header = new FrameLayout(ctx);
+        header.setPadding(dp(14), dp(4), dp(14), dp(10));
+
+        ImageView closeBtn = createCircleIconButton(ctx, R.drawable.msg_close);
+        closeBtn.setOnClickListener(v -> shareSheet.dismiss());
+        header.addView(closeBtn, LayoutHelper.createFrame(36, 36, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+
+        TextView titleView = new TextView(ctx);
+        titleView.setText(LocaleController.getString(R.string.LagramScreenshotShareWith));
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        titleView.setTypeface(AndroidUtilities.bold());
+        titleView.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        header.addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        container.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        // Search input
+        EditText searchInput = new EditText(ctx);
+        searchInput.setHint(LocaleController.getString(R.string.Search));
+        searchInput.setHintTextColor(isDark ? 0xFF8E8E93 : 0xFF8E8E93);
+        searchInput.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+        searchInput.setSingleLine(true);
+        searchInput.setPadding(dp(14), dp(9), dp(14), dp(9));
+        GradientDrawable searchBg = new GradientDrawable();
+        searchBg.setCornerRadius(dp(18));
+        searchBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
+        searchInput.setBackground(searchBg);
+        container.addView(searchInput, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 16, 0, 16, 12));
+
+        // Caption & Send button (declared early for adapter updates)
+        EditText captionInput = new EditText(ctx);
+        captionInput.setHint(LocaleController.getString(R.string.AddCaption));
+        captionInput.setHintTextColor(isDark ? 0xFF8E8E93 : 0xFF8E8E93);
+        captionInput.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        captionInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+        captionInput.setMaxLines(2);
+        captionInput.setPadding(dp(14), dp(9), dp(14), dp(9));
+        GradientDrawable capBg = new GradientDrawable();
+        capBg.setCornerRadius(dp(18));
+        capBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
+        captionInput.setBackground(capBg);
+
+        TextView sendBtn = new TextView(ctx);
+        sendBtn.setGravity(Gravity.CENTER);
+        sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        sendBtn.setTypeface(AndroidUtilities.bold());
+        sendBtn.setTextColor(0xFFFFFFFF);
+        GradientDrawable sendBg = new GradientDrawable();
+        sendBg.setCornerRadius(dp(24));
+        sendBg.setColor(themeProvider.getAccentColor());
+        sendBtn.setBackground(sendBg);
+
+        Runnable updateSendBtn = () -> {
+            int n = selectedIds.size();
+            sendBtn.setText(n > 0 ? LocaleController.getString(R.string.Send) + " (" + n + ")" : LocaleController.getString(R.string.Send));
+            sendBtn.setEnabled(n > 0);
+            sendBtn.setAlpha(n > 0 ? 1f : 0.45f);
+        };
+        updateSendBtn.run();
+
+        // 4-column avatar grid matching video 00:23-00:24
+        RecyclerView grid = new RecyclerView(ctx);
+        grid.setLayoutManager(new GridLayoutManager(ctx, 4));
+        grid.setPadding(dp(10), 0, dp(10), dp(6));
+        grid.setClipToPadding(false);
+
+        RecyclerView.Adapter<RecyclerView.ViewHolder> gridAdapter = new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                LinearLayout cell = new LinearLayout(parent.getContext());
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                cell.setPadding(dp(4), dp(6), dp(4), dp(8));
+
+                FrameLayout avaWrap = new FrameLayout(parent.getContext());
+                BackupImageView ava = new BackupImageView(parent.getContext());
+                ava.setRoundRadius(dp(27));
+                avaWrap.addView(ava, LayoutHelper.createFrame(54, 54, Gravity.CENTER));
+
+                View checkRing = new View(parent.getContext());
+                avaWrap.addView(checkRing, LayoutHelper.createFrame(58, 58, Gravity.CENTER));
+
+                cell.addView(avaWrap, LayoutHelper.createLinear(60, 60));
+
+                TextView nameTv = new TextView(parent.getContext());
+                nameTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+                nameTv.setTextColor(isDark ? 0xFFE5E5EA : 0xFF1C1C1E);
+                nameTv.setGravity(Gravity.CENTER);
+                nameTv.setMaxLines(2);
+                nameTv.setEllipsize(TextUtils.TruncateAt.END);
+                cell.addView(nameTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 5, 0, 0));
+
+                cell.setTag(new Object[]{ava, checkRing, nameTv});
+                return new RecyclerListView.Holder(cell);
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                long did = filteredIds.get(position);
+                Object[] refs = (Object[]) holder.itemView.getTag();
+                BackupImageView ava = (BackupImageView) refs[0];
+                View checkRing = (View) refs[1];
+                TextView nameTv = (TextView) refs[2];
+
+                AvatarDrawable ad = new AvatarDrawable();
+                if (did == selfId) {
+                    ad.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
+                    ava.setImageDrawable(ad);
+                    nameTv.setText(LocaleController.getString(R.string.SavedMessages));
+                } else if (did > 0) {
+                    TLRPC.User u = parentChat.getMessagesController().getUser(did);
+                    ad.setInfo(u);
+                    ava.setForUserOrChat(u, ad);
+                    nameTv.setText(u != null ? UserObject.getFirstName(u) : "");
+                } else {
+                    TLRPC.Chat ch = parentChat.getMessagesController().getChat(-did);
+                    ad.setInfo(ch);
+                    ava.setForUserOrChat(ch, ad);
+                    nameTv.setText(ch != null ? ch.title : "");
+                }
+
+                boolean isSel = selectedIds.contains(did);
+                if (isSel) {
+                    GradientDrawable ring = new GradientDrawable();
+                    ring.setShape(GradientDrawable.OVAL);
+                    ring.setStroke(dp(2.5f), themeProvider.getAccentColor());
+                    ring.setColor(0x00000000);
+                    checkRing.setBackground(ring);
+                    ava.setScaleX(0.90f);
+                    ava.setScaleY(0.90f);
+                } else {
+                    checkRing.setBackground(null);
+                    ava.setScaleX(1f);
+                    ava.setScaleY(1f);
+                }
+
+                holder.itemView.setOnClickListener(v -> {
+                    if (selectedIds.contains(did)) {
+                        selectedIds.remove(did);
+                    } else {
+                        selectedIds.add(did);
+                    }
+                    notifyItemChanged(holder.getAdapterPosition());
+                    updateSendBtn.run();
+                });
+            }
+
+            @Override
+            public int getItemCount() {
+                return filteredIds.size();
+            }
+        };
+        grid.setAdapter(gridAdapter);
+        container.addView(grid, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, dp(220)));
+
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s1, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s1, int start, int before, int count) {}
+            @Override
+            public void afterTextChanged(Editable e1) {
+                String q = e1 != null ? e1.toString().trim().toLowerCase() : "";
+                filteredIds.clear();
+                for (int i = 0; i < allDialogIds.size(); i++) {
+                    long did = allDialogIds.get(i);
+                    if (q.isEmpty() || resolveDialogDisplayName(did).toLowerCase().contains(q)) {
+                        filteredIds.add(did);
+                    }
+                }
+                gridAdapter.notifyDataSetChanged();
+            }
+        });
+
+        container.addView(captionInput, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 4, 16, 10));
+        container.addView(sendBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 4));
+
+        sendBtn.setOnClickListener(v -> {
+            if (selectedIds.isEmpty()) return;
             AccountInstance accountInstance = AccountInstance.getInstance(currentAccount);
+            String cap = captionInput.getText() != null ? captionInput.getText().toString().trim() : "";
             ArrayList<SendMessagesHelper.SendingMediaInfo> mediaList = new ArrayList<>(paths.size());
             for (int i = 0; i < paths.size(); i++) {
                 SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
                 info.path = paths.get(i);
                 info.uri = Uri.fromFile(new File(paths.get(i)));
-                if (i == 0 && !TextUtils.isEmpty(message)) {
-                    info.caption = message.toString();
+                if (i == 0 && !TextUtils.isEmpty(cap)) {
+                    info.caption = cap;
                 }
                 mediaList.add(info);
             }
-
-            String firstRecipient = "";
-            for (int i = 0; i < dids.size(); i++) {
-                MessagesStorage.TopicKey key = dids.get(i);
-                long did = key.dialogId;
-                if (i == 0) {
-                    firstRecipient = resolveDialogDisplayName(did);
-                }
+            ArrayList<Long> targetList = new ArrayList<>(selectedIds);
+            String firstRecipient = resolveDialogDisplayName(targetList.get(0));
+            for (int i = 0; i < targetList.size(); i++) {
                 SendMessagesHelper.prepareSendingMedia(
                         accountInstance,
                         mediaList,
-                        did,
-                        null,
-                        null,
-                        null,
-                        null,
+                        targetList.get(i),
+                        null, null, null, null,
                         false,
                         paths.size() > 1,
                         null,
-                        notify,
-                        scheduleDate,
-                        scheduleRepeatPeriod,
-                        0,
                         true,
-                        null,
-                        null,
-                        0,
-                        false,
-                        0,
-                        0,
-                        null
+                        0, 0, 0, true,
+                        null, null, 0, false, 0, 0, null
                 );
             }
-
-            fragment.finishFragment();
+            shareSheet.dismiss();
+            LagramScreenshotEditorSheet.this.dismiss();
 
             final String sentText;
-            if (dids.size() == 1) {
+            if (targetList.size() == 1) {
                 sentText = paths.size() > 1
                         ? LocaleController.formatString(R.string.LagramScreenshotsSentTo, firstRecipient)
                         : LocaleController.formatString(R.string.LagramScreenshotSentTo, firstRecipient);
             } else {
                 sentText = paths.size() > 1
-                        ? LocaleController.formatString(R.string.LagramScreenshotsSentToMany, firstRecipient, dids.size() - 1)
-                        : LocaleController.formatString(R.string.LagramScreenshotSentToMany, firstRecipient, dids.size() - 1);
+                        ? LocaleController.formatString(R.string.LagramScreenshotsSentToMany, firstRecipient, targetList.size() - 1)
+                        : LocaleController.formatString(R.string.LagramScreenshotSentToMany, firstRecipient, targetList.size() - 1);
             }
-            AndroidUtilities.runOnUIThread(() -> {
-                if (parentChat.getParentActivity() != null) {
-                    BulletinFactory.of(parentChat)
-                            .createSimpleBulletin(R.drawable.msg_share, sentText)
-                            .show();
-                }
-            }, 180);
-            return true;
+            AndroidUtilities.runOnUIThread(() -> parentChat.showLagramScreenshotSentBanner(sentText), 180);
         });
-        parentChat.presentFragment(picker);
+
+        shareSheet.setCustomView(container);
+        parentChat.showDialog(shareSheet);
     }
 
     private String resolveDialogDisplayName(long did) {
@@ -966,9 +1194,14 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                         float cx = itemView.getRight() - dp(28);
                         float cy = itemView.getTop() + itemView.getHeight() * 0.5f;
                         float r = dp(17) * (0.75f + 0.25f * progress);
-                        bgPaint.setColor(0xD9E53935);
-                        bgPaint.setAlpha((int) (220 * progress));
+                        bgPaint.setColor(0xB8181A20);
+                        bgPaint.setAlpha((int) (195 * progress));
                         c.drawCircle(cx, cy, r, bgPaint);
+                        eyePaint.setColor(0x66FFFFFF);
+                        eyePaint.setAlpha((int) (130 * progress));
+                        eyePaint.setStyle(Paint.Style.STROKE);
+                        eyePaint.setStrokeWidth(dp(1.1f));
+                        c.drawCircle(cx, cy, r, eyePaint);
 
                         // Crossed-out eye vector
                         eyePaint.setColor(0xFFFFFFFF);

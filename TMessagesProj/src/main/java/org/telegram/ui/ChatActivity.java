@@ -1723,6 +1723,8 @@ public class ChatActivity extends BaseFragment implements
 
     private Object lagramScreenCaptureCallback;
     private long lastLagramScreenshotPromptTime;
+    private FrameLayout lagramScreenshotBanner;
+    private Runnable lagramScreenshotBannerDismissRunnable;
 
     private final static int attach_photo = 0;
     private final static int attach_gallery = 1;
@@ -31874,6 +31876,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         unregisterLagramScreenshotCallback();
+        dismissLagramScreenshotBanner(false);
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
@@ -32363,16 +32366,155 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         lastLagramScreenshotPromptTime = now;
-        BulletinFactory.of(this)
-                .createSimpleBulletin(
-                        R.drawable.msg_photos,
-                        LocaleController.getString(R.string.LagramScreenshotTaken),
-                        LocaleController.getString(R.string.LagramScreenshotTakenSub),
-                        LocaleController.getString(R.string.LagramScreenshotCustomize),
-                        () -> org.telegram.ui.lagram.screenshot.LagramScreenshotEditorSheet.show(ChatActivity.this, visible)
-                )
-                .setDuration(5000)
-                .show();
+        showLagramScreenshotGlassBanner(
+                LocaleController.getString(R.string.LagramScreenshotTaken),
+                LocaleController.getString(R.string.LagramScreenshotTakenSub),
+                LocaleController.getString(R.string.LagramScreenshotCustomize),
+                0,
+                5000,
+                () -> org.telegram.ui.lagram.screenshot.LagramScreenshotEditorSheet.show(ChatActivity.this, visible)
+        );
+    }
+
+    public void showLagramScreenshotSentBanner(String text) {
+        if (paused || getParentActivity() == null || contentView == null || TextUtils.isEmpty(text)) {
+            return;
+        }
+        showLagramScreenshotGlassBanner(text, null, null, R.drawable.msg_select, 3400, null);
+    }
+
+    private void dismissLagramScreenshotBanner(boolean animate) {
+        if (lagramScreenshotBannerDismissRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(lagramScreenshotBannerDismissRunnable);
+            lagramScreenshotBannerDismissRunnable = null;
+        }
+        final FrameLayout banner = lagramScreenshotBanner;
+        if (banner == null) {
+            return;
+        }
+        lagramScreenshotBanner = null;
+        if (animate && banner.getParent() != null) {
+            banner.animate()
+                    .alpha(0f)
+                    .translationY(dp(12))
+                    .setDuration(180)
+                    .setInterpolator(CubicBezierInterpolator.EASE_OUT)
+                    .withEndAction(() -> {
+                        if (banner.getParent() instanceof ViewGroup) {
+                            ((ViewGroup) banner.getParent()).removeView(banner);
+                        }
+                    })
+                    .start();
+        } else if (banner.getParent() instanceof ViewGroup) {
+            ((ViewGroup) banner.getParent()).removeView(banner);
+        }
+    }
+
+    private void showLagramScreenshotGlassBanner(String title, String subtitle, String actionText, int leadingIconRes, int durationMs, Runnable onAction) {
+        if (contentView == null || getParentActivity() == null) {
+            return;
+        }
+        dismissLagramScreenshotBanner(false);
+        Context context = getParentActivity();
+        boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
+
+        FrameLayout banner = new FrameLayout(context);
+        banner.setClickable(true);
+        banner.setFocusable(true);
+        if (glassBackgroundDrawableFactory != null) {
+            banner.setBackground(glassBackgroundDrawableFactory.create(banner)
+                    .setColorProvider(BlurredBackgroundProviderImpl.topPanelChatActivity(getResourceProvider()))
+                    .setRadius(dp(20))
+                    .setPadding(dp(4f)));
+        } else {
+            org.telegram.ui.lagram.LagramGlassSurface.apply(
+                    banner,
+                    isDark ? 0xCC1E1F24 : 0xE6FFFFFF,
+                    isDark ? 0xB8202228 : 0xD9F5F6FA,
+                    20f,
+                    false,
+                    getResourceProvider()
+            );
+        }
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(11), dp(14), dp(11));
+
+        if (leadingIconRes != 0) {
+            ImageView iconView = new ImageView(context);
+            iconView.setImageResource(leadingIconRes);
+            iconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            iconView.setColorFilter(new PorterDuffColorFilter(isDark ? 0xFFFFFFFF : 0xFF111114, PorterDuff.Mode.SRC_IN));
+            row.addView(iconView, LayoutHelper.createLinear(20, 20, 0, 0, 10, 0));
+        }
+
+        LinearLayout textCol = new LinearLayout(context);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView titleView = new TextView(context);
+        titleView.setText(title);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        titleView.setTypeface(AndroidUtilities.bold());
+        titleView.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        if (!TextUtils.isEmpty(subtitle)) {
+            TextView subView = new TextView(context);
+            subView.setText(subtitle);
+            subView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+            subView.setTextColor(isDark ? 0xB8FFFFFF : 0x99111114);
+            subView.setSingleLine(true);
+            subView.setEllipsize(TextUtils.TruncateAt.END);
+            textCol.addView(subView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
+        }
+        row.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+
+        if (!TextUtils.isEmpty(actionText) && onAction != null) {
+            TextView actionBtn = new TextView(context);
+            actionBtn.setText(actionText);
+            actionBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+            actionBtn.setTypeface(AndroidUtilities.bold());
+            actionBtn.setTextColor(getThemedColor(Theme.key_chat_messageLinkIn));
+            actionBtn.setPadding(dp(12), dp(6), dp(4), dp(6));
+            actionBtn.setOnClickListener(v -> {
+                dismissLagramScreenshotBanner(true);
+                onAction.run();
+            });
+            row.addView(actionBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 6, 0, 0, 0));
+            banner.setOnClickListener(v -> {
+                dismissLagramScreenshotBanner(true);
+                onAction.run();
+            });
+        } else {
+            banner.setOnClickListener(v -> dismissLagramScreenshotBanner(true));
+        }
+
+        banner.addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        int inputHeight = dp(64);
+        if (chatActivityEnterView != null && chatActivityEnterView.getMeasuredHeight() > 0) {
+            inputHeight = chatActivityEnterView.getMeasuredHeight() + dp(8);
+        }
+        FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 10, 0, 10, 0);
+        lp.bottomMargin = inputHeight;
+        banner.setAlpha(0f);
+        banner.setTranslationY(dp(16));
+        contentView.addView(banner, lp);
+        lagramScreenshotBanner = banner;
+
+        banner.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220)
+                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
+                .start();
+
+        lagramScreenshotBannerDismissRunnable = () -> dismissLagramScreenshotBanner(true);
+        AndroidUtilities.runOnUIThread(lagramScreenshotBannerDismissRunnable, durationMs);
     }
 
     private ArrayList<MessageObject> collectVisibleMessagesForScreenshot() {
