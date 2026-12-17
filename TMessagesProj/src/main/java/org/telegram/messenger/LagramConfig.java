@@ -3103,6 +3103,7 @@ public final class LagramConfig {
         harmonyLightInBlurMode = false;
         liquidGlassTuningVersion++;
         glassMessagesBorder = true;
+        glassMessagesStyle = BUBBLE_GLASS_STYLE_CLASSIC;
         messageTickStyle = TICK_STYLE_DEFAULT;
         chatEdgeBlur = true;
         folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
