@@ -55,6 +55,8 @@ public final class PearlV4 {
     private static Object sharedGpuRenderer;
     private static Object sharedLiquidGpuRenderer;
     private static boolean liquidGpuFailed;
+    private static Object sharedTripleLiquidGpuRenderer;
+    private static boolean tripleLiquidGpuFailed;
 
     public PearlV4() {
         iconPaint.setStyle(Paint.Style.STROKE);
@@ -149,10 +151,73 @@ public final class PearlV4 {
         drawLiquidFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
     }
 
+    /**
+     * Renders a vertical liquid metaball fusion bridge (e.g. voice/video record lock pill detaching
+     * from or merging back into the mic circle) using the exact PearlV4 sculpted material.
+     * Horizontally clamped so the stretched droplet never bulges sideways.
+     */
+    public void drawLiquidVerticalBridge(Canvas canvas, RectF pillBody, float pillRadius,
+                                         float circleCx, float circleCy, float circleR,
+                                         float kMeta, boolean night, float alpha) {
+        if (pillBody == null || pillBody.isEmpty() || alpha <= 0.001f || circleR < 1f) {
+            return;
+        }
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
+        final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
+                pillRadius > 0f ? pillRadius : pillBody.width() * 0.5f);
+        if (!liquidGpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+            try {
+                drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha, true);
+                return;
+            } catch (Throwable ignored) {
+                liquidGpuFailed = true;
+            }
+        }
+        drawLiquidVerticalFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+    }
+
+    /**
+     * Renders a single-pass liquid metaball fusion across up to three horizontal header pills
+     * (Back + Center + Menu) during search or selection transitions.
+     */
+    public void drawLiquidTripleBridge(Canvas canvas, RectF leftPill, RectF centerPill, RectF rightPill,
+                                       float radius, float kMeta, boolean night, float alpha) {
+        if (alpha <= 0.001f) {
+            return;
+        }
+        final boolean hasL = leftPill != null && !leftPill.isEmpty();
+        final boolean hasC = centerPill != null && !centerPill.isEmpty();
+        final boolean hasR = rightPill != null && !rightPill.isEmpty();
+        if (!hasL && !hasC && !hasR) {
+            return;
+        }
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
+        final RectF ref = hasC ? centerPill : (hasL ? leftPill : rightPill);
+        final float cap = Math.max(1f, Math.min(ref.height() * 0.5f, radius > 0f ? radius : ref.height() * 0.5f));
+        if (!tripleLiquidGpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+            try {
+                drawLiquidTripleGpu(canvas, hasL ? leftPill : null, hasC ? centerPill : null, hasR ? rightPill : null,
+                        cap, kMeta, night, clampedAlpha);
+                return;
+            } catch (Throwable ignored) {
+                tripleLiquidGpuFailed = true;
+            }
+        }
+        drawLiquidTripleFallback(canvas, hasL ? leftPill : null, hasC ? centerPill : null, hasR ? rightPill : null,
+                cap, night, clampedAlpha);
+    }
+
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     private void drawLiquidGpu(Canvas canvas, RectF pillBody, float pillRadius,
                                float circleCx, float circleCy, float circleR,
                                float kMeta, boolean night, float alpha) {
+        drawLiquidGpu(canvas, pillBody, pillRadius, circleCx, circleCy, circleR, kMeta, night, alpha, false);
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private void drawLiquidGpu(Canvas canvas, RectF pillBody, float pillRadius,
+                               float circleCx, float circleCy, float circleR,
+                               float kMeta, boolean night, float alpha, boolean vertical) {
         if (sharedLiquidGpuRenderer == null) {
             sharedLiquidGpuRenderer = new LiquidGpuRenderer();
         }
@@ -165,7 +230,34 @@ public final class PearlV4 {
         );
         ((LiquidGpuRenderer) sharedLiquidGpuRenderer).draw(
                 canvas, liquidBounds, pillBody, pillRadius,
-                circleCx, circleCy, circleR, kMeta, night, alpha
+                circleCx, circleCy, circleR, kMeta, night, alpha, vertical
+        );
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private void drawLiquidTripleGpu(Canvas canvas, RectF leftPill, RectF centerPill, RectF rightPill,
+                                     float radius, float kMeta, boolean night, float alpha) {
+        if (sharedTripleLiquidGpuRenderer == null) {
+            sharedTripleLiquidGpuRenderer = new TripleLiquidGpuRenderer();
+        }
+        float minL = Float.POSITIVE_INFINITY, minT = Float.POSITIVE_INFINITY;
+        float maxR = Float.NEGATIVE_INFINITY, maxB = Float.NEGATIVE_INFINITY;
+        if (leftPill != null) {
+            minL = Math.min(minL, leftPill.left); minT = Math.min(minT, leftPill.top);
+            maxR = Math.max(maxR, leftPill.right); maxB = Math.max(maxB, leftPill.bottom);
+        }
+        if (centerPill != null) {
+            minL = Math.min(minL, centerPill.left); minT = Math.min(minT, centerPill.top);
+            maxR = Math.max(maxR, centerPill.right); maxB = Math.max(maxB, centerPill.bottom);
+        }
+        if (rightPill != null) {
+            minL = Math.min(minL, rightPill.left); minT = Math.min(minT, rightPill.top);
+            maxR = Math.max(maxR, rightPill.right); maxB = Math.max(maxB, rightPill.bottom);
+        }
+        final float shPad = 14f;
+        liquidBounds.set(minL - shPad, minT - 6f, maxR + shPad, maxB + shPad + 4f);
+        ((TripleLiquidGpuRenderer) sharedTripleLiquidGpuRenderer).draw(
+                canvas, liquidBounds, leftPill, centerPill, rightPill, radius, kMeta, night, alpha
         );
     }
 
@@ -193,6 +285,55 @@ public final class PearlV4 {
             liquidFallbackPath.lineTo(rightX, botY);
             liquidFallbackPath.quadTo(midX, botY - pinch, leftX, botY);
             liquidFallbackPath.close();
+        }
+        canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
+    }
+
+    private void drawLiquidVerticalFallback(Canvas canvas, RectF pillBody, float pillRadius,
+                                            float circleCx, float circleCy, float circleR,
+                                            float kMeta, boolean night, float alpha) {
+        liquidFallbackPaint.setStyle(Paint.Style.FILL);
+        final int baseColor = night ? 0xFF424245 : 0xFFF0F1F4;
+        final int baseAlpha = night ? 188 : 178;
+        liquidFallbackPaint.setColor(baseColor);
+        liquidFallbackPaint.setAlpha(Math.round(baseAlpha * alpha));
+
+        liquidFallbackPath.rewind();
+        liquidFallbackPath.addRoundRect(pillBody, pillRadius, pillRadius, Path.Direction.CW);
+        liquidFallbackPath.addCircle(circleCx, circleCy, circleR, Path.Direction.CW);
+        if (kMeta > 0.5f && circleCy - circleR > pillBody.bottom - pillRadius) {
+            final float topY = Math.max(pillBody.top + pillRadius, pillBody.bottom - pillRadius * 0.6f);
+            final float botY = Math.min(circleCy, circleCy - circleR * 0.2f);
+            final float midY = 0.5f * (topY + botY);
+            final float pinch = Math.max(0f, (botY - topY) * 0.18f);
+            final float leftX = Math.max(pillBody.left, circleCx - circleR);
+            final float rightX = Math.min(pillBody.right, circleCx + circleR);
+            liquidFallbackPath.moveTo(leftX, topY);
+            liquidFallbackPath.quadTo(leftX + pinch, midY, leftX, botY);
+            liquidFallbackPath.lineTo(rightX, botY);
+            liquidFallbackPath.quadTo(rightX - pinch, midY, rightX, topY);
+            liquidFallbackPath.close();
+        }
+        canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
+    }
+
+    private void drawLiquidTripleFallback(Canvas canvas, RectF leftPill, RectF centerPill, RectF rightPill,
+                                          float radius, boolean night, float alpha) {
+        liquidFallbackPaint.setStyle(Paint.Style.FILL);
+        final int baseColor = night ? 0xFF424245 : 0xFFF0F1F4;
+        final int baseAlpha = night ? 188 : 178;
+        liquidFallbackPaint.setColor(baseColor);
+        liquidFallbackPaint.setAlpha(Math.round(baseAlpha * alpha));
+
+        liquidFallbackPath.rewind();
+        if (leftPill != null) {
+            liquidFallbackPath.addRoundRect(leftPill, radius, radius, Path.Direction.CW);
+        }
+        if (centerPill != null) {
+            liquidFallbackPath.addRoundRect(centerPill, radius, radius, Path.Direction.CW);
+        }
+        if (rightPill != null) {
+            liquidFallbackPath.addRoundRect(rightPill, radius, radius, Path.Direction.CW);
         }
         canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
     }
@@ -447,11 +588,16 @@ public final class PearlV4 {
                 "    return mix(b, a, h) - k * h * (1.0 - h);\n" +
                 "}\n" +
                 "float mapLiquid(float2 p) {\n" +
-                "    float dPill = sdRoundedBox(p, uPill.xy, uPill.zw, uRight.w);\n" +
+                "    float cap = abs(uRight.w);\n" +
+                "    float dPill = sdRoundedBox(p, uPill.xy, uPill.zw, cap);\n" +
                 "    float dRight = length(p - uRight.xy) - uRight.z;\n" +
                 "    float dRaw = smin(dPill, dRight, uParams.x);\n" +
-                "    float dVert = abs(p.y - uPill.y) - uPill.w;\n" +
-                "    return max(dRaw, dVert);\n" +
+                "    if (uRight.w >= 0.0) {\n" +
+                "        float dVert = abs(p.y - uPill.y) - uPill.w;\n" +
+                "        return max(dRaw, dVert);\n" +
+                "    }\n" +
+                "    float dHoriz = abs(p.x - uPill.x) - max(uPill.z, uRight.z);\n" +
+                "    return max(dRaw, dHoriz);\n" +
                 "}\n" +
                 "half4 main(float2 fragCoord) {\n" +
                 "    float d = mapLiquid(fragCoord);\n" +
@@ -470,7 +616,7 @@ public final class PearlV4 {
                 "        float3 sRgb = isNight ? float3(0.0) : float3(0.137, 0.216, 0.157);\n" +
                 "        return half4(half3(sRgb * sa), half(sa));\n" +
                 "    }\n" +
-                "    float r = max(uRight.w, 1.0);\n" +
+                "    float r = max(abs(uRight.w), 1.0);\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
                 "    float eps = 1.25;\n" +
@@ -483,7 +629,7 @@ public final class PearlV4 {
                 "    float w = max(uParams.z, 1.0);\n" +
                 "    float xNorm = clamp((fragCoord.x - w * 0.5) / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "    float bias = 1.0 - 0.37 * xNorm;\n" +
-                "    float t = clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0);\n" +
+                "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
                 "    float3 rgb;\n" +
                 "    float a;\n" +
                 "    if (!isNight) {\n" +
@@ -521,7 +667,7 @@ public final class PearlV4 {
 
         void draw(Canvas canvas, RectF bounds, RectF pillBody, float pillRadius,
                   float circleCx, float circleCy, float circleR,
-                  float kMeta, boolean night, float alpha) {
+                  float kMeta, boolean night, float alpha, boolean vertical) {
             final float w = bounds.width();
             final float h = bounds.height();
             if (w < 1f || h < 1f) {
@@ -536,7 +682,147 @@ public final class PearlV4 {
             final float cap = Math.max(1f, Math.min(Math.min(pillHx, pillHy), pillRadius));
 
             shader.setFloatUniform("uPill", pillCx, pillCy, pillHx, pillHy);
-            shader.setFloatUniform("uRight", circleCx - ox, circleCy - oy, circleR, cap);
+            shader.setFloatUniform("uRight", circleCx - ox, circleCy - oy, circleR, vertical ? -cap : cap);
+            shader.setFloatUniform("uParams", Math.max(0f, kMeta), night ? alpha : -alpha, w, h);
+
+            canvas.save();
+            canvas.translate(ox, oy);
+            canvas.drawRect(0f, 0f, w, h, shaderPaint);
+            canvas.restore();
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private static final class TripleLiquidGpuRenderer {
+        private static final String AGSL =
+                "uniform float4 uLeft;\n" +
+                "uniform float4 uCenter;\n" +
+                "uniform float4 uRight;\n" +
+                "uniform float4 uClamp;\n" +
+                "uniform float4 uParams;\n" +
+                "float sdRoundedBox(float2 p, float2 c, float2 b, float r) {\n" +
+                "    float rr = min(r, min(b.x, b.y));\n" +
+                "    float2 q = abs(p - c) - b + float2(rr);\n" +
+                "    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rr;\n" +
+                "}\n" +
+                "float smin(float a, float b, float k) {\n" +
+                "    if (k <= 0.001) return min(a, b);\n" +
+                "    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);\n" +
+                "    return mix(b, a, h) - k * h * (1.0 - h);\n" +
+                "}\n" +
+                "float mapLiquid(float2 p) {\n" +
+                "    float r = uClamp.z;\n" +
+                "    float k = uParams.x;\n" +
+                "    float d = 1e5;\n" +
+                "    if (uLeft.z > 0.5) {\n" +
+                "        d = sdRoundedBox(p, uLeft.xy, uLeft.zw, r);\n" +
+                "    }\n" +
+                "    if (uCenter.z > 0.5) {\n" +
+                "        float dc = sdRoundedBox(p, uCenter.xy, uCenter.zw, r);\n" +
+                "        d = d > 1e4 ? dc : smin(d, dc, k);\n" +
+                "    }\n" +
+                "    if (uRight.z > 0.5) {\n" +
+                "        float dr = sdRoundedBox(p, uRight.xy, uRight.zw, r);\n" +
+                "        d = d > 1e4 ? dr : smin(d, dr, k);\n" +
+                "    }\n" +
+                "    float dVert = abs(p.y - uClamp.x) - uClamp.y;\n" +
+                "    return max(d, dVert);\n" +
+                "}\n" +
+                "half4 main(float2 fragCoord) {\n" +
+                "    float d = mapLiquid(fragCoord);\n" +
+                "    float uAlpha = abs(uParams.y);\n" +
+                "    bool isNight = uParams.y > 0.0;\n" +
+                "    float coverage = clamp(0.5 - d, 0.0, 1.0);\n" +
+                "    if (coverage <= 0.0) {\n" +
+                "        if (d > 14.0) {\n" +
+                "            return half4(0.0);\n" +
+                "        }\n" +
+                "        float sDy = isNight ? 5.0 : 3.0;\n" +
+                "        float sSig = isNight ? 4.4 : 3.8;\n" +
+                "        float ds = max(0.0, mapLiquid(fragCoord - float2(0.0, sDy)));\n" +
+                "        float sh = exp(-(ds * ds) / (2.0 * sSig * sSig));\n" +
+                "        float sa = sh * (isNight ? 0.34 : 0.095) * uAlpha;\n" +
+                "        float3 sRgb = isNight ? float3(0.0) : float3(0.137, 0.216, 0.157);\n" +
+                "        return half4(half3(sRgb * sa), half(sa));\n" +
+                "    }\n" +
+                "    float r = max(uClamp.z, 1.0);\n" +
+                "    float invRef = 62.5 / r;\n" +
+                "    float depth = max(0.0, -d) * invRef;\n" +
+                "    float eps = 1.25;\n" +
+                "    float2 grad = float2(\n" +
+                "        mapLiquid(fragCoord + float2(eps, 0.0)) - mapLiquid(fragCoord - float2(eps, 0.0)),\n" +
+                "        mapLiquid(fragCoord + float2(0.0, eps)) - mapLiquid(fragCoord - float2(0.0, eps))\n" +
+                "    );\n" +
+                "    float2 n = normalize(grad + float2(1e-5));\n" +
+                "    float top = clamp(-n.y, 0.0, 1.0);\n" +
+                "    float w = max(uParams.z, 1.0);\n" +
+                "    float xNorm = clamp((fragCoord.x - w * 0.5) / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
+                "    float bias = 1.0 - 0.37 * xNorm;\n" +
+                "    float t = clamp((fragCoord.y - (uClamp.x - uClamp.y)) / max(2.0 * uClamp.y, 1.0), 0.0, 1.0);\n" +
+                "    float3 rgb;\n" +
+                "    float a;\n" +
+                "    if (!isNight) {\n" +
+                "        float dSpec1 = (depth - 3.2) / 3.2;\n" +
+                "        float dSpec2 = (depth - 6.0) / 11.0;\n" +
+                "        float spec = (top > 0.0 ? pow(top, 1.75) : 0.0) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
+                "        float dEdge = depth / 1.5;\n" +
+                "        float edgeGauss = exp(-dEdge * dEdge);\n" +
+                "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
+                "        float dBot = (depth - 2.0) / 9.5;\n" +
+                "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
+                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec - bottomBevel - outerRim;\n" +
+                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss, 0.0, 1.0);\n" +
+                "    } else {\n" +
+                "        float d1 = depth / 2.35;\n" +
+                "        float d2 = depth / 9.4;\n" +
+                "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
+                "        float d3 = depth / 9.0;\n" +
+                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
+                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t, 0.0, 1.0);\n" +
+                "    }\n" +
+                "    float a2 = coverage * a * uAlpha;\n" +
+                "    float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
+                "    return half4(half3(rgb * a2), half(outA));\n" +
+                "}\n";
+
+        private final RuntimeShader shader = new RuntimeShader(AGSL);
+        private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        TripleLiquidGpuRenderer() {
+            shaderPaint.setShader(shader);
+        }
+
+        void draw(Canvas canvas, RectF bounds, RectF leftPill, RectF centerPill, RectF rightPill,
+                  float radius, float kMeta, boolean night, float alpha) {
+            final float w = bounds.width();
+            final float h = bounds.height();
+            if (w < 1f || h < 1f) {
+                return;
+            }
+            final float ox = bounds.left;
+            final float oy = bounds.top;
+            final RectF ref = centerPill != null ? centerPill : (leftPill != null ? leftPill : rightPill);
+            final float clampCy = ref.centerY() - oy;
+            final float clampHy = ref.height() * 0.5f;
+
+            if (leftPill != null) {
+                shader.setFloatUniform("uLeft", leftPill.centerX() - ox, leftPill.centerY() - oy, leftPill.width() * 0.5f, leftPill.height() * 0.5f);
+            } else {
+                shader.setFloatUniform("uLeft", 0f, 0f, 0f, 0f);
+            }
+            if (centerPill != null) {
+                shader.setFloatUniform("uCenter", centerPill.centerX() - ox, centerPill.centerY() - oy, centerPill.width() * 0.5f, centerPill.height() * 0.5f);
+            } else {
+                shader.setFloatUniform("uCenter", 0f, 0f, 0f, 0f);
+            }
+            if (rightPill != null) {
+                shader.setFloatUniform("uRight", rightPill.centerX() - ox, rightPill.centerY() - oy, rightPill.width() * 0.5f, rightPill.height() * 0.5f);
+            } else {
+                shader.setFloatUniform("uRight", 0f, 0f, 0f, 0f);
+            }
+            shader.setFloatUniform("uClamp", clampCy, clampHy, Math.max(1f, Math.min(clampHy, radius)), 0f);
             shader.setFloatUniform("uParams", Math.max(0f, kMeta), night ? alpha : -alpha, w, h);
 
             canvas.save();

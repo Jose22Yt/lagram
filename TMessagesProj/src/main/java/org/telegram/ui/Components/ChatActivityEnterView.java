@@ -1770,6 +1770,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private final RectF rectF = new RectF();
+        private final RectF lockLiquidRect = new RectF();
         public final RectF onceRect = new RectF();
 
         private long lastUpdateTime;
@@ -1930,7 +1931,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             canvas.save();
             // [DICT-VOICE] lifted with the growing field (dictControlsShift): the clip, above the field, moves with the view
             // already — it mustn't rise with the field's height a second time
-            canvas.clipRect(0, 0, getMeasuredWidth(), getMeasuredHeight() - textFieldContainer.getMeasuredHeight() + (isNewVoicePreview() ? Math.max(0, messageEditTextContainer.getMeasuredHeight() - dp(DEFAULT_HEIGHT)) : 0) - dictControlsShift);
+            final float lockClipBottom = getMeasuredHeight() - textFieldContainer.getMeasuredHeight() + (isNewVoicePreview() ? Math.max(0, messageEditTextContainer.getMeasuredHeight() - dp(DEFAULT_HEIGHT)) : 0) - dictControlsShift;
+            canvas.clipRect(0, 0, getMeasuredWidth(), lockClipBottom);
             float translation = 0;
             if (1f - controlsScale != 0) {
                 translation = 1f - controlsScale;
@@ -1961,12 +1963,34 @@ public class ChatActivityEnterView extends FrameLayout implements
                 dy = maxTranslationDy;
             }
             float s = (1f - hidePause) * controlsScale * (1f - exitProgress2) * slideToCancelLockProgress;
+            final boolean lockLiquidActive = useGlassDesign && s > 0.01f && s < 0.99f;
+            final float lockLiquidBell = lockLiquidActive ? (float) Math.sin(Math.PI * s) : 0f;
+            final float lockLiquidBlend = lockLiquidActive ? Math.min(1f, lockLiquidBell * 2.1f) : 0f;
+            if (lockLiquidActive) {
+                final float pivotY = lockMiddleY + dy;
+                final float halfW = dpf2(18) * s;
+                final float scaledTop = pivotY + (lockY + dy - pivotY) * s;
+                final float scaledBottom = pivotY + (lockY + dy + lockSize - pivotY) * s;
+                lockLiquidRect.set(cx - halfW, scaledTop, cx + halfW, scaledBottom);
+                if (lockLiquidRect.width() >= 2f && lockLiquidRect.height() >= 2f) {
+                    final float anchorCy = lockClipBottom + dp(22);
+                    final float anchorR = dpf2(20);
+                    final float kMeta = dpf2(20f) * (float) Math.pow(Math.max(0f, lockLiquidBell), 0.80);
+                    final boolean night = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundWhite)) < 0.5f;
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidVerticalBridge(
+                            canvas, lockLiquidRect, halfW, cx, anchorCy, anchorR, kMeta, night, lockLiquidBlend
+                    );
+                }
+            }
             canvas.scale(s, s, cx, lockMiddleY + dy);
 
             rectF.set(cx - dpf2(18), lockY + dy, cx + dpf2(18), lockY + dy + lockSize);
 
             if (useGlassDesign) { // [DICTATION] floating-pill style that reads over light bubbles too
-                drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, 1f);
+                final float floatPillAlpha = 1f - lockLiquidBlend;
+                if (floatPillAlpha > 0.01f) {
+                    drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, floatPillAlpha);
+                }
             } else if (lockBackgroundDrawable != null){
                 lockBackgroundDrawable.setBounds(
                         (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),

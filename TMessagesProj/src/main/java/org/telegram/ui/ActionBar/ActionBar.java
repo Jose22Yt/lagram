@@ -2386,6 +2386,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private final org.telegram.ui.lagram.LagramChatHeaderBadge chatHeaderBadge = new org.telegram.ui.lagram.LagramChatHeaderBadge();
+    private final android.graphics.RectF lagramLiquidLeft = new android.graphics.RectF();
+    private final android.graphics.RectF lagramLiquidCenter = new android.graphics.RectF();
+    private final android.graphics.RectF lagramLiquidRight = new android.graphics.RectF();
     private boolean separatedChatHeader;
     private int separatedChatHeaderUnread = -1;
 
@@ -2623,20 +2626,76 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     right = rightDefault;
                 }
 
+                final float headerExpandFactor = chatAvatarContainer != null ? Math.max(searchFactor, actionModeFactor) : 0f;
+                final boolean headerLiquidActive = separatedChatHeader && !doNotDrawCenterGlass
+                        && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
+                final float headerBridgeBell = headerLiquidActive ? (float) Math.sin(Math.PI * headerExpandFactor) : 0f;
+                final float headerLiquidBlend = headerLiquidActive ? Math.min(1f, headerBridgeBell * 2.2f) : 0f;
+                final int headerStaticAlpha = headerLiquidActive ? Math.round(255f * (1f - headerLiquidBlend)) : 255;
+
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {
-                    glassDrawable.draw(canvas);
+                    if (headerStaticAlpha > 0) {
+                        glassDrawable.setAlpha(headerStaticAlpha);
+                        glassDrawable.draw(canvas);
+                        glassDrawable.setAlpha(255);
+                    }
+                }
+                if (headerLiquidActive) {
+                    lagramLiquidCenter.set(left + p, t + p, right - p, b - p);
+                } else {
+                    lagramLiquidCenter.setEmpty();
                 }
             }
+        } else {
+            lagramLiquidCenter.setEmpty();
         }
-        if (glassDrawableBack != null && hasBackButton) {
+        final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? Math.max(searchFactor, actionModeFactor) : 0f;
+        final boolean headerLiquidDraw = headerLiquidMorph > 0.005f && headerLiquidMorph < 0.995f;
+        final float headerBridgeBellOuter = headerLiquidDraw ? (float) Math.sin(Math.PI * headerLiquidMorph) : 0f;
+        final float headerLiquidBlendOuter = headerLiquidDraw ? Math.min(1f, headerBridgeBellOuter * 2.2f) : 0f;
+        final int headerOuterStaticAlpha = Math.round(255f * (1f - headerLiquidBlendOuter));
+        final boolean drawBackPill = glassDrawableBack != null && hasBackButton;
+        if (drawBackPill) {
             glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
-            glassDrawableBack.draw(canvas);
+            if (headerOuterStaticAlpha > 0) {
+                glassDrawableBack.setAlpha(headerOuterStaticAlpha);
+                glassDrawableBack.draw(canvas);
+                glassDrawableBack.setAlpha(255);
+            }
         }
-        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
+        final boolean drawMenuPill = glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay();
+        if (drawMenuPill) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
-            glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
-            glassDrawableMenu.draw(canvas);
+            final int menuBaseAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
+            final int menuDrawAlpha = Math.round(menuBaseAlpha * (1f - headerLiquidBlendOuter));
+            if (menuDrawAlpha > 0) {
+                glassDrawableMenu.setAlpha(menuDrawAlpha);
+                glassDrawableMenu.draw(canvas);
+            }
+        }
+        if (headerLiquidDraw) {
+            final float visT = t + p;
+            final float visB = b - p;
+            if (drawBackPill) {
+                lagramLiquidLeft.set(p, visT, s + p + chatHeaderBackExtraWidth(), visB);
+            } else {
+                lagramLiquidLeft.setEmpty();
+            }
+            if (drawMenuPill) {
+                lagramLiquidRight.set(getWidth() - Math.max(s, menuWidth) - p, visT, getWidth() - p, visB);
+            } else {
+                lagramLiquidRight.setEmpty();
+            }
+            final float kMeta = dp(18f) * (float) Math.pow(Math.max(0f, headerBridgeBellOuter), 0.82);
+            final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
+                    canvas,
+                    drawBackPill ? lagramLiquidLeft : null,
+                    lagramLiquidCenter,
+                    drawMenuPill ? lagramLiquidRight : null,
+                    s * 0.5f, kMeta, night, headerLiquidBlendOuter
+            );
         }
 
         if (blurredBackground && actionBarColor != Color.TRANSPARENT) {

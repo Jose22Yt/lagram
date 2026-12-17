@@ -102,6 +102,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     private BlurredBackgroundDrawable glassBack;
     private BlurredBackgroundDrawable lagramGlassTitle;
+    private final RectF lagramLiquidLeft = new RectF();
+    private final RectF lagramLiquidCenter = new RectF();
+    private final RectF lagramLiquidRight = new RectF();
     private boolean drawTitlePill = true;
     private BlurredBackgroundDrawable glassMenu;
     private BlurredBackgroundDrawable glassDone;
@@ -534,13 +537,27 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         animationsAllowed = attached;
 
         final int p = dp(6);
+        final float simpleExpand = Math.max(getSearchFactor(), getActionModeFactor());
+        final boolean simpleLiquidActive = buttonsGlassFactory == null && glassMenu != null && simpleExpand > 0.005f && simpleExpand < 0.995f;
+        final float simpleBridgeBell = simpleLiquidActive ? (float) Math.sin(Math.PI * simpleExpand) : 0f;
+        final float simpleLiquidBlend = simpleLiquidActive ? Math.min(1f, simpleBridgeBell * 2.2f) : 0f;
+        final float simpleStaticScale = 1f - simpleLiquidBlend;
+        lagramLiquidLeft.setEmpty();
+        lagramLiquidCenter.setEmpty();
+        lagramLiquidRight.setEmpty();
 
         if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
-            glassBack.setAlpha((int) (255 * backButton.getAlpha()));
-            glassBack.draw(canvas);
+            if (simpleLiquidActive) {
+                lagramLiquidLeft.set(cx - hw, cy - hh, cx + hw, cy + hh);
+            }
+            final int backAlpha = Math.round(255 * backButton.getAlpha() * simpleStaticScale);
+            if (backAlpha > 0) {
+                glassBack.setAlpha(backAlpha);
+                glassBack.draw(canvas);
+            }
         }
 
         if (glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
@@ -592,8 +609,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                     glassMenu.setRadius(radius);
                 }
                 glassMenu.setBounds((int) menuPillRect.left - p, (int) menuPillRect.top - p, (int) menuPillRect.right + p, (int) menuPillRect.bottom + p);
-                glassMenu.setAlpha(getGlassAlphaUnderMenu(pillInOverlay, (int) (255 * alpha * menuPillAlpha)));
-                glassMenu.draw(canvas);
+                if (simpleLiquidActive && !pillInOverlay) {
+                    lagramLiquidRight.set(menuPillRect);
+                }
+                final int menuDrawAlpha = Math.round(getGlassAlphaUnderMenu(pillInOverlay, (int) (255 * alpha * menuPillAlpha)) * (pillInOverlay ? 1f : simpleStaticScale));
+                if (menuDrawAlpha > 0) {
+                    glassMenu.setAlpha(menuDrawAlpha);
+                    glassMenu.draw(canvas);
+                }
             }
         }
 
@@ -607,9 +630,27 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float titleGlassAlpha = computeTitlePill(titlePillRect);
             if (titleGlassAlpha > 0.01f && titlePillRect.width() > 0) {
                 lagramGlassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
-                lagramGlassTitle.setAlpha((int) (255 * titleGlassAlpha));
-                lagramGlassTitle.draw(canvas);
+                if (simpleLiquidActive) {
+                    lagramLiquidCenter.set(titlePillRect);
+                }
+                final int titleDrawAlpha = Math.round(255 * titleGlassAlpha * simpleStaticScale);
+                if (titleDrawAlpha > 0) {
+                    lagramGlassTitle.setAlpha(titleDrawAlpha);
+                    lagramGlassTitle.draw(canvas);
+                }
             }
+        }
+
+        if (simpleLiquidActive && (!lagramLiquidLeft.isEmpty() || !lagramLiquidCenter.isEmpty() || !lagramLiquidRight.isEmpty())) {
+            final float kMeta = dp(18f) * (float) Math.pow(Math.max(0f, simpleBridgeBell), 0.82);
+            final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
+                    canvas,
+                    lagramLiquidLeft.isEmpty() ? null : lagramLiquidLeft,
+                    lagramLiquidCenter.isEmpty() ? null : lagramLiquidCenter,
+                    lagramLiquidRight.isEmpty() ? null : lagramLiquidRight,
+                    dp(23), kMeta, night, simpleLiquidBlend
+            );
         }
 
         super.dispatchDraw(canvas);
