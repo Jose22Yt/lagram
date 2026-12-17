@@ -2585,13 +2585,29 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
+        final float headerExpandFactor = Math.max(searchFactor, actionModeFactor);
+        final boolean headerLiquidActive = glassMode && glassDrawable != null && !glassOnlyBack
+                && drawGlassTitle && !doNotDrawCenterGlass
+                && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
+        final float headerBridgeBell = headerLiquidActive ? (float) Math.sin(Math.PI * headerExpandFactor) : 0f;
+        final float headerLiquidBlend = headerLiquidActive ? Math.min(1f, headerBridgeBell * 2.2f) : 0f;
+        final int headerStaticAlpha = headerLiquidActive ? Math.round(255f * (1f - headerLiquidBlend)) : 255;
+        lagramLiquidCenter.setEmpty();
+
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);
                 if (!doNotDrawCenterGlass) {
-                    glassDrawable.draw(canvas);
+                    if (headerStaticAlpha > 0) {
+                        glassDrawable.setAlpha(headerStaticAlpha);
+                        glassDrawable.draw(canvas);
+                        glassDrawable.setAlpha(255);
+                    }
+                    if (headerLiquidActive) {
+                        lagramLiquidCenter.set(titleLeft + p, t + p, titleLeft + titleWidth - p, b - p);
+                    }
                 }
             } else {
                 final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
@@ -2602,7 +2618,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int widthDefault = rightDefault - leftDefault;
                 final int left, right;
                 if (chatAvatarContainer != null) {
-                    final float expandFactor = Math.max(searchFactor, actionModeFactor);
+                    final float expandFactor = headerExpandFactor;
                     if (separatedChatHeader) {
                         final int maxCenteredWidth = org.telegram.ui.lagram.LagramChatHeaderLayout.maxCenteredPillWidth(getWidth(), leftDefault, rightOffset);
                         final int collapsedWidth = Math.min(maxCenteredWidth, (int) animatorAvatarContainerWidth.getFactor() + p * 2);
@@ -2626,13 +2642,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     right = rightDefault;
                 }
 
-                final float headerExpandFactor = chatAvatarContainer != null ? Math.max(searchFactor, actionModeFactor) : 0f;
-                final boolean headerLiquidActive = separatedChatHeader && !doNotDrawCenterGlass
-                        && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
-                final float headerBridgeBell = headerLiquidActive ? (float) Math.sin(Math.PI * headerExpandFactor) : 0f;
-                final float headerLiquidBlend = headerLiquidActive ? Math.min(1f, headerBridgeBell * 2.2f) : 0f;
-                final int headerStaticAlpha = headerLiquidActive ? Math.round(255f * (1f - headerLiquidBlend)) : 255;
-
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {
                     if (headerStaticAlpha > 0) {
@@ -2640,15 +2649,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         glassDrawable.draw(canvas);
                         glassDrawable.setAlpha(255);
                     }
-                }
-                if (headerLiquidActive) {
-                    lagramLiquidCenter.set(left + p, t + p, right - p, b - p);
-                } else {
-                    lagramLiquidCenter.setEmpty();
+                    if (headerLiquidActive) {
+                        lagramLiquidCenter.set(left + p, t + p, right - p, b - p);
+                    }
                 }
             }
-        } else {
-            lagramLiquidCenter.setEmpty();
         }
         final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? Math.max(searchFactor, actionModeFactor) : 0f;
         final boolean headerLiquidDraw = headerLiquidMorph > 0.005f && headerLiquidMorph < 0.995f;
