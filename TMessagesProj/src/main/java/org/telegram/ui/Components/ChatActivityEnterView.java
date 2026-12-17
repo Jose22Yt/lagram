@@ -4001,6 +4001,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (getPaddingLeft() != targetPad || getPaddingRight() != targetPad) {
                         setPadding(targetPad, dp(1), targetPad, 0);
                     }
+                    if (topView != null && topView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        final FrameLayout.LayoutParams topLp = (FrameLayout.LayoutParams) topView.getLayoutParams();
+                        final int topSideMargin = targetPad + dp(46);
+                        if (topLp.leftMargin != topSideMargin || topLp.rightMargin != topSideMargin) {
+                            topLp.leftMargin = topSideMargin;
+                            topLp.rightMargin = topSideMargin;
+                            topView.setLayoutParams(topLp);
+                        }
+                    }
                 }
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             }
@@ -10759,7 +10768,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         topView = view;
-        addView(topView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.TOP | Gravity.LEFT));
+        final int topSideMarginDp = (isChat && LagramConfig.ios27BottomBar)
+                ? ((AndroidUtilities.displaySize.x < dp(365) ? 10 : 19) + 46)
+                : 0;
+        addView(topView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.TOP | Gravity.LEFT, topSideMarginDp, 0, topSideMarginDp, 0));
         needShowTopView = false;
 
         checkUi_TopViewVisibility();
