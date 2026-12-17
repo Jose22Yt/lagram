@@ -1722,6 +1722,10 @@ public class ChatActivity extends BaseFragment implements
     private final static int lagram_customize_screenshot = 34;
 
     private Object lagramScreenCaptureCallback;
+    private android.database.ContentObserver lagramMediaScreenshotObserver;
+    private volatile long lastLagramScreenshotMediaId = -1L;
+    private boolean lagramScreenshotUsingOsCallback;
+    private boolean lagramScreenshotBannerAtTop;
     private long lastLagramScreenshotPromptTime;
     private FrameLayout lagramScreenshotBanner;
     private Runnable lagramScreenshotBannerDismissRunnable;
@@ -32323,34 +32327,188 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private static boolean hasLagramReadImagesPermission(Context context) {
+        if (context == null) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            return context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            return context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    private static boolean isLagramScreenshotEntry(String displayName, String bucketName, String relOrData) {
+        if (displayName != null) {
+            String dn = displayName.toLowerCase(java.util.Locale.ROOT);
+            if (dn.contains("lagram_shot_")) {
+                return false;
+            }
+            if (dn.contains("screenshot") || dn.contains("screen_shot") || dn.contains("captura")
+                    || dn.contains("截屏") || dn.contains("스크린샷") || dn.contains("скриншот")) {
+                return true;
+            }
+        }
+        if (bucketName != null) {
+            String bn = bucketName.toLowerCase(java.util.Locale.ROOT);
+            if (bn.contains("screenshot") || bn.contains("screen_shot") || bn.contains("captura")
+                    || bn.contains("截屏") || bn.contains("스크린샷") || bn.contains("скриншот")) {
+                return true;
+            }
+        }
+        if (relOrData != null) {
+            String rd = relOrData.toLowerCase(java.util.Locale.ROOT);
+            if (rd.contains("lagram_shot_")) {
+                return false;
+            }
+            if (rd.contains("screenshot") || rd.contains("screen_shot") || rd.contains("captura")
+                    || rd.contains("截屏") || rd.contains("스크린샷") || rd.contains("скриншот")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void checkLagramMediaScreenshotAsync(Context appCtx, Uri changedUri) {
+        if (appCtx == null || paused || currentEncryptedChat != null || isPeerNoForwards()) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            if (paused || currentEncryptedChat != null || isPeerNoForwards()) {
+                return;
+            }
+            android.database.Cursor cursor = null;
+            try {
+                final android.content.ContentResolver cr = appCtx.getContentResolver();
+                final String pathCol = Build.VERSION.SDK_INT >= 29
+                        ? android.provider.MediaStore.MediaColumns.RELATIVE_PATH
+                        : android.provider.MediaStore.MediaColumns.DATA;
+                final String[] projection = new String[] {
+                        android.provider.MediaStore.Images.Media._ID,
+                        android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+                        android.provider.MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
+                        android.provider.MediaStore.MediaColumns.DATE_ADDED,
+                        pathCol
+                };
+                final Uri queryUri = changedUri != null
+                        && changedUri.toString().startsWith(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI.toString())
+                        ? changedUri
+                        : android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.os.Bundle args = new android.os.Bundle();
+                    args.putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 1);
+                    args.putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                            new String[] { android.provider.MediaStore.MediaColumns.DATE_ADDED });
+                    args.putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                            android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING);
+                    cursor = cr.query(queryUri, projection, args, null);
+                } else {
+                    cursor = cr.query(queryUri, projection, null, null,
+                            android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC LIMIT 1");
+                }
+                if (cursor != null && cursor.moveToFirst()) {
+                    final long id = cursor.getLong(0);
+                    final String displayName = cursor.getString(1);
+                    final String bucketName = cursor.getString(2);
+                    final long dateAddedSec = cursor.getLong(3);
+                    final String relOrData = cursor.getString(4);
+                    final long nowSec = System.currentTimeMillis() / 1000L;
+                    if (id > 0 && id != lastLagramScreenshotMediaId
+                            && dateAddedSec >= nowSec - 12L && dateAddedSec <= nowSec + 5L
+                            && isLagramScreenshotEntry(displayName, bucketName, relOrData)) {
+                        lastLagramScreenshotMediaId = id;
+                        AndroidUtilities.runOnUIThread(this::onLagramScreenshotDetected);
+                    }
+                }
+            } catch (Throwable ignore) {
+            } finally {
+                if (cursor != null) {
+                    try {
+                        cursor.close();
+                    } catch (Throwable ignore) {
+                    }
+                }
+            }
+        });
+    }
+
     private void registerLagramScreenshotCallback() {
-        if (Build.VERSION.SDK_INT < 34 || lagramScreenCaptureCallback != null || currentEncryptedChat != null) {
+        if (currentEncryptedChat != null || isPeerNoForwards()) {
             return;
         }
         Activity activity = getParentActivity();
         if (activity == null) {
             return;
         }
+        // Prefer silent MediaStore ContentObserver when image permission is granted:
+        // avoids Android 14+/ColorOS/HyperOS/OneUI forced "Lagram detected this screenshot" system toast
+        // and also enables screenshot customization on Android 10-13.
+        if (hasLagramReadImagesPermission(activity)) {
+            if (lagramMediaScreenshotObserver == null) {
+                final Context appCtx = activity.getApplicationContext();
+                try {
+                    android.database.ContentObserver observer = new android.database.ContentObserver(
+                            new android.os.Handler(android.os.Looper.getMainLooper())) {
+                        @Override
+                        public void onChange(boolean selfChange) {
+                            onChange(selfChange, null);
+                        }
+
+                        @Override
+                        public void onChange(boolean selfChange, Uri uri) {
+                            checkLagramMediaScreenshotAsync(appCtx, uri);
+                        }
+                    };
+                    appCtx.getContentResolver().registerContentObserver(
+                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                            true,
+                            observer
+                    );
+                    lagramMediaScreenshotObserver = observer;
+                    lagramScreenshotUsingOsCallback = false;
+                } catch (Throwable ignore) {
+                }
+            }
+            return;
+        }
+        // Fallback on Android 14+ when gallery permission is not granted:
+        // uses official ScreenCaptureCallback and places banner at top so OS bottom toast never covers it.
+        if (Build.VERSION.SDK_INT < 34 || lagramScreenCaptureCallback != null) {
+            return;
+        }
         try {
             Activity.ScreenCaptureCallback cb = this::onLagramScreenshotDetected;
             activity.registerScreenCaptureCallback(activity.getMainExecutor(), cb);
             lagramScreenCaptureCallback = cb;
+            lagramScreenshotUsingOsCallback = true;
         } catch (Throwable ignore) {
         }
     }
 
     private void unregisterLagramScreenshotCallback() {
-        if (Build.VERSION.SDK_INT < 34 || lagramScreenCaptureCallback == null) {
-            return;
-        }
-        Activity activity = getParentActivity();
-        if (activity != null) {
+        if (lagramMediaScreenshotObserver != null) {
             try {
-                activity.unregisterScreenCaptureCallback((Activity.ScreenCaptureCallback) lagramScreenCaptureCallback);
+                ApplicationLoader.applicationContext.getContentResolver()
+                        .unregisterContentObserver(lagramMediaScreenshotObserver);
             } catch (Throwable ignore) {
             }
+            lagramMediaScreenshotObserver = null;
         }
-        lagramScreenCaptureCallback = null;
+        if (Build.VERSION.SDK_INT >= 34 && lagramScreenCaptureCallback != null) {
+            Activity activity = getParentActivity();
+            if (activity != null) {
+                try {
+                    activity.unregisterScreenCaptureCallback((Activity.ScreenCaptureCallback) lagramScreenCaptureCallback);
+                } catch (Throwable ignore) {
+                }
+            }
+            lagramScreenCaptureCallback = null;
+        }
+        lagramScreenshotUsingOsCallback = false;
     }
 
     private void onLagramScreenshotDetected() {
@@ -32371,7 +32529,7 @@ public class ChatActivity extends BaseFragment implements
                 LocaleController.getString(R.string.LagramScreenshotTakenSub),
                 LocaleController.getString(R.string.LagramScreenshotCustomize),
                 0,
-                5000,
+                lagramScreenshotUsingOsCallback ? 6500 : 6000,
                 () -> org.telegram.ui.lagram.screenshot.LagramScreenshotEditorSheet.show(ChatActivity.this, visible)
         );
     }
@@ -32392,11 +32550,12 @@ public class ChatActivity extends BaseFragment implements
         if (banner == null) {
             return;
         }
+        final boolean wasAtTop = lagramScreenshotBannerAtTop;
         lagramScreenshotBanner = null;
         if (animate && banner.getParent() != null) {
             banner.animate()
                     .alpha(0f)
-                    .translationY(dp(12))
+                    .translationY(wasAtTop ? -dp(12) : dp(12))
                     .setDuration(180)
                     .setInterpolator(CubicBezierInterpolator.EASE_OUT)
                     .withEndAction(() -> {
@@ -32495,14 +32654,27 @@ public class ChatActivity extends BaseFragment implements
 
         banner.addView(row, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        int inputHeight = dp(64);
-        if (chatActivityEnterView != null && chatActivityEnterView.getMeasuredHeight() > 0) {
-            inputHeight = chatActivityEnterView.getMeasuredHeight() + dp(8);
+        final boolean placeAtTop = lagramScreenshotUsingOsCallback && onAction != null;
+        lagramScreenshotBannerAtTop = placeAtTop;
+        FrameLayout.LayoutParams lp;
+        if (placeAtTop) {
+            int topOffset = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + dp(10);
+            if (actionBar != null && actionBar.getMeasuredHeight() > 0) {
+                topOffset = actionBar.getMeasuredHeight() + dp(8);
+            }
+            lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 10, 0, 10, 0);
+            lp.topMargin = topOffset;
+            banner.setTranslationY(-dp(16));
+        } else {
+            int inputHeight = dp(64);
+            if (chatActivityEnterView != null && chatActivityEnterView.getMeasuredHeight() > 0) {
+                inputHeight = chatActivityEnterView.getMeasuredHeight() + dp(8);
+            }
+            lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 10, 0, 10, 0);
+            lp.bottomMargin = inputHeight;
+            banner.setTranslationY(dp(16));
         }
-        FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 10, 0, 10, 0);
-        lp.bottomMargin = inputHeight;
         banner.setAlpha(0f);
-        banner.setTranslationY(dp(16));
         contentView.addView(banner, lp);
         lagramScreenshotBanner = banner;
 
