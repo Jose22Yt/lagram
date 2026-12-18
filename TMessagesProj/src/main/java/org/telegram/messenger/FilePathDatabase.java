@@ -1,6 +1,7 @@
 package org.telegram.messenger;
 
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.LongSparseArray;
 
 import org.telegram.SQLite.SQLiteCursor;
@@ -46,20 +47,27 @@ public class FilePathDatabase {
 
     private static final class DirCacheEntry {
         final long lastModified;
+        final long checkedAtMs;
         final HashSet<String> entries;
 
-        DirCacheEntry(long lastModified, HashSet<String> entries) {
+        DirCacheEntry(long lastModified, long checkedAtMs, HashSet<String> entries) {
             this.lastModified = lastModified;
+            this.checkedAtMs = checkedAtMs;
             this.entries = entries;
         }
     }
 
+    private static final long DIR_CACHE_TTL_MS = 1500L;
+    private static final long FILE_CACHE_TTL_MS = 1000L;
     private static final HashSet<String> EMPTY_DIR = new HashSet<>(0);
     private static final ConcurrentHashMap<String, DirCacheEntry> dirListingCache = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Long> fileExistsCache = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> refreshingDirs = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private static final ThreadLocal<HashSet<String>> batchValidatedDirs = new ThreadLocal<>();
 
     public static void invalidateDirCache(String filePath) {
         if (filePath != null) {
+            fileExistsCache.remove(filePath);
             File parent = new File(filePath).getParentFile();
             if (parent != null) {
                 dirListingCache.remove(parent.getAbsolutePath());
@@ -67,40 +75,116 @@ public class FilePathDatabase {
         }
     }
 
+    private static DirCacheEntry refreshDirListingSync(File parent, String parentPath, DirCacheEntry previous, long now) {
+        long lastModified = parent.lastModified();
+        if (previous != null && lastModified != 0 && previous.lastModified == lastModified) {
+            DirCacheEntry refreshed = new DirCacheEntry(lastModified, now, previous.entries);
+            dirListingCache.put(parentPath, refreshed);
+            return refreshed;
+        }
+        String[] list = parent.list();
+        if (list != null) {
+            HashSet<String> entries = new HashSet<>(Math.max(16, (int) (list.length / 0.75f) + 1));
+            Collections.addAll(entries, list);
+            if (dirListingCache.size() > 48) {
+                dirListingCache.clear();
+            }
+            DirCacheEntry entry = new DirCacheEntry(lastModified, now, entries);
+            dirListingCache.put(parentPath, entry);
+            return entry;
+        } else if (lastModified == 0 && !parent.exists()) {
+            DirCacheEntry entry = new DirCacheEntry(0, now, EMPTY_DIR);
+            dirListingCache.put(parentPath, entry);
+            return entry;
+        } else {
+            dirListingCache.remove(parentPath);
+            return null;
+        }
+    }
+
+    private static void scheduleDirRefresh(File parent, String parentPath, DirCacheEntry previous) {
+        if (refreshingDirs.add(parentPath)) {
+            Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    refreshDirListingSync(parent, parentPath, previous, SystemClock.elapsedRealtime());
+                } finally {
+                    refreshingDirs.remove(parentPath);
+                }
+            });
+        }
+    }
+
+    public static Boolean fileExistsCachedOnly(File file) {
+        if (file == null) {
+            return Boolean.FALSE;
+        }
+        final long now = SystemClock.elapsedRealtime();
+        File parent = file.getParentFile();
+        if (parent != null) {
+            DirCacheEntry cached = dirListingCache.get(parent.getAbsolutePath());
+            if (cached != null && now - cached.checkedAtMs < DIR_CACHE_TTL_MS) {
+                return cached.entries.contains(file.getName()) ? Boolean.TRUE : Boolean.FALSE;
+            }
+        }
+        Long fileTs = fileExistsCache.get(file.getAbsolutePath());
+        if (fileTs != null) {
+            long ts = fileTs;
+            if (now - Math.abs(ts) < FILE_CACHE_TTL_MS) {
+                return ts > 0 ? Boolean.TRUE : Boolean.FALSE;
+            }
+        }
+        return null;
+    }
+
     public static boolean fileExists(File file) {
         if (file == null) {
             return false;
         }
+        final long now = SystemClock.elapsedRealtime();
+        File parent = file.getParentFile();
         HashSet<String> validated = batchValidatedDirs.get();
         if (validated != null) {
-            File parent = file.getParentFile();
             if (parent != null) {
                 String parentPath = parent.getAbsolutePath();
                 DirCacheEntry cached = dirListingCache.get(parentPath);
                 if (!validated.contains(parentPath)) {
                     validated.add(parentPath);
-                    long lastModified = parent.lastModified();
-                    if (cached == null || lastModified == 0 || cached.lastModified != lastModified) {
-                        String[] list = parent.list();
-                        if (list != null) {
-                            HashSet<String> entries = new HashSet<>(Math.max(16, (int) (list.length / 0.75f) + 1));
-                            Collections.addAll(entries, list);
-                            if (dirListingCache.size() > 32) {
-                                dirListingCache.clear();
-                            }
-                            cached = new DirCacheEntry(lastModified, entries);
-                            dirListingCache.put(parentPath, cached);
-                        } else if (lastModified == 0 && !parent.exists()) {
-                            cached = new DirCacheEntry(0, EMPTY_DIR);
-                            dirListingCache.put(parentPath, cached);
-                        } else {
-                            dirListingCache.remove(parentPath);
-                            cached = null;
-                        }
-                    }
+                    cached = refreshDirListingSync(parent, parentPath, cached, now);
                 }
                 if (cached != null && !cached.entries.contains(file.getName())) {
                     return false;
+                }
+            }
+            return file.exists();
+        }
+        if (parent != null) {
+            String parentPath = parent.getAbsolutePath();
+            DirCacheEntry cached = dirListingCache.get(parentPath);
+            if (cached != null && now - cached.checkedAtMs < DIR_CACHE_TTL_MS) {
+                return cached.entries.contains(file.getName());
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                String fullPath = file.getAbsolutePath();
+                Long fileTs = fileExistsCache.get(fullPath);
+                if (fileTs != null) {
+                    long ts = fileTs;
+                    if (now - Math.abs(ts) < FILE_CACHE_TTL_MS) {
+                        scheduleDirRefresh(parent, parentPath, cached);
+                        return ts > 0;
+                    }
+                }
+                scheduleDirRefresh(parent, parentPath, cached);
+                boolean exists = file.exists();
+                if (fileExistsCache.size() > 512) {
+                    fileExistsCache.clear();
+                }
+                long stamp = Math.max(1L, now);
+                fileExistsCache.put(fullPath, exists ? stamp : -stamp);
+                return exists;
+            } else {
+                cached = refreshDirListingSync(parent, parentPath, cached, now);
+                if (cached != null) {
+                    return cached.entries.contains(file.getName());
                 }
             }
         }
@@ -491,6 +575,7 @@ public class FilePathDatabase {
         fullCacheLoaded = false;
         cache.clear();
         dirListingCache.clear();
+        fileExistsCache.clear();
         postRunnable(() -> {
             ensureDatabaseCreated();
             try {

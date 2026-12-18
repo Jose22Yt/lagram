@@ -72,12 +72,19 @@ public class CastMediaRouteButton extends MediaRouteButton {
         }
     }
 
+    private static java.lang.reflect.Field connectionStateField;
+    private static boolean connectionStateFieldResolved;
+
     private boolean lastConnected;
     public boolean isConnected() {
         try {
-            java.lang.reflect.Field field = MediaRouteButton.class.getDeclaredField("mConnectionState");
-            field.setAccessible(true);
-            return ((int) field.get(this)) > 0;
+            if (!connectionStateFieldResolved) {
+                connectionStateFieldResolved = true;
+                java.lang.reflect.Field field = MediaRouteButton.class.getDeclaredField("mConnectionState");
+                field.setAccessible(true);
+                connectionStateField = field;
+            }
+            return connectionStateField != null && ((int) connectionStateField.get(this)) > 0;
         } catch (Exception e) {
             return false;
         }

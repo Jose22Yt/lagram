@@ -294,17 +294,45 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         }
     }
 
+    private boolean pendingUpdate;
+    private boolean pendingUpdateAnimated;
+    private final Runnable pendingUpdateRunnable = this::runPendingUpdate;
+
+    private void runPendingUpdate() {
+        if (!pendingUpdate) {
+            return;
+        }
+        if (listView != null && (listView.isComputingLayout() || listView.isDispatchingScroll())) {
+            listView.post(pendingUpdateRunnable);
+            return;
+        }
+        final boolean animated = pendingUpdateAnimated;
+        pendingUpdate = false;
+        updateInternal(animated);
+    }
+
     public void update(boolean animated) {
-        if (listView != null && listView.isComputingLayout()) {
-            listView.post(() -> updateInternal(animated));
+        if (listView != null && (listView.isComputingLayout() || listView.isDispatchingScroll())) {
+            pendingUpdateAnimated = animated;
+            if (!pendingUpdate) {
+                pendingUpdate = true;
+                listView.post(pendingUpdateRunnable);
+            }
         } else {
+            pendingUpdate = false;
             updateInternal(animated);
         }
     }
 
     private void updateInternal(boolean animated) {
-        if (listView != null && listView.isComputingLayout())
+        if (listView != null && (listView.isComputingLayout() || listView.isDispatchingScroll())) {
+            pendingUpdateAnimated = animated;
+            if (!pendingUpdate) {
+                pendingUpdate = true;
+                listView.post(pendingUpdateRunnable);
+            }
             return;
+        }
         oldItems.clear();
         oldItems.addAll(items);
         items.clear();

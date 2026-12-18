@@ -48,6 +48,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FeedReports;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.FilePathDatabase;
 import org.telegram.messenger.FeedTelemetry;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.FileLog;
@@ -163,7 +164,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private final ArrayList<TL_feed.InterestCategory> categories = new ArrayList<>();
     private final HashSet<Integer> selectedCategories = new HashSet<>();
     private final HashSet<Integer> savedCategories = new HashSet<>();
-    private boolean savingCategories, destroyed, categoriesLoading, categoriesError, categoriesSaved;
+    private boolean savingCategories, categoriesLoading, categoriesError, categoriesSaved;
+    private volatile boolean destroyed;
     private int lastFontSize = SharedConfig.fontSize;
     private ViewPagerFixed pager;
     private FilterTabsView tabs;
@@ -2061,6 +2063,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private static final int PREFETCH_POSTS = 6;
     /** Pictures asked ahead, by file name: their post, to drop them once the post has left the feed. */
     private final HashMap<String, Prefetch> prefetches = new HashMap<>();
+    private final java.util.HashSet<String> existingPrefetchFiles = new java.util.HashSet<>();
     private final int[] prefetchedFrom = {-1, -1, -1};
 
     private static class Prefetch {
@@ -2100,6 +2103,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
         int posts = 0;
         FileLoader loader = getFileLoader();
+        ArrayList<Object[]> pendingChecks = null;
         for (int i = from; i < state.items.size() && posts < PREFETCH_POSTS; i++) {
             Object object = state.items.get(i);
             if (!(object instanceof MessageObject)) continue;
@@ -2115,11 +2119,51 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 if (preview == null) continue;
                 pictures++;
                 String name = FileLoader.getAttachFileName(preview.size);
-                if (TextUtils.isEmpty(name) || prefetches.containsKey(name)) continue;
-                if (loader.getPathToAttach(preview.size, "jpg", true).exists()) continue;
+                if (TextUtils.isEmpty(name) || prefetches.containsKey(name) || existingPrefetchFiles.contains(name)) continue;
+                java.io.File path = loader.getPathToAttach(preview.size, "jpg", true);
+                Boolean cachedExists = FilePathDatabase.fileExistsCachedOnly(path);
+                if (Boolean.TRUE.equals(cachedExists)) {
+                    if (existingPrefetchFiles.size() > 512) existingPrefetchFiles.clear();
+                    existingPrefetchFiles.add(name);
+                    continue;
+                }
                 prefetches.put(name, new Prefetch(message, preview.size, page));
-                loader.loadFile(preview.location, part, "jpg", FileLoader.PRIORITY_LOW, 1);
+                if (Boolean.FALSE.equals(cachedExists)) {
+                    loader.loadFile(preview.location, part, "jpg", FileLoader.PRIORITY_LOW, 1);
+                } else {
+                    if (pendingChecks == null) pendingChecks = new ArrayList<>(4);
+                    pendingChecks.add(new Object[]{name, path, preview.location, part});
+                }
             }
+        }
+        if (pendingChecks != null) {
+            final ArrayList<Object[]> checks = pendingChecks;
+            Utilities.globalQueue.postRunnable(() -> {
+                ArrayList<String> alreadyOnDisk = null;
+                for (int i = 0; i < checks.size(); i++) {
+                    Object[] entry = checks.get(i);
+                    String name = (String) entry[0];
+                    java.io.File path = (java.io.File) entry[1];
+                    if (FilePathDatabase.fileExists(path)) {
+                        if (alreadyOnDisk == null) alreadyOnDisk = new ArrayList<>(4);
+                        alreadyOnDisk.add(name);
+                    } else if (!destroyed) {
+                        loader.loadFile((org.telegram.messenger.ImageLocation) entry[2], entry[3], "jpg", FileLoader.PRIORITY_LOW, 1);
+                    }
+                }
+                if (alreadyOnDisk != null) {
+                    final ArrayList<String> onDisk = alreadyOnDisk;
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (destroyed) return;
+                        if (existingPrefetchFiles.size() > 512) existingPrefetchFiles.clear();
+                        for (int i = 0; i < onDisk.size(); i++) {
+                            String name = onDisk.get(i);
+                            prefetches.remove(name);
+                            existingPrefetchFiles.add(name);
+                        }
+                    });
+                }
+            });
         }
     }
 
@@ -2144,6 +2188,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override public void onFragmentDestroy() {
         for (Prefetch prefetch : prefetches.values()) getFileLoader().cancelLoadFile(prefetch.size);
         prefetches.clear();
+        existingPrefetchFiles.clear();
         hidePreviewBlur(); // News dropped under its preview (news_feed turned off): the tab bar comes back
         destroyed = true;
         AndroidUtilities.cancelRunOnUIThread(telemetryTick);

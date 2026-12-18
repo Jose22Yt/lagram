@@ -3748,6 +3748,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         return mLayoutOrScrollCounter > 0;
     }
 
+    public boolean isDispatchingScroll() {
+        return mDispatchScrollCounter > 0;
+    }
+
     /**
      * Returns true if an accessibility event should not be dispatched now. This happens when an
      * accessibility request arrives while RecyclerView does not have a stable state which is very
