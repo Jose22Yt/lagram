@@ -538,10 +538,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                     setAnimating(false);
                 }
             } else {
-                // Lagram Gota Elástica: snappy elastic spring (~7% overshoot) matching PearlV4 liquid fusion
-                menuW = t > 0.88f ? 1f : f + (1f - f) * (float) springStep(t, 0.56, 0.36);
-                menuH = t > 0.88f ? 1f : f + (1f - f) * (float) springStep(t - 0.022, 0.54, 0.40);
-                if (t > 0.88f) {
+                // Lagram Gota Elástica: snappy elastic spring matching Telegram's exact 0.70s frame budget
+                menuW = t > 0.70f ? 1f : f + (1f - f) * (float) springStep(t, 0.56, 0.36);
+                menuH = t > 0.70f ? 1f : f + (1f - f) * (float) springStep(t - 0.022, 0.54, 0.40);
+                if (t > 0.70f) {
                     setAnimating(false);
                 }
             }
@@ -556,7 +556,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             wobble = tw > 0 && pillGlass
                 ? (hot ? 0.07f : 0.125f) * f * (float) Math.exp(-tw / (hot ? 0.11f : 0.14f)) * (float) Math.sin(2 * Math.PI * tw / (hot ? 0.17f : 0.15f))
                 : 0f;
-            if (pillGlass ? tw > (hot ? 0.45f : 0.52f) : tw >= 0) { // an action mode button (a title) has no own glass to settle
+            if (pillGlass ? tw > (hot ? 0.45f : 0.42f) : tw >= 0) { // an action mode button (a title) has no own glass to settle
                 wobble = 0;
                 post(() -> {
                     if (!opened && animating) { // not opened again meanwhile
@@ -795,7 +795,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             final float bridgeProgress = Utilities.clamp01(ph / 0.92f);
             bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(22), gapPx);
             if (bridgeKMeta > 0.5f) {
-                bridgeBlend = smooth(0.015f, 0.12f, m) * (1f - smooth(0.76f, 0.96f, ph));
+                bridgeBlend = smooth(0.015f, 0.08f, m) * (1f - smooth(0.78f, 0.92f, ph));
                 bridgeBell = (float) Math.sin(Math.PI * bridgeProgress);
             }
         }
@@ -818,10 +818,11 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // rounded, not truncated: at the start and the end the shape is the button's, it must not move by a pixel
             glass.setBounds(Math.round(bulgedRect.left) - p, Math.round(bulgedRect.top) - p, Math.round(bulgedRect.right) + p, Math.round(bulgedRect.bottom) + p);
             reserveGlass();
-            final float cardGlassAlpha = pearlLiquidActive && m <= 0.005f
+            // Skip full-card blur pass during peak liquid fusion (1 surface pass per frame = zero overdraw)
+            final float cardGlassAlpha = pearlLiquidActive && (m <= 0.005f || (bridgeBlend >= 0.94f && !waitsForGlass))
                 ? 0f
                 : (pearlLiquidActive && bridgeBlend > 0.01f
-                    ? glassAlpha * (1f - bridgeBlend * 0.72f)
+                    ? glassAlpha * (1f - bridgeBlend)
                     : glassAlpha);
             if (cardGlassAlpha > 0.004f) {
                 glass.setAlpha((int) (255 * cardGlassAlpha));

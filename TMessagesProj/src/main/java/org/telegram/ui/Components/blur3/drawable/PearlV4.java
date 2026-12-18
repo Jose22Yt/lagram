@@ -777,6 +777,15 @@ public final class PearlV4 {
                 "    float r = max(abs(uRight.w), 1.0);\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
+                "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
+                "    if (depth > 26.0) {\n" +
+                "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
+                "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
+                "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
+                "        float a2 = coverage * a * uAlpha;\n" +
+                "        float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
+                "        return half4(half3(rgb * a2), half(outA));\n" +
+                "    }\n" +
                 "    float eps = 0.75;\n" +
                 "    float2 grad = float2(\n" +
                 "        mapLiquid(fragCoord + float2(eps, 0.0)) - d,\n" +
@@ -787,7 +796,6 @@ public final class PearlV4 {
                 "    float w = max(uParams.z, 1.0);\n" +
                 "    float xNorm = clamp((fragCoord.x - w * 0.5) / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "    float bias = 1.0 - 0.37 * xNorm;\n" +
-                "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
                 "    float neckGlint = neck * neck * exp(-(depth * depth) / 18.0) * clamp(uParams.x / 14.0, 0.0, 1.0);\n" +
                 "    float3 rgb;\n" +
                 "    float a;\n" +

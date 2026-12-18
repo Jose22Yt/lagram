@@ -69,15 +69,17 @@ public class ActionBarPopupWindow extends PopupWindow {
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
     private static DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
-    // Lagram Gota Elástica damped spring (~2.8% peak overshoot, fits safely inside PopupWindow shadow padding)
+    // Lagram Gota Elástica damped spring (~2.8% peak overshoot, precomputed constants = 0 allocations/sqrt per frame)
+    private static final double LAGRAM_SPRING_ZETA = 0.68;
+    private static final double LAGRAM_SPRING_OMEGA = 2.0 * Math.PI / 0.58;
+    private static final double LAGRAM_SPRING_SQRT = Math.sqrt(1.0 - LAGRAM_SPRING_ZETA * LAGRAM_SPRING_ZETA);
+    private static final double LAGRAM_SPRING_WD = LAGRAM_SPRING_OMEGA * LAGRAM_SPRING_SQRT;
+    private static final double LAGRAM_SPRING_RATIO = LAGRAM_SPRING_ZETA / LAGRAM_SPRING_SQRT;
     private static final TimeInterpolator LAGRAM_ELASTIC_SPRING = t -> {
         if (t <= 0f) return 0f;
         if (t >= 1f) return 1f;
-        final double zeta = 0.68;
-        final double omega = 2.0 * Math.PI / 0.58;
-        final double wd = omega * Math.sqrt(1.0 - zeta * zeta);
-        final double env = Math.exp(-zeta * omega * t);
-        return (float) (1.0 - env * (Math.cos(wd * t) + (zeta / Math.sqrt(1.0 - zeta * zeta)) * Math.sin(wd * t)));
+        final double env = Math.exp(-LAGRAM_SPRING_ZETA * LAGRAM_SPRING_OMEGA * t);
+        return (float) (1.0 - env * (Math.cos(LAGRAM_SPRING_WD * t) + LAGRAM_SPRING_RATIO * Math.sin(LAGRAM_SPRING_WD * t)));
     };
     private AnimatorSet windowAnimatorSet;
     private boolean animationEnabled = true;
