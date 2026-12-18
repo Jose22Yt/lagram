@@ -655,7 +655,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     /** The top of a menu growing down out of the button: detaches below the glass pill for PearlV4 liquid fusion. */
     private int getRawContentTop() {
         if (usePearlLiquidAnchor()) {
-            return Math.round(startRect.bottom) + dp(8);
+            return Math.round(startRect.bottom) + dp(10);
         }
         final int top = (int) startRect.top;
         return Math.max(Math.min(top, 0), top - bar.getMenuRise());
@@ -739,9 +739,17 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         computeContentRect(endRect);
 
         final float pw = menuW, ph = menuH, m = Utilities.clamp01(Math.max(pw, ph));
+        final boolean pearlLiquidActive = usePearlLiquidAnchor() && endRect.top > startRect.bottom + dp(2);
+        final float topProgress;
+        if (pearlLiquidActive) {
+            final float u = Utilities.clamp01(ph * 1.65f);
+            topProgress = 1f - (1f - u) * (1f - u);
+        } else {
+            topProgress = ph;
+        }
         shapeRect.set(
             lerp(startRect.left, endRect.left, pw),
-            lerp(startRect.top, endRect.top, ph),
+            lerp(startRect.top, endRect.top, topProgress),
             lerp(startRect.right, endRect.right, pw),
             lerp(startRect.bottom, endRect.bottom, ph)
         );
@@ -783,7 +791,6 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // the host draws the button's glass under the menu's until it is shown (see getGlassAlpha)
             bar.getMenuHostView().invalidate();
         }
-        final boolean pearlLiquidActive = usePearlLiquidAnchor() && endRect.top > startRect.bottom + dp(2);
         final boolean pearlNight = bar.getMenuResourcesProvider() != null
             ? bar.getMenuResourcesProvider().isDark()
             : Theme.isCurrentThemeDark();
@@ -792,10 +799,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         float bridgeBell = 0f;
         if (pearlLiquidActive && animating && !LagramThermalController.isHot() && m > 0.015f && m < 0.985f) {
             final float gapPx = Math.max(0f, bulgedRect.top - startRect.bottom);
-            final float bridgeProgress = Utilities.clamp01(ph / 0.92f);
-            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(22), gapPx);
+            final float bridgeProgress = Utilities.clamp01(ph / 0.96f);
+            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(28), gapPx);
             if (bridgeKMeta > 0.5f) {
-                bridgeBlend = smooth(0.015f, 0.08f, m) * (1f - smooth(0.78f, 0.92f, ph));
+                bridgeBlend = smooth(0.02f, 0.12f, m) * (1f - smooth(0.84f, 0.96f, ph));
                 bridgeBell = (float) Math.sin(Math.PI * bridgeProgress);
             }
         }
@@ -850,7 +857,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             }
             if (bridgeBlend > 0.01f && bridgeKMeta > 0.5f) {
                 tmpRect.set(startRect);
-                tmpRect.offset(0f, dp(1.5f) * bridgeBell);
+                tmpRect.offset(0f, dp(3.0f) * bridgeBell);
                 PearlV4.SHARED.drawLiquidCapsuleVerticalBridge(
                     canvas, bulgedRect, radius,
                     tmpRect, startRect.height() * 0.5f,
