@@ -345,18 +345,34 @@ public final class PearlV4 {
         liquidFallbackPath.rewind();
         liquidFallbackPath.addRoundRect(pillBody, pillRadius, pillRadius, Path.Direction.CW);
         liquidFallbackPath.addCircle(circleCx, circleCy, circleR, Path.Direction.CW);
-        if (kMeta > 0.5f && circleCy - circleR > pillBody.bottom - pillRadius) {
-            final float topY = Math.max(pillBody.top + pillRadius, pillBody.bottom - pillRadius * 0.6f);
-            final float botY = Math.min(circleCy, circleCy - circleR * 0.2f);
-            final float midY = 0.5f * (topY + botY);
-            final float pinch = Math.max(0f, (botY - topY) * 0.18f);
+        if (kMeta > 0.5f) {
             final float leftX = Math.max(pillBody.left, circleCx - circleR);
             final float rightX = Math.min(pillBody.right, circleCx + circleR);
-            liquidFallbackPath.moveTo(leftX, topY);
-            liquidFallbackPath.quadTo(leftX + pinch, midY, leftX, botY);
-            liquidFallbackPath.lineTo(rightX, botY);
-            liquidFallbackPath.quadTo(rightX - pinch, midY, rightX, topY);
-            liquidFallbackPath.close();
+            if (rightX > leftX + 2f) {
+                if (circleCy - circleR > pillBody.bottom - pillRadius) {
+                    // Circle below pillBody (e.g. voice record lock)
+                    final float topY = Math.max(pillBody.top + pillRadius, pillBody.bottom - pillRadius * 0.6f);
+                    final float botY = Math.min(circleCy, circleCy - circleR * 0.2f);
+                    final float midY = 0.5f * (topY + botY);
+                    final float pinch = Math.max(0f, (botY - topY) * 0.18f);
+                    liquidFallbackPath.moveTo(leftX, topY);
+                    liquidFallbackPath.quadTo(leftX + pinch, midY, leftX, botY);
+                    liquidFallbackPath.lineTo(rightX, botY);
+                    liquidFallbackPath.quadTo(rightX - pinch, midY, rightX, topY);
+                    liquidFallbackPath.close();
+                } else if (pillBody.top > circleCy + circleR - pillRadius) {
+                    // Circle above pillBody (e.g. 3-dot header pill to menu card)
+                    final float topY = Math.max(circleCy, circleCy + circleR * 0.2f);
+                    final float botY = Math.min(pillBody.bottom - pillRadius, pillBody.top + pillRadius * 0.6f);
+                    final float midY = 0.5f * (topY + botY);
+                    final float pinch = Math.max(0f, (botY - topY) * 0.18f);
+                    liquidFallbackPath.moveTo(leftX, topY);
+                    liquidFallbackPath.quadTo(leftX + pinch, midY, leftX, botY);
+                    liquidFallbackPath.lineTo(rightX, botY);
+                    liquidFallbackPath.quadTo(rightX - pinch, midY, rightX, topY);
+                    liquidFallbackPath.close();
+                }
+            }
         }
         canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
     }

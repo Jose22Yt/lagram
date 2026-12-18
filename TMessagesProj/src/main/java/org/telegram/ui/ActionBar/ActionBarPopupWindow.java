@@ -1226,9 +1226,13 @@ public class ActionBarPopupWindow extends PopupWindow {
             isClosingAnimated = true;
             ViewGroup viewGroup = (ViewGroup) getContentView();
             ActionBarPopupWindowLayout content = null;
-            for (int i = 0; i < viewGroup.getChildCount(); i++) {
-                if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
-                    content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+            if (viewGroup instanceof ActionBarPopupWindowLayout) {
+                content = (ActionBarPopupWindowLayout) viewGroup;
+            } else {
+                for (int i = 0; i < viewGroup.getChildCount(); i++) {
+                    if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
+                        content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+                    }
                 }
             }
             if (content != null) {
@@ -1269,6 +1273,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                 public void onAnimationEnd(Animator animation) {
                     windowAnimatorSet = null;
                     isClosingAnimated = false;
+                    viewGroup.setScaleX(1.0f);
+                    viewGroup.setScaleY(1.0f);
                     setFocusable(false);
                     try {
                         ActionBarPopupWindow.super.dismiss();
@@ -1279,6 +1285,12 @@ public class ActionBarPopupWindow extends PopupWindow {
                     if (pauseNotifications) {
                         notificationsLocker.unlock();
                     }
+                }
+
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    viewGroup.setScaleX(1.0f);
+                    viewGroup.setScaleY(1.0f);
                 }
             });
             if (pauseNotifications) {
