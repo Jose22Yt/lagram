@@ -17,6 +17,7 @@ import android.animation.ObjectAnimator;
 import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.os.Build;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -92,11 +93,13 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     static {
         Field f = null;
-        try {
-            f = PopupWindow.class.getDeclaredField("mOnScrollChangedListener");
-            f.setAccessible(true);
-        } catch (NoSuchFieldException e) {
-            /* ignored */
+        if (Build.VERSION.SDK_INT < 29) {
+            try {
+                f = PopupWindow.class.getDeclaredField("mOnScrollChangedListener");
+                f.setAccessible(true);
+            } catch (NoSuchFieldException e) {
+                /* ignored */
+            }
         }
         superListenerField = f;
     }

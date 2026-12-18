@@ -368,6 +368,8 @@ public class ApplicationLoader extends Application {
             preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
             preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
             preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("emoji", Context.MODE_PRIVATE);
+            preloadCtx.getSharedPreferences("camera", Context.MODE_PRIVATE);
         } catch (Throwable ignore) {
         }
 

@@ -30,6 +30,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.utils.glass.GlassDrawable;
 import org.telegram.utils.glass.GlassSettings;
+import org.telegram.utils.glass.GlassCaptureSourceCanvas;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceEmpty;
 
@@ -630,6 +631,12 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
         private RenderEffect[] effectPool;
         private float[] effectPoolOffsetX;
         private float[] effectPoolOffsetY;
+        private int lastNodeW = -1, lastNodeH = -1, lastNodeDownsample = -1;
+        private float lastNodeOffsetX = Float.NaN, lastNodeOffsetY = Float.NaN;
+        private float lastOriginX = Float.NaN, lastOriginY = Float.NaN;
+        private final RectF lastRecordedBounds = new RectF();
+        private long lastSourceLayoutVersion = -1L;
+        private boolean hasRecordedBounds;
 
         @Override
         void setAlpha(float alpha) {
@@ -710,28 +717,64 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
                 effectPoolOffsetY[effectIndex] = shaderOffsetY;
             }
 
-            contentNode.setPosition(0, 0, width, height);
-            contentNode.setPivotX(0f);
-            contentNode.setPivotY(0f);
-            contentNode.setScaleX(downsample);
-            contentNode.setScaleY(downsample);
-            contentNode.setTranslationX(nodeOffsetX);
-            contentNode.setTranslationY(nodeOffsetY);
+            final boolean geomChanged = width != lastNodeW || height != lastNodeH || downsample != lastNodeDownsample;
+            if (width != lastNodeW || height != lastNodeH) {
+                lastNodeW = width;
+                lastNodeH = height;
+                contentNode.setPosition(0, 0, width, height);
+                contentNode.setPivotX(0f);
+                contentNode.setPivotY(0f);
+            }
+            if (downsample != lastNodeDownsample) {
+                lastNodeDownsample = downsample;
+                contentNode.setScaleX(downsample);
+                contentNode.setScaleY(downsample);
+            }
+            if (nodeOffsetX != lastNodeOffsetX || nodeOffsetY != lastNodeOffsetY) {
+                lastNodeOffsetX = nodeOffsetX;
+                lastNodeOffsetY = nodeOffsetY;
+                contentNode.setTranslationX(nodeOffsetX);
+                contentNode.setTranslationY(nodeOffsetY);
+            }
 
-            final RecordingCanvas canvas = contentNode.beginRecording();
-            try {
-                if (useDownsampledSource) {
-                    downsampledSource.drawDownsampled(
-                            canvas, boundsRelativeRoot, downsample, originX, originY);
-                } else {
-                    canvas.save();
-                    canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
-                    source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
+            boolean canReuseContentNode = false;
+            long sourceLayoutVersion = -1L;
+            if (source instanceof GlassCaptureSourceCanvas.Source) {
+                final GlassCaptureSourceCanvas.Source canvasSource = (GlassCaptureSourceCanvas.Source) source;
+                sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion();
+                if (!geomChanged
+                        && contentNode.hasDisplayList()
+                        && hasRecordedBounds
+                        && lastSourceLayoutVersion == sourceLayoutVersion
+                        && lastOriginX == originX && lastOriginY == originY
+                        && lastRecordedBounds.equals(boundsRelativeRoot)) {
+                    canvasSource.ensureChildNodesRecorded(
+                            boundsRelativeRoot.left, boundsRelativeRoot.top,
                             boundsRelativeRoot.right, boundsRelativeRoot.bottom);
-                    canvas.restore();
+                    canReuseContentNode = true;
                 }
-            } finally {
-                contentNode.endRecording();
+            }
+            if (!canReuseContentNode) {
+                final RecordingCanvas canvas = contentNode.beginRecording();
+                try {
+                    if (useDownsampledSource) {
+                        downsampledSource.drawDownsampled(
+                                canvas, boundsRelativeRoot, downsample, originX, originY);
+                    } else {
+                        canvas.save();
+                        canvas.translate(-boundsRelativeRoot.left, -boundsRelativeRoot.top);
+                        source.draw(canvas, boundsRelativeRoot.left, boundsRelativeRoot.top,
+                                boundsRelativeRoot.right, boundsRelativeRoot.bottom);
+                        canvas.restore();
+                    }
+                } finally {
+                    contentNode.endRecording();
+                }
+                lastRecordedBounds.set(boundsRelativeRoot);
+                lastOriginX = originX;
+                lastOriginY = originY;
+                lastSourceLayoutVersion = sourceLayoutVersion;
+                hasRecordedBounds = true;
             }
 
             contentNode.setRenderEffect(effect);
@@ -742,6 +785,15 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
         void discard() {
             contentNode.discardDisplayList();
             shaderWidth = -1;
+            lastNodeW = -1;
+            lastNodeH = -1;
+            lastNodeDownsample = -1;
+            lastNodeOffsetX = Float.NaN;
+            lastNodeOffsetY = Float.NaN;
+            lastOriginX = Float.NaN;
+            lastOriginY = Float.NaN;
+            lastSourceLayoutVersion = -1L;
+            hasRecordedBounds = false;
         }
 
         @Override

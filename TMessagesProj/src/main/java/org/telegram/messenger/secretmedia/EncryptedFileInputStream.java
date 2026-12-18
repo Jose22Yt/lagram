@@ -30,10 +30,10 @@ public class EncryptedFileInputStream extends FileInputStream {
         super(file);
 
         currentMode = MODE_CTR;
-        RandomAccessFile randomAccessFile = new RandomAccessFile(keyFile, "r");
-        randomAccessFile.read(key, 0, 32);
-        randomAccessFile.read(iv, 0, 16);
-        randomAccessFile.close();
+        try (RandomAccessFile randomAccessFile = new RandomAccessFile(keyFile, "r")) {
+            randomAccessFile.read(key, 0, 32);
+            randomAccessFile.read(iv, 0, 16);
+        }
     }
 
     public EncryptedFileInputStream(File file, SecureDocumentKey secureDocumentKey) throws Exception {
@@ -76,10 +76,10 @@ public class EncryptedFileInputStream extends FileInputStream {
     public static void decryptBytesWithKeyFile(byte[] bytes, int offset, int length, File keyFile) throws Exception {
         byte[] key = new byte[32];
         byte[] iv = new byte[16];
-        RandomAccessFile randomAccessFile = new RandomAccessFile(keyFile, "r");
-        randomAccessFile.read(key, 0, 32);
-        randomAccessFile.read(iv, 0, 16);
-        randomAccessFile.close();
+        try (RandomAccessFile randomAccessFile = new RandomAccessFile(keyFile, "r")) {
+            randomAccessFile.read(key, 0, 32);
+            randomAccessFile.read(iv, 0, 16);
+        }
         Utilities.aesCtrDecryptionByteArray(bytes, key, iv, offset, length, 0);
     }
 }

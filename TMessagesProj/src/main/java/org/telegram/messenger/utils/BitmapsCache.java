@@ -227,8 +227,6 @@ public class BitmapsCache {
                 }
             }
 
-            RandomAccessFile randomAccessFile = new RandomAccessFile(file, "rw");
-
             if (sharedTools == null) {
                 sharedTools = new CacheGeneratorSharedTools();
             }
@@ -241,6 +239,7 @@ public class BitmapsCache {
             AtomicBoolean closed = new AtomicBoolean(false);
             boolean completed = false;
 
+            RandomAccessFile randomAccessFile = new RandomAccessFile(file, "rw");
             try {
                 randomAccessFile.writeBoolean(false);
                 randomAccessFile.writeInt(0);
@@ -500,6 +499,12 @@ public class BitmapsCache {
                 randomAccessFile = cachedFile;
             }
             if (frameOffsets.size() == 0) {
+                if (randomAccessFile != null && randomAccessFile != cachedFile) {
+                    try {
+                        randomAccessFile.close();
+                    } catch (IOException ignore) {
+                    }
+                }
                 return FRAME_RESULT_NO_FRAME;
             }
             index = Utilities.clamp(index, frameOffsets.size() - 1, 0);
@@ -547,11 +552,15 @@ public class BitmapsCache {
             }
         }
 
-        if (error && randomAccessFile != null) {
-            try {
-                randomAccessFile.close();
-            } catch (IOException e) {
-                e.printStackTrace();
+        if (randomAccessFile != null) {
+            if (randomAccessFile != cachedFile) {
+                try {
+                    randomAccessFile.close();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            } else if (error) {
+                closeCachedFile();
             }
         }
 
@@ -565,7 +574,18 @@ public class BitmapsCache {
                 cachedFile.close();
             } catch (IOException e) {
                 e.printStackTrace();
+            } finally {
+                cachedFile = null;
             }
+        }
+    }
+
+    @Override
+    protected void finalize() throws Throwable {
+        try {
+            closeCachedFile();
+        } finally {
+            super.finalize();
         }
     }
 

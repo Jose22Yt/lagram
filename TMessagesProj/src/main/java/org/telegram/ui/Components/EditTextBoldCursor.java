@@ -373,8 +373,10 @@ public class EditTextBoldCursor extends EditTextEffects {
         try {
             if (!mScrollYGet && mScrollYField == null) {
                 mScrollYGet = true;
-                mScrollYField = View.class.getDeclaredField("mScrollY");
-                mScrollYField.setAccessible(true);
+                if (Build.VERSION.SDK_INT < 29) {
+                    mScrollYField = View.class.getDeclaredField("mScrollY");
+                    mScrollYField.setAccessible(true);
+                }
             }
         } catch (Throwable ignore) {
 
@@ -384,10 +386,12 @@ public class EditTextBoldCursor extends EditTextEffects {
                 mEditor = TextView.class.getDeclaredField("mEditor");
                 mEditor.setAccessible(true);
                 editorClass = Class.forName("android.widget.Editor");
-                try {
-                    mShowCursorField = editorClass.getDeclaredField("mShowCursor");
-                    mShowCursorField.setAccessible(true);
-                } catch (Exception ignore) {}
+                if (Build.VERSION.SDK_INT < 29) {
+                    try {
+                        mShowCursorField = editorClass.getDeclaredField("mShowCursor");
+                        mShowCursorField.setAccessible(true);
+                    } catch (Exception ignore) {}
+                }
                 try {
                     mEditorInvalidateDisplayList = editorClass.getDeclaredMethod("invalidateTextDisplayList");
                     mEditorInvalidateDisplayList.setAccessible(true);

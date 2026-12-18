@@ -44,6 +44,7 @@ import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.GlassSettings;
 import org.telegram.utils.glass.fade.GlassFadeBlurredDrawable;
 import org.telegram.utils.glass.source.GlassSource;
+import org.telegram.utils.glass.GlassCaptureSourceCanvas;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
@@ -1459,6 +1460,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private int lastOutlineShadowColor;
         private int lastFillW = -1, lastFillH = -1, lastFillDownsample = -1;
         private float lastFillTx = Float.NaN, lastFillTy = Float.NaN;
+        private float lastFillSL = Float.NaN, lastFillST = Float.NaN, lastFillSR = Float.NaN, lastFillSB = Float.NaN;
+        private float lastFillOriginX = Float.NaN, lastFillOriginY = Float.NaN;
+        private GlassSource lastFillSource;
+        private long lastFillSourceLayoutVersion = -1L;
         private boolean outerRecordedValid;
         private boolean outerRecordedOpaque;
         private boolean outerRecordedHasLiquid;
@@ -1547,6 +1552,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 renderNode.setPosition(0, 0, lastFillW, lastFillH);
                 renderNode.setOutline(outline);
                 renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow());
+                lastFillSource = null;
+                lastFillSourceLayoutVersion = -1L;
                 invalidated = true;
             }
         }
@@ -1592,6 +1599,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     fillW = b.width();
                     fillH = b.height();
                 }
+                final boolean fillGeomChanged = fillW != lastFillW || fillH != lastFillH || downsample != lastFillDownsample;
                 if (fillW != lastFillW || fillH != lastFillH) {
                     lastFillW = fillW;
                     lastFillH = fillH;
@@ -1643,17 +1651,42 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     );
                 }
 
-                Canvas c = renderNodeFill.beginRecording();
-                if (downsample > 1) {
-                    sourceBounds.set(sL, sT, sR, sB);
-                    ((GlassFadeBlurredDrawable.GlassFadeDownsampledSource) source).drawDownsampled(c, sourceBounds, downsample, originX, originY);
-                } else {
-                    c.save();
-                    c.translate(-sL, -sT);
-                    source.draw(c, sL, sT, sR, sB);
-                    c.restore();
+                boolean canReuseFillDisplayList = false;
+                long sourceLayoutVersion = -1L;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && source instanceof GlassCaptureSourceCanvas.Source) {
+                    final GlassCaptureSourceCanvas.Source canvasSource = (GlassCaptureSourceCanvas.Source) source;
+                    sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion();
+                    if (!fillGeomChanged
+                            && renderNodeFill.hasDisplayList()
+                            && lastFillSource == source
+                            && lastFillSourceLayoutVersion == sourceLayoutVersion
+                            && lastFillSL == sL && lastFillST == sT && lastFillSR == sR && lastFillSB == sB
+                            && lastFillOriginX == originX && lastFillOriginY == originY) {
+                        canvasSource.ensureChildNodesRecorded(sL, sT, sR, sB);
+                        canReuseFillDisplayList = true;
+                    }
                 }
-                renderNodeFill.endRecording();
+                if (!canReuseFillDisplayList) {
+                    Canvas c = renderNodeFill.beginRecording();
+                    if (downsample > 1) {
+                        sourceBounds.set(sL, sT, sR, sB);
+                        ((GlassFadeBlurredDrawable.GlassFadeDownsampledSource) source).drawDownsampled(c, sourceBounds, downsample, originX, originY);
+                    } else {
+                        c.save();
+                        c.translate(-sL, -sT);
+                        source.draw(c, sL, sT, sR, sB);
+                        c.restore();
+                    }
+                    renderNodeFill.endRecording();
+                    lastFillSource = source;
+                    lastFillSourceLayoutVersion = sourceLayoutVersion;
+                    lastFillSL = sL;
+                    lastFillST = sT;
+                    lastFillSR = sR;
+                    lastFillSB = sB;
+                    lastFillOriginX = originX;
+                    lastFillOriginY = originY;
+                }
             }
 
             // Outer renderNode wraps renderNodeFill + sculpted 3D vertical gradient: cached across 120Hz scroll ticks.
@@ -1740,6 +1773,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             lastFillDownsample = -1;
             lastFillTx = Float.NaN;
             lastFillTy = Float.NaN;
+            lastFillSL = Float.NaN;
+            lastFillST = Float.NaN;
+            lastFillSR = Float.NaN;
+            lastFillSB = Float.NaN;
+            lastFillOriginX = Float.NaN;
+            lastFillOriginY = Float.NaN;
+            lastFillSource = null;
+            lastFillSourceLayoutVersion = -1L;
             invalidated = true;
         }
     }

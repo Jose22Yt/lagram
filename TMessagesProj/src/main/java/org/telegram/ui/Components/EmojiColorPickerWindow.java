@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -373,15 +374,20 @@ public class EmojiColorPickerWindow extends PopupWindow {
         }
     }
 
+    private static boolean superListenerFieldChecked;
+
     @SuppressLint("SoonBlockedPrivateApi")
     private void init() {
-        if (superListenerField == null) {
-            Field f = null;
-            try {
-                f = PopupWindow.class.getDeclaredField("mOnScrollChangedListener");
-                f.setAccessible(true);
-            } catch (Exception ignore) {}
-            superListenerField = f;
+        if (!superListenerFieldChecked) {
+            superListenerFieldChecked = true;
+            if (Build.VERSION.SDK_INT < 29) {
+                Field f = null;
+                try {
+                    f = PopupWindow.class.getDeclaredField("mOnScrollChangedListener");
+                    f.setAccessible(true);
+                } catch (Exception ignore) {}
+                superListenerField = f;
+            }
         }
         if (superListenerField != null) {
             try {

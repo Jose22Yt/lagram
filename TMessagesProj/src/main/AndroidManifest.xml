@@ -751,6 +751,12 @@
             android:process=":lagram_crash"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+        <!-- PushListenerController initializes FirebaseApp asynchronously on Utilities.globalQueue -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+
     </application>
 
 </manifest>

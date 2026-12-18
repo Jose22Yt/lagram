@@ -280,11 +280,13 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
 
         static {
             Field f = null;
-            try {
-                f = PopupWindow.class.getDeclaredField("mOnScrollChangedListener");
-                f.setAccessible(true);
-            } catch (NoSuchFieldException e) {
-                /* ignored */
+            if (Build.VERSION.SDK_INT < 29) {
+                try {
+                    f = PopupWindow.class.getDeclaredField("mOnScrollChangedListener");
+                    f.setAccessible(true);
+                } catch (NoSuchFieldException e) {
+                    /* ignored */
+                }
             }
             superListenerField = f;
         }

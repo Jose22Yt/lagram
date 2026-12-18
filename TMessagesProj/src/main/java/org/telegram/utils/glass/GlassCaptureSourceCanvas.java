@@ -47,6 +47,9 @@ public class GlassCaptureSourceCanvas {
 
     public interface Source extends GlassSource,
             GlassFadeBlurredDrawable.GlassFadeDownsampledSource {
+        long getChildNodeLayoutVersion();
+
+        void ensureChildNodesRecorded(float left, float top, float right, float bottom);
     }
 
     private static final int GLASS_DOWNSAMPLE = 4;
@@ -56,6 +59,9 @@ public class GlassCaptureSourceCanvas {
     private final ArrayList<Position> positions = new ArrayList<>();
 
     private int positionsCount;
+    private long childNodeLayoutVersion = 1L;
+    private int lastCaptureRootW = -1;
+    private int lastCaptureRootH = -1;
 
     private IBlur3Capture capture;
 
@@ -81,15 +87,22 @@ public class GlassCaptureSourceCanvas {
     }
 
     public void setPositions(GlassPositionsArray positionsArray) {
-        positionsCount = positionsArray.size();
+        final int newCount = positionsArray.size();
+        boolean layoutChanged = newCount != positionsCount;
+        positionsCount = newCount;
 
         while (positionsCount > positions.size()) {
             positions.add(new Position(positions.size()));
+            layoutChanged = true;
         }
 
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
-            position.set(positionsArray.get(a));
+            final RectF target = positionsArray.get(a);
+            if (!position.originalPosition.equals(target)) {
+                layoutChanged = true;
+            }
+            position.set(target);
             position.setDownsamples(
                     glassDownsample, frostedGlassDownsample, normalizationDownsample,
                     rawGlassRequested && !LagramThermalController.isWarmOrHot());
@@ -103,6 +116,9 @@ public class GlassCaptureSourceCanvas {
         for (int a = positionsCount, n = positions.size(); a < n; a++) {
             positions.get(a).discardDisplayLists();
         }
+        if (layoutChanged) {
+            childNodeLayoutVersion++;
+        }
     }
 
     public void discardDisplayLists() {
@@ -110,6 +126,7 @@ public class GlassCaptureSourceCanvas {
             positions.get(a).discardDisplayLists();
         }
         debugRenderNode.discardDisplayList();
+        childNodeLayoutVersion++;
     }
 
     private boolean allowDownsample;
@@ -153,6 +170,9 @@ public class GlassCaptureSourceCanvas {
         }
         final int newNorm = Math.max(newGlass, newFrosted);
         final boolean needPreBlur = rawGlassRequested && !LagramThermalController.isWarmOrHot();
+        if (glassDownsample != newGlass || frostedGlassDownsample != newFrosted || normalizationDownsample != newNorm) {
+            childNodeLayoutVersion++;
+        }
         glassDownsample = newGlass;
         frostedGlassDownsample = newFrosted;
         normalizationDownsample = newNorm;
@@ -228,6 +248,7 @@ public class GlassCaptureSourceCanvas {
         glassDownsampleOffsetY = newGlassY;
         frostedGlassDownsampleOffsetX = newFrostedX;
         frostedGlassDownsampleOffsetY = newFrostedY;
+        childNodeLayoutVersion++;
         for (int a = 0; a < positionsCount; a++) {
             positions.get(a).setOffsets(
                     glassDownsampleOffsetX,
@@ -245,6 +266,11 @@ public class GlassCaptureSourceCanvas {
         final int rootH = rootView.getHeight();
         if (rootW <= 0 || rootH <= 0) {
             return;
+        }
+        if (rootW != lastCaptureRootW || rootH != lastCaptureRootH) {
+            lastCaptureRootW = rootW;
+            lastCaptureRootH = rootH;
+            childNodeLayoutVersion++;
         }
         if (allowDownsample) {
             applyEffectiveDownsamples(false);
@@ -406,6 +432,21 @@ public class GlassCaptureSourceCanvas {
                     targetDownsample,
                     targetOriginX,
                     targetOriginY);
+        }
+
+        @Override
+        public long getChildNodeLayoutVersion() {
+            return childNodeLayoutVersion;
+        }
+
+        @Override
+        public void ensureChildNodesRecorded(float left, float top, float right, float bottom) {
+            for (int a = 0; a < positionsCount; a++) {
+                final Position position = positions.get(a);
+                if (position.originalPosition.intersects(left, top, right, bottom)) {
+                    position.ensureRecorded(index);
+                }
+            }
         }
     }
 
