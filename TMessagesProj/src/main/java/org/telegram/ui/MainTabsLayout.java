@@ -148,11 +148,6 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         invalidate();
         postOnAnimation(lagramTabLiquidTicker);
     }
-    @Override
-    protected void onDetachedFromWindow() {
-        stopLagramTabLiquidTransition(false);
-        super.onDetachedFromWindow();
-    }
 
     public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint) {
         boolean layoutChanged = !lagramCustomLayout || lagramLabelMode != labelMode || lagramWidthMode != widthMode;
@@ -1021,6 +1016,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void onDetachedFromWindow() {
+        stopLagramTabLiquidTransition(false);
         super.onDetachedFromWindow();
         AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
         selectedTabPositionOffsetX.cancel();
