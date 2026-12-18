@@ -242,7 +242,73 @@ public final class LagramMessageFocusController {
     public float scrollOffsetY;
     public float dismissDeltaY;
 
-    private ValueAnimator progressAnimator;
+    private boolean progressAnimRunning;
+    private boolean progressAnimDismissing;
+    private long progressAnimStartMs;
+    private long progressAnimDurationMs;
+    private float dismissStartBlur;
+    private float dismissStartClip;
+    private float dismissStartShift;
+    private final Runnable progressAnimTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!progressAnimRunning) {
+                return;
+            }
+            final long elapsed = android.os.SystemClock.uptimeMillis() - progressAnimStartMs;
+            final float raw = progressAnimDurationMs > 0L ? Math.min(1.0f, Math.max(0.0f, elapsed / (float) progressAnimDurationMs)) : 1.0f;
+            final float eased = CubicBezierInterpolator.EASE_BOTH.getInterpolation(raw);
+            if (!progressAnimDismissing) {
+                blurProgress = eased;
+                clipProgress = eased;
+                updateTranslations();
+                if (raw >= 1.0f) {
+                    progressAnimRunning = false;
+                } else if (containerView != null) {
+                    containerView.postOnAnimation(this);
+                } else {
+                    progressAnimRunning = false;
+                }
+            } else {
+                final float rem = 1.0f - eased;
+                blurProgress = dismissStartBlur * rem;
+                clipProgress = dismissStartClip * rem;
+                currentShiftY = dismissStartShift * rem;
+                updateTranslations();
+                if (raw >= 1.0f || containerView == null) {
+                    progressAnimRunning = false;
+                    finishDismissAnimation();
+                } else {
+                    containerView.postOnAnimation(this);
+                }
+            }
+        }
+    };
+    private void stopProgressAnimation() {
+        progressAnimRunning = false;
+        if (containerView != null) {
+            containerView.removeCallbacks(progressAnimTicker);
+        }
+    }
+    private void finishDismissAnimation() {
+        isActive = false;
+        isDismissing = false;
+        blurProgress = 0.0f;
+        clipProgress = 0.0f;
+        currentShiftY = 0.0f;
+        scrollOffsetY = 0.0f;
+        dismissDeltaY = 0.0f;
+        focusLayout = null;
+        targetCell = null;
+        chromeViews = null;
+        blurRenderer.release();
+        if (listView != null) {
+            listView.invalidate();
+        }
+        if (containerView != null) {
+            containerView.invalidate();
+        }
+    }
     SpringAnimation shiftSpring;
 
     private boolean applyTopFade;
@@ -481,16 +547,12 @@ public final class LagramMessageFocusController {
         chatList.invalidate();
         container.invalidate();
 
-        progressAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        progressAnimator.addUpdateListener(anim -> {
-            float val = (Float) anim.getAnimatedValue();
-            blurProgress = val;
-            clipProgress = val;
-            updateTranslations();
-        });
-        progressAnimator.setDuration((long) LagramConfig.getTransitionDurationMs(true));
-        progressAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
-        progressAnimator.start();
+        stopProgressAnimation();
+        progressAnimDismissing = false;
+        progressAnimStartMs = android.os.SystemClock.uptimeMillis();
+        progressAnimDurationMs = Math.max(1L, (long) LagramConfig.getTransitionDurationMs(true));
+        progressAnimRunning = true;
+        container.postOnAnimation(progressAnimTicker);
 
         if (hasFocusLayout && state.targetShiftY != 0.0f) {
             startShiftSpring(0.0f);
@@ -772,59 +834,27 @@ public final class LagramMessageFocusController {
         if (focusLayout != null) {
             focusLayout.stopScroll();
         }
-        if (progressAnimator != null) {
-            progressAnimator.removeAllListeners();
-            progressAnimator.cancel();
-        }
+        stopProgressAnimation();
         dismissDeltaY = currentContainerTransY - totalShift;
         scrollOffsetY = 0.0f;
         currentShiftY = totalShift;
-        final float startBlur = blurProgress;
-        final float startClip = clipProgress;
-        final float startShift = totalShift;
-
-        progressAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-        progressAnimator.addUpdateListener(anim -> {
-            float rem = 1.0f - (Float) anim.getAnimatedValue();
-            blurProgress = startBlur * rem;
-            clipProgress = startClip * rem;
-            currentShiftY = startShift * rem;
-            updateTranslations();
-        });
-        progressAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                progressAnimator = null;
-                isActive = false;
-                isDismissing = false;
-                blurProgress = 0.0f;
-                clipProgress = 0.0f;
-                currentShiftY = 0.0f;
-                scrollOffsetY = 0.0f;
-                dismissDeltaY = 0.0f;
-                focusLayout = null;
-                targetCell = null;
-                chromeViews = null;
-                blurRenderer.release();
-                if (listView != null) {
-                    listView.invalidate();
-                }
-                if (containerView != null) {
-                    containerView.invalidate();
-                }
-            }
-        });
-        progressAnimator.setDuration((long) LagramConfig.getTransitionDurationMs(false));
-        progressAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
-        progressAnimator.start();
+        dismissStartBlur = blurProgress;
+        dismissStartClip = clipProgress;
+        dismissStartShift = totalShift;
+        progressAnimDismissing = true;
+        progressAnimStartMs = android.os.SystemClock.uptimeMillis();
+        progressAnimDurationMs = Math.max(1L, (long) LagramConfig.getTransitionDurationMs(false));
+        progressAnimRunning = true;
+        if (containerView != null) {
+            containerView.postOnAnimation(progressAnimTicker);
+        } else {
+            progressAnimRunning = false;
+            finishDismissAnimation();
+        }
     }
 
     public void reset() {
-        if (progressAnimator != null) {
-            progressAnimator.removeAllListeners();
-            progressAnimator.cancel();
-            progressAnimator = null;
-        }
+        stopProgressAnimation();
         if (shiftSpring != null) {
             shiftSpring.cancel();
             shiftSpring = null;

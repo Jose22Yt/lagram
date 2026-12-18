@@ -493,7 +493,29 @@ public final class LagramSettingsComponents {
             private final Paint.FontMetrics fontMetrics = new Paint.FontMetrics();
             private boolean selected;
             private float progress;
-            private ValueAnimator animator;
+            private float animFrom;
+            private float animTo;
+            private long animStartMs;
+            private boolean animRunning;
+            private final Runnable animTicker = new Runnable() {
+                @Override
+                public void run() {
+                    if (!animRunning || !isAttachedToWindow()) {
+                        animRunning = false;
+                        return;
+                    }
+                    final long elapsed = android.os.SystemClock.uptimeMillis() - animStartMs;
+                    final float raw = Math.min(1f, Math.max(0f, elapsed / 220f));
+                    final float eased = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(raw);
+                    progress = animFrom + (animTo - animFrom) * eased;
+                    invalidate();
+                    if (raw >= 1f) {
+                        animRunning = false;
+                    } else {
+                        postOnAnimation(this);
+                    }
+                }
+            };
 
             PillButton(Context context, Theme.ResourcesProvider resourcesProvider) {
                 super(context);
@@ -523,32 +545,25 @@ public final class LagramSettingsComponents {
                     return;
                 }
                 this.selected = sel;
-                if (animator != null) {
-                    animator.cancel();
-                    animator = null;
-                }
+                removeCallbacks(animTicker);
+                animRunning = false;
                 float target = sel ? 1f : 0f;
-                if (!animated) {
+                if (!animated || !isAttachedToWindow()) {
                     progress = target;
                     invalidate();
                     return;
                 }
-                animator = ValueAnimator.ofFloat(progress, target);
-                animator.setDuration(220);
-                animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                animator.addUpdateListener(a -> {
-                    progress = (float) a.getAnimatedValue();
-                    invalidate();
-                });
-                animator.start();
+                animFrom = progress;
+                animTo = target;
+                animStartMs = android.os.SystemClock.uptimeMillis();
+                animRunning = true;
+                postOnAnimation(animTicker);
             }
 
             @Override
             protected void onDetachedFromWindow() {
-                if (animator != null) {
-                    animator.cancel();
-                    animator = null;
-                }
+                removeCallbacks(animTicker);
+                animRunning = false;
                 progress = selected ? 1f : 0f;
                 super.onDetachedFromWindow();
             }

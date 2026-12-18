@@ -1978,7 +1978,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(s, dpf2(21f), vertGap);
                     final boolean night = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundWhite)) < 0.5f;
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidVerticalBridge(
-                            canvas, lockLiquidRect, halfW, cx, anchorCy, anchorR, kMeta, night, lockLiquidBlend
+                            canvas, lockLiquidRect, halfW, cx, anchorCy, anchorR, kMeta, night, lockLiquidBlend * 0.68f
                     );
                 }
             }
@@ -1987,10 +1987,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             rectF.set(cx - dpf2(18), lockY + dy, cx + dpf2(18), lockY + dy + lockSize);
 
             if (useGlassDesign) { // [DICTATION] floating-pill style that reads over light bubbles too
-                final float floatPillAlpha = 1f - lockLiquidBlend;
-                if (floatPillAlpha > 0.01f) {
-                    drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, floatPillAlpha);
-                }
+                drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, 1f);
             } else if (lockBackgroundDrawable != null){
                 lockBackgroundDrawable.setBounds(
                         (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
