@@ -263,47 +263,41 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         // 2. Preview Card (real theme wallpaper + date header + real ChatMessageCells + footer)
         // NOTE: LayoutHelper.createLinear expects DP (not px) — passing px multiplies by density twice!
         previewContainer = new PreviewCanvasFrame(context);
+        previewContainer.setElevation(dp(4));
         int displayHeightDp = Math.round(AndroidUtilities.displaySize.y / Math.max(1f, AndroidUtilities.density));
-        int previewHeightDp = Math.max(260, Math.min(430, Math.round(displayHeightDp * 0.50f)));
-        root.addView(previewContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, previewHeightDp, 16, 4, 16, 8));
+        int previewHeightDp = Math.max(290, Math.min(460, Math.round(displayHeightDp * 0.54f)));
+        root.addView(previewContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, previewHeightDp, 16, 4, 16, 14));
 
-        // Subtle helper hint under preview
-        TextView hintView = new TextView(context);
-        hintView.setText(LocaleController.getString(R.string.LagramScreenshotEditHint));
-        hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        hintView.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
-        hintView.setGravity(Gravity.CENTER);
-        root.addView(hintView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 10));
-
-        // 3. Theme Circles Strip
+        // 3. Theme Circles Strip (directly below preview card, matching reference)
         themesRecycler = new RecyclerView(context);
         themesRecycler.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false));
+        themesRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
         themesRecycler.setClipToPadding(false);
-        themesRecycler.setPadding(dp(16), dp(2), dp(16), dp(2));
+        themesRecycler.setPadding(dp(14), dp(2), dp(14), dp(2));
         themesAdapter = new ThemesAdapter();
         themesRecycler.setAdapter(themesAdapter);
-        root.addView(themesRecycler, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56, 0, 0, 0, 12));
+        root.addView(themesRecycler, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 0, 0, 14));
 
         // 4. Bottom Action Row: [Share Screen / Share N Screens] + [Save to Gallery]
         LinearLayout actionRow = new LinearLayout(context);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         actionRow.setGravity(Gravity.CENTER_VERTICAL);
-        actionRow.setPadding(dp(16), 0, dp(16), dp(4));
+        actionRow.setPadding(dp(16), 0, dp(16), dp(6));
 
         shareButton = new TextView(context);
         shareButton.setGravity(Gravity.CENTER);
-        shareButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        shareButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
         shareButton.setTypeface(AndroidUtilities.bold());
         shareButton.setTextColor(0xFFFFFFFF);
         shareButton.setOnClickListener(v -> exportAndShare(false));
-        actionRow.addView(shareButton, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 10, 0));
+        actionRow.addView(shareButton, LayoutHelper.createLinear(0, 50, 1f, 0, 0, 10, 0));
 
         saveButton = new ImageView(context);
         saveButton.setScaleType(ImageView.ScaleType.CENTER);
         saveButton.setImageResource(R.drawable.msg_download);
         saveButton.setContentDescription(LocaleController.getString(R.string.SaveToGallery));
         saveButton.setOnClickListener(v -> exportAndShare(true));
-        actionRow.addView(saveButton, LayoutHelper.createLinear(48, 48));
+        actionRow.addView(saveButton, LayoutHelper.createLinear(50, 50));
 
         root.addView(actionRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -338,7 +332,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     private void updateButtonStyles() {
         int accent = themeProvider.getAccentColor();
         GradientDrawable primaryBg = new GradientDrawable();
-        primaryBg.setCornerRadius(dp(24));
+        primaryBg.setCornerRadius(dp(25));
         primaryBg.setColor(accent);
         shareButton.setBackground(primaryBg);
 
@@ -877,26 +871,79 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
         Paint coverPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         coverPaint.setColor(bgColor);
+        RectF patchRect = new RectF();
 
-        for (int i = 0; i < item.redactedRanges.size(); i++) {
-            int[] range = item.redactedRanges.get(i);
-            float startFrac = Math.max(0f, Math.min(1f, range[0] / (float) totalLen));
-            float endFrac = Math.max(startFrac + 0.06f, Math.min(1f, range[1] / (float) totalLen));
-            float ry1 = bt + (bb - bt) * startFrac * 0.65f;
-            float ry2 = Math.min(bb, Math.max(ry1 + dp(18), bt + (bb - bt) * endFrac));
-            float rx1 = bx + (br - bx) * (startFrac * 0.35f);
-            float rx2 = Math.min(br, Math.max(rx1 + dp(48), bx + (br - bx) * Math.min(1f, endFrac + 0.25f)));
+        ArrayList<MessageObject.TextLayoutBlock> blocks = cell.getMessageObject() != null
+                ? cell.getMessageObject().textLayoutBlocks
+                : null;
+        boolean drewExact = false;
+        if (blocks != null && !blocks.isEmpty()) {
+            for (int i = 0; i < item.redactedRanges.size(); i++) {
+                int[] range = item.redactedRanges.get(i);
+                int rStart = range[0];
+                int rEnd = range[1];
+                for (int b = 0; b < blocks.size(); b++) {
+                    MessageObject.TextLayoutBlock block = blocks.get(b);
+                    if (block == null || block.textLayout == null) continue;
+                    int bStart = block.charactersOffset;
+                    int bEnd = block.charactersEnd;
+                    if (rEnd <= bStart || rStart >= bEnd) continue;
+                    int localStart = Math.max(0, rStart - bStart);
+                    int localEnd = Math.min(block.textLayout.getText().length(), rEnd - bStart);
+                    if (localEnd <= localStart) continue;
 
-            canvas.drawRoundRect(new RectF(rx1, ry1, rx2, ry2), dp(6), dp(6), coverPaint);
-
-            int dotCount = (int) Math.max(24, ((rx2 - rx1) * (ry2 - ry1)) / dp(14));
-            dotCount = Math.min(dotCount, 260);
-            for (int d = 0; d < dotCount; d++) {
-                float px = rx1 + rnd.nextFloat() * (rx2 - rx1);
-                float py = ry1 + rnd.nextFloat() * (ry2 - ry1);
-                dotPaint.setAlpha(70 + rnd.nextInt(145));
-                canvas.drawCircle(px, py, dp(0.75f + rnd.nextFloat() * 0.9f), dotPaint);
+                    float blockTop = cell.textY + block.textYOffset(blocks);
+                    int lineStart = block.textLayout.getLineForOffset(localStart);
+                    int lineEnd = block.textLayout.getLineForOffset(Math.max(localStart, localEnd - 1));
+                    for (int line = lineStart; line <= lineEnd; line++) {
+                        int segStart = (line == lineStart) ? localStart : block.textLayout.getLineStart(line);
+                        int segEnd = (line == lineEnd) ? localEnd : block.textLayout.getLineVisibleEnd(line);
+                        float x1 = cell.textX + block.textLayout.getPrimaryHorizontal(segStart);
+                        float x2 = (line == lineEnd)
+                                ? cell.textX + block.textLayout.getPrimaryHorizontal(segEnd)
+                                : cell.textX + block.textLayout.getLineRight(line);
+                        float rx1 = Math.max(bx, Math.min(x1, x2) - dp(2));
+                        float rx2 = Math.min(br, Math.max(x1, x2) + dp(2));
+                        float ry1 = blockTop + block.textLayout.getLineTop(line) - dp(1);
+                        float ry2 = blockTop + block.textLayout.getLineBottom(line) + dp(1);
+                        if (rx2 - rx1 < dp(8)) {
+                            rx2 = Math.min(br, rx1 + dp(12));
+                        }
+                        if (rx2 <= rx1 || ry2 <= ry1) continue;
+                        patchRect.set(rx1, ry1, rx2, ry2);
+                        drawDustPatch(canvas, patchRect, coverPaint, dotPaint, rnd);
+                        drewExact = true;
+                    }
+                }
             }
+        }
+
+        if (!drewExact) {
+            for (int i = 0; i < item.redactedRanges.size(); i++) {
+                int[] range = item.redactedRanges.get(i);
+                float startFrac = Math.max(0f, Math.min(1f, range[0] / (float) totalLen));
+                float endFrac = Math.max(startFrac + 0.06f, Math.min(1f, range[1] / (float) totalLen));
+                float ry1 = bt + (bb - bt) * startFrac * 0.65f;
+                float ry2 = Math.min(bb, Math.max(ry1 + dp(18), bt + (bb - bt) * endFrac));
+                float rx1 = bx + (br - bx) * (startFrac * 0.35f);
+                float rx2 = Math.min(br, Math.max(rx1 + dp(48), bx + (br - bx) * Math.min(1f, endFrac + 0.25f)));
+                patchRect.set(rx1, ry1, rx2, ry2);
+                drawDustPatch(canvas, patchRect, coverPaint, dotPaint, rnd);
+            }
+        }
+    }
+
+    private void drawDustPatch(Canvas canvas, RectF rect, Paint coverPaint, Paint dotPaint, Random rnd) {
+        canvas.drawRoundRect(rect, dp(5), dp(5), coverPaint);
+        float w = rect.width();
+        float h = rect.height();
+        int dotCount = (int) Math.max(20, (w * h) / dp(11));
+        dotCount = Math.min(dotCount, 240);
+        for (int d = 0; d < dotCount; d++) {
+            float px = rect.left + rnd.nextFloat() * w;
+            float py = rect.top + rnd.nextFloat() * h;
+            dotPaint.setAlpha(75 + rnd.nextInt(145));
+            canvas.drawCircle(px, py, dp(0.75f + rnd.nextFloat() * 0.85f), dotPaint);
         }
     }
 
@@ -929,7 +976,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(0, dp(10), 0, dp(14));
 
-        // Header: [X]  Share with
+        // Header: [X]  Share with / dynamic recipient subtitle
         FrameLayout header = new FrameLayout(ctx);
         header.setPadding(dp(14), dp(4), dp(14), dp(10));
 
@@ -937,56 +984,106 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         closeBtn.setOnClickListener(v -> shareSheet.dismiss());
         header.addView(closeBtn, LayoutHelper.createFrame(36, 36, Gravity.LEFT | Gravity.CENTER_VERTICAL));
 
+        LinearLayout shareTitleBox = new LinearLayout(ctx);
+        shareTitleBox.setOrientation(LinearLayout.VERTICAL);
+        shareTitleBox.setGravity(Gravity.CENTER);
+
         TextView titleView = new TextView(ctx);
         titleView.setText(LocaleController.getString(R.string.LagramScreenshotShareWith));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
-        header.addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        shareTitleBox.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView shareSubtitleView = new TextView(ctx);
+        shareSubtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        shareSubtitleView.setTextColor(0xFF8E8E93);
+        shareSubtitleView.setSingleLine(true);
+        shareSubtitleView.setEllipsize(TextUtils.TruncateAt.END);
+        shareTitleBox.addView(shareSubtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
+
+        header.addView(shareTitleBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 44, 0, 44, 0));
         container.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        // Search input
+        // Search pill with icon (matching reference 00:23-00:24)
+        LinearLayout searchWrap = new LinearLayout(ctx);
+        searchWrap.setOrientation(LinearLayout.HORIZONTAL);
+        searchWrap.setGravity(Gravity.CENTER_VERTICAL);
+        searchWrap.setPadding(dp(12), 0, dp(12), 0);
+        GradientDrawable searchBg = new GradientDrawable();
+        searchBg.setCornerRadius(dp(20));
+        searchBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
+        searchWrap.setBackground(searchBg);
+
+        ImageView searchIcon = new ImageView(ctx);
+        searchIcon.setImageResource(R.drawable.msg_search);
+        searchIcon.setColorFilter(new PorterDuffColorFilter(0xFF8E8E93, PorterDuff.Mode.SRC_IN));
+        searchWrap.addView(searchIcon, LayoutHelper.createLinear(18, 18, 0, 0, 8, 0));
+
         EditText searchInput = new EditText(ctx);
         searchInput.setHint(LocaleController.getString(R.string.Search));
-        searchInput.setHintTextColor(isDark ? 0xFF8E8E93 : 0xFF8E8E93);
+        searchInput.setHintTextColor(0xFF8E8E93);
         searchInput.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
         searchInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
         searchInput.setSingleLine(true);
-        searchInput.setPadding(dp(14), dp(9), dp(14), dp(9));
-        GradientDrawable searchBg = new GradientDrawable();
-        searchBg.setCornerRadius(dp(18));
-        searchBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
-        searchInput.setBackground(searchBg);
-        container.addView(searchInput, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 16, 0, 16, 12));
+        searchInput.setBackground(null);
+        searchInput.setPadding(0, dp(8), 0, dp(8));
+        searchWrap.addView(searchInput, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
+        container.addView(searchWrap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 16, 0, 16, 12));
 
-        // Caption & Send button (declared early for adapter updates)
+        // Caption & Send button with circular counter badge (matching reference 00:24)
         EditText captionInput = new EditText(ctx);
         captionInput.setHint(LocaleController.getString(R.string.AddCaption));
-        captionInput.setHintTextColor(isDark ? 0xFF8E8E93 : 0xFF8E8E93);
+        captionInput.setHintTextColor(0xFF8E8E93);
         captionInput.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
         captionInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
         captionInput.setMaxLines(2);
-        captionInput.setPadding(dp(14), dp(9), dp(14), dp(9));
+        captionInput.setPadding(dp(14), dp(10), dp(14), dp(10));
         GradientDrawable capBg = new GradientDrawable();
-        capBg.setCornerRadius(dp(18));
+        capBg.setCornerRadius(dp(20));
         capBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
         captionInput.setBackground(capBg);
 
-        TextView sendBtn = new TextView(ctx);
+        LinearLayout sendBtn = new LinearLayout(ctx);
+        sendBtn.setOrientation(LinearLayout.HORIZONTAL);
         sendBtn.setGravity(Gravity.CENTER);
-        sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        sendBtn.setTypeface(AndroidUtilities.bold());
-        sendBtn.setTextColor(0xFFFFFFFF);
         GradientDrawable sendBg = new GradientDrawable();
-        sendBg.setCornerRadius(dp(24));
+        sendBg.setCornerRadius(dp(25));
         sendBg.setColor(themeProvider.getAccentColor());
         sendBtn.setBackground(sendBg);
 
+        TextView sendLabel = new TextView(ctx);
+        sendLabel.setText(LocaleController.getString(R.string.Send));
+        sendLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+        sendLabel.setTypeface(AndroidUtilities.bold());
+        sendLabel.setTextColor(0xFFFFFFFF);
+        sendBtn.addView(sendLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        TextView sendCountBadge = new TextView(ctx);
+        sendCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        sendCountBadge.setTypeface(AndroidUtilities.bold());
+        sendCountBadge.setTextColor(themeProvider.getAccentColor());
+        sendCountBadge.setGravity(Gravity.CENTER);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setShape(GradientDrawable.OVAL);
+        badgeBg.setColor(0xFFFFFFFF);
+        sendCountBadge.setBackground(badgeBg);
+        sendBtn.addView(sendCountBadge, LayoutHelper.createLinear(21, 21, 7, 0, 0, 0));
+
         Runnable updateSendBtn = () -> {
             int n = selectedIds.size();
-            sendBtn.setText(n > 0 ? LocaleController.getString(R.string.Send) + " (" + n + ")" : LocaleController.getString(R.string.Send));
             sendBtn.setEnabled(n > 0);
             sendBtn.setAlpha(n > 0 ? 1f : 0.45f);
+            if (n > 0) {
+                sendCountBadge.setVisibility(View.VISIBLE);
+                sendCountBadge.setText(String.valueOf(n));
+                long firstId = selectedIds.iterator().next();
+                String firstName = resolveDialogDisplayName(firstId);
+                shareSubtitleView.setText(n == 1 ? firstName : firstName + " +" + (n - 1));
+            } else {
+                sendCountBadge.setVisibility(View.GONE);
+                shareSubtitleView.setText(LocaleController.getString(R.string.SelectChats));
+            }
         };
         updateSendBtn.run();
 
@@ -1013,6 +1110,19 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 View checkRing = new View(parent.getContext());
                 avaWrap.addView(checkRing, LayoutHelper.createFrame(58, 58, Gravity.CENTER));
 
+                ImageView checkBadge = new ImageView(parent.getContext());
+                checkBadge.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                checkBadge.setImageResource(R.drawable.msg_select);
+                checkBadge.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
+                checkBadge.setPadding(dp(3), dp(3), dp(3), dp(3));
+                GradientDrawable checkBadgeBg = new GradientDrawable();
+                checkBadgeBg.setShape(GradientDrawable.OVAL);
+                checkBadgeBg.setColor(themeProvider.getAccentColor());
+                checkBadgeBg.setStroke(dp(2), isDark ? 0xFF141417 : 0xFFFFFFFF);
+                checkBadge.setBackground(checkBadgeBg);
+                checkBadge.setVisibility(View.GONE);
+                avaWrap.addView(checkBadge, LayoutHelper.createFrame(20, 20, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, 1, 1));
+
                 cell.addView(avaWrap, LayoutHelper.createLinear(60, 60));
 
                 TextView nameTv = new TextView(parent.getContext());
@@ -1028,7 +1138,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 ring.setShape(GradientDrawable.OVAL);
                 ring.setStroke(dp(2.5f), themeProvider.getAccentColor());
                 ring.setColor(0x00000000);
-                cell.setTag(new Object[]{ava, checkRing, nameTv, ad, ring});
+                cell.setTag(new Object[]{ava, checkRing, nameTv, ad, ring, checkBadge});
                 return new RecyclerListView.Holder(cell);
             }
 
@@ -1041,6 +1151,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 TextView nameTv = (TextView) refs[2];
                 AvatarDrawable ad = (AvatarDrawable) refs[3];
                 GradientDrawable ring = (GradientDrawable) refs[4];
+                ImageView checkBadge = (ImageView) refs[5];
                 if (did == selfId) {
                     ad.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
                     ava.setImageDrawable(ad);
@@ -1060,10 +1171,12 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 boolean isSel = selectedIds.contains(did);
                 if (isSel) {
                     checkRing.setBackground(ring);
-                    ava.setScaleX(0.90f);
-                    ava.setScaleY(0.90f);
+                    checkBadge.setVisibility(View.VISIBLE);
+                    ava.setScaleX(0.92f);
+                    ava.setScaleY(0.92f);
                 } else {
                     checkRing.setBackground(null);
+                    checkBadge.setVisibility(View.GONE);
                     ava.setScaleX(1f);
                     ava.setScaleY(1f);
                 }
@@ -1407,7 +1520,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         @Override
         public ThemeVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             ThemeSwatchView swatch = new ThemeSwatchView(parent.getContext());
-            swatch.setLayoutParams(new RecyclerView.LayoutParams(dp(48), dp(48)));
+            swatch.setLayoutParams(new RecyclerView.LayoutParams(dp(44), dp(44)));
             ThemeVH vh = new ThemeVH(swatch);
             swatch.setOnClickListener(v -> {
                 int pos = vh.getAdapterPosition();
@@ -1471,8 +1584,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         protected void onDraw(Canvas canvas) {
             float cx = getWidth() * 0.5f;
             float cy = getHeight() * 0.5f;
-            float outerR = Math.min(cx, cy) - dp(3);
-            float innerR = selected ? outerR - dp(4.2f) : outerR - dp(1.5f);
+            float outerR = Math.min(cx, cy) - dp(2.5f);
+            float innerR = selected ? outerR - dp(3.4f) : outerR - dp(1.2f);
 
             if (cachedShader == null || cachedW != getWidth() || cachedH != getHeight()) {
                 cachedShader = new LinearGradient(
