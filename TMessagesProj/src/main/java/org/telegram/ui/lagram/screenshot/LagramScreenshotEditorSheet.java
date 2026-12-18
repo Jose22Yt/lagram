@@ -101,15 +101,17 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
         void toggleRedactedRange(int currentAccount, int start, int end) {
             if (start < 0 || end <= start) return;
-            for (int i = 0; i < redactedRanges.size(); i++) {
+            boolean removedOverlap = false;
+            for (int i = redactedRanges.size() - 1; i >= 0; i--) {
                 int[] r = redactedRanges.get(i);
-                if (r[0] == start && r[1] == end) {
+                if (r[0] < end && start < r[1]) {
                     redactedRanges.remove(i);
-                    rebuildWorkingCopy(currentAccount);
-                    return;
+                    removedOverlap = true;
                 }
             }
-            redactedRanges.add(new int[]{start, end});
+            if (!removedOverlap) {
+                redactedRanges.add(new int[]{start, end});
+            }
             rebuildWorkingCopy(currentAccount);
         }
 
@@ -180,7 +182,6 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     private RecyclerView themesRecycler;
     private ThemesAdapter themesAdapter;
     private TextView shareButton;
-    private ImageView saveButton;
     private int selectedThemeIndex = 0;
     private boolean exporting = false;
 
@@ -222,16 +223,16 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         Context context = chatActivity.getParentActivity();
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(0, dp(10), 0, dp(14));
+        root.setPadding(0, dp(16), 0, dp(16));
 
-        // 1. Header: [X]   Share it beautifully / N screenshots   [Sun/Moon]
+        // 1. Header (44dp circular glass buttons, 16dp side inset, 22dp bottom gap — exact PostShareImageScreen layout)
         FrameLayout header = new FrameLayout(context);
-        header.setPadding(dp(14), dp(4), dp(14), dp(10));
+        header.setPadding(dp(16), 0, dp(16), 0);
 
-        ImageView closeBtn = createCircleIconButton(context, R.drawable.msg_close);
+        ImageView closeBtn = createCircleIconButton(context, R.drawable.msg_close, 22f);
         closeBtn.setContentDescription(LocaleController.getString(R.string.Close));
         closeBtn.setOnClickListener(v -> dismiss());
-        header.addView(closeBtn, LayoutHelper.createFrame(38, 38, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        header.addView(closeBtn, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.CENTER_VERTICAL));
 
         LinearLayout titleBox = new LinearLayout(context);
         titleBox.setOrientation(LinearLayout.VERTICAL);
@@ -247,59 +248,56 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         titleBox.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         subtitleView = new TextView(context);
-        subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+        subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
         subtitleView.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
         subtitleView.setSingleLine(true);
         titleBox.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
-        header.addView(titleBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 48, 0, 48, 0));
+        header.addView(titleBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 52, 0, 52, 0));
 
-        dayNightButton = createCircleIconButton(context, initialDark ? R.drawable.menu_lightbulb : R.drawable.menu_night_mode_24);
+        dayNightButton = createCircleIconButton(context, initialDark ? R.drawable.menu_lightbulb : R.drawable.menu_night_mode_24, 22f);
         dayNightButton.setContentDescription(LocaleController.getString(R.string.LagramScreenshotToggleDayNight));
         dayNightButton.setOnClickListener(v -> toggleDayNight());
-        header.addView(dayNightButton, LayoutHelper.createFrame(38, 38, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        header.addView(dayNightButton, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
-        root.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        root.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0, 0, 0, 22));
 
-        // 2. Preview Card (real theme wallpaper + date header + real ChatMessageCells + footer)
+        // 2. Preview Card: blockWidth = screenWidth - 32dp, blockHeight = blockWidth + 40dp (clamped to fit sheet cleanly)
         // NOTE: LayoutHelper.createLinear expects DP (not px) — passing px multiplies by density twice!
         previewContainer = new PreviewCanvasFrame(context);
-        previewContainer.setElevation(dp(4));
-        int displayHeightDp = Math.round(AndroidUtilities.displaySize.y / Math.max(1f, AndroidUtilities.density));
-        int previewHeightDp = Math.max(290, Math.min(460, Math.round(displayHeightDp * 0.54f)));
-        root.addView(previewContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, previewHeightDp, 16, 4, 16, 14));
+        float density = Math.max(1f, AndroidUtilities.density);
+        int displayWidthDp = Math.round(AndroidUtilities.displaySize.x / density);
+        int displayHeightDp = Math.round(AndroidUtilities.displaySize.y / density);
+        int blockWidthDp = Math.max(260, displayWidthDp - 32);
+        int desiredHeightDp = blockWidthDp + 40;
+        int maxAllowedHeightDp = Math.max(280, displayHeightDp - 290);
+        int previewHeightDp = Math.min(desiredHeightDp, maxAllowedHeightDp);
+        root.addView(previewContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, previewHeightDp, 16, 0, 16, 20));
 
-        // 3. Theme Circles Strip (directly below preview card, matching reference)
+        // 3. Theme Circles Strip (40dp swatches, 4dp spacing, 14dp side padding, 16dp bottom gap)
         themesRecycler = new RecyclerView(context);
         themesRecycler.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false));
         themesRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
         themesRecycler.setClipToPadding(false);
-        themesRecycler.setPadding(dp(14), dp(2), dp(14), dp(2));
+        themesRecycler.setPadding(dp(12), 0, dp(12), 0);
         themesAdapter = new ThemesAdapter();
         themesRecycler.setAdapter(themesAdapter);
-        root.addView(themesRecycler, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 0, 0, 14));
+        root.addView(themesRecycler, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 0, 0, 0, 16));
 
-        // 4. Bottom Action Row: [Share Screen / Share N Screens] + [Save to Gallery]
-        LinearLayout actionRow = new LinearLayout(context);
-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionRow.setGravity(Gravity.CENTER_VERTICAL);
-        actionRow.setPadding(dp(16), 0, dp(16), dp(6));
+        // 4. Thin 1px horizontal separator (16dp side inset, 20dp bottom gap — exact PostShareImageScreen layout)
+        View separatorView = new View(context);
+        separatorView.setBackgroundColor(Theme.isCurrentThemeDark() ? 0x1FFFFFFF : 0x1A000000);
+        LinearLayout.LayoutParams sepLp = LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 16, 0, 16, 20);
+        sepLp.height = Math.max(1, (int) Math.ceil(density * 0.5f));
+        root.addView(separatorView, sepLp);
 
+        // 5. Primary full-width pill button: Share Screen / Share N Screens (52dp height, 26dp radius, 24dp side inset)
         shareButton = new TextView(context);
         shareButton.setGravity(Gravity.CENTER);
-        shareButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+        shareButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
         shareButton.setTypeface(AndroidUtilities.bold());
         shareButton.setTextColor(0xFFFFFFFF);
         shareButton.setOnClickListener(v -> exportAndShare(false));
-        actionRow.addView(shareButton, LayoutHelper.createLinear(0, 50, 1f, 0, 0, 10, 0));
-
-        saveButton = new ImageView(context);
-        saveButton.setScaleType(ImageView.ScaleType.CENTER);
-        saveButton.setImageResource(R.drawable.msg_download);
-        saveButton.setContentDescription(LocaleController.getString(R.string.SaveToGallery));
-        saveButton.setOnClickListener(v -> exportAndShare(true));
-        actionRow.addView(saveButton, LayoutHelper.createLinear(50, 50));
-
-        root.addView(actionRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        root.addView(shareButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 24, 0, 24, 4));
 
         setCustomView(root);
         updateButtonStyles();
@@ -311,7 +309,15 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         return Theme.isCurrentThemeDark() ? 0xFF121214 : 0xFFFFFFFF;
     }
 
-    private ImageView createCircleIconButton(Context context, int iconRes) {
+    private int getSheetAccentColor() {
+        int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+        if (Color.alpha(accent) == 0) {
+            accent = 0xFF007AFF;
+        }
+        return accent;
+    }
+
+    private ImageView createCircleIconButton(Context context, int iconRes, float radiusDp) {
         ImageView btn = new ImageView(context);
         btn.setScaleType(ImageView.ScaleType.CENTER);
         btn.setImageResource(iconRes);
@@ -322,7 +328,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 btn,
                 isDark ? 0xFF1F2024 : 0xFFF2F3F7,
                 isDark ? 0xD925272C : 0xE6F4F5F8,
-                19f,
+                radiusDp,
                 true,
                 resourcesProvider
         );
@@ -330,25 +336,10 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     }
 
     private void updateButtonStyles() {
-        int accent = themeProvider.getAccentColor();
         GradientDrawable primaryBg = new GradientDrawable();
-        primaryBg.setCornerRadius(dp(25));
-        primaryBg.setColor(accent);
+        primaryBg.setCornerRadius(dp(26));
+        primaryBg.setColor(getSheetAccentColor());
         shareButton.setBackground(primaryBg);
-
-        boolean isDark = Theme.isCurrentThemeDark();
-        LagramGlassSurface.apply(
-                saveButton,
-                isDark ? 0xFF1F2024 : 0xFFF2F3F7,
-                isDark ? 0xD925272C : 0xE6F4F5F8,
-                24f,
-                true,
-                resourcesProvider
-        );
-        saveButton.setColorFilter(new PorterDuffColorFilter(
-                Theme.isCurrentThemeDark() ? 0xFFFFFFFF : 0xFF1C1C1E,
-                PorterDuff.Mode.SRC_IN
-        ));
     }
 
     private void toggleDayNight() {
@@ -442,8 +433,6 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         boolean hasItems = msgCount > 0;
         shareButton.setEnabled(hasItems);
         shareButton.setAlpha(hasItems ? 1f : 0.45f);
-        saveButton.setEnabled(hasItems);
-        saveButton.setAlpha(hasItems ? 1f : 0.45f);
     }
 
     private boolean isTopNear(int position) {
@@ -535,7 +524,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             int en = Math.max(selectableArea.getSelectionStart(), selectableArea.getSelectionEnd());
             if (en > st) {
                 item.toggleRedactedRange(currentAccount, st, en);
-                messagesAdapter.notifyItemChanged(position);
+                messagesAdapter.notifyItemChanged(position + 1);
                 selectableArea.clearFocus();
             }
         });
@@ -583,7 +572,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             chip.setOnClickListener(v -> {
                 item.toggleRedactedRange(currentAccount, span[0], span[1]);
                 styleWordChip(chip, isRangeRedacted(item, span[0], span[1]));
-                messagesAdapter.notifyItemChanged(position);
+                messagesAdapter.notifyItemChanged(position + 1);
             });
             currentRow.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
             usedWidth += chipW;
@@ -599,7 +588,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         if (!item.redactedRanges.isEmpty()) {
             builder.setNeutralButton(LocaleController.getString(R.string.LagramScreenshotRestoreText), (d, w) -> {
                 item.clearRedactions(currentAccount);
-                messagesAdapter.notifyItemChanged(position);
+                messagesAdapter.notifyItemChanged(position + 1);
             });
         }
         builder.show();
@@ -608,7 +597,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     private boolean isRangeRedacted(EditableItem item, int start, int end) {
         for (int i = 0; i < item.redactedRanges.size(); i++) {
             int[] r = item.redactedRanges.get(i);
-            if (r[0] == start && r[1] == end) return true;
+            if (r[0] < end && start < r[1]) return true;
         }
         return false;
     }
@@ -635,15 +624,14 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         if (exporting || items.isEmpty()) return;
         exporting = true;
         shareButton.setAlpha(0.65f);
-        saveButton.setAlpha(0.65f);
 
         final Context context = getContext();
         final int targetWidth = Math.min(MAX_EXPORT_HEIGHT_PX, Math.max(dp(360), AndroidUtilities.displaySize.x));
         final int maxPageHeight = Math.min(MAX_EXPORT_HEIGHT_PX, Math.max(dp(640), AndroidUtilities.displaySize.y));
-        final int topPad = dp(18);
+        final int topPad = dp(8);
         final int headerHeight = dp(34);
-        final int footerHeight = dp(38);
-        final int bottomPad = dp(12);
+        final int footerHeight = dp(20);
+        final int bottomPad = dp(24); // footerBottomInset 12dp + footerSpacing 12dp
         final int availableBubblesHeight = Math.max(dp(240), maxPageHeight - topPad - headerHeight - footerHeight - bottomPad);
 
         // 1. Measure all bubbles at full screen width on UI thread
@@ -718,8 +706,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                     y += cellHeights.get(idx);
                 }
 
-                // Footer ("Lagram" + plane icon in incoming bubble tint)
-                drawFooterOnCanvas(canvas, targetWidth, pageH - footerHeight - dp(2), footerHeight);
+                // Footer ("Lagram" + Telegram plane logo in incoming bubble tint, 12dp bottom inset, 20dp side inset)
+                drawFooterOnCanvas(canvas, targetWidth, pageH - footerHeight - dp(12), footerHeight);
                 renderedBitmaps.add(bmp);
             } catch (Throwable e) {
                 FileLog.e(e);
@@ -729,7 +717,6 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         if (renderedBitmaps.isEmpty()) {
             exporting = false;
             shareButton.setAlpha(1f);
-            saveButton.setAlpha(1f);
             return;
         }
 
@@ -776,7 +763,6 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             AndroidUtilities.runOnUIThread(() -> {
                 exporting = false;
                 if (shareButton != null) shareButton.setAlpha(1f);
-                if (saveButton != null) saveButton.setAlpha(1f);
                 if (!isShowing() || renderedPaths.isEmpty() || parentChat.getParentActivity() == null) {
                     return;
                 }
@@ -814,34 +800,95 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         canvas.drawText(dateText, left + dp(10), textY, textPaint);
     }
 
+    private static Path buildTelegramPlanePath(float width, float height) {
+        // Exact 19x15 Telegram paper-plane SVG geometry from PostShareIcons.telegramLogo
+        float sx = width / 19.0f;
+        float sy = height / 15.0f;
+        Path p = new Path();
+        p.moveTo(1.23535f * sx, 6.44629f * sy);
+        p.cubicTo(3.66113f * sx, 5.39811f * sy, 5.68262f * sx, 4.52214f * sy, 7.2998f * sx, 3.81836f * sy);
+        p.cubicTo(8.91699f * sx, 3.12956f * sy, 10.1299f * sx, 2.61296f * sy, 10.9385f * sx, 2.26855f * sy);
+        p.cubicTo(12.4958f * sx, 1.62467f * sy, 13.6712f * sx, 1.14551f * sy, 14.4648f * sx, 0.831055f * sy);
+        p.cubicTo(15.2734f * sx, 0.516602f * sy, 15.8799f * sx, 0.299479f * sy, 16.2842f * sx, 0.179688f * sy);
+        p.cubicTo(16.6436f * sx, 0.0598958f * sy, 16.9281f * sx, 0f, 17.1377f * sx, 0f);
+        p.lineTo(17.1602f * sx, 0f);
+        p.cubicTo(17.25f * sx, 0f, 17.3473f * sx, 0.0149739f * sy, 17.4521f * sx, 0.0449219f * sy);
+        p.cubicTo(17.5869f * sx, 0.0748699f * sy, 17.6992f * sx, 0.127279f * sy, 17.7891f * sx, 0.202148f * sy);
+        p.cubicTo(17.8639f * sx, 0.262044f * sy, 17.9238f * sx, 0.336914f * sy, 17.9688f * sx, 0.426758f * sy);
+        p.cubicTo(17.9837f * sx, 0.486654f * sy, 18.0062f * sx, 0.561523f * sy, 18.0361f * sx, 0.651367f * sy);
+        p.cubicTo(18.0361f * sx, 0.711263f * sy, 18.0436f * sx, 0.778646f * sy, 18.0586f * sx, 0.853516f * sy);
+        p.cubicTo(18.0586f * sx, 0.943359f * sy, 18.0586f * sx, 1.02572f * sy, 18.0586f * sx, 1.10059f * sy);
+        p.cubicTo(18.0586f * sx, 1.14551f * sy, 18.0586f * sx, 1.18294f * sy, 18.0586f * sx, 1.21289f * sy);
+        p.cubicTo(18.0586f * sx, 1.24284f * sy, 18.0586f * sx, 1.27279f * sy, 18.0586f * sx, 1.30273f * sy);
+        p.cubicTo(17.9388f * sx, 2.48568f * sy, 17.6618f * sx, 4.43978f * sy, 17.2275f * sx, 7.16504f * sy);
+        p.cubicTo(16.8532f * sx, 9.42611f * sy, 16.5013f * sx, 11.4626f * sy, 16.1719f * sx, 13.2744f * sy);
+        p.cubicTo(16.0671f * sx, 13.8434f * sy, 15.9023f * sx, 14.2777f * sy, 15.6777f * sx, 14.5771f * sy);
+        p.cubicTo(15.498f * sx, 14.8167f * sy, 15.2809f * sx, 14.9515f * sy, 15.0264f * sx, 14.9814f * sy);
+        p.cubicTo(14.9964f * sx, 14.9814f * sy, 14.974f * sx, 14.9814f * sy, 14.959f * sx, 14.9814f * sy);
+        p.cubicTo(14.929f * sx, 14.9814f * sy, 14.8991f * sx, 14.9814f * sy, 14.8691f * sx, 14.9814f * sy);
+        p.cubicTo(14.6595f * sx, 14.9814f * sy, 14.4499f * sx, 14.944f * sy, 14.2402f * sx, 14.8691f * sy);
+        p.cubicTo(14.0456f * sx, 14.7943f * sy, 13.8434f * sx, 14.6969f * sy, 13.6338f * sx, 14.5771f * sy);
+        p.cubicTo(13.484f * sx, 14.4873f * sy, 13.2819f * sx, 14.3525f * sy, 13.0273f * sx, 14.1729f * sy);
+        p.cubicTo(12.7279f * sx, 13.9482f * sy, 12.5182f * sx, 13.7985f * sy, 12.3984f * sx, 13.7236f * sy);
+        p.cubicTo(11.8893f * sx, 13.3942f * sy, 11.2604f * sx, 12.9749f * sy, 10.5117f * sx, 12.4658f * sy);
+        p.cubicTo(9.74805f * sx, 11.9417f * sy, 9.13411f * sx, 11.5299f * sy, 8.66992f * sx, 11.2305f * sy);
+        p.cubicTo(8.3405f * sx, 11.0059f * sy, 8.1084f * sx, 10.7887f * sy, 7.97363f * sx, 10.5791f * sy);
+        p.cubicTo(7.85384f * sx, 10.3994f * sy, 7.80892f * sx, 10.2197f * sy, 7.83887f * sx, 10.04f * sy);
+        p.cubicTo(7.86882f * sx, 9.87533f * sy, 7.96615f * sx, 9.69564f * sy, 8.13086f * sx, 9.50098f * sy);
+        p.cubicTo(8.2207f * sx, 9.38118f * sy, 8.3929f * sx, 9.2015f * sy, 8.64746f * sx, 8.96191f * sy);
+        p.cubicTo(8.7373f * sx, 8.88704f * sy, 8.80469f * sx, 8.82715f * sy, 8.84961f * sx, 8.78223f * sy);
+        p.cubicTo(8.92448f * sx, 8.70736f * sy, 8.98438f * sx, 8.63997f * sy, 9.0293f * sx, 8.58008f * sy);
+        p.cubicTo(9.05925f * sx, 8.55013f * sy, 9.486f * sx, 8.15332f * sy, 10.3096f * sx, 7.38965f * sy);
+        p.cubicTo(11.238f * sx, 6.53613f * sy, 11.9492f * sx, 5.8623f * sy, 12.4434f * sx, 5.36816f * sy);
+        p.cubicTo(13.207f * sx, 4.61947f * sy, 13.6038f * sx, 4.19271f * sy, 13.6338f * sx, 4.08789f * sy);
+        p.cubicTo(13.6338f * sx, 4.05794f * sy, 13.6338f * sx, 4.02051f * sy, 13.6338f * sx, 3.97559f * sy);
+        p.cubicTo(13.6188f * sx, 3.90072f * sy, 13.5889f * sx, 3.84082f * sy, 13.5439f * sx, 3.7959f * sy);
+        p.cubicTo(13.499f * sx, 3.76595f * sy, 13.4466f * sx, 3.75098f * sy, 13.3867f * sx, 3.75098f * sy);
+        p.cubicTo(13.3418f * sx, 3.75098f * sy, 13.2819f * sx, 3.75846f * sy, 13.207f * sx, 3.77344f * sy);
+        p.cubicTo(13.1322f * sx, 3.78841f * sy, 12.5107f * sx, 4.18522f * sy, 11.3428f * sx, 4.96387f * sy);
+        p.cubicTo(10.1898f * sx, 5.71257f * sy, 8.46777f * sx, 6.85807f * sy, 6.17676f * sx, 8.40039f * sy);
+        p.cubicTo(5.84733f * sx, 8.63997f * sy, 5.53288f * sx, 8.81217f * sy, 5.2334f * sx, 8.91699f * sy);
+        p.cubicTo(4.93392f * sx, 9.02181f * sy, 4.64941f * sx, 9.07422f * sy, 4.37988f * sx, 9.07422f * sy);
+        p.cubicTo(4.11035f * sx, 9.07422f * sy, 3.71354f * sx, 9.00684f * sy, 3.18945f * sx, 8.87207f * sy);
+        p.cubicTo(2.77018f * sx, 8.76725f * sy, 2.30599f * sx, 8.63249f * sy, 1.79688f * sx, 8.46777f * sy);
+        p.cubicTo(1.87174f * sx, 8.49772f * sy, 1.67708f * sx, 8.43783f * sy, 1.21289f * sx, 8.28809f * sy);
+        p.cubicTo(1.00326f * sx, 8.21322f * sy, 0.838542f * sx, 8.15332f * sy, 0.71875f * sx, 8.1084f * sy);
+        p.cubicTo(0.56901f * sx, 8.0485f * sy, 0.441732f * sx, 7.98861f * sy, 0.336914f * sx, 7.92871f * sy);
+        p.cubicTo(0.217122f * sx, 7.86882f * sy, 0.134766f * sx, 7.79395f * sy, 0.0898438f * sx, 7.7041f * sy);
+        p.cubicTo(0.029948f * sx, 7.62923f * sy, 0f, 7.53939f * sy, 0f, 7.43457f * sy);
+        p.cubicTo(0f, 7.4196f * sy, 0f, 7.41211f * sy, 0f, 7.41211f * sy);
+        p.cubicTo(0f, 7.39714f * sy, 0f, 7.38216f * sy, 0f, 7.36719f * sy);
+        p.cubicTo(0.0149739f * sx, 7.21745f * sy, 0.127279f * sx, 7.06771f * sy, 0.336914f * sx, 6.91797f * sy);
+        p.cubicTo(0.54655f * sx, 6.76823f * sy, 0.846029f * sx, 6.611f * sy, 1.23535f * sx, 6.44629f * sy);
+        p.close();
+        return p;
+    }
+
     private void drawFooterOnCanvas(Canvas canvas, int width, int topY, int height) {
         int color = themeProvider.getFooterTintColor();
         Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        textPaint.setTextSize(dp(14));
+        textPaint.setTextSize(dp(13.5f));
         textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setLetterSpacing(-0.04f);
         textPaint.setColor(color);
-        textPaint.setAlpha(215);
 
         Paint.FontMetrics fm = textPaint.getFontMetrics();
         float cy = topY + height * 0.5f;
         float textY = cy - (fm.ascent + fm.descent) * 0.5f;
-        canvas.drawText("Lagram", dp(16), textY, textPaint);
+        canvas.drawText("Lagram", dp(20), textY, textPaint);
 
-        // Paper-plane vector mark on right
-        float iconSize = dp(18);
-        float rx = width - dp(16) - iconSize;
-        float ry = cy - iconSize * 0.5f;
-        Path plane = new Path();
-        plane.moveTo(rx, ry + iconSize * 0.45f);
-        plane.lineTo(rx + iconSize, ry);
-        plane.lineTo(rx + iconSize * 0.72f, ry + iconSize);
-        plane.lineTo(rx + iconSize * 0.42f, ry + iconSize * 0.62f);
-        plane.close();
+        float logoH = dp(16);
+        float logoW = logoH * (19.0f / 15.0f);
+        float rx = width - dp(20) - logoW;
+        float ry = cy - logoH * 0.5f;
 
         Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        iconPaint.setStyle(Paint.Style.FILL);
         iconPaint.setColor(color);
-        iconPaint.setAlpha(215);
-        canvas.drawPath(plane, iconPaint);
+        canvas.save();
+        canvas.translate(rx, ry);
+        canvas.drawPath(buildTelegramPlanePath(logoW, logoH), iconPaint);
+        canvas.restore();
     }
 
     /**
@@ -980,9 +1027,22 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         FrameLayout header = new FrameLayout(ctx);
         header.setPadding(dp(14), dp(4), dp(14), dp(10));
 
-        ImageView closeBtn = createCircleIconButton(ctx, R.drawable.msg_close);
+        ImageView closeBtn = createCircleIconButton(ctx, R.drawable.msg_close, 18f);
         closeBtn.setOnClickListener(v -> shareSheet.dismiss());
         header.addView(closeBtn, LayoutHelper.createFrame(36, 36, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+
+        ImageView saveGalleryBtn = createCircleIconButton(ctx, R.drawable.msg_download, 18f);
+        saveGalleryBtn.setContentDescription(LocaleController.getString(R.string.SaveToGallery));
+        saveGalleryBtn.setOnClickListener(v -> {
+            if (parentChat.getParentActivity() == null) return;
+            for (int i = 0; i < paths.size(); i++) {
+                MediaController.saveFile(paths.get(i), parentChat.getParentActivity(), 0, null, "image/png");
+            }
+            shareSheet.dismiss();
+            LagramScreenshotEditorSheet.this.dismiss();
+            parentChat.showLagramScreenshotSentBanner(LocaleController.getString(R.string.LagramScreenshotSaved));
+        });
+        header.addView(saveGalleryBtn, LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
         LinearLayout shareTitleBox = new LinearLayout(ctx);
         shareTitleBox.setOrientation(LinearLayout.VERTICAL);
@@ -1049,7 +1109,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         sendBtn.setGravity(Gravity.CENTER);
         GradientDrawable sendBg = new GradientDrawable();
         sendBg.setCornerRadius(dp(25));
-        sendBg.setColor(themeProvider.getAccentColor());
+        sendBg.setColor(getSheetAccentColor());
         sendBtn.setBackground(sendBg);
 
         TextView sendLabel = new TextView(ctx);
@@ -1062,7 +1122,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         TextView sendCountBadge = new TextView(ctx);
         sendCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
         sendCountBadge.setTypeface(AndroidUtilities.bold());
-        sendCountBadge.setTextColor(themeProvider.getAccentColor());
+        sendCountBadge.setTextColor(getSheetAccentColor());
         sendCountBadge.setGravity(Gravity.CENTER);
         GradientDrawable badgeBg = new GradientDrawable();
         badgeBg.setShape(GradientDrawable.OVAL);
@@ -1117,7 +1177,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 checkBadge.setPadding(dp(3), dp(3), dp(3), dp(3));
                 GradientDrawable checkBadgeBg = new GradientDrawable();
                 checkBadgeBg.setShape(GradientDrawable.OVAL);
-                checkBadgeBg.setColor(themeProvider.getAccentColor());
+                checkBadgeBg.setColor(getSheetAccentColor());
                 checkBadgeBg.setStroke(dp(2), isDark ? 0xFF141417 : 0xFFFFFFFF);
                 checkBadge.setBackground(checkBadgeBg);
                 checkBadge.setVisibility(View.GONE);
@@ -1136,7 +1196,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 AvatarDrawable ad = new AvatarDrawable();
                 GradientDrawable ring = new GradientDrawable();
                 ring.setShape(GradientDrawable.OVAL);
-                ring.setStroke(dp(2.5f), themeProvider.getAccentColor());
+                ring.setStroke(dp(2.5f), getSheetAccentColor());
                 ring.setColor(0x00000000);
                 cell.setTag(new Object[]{ava, checkRing, nameTv, ad, ring, checkBadge});
                 return new RecyclerListView.Holder(cell);
@@ -1285,52 +1345,54 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     }
 
     /**
-     * Rounded preview container drawing the active theme wallpaper, date pill, scrollable real
-     * ChatMessageCells, conditional top/bottom scroll fades, and Lagram footer.
+     * Rounded preview container (32dp corners) matching PostShareMessagesView:
+     * wallpaper -> bottom-aligned scrollable messages with inline date header -> 50dp outgoing-bubble fades -> overlay footer.
      */
     private class PreviewCanvasFrame extends FrameLayout {
-        private final TextView dateHeaderView;
         private final TextView footerBrandView;
-        private final ImageView footerIconView;
+        private final TelegramLogoView footerLogoView;
+
         PreviewCanvasFrame(Context context) {
             super(context);
             setWillNotDraw(false);
             setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, android.graphics.Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(32));
                 }
             });
             setClipToOutline(true);
 
-            LinearLayout contentCol = new LinearLayout(context);
-            contentCol.setOrientation(LinearLayout.VERTICAL);
-
-            // Date header pill
-            dateHeaderView = new TextView(context);
-            dateHeaderView.setText(formatDateHeader(items));
-            dateHeaderView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            dateHeaderView.setTypeface(AndroidUtilities.bold());
-            dateHeaderView.setTextColor(0xFFFFFFFF);
-            dateHeaderView.setPadding(dp(11), dp(4), dp(11), dp(4));
-            contentCol.addView(dateHeaderView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 10, 0, 4));
-
-            // Messages RecyclerListView + conditional scroll fades
-            FrameLayout listWrap = new FrameLayout(context);
+            // Messages RecyclerListView (short content sits at bottom right above footer, matching PostShareMessagesView)
             messagesRecycler = new RecyclerListView(context);
-            messagesRecycler.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+            LinearLayoutManager lm = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
+            lm.setStackFromEnd(true);
+            messagesRecycler.setLayoutManager(lm);
             messagesRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
             messagesRecycler.setClipToPadding(false);
-            messagesRecycler.setPadding(0, dp(4), 0, dp(4));
+            // topPadding = 8dp; bottomPadding = footerBottomInset(12) + footerHeight(20) + footerSpacing(12) = 44dp
+            messagesRecycler.setPadding(0, dp(8), 0, dp(44));
             messagesAdapter = new MessagesAdapter();
             messagesRecycler.setAdapter(messagesAdapter);
-            messagesRecycler.setOnItemClickListener((view, position) -> showCutTextDialog(position));
+            messagesRecycler.setOnItemClickListener((view, position) -> {
+                if (position > 0) {
+                    showCutTextDialog(position - 1);
+                }
+            });
 
-            // Swipe left to remove a message with crossed-out eye indicator
+            // Swipe left to remove a message with crossed-out eye indicator (date header at pos 0 is not swipeable)
             ItemTouchHelper swipeHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
                 private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 private final Paint eyePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 private final RectF eyeRect = new RectF();
+
+                @Override
+                public int getSwipeDirs(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+                    if (viewHolder.getItemViewType() == MessagesAdapter.VIEW_TYPE_DATE_HEADER) {
+                        return 0;
+                    }
+                    return super.getSwipeDirs(recyclerView, viewHolder);
+                }
 
                 @Override
                 public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh, @NonNull RecyclerView.ViewHolder target) {
@@ -1339,15 +1401,20 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
                 @Override
                 public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                    int pos = viewHolder.getAdapterPosition();
-                    if (pos >= 0 && pos < items.size()) {
-                        items.remove(pos);
-                        messagesAdapter.notifyItemRemoved(pos);
-                        if (pos > 0) messagesAdapter.notifyItemChanged(pos - 1);
-                        if (pos < items.size()) messagesAdapter.notifyItemChanged(pos);
-                        dateHeaderView.setText(formatDateHeader(items));
+                    int adapterPos = viewHolder.getAdapterPosition();
+                    int itemIdx = adapterPos - 1;
+                    if (itemIdx >= 0 && itemIdx < items.size()) {
+                        items.remove(itemIdx);
+                        messagesAdapter.notifyItemRemoved(adapterPos);
+                        if (itemIdx > 0) messagesAdapter.notifyItemChanged(adapterPos - 1);
+                        if (itemIdx < items.size()) messagesAdapter.notifyItemChanged(adapterPos);
+                        if (items.isEmpty()) {
+                            messagesAdapter.notifyItemRemoved(0);
+                        } else {
+                            messagesAdapter.notifyItemChanged(0); // refresh date pill if oldest message changed
+                        }
                         updateHeaderCounts();
-                        updateScrollFades();
+                        post(() -> updateScrollFades());
                     }
                 }
 
@@ -1384,16 +1451,20 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 }
             });
             swipeHelper.attachToRecyclerView(messagesRecycler);
+            addView(messagesRecycler, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-            listWrap.addView(messagesRecycler, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-
+            // 50dp top & bottom scroll fades (outgoing bubble tint at 60% -> 0%, matching PostShareMessagesView)
             topFadeView = new View(context);
             topFadeView.setAlpha(0f);
-            listWrap.addView(topFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 22, Gravity.TOP));
+            topFadeView.setClickable(false);
+            topFadeView.setFocusable(false);
+            addView(topFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 50, Gravity.TOP));
 
             bottomFadeView = new View(context);
             bottomFadeView.setAlpha(0f);
-            listWrap.addView(bottomFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 22, Gravity.BOTTOM));
+            bottomFadeView.setClickable(false);
+            bottomFadeView.setFocusable(false);
+            addView(bottomFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 50, Gravity.BOTTOM));
 
             messagesRecycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
@@ -1402,48 +1473,40 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 }
             });
 
-            contentCol.addView(listWrap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
-
-            // Footer ("Lagram" + icon)
+            // Overlay footer ("Lagram" on left + exact Telegram plane logo on right, 12dp bottom inset, 20dp side inset)
             FrameLayout footer = new FrameLayout(context);
-            footer.setPadding(dp(14), dp(4), dp(14), dp(8));
+            footer.setClickable(false);
+            footer.setFocusable(false);
 
             footerBrandView = new TextView(context);
             footerBrandView.setText("Lagram");
             footerBrandView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
             footerBrandView.setTypeface(AndroidUtilities.bold());
+            footerBrandView.setLetterSpacing(-0.04f);
             footer.addView(footerBrandView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
 
-            footerIconView = new ImageView(context);
-            footerIconView.setImageResource(R.drawable.msg_share);
-            footerIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            footer.addView(footerIconView, LayoutHelper.createFrame(18, 18, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+            footerLogoView = new TelegramLogoView(context);
+            footer.addView(footerLogoView, LayoutHelper.createFrame(20, 16, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
-            contentCol.addView(footer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 30));
+            addView(footer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, Gravity.BOTTOM, 20, 0, 20, 12));
 
-            addView(contentCol, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             refreshTheme();
             post(this::updateScrollFades);
         }
 
         void refreshTheme() {
-            GradientDrawable pillBg = new GradientDrawable();
-            pillBg.setCornerRadius(dp(12));
-            pillBg.setColor(themeProvider.getDatePillBgColor());
-            dateHeaderView.setBackground(pillBg);
-
             int footerColor = themeProvider.getFooterTintColor();
             footerBrandView.setTextColor(footerColor);
-            footerIconView.setColorFilter(new PorterDuffColorFilter(footerColor, PorterDuff.Mode.SRC_IN));
+            footerLogoView.setColor(footerColor);
 
-            int fadeBase = themeProvider.getActiveOption().getBgColors(themeProvider.isDarkMode())[0];
+            int fadeBase = themeProvider.getFadeTintColor();
             topFadeView.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{ColorUtils.setAlphaComponent(fadeBase, 210), ColorUtils.setAlphaComponent(fadeBase, 0)}
+                    new int[]{ColorUtils.setAlphaComponent(fadeBase, 153), ColorUtils.setAlphaComponent(fadeBase, 0)}
             ));
             bottomFadeView.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.BOTTOM_TOP,
-                    new int[]{ColorUtils.setAlphaComponent(fadeBase, 210), ColorUtils.setAlphaComponent(fadeBase, 0)}
+                    new int[]{ColorUtils.setAlphaComponent(fadeBase, 153), ColorUtils.setAlphaComponent(fadeBase, 0)}
             ));
 
             if (messagesAdapter != null) {
@@ -1464,6 +1527,39 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         protected void dispatchDraw(Canvas canvas) {
             themeProvider.drawWallpaper(canvas, getWidth(), getHeight());
             super.dispatchDraw(canvas);
+        }
+    }
+
+    private static final class TelegramLogoView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Path cachedPath;
+        private int cachedW;
+        private int cachedH;
+
+        TelegramLogoView(Context context) {
+            super(context);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFFFFFFF);
+        }
+
+        void setColor(int color) {
+            if (paint.getColor() != color) {
+                paint.setColor(color);
+                invalidate();
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (cachedPath == null || cachedW != w || cachedH != h) {
+                cachedPath = buildTelegramPlanePath(w, h);
+                cachedW = w;
+                cachedH = h;
+            }
+            canvas.drawPath(cachedPath, paint);
         }
     }
 
@@ -1489,14 +1585,36 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
     }
 
     private class MessagesAdapter extends RecyclerListView.SelectionAdapter {
+        static final int VIEW_TYPE_DATE_HEADER = 0;
+        static final int VIEW_TYPE_MESSAGE = 1;
+
+        @Override
+        public int getItemViewType(int position) {
+            return position == 0 ? VIEW_TYPE_DATE_HEADER : VIEW_TYPE_MESSAGE;
+        }
+
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            return true;
+            return holder.getItemViewType() == VIEW_TYPE_MESSAGE;
         }
 
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == VIEW_TYPE_DATE_HEADER) {
+                FrameLayout wrap = new FrameLayout(parent.getContext());
+                wrap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                wrap.setPadding(0, dp(6), 0, dp(6));
+
+                TextView pill = new TextView(parent.getContext());
+                pill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+                pill.setTypeface(AndroidUtilities.bold());
+                pill.setTextColor(0xFFFFFFFF);
+                pill.setPadding(dp(11), dp(4), dp(11), dp(4));
+                wrap.addView(pill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+                wrap.setTag(pill);
+                return new RecyclerListView.Holder(wrap);
+            }
             ChatMessageCell cell = new PreviewChatMessageCell(parent.getContext(), currentAccount, themeProvider);
             cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             return new RecyclerListView.Holder(cell);
@@ -1504,14 +1622,29 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            if (getItemViewType(position) == VIEW_TYPE_DATE_HEADER) {
+                TextView pill = (TextView) holder.itemView.getTag();
+                if (items.isEmpty()) {
+                    pill.setVisibility(View.GONE);
+                } else {
+                    pill.setVisibility(View.VISIBLE);
+                    pill.setText(formatDateHeader(items));
+                    GradientDrawable pillBg = new GradientDrawable();
+                    pillBg.setCornerRadius(dp(12));
+                    pillBg.setColor(themeProvider.getDatePillBgColor());
+                    pill.setBackground(pillBg);
+                }
+                return;
+            }
+            int itemIdx = position - 1;
             ChatMessageCell cell = (ChatMessageCell) holder.itemView;
-            EditableItem item = items.get(position);
-            cell.setMessageObject(item.workingCopy, null, isBottomNear(position), isTopNear(position), position == 0);
+            EditableItem item = items.get(itemIdx);
+            cell.setMessageObject(item.workingCopy, null, isBottomNear(itemIdx), isTopNear(itemIdx), itemIdx == 0);
         }
 
         @Override
         public int getItemCount() {
-            return items.size();
+            return items.isEmpty() ? 0 : items.size() + 1;
         }
     }
 
@@ -1520,7 +1653,10 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         @Override
         public ThemeVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             ThemeSwatchView swatch = new ThemeSwatchView(parent.getContext());
-            swatch.setLayoutParams(new RecyclerView.LayoutParams(dp(44), dp(44)));
+            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(dp(40), dp(40));
+            lp.leftMargin = dp(2);
+            lp.rightMargin = dp(2);
+            swatch.setLayoutParams(lp);
             ThemeVH vh = new ThemeVH(swatch);
             swatch.setOnClickListener(v -> {
                 int pos = vh.getAdapterPosition();
@@ -1539,7 +1675,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         @Override
         public void onBindViewHolder(@NonNull ThemeVH holder, int position) {
             LagramScreenshotThemeProvider.ThemeOption opt = themeOptions.get(position);
-            holder.swatch.bind(opt, themeProvider.isDarkMode(), position == selectedThemeIndex);
+            holder.swatch.bind(opt, themeProvider.isDarkMode(), position == selectedThemeIndex, getSheetAccentColor());
         }
 
         @Override
@@ -1561,7 +1697,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int[] colors = new int[]{0xFF333333, 0xFF555555};
         private boolean selected;
-        private int accentColor = 0xFF8ED462;
+        private int accentColor = 0xFF007AFF;
         private LinearGradient cachedShader;
         private int cachedW;
         private int cachedH;
@@ -1569,13 +1705,13 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         ThemeSwatchView(Context context) {
             super(context);
             ringPaint.setStyle(Paint.Style.STROKE);
-            ringPaint.setStrokeWidth(dp(2.4f));
+            ringPaint.setStrokeWidth(dp(2.0f));
         }
 
-        void bind(LagramScreenshotThemeProvider.ThemeOption opt, boolean dark, boolean selected) {
+        void bind(LagramScreenshotThemeProvider.ThemeOption opt, boolean dark, boolean selected, int ringAccentColor) {
             this.colors = opt.getBgColors(dark);
             this.selected = selected;
-            this.accentColor = opt.getAccent(dark);
+            this.accentColor = ringAccentColor;
             this.cachedShader = null;
             invalidate();
         }
@@ -1584,8 +1720,10 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         protected void onDraw(Canvas canvas) {
             float cx = getWidth() * 0.5f;
             float cy = getHeight() * 0.5f;
-            float outerR = Math.min(cx, cy) - dp(2.5f);
-            float innerR = selected ? outerR - dp(3.4f) : outerR - dp(1.2f);
+            float half = Math.min(cx, cy);
+            // Exact PostShareColorButton geometry: 2dp ring at 1dp inset; inner circle at 4dp inset when selected vs 2dp unselected
+            float ringR = half - dp(1.0f);
+            float innerR = half - dp(selected ? 4.0f : 2.0f);
 
             if (cachedShader == null || cachedW != getWidth() || cachedH != getHeight()) {
                 cachedShader = new LinearGradient(
@@ -1600,12 +1738,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
             if (selected) {
                 ringPaint.setColor(accentColor);
-                canvas.drawCircle(cx, cy, outerR, ringPaint);
-            } else {
-                ringPaint.setColor(Theme.isCurrentThemeDark() ? 0x33FFFFFF : 0x22000000);
-                ringPaint.setStrokeWidth(dp(1f));
-                canvas.drawCircle(cx, cy, innerR, ringPaint);
-                ringPaint.setStrokeWidth(dp(2.4f));
+                canvas.drawCircle(cx, cy, ringR, ringPaint);
             }
         }
     }

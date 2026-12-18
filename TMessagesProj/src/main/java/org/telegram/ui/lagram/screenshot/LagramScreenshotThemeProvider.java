@@ -267,11 +267,21 @@ public class LagramScreenshotThemeProvider implements Theme.ResourcesProvider {
     }
 
     public int getFooterTintColor() {
-        int inBubble = activeOption.getInBubble(darkMode);
-        if (darkMode) {
-            return ColorUtils.blendARGB(inBubble, 0xFFFFFFFF, 0.72f);
+        // Matches reference PostShareImageScreen: footer takes the theme's incoming bubble color.
+        int inBubble = getColor(Theme.key_chat_inBubble);
+        if (Color.alpha(inBubble) == 0) {
+            inBubble = activeOption.getInBubble(darkMode);
         }
-        return ColorUtils.blendARGB(inBubble, 0xFFFFFFFF, 0.90f);
+        return inBubble | 0xFF000000;
+    }
+
+    public int getFadeTintColor() {
+        // Matches reference PostShareImageScreen: top/bottom scroll fades take the outgoing bubble color.
+        int outBubble = getColor(Theme.key_chat_outBubble);
+        if (Color.alpha(outBubble) == 0) {
+            outBubble = activeOption.getOutBubble(darkMode);
+        }
+        return outBubble | 0xFF000000;
     }
 
     public int getDatePillBgColor() {
