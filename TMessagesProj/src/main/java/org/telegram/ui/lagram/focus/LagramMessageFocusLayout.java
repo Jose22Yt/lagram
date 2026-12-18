@@ -395,7 +395,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         }
         enterAnimStarted = true;
         final float durationScale = getSystemAnimatorScale();
-        if (durationScale <= 0.0f) {
+        if (durationScale <= 0.05f) {
             applyEnterProgress(1.0f);
             return;
         }
@@ -405,8 +405,8 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         SpringForce force = new SpringForce(1.0f);
         float stiffness = LagramConfig.getFocusSpringStiffness();
         if (durationScale != 1.0f) {
-            // Period T scales with 1/sqrt(stiffness): divide stiffness by scale^2 to match system scale exactly
-            stiffness = Math.max(8.0f, stiffness / (durationScale * durationScale));
+            // Period T scales with 1/sqrt(stiffness): divide stiffness by scale^2 to match system scale safely
+            stiffness = Utilities.clamp(stiffness / (durationScale * durationScale), 10000.0f, 8.0f);
         }
         force.setStiffness(stiffness);
         force.setDampingRatio(LagramConfig.getFocusSpringDamping());

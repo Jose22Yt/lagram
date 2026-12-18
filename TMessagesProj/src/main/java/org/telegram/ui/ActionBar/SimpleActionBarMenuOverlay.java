@@ -649,7 +649,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     }
 
     private boolean usePearlLiquidAnchor() {
-        return pillGlass && !pillBelow && !centered && startRect.height() > 0;
+        return pillGlass && bar != null && bar.hasButtonGlass() && !pillBelow && !centered && startRect.height() > 0;
     }
 
     /** The top of a menu growing down out of the button: detaches below the glass pill for PearlV4 liquid fusion. */
@@ -829,11 +829,16 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 glass.draw(canvas);
             }
         } else {
-            fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
-            fallbackPaint.setAlpha((int) (fallbackPaint.getAlpha() * glassAlpha));
-            clipPath.rewind();
-            clipPath.addRoundRect(bulgedRect, shapeRadii, Path.Direction.CW);
-            canvas.drawPath(clipPath, fallbackPaint);
+            final float fbAlpha = pearlLiquidActive && (m <= 0.005f || bridgeBlend >= 0.94f)
+                ? 0f
+                : (pearlLiquidActive && bridgeBlend > 0.01f ? glassAlpha * (1f - bridgeBlend) : glassAlpha);
+            if (fbAlpha > 0.004f) {
+                fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
+                fallbackPaint.setAlpha((int) (fallbackPaint.getAlpha() * fbAlpha));
+                clipPath.rewind();
+                clipPath.addRoundRect(bulgedRect, shapeRadii, Path.Direction.CW);
+                canvas.drawPath(clipPath, fallbackPaint);
+            }
         }
 
         if (pearlLiquidActive) {
