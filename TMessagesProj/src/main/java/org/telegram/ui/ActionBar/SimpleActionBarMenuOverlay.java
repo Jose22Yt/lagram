@@ -3,7 +3,6 @@ package org.telegram.ui.ActionBar;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -12,9 +11,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -500,26 +497,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
-    /** Seconds since the animation has started, following the system animation scale. */
-    /** The animator duration scale of the system settings: ValueAnimator#getDurationScale is only on Android 13. */
-    private float getAnimatorDurationScale() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return ValueAnimator.getDurationScale();
-        }
-        try {
-            return Settings.Global.getFloat(getContext().getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
-        } catch (Exception e) {
-            return 1f;
-        }
-    }
-
+    /** Native Lagram wall-clock seconds since the animation started, independent of Android developer animation scales. */
     private float animationTime() {
         final long now = AnimationUtils.currentAnimationTimeMillis();
         if (animStart == 0) {
             animStart = now;
         }
-        final float scale = getAnimatorDurationScale();
-        return scale <= 0 ? 10f : (now - animStart) / 1000f / scale;
+        return Math.max(0f, (now - animStart) / 1000f);
     }
 
     private void stepAnimation() {
@@ -803,7 +787,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         float bridgeBlend = 0f;
         float bridgeKMeta = 0f;
         float bridgeBell = 0f;
-        if (pearlLiquidActive && animating && !LagramThermalController.isHot() && m > 0.015f && ph < 0.965f) {
+        if (pearlLiquidActive && animating && m > 0.015f && ph < 0.965f) {
             final float gapPx = Math.max(0f, bulgedRect.top - startRect.bottom);
             final float bridgeProgress = Utilities.clamp01(ph / 0.96f);
             bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(28), gapPx);
