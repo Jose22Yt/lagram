@@ -585,6 +585,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private void setSkipDrawSelector(boolean skipDrawSelector) {
         drawCustomSelector = skipDrawSelector;
         if (drawCustomSelector) {
+            if (lagramTabLiquidRunning) {
+                stopLagramTabLiquidTransition(false);
+            }
             selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.09f));
         }
         for (int a = 0, N = getChildCount(); a < N; a++) {
@@ -707,15 +710,15 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                                 ? Theme.multAlpha(accent, isDark ? 0.14f : 0.11f)
                                 : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.06f : 0.04f);
                         if (cachedSelectorGrad == null
-                                || Math.abs(cachedSelectorTop - lagramTabMorphRect.top) > 0.5f
-                                || Math.abs(cachedSelectorBottom - lagramTabMorphRect.bottom) > 0.5f
+                                || Math.abs(cachedSelectorTop - top) > 0.5f
+                                || Math.abs(cachedSelectorBottom - bottom) > 0.5f
                                 || cachedSelectorTopC != topC
                                 || cachedSelectorBotC != botC) {
-                            cachedSelectorTop = lagramTabMorphRect.top;
-                            cachedSelectorBottom = lagramTabMorphRect.bottom;
+                            cachedSelectorTop = top;
+                            cachedSelectorBottom = bottom;
                             cachedSelectorTopC = topC;
                             cachedSelectorBotC = botC;
-                            cachedSelectorGrad = new LinearGradient(0f, lagramTabMorphRect.top, 0f, lagramTabMorphRect.bottom, topC, botC, Shader.TileMode.CLAMP);
+                            cachedSelectorGrad = new LinearGradient(0f, top, 0f, bottom, topC, botC, Shader.TileMode.CLAMP);
                         }
                         grad = cachedSelectorGrad;
                     }

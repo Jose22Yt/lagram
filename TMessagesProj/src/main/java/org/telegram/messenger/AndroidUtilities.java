@@ -6107,10 +6107,14 @@ public class AndroidUtilities {
             rootNode = new RenderNode("LagramHwBlur");
             rootNode.setPosition(0, 0, w, h);
             RecordingCanvas rc = rootNode.beginRecording(w, h);
-            drawCallback.run(rc);
-            rootNode.endRecording();
+            try {
+                drawCallback.run(rc);
+            } finally {
+                rootNode.endRecording();
+            }
             if (blurRadius > 0.5f) {
-                rootNode.setRenderEffect(RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP));
+                final float sigma = Math.max(1.0f, blurRadius * 0.65f);
+                rootNode.setRenderEffect(RenderEffect.createBlurEffect(sigma, sigma, Shader.TileMode.CLAMP));
             }
             reader = ImageReader.newInstance(
                 w, h, PixelFormat.RGBA_8888, 1,
@@ -6126,7 +6130,7 @@ public class AndroidUtilities {
                 if (hb != null) {
                     hwBitmap = Bitmap.wrapHardwareBuffer(hb, null);
                     if (hwBitmap != null) {
-                        return hwBitmap.copy(Bitmap.Config.ARGB_8888, false);
+                        return hwBitmap.copy(Bitmap.Config.ARGB_8888, true);
                     }
                 }
             }
@@ -6265,11 +6269,11 @@ public class AndroidUtilities {
             int w;
             int h;
             if (forView == null) {
-                w = (int) (AndroidUtilities.displaySize.x / downscale);
-                h = (int) ((AndroidUtilities.displaySize.y + AndroidUtilities.statusBarHeight + AndroidUtilities.navigationBarHeight) / downscale);
+                w = Math.max(1, (int) (AndroidUtilities.displaySize.x / downscale));
+                h = Math.max(1, (int) ((AndroidUtilities.displaySize.y + AndroidUtilities.statusBarHeight + AndroidUtilities.navigationBarHeight) / downscale));
             } else {
-                w = (int) (forView.getWidth() / downscale);
-                h = (int) (forView.getHeight() / downscale);
+                w = Math.max(1, (int) (forView.getWidth() / downscale));
+                h = Math.max(1, (int) (forView.getHeight() / downscale));
             }
             final int[] location = new int[2];
             int blurRadius = Math.max(amount, Math.max(w, h) / 180);
