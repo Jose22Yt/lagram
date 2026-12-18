@@ -463,6 +463,6 @@ public class BlurredBackgroundProviderImpl {
 
     public static boolean checkBlurEnabled(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         final boolean blurEnabled = SharedConfig.chatBlurEnabled();
-        return org.telegram.ui.lagram.LagramGlassPolicy.blurEnabled(android.os.Build.VERSION.SDK_INT, blurEnabled);
+        return org.telegram.ui.lagram.LagramGlassPolicy.blurEnabled(android.os.Build.VERSION.SDK_INT, blurEnabled, org.telegram.messenger.LiteMode.isPowerSaverApplied());
     }
 }

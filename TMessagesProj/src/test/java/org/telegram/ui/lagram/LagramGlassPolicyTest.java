@@ -9,6 +9,8 @@ public class LagramGlassPolicyTest {
             for (boolean blur : new boolean[]{false, true}) {
                 for (boolean liquid : new boolean[]{false, true}) {
                     assertEquals(sdk >= 31, LagramGlassPolicy.blurEnabled(sdk, blur));
+                    assertEquals(sdk >= 31, LagramGlassPolicy.blurEnabled(sdk, blur, false));
+                    assertEquals(sdk >= 31 && blur, LagramGlassPolicy.blurEnabled(sdk, blur, true));
                     assertFalse(LagramGlassPolicy.liquidEnabled(sdk, blur, liquid));
                 }
             }

@@ -51,7 +51,8 @@ public final class LagramThermalController {
             }
             initialized = true;
             try {
-                final PowerManager pm = (PowerManager) context.getApplicationContext().getSystemService(Context.POWER_SERVICE);
+                final Context appCtx = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+                final PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
                 if (pm == null) {
                     return;
                 }

@@ -770,7 +770,7 @@ public class GlassEngine {
         lastRawBlur = rawBlur;
         lastPowerSaverApplied = powerSaverApplied;
         final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, rawBlur, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
-        final boolean isBlurEnabled = !isLiquidGlassEnabled && LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, rawBlur);
+        final boolean isBlurEnabled = !isLiquidGlassEnabled && LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, rawBlur, powerSaverApplied);
         final boolean isHarmonyInBlurMode = isHarmonyInBlurModeFast;
 
         final boolean glassSettingsInvalidated = glassSettings == null
