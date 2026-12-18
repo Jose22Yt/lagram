@@ -97,7 +97,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private BlurredBackgroundDrawable rightPillDrawable;
     private boolean centerPillGlassConfigured = false;
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
-    private static final long SEND_LIQUID_DURATION_MS = 420L;
+    private static final long SEND_LIQUID_DURATION_MS = 260L;
     private float sendLiquidPulse = 0f;
     private float sendLiquidSettleBounce = 0f;
     private float sendLiquidBlend = 0f;
@@ -546,7 +546,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
                     // Distance-adaptive asymmetric surface-tension radius (C2 cubic smin)
                     final float edgeGap = Math.max(0f, (circleCx - circleR) - sendLiquidPillRect.right);
-                    final float kMeta = PearlV4.liquidNeckK(sendLiquidPulse, dp(34f), edgeGap);
+                    final float kMeta = PearlV4.liquidNeckK(sendLiquidPulse, dp(38f), edgeGap);
 
                     final boolean night = pillResourcesProvider != null
                             ? pillResourcesProvider.isDark()
@@ -555,7 +555,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     PearlV4.SHARED.drawLiquidSendBridge(
                             canvas, sendLiquidPillRect, dp(20),
                             circleCx, circleCy, circleR,
-                            kMeta, night, (alpha / 255f) * blend * 0.96f
+                            kMeta, night, (alpha / 255f) * blend * 0.98f
                     );
                     blurredBackgroundDrawable.setAlpha(alpha);
                     blurredBackgroundDrawable.draw(canvas);

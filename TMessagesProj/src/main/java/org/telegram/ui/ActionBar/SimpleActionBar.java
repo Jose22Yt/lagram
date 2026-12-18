@@ -105,7 +105,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private final RectF lagramLiquidLeft = new RectF();
     private final RectF lagramLiquidCenter = new RectF();
     private final RectF lagramLiquidRight = new RectF();
-    private static final long LAGRAM_LIQUID_DURATION_MS = 340L;
+    private static final long LAGRAM_LIQUID_DURATION_MS = 220L;
     private long lagramLiquidStartMs;
     private boolean lagramLiquidRunning;
     private float lagramLiquidWallProgress;
@@ -688,14 +688,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidLeft.right));
             }
             final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
-            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(simpleExpand, dp(34f), gapPx);
+            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(simpleExpand, dp(38f), gapPx);
             final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                     canvas,
                     lagramLiquidLeft.isEmpty() ? null : lagramLiquidLeft,
                     lagramLiquidCenter.isEmpty() ? null : lagramLiquidCenter,
                     lagramLiquidRight.isEmpty() ? null : lagramLiquidRight,
-                    dp(23), kMeta, night, simpleLiquidBlend * 0.92f
+                    dp(23), kMeta, night, simpleLiquidBlend * 0.96f
             );
         }
 

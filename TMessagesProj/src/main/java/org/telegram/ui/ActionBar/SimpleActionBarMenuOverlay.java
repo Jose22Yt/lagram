@@ -521,22 +521,22 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (opened) {
             wobble = 0;
             if (hot) {
-                menuW = t > 0.38f ? 1f : f + (1f - f) * (float) springStep(t, 1.0, 0.20);
-                menuH = t > 0.38f ? 1f : f + (1f - f) * (float) springStep(t - 0.014, 1.0, 0.23);
-                if (t > 0.38f) {
+                menuW = t > 0.24f ? 1f : f + (1f - f) * (float) springStep(t, 1.0, 0.14);
+                menuH = t > 0.24f ? 1f : f + (1f - f) * (float) springStep(t - 0.010, 1.0, 0.16);
+                if (t > 0.24f) {
                     setAnimating(false);
                 }
             } else {
-                // Lagram Grafito Fluido: critically-damped hydraulic settle (fast, zero ordinary spring bounce)
-                menuW = t > 0.42f ? 1f : f + (1f - f) * (float) springStep(t, 1.0, 0.22);
-                menuH = t > 0.42f ? 1f : f + (1f - f) * (float) springStep(t - 0.016, 1.0, 0.25);
-                if (t > 0.42f) {
+                // Lagram Grafito Fluido: fast critically-damped hydraulic settle (snappy, zero bounce)
+                menuW = t > 0.27f ? 1f : f + (1f - f) * (float) springStep(t, 1.0, 0.15);
+                menuH = t > 0.27f ? 1f : f + (1f - f) * (float) springStep(t - 0.012, 1.0, 0.17);
+                if (t > 0.27f) {
                     setAnimating(false);
                 }
             }
         } else {
-            final float closeH = hot ? 0.20f : 0.21f;
-            final float closeW = hot ? 0.17f : 0.18f;
+            final float closeH = hot ? 0.155f : 0.165f;
+            final float closeW = hot ? 0.130f : 0.140f;
             final float u = Utilities.clamp01(t / closeH), uw = Utilities.clamp01(t / closeW);
             menuW = f * (1f - uw * uw * (3f - 2f * uw));
             menuH = f * (1f - u * u * (3f - 2f * u));
@@ -791,13 +791,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (pearlLiquidActive && animating && m > 0.01f && ph < 0.985f) {
             final float gapPx = Math.max(0f, bulgedRect.top - startRect.bottom);
             final float bridgeProgress = Utilities.clamp01(ph / 0.985f);
-            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(36), gapPx);
-            final float kFade = smooth(0f, 2.2f, bridgeKMeta);
-            bridgeBlend = smooth(0.015f, 0.10f, m) * (1f - smooth(0.84f, 0.985f, ph)) * kFade;
+            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(40), gapPx);
+            final float kFade = smooth(0f, 1.8f, bridgeKMeta);
+            bridgeBlend = smooth(0.01f, 0.08f, m) * (1f - smooth(0.86f, 0.985f, ph)) * kFade;
             bridgeBell = (float) Math.sin(Math.PI * bridgeProgress) * kFade;
         }
 
-        final float anchorPullY = pearlLiquidActive ? dp(3.8f) * bridgeBell : 0f;
+        final float anchorPullY = pearlLiquidActive ? dp(4.4f) * bridgeBell : 0f;
         // Draw prominent sculpted liquid neck behind the real glass card on both open and close
         if (pearlLiquidActive) {
             if (bridgeBlend > 0.008f && bridgeKMeta > 0.1f) {
@@ -806,7 +806,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 PearlV4.SHARED.drawLiquidCapsuleVerticalBridge(
                     canvas, bulgedRect, radius,
                     tmpRect, startRect.height() * 0.5f,
-                    bridgeKMeta, pearlNight, glass != null ? bridgeBlend * 0.94f : bridgeBlend
+                    bridgeKMeta, pearlNight, glass != null ? bridgeBlend * 0.98f : bridgeBlend
                 );
             }
             final float detachAlpha = smooth(0.01f, 0.12f, m);

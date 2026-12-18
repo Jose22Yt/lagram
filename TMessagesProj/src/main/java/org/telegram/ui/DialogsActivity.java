@@ -513,7 +513,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private org.telegram.ui.lagram.LagramHeaderSearchPillView lagramHeaderSearchPill;
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private org.telegram.ui.ActionBar.MenuOverlayHost lagramOptionsMenuHost;
-    private static final long LAGRAM_SEARCH_LIQUID_DURATION_MS = 320L;
+    private static final long LAGRAM_SEARCH_LIQUID_DURATION_MS = 220L;
     private long lagramSearchLiquidStartMs;
     private boolean lagramSearchLiquidRunning;
     private boolean lagramSearchLiquidOpening;
@@ -599,7 +599,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 lerp(lagramSearchFromRect.bottom, lagramSearchToRect.bottom, m)
         );
         final float gapPx = lagramSearchOptionsRect.isEmpty() ? 0f : Math.max(0f, lagramSearchOptionsRect.left - lagramSearchMorphRect.right);
-        final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(34f), gapPx);
+        final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(38f), gapPx);
         final boolean night = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                 canvas,
@@ -609,7 +609,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 lagramSearchMorphRect.height() * 0.5f,
                 kMeta,
                 night,
-                blend * 0.96f
+                blend * 0.98f
         );
     }
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;

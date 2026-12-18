@@ -76,7 +76,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private float cachedSelectorBottom = -1f;
     private int cachedSelectorTopC;
     private int cachedSelectorBotC;
-    private static final long LAGRAM_TAB_LIQUID_DURATION_MS = 340L;
+    private static final long LAGRAM_TAB_LIQUID_DURATION_MS = 220L;
     private long lagramTabLiquidStartMs;
     private boolean lagramTabLiquidRunning;
     private float lagramTabLiquidProgress;
@@ -684,14 +684,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     final float gapPx = anchorLeft
                             ? Math.max(0f, lagramTabMorphRect.left - lagramTabAnchorRect.right)
                             : Math.max(0f, lagramTabAnchorRect.left - lagramTabMorphRect.right);
-                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(34f), gapPx);
+                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(38f), gapPx);
                     final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                             canvas,
                             anchorLeft ? lagramTabAnchorRect : null,
                             lagramTabMorphRect,
                             anchorLeft ? null : lagramTabAnchorRect,
-                            r, kMeta, night, blend * 0.94f
+                            r, kMeta, night, blend * 0.98f
                     );
                 }
                 if (lagramCustomLayout) {

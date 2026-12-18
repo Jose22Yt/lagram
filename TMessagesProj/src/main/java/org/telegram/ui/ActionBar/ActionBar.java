@@ -2395,7 +2395,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private final android.graphics.RectF lagramLiquidLeft = new android.graphics.RectF();
     private final android.graphics.RectF lagramLiquidCenter = new android.graphics.RectF();
     private final android.graphics.RectF lagramLiquidRight = new android.graphics.RectF();
-    private static final long LAGRAM_LIQUID_DURATION_MS = 320L;
+    private static final long LAGRAM_LIQUID_DURATION_MS = 220L;
     private long lagramLiquidStartMs;
     private boolean lagramLiquidRunning;
     private float lagramLiquidWallProgress;
@@ -2741,14 +2741,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
             }
             final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
-            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(34f), gapPx);
+            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(38f), gapPx);
             final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                     canvas,
                     drawBackPill ? lagramLiquidLeft : null,
                     lagramLiquidCenter,
                     drawMenuPill ? lagramLiquidRight : null,
-                    s * 0.5f, kMeta, night, headerLiquidBlendOuter * 0.92f
+                    s * 0.5f, kMeta, night, headerLiquidBlendOuter * 0.96f
             );
         }
 
