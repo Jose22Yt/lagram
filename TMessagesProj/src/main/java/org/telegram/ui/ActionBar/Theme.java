@@ -389,6 +389,7 @@ public class Theme {
                     int textColor;
                     int subTextColor;
                     int seekbarColor;
+                    int outTimeColor;
                     boolean useBlackText;
                     if (myMessagesGradientAccentColor2 != 0) {
                         int color = AndroidUtilities.getAverageColor(myMessagesAccentColor, myMessagesGradientAccentColor1);
@@ -400,14 +401,18 @@ public class Theme {
                     } else {
                         useBlackText = useBlackText(myMessagesAccentColor, myMessagesGradientAccentColor1);
                     }
+                    // Match Telegram-iOS outgoingSecondaryTextColor: translucent secondary alpha
+                    // (dark: 50% white/black, day: 65% white or 60% black) instead of opaque primary textColor.
                     if (useBlackText) {
                         textColor = MSG_OUT_COLOR_BLACK;
                         subTextColor = 0xff555555;
                         seekbarColor = 0x4d000000;
+                        outTimeColor = isDarkTheme ? 0x80000000 : 0x99000000;
                     } else {
                         textColor = MSG_OUT_COLOR_WHITE;
                         subTextColor = 0xffeeeeee;
                         seekbarColor = 0x4dffffff;
+                        outTimeColor = isDarkTheme ? 0x80ffffff : 0xa6ffffff;
                     }
 
                     if (accentColor2 == 0) {
@@ -435,8 +440,8 @@ public class Theme {
                         currentColors.put(key_chat_outInstantSelected, textColor);
                         currentColors.put(key_chat_outPreviewInstantText, textColor);
 
-                        currentColors.put(key_chat_outViews, textColor);
-                        currentColors.put(key_chat_outViewsSelected, textColor);
+                        currentColors.put(key_chat_outViews, outTimeColor);
+                        currentColors.put(key_chat_outViewsSelected, outTimeColor);
 
                         currentColors.put(key_chat_outAudioTitleText, textColor);
                         currentColors.put(key_chat_outFileNameText, textColor);
@@ -451,14 +456,14 @@ public class Theme {
                         currentColors.put(key_chat_outSentCheckRead, textColor);
                         currentColors.put(key_chat_outSentCheckReadSelected, textColor);
 
-                        currentColors.put(key_chat_outSentClock, textColor);
-                        currentColors.put(key_chat_outSentClockSelected, textColor);
+                        currentColors.put(key_chat_outSentClock, outTimeColor);
+                        currentColors.put(key_chat_outSentClockSelected, outTimeColor);
 
                         currentColors.put(key_chat_outMenu, textColor);
                         currentColors.put(key_chat_outMenuSelected, textColor);
 
-                        currentColors.put(key_chat_outTimeText, textColor);
-                        currentColors.put(key_chat_outTimeSelectedText, textColor);
+                        currentColors.put(key_chat_outTimeText, outTimeColor);
+                        currentColors.put(key_chat_outTimeSelectedText, outTimeColor);
 
                         currentColors.put(key_chat_outAudioDurationText, subTextColor);
                         currentColors.put(key_chat_outAudioDurationSelectedText, subTextColor);
