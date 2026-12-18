@@ -154,11 +154,11 @@ public final class LagramThermalController {
     public static long getBlurScrollMinIntervalMs() {
         switch (currentTier) {
             case TIER_HOT:
-                return 32L; // ~30 Hz blur updates during fast fling while list stays smooth
+                return 33L; // ~30 Hz blur updates during fast fling while list stays smooth
             case TIER_WARM:
-                return 16L; // ~60 Hz blur updates while list scrolls at 120 Hz
+                return 24L; // ~42 Hz blur updates while warm
             default:
-                return 0L;  // Full native rate (120 Hz)
+                return 16L; // ~60 Hz backdrop blur during active scroll while list stays at 120 Hz (resting frame flushes immediately)
         }
     }
 

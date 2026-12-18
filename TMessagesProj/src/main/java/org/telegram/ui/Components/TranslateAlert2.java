@@ -2334,24 +2334,25 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         if (langCode == null) {
             return null;
         }
-        if (localesByCode == null) {
-            localesByCode = new HashMap<>();
-            try {
-                Locale[] allLocales = Locale.getAvailableLocales();
-                for (int i = 0; i < allLocales.length; ++i) {
-                    localesByCode.put(allLocales[i].getLanguage(), allLocales[i]);
-                    String region = allLocales[i].getCountry();
-                    if (region != null && region.length() > 0) {
-                        localesByCode.put(allLocales[i].getLanguage() + "-" + region.toLowerCase(), allLocales[i]);
-                    }
-                }
-            } catch (Exception ignore) {}
-        }
-        langCode = langCode.replace("_", "-").toLowerCase();
+        langCode = langCode.replace("_", "-").toLowerCase(Locale.ROOT);
         try {
+            if (localesByCode == null) {
+                localesByCode = new HashMap<>();
+            }
             Locale locale = localesByCode.get(langCode);
+            if (locale == null) {
+                locale = Locale.forLanguageTag(langCode);
+                if (locale != null && !TextUtils.isEmpty(locale.getLanguage())) {
+                    localesByCode.put(langCode, locale);
+                } else {
+                    locale = null;
+                }
+            }
             if (locale != null) {
                 String name = locale.getDisplayLanguage(inItsOwnLocale ? locale : displayLocale);
+                if (TextUtils.isEmpty(name) || name.equalsIgnoreCase(locale.getLanguage())) {
+                    return null;
+                }
                 if (langCode.contains("-")) {
                     String region = locale.getDisplayCountry(inItsOwnLocale ? locale : displayLocale);
                     if (!TextUtils.isEmpty(region)) {

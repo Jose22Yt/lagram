@@ -163,11 +163,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public void setRadius(float topLeft, float topRight, float bottomRight, float bottomLeft, boolean forceBottomZero) {
+        final float rb = forceBottomZero ? 0 : bottomRight;
+        final float lb = forceBottomZero ? 0 : bottomLeft;
+        if (boundProps.radii[0] == topLeft && boundProps.radii[2] == topRight
+                && boundProps.radii[4] == rb && boundProps.radii[6] == lb
+                && boundProps.shaderRadii[4] == bottomRight && boundProps.shaderRadii[6] == bottomLeft) {
+            return;
+        }
         final boolean wasLab = labEnabled();
         boundProps.radii[0] = boundProps.radii[1] = topLeft;
         boundProps.radii[2] = boundProps.radii[3] = topRight;
-        boundProps.radii[4] = boundProps.radii[5] = forceBottomZero ? 0 : bottomRight;
-        boundProps.radii[6] = boundProps.radii[7] = forceBottomZero ? 0 : bottomLeft;
+        boundProps.radii[4] = boundProps.radii[5] = rb;
+        boundProps.radii[6] = boundProps.radii[7] = lb;
         boundProps.shaderRadii[0] = boundProps.shaderRadii[1] = topLeft;
         boundProps.shaderRadii[2] = boundProps.shaderRadii[3] = topRight;
         boundProps.shaderRadii[4] = boundProps.shaderRadii[5] = bottomRight;
@@ -182,12 +189,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public BlurredBackgroundDrawable setThickness(int thickness) {
+        if (boundProps.liquidThickness == thickness) {
+            return this;
+        }
         boundProps.liquidThickness = thickness;
         onBoundPropsChanged();
         return this;
     }
 
     public void setIntensity(float intensity) {
+        if (boundProps.liquidIntensity == intensity) {
+            return;
+        }
         boundProps.liquidIntensity = intensity;
         onBoundPropsChanged();
     }
@@ -1653,18 +1666,34 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
                 boolean canReuseFillDisplayList = false;
                 long sourceLayoutVersion = -1L;
+                GlassCaptureSourceCanvas.Source canvasSource = null;
+                boolean pureRenderNodeSource = false;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && source instanceof GlassCaptureSourceCanvas.Source) {
-                    final GlassCaptureSourceCanvas.Source canvasSource = (GlassCaptureSourceCanvas.Source) source;
+                    canvasSource = (GlassCaptureSourceCanvas.Source) source;
                     sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion();
-                    if (!fillGeomChanged
-                            && renderNodeFill.hasDisplayList()
-                            && lastFillSource == source
-                            && lastFillSourceLayoutVersion == sourceLayoutVersion
-                            && lastFillSL == sL && lastFillST == sT && lastFillSR == sR && lastFillSB == sB
-                            && lastFillOriginX == originX && lastFillOriginY == originY) {
-                        canvasSource.ensureChildNodesRecorded(sL, sT, sR, sB);
-                        canReuseFillDisplayList = true;
+                } else if (source instanceof GlassSourceRenderNode) {
+                    final GlassSourceRenderNode rnSource = (GlassSourceRenderNode) source;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        canvasSource = rnSource.getReusableCanvasSource();
                     }
+                    if (canvasSource != null) {
+                        sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion() ^ (rnSource.getStructureVersion() << 40);
+                    } else if (rnSource.isPureRenderNodeSource()) {
+                        pureRenderNodeSource = true;
+                        sourceLayoutVersion = rnSource.getStructureVersion();
+                    }
+                }
+                if ((canvasSource != null || pureRenderNodeSource)
+                        && !fillGeomChanged
+                        && renderNodeFill.hasDisplayList()
+                        && lastFillSource == source
+                        && lastFillSourceLayoutVersion == sourceLayoutVersion
+                        && lastFillSL == sL && lastFillST == sT && lastFillSR == sR && lastFillSB == sB
+                        && lastFillOriginX == originX && lastFillOriginY == originY) {
+                    if (canvasSource != null) {
+                        canvasSource.ensureChildNodesRecorded(sL, sT, sR, sB);
+                    }
+                    canReuseFillDisplayList = true;
                 }
                 if (!canReuseFillDisplayList) {
                     Canvas c = renderNodeFill.beginRecording();

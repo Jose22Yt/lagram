@@ -656,19 +656,27 @@ public class FileLoadOperation {
                         }
                         synchronized (FileLoadOperation.this) {
                             if (filePartsStream == null) {
+                                writingToFilePartsStream = false;
                                 return;
                             }
-                            filePartsStream.seek(0);
-                            filePartsStream.write(filesQueueByteBuffer.buf, 0, bufferSize);
-                            writingToFilePartsStream = false;
-                            if (closeFilePartsStreamOnWriteEnd) {
-                                try {
-                                    filePartsStream.getChannel().close();
-                                } catch (Exception e) {
-                                    FileLog.e(e);
+                            try {
+                                filePartsStream.seek(0);
+                                filePartsStream.write(filesQueueByteBuffer.buf, 0, bufferSize);
+                            } finally {
+                                writingToFilePartsStream = false;
+                                if (closeFilePartsStreamOnWriteEnd && filePartsStream != null) {
+                                    try {
+                                        filePartsStream.getChannel().close();
+                                    } catch (Exception e) {
+                                        FileLog.e(e);
+                                    }
+                                    try {
+                                        filePartsStream.close();
+                                    } catch (Exception e) {
+                                        FileLog.e(e);
+                                    }
+                                    filePartsStream = null;
                                 }
-                                filePartsStream.close();
-                                filePartsStream = null;
                             }
                         }
                     } catch (Exception e) {
@@ -1473,6 +1481,7 @@ public class FileLoadOperation {
 
     private void cancelRequests(Runnable fullyCancelled) {
         FileLog.d("cancelRequests" + (fullyCancelled != null ? " with callback" : ""));
+        boolean dispatchedAny = false;
         if (requestInfos != null) {
             int[] waitingForCancelledCount = new int[1];
             int[] waitingDownloadSize = new int[ConnectionsManager.DownloadConnectionsCount];
@@ -1493,6 +1502,7 @@ public class FileLoadOperation {
                                 fullyCancelled.run();
                             }
                         };
+                        dispatchedAny = true;
                         waitingForCancelledCount[0]++;
                         FileLog.d("cancelRequests cancel " + requestInfo.requestToken + " with callback");
                         ConnectionsManager.getInstance(currentAccount).cancelRequest(requestInfo.requestToken, true, () -> {
@@ -1512,6 +1522,9 @@ public class FileLoadOperation {
                     ConnectionsManager.getInstance(currentAccount).discardConnection(datacenterId, connectionType);
                 }
             }
+        }
+        if (fullyCancelled != null && !dispatchedAny) {
+            fullyCancelled.run();
         }
     }
 

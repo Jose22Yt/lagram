@@ -34,6 +34,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     private GlassSource glassCaptureSourceCanvas;
 
     private boolean noClip;
+    private long structureVersion = 1L;
 
     public GlassSourceRenderNode(GlassSource fallbackSource) {
         this.fallbackSource = fallbackSource;
@@ -60,17 +61,46 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     }
 
     public void setScrollableNoiseSuppressor(DownscaleScrollableNoiseSuppressor scrollableNoiseSuppressor, int index) {
-        this.scrollableNoiseSuppressor = scrollableNoiseSuppressor;
-        this.scrollableNoiseSuppressorIndex = index;
+        if (this.scrollableNoiseSuppressor != scrollableNoiseSuppressor || this.scrollableNoiseSuppressorIndex != index) {
+            this.scrollableNoiseSuppressor = scrollableNoiseSuppressor;
+            this.scrollableNoiseSuppressorIndex = index;
+            structureVersion++;
+        }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void setGlassCaptureSourceCanvas(GlassCaptureSourceCanvas glassCaptureSourceCanvas, GlassCaptureSourceCanvas.SourceIndex sourceIndex) {
-        this.glassCaptureSourceCanvas = glassCaptureSourceCanvas.getSource(sourceIndex);
+        final GlassSource next = glassCaptureSourceCanvas.getSource(sourceIndex);
+        if (this.glassCaptureSourceCanvas != next) {
+            this.glassCaptureSourceCanvas = next;
+            structureVersion++;
+        }
     }
 
     public void setUnderSource(GlassSource underSource) {
-        this.underSource = underSource;
+        if (this.underSource != underSource) {
+            this.underSource = underSource;
+            structureVersion++;
+        }
+    }
+
+    public long getStructureVersion() {
+        return structureVersion;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    @Nullable
+    public GlassCaptureSourceCanvas.Source getReusableCanvasSource() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && underSource == null
+                && glassCaptureSourceCanvas instanceof GlassCaptureSourceCanvas.Source) {
+            return (GlassCaptureSourceCanvas.Source) glassCaptureSourceCanvas;
+        }
+        return null;
+    }
+
+    public boolean isPureRenderNodeSource() {
+        return underSource == null && glassCaptureSourceCanvas == null && scrollableNoiseSuppressor == null;
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
@@ -92,7 +122,10 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
 
 
     public void noClip() {
-        this.noClip = true;
+        if (!this.noClip) {
+            this.noClip = true;
+            structureVersion++;
+        }
     }
 
     private boolean inRecording;
