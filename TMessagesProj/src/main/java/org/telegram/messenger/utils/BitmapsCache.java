@@ -154,8 +154,14 @@ public class BitmapsCache {
     private static final LinkedHashMap<BitmapsCache, Boolean> openCachedFiles = new LinkedHashMap<>(16, 0.75f, true);
 
     private static void trackOpenCachedFile(BitmapsCache cache) {
+        if (cache.recycled) {
+            return;
+        }
         BitmapsCache toClose = null;
         synchronized (openCachedFiles) {
+            if (cache.recycled) {
+                return;
+            }
             openCachedFiles.put(cache, Boolean.TRUE);
             if (openCachedFiles.size() > MAX_OPEN_CACHED_FILES) {
                 Iterator<BitmapsCache> it = openCachedFiles.keySet().iterator();

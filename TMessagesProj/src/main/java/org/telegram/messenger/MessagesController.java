@@ -315,7 +315,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public LongSparseLongArray loadedFullChats = new LongSparseLongArray();
     private LongSparseArray<LongSparseArray<TLRPC.ChannelParticipant>> channelAdmins = new LongSparseArray<>();
     private LongSparseIntArray loadingChannelAdmins = new LongSparseIntArray();
-    private final HashSet<Long> unsupportedChannelAdmins = new HashSet<>();
+    private final java.util.Set<Long> unsupportedChannelAdmins = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private SparseIntArray migratedChats = new SparseIntArray();
 
