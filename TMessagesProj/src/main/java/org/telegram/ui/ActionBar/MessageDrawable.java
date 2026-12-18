@@ -48,7 +48,6 @@ public class MessageDrawable extends Drawable {
     private Paint glassSheenPaint;
     private Paint glassBorderPaint;
     private Paint wallpaperBlurPaint;
-    private Paint ios27TintPaint;
     private Drawable wallpaperOverride;
 
     public void setWallpaperOverride(Drawable wallpaper) {
@@ -693,30 +692,25 @@ public class MessageDrawable extends Drawable {
                 if (wallpaperBlurPaint == null) {
                     wallpaperBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 }
-                if (LagramWallpaperBubbleBlur.preparePaint(wallpaperBlurPaint, wallpaperBlurMatrix, wallpaper, bgW, bgH, rawTopY, this.alpha)) {
+                boolean useDarkFrosted = isIos27DarkFrosted();
+                float tintBase = Math.max(20, Math.min(100, LagramConfig.glassMessagesAlpha)) / 100f;
+                int tintColor;
+                float tintFraction;
+                if (useDarkFrosted) {
+                    tintColor = isOut ? 0xFF1C2836 : 0xFF12161C;
+                    tintFraction = isOut
+                            ? Math.min(0.80f, tintBase * 0.85f + 0.08f)
+                            : Math.min(0.84f, tintBase * 0.92f + 0.12f);
+                } else {
+                    tintColor = 0xFFFFFFFF;
+                    tintFraction = isOut
+                            ? Math.max(0.18f, Math.min(0.76f, tintBase * 0.72f))
+                            : Math.max(0.24f, Math.min(0.84f, tintBase * 0.88f));
+                }
+                if (LagramWallpaperBubbleBlur.prepareTintedPaint(
+                        wallpaperBlurPaint, wallpaperBlurMatrix, wallpaper, bgW, bgH, rawTopY,
+                        this.alpha, tintColor, tintFraction, isOut)) {
                     canvas.drawPath(path, wallpaperBlurPaint);
-                    if (ios27TintPaint == null) {
-                        ios27TintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                        ios27TintPaint.setStyle(Paint.Style.FILL);
-                    }
-                    boolean useDarkFrosted = isIos27DarkFrosted();
-                    float tintBase = Math.max(20, Math.min(100, LagramConfig.glassMessagesAlpha)) / 100f;
-                    int tintColor;
-                    float tintFraction;
-                    if (useDarkFrosted) {
-                        tintColor = isOut ? 0xFF1C2836 : 0xFF12161C;
-                        tintFraction = isOut
-                                ? Math.min(0.80f, tintBase * 0.85f + 0.08f)
-                                : Math.min(0.84f, tintBase * 0.92f + 0.12f);
-                    } else {
-                        tintColor = 0xFFFFFFFF;
-                        tintFraction = isOut
-                                ? Math.max(0.18f, Math.min(0.76f, tintBase * 0.72f))
-                                : Math.max(0.24f, Math.min(0.84f, tintBase * 0.88f));
-                    }
-                    ios27TintPaint.setColor(tintColor);
-                    ios27TintPaint.setAlpha(Math.round(this.alpha * tintFraction));
-                    canvas.drawPath(path, ios27TintPaint);
                     ios27Drawn = true;
                 }
             }

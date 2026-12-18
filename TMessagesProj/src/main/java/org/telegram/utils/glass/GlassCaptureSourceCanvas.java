@@ -22,6 +22,7 @@ import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.messenger.LagramThermalController;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
 import org.telegram.utils.glass.fade.GlassFadeBlurredDrawable;
@@ -90,7 +91,8 @@ public class GlassCaptureSourceCanvas {
             final Position position = positions.get(a);
             position.set(positionsArray.get(a));
             position.setDownsamples(
-                    glassDownsample, frostedGlassDownsample, normalizationDownsample);
+                    glassDownsample, frostedGlassDownsample, normalizationDownsample,
+                    rawGlassRequested && !LagramThermalController.isWarmOrHot());
             position.setFilteredColorFilter(frostedFilteredColorFilter);
             position.setOffsets(
                     glassDownsampleOffsetX,
@@ -111,6 +113,8 @@ public class GlassCaptureSourceCanvas {
     }
 
     private boolean allowDownsample;
+    private boolean rawGlassRequested;
+    private int lastThermalGen = -1;
     private int glassDownsample = 1;
     private int frostedGlassDownsample = 1;
     private int normalizationDownsample = 1;
@@ -120,12 +124,41 @@ public class GlassCaptureSourceCanvas {
             return;
         }
         this.allowDownsample = allowDownsample;
-        glassDownsample = allowDownsample ? GLASS_DOWNSAMPLE : 1;
-        frostedGlassDownsample = allowDownsample ? FROSTED_GLASS_DOWNSAMPLE : 1;
-        normalizationDownsample = Math.max(glassDownsample, frostedGlassDownsample);
+        applyEffectiveDownsamples(true);
+    }
+
+    private void applyEffectiveDownsamples(boolean force) {
+        final int gen = LagramThermalController.getThermalGeneration();
+        if (!force && gen == lastThermalGen) {
+            return;
+        }
+        lastThermalGen = gen;
+        final int newGlass;
+        final int newFrosted;
+        if (!allowDownsample) {
+            newGlass = 1;
+            newFrosted = 1;
+        } else {
+            final int tier = LagramThermalController.getTier();
+            if (tier >= LagramThermalController.TIER_HOT) {
+                newGlass = 8;
+                newFrosted = 12;
+            } else if (tier >= LagramThermalController.TIER_WARM) {
+                newGlass = 6;
+                newFrosted = 10;
+            } else {
+                newGlass = GLASS_DOWNSAMPLE;
+                newFrosted = FROSTED_GLASS_DOWNSAMPLE;
+            }
+        }
+        final int newNorm = Math.max(newGlass, newFrosted);
+        final boolean needPreBlur = rawGlassRequested && !LagramThermalController.isWarmOrHot();
+        glassDownsample = newGlass;
+        frostedGlassDownsample = newFrosted;
+        normalizationDownsample = newNorm;
         for (int a = 0; a < positionsCount; a++) {
             positions.get(a).setDownsamples(
-                    glassDownsample, frostedGlassDownsample, normalizationDownsample);
+                    glassDownsample, frostedGlassDownsample, normalizationDownsample, needPreBlur);
         }
         updateOffsets();
     }
@@ -134,8 +167,16 @@ public class GlassCaptureSourceCanvas {
     public Source getSource(@NonNull SourceIndex index) {
         switch (index) {
             case BLURRED:
+                if (!rawGlassRequested) {
+                    rawGlassRequested = true;
+                    applyEffectiveDownsamples(true);
+                }
                 return blurredSource;
             case GLASS:
+                if (!rawGlassRequested) {
+                    rawGlassRequested = true;
+                    applyEffectiveDownsamples(true);
+                }
                 return glassSource;
             case FROSTED_GLASS:
                 return frostedGlassSource;
@@ -204,6 +245,9 @@ public class GlassCaptureSourceCanvas {
         final int rootH = rootView.getHeight();
         if (rootW <= 0 || rootH <= 0) {
             return;
+        }
+        if (allowDownsample) {
+            applyEffectiveDownsamples(false);
         }
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
@@ -450,14 +494,18 @@ public class GlassCaptureSourceCanvas {
         private int glassOffsetX, glassOffsetY;
         private int frostedGlassOffsetX, frostedGlassOffsetY;
 
+        private boolean glassPreBlurEnabled = true;
+
         public void setDownsamples(
                 int glassDownsample,
                 int frostedGlassDownsample,
-                int normalizationDownsample
+                int normalizationDownsample,
+                boolean enableGlassPreBlur
         ) {
-            if (this.glassDownsample != glassDownsample) {
+            if (this.glassDownsample != glassDownsample || this.glassPreBlurEnabled != enableGlassPreBlur) {
                 this.glassDownsample = glassDownsample;
-                glassRadius = blurRadiusForDownsample(dpf2(1.6f), glassDownsample);
+                this.glassPreBlurEnabled = enableGlassPreBlur;
+                glassRadius = enableGlassPreBlur ? blurRadiusForDownsample(dpf2(1.6f), glassDownsample) : 0f;
                 if (glassRadius > 0f) {
                     renderNode.setRenderEffect(RenderEffect.createBlurEffect(
                             glassRadius, glassRadius, Shader.TileMode.CLAMP));

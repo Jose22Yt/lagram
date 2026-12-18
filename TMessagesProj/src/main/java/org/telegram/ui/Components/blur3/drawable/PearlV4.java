@@ -5,11 +5,16 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
+import android.graphics.RenderNode;
 import android.graphics.RuntimeShader;
 import android.os.Build;
+import android.util.LruCache;
 
 import androidx.annotation.RequiresApi;
+
+import org.telegram.messenger.LagramThermalController;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,20 +30,21 @@ public final class PearlV4 {
 
     public static final PearlV4 SHARED = new PearlV4();
 
-    private static final int MAX_BITMAP_CACHE = 48;
+    private static final int MAX_BITMAP_CACHE_BYTES = 2 * 1024 * 1024; // 2 MB byte-bounded cap
     private static final int MAX_FALLBACK_DIM = 192;
 
-    private static final LinkedHashMap<Long, Bitmap> BITMAP_CACHE =
-            new LinkedHashMap<Long, Bitmap>(MAX_BITMAP_CACHE, 0.75f, true) {
+    private static final LruCache<Long, Bitmap> BITMAP_CACHE =
+            new LruCache<Long, Bitmap>(MAX_BITMAP_CACHE_BYTES) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<Long, Bitmap> eldest) {
-                    return size() > MAX_BITMAP_CACHE;
+                protected int sizeOf(Long key, Bitmap value) {
+                    return value != null ? Math.max(1, value.getByteCount()) : 1;
                 }
             };
 
     public static void clearCache() {
-        synchronized (BITMAP_CACHE) {
-            BITMAP_CACHE.clear();
+        BITMAP_CACHE.evictAll();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && sharedGpuRenderer instanceof GpuRenderer) {
+            ((GpuRenderer) sharedGpuRenderer).clearCache();
         }
     }
 
@@ -178,7 +184,7 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
-        if (!liquidGpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+        if (!liquidGpuFailed && !LagramThermalController.isHot() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             try {
                 drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
                 return;
@@ -203,7 +209,7 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.width() * 0.5f);
-        if (!liquidGpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+        if (!liquidGpuFailed && !LagramThermalController.isHot() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             try {
                 drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha, true);
                 return;
@@ -232,7 +238,7 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final RectF ref = hasC ? centerPill : (hasL ? leftPill : rightPill);
         final float cap = Math.max(1f, Math.min(ref.height() * 0.5f, radius > 0f ? radius : ref.height() * 0.5f));
-        if (!tripleLiquidGpuFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+        if (!tripleLiquidGpuFailed && !LagramThermalController.isHot() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             try {
                 drawLiquidTripleGpu(canvas, hasL ? leftPill : null, hasC ? centerPill : null, hasR ? rightPill : null,
                         cap, kMeta, night, clampedAlpha);
@@ -392,16 +398,12 @@ public final class PearlV4 {
 
     private static Bitmap getOrCreateBitmap(int w, int h, int r, boolean night) {
         final long key = (((long) w) << 33) | (((long) h) << 17) | (((long) r) << 1) | (night ? 1L : 0L);
-        synchronized (BITMAP_CACHE) {
-            Bitmap cached = BITMAP_CACHE.get(key);
-            if (cached != null && !cached.isRecycled()) {
-                return cached;
-            }
+        Bitmap cached = BITMAP_CACHE.get(key);
+        if (cached != null && !cached.isRecycled()) {
+            return cached;
         }
         final Bitmap rendered = renderProceduralSurface(w, h, r, night);
-        synchronized (BITMAP_CACHE) {
-            BITMAP_CACHE.put(key, rendered);
-        }
+        BITMAP_CACHE.put(key, rendered);
         return rendered;
     }
 
@@ -592,16 +594,70 @@ public final class PearlV4 {
                 "    return half4(half3(rgb * a2), half(outA));\n" +
                 "}\n";
 
+        private static final int MAX_CACHED_NODES = 24;
         private final RuntimeShader shader = new RuntimeShader(AGSL);
         private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final LinkedHashMap<Long, RenderNode> nodeCache =
+                new LinkedHashMap<Long, RenderNode>(MAX_CACHED_NODES + 1, 0.75f, true) {
+                    @Override
+                    protected boolean removeEldestEntry(Map.Entry<Long, RenderNode> eldest) {
+                        if (size() > MAX_CACHED_NODES) {
+                            RenderNode old = eldest.getValue();
+                            if (old != null) {
+                                old.discardDisplayList();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                };
 
         GpuRenderer() {
             shaderPaint.setShader(shader);
         }
 
+        void clearCache() {
+            for (RenderNode node : nodeCache.values()) {
+                if (node != null) {
+                    node.discardDisplayList();
+                }
+            }
+            nodeCache.clear();
+        }
+
         void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
             final float w = body.width();
             final float h = body.height();
+            final int iw = Math.round(w);
+            final int ih = Math.round(h);
+            final int ir = Math.max(1, Math.round(radius));
+            if (alpha >= 0.999f && iw >= 8 && ih >= 8 && iw <= 1600 && ih <= 400) {
+                final long key = ((night ? 1L : 0L) << 48)
+                        | ((iw & 0xFFFFL) << 32)
+                        | ((ih & 0xFFFFL) << 16)
+                        | (ir & 0xFFFFL);
+                RenderNode node = nodeCache.get(key);
+                if (node == null || !node.hasDisplayList()) {
+                    if (node == null) {
+                        node = new RenderNode("PearlV4Pill");
+                        node.setUseCompositingLayer(true, null);
+                        nodeCache.put(key, node);
+                    }
+                    node.setPosition(0, 0, iw, ih);
+                    shader.setFloatUniform("uParams", (float) iw, (float) ih, (float) ir, night ? 1f : -1f);
+                    RecordingCanvas rc = node.beginRecording(iw, ih);
+                    try {
+                        rc.drawRect(0f, 0f, iw, ih, shaderPaint);
+                    } finally {
+                        node.endRecording();
+                    }
+                }
+                canvas.save();
+                canvas.translate(body.left, body.top);
+                canvas.drawRenderNode(node);
+                canvas.restore();
+                return;
+            }
             shader.setFloatUniform("uParams", w, h, radius, night ? alpha : -alpha);
             canvas.save();
             canvas.translate(body.left, body.top);
@@ -667,10 +723,10 @@ public final class PearlV4 {
                 "    float r = max(abs(uRight.w), 1.0);\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
-                "    float eps = 0.9;\n" +
+                "    float eps = 0.75;\n" +
                 "    float2 grad = float2(\n" +
-                "        mapLiquid(fragCoord + float2(eps, 0.0)) - mapLiquid(fragCoord - float2(eps, 0.0)),\n" +
-                "        mapLiquid(fragCoord + float2(0.0, eps)) - mapLiquid(fragCoord - float2(0.0, eps))\n" +
+                "        mapLiquid(fragCoord + float2(eps, 0.0)) - d,\n" +
+                "        mapLiquid(fragCoord + float2(0.0, eps)) - d\n" +
                 "    );\n" +
                 "    float2 n = normalize(grad + float2(1e-5));\n" +
                 "    float top = clamp(-n.y, 0.0, 1.0);\n" +
@@ -820,10 +876,10 @@ public final class PearlV4 {
                 "    float r = max(uClamp.z, 1.0);\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
-                "    float eps = 0.9;\n" +
+                "    float eps = 0.75;\n" +
                 "    float2 grad = float2(\n" +
-                "        mapLiquid(fragCoord + float2(eps, 0.0)) - mapLiquid(fragCoord - float2(eps, 0.0)),\n" +
-                "        mapLiquid(fragCoord + float2(0.0, eps)) - mapLiquid(fragCoord - float2(0.0, eps))\n" +
+                "        mapLiquid(fragCoord + float2(eps, 0.0)) - d,\n" +
+                "        mapLiquid(fragCoord + float2(0.0, eps)) - d\n" +
                 "    );\n" +
                 "    float2 n = normalize(grad + float2(1e-5));\n" +
                 "    float top = clamp(-n.y, 0.0, 1.0);\n" +

@@ -3,6 +3,7 @@ package org.telegram.ui.lagram;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
@@ -18,36 +19,123 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ChatBackgroundDrawable;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Exact Android port of Telegram-iOS WallpaperBackgroundNode.generateBlurredContents:
  * 1) Projects the active chat wallpaper with the exact viewport centerCrop aspect ratio
  *    into a tiny 64x64 ARGB_8888 bitmap (16 KB, stays hot in GPU L1 texture cache).
  * 2) Applies 2 passes of native C++ stackBlurBitmap (fast box blur).
  * 3) Boosts saturation to 1.7x so sky, foliage, ocean, and warm sunset colors stay luminous.
- * 4) Exposes a single shared BitmapShader anchored to viewport (x, y) via Matrix translation:
- *    0 RenderNodes, 0 saveLayer, 0 blur passes, 0 allocations during 120Hz scrolling.
+ * 4) Keeps a 4-entry LRU cache (64 KB total) with pre-tinted in/out 64x64 shaders so
+ *    MessageDrawable draws Cristal iOS 27 bubbles in a SINGLE canvas.drawPath() pass with
+ *    0 RenderNodes, 0 saveLayer, 0 blur passes, and 0 allocations during 120Hz scrolling.
  */
 public final class LagramWallpaperBubbleBlur {
 
     private static final int BLUR_SIZE = 64;
     private static final int BLUR_RADIUS = 4;
     private static final float SATURATION_BOOST = 1.7f;
+    private static final int MAX_ENTRIES = 4;
+
+    private static final class TintedSlot {
+        Bitmap bitmap;
+        Canvas canvas;
+        BitmapShader shader;
+        int tintColor;
+        int tintAlpha = -1;
+
+        BitmapShader getOrBuild(Bitmap baseSaturated, int color, int alpha255) {
+            if (shader != null && bitmap != null && !bitmap.isRecycled()
+                    && tintColor == color && tintAlpha == alpha255) {
+                return shader;
+            }
+            if (bitmap == null || bitmap.isRecycled()) {
+                bitmap = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
+                canvas = new Canvas(bitmap);
+                shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            }
+            canvas.drawBitmap(baseSaturated, 0f, 0f, null);
+            if (alpha255 > 0) {
+                int argb = (alpha255 << 24) | (color & 0x00FFFFFF);
+                canvas.drawColor(argb);
+            }
+            tintColor = color;
+            tintAlpha = alpha255;
+            return shader;
+        }
+
+        void recycle() {
+            shader = null;
+            canvas = null;
+            tintAlpha = -1;
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
+            bitmap = null;
+        }
+    }
+
+    private static final class WallpaperEntry {
+        final int drawableId;
+        final int contentSig;
+        final int viewportW;
+        final int viewportH;
+        Bitmap saturatedBitmap;
+        BitmapShader baseShader;
+        final TintedSlot inSlot = new TintedSlot();
+        final TintedSlot outSlot = new TintedSlot();
+
+        WallpaperEntry(int drawableId, int contentSig, int viewportW, int viewportH, Bitmap saturatedBitmap) {
+            this.drawableId = drawableId;
+            this.contentSig = contentSig;
+            this.viewportW = viewportW;
+            this.viewportH = viewportH;
+            this.saturatedBitmap = saturatedBitmap;
+            this.baseShader = new BitmapShader(saturatedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        }
+
+        boolean matches(int drawableId, int contentSig, int viewportW, int viewportH) {
+            return saturatedBitmap != null && !saturatedBitmap.isRecycled()
+                    && this.drawableId == drawableId
+                    && this.contentSig == contentSig
+                    && this.viewportW == viewportW
+                    && this.viewportH == viewportH;
+        }
+
+        void recycle() {
+            inSlot.recycle();
+            outSlot.recycle();
+            baseShader = null;
+            if (saturatedBitmap != null && !saturatedBitmap.isRecycled()) {
+                saturatedBitmap.recycle();
+            }
+            saturatedBitmap = null;
+        }
+    }
+
+    private static final LinkedHashMap<Long, WallpaperEntry> ENTRY_CACHE =
+            new LinkedHashMap<Long, WallpaperEntry>(MAX_ENTRIES + 1, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<Long, WallpaperEntry> eldest) {
+                    if (size() > MAX_ENTRIES) {
+                        WallpaperEntry old = eldest.getValue();
+                        if (old != null) {
+                            old.recycle();
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+            };
 
     private static Bitmap workBitmap;
-    private static Bitmap saturatedBitmap;
     private static Canvas workCanvas;
-    private static Canvas saturatedCanvas;
     private static Paint downscalePaint;
     private static Paint saturationPaint;
-    private static BitmapShader cachedShader;
     private static final Rect savedDrawableBounds = new Rect();
     private static final Rect blurRect = new Rect(0, 0, BLUR_SIZE, BLUR_SIZE);
-
-    private static int cachedDrawableIdentity;
-    private static int cachedContentSignature;
-    private static int cachedViewportW;
-    private static int cachedViewportH;
-    private static boolean cacheValid;
 
     private LagramWallpaperBubbleBlur() {}
 
@@ -67,7 +155,52 @@ public final class LagramWallpaperBubbleBlur {
         if (outPaint == null || outMatrix == null || wallpaper == null || viewportW <= 0 || viewportH <= 0) {
             return false;
         }
-        final BitmapShader shader = getOrBuildShader(wallpaper, viewportW, viewportH);
+        final WallpaperEntry entry = getOrBuildEntry(wallpaper, viewportW, viewportH);
+        if (entry == null || entry.baseShader == null) {
+            return false;
+        }
+        return bindShader(outPaint, outMatrix, entry.baseShader, viewportW, viewportH, topY, alpha);
+    }
+
+    /**
+     * Single-pass Cristal iOS 27 shader: returns a pre-tinted 64x64 blurred wallpaper shader
+     * (cached separately for incoming and outgoing bubbles) so MessageDrawable needs only ONE
+     * canvas.drawPath() call per bubble instead of two.
+     */
+    public static boolean prepareTintedPaint(
+            Paint outPaint,
+            Matrix outMatrix,
+            Drawable wallpaper,
+            int viewportW,
+            int viewportH,
+            int topY,
+            int alpha,
+            int tintColor,
+            float tintFraction,
+            boolean isOut
+    ) {
+        if (outPaint == null || outMatrix == null || wallpaper == null || viewportW <= 0 || viewportH <= 0) {
+            return false;
+        }
+        final WallpaperEntry entry = getOrBuildEntry(wallpaper, viewportW, viewportH);
+        if (entry == null || entry.saturatedBitmap == null || entry.saturatedBitmap.isRecycled()) {
+            return false;
+        }
+        final int clampedTintAlpha = Math.max(0, Math.min(255, Math.round(tintFraction * 255f)));
+        final TintedSlot slot = isOut ? entry.outSlot : entry.inSlot;
+        final BitmapShader shader = slot.getOrBuild(entry.saturatedBitmap, tintColor, clampedTintAlpha);
+        return bindShader(outPaint, outMatrix, shader, viewportW, viewportH, topY, alpha);
+    }
+
+    private static boolean bindShader(
+            Paint outPaint,
+            Matrix outMatrix,
+            BitmapShader shader,
+            int viewportW,
+            int viewportH,
+            int topY,
+            int alpha
+    ) {
         if (shader == null) {
             return false;
         }
@@ -83,7 +216,16 @@ public final class LagramWallpaperBubbleBlur {
         return true;
     }
 
-    private static BitmapShader getOrBuildShader(Drawable wallpaper, int viewportW, int viewportH) {
+    private static long makeCacheKey(int drawableId, int contentSig, int viewportW, int viewportH) {
+        long h = 1469598103934665603L;
+        h = (h ^ drawableId) * 1099511628211L;
+        h = (h ^ contentSig) * 1099511628211L;
+        h = (h ^ viewportW) * 1099511628211L;
+        h = (h ^ viewportH) * 1099511628211L;
+        return h;
+    }
+
+    private static WallpaperEntry getOrBuildEntry(Drawable wallpaper, int viewportW, int viewportH) {
         if (wallpaper instanceof ChatBackgroundDrawable) {
             Drawable unwrapped = ((ChatBackgroundDrawable) wallpaper).getDrawable(false);
             if (unwrapped == null) {
@@ -115,13 +257,10 @@ public final class LagramWallpaperBubbleBlur {
             contentSig = 0;
         }
 
-        if (cacheValid
-                && cachedShader != null
-                && cachedDrawableIdentity == drawableId
-                && cachedContentSignature == contentSig
-                && cachedViewportW == viewportW
-                && cachedViewportH == viewportH) {
-            return cachedShader;
+        final long cacheKey = makeCacheKey(drawableId, contentSig, viewportW, viewportH);
+        final WallpaperEntry existing = ENTRY_CACHE.get(cacheKey);
+        if (existing != null && existing.matches(drawableId, contentSig, viewportW, viewportH)) {
+            return existing;
         }
 
         Bitmap swCopy = null;
@@ -129,11 +268,6 @@ public final class LagramWallpaperBubbleBlur {
             if (workBitmap == null || workBitmap.isRecycled()) {
                 workBitmap = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
                 workCanvas = new Canvas(workBitmap);
-            }
-            if (saturatedBitmap == null || saturatedBitmap.isRecycled()) {
-                saturatedBitmap = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
-                saturatedCanvas = new Canvas(saturatedBitmap);
-                cachedShader = new BitmapShader(saturatedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             }
             if (downscalePaint == null) {
                 downscalePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -145,7 +279,7 @@ public final class LagramWallpaperBubbleBlur {
                 saturationPaint.setColorFilter(new ColorMatrixColorFilter(cm));
             }
 
-            workBitmap.eraseColor(0x00000000);
+            workBitmap.eraseColor(Color.TRANSPARENT);
             downscalePaint.setAlpha(255);
 
             if (wallpaper instanceof BitmapDrawable) {
@@ -204,15 +338,17 @@ public final class LagramWallpaperBubbleBlur {
             Utilities.stackBlurBitmap(workBitmap, BLUR_RADIUS);
             Utilities.stackBlurBitmap(workBitmap, BLUR_RADIUS);
 
-            // Apply 1.7x saturation boost into the cached shader backing bitmap (pure, no double-darkening)
-            saturatedCanvas.drawBitmap(workBitmap, 0f, 0f, saturationPaint);
+            // Apply 1.7x saturation boost into the entry's cached 64x64 bitmap
+            Bitmap saturated = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
+            Canvas satCanvas = new Canvas(saturated);
+            satCanvas.drawBitmap(workBitmap, 0f, 0f, saturationPaint);
 
-            cachedDrawableIdentity = drawableId;
-            cachedContentSignature = contentSig;
-            cachedViewportW = viewportW;
-            cachedViewportH = viewportH;
-            cacheValid = true;
-            return cachedShader;
+            WallpaperEntry entry = new WallpaperEntry(drawableId, contentSig, viewportW, viewportH, saturated);
+            WallpaperEntry prev = ENTRY_CACHE.put(cacheKey, entry);
+            if (prev != null && prev != entry) {
+                prev.recycle();
+            }
+            return entry;
         } catch (Throwable ignore) {
             return null;
         } finally {
@@ -223,21 +359,16 @@ public final class LagramWallpaperBubbleBlur {
     }
 
     public static void clearCache() {
-        cacheValid = false;
-        cachedDrawableIdentity = 0;
-        cachedContentSignature = 0;
-        cachedViewportW = 0;
-        cachedViewportH = 0;
-        cachedShader = null;
+        for (WallpaperEntry entry : ENTRY_CACHE.values()) {
+            if (entry != null) {
+                entry.recycle();
+            }
+        }
+        ENTRY_CACHE.clear();
         workCanvas = null;
-        saturatedCanvas = null;
         if (workBitmap != null && !workBitmap.isRecycled()) {
             workBitmap.recycle();
         }
         workBitmap = null;
-        if (saturatedBitmap != null && !saturatedBitmap.isRecycled()) {
-            saturatedBitmap.recycle();
-        }
-        saturatedBitmap = null;
     }
 }
