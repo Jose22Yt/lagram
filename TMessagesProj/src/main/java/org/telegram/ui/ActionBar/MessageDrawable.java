@@ -675,10 +675,12 @@ public class MessageDrawable extends Drawable {
 
         Path path = obtainPath(pathDrawCacheParams);
 
+        final Drawable overrideWp = wallpaperOverride;
+        wallpaperOverride = null;
         boolean ios27Drawn = false;
         if (useGlass && paintToUse == null && overrideColor == null
                 && LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
-            Drawable wallpaper = wallpaperOverride;
+            Drawable wallpaper = overrideWp;
             if (wallpaper == null && resourcesProvider != null) {
                 wallpaper = resourcesProvider.getWallpaperDrawable();
             }
