@@ -76,6 +76,83 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private float cachedSelectorBottom = -1f;
     private int cachedSelectorTopC;
     private int cachedSelectorBotC;
+    private static final long LAGRAM_TAB_LIQUID_DURATION_MS = 340L;
+    private long lagramTabLiquidStartMs;
+    private boolean lagramTabLiquidRunning;
+    private float lagramTabLiquidProgress;
+    private View lagramTabLiquidTargetView;
+    private final RectF lagramTabFromRect = new RectF();
+    private final RectF lagramTabToRect = new RectF();
+    private final RectF lagramTabMorphRect = new RectF();
+    private final RectF lagramTabAnchorRect = new RectF();
+    private final Runnable lagramTabLiquidTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!lagramTabLiquidRunning || !isAttachedToWindow()) {
+                stopLagramTabLiquidTransition(false);
+                return;
+            }
+            final long elapsed = android.os.SystemClock.uptimeMillis() - lagramTabLiquidStartMs;
+            if (elapsed >= LAGRAM_TAB_LIQUID_DURATION_MS) {
+                stopLagramTabLiquidTransition(true);
+                return;
+            }
+            lagramTabLiquidProgress = Math.max(0.01f, Math.min(0.99f, elapsed / (float) LAGRAM_TAB_LIQUID_DURATION_MS));
+            invalidate();
+            postOnAnimation(this);
+        }
+    };
+    private void setTabChildrenSkipSelector(boolean skip) {
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            final View child = getChildAt(a);
+            if (child instanceof GlassTabView) {
+                ((GlassTabView) child).setSkipDrawSelector(skip);
+            }
+        }
+    }
+    private void stopLagramTabLiquidTransition(boolean restoreChildren) {
+        removeCallbacks(lagramTabLiquidTicker);
+        lagramTabLiquidRunning = false;
+        lagramTabLiquidProgress = 0f;
+        lagramTabLiquidTargetView = null;
+        if (restoreChildren && !drawCustomSelector && !isInLongPress) {
+            setTabChildrenSkipSelector(false);
+        }
+        invalidate();
+    }
+    public void startLagramTabLiquidTransition(@Nullable View fromTab, @Nullable View toTab) {
+        if (fromTab == null || toTab == null || fromTab == toTab || drawCustomSelector || isInLongPress
+                || !isAttachedToWindow() || getWidth() <= 0 || getHeight() <= 0
+                || fromTab.getWidth() <= 0 || toTab.getWidth() <= 0) {
+            return;
+        }
+        final float top = getPaddingTop();
+        final float bottom = getHeight() - getPaddingBottom();
+        if (bottom <= top + dp(8)) {
+            return;
+        }
+        if (lagramTabLiquidRunning && !lagramTabMorphRect.isEmpty()) {
+            lagramTabFromRect.set(lagramTabMorphRect);
+        } else {
+            final float fl = fromTab.getLeft() + fromTab.getTranslationX();
+            lagramTabFromRect.set(fl, top, fl + fromTab.getWidth(), bottom);
+        }
+        final float tl = toTab.getLeft() + toTab.getTranslationX();
+        lagramTabToRect.set(tl, top, tl + toTab.getWidth(), bottom);
+        lagramTabLiquidTargetView = toTab;
+        removeCallbacks(lagramTabLiquidTicker);
+        lagramTabLiquidStartMs = android.os.SystemClock.uptimeMillis();
+        lagramTabLiquidRunning = true;
+        lagramTabLiquidProgress = 0.01f;
+        setTabChildrenSkipSelector(true);
+        invalidate();
+        postOnAnimation(lagramTabLiquidTicker);
+    }
+    @Override
+    protected void onDetachedFromWindow() {
+        stopLagramTabLiquidTransition(false);
+        super.onDetachedFromWindow();
+    }
 
     public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint) {
         boolean layoutChanged = !lagramCustomLayout || lagramLabelMode != labelMode || lagramWidthMode != widthMode;
@@ -574,6 +651,85 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             } else {
                 canvas.drawRoundRect(customSelectorRect, r, r, selectorPaint);
             }
+        } else if (lagramTabLiquidRunning && lagramTabLiquidProgress > 0.005f && lagramTabLiquidProgress < 0.995f) {
+            final float top = getPaddingTop();
+            final float bottom = getHeight() - getPaddingBottom();
+            if (lagramTabLiquidTargetView != null && lagramTabLiquidTargetView.getParent() == this && lagramTabLiquidTargetView.getWidth() > 0) {
+                final float tl = lagramTabLiquidTargetView.getLeft() + lagramTabLiquidTargetView.getTranslationX();
+                lagramTabToRect.set(tl, top, tl + lagramTabLiquidTargetView.getWidth(), bottom);
+            }
+            if (!lagramTabFromRect.isEmpty() && !lagramTabToRect.isEmpty() && bottom > top + dp(8)) {
+                final float p = lagramTabLiquidProgress;
+                final float lead = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(p);
+                final float trail = CubicBezierInterpolator.EASE_BOTH.getInterpolation(p);
+                final boolean movingRight = lagramTabToRect.centerX() >= lagramTabFromRect.centerX();
+                final float mLeft = lerp(lagramTabFromRect.left, lagramTabToRect.left, movingRight ? trail : lead);
+                final float mRight = lerp(lagramTabFromRect.right, lagramTabToRect.right, movingRight ? lead : trail);
+                final float squash = (float) Math.sin(Math.PI * p) * dp(1.5f);
+                lagramTabMorphRect.set(mLeft, top + squash, Math.max(mLeft + dp(24), mRight), bottom - squash);
+                final float r = lagramTabMorphRect.height() * 0.5f;
+                final float blend = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(p);
+                if (blend > 0.005f) {
+                    final RectF anchorSrc = p < 0.5f ? lagramTabFromRect : lagramTabToRect;
+                    final float anchorScale = p < 0.5f ? (1f - 0.18f * (p * 2f)) : (0.82f + 0.18f * ((p - 0.5f) * 2f));
+                    final float ahw = anchorSrc.width() * 0.5f * anchorScale;
+                    final float ahh = anchorSrc.height() * 0.5f * anchorScale;
+                    lagramTabAnchorRect.set(
+                            anchorSrc.centerX() - ahw,
+                            anchorSrc.centerY() - ahh,
+                            anchorSrc.centerX() + ahw,
+                            anchorSrc.centerY() + ahh
+                    );
+                    final boolean anchorLeft = lagramTabAnchorRect.centerX() < lagramTabMorphRect.centerX();
+                    final float gapPx = anchorLeft
+                            ? Math.max(0f, lagramTabMorphRect.left - lagramTabAnchorRect.right)
+                            : Math.max(0f, lagramTabAnchorRect.left - lagramTabMorphRect.right);
+                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(22f), gapPx);
+                    final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
+                            canvas,
+                            anchorLeft ? lagramTabAnchorRect : null,
+                            lagramTabMorphRect,
+                            anchorLeft ? null : lagramTabAnchorRect,
+                            r, kMeta, night, blend * 0.65f
+                    );
+                }
+                if (lagramCustomLayout) {
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+                    final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                    LinearGradient grad = null;
+                    if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
+                        int topC = lagramPillAccentTint
+                                ? Theme.multAlpha(accent, isDark ? 0.27f : 0.22f)
+                                : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.16f : 0.10f);
+                        int botC = lagramPillAccentTint
+                                ? Theme.multAlpha(accent, isDark ? 0.14f : 0.11f)
+                                : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.06f : 0.04f);
+                        if (cachedSelectorGrad == null
+                                || Math.abs(cachedSelectorTop - lagramTabMorphRect.top) > 0.5f
+                                || Math.abs(cachedSelectorBottom - lagramTabMorphRect.bottom) > 0.5f
+                                || cachedSelectorTopC != topC
+                                || cachedSelectorBotC != botC) {
+                            cachedSelectorTop = lagramTabMorphRect.top;
+                            cachedSelectorBottom = lagramTabMorphRect.bottom;
+                            cachedSelectorTopC = topC;
+                            cachedSelectorBotC = botC;
+                            cachedSelectorGrad = new LinearGradient(0f, lagramTabMorphRect.top, 0f, lagramTabMorphRect.bottom, topC, botC, Shader.TileMode.CLAMP);
+                        }
+                        grad = cachedSelectorGrad;
+                    }
+                    GlassTabView.drawLagramSelectionPill(
+                            canvas, lagramTabMorphRect, r, 1f,
+                            lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
+                            accent, neutralText, isDark,
+                            selectorPaint, customSelectorStrokePaint, grad
+                    );
+                } else {
+                    selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.12f));
+                    canvas.drawRoundRect(lagramTabMorphRect, r, r, selectorPaint);
+                }
+            }
         }
 
         super.dispatchDraw(canvas);
@@ -719,6 +875,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         @Override
         public boolean onLongPressRequestedAt(View view, float x, float y) {
+            stopLagramTabLiquidTransition(false);
             checkPivot(view, x, y);
             isInLongPress = true;
             AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
