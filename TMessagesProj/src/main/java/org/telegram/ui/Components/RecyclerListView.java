@@ -223,11 +223,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Method initializeScrollbars;
 
     static {
-        Method notSoFinalInitializeScrollbars;
-        try {
-            notSoFinalInitializeScrollbars = android.view.View.class.getDeclaredMethod("initializeScrollbars", TypedArray.class);
-        } catch (Exception ignored) {
-            notSoFinalInitializeScrollbars = null;
+        Method notSoFinalInitializeScrollbars = null;
+        if (Build.VERSION.SDK_INT < 30) {
+            try {
+                notSoFinalInitializeScrollbars = android.view.View.class.getDeclaredMethod("initializeScrollbars", TypedArray.class);
+            } catch (Exception ignored) {
+                notSoFinalInitializeScrollbars = null;
+            }
         }
         initializeScrollbars = notSoFinalInitializeScrollbars;
     }
@@ -1518,20 +1520,27 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         ThemeBind.listGlowColor(this, Theme.key_actionBarDefault, resourcesProvider);
         ThemeBind.listSelectorColor(this, Theme.key_listSelector, resourcesProvider);
 
-        try {
-            if (!gotAttributes) {
-                attributes = getResourceDeclareStyleableIntArray("com.android.internal", "View");
-                if (attributes == null) {
-                    attributes = new int[0];
+        if (Build.VERSION.SDK_INT < 30 && initializeScrollbars != null) {
+            TypedArray a = null;
+            try {
+                if (!gotAttributes) {
+                    attributes = getResourceDeclareStyleableIntArray("com.android.internal", "View");
+                    if (attributes == null) {
+                        attributes = new int[0];
+                    }
+                    gotAttributes = true;
                 }
-                gotAttributes = true;
+                if (attributes.length > 0) {
+                    a = context.getTheme().obtainStyledAttributes(attributes);
+                    initializeScrollbars.invoke(this, a);
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                if (a != null) {
+                    a.recycle();
+                }
             }
-            TypedArray a = context.getTheme().obtainStyledAttributes(attributes);
-            if (initializeScrollbars != null) {
-                initializeScrollbars.invoke(this, a);
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
         }
         super.setOnScrollListener(new OnScrollListener() {
             private float lastContentVelocity = -1f;

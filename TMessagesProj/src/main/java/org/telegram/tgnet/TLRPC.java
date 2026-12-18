@@ -762,7 +762,7 @@ public class TLRPC {
         public byte[] stripped_thumb;
         public int dc_id;
         public long photo_id;
-        public BitmapDrawable strippedBitmap;
+        public volatile BitmapDrawable strippedBitmap;
 
         public static ChatPhoto TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
             return TLdeserialize(stream, constructor, exception, true);
@@ -817,10 +817,24 @@ public class TLRPC {
             photo_big.local_id = 'c';
 
             if (allowStripedThumbs && stripped_thumb != null) {
-                try {
-                    strippedBitmap = new BitmapDrawable(ImageLoader.getStrippedPhotoBitmap(stripped_thumb, "b"));
-                } catch (Throwable e) {
-                    FileLog.e(e);
+                if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                    final byte[] thumbBytes = stripped_thumb;
+                    Utilities.globalQueue.postRunnable(() -> {
+                        try {
+                            android.graphics.Bitmap bmp = ImageLoader.getStrippedPhotoBitmap(thumbBytes, "b");
+                            if (bmp != null) {
+                                strippedBitmap = new BitmapDrawable(bmp);
+                            }
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                    });
+                } else {
+                    try {
+                        strippedBitmap = new BitmapDrawable(ImageLoader.getStrippedPhotoBitmap(stripped_thumb, "b"));
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
                 }
             }
         }
@@ -32575,7 +32589,7 @@ public class TLRPC {
         public byte[] stripped_thumb;
         public int dc_id;
         public boolean personal;
-        public BitmapDrawable strippedBitmap;
+        public volatile BitmapDrawable strippedBitmap;
 
         public static UserProfilePhoto TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {
             UserProfilePhoto result = null;
@@ -32742,10 +32756,24 @@ public class TLRPC {
             photo_big.local_id = 'c';
 
             if (stripped_thumb != null) {
-                try {
-                    strippedBitmap = new BitmapDrawable(ImageLoader.getStrippedPhotoBitmap(stripped_thumb, "b"));
-                } catch (Throwable e) {
-                    FileLog.e(e);
+                if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                    final byte[] thumbBytes = stripped_thumb;
+                    Utilities.globalQueue.postRunnable(() -> {
+                        try {
+                            android.graphics.Bitmap bmp = ImageLoader.getStrippedPhotoBitmap(thumbBytes, "b");
+                            if (bmp != null) {
+                                strippedBitmap = new BitmapDrawable(bmp);
+                            }
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                    });
+                } else {
+                    try {
+                        strippedBitmap = new BitmapDrawable(ImageLoader.getStrippedPhotoBitmap(stripped_thumb, "b"));
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
                 }
             }
         }

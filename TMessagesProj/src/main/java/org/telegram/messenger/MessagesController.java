@@ -8535,6 +8535,13 @@ public class MessagesController extends BaseController implements NotificationCe
         if (whenDone == null && (loadingFullParticipants.contains(chatId) || loadedFullParticipants.contains(chatId))) {
             return;
         }
+        if (ChatObject.isCommunity(getChat(chatId))) {
+            loadedFullParticipants.add(chatId);
+            if (whenDone != null) {
+                whenDone.run(null);
+            }
+            return;
+        }
         loadingFullParticipants.add(chatId);
 
         TLRPC.TL_channels_getParticipants req = new TLRPC.TL_channels_getParticipants();
@@ -8549,6 +8556,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 putChats(res.chats, false);
                 getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);
                 getMessagesStorage().updateChannelUsers(chatId, res.participants);
+                loadedFullParticipants.add(chatId);
+            } else if ("COMMUNITY_FILTER_INVALID".equals(error.text) || "CHAT_ADMIN_REQUIRED".equals(error.text) || "CHANNEL_PRIVATE".equals(error.text)) {
                 loadedFullParticipants.add(chatId);
             }
             loadingFullParticipants.remove(chatId);

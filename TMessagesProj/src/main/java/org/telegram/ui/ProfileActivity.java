@@ -8483,6 +8483,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (loadingUsers || participantsMap == null || chatInfo == null) {
             return;
         }
+        if (ChatObject.isCommunity(currentChat)) {
+            usersEndReached = true;
+            return;
+        }
         loadingUsers = true;
         final int delay = participantsMap.size() != 0 && reload ? 300 : 0;
 
@@ -8519,6 +8523,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         participantsMap.put(participant.user_id, participant);
                     }
                 }
+            } else if ("COMMUNITY_FILTER_INVALID".equals(error.text) || "CHAT_ADMIN_REQUIRED".equals(error.text) || "CHANNEL_PRIVATE".equals(error.text)) {
+                usersEndReached = true;
             }
             loadingUsers = false;
             saveScrollPosition();
