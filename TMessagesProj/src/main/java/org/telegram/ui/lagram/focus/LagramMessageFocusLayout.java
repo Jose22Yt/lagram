@@ -1,10 +1,8 @@
 package org.telegram.ui.lagram.focus;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Build;
-import android.provider.Settings;
 import android.graphics.RectF;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -394,21 +392,11 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             return;
         }
         enterAnimStarted = true;
-        final float durationScale = getSystemAnimatorScale();
-        if (durationScale <= 0.05f) {
-            applyEnterProgress(1.0f);
-            return;
-        }
         scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         SpringAnimation spring = new SpringAnimation(new FloatValueHolder(0.0f));
         enterSpring = spring;
         SpringForce force = new SpringForce(1.0f);
-        float stiffness = LagramConfig.getFocusSpringStiffness();
-        if (durationScale != 1.0f) {
-            // Period T scales with 1/sqrt(stiffness): divide stiffness by scale^2 to match system scale safely
-            stiffness = Utilities.clamp(stiffness / (durationScale * durationScale), 10000.0f, 8.0f);
-        }
-        force.setStiffness(stiffness);
+        force.setStiffness(LagramConfig.getFocusSpringStiffness());
         force.setDampingRatio(LagramConfig.getFocusSpringDamping());
         spring.setSpring(force);
         spring.setMinimumVisibleChange(0.002f);
@@ -635,17 +623,6 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             nextTop += ch + (lp != null ? lp.bottomMargin : 0);
         }
         resetChildrenTranslationX();
-    }
-
-    private float getSystemAnimatorScale() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return ValueAnimator.getDurationScale();
-        }
-        try {
-            return Settings.Global.getFloat(getContext().getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f);
-        } catch (Exception e) {
-            return 1.0f;
-        }
     }
 
     @Override

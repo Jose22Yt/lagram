@@ -104,6 +104,30 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
+    public boolean isReusableNoiseSuppressorSource() {
+        return glassCaptureSourceCanvas == null && scrollableNoiseSuppressor != null;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    public long getNoiseSuppressorReuseVersion() {
+        if (scrollableNoiseSuppressor == null) {
+            return -1L;
+        }
+        long h = scrollableNoiseSuppressor.getLayoutVersion();
+        h = h * 31L + structureVersion;
+        h = h * 31L + scrollableNoiseSuppressorIndex;
+        if (underSource instanceof GlassSourceColor) {
+            h = h * 31L + ((GlassSourceColor) underSource).getColor();
+        }
+        return h;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    public boolean checkNoiseSuppressorDisplayLists() {
+        return scrollableNoiseSuppressor == null || scrollableNoiseSuppressor.checkDisplayLists(scrollableNoiseSuppressorIndex);
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
     public void setBlur(float radius) {
         renderNode.setRenderEffect(radius > 0 ? RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) : null);
     }
@@ -264,6 +288,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
 
     /** Re-records the drawables of this source, e.g. when what is behind them changed without a scroll (wallpaper, theme). */
     public void invalidateDisplayListForDrawables() {
+        structureVersion++;
         for (BlurredBackgroundDrawable d : drawables) {
             d.invalidateDisplayList();
         }

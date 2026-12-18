@@ -1667,6 +1667,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 boolean canReuseFillDisplayList = false;
                 long sourceLayoutVersion = -1L;
                 GlassCaptureSourceCanvas.Source canvasSource = null;
+                GlassSourceRenderNode noiseSuppressorSource = null;
                 boolean pureRenderNodeSource = false;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && source instanceof GlassCaptureSourceCanvas.Source) {
                     canvasSource = (GlassCaptureSourceCanvas.Source) source;
@@ -1675,15 +1676,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     final GlassSourceRenderNode rnSource = (GlassSourceRenderNode) source;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         canvasSource = rnSource.getReusableCanvasSource();
+                        if (canvasSource == null && rnSource.isReusableNoiseSuppressorSource()) {
+                            noiseSuppressorSource = rnSource;
+                            sourceLayoutVersion = rnSource.getNoiseSuppressorReuseVersion();
+                        }
                     }
                     if (canvasSource != null) {
                         sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion() ^ (rnSource.getStructureVersion() << 40);
-                    } else if (rnSource.isPureRenderNodeSource()) {
+                    } else if (noiseSuppressorSource == null && rnSource.isPureRenderNodeSource()) {
                         pureRenderNodeSource = true;
                         sourceLayoutVersion = rnSource.getStructureVersion();
                     }
                 }
-                if ((canvasSource != null || pureRenderNodeSource)
+                if ((canvasSource != null || noiseSuppressorSource != null || pureRenderNodeSource)
                         && !fillGeomChanged
                         && renderNodeFill.hasDisplayList()
                         && lastFillSource == source
@@ -1692,8 +1697,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         && lastFillOriginX == originX && lastFillOriginY == originY) {
                     if (canvasSource != null) {
                         canvasSource.ensureChildNodesRecorded(sL, sT, sR, sB);
+                        canReuseFillDisplayList = true;
+                    } else if (noiseSuppressorSource != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        canReuseFillDisplayList = noiseSuppressorSource.checkNoiseSuppressorDisplayLists();
+                    } else {
+                        canReuseFillDisplayList = true;
                     }
-                    canReuseFillDisplayList = true;
                 }
                 if (!canReuseFillDisplayList) {
                     Canvas c = renderNodeFill.beginRecording();

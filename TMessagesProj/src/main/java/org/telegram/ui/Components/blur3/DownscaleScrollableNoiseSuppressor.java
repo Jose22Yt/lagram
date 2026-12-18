@@ -135,6 +135,7 @@ public class DownscaleScrollableNoiseSuppressor {
         lastThermalBlurScale = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
+        layoutVersion++;
     }
 
     public static final int DRAW_GLASS = -2;
@@ -159,6 +160,35 @@ public class DownscaleScrollableNoiseSuppressor {
         } else if (index == DRAW_FROSTED_GLASS) {
             canvas.drawRenderNode(resultRenderNodes[1]);
         }
+    }
+
+    private long layoutVersion = 1L;
+
+    public long getLayoutVersion() {
+        return layoutVersion;
+    }
+
+    public boolean checkDisplayLists(int index) {
+        final int a;
+        if (!isLiquidGlassEnabled && simpleMode) {
+            a = 0;
+        } else if (index == DRAW_GLASS) {
+            a = isLiquidGlassEnabled ? 0 : 1;
+        } else if (index == DRAW_FROSTED_GLASS_NO_SATURATION) {
+            a = 3;
+        } else if (index == DRAW_FROSTED_GLASS) {
+            a = 1;
+        } else {
+            return true;
+        }
+        for (int b = 0; b < rectRenderNodesCount; b++) {
+            if (!getRenderNode(a, b).hasDisplayList()) {
+                hasLostDisplayLists = true;
+                layoutVersion++;
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean hasLostDisplayLists;
@@ -643,26 +673,47 @@ public class DownscaleScrollableNoiseSuppressor {
     }
 
     public void setupRenderNodes(GlassPositionsArray positions) {
-        rectRenderNodesCount = positions.size();
+        final int nextCount = positions.size();
+        boolean changed = nextCount != rectRenderNodesCount;
+        rectRenderNodesCount = nextCount;
 
         while (rectRenderNodesCount > rectRenderNodes.size()) {
             rectRenderNodes.add(new SourcePart());
+            changed = true;
         }
 
         for (int a = 0; a < rectRenderNodesCount; a++) {
-            rectRenderNodes.get(a).setPosition(positions.get(a));
+            final SourcePart part = rectRenderNodes.get(a);
+            final int ol = part.position.left, ot = part.position.top, or = part.position.right, ob = part.position.bottom;
+            part.setPosition(positions.get(a));
+            if (part.position.left != ol || part.position.top != ot || part.position.right != or || part.position.bottom != ob) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            layoutVersion++;
         }
     }
 
     public void setupRenderNodes(List<RectF> positions, int count) {
+        boolean changed = count != rectRenderNodesCount;
         rectRenderNodesCount = count;
 
         while (rectRenderNodesCount > rectRenderNodes.size()) {
             rectRenderNodes.add(new SourcePart());
+            changed = true;
         }
 
         for (int a = 0; a < rectRenderNodesCount; a++) {
-            rectRenderNodes.get(a).setPosition(positions.get(a));
+            final SourcePart part = rectRenderNodes.get(a);
+            final int ol = part.position.left, ot = part.position.top, or = part.position.right, ob = part.position.bottom;
+            part.setPosition(positions.get(a));
+            if (part.position.left != ol || part.position.top != ot || part.position.right != or || part.position.bottom != ob) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            layoutVersion++;
         }
     }
 
