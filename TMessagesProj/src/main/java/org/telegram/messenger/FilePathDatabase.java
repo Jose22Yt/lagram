@@ -31,6 +31,8 @@ public class FilePathDatabase {
 
     private final String NULL_PATH = "~null~";
     private final ConcurrentHashMap<String, String> cache = new ConcurrentHashMap<>();
+    private static final int MAX_PRELOAD_CACHE_ENTRIES = 25000;
+    private volatile boolean fullCacheLoaded;
 
     private final static int LAST_DB_VERSION = 7;
 
@@ -149,6 +151,7 @@ public class FilePathDatabase {
             if (!fromBackup) {
                 createBackup();
             }
+            preloadPathCache();
             FileLog.d("files db created from_backup= " + fromBackup);
         } catch (Exception e) {
             if (tryCount < 4) {
@@ -241,6 +244,8 @@ public class FilePathDatabase {
                 FileLog.d("get file path cached id=" + documentId + " dc=" + dc + " type=" + type + " path=" + path + " in " + (System.currentTimeMillis() - start) + "ms");
             }
             return path;
+        } else if (fullCacheLoaded) {
+            return null;
         }
         if (dispatchQueue != null && Thread.currentThread() == dispatchQueue) {
             useQueue = false;
@@ -312,6 +317,42 @@ public class FilePathDatabase {
         }
     }
 
+    public void preloadAsync() {
+        postRunnable(this::ensureDatabaseCreated);
+    }
+
+    private void preloadPathCache() {
+        if (database == null) {
+            return;
+        }
+        SQLiteCursor cursor = null;
+        int count = 0;
+        try {
+            cursor = database.queryFinalized("SELECT document_id, dc_id, type, path FROM paths LIMIT " + (MAX_PRELOAD_CACHE_ENTRIES + 1));
+            while (cursor.next()) {
+                count++;
+                if (count > MAX_PRELOAD_CACHE_ENTRIES) {
+                    break;
+                }
+                long docId = cursor.longValue(0);
+                int dcId = cursor.intValue(1);
+                int type = cursor.intValue(2);
+                String p = cursor.stringValue(3);
+                if (p != null) {
+                    cache.putIfAbsent(docId + "_" + dcId + "_" + type, p);
+                }
+            }
+            fullCacheLoaded = count <= MAX_PRELOAD_CACHE_ENTRIES;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            fullCacheLoaded = false;
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
     public void ensureDatabaseCreated() {
         if (!databaseCreated) {
             if (!NativeLoader.loaded()) {
@@ -334,6 +375,16 @@ public class FilePathDatabase {
     }
 
     public void putPath(long id, int dc, int type, int flags, String path) {
+        final String cacheKey = id + "_" + dc + "_" + type;
+        if (path != null) {
+            cache.put(cacheKey, path);
+            invalidateDirCache(path);
+        } else {
+            String prev = cache.put(cacheKey, NULL_PATH);
+            if (prev != null && prev != NULL_PATH) {
+                invalidateDirCache(prev);
+            }
+        }
         postRunnable(() -> {
             if (BuildVars.DEBUG_VERSION) {
                 FileLog.d("put file path id=" + id + " dc=" + dc + " type=" + type + " path=" + path);
@@ -359,11 +410,18 @@ public class FilePathDatabase {
                     state.bindInteger(5, flags);
                     state.step();
                     state.dispose();
-                    cache.put(id + "_" + dc + "_" + type, path);
+                    if (fullCacheLoaded) {
+                        for (java.util.Map.Entry<String, String> entry : cache.entrySet()) {
+                            if (!cacheKey.equals(entry.getKey()) && path.equals(entry.getValue())) {
+                                cache.remove(entry.getKey(), path);
+                            }
+                        }
+                    }
+                    cache.put(cacheKey, path);
                     invalidateDirCache(path);
                 } else {
                     database.executeFast("DELETE FROM paths WHERE document_id = " + id + " AND dc_id = " + dc + " AND type = " + type).stepThis().dispose();
-                    String prev = cache.put(id + "_" + dc + "_" + type, NULL_PATH);
+                    String prev = cache.put(cacheKey, NULL_PATH);
                     if (prev != null && prev != NULL_PATH) {
                         invalidateDirCache(prev);
                     }
@@ -430,6 +488,7 @@ public class FilePathDatabase {
     }
 
     public void clear() {
+        fullCacheLoaded = false;
         cache.clear();
         dirListingCache.clear();
         postRunnable(() -> {
@@ -437,6 +496,7 @@ public class FilePathDatabase {
             try {
                 database.executeFast("DELETE FROM paths WHERE 1").stepThis().dispose();
                 database.executeFast("DELETE FROM paths_by_dialog_id WHERE 1").stepThis().dispose();
+                fullCacheLoaded = true;
             } catch (Exception e) {
                 FileLog.e(e);
             }

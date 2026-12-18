@@ -142,6 +142,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -1043,7 +1044,7 @@ public class Theme {
         private void delete() {
             String key = getKey();
             SharedPreferences themeConfig = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
-            themeConfig.edit().remove(key).commit();
+            themeConfig.edit().remove(key).apply();
             WallpaperFiles.userPicture(fileName).delete();
             WallpaperFiles.userPicture(originalFileName).delete();
         }
@@ -3861,7 +3862,7 @@ public class Theme {
                     }
                 }
                 saveOtherThemes(true, true);
-                themeConfig.edit().remove("themes").commit();
+                themeConfig.edit().remove("themes").apply();
             }
         }
 
@@ -4057,8 +4058,8 @@ public class Theme {
                 }
             }
             if (oldEditor != null) {
-                oldEditor.commit();
-                oldEditorNew.commit();
+                oldEditor.apply();
+                oldEditorNew.apply();
             }
 
             selectedAutoNightType = preferences.getInt("selectedAutoNightType", Build.VERSION.SDK_INT >= 29 ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE);
@@ -4119,7 +4120,7 @@ public class Theme {
                     currentNightTheme.setOverrideWallpaper(overrideWallpaper);
                 }
             }
-            preferences.edit().remove("overrideThemeWallpaper").remove("selectedBackground2").commit();
+            preferences.edit().remove("overrideThemeWallpaper").remove("selectedBackground2").apply();
         }
 
         int switchToTheme = needSwitchToTheme();
@@ -7125,7 +7126,31 @@ public class Theme {
         saveOtherThemes(true);
     }
 
+    private static final ConcurrentHashMap<String, File> assetFileCache = new ConcurrentHashMap<>();
+
+    private static final class ThemeFileValuesCacheEntry {
+        final SparseIntArray colors;
+        final String wallpaperLink;
+        final long lastModified;
+        final long length;
+
+        ThemeFileValuesCacheEntry(SparseIntArray colors, String wallpaperLink, long lastModified, long length) {
+            this.colors = colors;
+            this.wallpaperLink = wallpaperLink;
+            this.lastModified = lastModified;
+            this.length = length;
+        }
+    }
+
+    private static final ConcurrentHashMap<String, ThemeFileValuesCacheEntry> themeFileValuesCache = new ConcurrentHashMap<>();
+
     public static File getAssetFile(String assetName) {
+        if (assetName != null) {
+            File cached = assetFileCache.get(assetName);
+            if (cached != null) {
+                return cached;
+            }
+        }
         File file = new File(ApplicationLoader.getFilesDirFixed(), assetName);
         long size;
         try {
@@ -7142,6 +7167,9 @@ public class Theme {
             } catch (Exception e) {
                 FileLog.e(e);
             }
+        }
+        if (assetName != null && file.exists()) {
+            assetFileCache.put(assetName, file);
         }
         return file;
     }
@@ -7432,8 +7460,38 @@ public class Theme {
     }
 
     public static SparseIntArray getThemeFileValues(File file, String assetName, String[] wallpaperLink) {
+        final String cacheKey;
+        long fileLastModified = 0;
+        long fileLength = 0;
+        if (assetName != null) {
+            cacheKey = "asset:" + assetName;
+            ThemeFileValuesCacheEntry cached = themeFileValuesCache.get(cacheKey);
+            if (cached != null) {
+                if (wallpaperLink != null && wallpaperLink.length > 0 && cached.wallpaperLink != null) {
+                    wallpaperLink[0] = cached.wallpaperLink;
+                }
+                return cached.colors.clone();
+            }
+        } else if (file != null) {
+            cacheKey = "file:" + file.getAbsolutePath();
+            fileLastModified = file.lastModified();
+            fileLength = file.length();
+            if (fileLength > 0) {
+                ThemeFileValuesCacheEntry cached = themeFileValuesCache.get(cacheKey);
+                if (cached != null && cached.lastModified == fileLastModified && cached.length == fileLength) {
+                    if (wallpaperLink != null && wallpaperLink.length > 0 && cached.wallpaperLink != null) {
+                        wallpaperLink[0] = cached.wallpaperLink;
+                    }
+                    return cached.colors.clone();
+                }
+            }
+        } else {
+            cacheKey = null;
+        }
         FileInputStream stream = null;
         SparseIntArray stringMap = new SparseIntArray();
+        String parsedWallpaperLink = null;
+        boolean parsedOk = false;
         try {
             byte[] bytes = new byte[1024];
             int currentPosition = 0;
@@ -7453,8 +7511,9 @@ public class Theme {
                         int len = a - start + 1;
                         String line = new String(bytes, start, len - 1);
                         if (line.startsWith("WLS=")) {
+                            parsedWallpaperLink = line.substring(4);
                             if (wallpaperLink != null && wallpaperLink.length > 0) {
-                                wallpaperLink[0] = line.substring(4);
+                                wallpaperLink[0] = parsedWallpaperLink;
                             }
                         } else if (line.startsWith("WPS")) {
                             wallpaperFileOffset = currentPosition + len;
@@ -7493,6 +7552,7 @@ public class Theme {
                 }
             }
             stringMap.put(key_wallpaperFileOffset, wallpaperFileOffset);
+            parsedOk = true;
         } catch (Throwable e) {
             FileLog.e(e);
         } finally {
@@ -7503,6 +7563,12 @@ public class Theme {
             } catch (Exception e) {
                 FileLog.e(e);
             }
+        }
+        if (parsedOk && cacheKey != null && stringMap.size() > 0) {
+            if (themeFileValuesCache.size() >= 24) {
+                themeFileValuesCache.clear();
+            }
+            themeFileValuesCache.put(cacheKey, new ThemeFileValuesCacheEntry(stringMap.clone(), parsedWallpaperLink, fileLastModified, fileLength));
         }
         return stringMap;
     }

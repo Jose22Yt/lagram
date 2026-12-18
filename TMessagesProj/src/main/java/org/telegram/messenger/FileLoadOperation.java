@@ -1087,8 +1087,7 @@ public class FileLoadOperation {
 
             if (encryptFile) {
                 File keyFile = new File(FileLoader.getInternalCacheDir(), fileNameFinal + ".key");
-                try {
-                    RandomAccessFile file = new RandomAccessFile(keyFile, "rws");
+                try (RandomAccessFile file = new RandomAccessFile(keyFile, "rws")) {
                     long len = keyFile.length();
                     encryptKey = new byte[32];
                     encryptIv = new byte[16];
@@ -1107,7 +1106,6 @@ public class FileLoadOperation {
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
-                    file.close();
                 } catch (Exception e) {
                     if (AndroidUtilities.isENOSPC(e)) {
                         LaunchActivity.checkFreeDiscSpaceStatic(1);

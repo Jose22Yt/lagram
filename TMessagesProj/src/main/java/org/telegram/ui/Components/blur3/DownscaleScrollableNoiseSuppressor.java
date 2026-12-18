@@ -125,7 +125,7 @@ public class DownscaleScrollableNoiseSuppressor {
         isLiquidGlassEnabled = liquidEnabled;
         k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 6;
         resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
-        for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode(null);
+        for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode("DSNS_result_" + i);
         rectRenderNodes.clear();
         rectRenderNodesCount = 0;
         lastBlurTuningVersion = -1;
@@ -206,7 +206,7 @@ public class DownscaleScrollableNoiseSuppressor {
     }
 
     public class DownscaledRenderNode {
-        private final RenderNode renderNodeOriginalWithOffset = new RenderNode(null);
+        private final RenderNode renderNodeOriginalWithOffset = new RenderNode("DSNS_orig_offset");
         private final RenderNode[] renderNodeDownsampled;
         private final RenderNode[] renderNodeRestored;
         private final boolean simpleMode;
@@ -226,7 +226,7 @@ public class DownscaleScrollableNoiseSuppressor {
             if (subeffects > 0 || simpleModeNotAllowed) {
                 renderNodeRestored = new RenderNode[1 + subeffects];
                 for (int a = 0; a < (subeffects + 1); a++) {
-                    renderNodeRestored[a] = new RenderNode(null);
+                    renderNodeRestored[a] = new RenderNode("DSNS_restored_" + a);
                 }
             } else {
                 renderNodeRestored = renderNodeDownsampled;
@@ -537,7 +537,7 @@ public class DownscaleScrollableNoiseSuppressor {
     }
 
     private class SourcePart {
-        final RenderNode renderNode = new RenderNode(null);
+        final RenderNode renderNode = new RenderNode("DSNS_temp");
         final DownscaledRenderNode renderNodesForBlur;
         final @Nullable DownscaledRenderNode renderNodesForGlass;
         final Rect position = new Rect();

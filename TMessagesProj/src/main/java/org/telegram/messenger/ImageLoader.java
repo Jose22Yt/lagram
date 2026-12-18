@@ -1288,16 +1288,18 @@ public class ImageLoader {
                                 }
                             } else {
                                 if (secureDocumentKey != null) {
-                                    RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r");
-                                    int len = (int) f.length();
-                                    byte[] bytes = bytesLocal.get();
-                                    byte[] data = bytes != null && bytes.length >= len ? bytes : null;
-                                    if (data == null) {
-                                        bytes = data = new byte[len];
-                                        bytesLocal.set(bytes);
+                                    int len;
+                                    byte[] data;
+                                    try (RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r")) {
+                                        len = (int) f.length();
+                                        byte[] bytes = bytesLocal.get();
+                                        data = bytes != null && bytes.length >= len ? bytes : null;
+                                        if (data == null) {
+                                            bytes = data = new byte[len];
+                                            bytesLocal.set(bytes);
+                                        }
+                                        f.readFully(data, 0, len);
                                     }
-                                    f.readFully(data, 0, len);
-                                    f.close();
                                     EncryptedFileInputStream.decryptBytesWithKeyFile(data, 0, len, secureDocumentKey);
                                     byte[] hash = Utilities.computeSHA256(data, 0, len);
                                     boolean error = false;
@@ -1385,17 +1387,19 @@ public class ImageLoader {
                         }
 
                         if (secureDocumentKey != null) {
-                            RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r");
-                            int len = (int) f.length();
+                            int len;
                             int offset = 0;
-                            byte[] bytesThumb = bytesThumbLocal.get();
-                            byte[] data = bytesThumb != null && bytesThumb.length >= len ? bytesThumb : null;
-                            if (data == null) {
-                                bytesThumb = data = new byte[len];
-                                bytesThumbLocal.set(bytesThumb);
+                            byte[] data;
+                            try (RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r")) {
+                                len = (int) f.length();
+                                byte[] bytesThumb = bytesThumbLocal.get();
+                                data = bytesThumb != null && bytesThumb.length >= len ? bytesThumb : null;
+                                if (data == null) {
+                                    bytesThumb = data = new byte[len];
+                                    bytesThumbLocal.set(bytesThumb);
+                                }
+                                f.readFully(data, 0, len);
                             }
-                            f.readFully(data, 0, len);
-                            f.close();
                             boolean error = false;
                             if (secureDocumentKey != null) {
                                 EncryptedFileInputStream.decryptBytesWithKeyFile(data, 0, len, secureDocumentKey);
@@ -1540,17 +1544,19 @@ public class ImageLoader {
 
                             if (image == null && (secureDocumentKey != null || inEncryptedFile)) {
                                 try {
-                                    RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r");
-                                    int len = (int) f.length();
+                                    int len;
                                     int offset = 0;
-                                    byte[] bytes = bytesLocal.get();
-                                    byte[] data = bytes != null && bytes.length >= len ? bytes : null;
-                                    if (data == null) {
-                                        bytes = data = new byte[len];
-                                        bytesLocal.set(bytes);
+                                    byte[] data;
+                                    try (RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r")) {
+                                        len = (int) f.length();
+                                        byte[] bytes = bytesLocal.get();
+                                        data = bytes != null && bytes.length >= len ? bytes : null;
+                                        if (data == null) {
+                                            bytes = data = new byte[len];
+                                            bytesLocal.set(bytes);
+                                        }
+                                        f.readFully(data, 0, len);
                                     }
-                                    f.readFully(data, 0, len);
-                                    f.close();
                                     boolean error = false;
                                     if (secureDocumentKey != null) {
                                         EncryptedFileInputStream.decryptBytesWithKeyFile(data, 0, len, secureDocumentKey);
@@ -4171,11 +4177,10 @@ public class ImageLoader {
             return;
         }
         File file = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(photoSize, true);
-        try {
-            RandomAccessFile f = new RandomAccessFile(file, "r");
+        try (RandomAccessFile f = new RandomAccessFile(file, "r")) {
             int len = (int) f.length();
             if (len < 20000) {
-                photoSize.bytes = new byte[(int) f.length()];
+                photoSize.bytes = new byte[len];
                 f.readFully(photoSize.bytes, 0, photoSize.bytes.length);
             }
         } catch (Throwable e) {
@@ -4481,25 +4486,25 @@ public class ImageLoader {
                     try {
                         if (isEncrypted) {
                             File keyPath = new File(FileLoader.getInternalCacheDir(), file.getName() + ".key");
-                            RandomAccessFile keyFile = new RandomAccessFile(keyPath, "rws");
-                            long len = keyFile.length();
                             byte[] encryptKey = new byte[32];
                             byte[] encryptIv = new byte[16];
-                            if (len > 0 && len % 48 == 0) {
-                                keyFile.read(encryptKey, 0, 32);
-                                keyFile.read(encryptIv, 0, 16);
-                            } else {
-                                Utilities.random.nextBytes(encryptKey);
-                                Utilities.random.nextBytes(encryptIv);
-                                keyFile.write(encryptKey);
-                                keyFile.write(encryptIv);
+                            try (RandomAccessFile keyFile = new RandomAccessFile(keyPath, "rws")) {
+                                long len = keyFile.length();
+                                if (len > 0 && len % 48 == 0) {
+                                    keyFile.read(encryptKey, 0, 32);
+                                    keyFile.read(encryptIv, 0, 16);
+                                } else {
+                                    Utilities.random.nextBytes(encryptKey);
+                                    Utilities.random.nextBytes(encryptIv);
+                                    keyFile.write(encryptKey);
+                                    keyFile.write(encryptIv);
+                                }
                             }
-                            keyFile.close();
                             Utilities.aesCtrDecryptionByteArray(photoSize.bytes, encryptKey, encryptIv, 0, photoSize.bytes.length, 0);
                         }
-                        RandomAccessFile writeFile = new RandomAccessFile(file, "rws");
-                        writeFile.write(photoSize.bytes);
-                        writeFile.close();
+                        try (RandomAccessFile writeFile = new RandomAccessFile(file, "rws")) {
+                            writeFile.write(photoSize.bytes);
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
@@ -4572,25 +4577,25 @@ public class ImageLoader {
                     try {
                         if (isEncrypted) {
                             File keyPath = new File(FileLoader.getInternalCacheDir(), file.getName() + ".key");
-                            RandomAccessFile keyFile = new RandomAccessFile(keyPath, "rws");
-                            long len = keyFile.length();
                             byte[] encryptKey = new byte[32];
                             byte[] encryptIv = new byte[16];
-                            if (len > 0 && len % 48 == 0) {
-                                keyFile.read(encryptKey, 0, 32);
-                                keyFile.read(encryptIv, 0, 16);
-                            } else {
-                                Utilities.random.nextBytes(encryptKey);
-                                Utilities.random.nextBytes(encryptIv);
-                                keyFile.write(encryptKey);
-                                keyFile.write(encryptIv);
+                            try (RandomAccessFile keyFile = new RandomAccessFile(keyPath, "rws")) {
+                                long len = keyFile.length();
+                                if (len > 0 && len % 48 == 0) {
+                                    keyFile.read(encryptKey, 0, 32);
+                                    keyFile.read(encryptIv, 0, 16);
+                                } else {
+                                    Utilities.random.nextBytes(encryptKey);
+                                    Utilities.random.nextBytes(encryptIv);
+                                    keyFile.write(encryptKey);
+                                    keyFile.write(encryptIv);
+                                }
                             }
-                            keyFile.close();
                             Utilities.aesCtrDecryptionByteArray(photoSize.bytes, encryptKey, encryptIv, 0, photoSize.bytes.length, 0);
                         }
-                        RandomAccessFile writeFile = new RandomAccessFile(file, "rws");
-                        writeFile.write(photoSize.bytes);
-                        writeFile.close();
+                        try (RandomAccessFile writeFile = new RandomAccessFile(file, "rws")) {
+                            writeFile.write(photoSize.bytes);
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }

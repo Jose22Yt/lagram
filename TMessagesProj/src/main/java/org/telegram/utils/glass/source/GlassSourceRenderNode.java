@@ -38,7 +38,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     public GlassSourceRenderNode(GlassSource fallbackSource) {
         this.fallbackSource = fallbackSource;
 
-        renderNode = new RenderNode(null);
+        renderNode = new RenderNode("GlassSourceRenderNode");
     }
 
     public void setupRenderer(RenderNodeWithHash.Renderer renderer) {

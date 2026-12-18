@@ -2856,7 +2856,7 @@ public final class LagramConfig {
                 mainEditor.putInt("bubbleRadius", radius);
             }
             if (mainEditor != null) {
-                mainEditor.commit();
+                mainEditor.apply();
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -3059,7 +3059,7 @@ public final class LagramConfig {
             }
             editor.putInt("glassTuningSchemaVersion", 4);
             cancelPendingGlassTuningSave();
-            editor.commit();
+            editor.apply();
             synchronized (LagramConfig.class) {
                 loaded = false;
             }
