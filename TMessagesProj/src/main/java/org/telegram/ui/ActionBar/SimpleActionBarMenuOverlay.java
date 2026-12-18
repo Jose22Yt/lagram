@@ -780,7 +780,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         float glassAlpha = pillGlass && bar.hasButtonGlass() && !keepsUnder ? 1f : Utilities.clamp01(m / 0.25f);
         final float wasGlassAlpha = this.glassAlpha;
         final boolean waitsForGlass = keepsUnder && glass != null && !glass.hasDisplayList();
-        if (waitsForGlass) {
+        if (pearlLiquidActive) {
+            // PearlV4 renders the anchor pill and liquid bridge procedurally from frame 1, so hide the host's static pill immediately
+            if (waitsForGlass) {
+                glassAlpha = 1.5f / 255f;
+            }
+            this.glassAlpha = 1f;
+        } else if (waitsForGlass) {
             // not recorded yet (it would draw flat): barely there, so that the engine records it, the button's glass shows
             glassAlpha = glassAlpha > 0 ? 1.5f / 255f : 0f; // an alpha of 1
             this.glassAlpha = 0f;
@@ -797,7 +803,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         float bridgeBlend = 0f;
         float bridgeKMeta = 0f;
         float bridgeBell = 0f;
-        if (pearlLiquidActive && animating && !LagramThermalController.isHot() && m > 0.015f && m < 0.985f) {
+        if (pearlLiquidActive && animating && !LagramThermalController.isHot() && m > 0.015f && ph < 0.965f) {
             final float gapPx = Math.max(0f, bulgedRect.top - startRect.bottom);
             final float bridgeProgress = Utilities.clamp01(ph / 0.96f);
             bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(28), gapPx);
@@ -825,8 +831,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // rounded, not truncated: at the start and the end the shape is the button's, it must not move by a pixel
             glass.setBounds(Math.round(bulgedRect.left) - p, Math.round(bulgedRect.top) - p, Math.round(bulgedRect.right) + p, Math.round(bulgedRect.bottom) + p);
             reserveGlass();
-            // Skip full-card blur pass during peak liquid fusion (1 surface pass per frame = zero overdraw)
-            final float cardGlassAlpha = pearlLiquidActive && (m <= 0.005f || (bridgeBlend >= 0.94f && !waitsForGlass))
+            // Skip full-card blur pass while menu hasn't detached yet or during peak liquid fusion (1 surface pass = zero overdraw)
+            final boolean preDetach = ph <= 0.01f || m <= 0.02f;
+            final float cardGlassAlpha = pearlLiquidActive && ((preDetach || bridgeBlend >= 0.94f) && !waitsForGlass)
                 ? 0f
                 : (pearlLiquidActive && bridgeBlend > 0.01f
                     ? glassAlpha * (1f - bridgeBlend)
@@ -836,7 +843,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 glass.draw(canvas);
             }
         } else {
-            final float fbAlpha = pearlLiquidActive && (m <= 0.005f || bridgeBlend >= 0.94f)
+            final boolean preDetach = ph <= 0.01f || m <= 0.02f;
+            final float fbAlpha = pearlLiquidActive && (preDetach || bridgeBlend >= 0.94f)
                 ? 0f
                 : (pearlLiquidActive && bridgeBlend > 0.01f ? glassAlpha * (1f - bridgeBlend) : glassAlpha);
             if (fbAlpha > 0.004f) {
@@ -848,20 +856,21 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             }
         }
 
+        final float anchorPullY = pearlLiquidActive ? dp(3.0f) * bridgeBell : 0f;
         if (pearlLiquidActive) {
-            final RectF anchorRect = m <= 0.015f ? bulgedRect : startRect;
+            final RectF anchorRect = (ph <= 0.01f || m <= 0.02f) ? bulgedRect : startRect;
             final float pillR = anchorRect.height() * 0.5f;
-            final float anchorAlpha = glassAlpha * (1f - bridgeBlend);
+            final float anchorAlpha = 1f - bridgeBlend;
             if (anchorAlpha > 0.01f) {
                 PearlV4.SHARED.draw(null, canvas, anchorRect, pillR, PearlV4.CONTROL, pearlNight, Math.round(255 * anchorAlpha));
             }
             if (bridgeBlend > 0.01f && bridgeKMeta > 0.5f) {
                 tmpRect.set(startRect);
-                tmpRect.offset(0f, dp(3.0f) * bridgeBell);
+                tmpRect.offset(0f, anchorPullY);
                 PearlV4.SHARED.drawLiquidCapsuleVerticalBridge(
                     canvas, bulgedRect, radius,
                     tmpRect, startRect.height() * 0.5f,
-                    bridgeKMeta, pearlNight, glassAlpha * bridgeBlend
+                    bridgeKMeta, pearlNight, bridgeBlend
                 );
             }
         }
@@ -878,12 +887,12 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
         final View icon = startFromPill ? bar.getMenuView() : (item != null ? item.getIconView() : null);
         if (pearlLiquidActive && icon != null) {
-            // Keep the 3-dot pill icon crisp above the detached menu card with subtle elastic pulse
+            // Keep the 3-dot pill icon crisp and centered on the elastically pulled anchor capsule
             computeViewRect(icon, tmpRect);
             final float s = 1f - 0.07f * bridgeBell;
             canvas.save();
-            canvas.scale(s * (1f + wobble * 0.5f), s * (1f - wobble), tmpRect.centerX(), tmpRect.centerY());
-            canvas.translate(tmpRect.left, tmpRect.top);
+            canvas.scale(s * (1f + wobble * 0.5f), s * (1f - wobble), tmpRect.centerX(), tmpRect.centerY() + anchorPullY);
+            canvas.translate(tmpRect.left, tmpRect.top + anchorPullY);
             icon.draw(canvas);
             canvas.restore();
         }
