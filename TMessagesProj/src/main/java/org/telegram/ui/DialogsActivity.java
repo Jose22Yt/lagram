@@ -6061,9 +6061,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean dialogsHintCellVisible;
 
         if (dialogsHintCell != null) {
-            try {
-                ((RLottieDrawable) ((AvatarDrawable) dialogsHintCell.imageView.getImageReceiver().getStaticThumb()).getCustomIcon()).setMasterParent(null);
-            } catch (Exception e) {}
+            final Drawable staticThumb = dialogsHintCell.imageView != null && dialogsHintCell.imageView.getImageReceiver() != null
+                ? dialogsHintCell.imageView.getImageReceiver().getStaticThumb() : null;
+            if (staticThumb instanceof AvatarDrawable) {
+                final Drawable customIcon = ((AvatarDrawable) staticThumb).getCustomIcon();
+                if (customIcon instanceof RLottieDrawable) {
+                    ((RLottieDrawable) customIcon).setMasterParent(null);
+                }
+            }
             dialogsHintCell.clear();
         }
         if (isInPreviewMode()) {
@@ -13413,9 +13418,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private Bulletin uploadingAvatarBulletin;
 
     public void openSetAvatar() {
-        try {
-            ((RLottieDrawable) ((AvatarDrawable) dialogsHintCell.imageView.getImageReceiver().getStaticThumb()).getCustomIcon()).restart(true);
-        } catch (Exception e) {}
+        if (dialogsHintCell != null && dialogsHintCell.imageView != null && dialogsHintCell.imageView.getImageReceiver() != null) {
+            final Drawable staticThumb = dialogsHintCell.imageView.getImageReceiver().getStaticThumb();
+            if (staticThumb instanceof AvatarDrawable) {
+                final Drawable customIcon = ((AvatarDrawable) staticThumb).getCustomIcon();
+                if (customIcon instanceof RLottieDrawable) {
+                    ((RLottieDrawable) customIcon).restart(true);
+                }
+            }
+        }
         if (imageUpdater == null) {
             imageUpdater = new ImageUpdater(true, ImageUpdater.FOR_TYPE_USER, true);
             imageUpdater.setOpenWithFrontfaceCamera(true);

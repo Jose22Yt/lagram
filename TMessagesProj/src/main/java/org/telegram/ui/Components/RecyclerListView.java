@@ -2896,6 +2896,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 @Override
                 public void requestLayout() {
                     super.requestLayout();
+                    if (overlayContainer == null) {
+                        return;
+                    }
                     try {
                         final int measuredWidth = RecyclerListView.this.getMeasuredWidth();
                         final int measuredHeight = RecyclerListView.this.getMeasuredHeight();

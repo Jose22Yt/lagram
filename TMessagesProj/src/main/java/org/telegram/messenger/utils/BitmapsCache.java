@@ -119,11 +119,6 @@ public class BitmapsCache {
                             fileExist = false;
                             checked = true;
                             file.delete();
-                        } else {
-                            if (cachedFile != randomAccessFile) {
-                                closeCachedFile();
-                            }
-                            cachedFile = randomAccessFile;
                         }
                     }
                 } catch (Throwable e) {
