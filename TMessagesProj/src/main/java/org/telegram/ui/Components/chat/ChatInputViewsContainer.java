@@ -529,20 +529,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
                 if (sendLiquidBlend > 0.001f) {
                     final float blend = sendLiquidBlend;
-                    final int bgAlpha = Math.round(alpha * (1f - blend));
-                    if (bgAlpha > 0) {
-                        blurredBackgroundDrawable.setAlpha(bgAlpha);
-                        blurredBackgroundDrawable.draw(canvas);
-                        blurredBackgroundDrawable.setAlpha(alpha);
-                        if (rightPillDrawable != null) {
-                            rightPillDrawable.setAlpha(bgAlpha);
-                            rightPillDrawable.draw(canvas);
-                            rightPillDrawable.setAlpha(alpha);
-                        }
-                    } else if (rightPillDrawable != null) {
-                        rightPillDrawable.setAlpha(alpha);
-                    }
-
                     final float baseR = pillSize * 0.5f;
                     final float pillLeft = visL + pillSize + gap;
                     final float pillRightIdle = visR - pillSize - gap;
@@ -568,11 +554,18 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     final boolean night = pillResourcesProvider != null
                             ? pillResourcesProvider.isDark()
                             : Theme.isCurrentThemeDark();
+                    // Draw liquid metaball neck behind the real glass pills: zero transparency hole or blur flash
                     PearlV4.SHARED.drawLiquidSendBridge(
                             canvas, sendLiquidPillRect, dp(20),
                             circleCx, circleCy, circleR,
-                            kMeta, night, (alpha / 255f) * blend
+                            kMeta, night, (alpha / 255f) * blend * 0.72f
                     );
+                    blurredBackgroundDrawable.setAlpha(alpha);
+                    blurredBackgroundDrawable.draw(canvas);
+                    if (rightPillDrawable != null) {
+                        rightPillDrawable.setAlpha(alpha);
+                        rightPillDrawable.draw(canvas);
+                    }
                 } else {
                     blurredBackgroundDrawable.draw(canvas);
                     if (rightPillDrawable != null) {

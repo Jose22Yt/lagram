@@ -2632,7 +2632,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 && drawGlassTitle && !doNotDrawCenterGlass
                 && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
         final float headerLiquidBlend = headerLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerExpandFactor) : 0f;
-        final int headerStaticAlpha = headerLiquidActive ? Math.round(255f * (1f - headerLiquidBlend)) : 255;
+        final int headerStaticAlpha = 255;
         lagramLiquidCenter.setEmpty();
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
@@ -2699,7 +2699,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? headerExpandFactor : 0f;
         final boolean headerLiquidDraw = headerLiquidMorph > 0.005f && headerLiquidMorph < 0.995f;
         final float headerLiquidBlendOuter = headerLiquidDraw ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerLiquidMorph) : 0f;
-        final int headerOuterStaticAlpha = Math.round(255f * (1f - headerLiquidBlendOuter));
+        final int headerOuterStaticAlpha = 255;
         final boolean drawBackPill = glassDrawableBack != null && hasBackButton;
         if (drawBackPill) {
             glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
@@ -2713,7 +2713,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (drawMenuPill) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
             final int menuBaseAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
-            final int menuDrawAlpha = Math.round(menuBaseAlpha * (1f - headerLiquidBlendOuter));
+            final int menuDrawAlpha = menuBaseAlpha;
             if (menuDrawAlpha > 0) {
                 glassDrawableMenu.setAlpha(menuDrawAlpha);
                 glassDrawableMenu.draw(canvas);
@@ -2748,7 +2748,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     drawBackPill ? lagramLiquidLeft : null,
                     lagramLiquidCenter,
                     drawMenuPill ? lagramLiquidRight : null,
-                    s * 0.5f, kMeta, night, headerLiquidBlendOuter
+                    s * 0.5f, kMeta, night, headerLiquidBlendOuter * 0.55f
             );
         }
 

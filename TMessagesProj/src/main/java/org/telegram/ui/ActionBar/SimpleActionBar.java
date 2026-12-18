@@ -576,7 +576,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final float simpleExpand = lagramLiquidRunning ? lagramLiquidWallProgress : rawSimpleExpand;
         final boolean simpleLiquidActive = glassMenu != null && simpleExpand > 0.005f && simpleExpand < 0.995f;
         final float simpleLiquidBlend = simpleLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(simpleExpand) : 0f;
-        final float simpleStaticScale = 1f - simpleLiquidBlend;
+        final float simpleStaticScale = 1f;
         lagramLiquidLeft.setEmpty();
         lagramLiquidCenter.setEmpty();
         lagramLiquidRight.setEmpty();
@@ -695,7 +695,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                     lagramLiquidLeft.isEmpty() ? null : lagramLiquidLeft,
                     lagramLiquidCenter.isEmpty() ? null : lagramLiquidCenter,
                     lagramLiquidRight.isEmpty() ? null : lagramLiquidRight,
-                    dp(23), kMeta, night, simpleLiquidBlend
+                    dp(23), kMeta, night, simpleLiquidBlend * 0.55f
             );
         }
 
