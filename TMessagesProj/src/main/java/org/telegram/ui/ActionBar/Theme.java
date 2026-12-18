@@ -7126,8 +7126,6 @@ public class Theme {
         saveOtherThemes(true);
     }
 
-    private static final ConcurrentHashMap<String, File> assetFileCache = new ConcurrentHashMap<>();
-
     private static final class ThemeFileValuesCacheEntry {
         final SparseIntArray colors;
         final String wallpaperLink;
@@ -7142,11 +7140,15 @@ public class Theme {
         }
     }
 
-    private static final ConcurrentHashMap<String, ThemeFileValuesCacheEntry> themeFileValuesCache = new ConcurrentHashMap<>();
+    // Initialization-on-demand holder: immune to Theme's static{} initialization order
+    private static final class ThemeAssetCacheHolder {
+        static final ConcurrentHashMap<String, File> ASSET_FILES = new ConcurrentHashMap<>();
+        static final ConcurrentHashMap<String, ThemeFileValuesCacheEntry> THEME_VALUES = new ConcurrentHashMap<>();
+    }
 
     public static File getAssetFile(String assetName) {
         if (assetName != null) {
-            File cached = assetFileCache.get(assetName);
+            File cached = ThemeAssetCacheHolder.ASSET_FILES.get(assetName);
             if (cached != null) {
                 return cached;
             }
@@ -7169,7 +7171,7 @@ public class Theme {
             }
         }
         if (assetName != null && file.exists()) {
-            assetFileCache.put(assetName, file);
+            ThemeAssetCacheHolder.ASSET_FILES.put(assetName, file);
         }
         return file;
     }
@@ -7465,7 +7467,7 @@ public class Theme {
         long fileLength = 0;
         if (assetName != null) {
             cacheKey = "asset:" + assetName;
-            ThemeFileValuesCacheEntry cached = themeFileValuesCache.get(cacheKey);
+            ThemeFileValuesCacheEntry cached = ThemeAssetCacheHolder.THEME_VALUES.get(cacheKey);
             if (cached != null) {
                 if (wallpaperLink != null && wallpaperLink.length > 0 && cached.wallpaperLink != null) {
                     wallpaperLink[0] = cached.wallpaperLink;
@@ -7477,7 +7479,7 @@ public class Theme {
             fileLastModified = file.lastModified();
             fileLength = file.length();
             if (fileLength > 0) {
-                ThemeFileValuesCacheEntry cached = themeFileValuesCache.get(cacheKey);
+                ThemeFileValuesCacheEntry cached = ThemeAssetCacheHolder.THEME_VALUES.get(cacheKey);
                 if (cached != null && cached.lastModified == fileLastModified && cached.length == fileLength) {
                     if (wallpaperLink != null && wallpaperLink.length > 0 && cached.wallpaperLink != null) {
                         wallpaperLink[0] = cached.wallpaperLink;
@@ -7565,10 +7567,10 @@ public class Theme {
             }
         }
         if (parsedOk && cacheKey != null && stringMap.size() > 0) {
-            if (themeFileValuesCache.size() >= 24) {
-                themeFileValuesCache.clear();
+            if (ThemeAssetCacheHolder.THEME_VALUES.size() >= 24) {
+                ThemeAssetCacheHolder.THEME_VALUES.clear();
             }
-            themeFileValuesCache.put(cacheKey, new ThemeFileValuesCacheEntry(stringMap.clone(), parsedWallpaperLink, fileLastModified, fileLength));
+            ThemeAssetCacheHolder.THEME_VALUES.put(cacheKey, new ThemeFileValuesCacheEntry(stringMap.clone(), parsedWallpaperLink, fileLastModified, fileLength));
         }
         return stringMap;
     }
