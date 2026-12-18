@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LanguageDetector;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -15,6 +16,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_feed;
+import org.telegram.ui.Components.TranslateAlert2;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -24,6 +26,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * [NEWS-TRANSLATE] For you's translation (FeedSettings.for_you_translate_to_lang; Premium only), on demand: only posts
@@ -64,6 +67,7 @@ public class NewsTranslator {
         final String[] keys;
         final HashSet<String> live = new HashSet<>();
         int requestId;
+        AtomicBoolean cancelToken;
         boolean cancelled;
 
         Batch(ArrayList<TLRPC.Message> posts, String to) {
@@ -85,10 +89,26 @@ public class NewsTranslator {
         Cache.get(account).load(null);
     }
 
-    /** Whether For you is translated now: turned on, and the user has Premium. */
+    /** Whether News translation is available: Premium or Lagram fast translator unlock. */
+    public static boolean isAvailable(int account) {
+        if (UserConfig.getInstance(account).isPremium()) return true;
+        LagramConfig.ensureLoaded();
+        return LagramConfig.fastChatTranslateEnabled && LagramConfig.fastTranslateUnlockNoPremium;
+    }
+
+    /** Whether News feeds are translated now: turned on, and available. */
     public static boolean isActive(int account) {
         // nothing is assumed before the server's settings arrive
-        return NewsSettings.isTranslateEnabled(account) && UserConfig.getInstance(account).isPremium();
+        return NewsSettings.isTranslateEnabled(account) && isAvailable(account);
+    }
+
+    private static boolean shouldUseFastAltEngine(int account) {
+        LagramConfig.ensureLoaded();
+        if (!LagramConfig.fastChatTranslateEnabled) return false;
+        if (LagramConfig.fastTranslateEngine == LagramConfig.TRANSLATE_ENGINE_TELEGRAM && UserConfig.getInstance(account).isPremium()) {
+            return false;
+        }
+        return true;
     }
 
     /** The language posts are translated into: the one picked in News Settings, else the app's. */
@@ -311,6 +331,10 @@ public class NewsTranslator {
     }
 
     private void send(ArrayList<TLRPC.Message> posts, String to) {
+        if (shouldUseFastAltEngine(account)) {
+            sendFastAlt(posts, to);
+            return;
+        }
         final Batch batch = new Batch(posts, to);
         TL_feed.TL_feed_translatePosts req = new TL_feed.TL_feed_translatePosts();
         for (TLRPC.Message m : posts) {
@@ -326,10 +350,13 @@ public class NewsTranslator {
             sending.remove(batch);
             if (batch.cancelled) return;
             ArrayList<TLRPC.TL_textWithEntities> result = response instanceof TLRPC.TL_messages_translateResult ? ((TLRPC.TL_messages_translateResult) response).result : null;
+            LagramConfig.ensureLoaded();
+            final boolean allowFastFallback = LagramConfig.fastChatTranslateEnabled;
             if (error != null) {
                 FileLog.d("news translate: " + error.text);
-                if (error.text != null && (error.text.contains("QUOTA") || error.text.contains("PREMIUM") || error.text.contains("FLOOD"))) stopped = true;
+                if (!allowFastFallback && error.text != null && (error.text.contains("QUOTA") || error.text.contains("PREMIUM") || error.text.contains("FLOOD"))) stopped = true;
             }
+            ArrayList<TLRPC.Message> fallbackPosts = null;
             for (int i = 0; i < posts.size(); i++) {
                 final String ck = batch.keys[i];
                 // a post that left the list was let go: a later request may have it now
@@ -339,6 +366,11 @@ public class NewsTranslator {
                 // in the posts' order; an empty text for a post the server couldn't read
                 TLRPC.TL_textWithEntities text = result != null && i < result.size() ? result.get(i) : null;
                 if (text == null || TextUtils.isEmpty(text.text) || TextUtils.equals(text.text, m.message)) {
+                    if (allowFastFallback) {
+                        if (fallbackPosts == null) fallbackPosts = new ArrayList<>();
+                        fallbackPosts.add(m);
+                        continue;
+                    }
                     // no translation, or the request failed: remembered, not asked again; the post shows as it is
                     untranslatable.add(ck);
                 } else {
@@ -348,7 +380,63 @@ public class NewsTranslator {
                 }
                 onChanged.run(m);
             }
+            if (fallbackPosts != null && !fallbackPosts.isEmpty()) {
+                sendFastAlt(fallbackPosts, to);
+            }
         }));
+    }
+
+    private void sendFastAlt(ArrayList<TLRPC.Message> posts, String to) {
+        final Batch batch = new Batch(posts, to);
+        final AtomicBoolean cancelToken = new AtomicBoolean(false);
+        batch.cancelToken = cancelToken;
+        final ArrayList<String> batchTexts = new ArrayList<>(posts.size());
+        final ArrayList<TLRPC.TL_textWithEntities> sourceEntities = new ArrayList<>(posts.size());
+        for (int i = 0; i < posts.size(); i++) {
+            TLRPC.Message m = posts.get(i);
+            translating.add(batch.keys[i]);
+            String raw = m.message != null ? m.message : "";
+            batchTexts.add(raw);
+            TLRPC.TL_textWithEntities src = new TLRPC.TL_textWithEntities();
+            src.text = raw;
+            if (m.entities != null) src.entities.addAll(m.entities);
+            sourceEntities.add(src);
+        }
+        sending.add(batch);
+        TranslateAlert2.fastStreamBatchAlternativeTranslate(
+                batchTexts,
+                to,
+                cancelToken,
+                (idx, translatedStr) -> {
+                    if (batch.cancelled || idx < 0 || idx >= posts.size()) return;
+                    final String ck = batch.keys[idx];
+                    if (!batch.live.remove(ck)) return;
+                    translating.remove(ck);
+                    TLRPC.Message m = posts.get(idx);
+                    if (translatedStr != null && !TextUtils.isEmpty(translatedStr) && !TextUtils.equals(translatedStr, m.message)) {
+                        TLRPC.TL_textWithEntities translated = new TLRPC.TL_textWithEntities();
+                        translated.text = translatedStr;
+                        TLRPC.TL_textWithEntities processed = TranslateAlert2.preprocess(sourceEntities.get(idx), translated);
+                        m.translatedText = processed;
+                        m.translatedToLanguage = to;
+                        Cache.get(account).put(ck, languages.get(key(m)), processed);
+                    } else {
+                        untranslatable.add(ck);
+                    }
+                    onChanged.run(m);
+                },
+                (anySuccess, rateLimit) -> {
+                    sending.remove(batch);
+                    if (batch.cancelled) return;
+                    for (int i = 0; i < posts.size(); i++) {
+                        final String ck = batch.keys[i];
+                        if (!batch.live.remove(ck)) continue;
+                        translating.remove(ck);
+                        untranslatable.add(ck);
+                        onChanged.run(posts.get(i));
+                    }
+                }
+        );
     }
 
     /**
@@ -383,7 +471,8 @@ public class NewsTranslator {
                 // every post of it is gone: the request itself goes
                 batch.cancelled = true;
                 sending.remove(b);
-                ConnectionsManager.getInstance(account).cancelRequest(batch.requestId, true);
+                if (batch.cancelToken != null) batch.cancelToken.set(true);
+                if (batch.requestId != 0) ConnectionsManager.getInstance(account).cancelRequest(batch.requestId, true);
             }
         }
     }

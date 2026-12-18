@@ -685,9 +685,19 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
             // [NEWS-TRANSLATE] posts gone from For you's list (a refresh, Not interested, a hidden channel) let their
             // translations go; posts merely scrolled away are still in it
-            if (page == 0) {
+            if (page == 0 || page == 1) {
                 HashSet<String> present = new HashSet<>();
                 for (UItem item : items) if (item.object instanceof MessageObject) present.add(NewsTranslator.key(((MessageObject) item.object).messageOwner));
+                FeedState other = feeds[1 - page];
+                if (other != null && other.list != null && other.list.adapter != null) {
+                    final int otherCount = other.list.adapter.getItemCount();
+                    for (int idx = 0; idx < otherCount; idx++) {
+                        UItem otherItem = other.list.adapter.getItem(idx);
+                        if (otherItem != null && otherItem.object instanceof MessageObject) {
+                            present.add(NewsTranslator.key(((MessageObject) otherItem.object).messageOwner));
+                        }
+                    }
+                }
                 translator.retain(present);
             }
         }, (item, view, position, x, y) -> {
@@ -1605,7 +1615,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private FeedPromptCell.Prompt translatePrompt() {
         if (NewsHints.isTranslateAnswered(currentAccount) && !translateFolding) return null;
         // [NEWS-TRANSLATE] translation is Premium's
-        if (!translateFolding && !getUserConfig().isPremium()) return null;
+        if (!translateFolding && !NewsTranslator.isAvailable(currentAccount)) return null;
         FeedPromptCell.Prompt prompt = new FeedPromptCell.Prompt("news_translate", translateStep == 0 ? "ask" : "languages");
         if (translateStep == 0) {
             String target = NewsTranslator.target(currentAccount);
@@ -1731,6 +1741,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
         }
         translateVisible(0);
+        translateVisible(1);
     }
 
     /**
@@ -1738,7 +1749,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * and sent in one batch by NewsTranslator). Added and the search are never translated.
      */
     private void translateVisible(int page) {
-        if (page != 0 || !NewsTranslator.isActive(currentAccount)) return;
+        if ((page != 0 && page != 1) || !NewsTranslator.isActive(currentAccount)) return;
         FeedState state = feeds[page];
         if (state.list == null || state.list.adapter == null) return;
         int first = state.list.layoutManager.findFirstVisibleItemPosition(), last = state.list.layoutManager.findLastVisibleItemPosition();
@@ -1762,13 +1773,19 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     /** A post's translation state changed: its row on screen shows it (rows off screen read it as they are bound). */
     private void onPostTranslated(TLRPC.Message message) {
-        if (destroyed) return;
-        UniversalRecyclerView list = feeds[0].list;
-        if (list == null) return;
-        for (int i = 0; i < list.getChildCount(); i++) {
-            View child = list.getChildAt(i);
-            if (child instanceof FeedItemCell && ((FeedItemCell) child).getMessage() != null && ((FeedItemCell) child).getMessage().messageOwner == message) {
-                ((FeedItemCell) child).updateTranslation(true);
+        if (destroyed || message == null) return;
+        final String msgKey = NewsTranslator.key(message);
+        for (int p = 0; p < 2; p++) {
+            UniversalRecyclerView list = feeds[p].list;
+            if (list == null) continue;
+            for (int i = 0; i < list.getChildCount(); i++) {
+                View child = list.getChildAt(i);
+                if (child instanceof FeedItemCell && ((FeedItemCell) child).getMessage() != null) {
+                    TLRPC.Message cellMsg = ((FeedItemCell) child).getMessage().messageOwner;
+                    if (cellMsg == message || (cellMsg != null && msgKey.equals(NewsTranslator.key(cellMsg)))) {
+                        ((FeedItemCell) child).updateTranslation(true);
+                    }
+                }
             }
         }
     }
@@ -1814,7 +1831,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     /** The language a For you post is translated from (or about to be, or shown in), when it has a name; else null. */
     private String dontTranslateLanguage(int page, MessageObject message) {
-        if (page != 0 || message == null || !NewsTranslator.isActive(currentAccount)) return null;
+        if ((page != 0 && page != 1) || message == null || !NewsTranslator.isActive(currentAccount)) return null;
         if (translator.state(message.messageOwner) == NewsTranslator.STATE_NONE) return null;
         String lang = translator.sourceLanguage(message.messageOwner);
         if (lang == null || NewsTranslator.UNKNOWN.equals(lang) || TranslateAlert2.languageName(lang) == null) return null;
@@ -1978,7 +1995,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * (TranslateController.openedNewsTranslation).
      */
     private void carryTranslation(int page, MessageObject message) {
-        if (page != 0 || message == null || translator.state(message.messageOwner) != NewsTranslator.STATE_TRANSLATED) return;
+        if ((page != 0 && page != 1) || message == null || translator.state(message.messageOwner) != NewsTranslator.STATE_TRANSLATED) return;
         final String from = translator.sourceLanguage(message.messageOwner);
         if (from == null || NewsTranslator.UNKNOWN.equals(from)) return;
         getMessagesController().getTranslateController().openedNewsTranslation(message, from, NewsTranslator.target(currentAccount));
@@ -3398,17 +3415,17 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return expandProgress(page, message);
         }
 
-        // [NEWS-TRANSLATE] For you only
+        // [NEWS-TRANSLATE] For you and Added
         @Override public int getTranslateState(MessageObject message) {
-            return page == 0 ? translator.state(message.messageOwner) : NewsTranslator.STATE_NONE;
+            return (page == 0 || page == 1) ? translator.state(message.messageOwner) : NewsTranslator.STATE_NONE;
         }
 
         @Override public String getTranslateFrom(MessageObject message) {
-            return page == 0 ? translator.sourceLanguage(message.messageOwner) : null;
+            return (page == 0 || page == 1) ? translator.sourceLanguage(message.messageOwner) : null;
         }
 
         @Override public void toggleTranslation(MessageObject message) {
-            if (page == 0) translator.toggleOriginal(message.messageOwner);
+            if (page == 0 || page == 1) translator.toggleOriginal(message.messageOwner);
         }
 
         @Override public float getShowMoreProgress(MessageObject message) {
