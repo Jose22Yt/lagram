@@ -1975,10 +1975,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     final float anchorCy = lockClipBottom + dp(22);
                     final float anchorR = dpf2(20);
                     final float vertGap = Math.max(0f, (anchorCy - anchorR) - lockLiquidRect.bottom);
-                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(s, dpf2(21f), vertGap);
+                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(s, dpf2(32f), vertGap);
                     final boolean night = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundWhite)) < 0.5f;
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidVerticalBridge(
-                            canvas, lockLiquidRect, halfW, cx, anchorCy, anchorR, kMeta, night, lockLiquidBlend * 0.68f
+                            canvas, lockLiquidRect, halfW, cx, anchorCy, anchorR, kMeta, night, lockLiquidBlend * 0.94f
                     );
                 }
             }

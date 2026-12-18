@@ -97,7 +97,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private BlurredBackgroundDrawable rightPillDrawable;
     private boolean centerPillGlassConfigured = false;
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
-    private static final long SEND_LIQUID_DURATION_MS = 560L;
+    private static final long SEND_LIQUID_DURATION_MS = 420L;
     private float sendLiquidPulse = 0f;
     private float sendLiquidSettleBounce = 0f;
     private float sendLiquidBlend = 0f;
@@ -145,14 +145,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             sendLiquidPulse = 1f;
             sendLiquidSettleBounce = 0f;
         } else {
-            // Phase 3 (38%..100%): Viscous detachment + cushioned elastic snap-back
+            // Phase 3 (38%..100%): Critically-damped viscous detachment (zero ordinary spring bounce)
             final float t = (u - 0.38f) / 0.62f;
-            final float c1 = 0.85f;
-            final float c3 = c1 + 1f;
-            final float tm1 = t - 1f;
-            final float back = 1f + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
-            sendLiquidPulse = Math.max(0f, 1f - back);
-            sendLiquidSettleBounce = Math.max(0f, back - 1f);
+            final float inv = 1f - t;
+            sendLiquidPulse = inv * inv * inv;
+            sendLiquidSettleBounce = 0f;
         }
         // Smoothstep handoff to static PearlV4 drawables (zero opacity dip or double shadow)
         sendLiquidBlend = PearlV4.liquidCrossfade(u);
@@ -549,16 +546,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
                     // Distance-adaptive asymmetric surface-tension radius (C2 cubic smin)
                     final float edgeGap = Math.max(0f, (circleCx - circleR) - sendLiquidPillRect.right);
-                    final float kMeta = PearlV4.liquidNeckK(sendLiquidPulse, dp(22f), edgeGap);
+                    final float kMeta = PearlV4.liquidNeckK(sendLiquidPulse, dp(34f), edgeGap);
 
                     final boolean night = pillResourcesProvider != null
                             ? pillResourcesProvider.isDark()
                             : Theme.isCurrentThemeDark();
-                    // Draw liquid metaball neck behind the real glass pills: zero transparency hole or blur flash
+                    // Draw prominent liquid metaball neck behind the real glass pills: zero transparency hole or blur flash
                     PearlV4.SHARED.drawLiquidSendBridge(
                             canvas, sendLiquidPillRect, dp(20),
                             circleCx, circleCy, circleR,
-                            kMeta, night, (alpha / 255f) * blend * 0.72f
+                            kMeta, night, (alpha / 255f) * blend * 0.96f
                     );
                     blurredBackgroundDrawable.setAlpha(alpha);
                     blurredBackgroundDrawable.draw(canvas);

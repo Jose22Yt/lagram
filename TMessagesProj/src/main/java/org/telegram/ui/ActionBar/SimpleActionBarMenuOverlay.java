@@ -472,8 +472,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     private static double springStep(double t, double z, double period) {
         if (t <= 0) return 0;
-        final double w0 = 2 * Math.PI / period, wd = w0 * Math.sqrt(1 - z * z);
-        return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + z / Math.sqrt(1 - z * z) * Math.sin(wd * t));
+        final double w0 = 2 * Math.PI / period;
+        if (z >= 0.999) {
+            return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+        }
+        final double s = Math.sqrt(1 - z * z);
+        final double wd = w0 * s;
+        return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z / s) * Math.sin(wd * t));
     }
 
     private void startAnimation() {
@@ -516,32 +521,28 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (opened) {
             wobble = 0;
             if (hot) {
-                menuW = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t, 0.78, 0.30);
-                menuH = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t - 0.02, 0.80, 0.34);
-                if (t > 0.7f) {
+                menuW = t > 0.38f ? 1f : f + (1f - f) * (float) springStep(t, 1.0, 0.20);
+                menuH = t > 0.38f ? 1f : f + (1f - f) * (float) springStep(t - 0.014, 1.0, 0.23);
+                if (t > 0.38f) {
                     setAnimating(false);
                 }
             } else {
-                // Lagram Gota Elástica: critically-damped liquid spring (zero ugly overshoot over bottom pills)
-                menuW = t > 0.65f ? 1f : f + (1f - f) * (float) springStep(t, 0.80, 0.32);
-                menuH = t > 0.65f ? 1f : f + (1f - f) * (float) springStep(t - 0.018, 0.82, 0.36);
-                if (t > 0.65f) {
+                // Lagram Grafito Fluido: critically-damped hydraulic settle (fast, zero ordinary spring bounce)
+                menuW = t > 0.42f ? 1f : f + (1f - f) * (float) springStep(t, 1.0, 0.22);
+                menuH = t > 0.42f ? 1f : f + (1f - f) * (float) springStep(t - 0.016, 1.0, 0.25);
+                if (t > 0.42f) {
                     setAnimating(false);
                 }
             }
         } else {
-            final float closeH = hot ? 0.2f : 0.21f;
+            final float closeH = hot ? 0.20f : 0.21f;
             final float closeW = hot ? 0.17f : 0.18f;
             final float u = Utilities.clamp01(t / closeH), uw = Utilities.clamp01(t / closeW);
             menuW = f * (1f - uw * uw * (3f - 2f * uw));
             menuH = f * (1f - u * u * (3f - 2f * u));
-            // the button settles after the menu pours back: an elastic droplet wobble
-            final float tw = t - closeH;
-            wobble = tw > 0 && pillGlass
-                ? (hot ? 0.07f : 0.125f) * f * (float) Math.exp(-tw / (hot ? 0.11f : 0.14f)) * (float) Math.sin(2 * Math.PI * tw / (hot ? 0.17f : 0.15f))
-                : 0f;
-            if (pillGlass ? tw > (hot ? 0.45f : 0.42f) : tw >= 0) { // an action mode button (a title) has no own glass to settle
-                wobble = 0;
+            // Clean hydraulic return into the anchor pill with zero rubber wobble
+            wobble = 0f;
+            if (t >= closeH) {
                 post(() -> {
                     if (!opened && animating) { // not opened again meanwhile
                         finish();
@@ -787,17 +788,17 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         float bridgeBlend = 0f;
         float bridgeKMeta = 0f;
         float bridgeBell = 0f;
-        if (pearlLiquidActive && animating && m > 0.015f && ph < 0.965f) {
+        if (pearlLiquidActive && animating && m > 0.01f && ph < 0.985f) {
             final float gapPx = Math.max(0f, bulgedRect.top - startRect.bottom);
-            final float bridgeProgress = Utilities.clamp01(ph / 0.96f);
-            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(26), gapPx);
-            final float kFade = smooth(0f, 3f, bridgeKMeta);
-            bridgeBlend = smooth(0.02f, 0.16f, m) * (1f - smooth(0.80f, 0.96f, ph)) * kFade;
+            final float bridgeProgress = Utilities.clamp01(ph / 0.985f);
+            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(36), gapPx);
+            final float kFade = smooth(0f, 2.2f, bridgeKMeta);
+            bridgeBlend = smooth(0.015f, 0.10f, m) * (1f - smooth(0.84f, 0.985f, ph)) * kFade;
             bridgeBell = (float) Math.sin(Math.PI * bridgeProgress) * kFade;
         }
 
-        final float anchorPullY = pearlLiquidActive ? dp(2.5f) * bridgeBell : 0f;
-        // Draw sculpted liquid neck behind the real glass card so Liquid Glass never drops out or flickers
+        final float anchorPullY = pearlLiquidActive ? dp(3.8f) * bridgeBell : 0f;
+        // Draw prominent sculpted liquid neck behind the real glass card on both open and close
         if (pearlLiquidActive) {
             if (bridgeBlend > 0.008f && bridgeKMeta > 0.1f) {
                 tmpRect.set(startRect);
@@ -805,7 +806,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 PearlV4.SHARED.drawLiquidCapsuleVerticalBridge(
                     canvas, bulgedRect, radius,
                     tmpRect, startRect.height() * 0.5f,
-                    bridgeKMeta, pearlNight, glass != null ? bridgeBlend * 0.62f : bridgeBlend
+                    bridgeKMeta, pearlNight, glass != null ? bridgeBlend * 0.94f : bridgeBlend
                 );
             }
             final float detachAlpha = smooth(0.01f, 0.12f, m);

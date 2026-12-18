@@ -161,12 +161,12 @@ public final class PearlV4 {
         if (bell <= 0.001f) {
             return 0f;
         }
-        final float baseK = maxK * (float) Math.pow(bell, 0.80);
+        final float baseK = maxK * (float) Math.pow(bell, 0.58);
         if (gapPx <= 0f) {
             return baseK;
         }
-        final float gapNorm = gapPx / Math.max(maxK * 3.2f, 1f);
-        final float gapScale = Math.max(0.38f, Math.min(1f, 1.32f - gapNorm));
+        final float gapNorm = gapPx / Math.max(maxK * 3.6f, 1f);
+        final float gapScale = Math.max(0.54f, Math.min(1f, 1.38f - gapNorm));
         return baseK * gapScale;
     }
 

@@ -684,14 +684,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     final float gapPx = anchorLeft
                             ? Math.max(0f, lagramTabMorphRect.left - lagramTabAnchorRect.right)
                             : Math.max(0f, lagramTabAnchorRect.left - lagramTabMorphRect.right);
-                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(22f), gapPx);
+                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(34f), gapPx);
                     final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                             canvas,
                             anchorLeft ? lagramTabAnchorRect : null,
                             lagramTabMorphRect,
                             anchorLeft ? null : lagramTabAnchorRect,
-                            r, kMeta, night, blend * 0.65f
+                            r, kMeta, night, blend * 0.94f
                     );
                 }
                 if (lagramCustomLayout) {
@@ -768,16 +768,16 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     {
         selectedTabPositionOffsetX.setSpring(new SpringForce(1)
             .setStiffness(SpringForce.STIFFNESS_MEDIUM)
-            .setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY));
+            .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY));
         scaleX.setSpring(new SpringForce(1f)
-            .setStiffness(250)
-            .setDampingRatio(0.25f));
+            .setStiffness(520f)
+            .setDampingRatio(0.95f));
         scaleY.setSpring(new SpringForce(1f)
-            .setStiffness(250)
-            .setDampingRatio(0.25f));
+            .setStiffness(520f)
+            .setDampingRatio(0.95f));
         selectedTabPositionX.setSpring(new SpringForce(1f)
             .setStiffness(SpringForce.STIFFNESS_MEDIUM)
-            .setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY));
+            .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY));
     }
 
     private float animatedLongSelectedViewCenterX;

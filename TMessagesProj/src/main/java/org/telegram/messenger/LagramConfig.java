@@ -753,21 +753,21 @@ public final class LagramConfig {
     public static float getFocusSpringStiffness() {
         ensureLoaded();
         if (animationSpeed == ANIM_SPEED_NORMAL) {
-            return 450.0f;
+            return 560.0f;
         } else if (animationSpeed == ANIM_SPEED_INSTANT) {
             return 1400.0f;
         }
-        return 680.0f;
+        return 820.0f;
     }
 
     public static float getFocusSpringDamping() {
         ensureLoaded();
         if (animationSpeed == ANIM_SPEED_NORMAL) {
-            return 0.66f;
+            return 0.94f;
         } else if (animationSpeed == ANIM_SPEED_INSTANT) {
-            return 0.95f;
+            return 1.0f;
         }
-        return 0.70f;
+        return 0.96f;
     }
 
     public static boolean toggleHideStories() {

@@ -2741,14 +2741,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
             }
             final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
-            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(22f), gapPx);
+            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(34f), gapPx);
             final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                     canvas,
                     drawBackPill ? lagramLiquidLeft : null,
                     lagramLiquidCenter,
                     drawMenuPill ? lagramLiquidRight : null,
-                    s * 0.5f, kMeta, night, headerLiquidBlendOuter * 0.55f
+                    s * 0.5f, kMeta, night, headerLiquidBlendOuter * 0.92f
             );
         }
 
