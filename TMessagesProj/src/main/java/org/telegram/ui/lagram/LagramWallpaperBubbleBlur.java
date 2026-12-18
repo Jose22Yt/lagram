@@ -87,7 +87,7 @@ public final class LagramWallpaperBubbleBlur {
         final int contentSig;
         if (wallpaper instanceof BitmapDrawable) {
             Bitmap b = ((BitmapDrawable) wallpaper).getBitmap();
-            if (b == null || b.isRecycled()) {
+            if (b == null || b.isRecycled() || b.getWidth() <= 0 || b.getHeight() <= 0) {
                 return null;
             }
             contentSig = System.identityHashCode(b);
