@@ -999,7 +999,7 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
             checkChoreographer();
         }
         if (scheduleNextGetFrame()) {
-            if (!async) {
+            if (!async && frameWaitSync != null) {
                 try {
                     frameWaitSync.await();
                 } catch (Exception e) {

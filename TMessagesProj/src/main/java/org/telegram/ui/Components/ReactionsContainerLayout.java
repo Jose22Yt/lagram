@@ -1910,7 +1910,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                     }
                     if (shouldSwitchToLoopView && !switchedToLoopView && imageReceiver.getLottieAnimation() != null && imageReceiver.getLottieAnimation().isLastFrame() && loopImageView.imageReceiver.getLottieAnimation() != null && loopImageView.imageReceiver.getLottieAnimation().hasBitmap()) {
                         switchedToLoopView = true;
-                        loopImageView.imageReceiver.getLottieAnimation().setCurrentFrame(0, false, true);
+                        loopImageView.imageReceiver.getLottieAnimation().setCurrentFrame(0, true, true);
                         loopImageView.setVisibility(View.VISIBLE);
                         if (onSwitchedToLoopView != null) {
                             onSwitchedToLoopView.run();
@@ -2082,7 +2082,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
 
                 pressedBackupImageView.setAnimatedEmojiDrawable(null);
                 if (enterImageView.getImageReceiver().getLottieAnimation() != null) {
-                    enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, false);
+                    enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, true);
                 }
                 if (lockIconView != null) {
                     lockIconView.setAnimatedEmojiDrawable(null);
@@ -2159,7 +2159,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                         loopImageView.getImageReceiver().setImage(ImageLocation.getForDocument(defaultReaction.select_animation), ReactionsUtils.SELECT_ANIMATION_FILTER, null, null, hasEnterAnimation ? null : svgThumb, 0, "tgs", currentReaction, 0);
                     }
                     if (enterImageView.getImageReceiver().getLottieAnimation() != null) {
-                        enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, false, true);
+                        enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, true, true);
                     }
                     pressedBackupImageView.getImageReceiver().setImage(ImageLocation.getForDocument(defaultReaction.select_animation), ReactionsUtils.SELECT_ANIMATION_FILTER, null, null, svgThumb, 0, "tgs", react, 0);
 
@@ -2203,19 +2203,19 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                     if (delay == 0) {
                         waitingAnimation = false;
                         enterImageView.getImageReceiver().getLottieAnimation().stop();
-                        enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, false);
+                        enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, true);
                         playRunnable.run();
 
                     } else {
                         waitingAnimation = true;
                         enterImageView.getImageReceiver().getLottieAnimation().stop();
-                        enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, false);
+                        enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(0, true);
                         AndroidUtilities.runOnUIThread(playRunnable, delay);
                     }
                     return true;
                 }
                 if (enterImageView.getImageReceiver().getLottieAnimation() != null && isEnter && !enterImageView.getImageReceiver().getLottieAnimation().isRunning() && !enterImageView.getImageReceiver().getLottieAnimation().isGeneratingCache()) {
-                    enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(enterImageView.getImageReceiver().getLottieAnimation().getFramesCount() - 1, false);
+                    enterImageView.getImageReceiver().getLottieAnimation().setCurrentFrame(enterImageView.getImageReceiver().getLottieAnimation().getFramesCount() - 1, true);
                 }
                 loopImageView.setScaleY(enterScale * (selected ? 0.76f : 1f));
                 loopImageView.setScaleX(enterScale * (selected ? 0.76f : 1f));
