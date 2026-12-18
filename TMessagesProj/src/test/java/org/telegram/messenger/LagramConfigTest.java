@@ -156,11 +156,12 @@ public class LagramConfigTest {
         assertEquals(190.0f, LagramConfig.getTransitionDurationMs(true), 0.01f);
         assertEquals(150.0f, LagramConfig.getTransitionDurationMs(false), 0.01f);
         assertEquals(450.0f, LagramConfig.getFocusSpringStiffness(), 0.01f);
-        assertEquals(0.78f, LagramConfig.getFocusSpringDamping(), 0.001f);
+        assertEquals(0.66f, LagramConfig.getFocusSpringDamping(), 0.001f);
 
         LagramConfig.setAnimationSpeed(LagramConfig.ANIM_SPEED_FAST);
         assertEquals(110, LagramConfig.getFragmentAnimatorDurationMs());
         assertEquals(680.0f, LagramConfig.getFocusSpringStiffness(), 0.01f);
+        assertEquals(0.70f, LagramConfig.getFocusSpringDamping(), 0.001f);
 
         LagramConfig.setAnimationSpeed(LagramConfig.ANIM_SPEED_INSTANT);
         assertEquals(45, LagramConfig.getFragmentAnimatorDurationMs());
