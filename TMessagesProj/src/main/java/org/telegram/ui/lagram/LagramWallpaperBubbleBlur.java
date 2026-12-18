@@ -10,10 +10,12 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
 import org.telegram.messenger.Utilities;
+import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 
 /**
  * Exact Android port of Telegram-iOS WallpaperBackgroundNode.generateBlurredContents:
@@ -38,9 +40,10 @@ public final class LagramWallpaperBubbleBlur {
     private static Paint saturationPaint;
     private static BitmapShader cachedShader;
     private static final Rect savedDrawableBounds = new Rect();
+    private static final Rect blurRect = new Rect(0, 0, BLUR_SIZE, BLUR_SIZE);
 
     private static int cachedDrawableIdentity;
-    private static int cachedBitmapIdentity;
+    private static int cachedContentSignature;
     private static int cachedViewportW;
     private static int cachedViewportH;
     private static boolean cacheValid;
@@ -79,21 +82,33 @@ public final class LagramWallpaperBubbleBlur {
 
     private static BitmapShader getOrBuildShader(Drawable wallpaper, int viewportW, int viewportH) {
         final int drawableId = System.identityHashCode(wallpaper);
-        final int bitmapId;
+        final int contentSig;
         if (wallpaper instanceof BitmapDrawable) {
             Bitmap b = ((BitmapDrawable) wallpaper).getBitmap();
             if (b == null || b.isRecycled()) {
                 return null;
             }
-            bitmapId = System.identityHashCode(b);
+            contentSig = System.identityHashCode(b);
+        } else if (wallpaper instanceof MotionBackgroundDrawable) {
+            MotionBackgroundDrawable motion = (MotionBackgroundDrawable) wallpaper;
+            int[] colors = motion.getColors();
+            int sig = motion.getIntensity();
+            if (colors != null) {
+                for (int c : colors) {
+                    sig = 31 * sig + c;
+                }
+            }
+            contentSig = sig;
+        } else if (wallpaper instanceof ColorDrawable) {
+            contentSig = ((ColorDrawable) wallpaper).getColor();
         } else {
-            bitmapId = 0;
+            contentSig = 0;
         }
 
         if (cacheValid
                 && cachedShader != null
                 && cachedDrawableIdentity == drawableId
-                && cachedBitmapIdentity == bitmapId
+                && cachedContentSignature == contentSig
                 && cachedViewportW == viewportW
                 && cachedViewportH == viewportH) {
             return cachedShader;
@@ -121,6 +136,7 @@ public final class LagramWallpaperBubbleBlur {
             }
 
             workBitmap.eraseColor(0x00000000);
+            downscalePaint.setAlpha(255);
 
             if (wallpaper instanceof BitmapDrawable) {
                 Bitmap src = ((BitmapDrawable) wallpaper).getBitmap();
@@ -147,6 +163,26 @@ public final class LagramWallpaperBubbleBlur {
                     workCanvas.drawBitmap(drawSrc, 0f, 0f, downscalePaint);
                     workCanvas.restore();
                 }
+            } else if (wallpaper instanceof MotionBackgroundDrawable) {
+                // Read MotionBackgroundDrawable's pre-rendered gradient bitmap without mutating bounds or animation state.
+                MotionBackgroundDrawable motion = (MotionBackgroundDrawable) wallpaper;
+                Bitmap gradBmp = motion.getBitmap();
+                if (gradBmp == null || gradBmp.isRecycled()) {
+                    return null;
+                }
+                int intensity = motion.getIntensity();
+                if (intensity < 0) {
+                    // Dark doodle mode: black base with subtle gradient bleed matching pattern intensity.
+                    workBitmap.eraseColor(0xFF0A0D10);
+                    int bleedAlpha = Math.round(255f * Math.min(0.45f, Math.abs(intensity) / 100f));
+                    downscalePaint.setAlpha(bleedAlpha);
+                    workCanvas.drawBitmap(gradBmp, null, blurRect, downscalePaint);
+                    downscalePaint.setAlpha(255);
+                } else {
+                    workCanvas.drawBitmap(gradBmp, null, blurRect, downscalePaint);
+                }
+            } else if (wallpaper instanceof ColorDrawable) {
+                workBitmap.eraseColor(((ColorDrawable) wallpaper).getColor());
             } else {
                 savedDrawableBounds.set(wallpaper.getBounds());
                 wallpaper.setBounds(0, 0, BLUR_SIZE, BLUR_SIZE);
@@ -162,7 +198,7 @@ public final class LagramWallpaperBubbleBlur {
             saturatedCanvas.drawBitmap(workBitmap, 0f, 0f, saturationPaint);
 
             cachedDrawableIdentity = drawableId;
-            cachedBitmapIdentity = bitmapId;
+            cachedContentSignature = contentSig;
             cachedViewportW = viewportW;
             cachedViewportH = viewportH;
             cacheValid = true;
@@ -179,7 +215,7 @@ public final class LagramWallpaperBubbleBlur {
     public static void clearCache() {
         cacheValid = false;
         cachedDrawableIdentity = 0;
-        cachedBitmapIdentity = 0;
+        cachedContentSignature = 0;
         cachedViewportW = 0;
         cachedViewportH = 0;
         cachedShader = null;

@@ -230,7 +230,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                     GLASS_STYLE_DROP,
                     R.drawable.msg_theme,
-                    text(R.string.LagramBubbleGlassBorderStyle),
+                    text(R.string.LagramBubbleGlassControls),
                     new String[]{
                             text(R.string.LagramBubbleGlassBorderClassic),
                             text(R.string.LagramBubbleGlassHaloTop),
