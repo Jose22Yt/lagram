@@ -226,6 +226,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                             hash.addF(fragmentPosition.left);
                             hash.addF(fragmentPosition.top);
                             hash.add(fragment.getClassGuid());
+                            hash.add(pageSource.getReusableStructureVersion());
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                final org.telegram.utils.glass.GlassCaptureSourceCanvas.Source cs = pageSource.getReusableCanvasSource();
+                                if (cs != null) {
+                                    hash.add(cs.getChildNodeLayoutVersion());
+                                } else if (pageSource.isReusableNoiseSuppressorSource()) {
+                                    hash.add(pageSource.getNoiseSuppressorReuseVersion());
+                                }
+                            }
                         }
                     }
                 }
@@ -1705,11 +1714,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && org.telegram.messenger.LagramConfig.mainTabsBarGlass) {
             final GlassSourceRenderNode activeSource = getActiveTabSource();
             if (activeSource != null) {
-                activeSource.invalidateRenderer();
                 blur3_invalidateBlur();
-                if (tabsViewBackground != null) {
-                    tabsViewBackground.invalidateDisplayList();
-                }
                 if (tabsView != null) {
                     tabsView.invalidate();
                 }

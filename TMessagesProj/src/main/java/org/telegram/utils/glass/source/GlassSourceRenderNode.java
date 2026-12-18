@@ -88,11 +88,19 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         return structureVersion;
     }
 
+    public long getReusableStructureVersion() {
+        long v = structureVersion;
+        if (underSource instanceof GlassSourceColor) {
+            v = v * 31L + ((GlassSourceColor) underSource).getColor();
+        }
+        return v;
+    }
+
     @RequiresApi(api = Build.VERSION_CODES.S)
     @Nullable
     public GlassCaptureSourceCanvas.Source getReusableCanvasSource() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && underSource == null
+                && (underSource == null || underSource instanceof GlassSourceColor)
                 && glassCaptureSourceCanvas instanceof GlassCaptureSourceCanvas.Source) {
             return (GlassCaptureSourceCanvas.Source) glassCaptureSourceCanvas;
         }
@@ -100,7 +108,8 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     }
 
     public boolean isPureRenderNodeSource() {
-        return underSource == null && glassCaptureSourceCanvas == null && scrollableNoiseSuppressor == null;
+        return (underSource == null || underSource instanceof GlassSourceColor)
+                && glassCaptureSourceCanvas == null && scrollableNoiseSuppressor == null;
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)

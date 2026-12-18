@@ -1559,14 +1559,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             outline.setAlpha(1);
 
             if (!b.isEmpty()) {
-                lastFillW = b.width();
-                lastFillH = b.height();
-                renderNodeFill.setPosition(0, 0, lastFillW, lastFillH);
-                renderNode.setPosition(0, 0, lastFillW, lastFillH);
+                final int nw = b.width();
+                final int nh = b.height();
+                final boolean sizeChanged = nw != lastFillW || nh != lastFillH;
+                if (sizeChanged) {
+                    lastFillW = nw;
+                    lastFillH = nh;
+                    renderNodeFill.setPosition(0, 0, lastFillW, lastFillH);
+                    renderNode.setPosition(0, 0, lastFillW, lastFillH);
+                    lastFillSource = null;
+                    lastFillSourceLayoutVersion = -1L;
+                }
                 renderNode.setOutline(outline);
                 renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow());
-                lastFillSource = null;
-                lastFillSourceLayoutVersion = -1L;
                 invalidated = true;
             }
         }
@@ -1682,10 +1687,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         }
                     }
                     if (canvasSource != null) {
-                        sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion() ^ (rnSource.getStructureVersion() << 40);
+                        sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion() ^ (rnSource.getReusableStructureVersion() << 40);
                     } else if (noiseSuppressorSource == null && rnSource.isPureRenderNodeSource()) {
                         pureRenderNodeSource = true;
-                        sourceLayoutVersion = rnSource.getStructureVersion();
+                        sourceLayoutVersion = rnSource.getReusableStructureVersion();
                     }
                 }
                 if ((canvasSource != null || noiseSuppressorSource != null || pureRenderNodeSource)
