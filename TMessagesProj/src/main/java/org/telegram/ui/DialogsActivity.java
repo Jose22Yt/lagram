@@ -1476,7 +1476,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             velX = velocityTracker.getXVelocity();
                             velY = velocityTracker.getYVelocity();
                             if (maybeStartTracking && !startedTracking) {
-                                if (Math.abs(velX) >= 1400 && Math.abs(velX) > Math.abs(velY) * 1.15f) {
+                                final int upIdx = ev.findPointerIndex(startedTrackingPointerId);
+                                final float upX = upIdx >= 0 ? ev.getX(upIdx) : ev.getX();
+                                if (Math.abs(upX - startedTrackingX) >= dp(14)
+                                        && Math.abs(velX) >= 2200
+                                        && Math.abs(velX) > Math.abs(velY) * 1.25f) {
                                     prepareForMoving(ev, velX < 0);
                                 }
                             }
@@ -7188,9 +7192,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lastLagramFolderConfigHash = fHash;
         }
         checkUi_searchFieldStyle();
-        if (GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
-            glassEngine.invalidate();
-        }
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();

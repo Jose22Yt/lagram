@@ -1723,6 +1723,8 @@ public class ChatActivity extends BaseFragment implements
 
     private Object lagramScreenCaptureCallback;
     private android.database.ContentObserver lagramMediaScreenshotObserver;
+    private java.util.concurrent.atomic.AtomicBoolean lagramMediaScreenshotObserverCancelled;
+    private boolean[] lagramMediaScreenshotObserverRegistered;
     private volatile long lastLagramScreenshotMediaId = -1L;
     private boolean lagramScreenshotUsingOsCallback;
     private boolean lagramScreenshotBannerAtTop;
@@ -31648,7 +31650,7 @@ public class ChatActivity extends BaseFragment implements
                 contentView.requestLayout();
                 contentView.invalidate();
             }
-        } else if (wasPaused && (lastResumeTuningVer != curTuningVer || GlassEngine.getCurrentGlassSettings().isBlurEnabled)) {
+        } else if (wasPaused && lastResumeTuningVer != curTuningVer) {
             lastResumeTuningVer = curTuningVer;
             getGlassEngine().invalidate();
             if (actionBar != null) {
@@ -32456,28 +32458,40 @@ public class ChatActivity extends BaseFragment implements
         if (hasLagramReadImagesPermission(activity)) {
             if (lagramMediaScreenshotObserver == null) {
                 final Context appCtx = activity.getApplicationContext();
-                try {
-                    android.database.ContentObserver observer = new android.database.ContentObserver(
-                            new android.os.Handler(android.os.Looper.getMainLooper())) {
-                        @Override
-                        public void onChange(boolean selfChange) {
-                            onChange(selfChange, null);
-                        }
+                final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
+                final boolean[] registered = new boolean[]{false};
+                final android.database.ContentObserver observer = new android.database.ContentObserver(
+                        new android.os.Handler(android.os.Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        onChange(selfChange, null);
+                    }
 
-                        @Override
-                        public void onChange(boolean selfChange, Uri uri) {
+                    @Override
+                    public void onChange(boolean selfChange, Uri uri) {
+                        if (!cancelled.get()) {
                             checkLagramMediaScreenshotAsync(appCtx, uri);
                         }
-                    };
-                    appCtx.getContentResolver().registerContentObserver(
-                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                            true,
-                            observer
-                    );
-                    lagramMediaScreenshotObserver = observer;
-                    lagramScreenshotUsingOsCallback = false;
-                } catch (Throwable ignore) {
-                }
+                    }
+                };
+                lagramMediaScreenshotObserver = observer;
+                lagramMediaScreenshotObserverCancelled = cancelled;
+                lagramMediaScreenshotObserverRegistered = registered;
+                lagramScreenshotUsingOsCallback = false;
+                Utilities.globalQueue.postRunnable(() -> {
+                    if (cancelled.get()) {
+                        return;
+                    }
+                    try {
+                        appCtx.getContentResolver().registerContentObserver(
+                                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                                true,
+                                observer
+                        );
+                        registered[0] = true;
+                    } catch (Throwable ignore) {
+                    }
+                });
             }
             return;
         }
@@ -32497,12 +32511,28 @@ public class ChatActivity extends BaseFragment implements
 
     private void unregisterLagramScreenshotCallback() {
         if (lagramMediaScreenshotObserver != null) {
-            try {
-                ApplicationLoader.applicationContext.getContentResolver()
-                        .unregisterContentObserver(lagramMediaScreenshotObserver);
-            } catch (Throwable ignore) {
-            }
+            final android.database.ContentObserver observerToUnregister = lagramMediaScreenshotObserver;
+            final java.util.concurrent.atomic.AtomicBoolean cancelled = lagramMediaScreenshotObserverCancelled;
+            final boolean[] registered = lagramMediaScreenshotObserverRegistered;
             lagramMediaScreenshotObserver = null;
+            lagramMediaScreenshotObserverCancelled = null;
+            lagramMediaScreenshotObserverRegistered = null;
+            if (cancelled != null) {
+                cancelled.set(true);
+            }
+            Utilities.globalQueue.postRunnable(() -> {
+                if (registered != null && !registered[0]) {
+                    return;
+                }
+                if (registered != null) {
+                    registered[0] = false;
+                }
+                try {
+                    ApplicationLoader.applicationContext.getContentResolver()
+                            .unregisterContentObserver(observerToUnregister);
+                } catch (Throwable ignore) {
+                }
+            });
         }
         if (Build.VERSION.SDK_INT >= 34 && lagramScreenCaptureCallback != null) {
             Activity activity = getParentActivity();
