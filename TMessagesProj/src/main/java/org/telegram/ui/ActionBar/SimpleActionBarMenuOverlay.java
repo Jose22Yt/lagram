@@ -838,17 +838,16 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (pearlLiquidActive) {
             final RectF anchorRect = m <= 0.015f ? bulgedRect : startRect;
             final float pillR = anchorRect.height() * 0.5f;
-            final boolean widePill = startRect.width() > startRect.height() + dp(4);
-            final float anchorAlpha = widePill ? glassAlpha : glassAlpha * (1f - bridgeBlend);
+            final float anchorAlpha = glassAlpha * (1f - bridgeBlend);
             if (anchorAlpha > 0.01f) {
                 PearlV4.SHARED.draw(null, canvas, anchorRect, pillR, PearlV4.CONTROL, pearlNight, Math.round(255 * anchorAlpha));
             }
             if (bridgeBlend > 0.01f && bridgeKMeta > 0.5f) {
-                final float circleCx = widePill ? (startRect.right - pillR) : startRect.centerX();
-                final float circleCy = startRect.centerY() + dp(1.5f) * bridgeBell;
-                PearlV4.SHARED.drawLiquidVerticalBridge(
+                tmpRect.set(startRect);
+                tmpRect.offset(0f, dp(1.5f) * bridgeBell);
+                PearlV4.SHARED.drawLiquidCapsuleVerticalBridge(
                     canvas, bulgedRect, radius,
-                    circleCx, circleCy, pillR,
+                    tmpRect, startRect.height() * 0.5f,
                     bridgeKMeta, pearlNight, glassAlpha * bridgeBlend
                 );
             }
