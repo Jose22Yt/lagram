@@ -206,8 +206,11 @@ public class GlassEngine {
                 if (newState == RecyclerView.SCROLL_STATE_IDLE && pendingScrollBlurFlush) {
                     pendingScrollBlurFlush = false;
                     otherGenerationId++;
-                    if (rootView != null && rootView.isAttachedToWindow()) {
-                        rootView.postInvalidateOnAnimation();
+                    if (rootView != null) {
+                        rootView.removeCallbacks(scrollBlurFlushRunnable);
+                        if (rootView.isAttachedToWindow()) {
+                            rootView.postInvalidateOnAnimation();
+                        }
                     }
                 }
             }
@@ -496,7 +499,9 @@ public class GlassEngine {
                     }
                 }
             } else if (invalidateAll || invalidateScroll) {
-                lastScrollBlurUpdateMs = android.os.SystemClock.uptimeMillis();
+                if (org.telegram.messenger.LagramThermalController.isWarmOrHot()) {
+                    lastScrollBlurUpdateMs = android.os.SystemClock.uptimeMillis();
+                }
                 if (pendingScrollBlurFlush) {
                     pendingScrollBlurFlush = false;
                     if (rootView != null) {

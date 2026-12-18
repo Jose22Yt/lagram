@@ -132,6 +132,7 @@ public class DownscaleScrollableNoiseSuppressor {
         lastAppliedLiquidWarp = -1;
         lastAppliedBlurWarp = -1;
         lastAppliedBlurTwist = -1;
+        lastThermalBlurScale = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
     }

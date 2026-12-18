@@ -197,7 +197,6 @@ public class ApplicationLoader extends Application {
         applicationInited = true;
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
         LagramConfig.ensureLoaded();
-        LagramThermalController.init(applicationContext);
 
         try {
             LocaleController.getInstance(); //TODO improve
@@ -207,6 +206,7 @@ public class ApplicationLoader extends Application {
 
         isScreenOn = true;
         Utilities.globalQueue.postRunnable(() -> {
+            LagramThermalController.init(applicationContext);
             try {
                 ensureCurrentNetworkGet(true);
                 BroadcastReceiver networkStateReceiver = new BroadcastReceiver() {
