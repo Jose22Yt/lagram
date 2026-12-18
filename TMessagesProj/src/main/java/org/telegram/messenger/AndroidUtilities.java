@@ -47,8 +47,17 @@ import android.graphics.Point;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.HardwareRenderer;
+import android.graphics.PixelFormat;
+import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.RenderNode;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.hardware.HardwareBuffer;
+import android.media.Image;
+import android.media.ImageReader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -3722,12 +3731,29 @@ public class AndroidUtilities {
         return (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !OneUIUtilities.hasBuiltInClipboardToasts()) && Build.VERSION.SDK_INT < 32;
     }
 
+    private static void setPrimaryClipAsync(android.content.ClipboardManager clipboard, android.content.ClipData clip) {
+        if (clipboard == null || clip == null) {
+            return;
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    clipboard.setPrimaryClip(clip);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            });
+        } else {
+            clipboard.setPrimaryClip(clip);
+        }
+    }
+
     public static boolean addToClipboard(CharSequence plain, String html) {
         if (html == null) return addToClipboard(plain);
         try {
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
             android.content.ClipData clip = android.content.ClipData.newHtmlText("label", plain, html);
-            clipboard.setPrimaryClip(clip);
+            setPrimaryClipAsync(clipboard, clip);
             return true;
         } catch (Exception e) {
             FileLog.e(e);
@@ -3741,11 +3767,11 @@ public class AndroidUtilities {
 
             if (str instanceof Spanned) {
                 android.content.ClipData clip = android.content.ClipData.newHtmlText("label", str, CustomHtml.toHtml((Spanned) str));
-                clipboard.setPrimaryClip(clip);
+                setPrimaryClipAsync(clipboard, clip);
                 return true;
             } else {
                 android.content.ClipData clip = android.content.ClipData.newPlainText("label", str);
-                clipboard.setPrimaryClip(clip);
+                setPrimaryClipAsync(clipboard, clip);
                 return true;
             }
         } catch (Exception e) {
@@ -6066,21 +6092,95 @@ public class AndroidUtilities {
         return makeBlurBitmap(view, 6f, 7);
     }
 
+    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.S)
+    private static Bitmap captureHardwareBlurBitmap(int w, int h, float blurRadius, Utilities.Callback<Canvas> drawCallback) {
+        if (w <= 0 || h <= 0 || drawCallback == null) {
+            return null;
+        }
+        ImageReader reader = null;
+        HardwareRenderer renderer = null;
+        RenderNode rootNode = null;
+        Image image = null;
+        HardwareBuffer hb = null;
+        Bitmap hwBitmap = null;
+        try {
+            rootNode = new RenderNode("LagramHwBlur");
+            rootNode.setPosition(0, 0, w, h);
+            RecordingCanvas rc = rootNode.beginRecording(w, h);
+            drawCallback.run(rc);
+            rootNode.endRecording();
+            if (blurRadius > 0.5f) {
+                rootNode.setRenderEffect(RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP));
+            }
+            reader = ImageReader.newInstance(
+                w, h, PixelFormat.RGBA_8888, 1,
+                HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
+            );
+            renderer = new HardwareRenderer();
+            renderer.setSurface(reader.getSurface());
+            renderer.setContentRoot(rootNode);
+            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw();
+            image = reader.acquireNextImage();
+            if (image != null) {
+                hb = image.getHardwareBuffer();
+                if (hb != null) {
+                    hwBitmap = Bitmap.wrapHardwareBuffer(hb, null);
+                    if (hwBitmap != null) {
+                        return hwBitmap.copy(Bitmap.Config.ARGB_8888, false);
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+            return null;
+        } finally {
+            if (hwBitmap != null) {
+                try { hwBitmap.recycle(); } catch (Throwable ignore) {}
+            }
+            if (hb != null) {
+                try { hb.close(); } catch (Throwable ignore) {}
+            }
+            if (image != null) {
+                try { image.close(); } catch (Throwable ignore) {}
+            }
+            if (renderer != null) {
+                try { renderer.destroy(); } catch (Throwable ignore) {}
+            }
+            if (reader != null) {
+                try { reader.close(); } catch (Throwable ignore) {}
+            }
+            if (rootNode != null) {
+                try { rootNode.discardDisplayList(); } catch (Throwable ignore) {}
+            }
+        }
+        return null;
+    }
+
     public static Bitmap makeBlurBitmap(View view, float downscale, int maxRadius) {
         if (view == null) {
             return null;
         }
         int w = Math.max(1, (int) (view.getWidth() / downscale));
         int h = Math.max(1, (int) (view.getHeight() / downscale));
+        int blurRadius = Math.max(maxRadius, Math.max(w, h) / 180);
+        if (downscale >= 12f && blurRadius > 8) {
+            blurRadius = 8;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+            Bitmap hwResult = captureHardwareBlurBitmap(w, h, blurRadius, canvas -> {
+                canvas.scale(1.0f / downscale, 1.0f / downscale);
+                canvas.drawColor(bgColor);
+                view.draw(canvas);
+            });
+            if (hwResult != null) {
+                return hwResult;
+            }
+        }
         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.scale(1.0f / downscale, 1.0f / downscale);
         canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         view.draw(canvas);
-        int blurRadius = Math.max(maxRadius, Math.max(w, h) / 180);
-        if (downscale >= 12f && blurRadius > 8) {
-            blurRadius = 8;
-        }
         Utilities.stackBlurBitmap(bitmap, blurRadius);
         return bitmap;
     }
@@ -6171,46 +6271,55 @@ public class AndroidUtilities {
                 w = (int) (forView.getWidth() / downscale);
                 h = (int) (forView.getHeight() / downscale);
             }
-            int[] location = new int[2];
-            Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bitmap);
-            if (forView != null) {
-                forView.getLocationOnScreen(location);
-                canvas.translate(-location[0] / downscale, -location[1] / downscale);
-            }
-            canvas.scale(1.0f / downscale, 1.0f / downscale);
-            canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            for (int i = 0; i < finalViews.size(); ++i) {
-                View view = finalViews.get(i);
-                if (view == null || view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0f
-                        || view.getWidth() <= 0 || view.getHeight() <= 0
-                        || PipCoordinator.isFloatingWindow(view) || (exclude != null && exclude.contains(view))) {
-                    continue;
-                }
-
-                ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
-                if (layoutParams instanceof WindowManager.LayoutParams) {
-                    WindowManager.LayoutParams params = (WindowManager.LayoutParams) layoutParams;
-                    if ((params.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
-                        canvas.drawColor(ColorUtils.setAlphaComponent(0xFF000000, (int) (0xFF * params.dimAmount)));
-                    }
-                }
-
-                canvas.save();
-                view.getLocationOnScreen(location);
-                canvas.translate(location[0] / downscale, location[1] / downscale);
-                try {
-                    view.draw(canvas);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                canvas.restore();
-            }
+            final int[] location = new int[2];
             int blurRadius = Math.max(amount, Math.max(w, h) / 180);
             if (downscale >= 12f && blurRadius > 8) {
                 blurRadius = 8;
             }
-            Utilities.stackBlurBitmap(bitmap, blurRadius);
+            final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+            final Utilities.Callback<Canvas> drawAllViews = canvas -> {
+                if (forView != null) {
+                    forView.getLocationOnScreen(location);
+                    canvas.translate(-location[0] / downscale, -location[1] / downscale);
+                }
+                canvas.scale(1.0f / downscale, 1.0f / downscale);
+                canvas.drawColor(bgColor);
+                for (int i = 0; i < finalViews.size(); ++i) {
+                    View view = finalViews.get(i);
+                    if (view == null || view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0f
+                            || view.getWidth() <= 0 || view.getHeight() <= 0
+                            || PipCoordinator.isFloatingWindow(view) || (exclude != null && exclude.contains(view))) {
+                        continue;
+                    }
+
+                    ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
+                    if (layoutParams instanceof WindowManager.LayoutParams) {
+                        WindowManager.LayoutParams params = (WindowManager.LayoutParams) layoutParams;
+                        if ((params.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
+                            canvas.drawColor(ColorUtils.setAlphaComponent(0xFF000000, (int) (0xFF * params.dimAmount)));
+                        }
+                    }
+
+                    canvas.save();
+                    view.getLocationOnScreen(location);
+                    canvas.translate(location[0] / downscale, location[1] / downscale);
+                    try {
+                        view.draw(canvas);
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    canvas.restore();
+                }
+            };
+            Bitmap bitmap = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? captureHardwareBlurBitmap(w, h, blurRadius, drawAllViews)
+                    : null;
+            if (bitmap == null) {
+                bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bitmap);
+                drawAllViews.run(canvas);
+                Utilities.stackBlurBitmap(bitmap, blurRadius);
+            }
 //            AndroidUtilities.runOnUIThread(() -> {
                 onBitmapDone.run(bitmap);
 //            });

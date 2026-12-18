@@ -351,8 +351,24 @@ public final class FeedReports {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) if (owner.equals(owner(a))) account = a;
             return now(account);
         }
-        @Override public String load() { return prefs().getString("outbox" + owner, ""); }
-        @Override public void save(String data) { prefs().edit().putString("outbox" + owner, data).apply(); }
+        private String lastSaved;
+        @Override public String load() {
+            String value = prefs().getString("outbox" + owner, "");
+            lastSaved = value;
+            return value;
+        }
+        @Override public void save(String data) {
+            if (data != null && data.equals(lastSaved)) {
+                return;
+            }
+            lastSaved = data;
+            SharedPreferences.Editor editor = prefs().edit().putString("outbox" + owner, data);
+            if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                editor.commit();
+            } else {
+                editor.apply();
+            }
+        }
         @Override public void log(String text) {}
 
         @Override public Runnable send(List<FeedTelemetry.Event> batch, FeedTelemetry.Outbox.Done done) {

@@ -5575,7 +5575,7 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         TLRPC.Chat chat = getChat(chatId);
-        if (chat != null && (ChatObject.isCommunity(chat) || (ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.hasAdminRights(chat)))) {
+        if (chat != null && (ChatObject.isCommunity(chat) || ChatObject.isMonoForum(chat) || (ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.hasAdminRights(chat)))) {
             unsupportedChannelAdmins.add(chatId);
             return;
         }
@@ -5594,7 +5594,7 @@ public class MessagesController extends BaseController implements NotificationCe
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (response instanceof TLRPC.TL_channels_channelParticipants) {
                     processLoadedAdminsResponse(chatId, (TLRPC.TL_channels_channelParticipants) response);
-                } else if (error != null && ("COMMUNITY_FILTER_INVALID".equals(error.text) || "CHAT_ADMIN_REQUIRED".equals(error.text) || "CHANNEL_PRIVATE".equals(error.text))) {
+                } else if (error != null && ("COMMUNITY_FILTER_INVALID".equals(error.text) || "CHAT_ADMIN_REQUIRED".equals(error.text) || "CHANNEL_PRIVATE".equals(error.text) || "CHANNEL_MONOFORUM_UNSUPPORTED".equals(error.text))) {
                     AndroidUtilities.runOnUIThread(() -> unsupportedChannelAdmins.add(chatId));
                 }
             });
@@ -8547,7 +8547,7 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         TLRPC.Chat targetChat = getChat(chatId);
-        if (targetChat != null && (ChatObject.isCommunity(targetChat) || (ChatObject.isChannelAndNotMegaGroup(targetChat) && !ChatObject.hasAdminRights(targetChat)))) {
+        if (targetChat != null && (ChatObject.isCommunity(targetChat) || ChatObject.isMonoForum(targetChat) || (ChatObject.isChannelAndNotMegaGroup(targetChat) && !ChatObject.hasAdminRights(targetChat)))) {
             loadedFullParticipants.add(chatId);
             if (whenDone != null) {
                 whenDone.run(null);
@@ -8569,7 +8569,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);
                 getMessagesStorage().updateChannelUsers(chatId, res.participants);
                 loadedFullParticipants.add(chatId);
-            } else if ("COMMUNITY_FILTER_INVALID".equals(error.text) || "CHAT_ADMIN_REQUIRED".equals(error.text) || "CHANNEL_PRIVATE".equals(error.text)) {
+            } else if ("COMMUNITY_FILTER_INVALID".equals(error.text) || "CHAT_ADMIN_REQUIRED".equals(error.text) || "CHANNEL_PRIVATE".equals(error.text) || "CHANNEL_MONOFORUM_UNSUPPORTED".equals(error.text)) {
                 loadedFullParticipants.add(chatId);
             }
             loadingFullParticipants.remove(chatId);

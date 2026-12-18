@@ -8203,11 +8203,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 try {
-                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
                     String text = "@" + username;
                     BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.UsernameCopied), resourcesProvider).show();
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", text);
-                    clipboard.setPrimaryClip(clip);
+                    AndroidUtilities.addToClipboard(text);
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -8276,9 +8274,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             o.add(R.drawable.msg_copy, getString(R.string.Copy), () -> {
                 try {
-                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", "+" + user.phone);
-                    clipboard.setPrimaryClip(clip);
+                    AndroidUtilities.addToClipboard("+" + user.phone);
                     if (AndroidUtilities.shouldShowClipboardToast()) {
                         BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PhoneCopied)).show();
                     }
@@ -17132,16 +17128,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     public void prepareBlurBitmap() {
-        if (blurredView == null) {
+        if (blurredView == null || fragmentView == null) {
             return;
         }
-        int w = (int) (fragmentView.getMeasuredWidth() / 6.0f);
-        int h = (int) (fragmentView.getMeasuredHeight() / 6.0f);
-        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.scale(1.0f / 6.0f, 1.0f / 6.0f);
-        fragmentView.draw(canvas);
-        Utilities.stackBlurBitmap(bitmap, Math.max(7, Math.max(w, h) / 180));
+        Bitmap bitmap = AndroidUtilities.makeBlurBitmap(fragmentView, 6.0f, 7);
+        if (bitmap == null) {
+            return;
+        }
         blurredView.setBackground(new BitmapDrawable(bitmap));
         blurredView.setAlpha(0.0f);
         blurredView.setVisibility(View.VISIBLE);

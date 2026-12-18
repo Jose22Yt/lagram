@@ -257,6 +257,19 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
+    @androidx.annotation.RequiresApi(api = 26)
+    private static NotificationChannel safeGetNotificationChannel(String channelId) {
+        if (systemNotificationManager == null || channelId == null) {
+            return null;
+        }
+        try {
+            return systemNotificationManager.getNotificationChannel(channelId);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
     public static void checkOtherNotificationsChannel() {
         if (Build.VERSION.SDK_INT < 26) {
             return;
@@ -266,7 +279,7 @@ public class NotificationsController extends BaseController implements Notificat
             preferences = ApplicationLoader.applicationContext.getSharedPreferences("Notifications", Activity.MODE_PRIVATE);
             OTHER_NOTIFICATIONS_CHANNEL = preferences.getString("OtherKey", "Other3");
         }
-        NotificationChannel notificationChannel = systemNotificationManager.getNotificationChannel(OTHER_NOTIFICATIONS_CHANNEL);
+        NotificationChannel notificationChannel = safeGetNotificationChannel(OTHER_NOTIFICATIONS_CHANNEL);
         if (notificationChannel != null && notificationChannel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
             try {
                 systemNotificationManager.deleteNotificationChannel(OTHER_NOTIFICATIONS_CHANNEL);
@@ -3946,7 +3959,7 @@ public class NotificationsController extends BaseController implements Notificat
         String newSettingsHash = null;
 
         if (channelId != null) {
-            NotificationChannel existingChannel = systemNotificationManager.getNotificationChannel(channelId);
+            NotificationChannel existingChannel = safeGetNotificationChannel(channelId);
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("current channel for " + channelId + " = " + existingChannel);
             }
