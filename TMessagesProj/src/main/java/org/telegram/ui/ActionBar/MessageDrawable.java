@@ -59,6 +59,9 @@ public class MessageDrawable extends Drawable {
     private boolean hasCachedDarkSurface;
     private int lastDarkSurfaceColor;
     private boolean lastDarkSurfaceResult;
+    private boolean hasCachedIos27TextContrast;
+    private int lastIos27TextColor;
+    private boolean lastIos27DarkFrosted;
     private int lastDirectPathLeft = Integer.MIN_VALUE;
     private int lastDirectPathTop = Integer.MIN_VALUE;
     private int lastDirectPathRight = Integer.MIN_VALUE;
@@ -683,16 +686,20 @@ public class MessageDrawable extends Drawable {
                         ios27TintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                         ios27TintPaint.setStyle(Paint.Style.FILL);
                     }
-                    boolean isDarkTheme = Theme.isCurrentThemeDark();
+                    boolean useDarkFrosted = isIos27DarkFrosted();
                     float tintBase = Math.max(20, Math.min(100, LagramConfig.glassMessagesAlpha)) / 100f;
                     int tintColor;
                     float tintFraction;
-                    if (isDarkTheme) {
-                        tintColor = isOut ? 0xFF18222E : 0xFF12161C;
-                        tintFraction = isOut ? Math.min(0.84f, tintBase + 0.06f) : Math.min(0.86f, tintBase + 0.12f);
+                    if (useDarkFrosted) {
+                        tintColor = isOut ? 0xFF1C2836 : 0xFF12161C;
+                        tintFraction = isOut
+                                ? Math.min(0.80f, tintBase * 0.85f + 0.08f)
+                                : Math.min(0.84f, tintBase * 0.92f + 0.12f);
                     } else {
                         tintColor = 0xFFFFFFFF;
-                        tintFraction = isOut ? Math.max(0.22f, tintBase - 0.04f) : Math.min(0.82f, tintBase + 0.08f);
+                        tintFraction = isOut
+                                ? Math.max(0.18f, Math.min(0.76f, tintBase * 0.72f))
+                                : Math.max(0.24f, Math.min(0.84f, tintBase * 0.88f));
                     }
                     ios27TintPaint.setColor(tintColor);
                     ios27TintPaint.setAlpha(Math.round(this.alpha * tintFraction));
@@ -726,6 +733,17 @@ public class MessageDrawable extends Drawable {
         }
     }
 
+    private boolean isIos27DarkFrosted() {
+        int msgTextColor = getColor(isOut ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn);
+        if (!hasCachedIos27TextContrast || lastIos27TextColor != msgTextColor) {
+            lastIos27TextColor = msgTextColor;
+            // Light/white text requires a dark frosted veil; dark text gets the luminous iOS 27 white frosted veil.
+            lastIos27DarkFrosted = !LagramGlassContrastPolicy.isDarkSurface(msgTextColor);
+            hasCachedIos27TextContrast = true;
+        }
+        return lastIos27DarkFrosted;
+    }
+
     private void drawLiquidGlassOverlay(Canvas canvas, Path bubblePath, Rect bounds) {
         final int width = bounds.width();
         final int height = bounds.height();
@@ -735,7 +753,7 @@ public class MessageDrawable extends Drawable {
         final int glassStyle = LagramConfig.glassMessagesStyle;
         final boolean isDark;
         if (glassStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
-            isDark = Theme.isCurrentThemeDark();
+            isDark = isIos27DarkFrosted();
         } else if (currentColor != 0) {
             if (!hasCachedDarkSurface || lastDarkSurfaceColor != currentColor) {
                 lastDarkSurfaceColor = currentColor;

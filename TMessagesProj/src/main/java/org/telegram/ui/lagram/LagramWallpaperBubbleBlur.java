@@ -11,17 +11,18 @@ import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 
 import org.telegram.messenger.Utilities;
-import org.telegram.ui.ActionBar.Theme;
 
 /**
  * Exact Android port of Telegram-iOS WallpaperBackgroundNode.generateBlurredContents:
- * 1) Renders the active chat wallpaper once into a tiny 64x64 ARGB_8888 bitmap.
+ * 1) Projects the active chat wallpaper with the exact viewport centerCrop aspect ratio
+ *    into a tiny 64x64 ARGB_8888 bitmap (16 KB, stays hot in GPU L1 texture cache).
  * 2) Applies 2 passes of native C++ stackBlurBitmap (fast box blur).
  * 3) Boosts saturation to 1.7x so sky, foliage, ocean, and warm sunset colors stay luminous.
  * 4) Exposes a single shared BitmapShader anchored to viewport (x, y) via Matrix translation:
- *    0 RenderNodes, 0 saveLayer, 0 blur passes during 120Hz scrolling.
+ *    0 RenderNodes, 0 saveLayer, 0 blur passes, 0 allocations during 120Hz scrolling.
  */
 public final class LagramWallpaperBubbleBlur {
 
@@ -33,13 +34,15 @@ public final class LagramWallpaperBubbleBlur {
     private static Bitmap saturatedBitmap;
     private static Canvas workCanvas;
     private static Canvas saturatedCanvas;
+    private static Paint downscalePaint;
     private static Paint saturationPaint;
     private static BitmapShader cachedShader;
     private static final Rect savedDrawableBounds = new Rect();
 
     private static int cachedDrawableIdentity;
     private static int cachedBitmapIdentity;
-    private static boolean cachedDark;
+    private static int cachedViewportW;
+    private static int cachedViewportH;
     private static boolean cacheValid;
 
     private LagramWallpaperBubbleBlur() {}
@@ -60,7 +63,7 @@ public final class LagramWallpaperBubbleBlur {
         if (outPaint == null || outMatrix == null || wallpaper == null || viewportW <= 0 || viewportH <= 0) {
             return false;
         }
-        final BitmapShader shader = getOrBuildShader(wallpaper, Theme.isCurrentThemeDark());
+        final BitmapShader shader = getOrBuildShader(wallpaper, viewportW, viewportH);
         if (shader == null) {
             return false;
         }
@@ -74,7 +77,7 @@ public final class LagramWallpaperBubbleBlur {
         return true;
     }
 
-    private static BitmapShader getOrBuildShader(Drawable wallpaper, boolean isDark) {
+    private static BitmapShader getOrBuildShader(Drawable wallpaper, int viewportW, int viewportH) {
         final int drawableId = System.identityHashCode(wallpaper);
         final int bitmapId;
         if (wallpaper instanceof BitmapDrawable) {
@@ -91,10 +94,12 @@ public final class LagramWallpaperBubbleBlur {
                 && cachedShader != null
                 && cachedDrawableIdentity == drawableId
                 && cachedBitmapIdentity == bitmapId
-                && cachedDark == isDark) {
+                && cachedViewportW == viewportW
+                && cachedViewportH == viewportH) {
             return cachedShader;
         }
 
+        Bitmap swCopy = null;
         try {
             if (workBitmap == null || workBitmap.isRecycled()) {
                 workBitmap = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
@@ -105,6 +110,9 @@ public final class LagramWallpaperBubbleBlur {
                 saturatedCanvas = new Canvas(saturatedBitmap);
                 cachedShader = new BitmapShader(saturatedBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             }
+            if (downscalePaint == null) {
+                downscalePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            }
             if (saturationPaint == null) {
                 saturationPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                 ColorMatrix cm = new ColorMatrix();
@@ -112,21 +120,31 @@ public final class LagramWallpaperBubbleBlur {
                 saturationPaint.setColorFilter(new ColorMatrixColorFilter(cm));
             }
 
-            workBitmap.eraseColor(isDark ? 0xFF0E1218 : 0xFFE6ECF2);
+            workBitmap.eraseColor(0x00000000);
 
             if (wallpaper instanceof BitmapDrawable) {
                 Bitmap src = ((BitmapDrawable) wallpaper).getBitmap();
                 if (src != null && !src.isRecycled() && src.getWidth() > 0 && src.getHeight() > 0) {
-                    // Aspect-fill (centerCrop) into 64x64 matching chat wallpaper framing
-                    final float scale = Math.max(BLUR_SIZE / (float) src.getWidth(), BLUR_SIZE / (float) src.getHeight());
-                    final float dw = src.getWidth() * scale;
-                    final float dh = src.getHeight() * scale;
-                    final float dx = (BLUR_SIZE - dw) * 0.5f;
-                    final float dy = (BLUR_SIZE - dh) * 0.5f;
+                    Bitmap drawSrc = src;
+                    if (Build.VERSION.SDK_INT >= 26 && src.getConfig() == Bitmap.Config.HARDWARE) {
+                        swCopy = src.copy(Bitmap.Config.ARGB_8888, false);
+                        if (swCopy == null) {
+                            return null;
+                        }
+                        drawSrc = swCopy;
+                    }
+                    // Exact viewport-matched centerCrop (matches SizeNotifierFrameLayout framing 1:1)
+                    final float screenScale = Math.max(
+                            viewportW / (float) drawSrc.getWidth(),
+                            viewportH / (float) drawSrc.getHeight()
+                    );
+                    final float screenDx = (viewportW - drawSrc.getWidth() * screenScale) * 0.5f;
+                    final float screenDy = (viewportH - drawSrc.getHeight() * screenScale) * 0.5f;
                     workCanvas.save();
-                    workCanvas.translate(dx, dy);
-                    workCanvas.scale(scale, scale);
-                    workCanvas.drawBitmap(src, 0f, 0f, null);
+                    workCanvas.scale(BLUR_SIZE / (float) viewportW, BLUR_SIZE / (float) viewportH);
+                    workCanvas.translate(screenDx, screenDy);
+                    workCanvas.scale(screenScale, screenScale);
+                    workCanvas.drawBitmap(drawSrc, 0f, 0f, downscalePaint);
                     workCanvas.restore();
                 }
             } else {
@@ -140,20 +158,21 @@ public final class LagramWallpaperBubbleBlur {
             Utilities.stackBlurBitmap(workBitmap, BLUR_RADIUS);
             Utilities.stackBlurBitmap(workBitmap, BLUR_RADIUS);
 
-            // Apply 1.7x saturation boost into the cached shader backing bitmap
+            // Apply 1.7x saturation boost into the cached shader backing bitmap (pure, no double-darkening)
             saturatedCanvas.drawBitmap(workBitmap, 0f, 0f, saturationPaint);
-
-            if (isDark) {
-                saturatedCanvas.drawColor(0x38080C12);
-            }
 
             cachedDrawableIdentity = drawableId;
             cachedBitmapIdentity = bitmapId;
-            cachedDark = isDark;
+            cachedViewportW = viewportW;
+            cachedViewportH = viewportH;
             cacheValid = true;
             return cachedShader;
         } catch (Throwable ignore) {
             return null;
+        } finally {
+            if (swCopy != null && !swCopy.isRecycled()) {
+                swCopy.recycle();
+            }
         }
     }
 
@@ -161,6 +180,8 @@ public final class LagramWallpaperBubbleBlur {
         cacheValid = false;
         cachedDrawableIdentity = 0;
         cachedBitmapIdentity = 0;
+        cachedViewportW = 0;
+        cachedViewportH = 0;
         cachedShader = null;
         workCanvas = null;
         saturatedCanvas = null;
