@@ -75,7 +75,9 @@ public final class LagramWallpaperBubbleBlur {
         outMatrix.setScale(scaleX, scaleY);
         outMatrix.postTranslate(0f, -topY);
         shader.setLocalMatrix(outMatrix);
-        outPaint.setShader(shader);
+        if (outPaint.getShader() != shader) {
+            outPaint.setShader(shader);
+        }
         outPaint.setAlpha(Math.max(0, Math.min(255, alpha)));
         return true;
     }

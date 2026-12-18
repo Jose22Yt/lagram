@@ -18432,6 +18432,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     public boolean drawBackgroundInParent() {
         if (org.telegram.messenger.LagramConfig.glassMessages) {
+            if (org.telegram.messenger.LagramConfig.glassMessagesStyle == org.telegram.messenger.LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+                return canDrawBackgroundInParent && currentMessageObject != null && currentMessagesGroup == null;
+            }
             return false;
         }
         if (canDrawBackgroundInParent && currentMessageObject != null && currentMessageObject.isOutOwner()) {
