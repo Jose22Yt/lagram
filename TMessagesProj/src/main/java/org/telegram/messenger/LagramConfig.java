@@ -182,6 +182,7 @@ public final class LagramConfig {
     public static boolean glassMessagesBorder = true;
     public static final int BUBBLE_GLASS_STYLE_CLASSIC = 0;
     public static final int BUBBLE_GLASS_STYLE_HALO_TOP = 1;
+    public static final int BUBBLE_GLASS_STYLE_IOS27_WALLPAPER = 2;
     public static int glassMessagesStyle = BUBBLE_GLASS_STYLE_CLASSIC;
     public static int messageTickStyle = TICK_STYLE_DEFAULT;
     public static boolean chatEdgeBlur = true;
@@ -479,7 +480,7 @@ public final class LagramConfig {
             migrateBlurTuningIfNeeded(prefs);
             harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
             glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
-            glassMessagesStyle = clampInt(prefs.getInt("glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC), BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_HALO_TOP);
+            glassMessagesStyle = clampInt(prefs.getInt("glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC), BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
             messageTickStyle = clampInt(prefs.getInt("messageTickStyle", TICK_STYLE_DEFAULT), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
             chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
             folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
@@ -849,18 +850,20 @@ public final class LagramConfig {
     // These finishes intentionally do not change the user's original text-size/radius preferences.
     public static void setGlassMessagesStyle(int style) {
         ensureLoaded();
-        glassMessagesStyle = clampInt(style, BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_HALO_TOP);
+        glassMessagesStyle = clampInt(style, BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
         saveInt("glassMessagesStyle", glassMessagesStyle);
     }
 
     public static boolean applyBubbleGlassPreset(int preset) {
-        if (preset < 0 || preset > 4) return false;
+        if (preset < 0 || preset > 5) return false;
         ensureLoaded();
-        glassMessages = preset < 2 || preset == 4;
+        glassMessages = preset < 2 || preset == 4 || preset == 5;
         if (glassMessages) {
             glassMessagesBorder = true;
-        glassMessagesStyle = BUBBLE_GLASS_STYLE_CLASSIC;
-            if (preset == 4) {
+            if (preset == 5) {
+                glassMessagesStyle = BUBBLE_GLASS_STYLE_IOS27_WALLPAPER;
+                glassMessagesAlpha = 48;
+            } else if (preset == 4) {
                 glassMessagesStyle = BUBBLE_GLASS_STYLE_HALO_TOP;
                 glassMessagesAlpha = 78;
             } else {
@@ -883,6 +886,9 @@ public final class LagramConfig {
     public static int getBubbleGlassPreset() {
         if (!glassMessages) return showBubbleTails ? 2 : 3;
         if (!glassMessagesBorder || !showBubbleTails) return -1;
+        if (glassMessagesStyle == BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+            return glassMessagesAlpha == 48 ? 5 : -1;
+        }
         if (glassMessagesStyle == BUBBLE_GLASS_STYLE_HALO_TOP) {
             return glassMessagesAlpha == 78 ? 4 : -1;
         }
@@ -2901,7 +2907,7 @@ public final class LagramConfig {
             if (obj.has("glassPreset")) applied += importInt(obj, editor, "glassPreset", 0, 5);
             if (obj.has("harmonyLightInBlurMode")) applied += importBool(obj, editor, "harmonyLightInBlurMode");
             if (obj.has("glassMessagesBorder")) applied += importBool(obj, editor, "glassMessagesBorder");
-            if (obj.has("glassMessagesStyle")) applied += importInt(obj, editor, "glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_HALO_TOP);
+            if (obj.has("glassMessagesStyle")) applied += importInt(obj, editor, "glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
             if (obj.has("messageTickStyle")) applied += importInt(obj, editor, "messageTickStyle", TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
             if (obj.has("chatEdgeBlur")) applied += importBool(obj, editor, "chatEdgeBlur");
             if (obj.has("folderTabsStyle")) applied += importInt(obj, editor, "folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY);

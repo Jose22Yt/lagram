@@ -8784,6 +8784,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
         org.telegram.ui.QrShare.QrGlass.clearCache();
         org.telegram.ui.lagram.LagramProfileBackdropHelper.clearCache();
+        org.telegram.ui.lagram.LagramWallpaperBubbleBlur.clearCache();
     }
 
     @Override

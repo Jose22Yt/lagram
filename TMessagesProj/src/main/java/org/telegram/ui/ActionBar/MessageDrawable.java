@@ -28,6 +28,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
+import org.telegram.ui.lagram.LagramWallpaperBubbleBlur;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -39,14 +40,19 @@ public class MessageDrawable extends Drawable {
     private final LagramBubbleGeometry bubbleGeometry = new LagramBubbleGeometry();
 
     private Shader gradientShader;
+    private int currentBackgroundWidth;
     private int currentBackgroundHeight;
+    private int rawTopY;
     public Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint selectedPaint;
     private Paint glassSheenPaint;
     private Paint glassBorderPaint;
+    private Paint wallpaperBlurPaint;
+    private Paint ios27TintPaint;
     private LinearGradient glassSheenShader;
     private LinearGradient glassBorderShader;
     private final Matrix glassMatrix = new Matrix();
+    private final Matrix wallpaperBlurMatrix = new Matrix();
     private boolean glassShadersReady;
     private boolean lastGlassDark;
     private int lastGlassStyle = -1;
@@ -349,7 +355,9 @@ public class MessageDrawable extends Drawable {
         if (gradientShader instanceof BitmapShader) {
             motionBackground[num].setBounds(0, blurredViewTopOffset, backgroundWidth, backgroundHeight - heightOffset);
         }
+        currentBackgroundWidth = backgroundWidth;
         currentBackgroundHeight = backgroundHeight;
+        rawTopY = top;
 
         topY = top - (gradientShader instanceof BitmapShader ? heightOffset : 0);
         isTopNear = topNear;
@@ -659,20 +667,59 @@ public class MessageDrawable extends Drawable {
 
         Path path = obtainPath(pathDrawCacheParams);
 
-        int savedPaintAlpha = p.getAlpha();
-        if (useGlass && paintToUse == null) {
-            // Note: when gradientShader != null, paint.setColor(0xffffffff) resets paint alpha to 255,
-            // so we multiply this.alpha (the drawable alpha) by glassMessagesAlpha%
-            int baseAlpha = gradientShader != null ? this.alpha : savedPaintAlpha;
-            int glassAlpha = Math.round(baseAlpha * (Math.max(20, Math.min(100, LagramConfig.glassMessagesAlpha)) / 100f));
-            p.setAlpha(glassAlpha);
+        boolean ios27Drawn = false;
+        if (useGlass && paintToUse == null && overrideColor == null
+                && LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+            Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
+            int bgW = currentBackgroundWidth > 0 ? currentBackgroundWidth : AndroidUtilities.displaySize.x;
+            int bgH = currentBackgroundHeight > 0 ? currentBackgroundHeight : AndroidUtilities.displaySize.y;
+            if (wallpaper != null && bgW > 0 && bgH > 0) {
+                if (wallpaperBlurPaint == null) {
+                    wallpaperBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                }
+                if (LagramWallpaperBubbleBlur.preparePaint(wallpaperBlurPaint, wallpaperBlurMatrix, wallpaper, bgW, bgH, rawTopY, this.alpha)) {
+                    canvas.drawPath(path, wallpaperBlurPaint);
+                    if (ios27TintPaint == null) {
+                        ios27TintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        ios27TintPaint.setStyle(Paint.Style.FILL);
+                    }
+                    boolean isDarkTheme = Theme.isCurrentThemeDark();
+                    float tintBase = Math.max(20, Math.min(100, LagramConfig.glassMessagesAlpha)) / 100f;
+                    int tintColor;
+                    float tintFraction;
+                    if (isDarkTheme) {
+                        tintColor = isOut ? 0xFF18222E : 0xFF12161C;
+                        tintFraction = isOut ? Math.min(0.84f, tintBase + 0.06f) : Math.min(0.86f, tintBase + 0.12f);
+                    } else {
+                        tintColor = 0xFFFFFFFF;
+                        tintFraction = isOut ? Math.max(0.22f, tintBase - 0.04f) : Math.min(0.82f, tintBase + 0.08f);
+                    }
+                    ios27TintPaint.setColor(tintColor);
+                    ios27TintPaint.setAlpha(Math.round(this.alpha * tintFraction));
+                    canvas.drawPath(path, ios27TintPaint);
+                    ios27Drawn = true;
+                }
+            }
         }
-        canvas.drawPath(path, p);
+
+        if (!ios27Drawn) {
+            int savedPaintAlpha = p.getAlpha();
+            if (useGlass && paintToUse == null) {
+                // Note: when gradientShader != null, paint.setColor(0xffffffff) resets paint alpha to 255,
+                // so we multiply this.alpha (the drawable alpha) by glassMessagesAlpha%
+                int baseAlpha = gradientShader != null ? this.alpha : savedPaintAlpha;
+                int glassAlpha = Math.round(baseAlpha * (Math.max(20, Math.min(100, LagramConfig.glassMessagesAlpha)) / 100f));
+                p.setAlpha(glassAlpha);
+            }
+            canvas.drawPath(path, p);
+            if (useGlass && paintToUse == null) {
+                p.setAlpha(savedPaintAlpha);
+            }
+        }
         if (useGlass && paintToUse == null) {
-            p.setAlpha(savedPaintAlpha);
             drawLiquidGlassOverlay(canvas, path, bounds);
         }
-        if (gradientShader != null && isSelected && paintToUse == null) {
+        if ((gradientShader != null || ios27Drawn) && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));
             canvas.drawPath(path, selectedPaint);
@@ -685,8 +732,11 @@ public class MessageDrawable extends Drawable {
         if (width <= 0 || height <= 0) {
             return;
         }
+        final int glassStyle = LagramConfig.glassMessagesStyle;
         final boolean isDark;
-        if (currentColor != 0) {
+        if (glassStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+            isDark = Theme.isCurrentThemeDark();
+        } else if (currentColor != 0) {
             if (!hasCachedDarkSurface || lastDarkSurfaceColor != currentColor) {
                 lastDarkSurfaceColor = currentColor;
                 lastDarkSurfaceResult = LagramGlassContrastPolicy.isDarkSurface(currentColor);
@@ -706,7 +756,6 @@ public class MessageDrawable extends Drawable {
             // Clip the outer half, retaining a 1.25dp visible rim entirely inside the bubble.
             glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(2.5f));
         }
-        final int glassStyle = LagramConfig.glassMessagesStyle;
         if (!glassShadersReady || isDark != lastGlassDark || glassStyle != lastGlassStyle) {
             lastGlassDark = isDark;
             lastGlassStyle = glassStyle;
@@ -733,6 +782,31 @@ public class MessageDrawable extends Drawable {
                         0f, 0f, 0f, 1f,
                         new int[]{haloTop, haloMid, 0x00FFFFFF},
                         new float[]{0f, 0.24f, 0.48f},
+                        Shader.TileMode.CLAMP
+                );
+                glassBorderPaint.setShader(glassBorderShader);
+            } else if (glassStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+                // iOS 27 Frosted: crisp 1.0dp visible specular inner rim (2.0dp stroke clipped in half)
+                // with soft top-lit frosted sheen.
+                glassBorderPaint.setStrokeWidth(AndroidUtilities.dpf2(2.0f));
+
+                int sheenTopColor = isDark ? 0x24FFFFFF : 0x57FFFFFF;
+                int sheenMidColor = isDark ? 0x08FFFFFF : 0x16FFFFFF;
+                glassSheenShader = new LinearGradient(
+                        0f, 0f, 0f, 1f,
+                        new int[]{sheenTopColor, sheenMidColor, 0x00FFFFFF},
+                        new float[]{0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP
+                );
+                glassSheenPaint.setShader(glassSheenShader);
+
+                int borderTop = isDark ? 0x5EFFFFFF : 0xB8FFFFFF;
+                int borderMid = isDark ? 0x1EFFFFFF : 0x45FFFFFF;
+                int borderBottom = isDark ? 0x14FFFFFF : 0x33FFFFFF;
+                glassBorderShader = new LinearGradient(
+                        0f, 0f, 0.35f, 1f,
+                        new int[]{borderTop, borderMid, borderBottom},
+                        new float[]{0f, 0.42f, 1f},
                         Shader.TileMode.CLAMP
                 );
                 glassBorderPaint.setShader(glassBorderShader);

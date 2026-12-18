@@ -1540,6 +1540,7 @@
     <string name="LagramBubbleGlassSolid">Sólido cristal</string>
     <string name="LagramBubbleGlassCompact">Compacto</string>
     <string name="LagramBubbleGlassHaloTop">Halo Superior</string>
+    <string name="LagramBubbleGlassIos27">Cristal iOS 27</string>
     <string name="LagramBubbleGlassBorderStyle">Estilo de borde Glass</string>
     <string name="LagramBubbleGlassBorderClassic">Clásico</string>
     <string name="LagramBubbleGlassLiquidDesc">68% de opacidad · con colas</string>
