@@ -278,7 +278,7 @@ public final class LagramCrashReporter {
                 value = LiteMode.PRESET_HIGH;
             }
             int updated = value & ~LiteMode.FLAG_CHAT_BLUR & ~LiteMode.FLAG_LIQUID_GLASS;
-            prefs.edit().putInt("lite_mode6", updated).commit();
+            prefs.edit().putInt("lite_mode6", updated).apply();
         } catch (Throwable ignore) {
         }
     }

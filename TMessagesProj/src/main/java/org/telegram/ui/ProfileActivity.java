@@ -8487,6 +8487,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             usersEndReached = true;
             return;
         }
+        if (ChatObject.isCommunity(currentChat)) {
+            usersEndReached = true;
+            loadingUsers = false;
+            return;
+        }
         loadingUsers = true;
         final int delay = participantsMap.size() != 0 && reload ? 300 : 0;
 

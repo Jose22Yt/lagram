@@ -1132,6 +1132,7 @@ public class FileLoadOperation {
                 cacheFilePreload = new File(tempPath, fileNamePreload);
                 boolean closeStream = false;
                 try {
+                    closeStreamQuietly(preloadStream);
                     preloadStream = new RandomAccessFile(cacheFilePreload, "rws");
                     long len = preloadStream.length();
                     long readOffset = 0;
@@ -1209,6 +1210,7 @@ public class FileLoadOperation {
                     cacheFileParts.delete();
                 }
                 try {
+                    closeStreamQuietly(filePartsStream);
                     filePartsStream = new RandomAccessFile(cacheFileParts, "rws");
                     long len = filePartsStream.length();
                     if (len % 8 == 4) {
@@ -1275,6 +1277,7 @@ public class FileLoadOperation {
             if (fileNameIv != null) {
                 cacheIvTemp = new File(tempPath, fileNameIv);
                 try {
+                    closeStreamQuietly(fiv);
                     fiv = new RandomAccessFile(cacheIvTemp, "rws");
                     if (downloadedBytes != 0 && !newKeyGenerated) {
                         long len = cacheIvTemp.length();
@@ -1302,6 +1305,7 @@ public class FileLoadOperation {
             }
             updateProgress();
             try {
+                closeStreamQuietly(fileOutputStream);
                 fileOutputStream = new RandomAccessFile(cacheFileTemp, "rws");
                 if (downloadedBytes != 0) {
                     fileOutputStream.seek(downloadedBytes);
@@ -1427,8 +1431,12 @@ public class FileLoadOperation {
             cancelRequests(() -> {
                 if (state == stateCancelling) {
                     onFail(false, 1);
+                } else {
+                    cleanup();
                 }
             });
+        } else {
+            cleanup();
         }
         if (deleteFiles) {
             if (cacheFileFinal != null) {
@@ -1528,74 +1536,49 @@ public class FileLoadOperation {
         }
     }
 
-    private void cleanup() {
-        try {
-            if (fileOutputStream != null) {
-                try {
-                    fileOutputStream.getChannel().close();
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                fileOutputStream.close();
-                fileOutputStream = null;
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
+    private static void closeStreamQuietly(RandomAccessFile stream) {
+        if (stream == null) {
+            return;
         }
         try {
-            if (preloadStream != null) {
-                try {
-                    preloadStream.getChannel().close();
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                preloadStream.close();
-                preloadStream = null;
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
+            stream.getChannel().close();
+        } catch (Exception ignore) {
         }
         try {
-            if (fileReadStream != null) {
-                try {
-                    fileReadStream.getChannel().close();
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                fileReadStream.close();
-                fileReadStream = null;
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
+            stream.close();
+        } catch (Exception ignore) {
         }
-        try {
-            if (filePartsStream != null) {
-                synchronized (FileLoadOperation.this) {
-                    if (!writingToFilePartsStream) {
-                        try {
-                            filePartsStream.getChannel().close();
-                        } catch (Exception e) {
-                            FileLog.e(e);
-                        }
-                        filePartsStream.close();
-                        filePartsStream = null;
-                    } else {
-                        closeFilePartsStreamOnWriteEnd = true;
-                    }
-                }
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
+    }
 
-        try {
-            if (fiv != null) {
-                fiv.close();
-                fiv = null;
+    private void cleanup() {
+        RandomAccessFile out = fileOutputStream;
+        fileOutputStream = null;
+        closeStreamQuietly(out);
+
+        RandomAccessFile preload = preloadStream;
+        preloadStream = null;
+        closeStreamQuietly(preload);
+
+        RandomAccessFile read = fileReadStream;
+        fileReadStream = null;
+        closeStreamQuietly(read);
+
+        RandomAccessFile partsToClose = null;
+        synchronized (FileLoadOperation.this) {
+            if (filePartsStream != null) {
+                if (!writingToFilePartsStream) {
+                    partsToClose = filePartsStream;
+                    filePartsStream = null;
+                } else {
+                    closeFilePartsStreamOnWriteEnd = true;
+                }
             }
-        } catch (Exception e) {
-            FileLog.e(e);
         }
+        closeStreamQuietly(partsToClose);
+
+        RandomAccessFile ivStream = fiv;
+        fiv = null;
+        closeStreamQuietly(ivStream);
         if (delayedRequestInfos != null) {
             for (int a = 0; a < delayedRequestInfos.size(); a++) {
                 RequestInfo requestInfo = delayedRequestInfos.get(a);
@@ -2047,6 +2030,7 @@ public class FileLoadOperation {
                                 TLRPC.TL_fileHash hash = cdnHashes.get(fileOffset);
                                 if (fileReadStream == null) {
                                     cdnCheckBytes = new byte[cdnChunkCheckSize];
+                                    closeStreamQuietly(fileReadStream);
                                     fileReadStream = new RandomAccessFile(cacheFileTemp, "r");
                                 }
                                 fileReadStream.seek(fileOffset);

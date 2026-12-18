@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.concurrent.ConcurrentHashMap;
@@ -148,6 +150,36 @@ public class BitmapsCache {
     volatile boolean cacheCreated;
     volatile boolean recycled;
 
+    private static final int MAX_OPEN_CACHED_FILES = 12;
+    private static final LinkedHashMap<BitmapsCache, Boolean> openCachedFiles = new LinkedHashMap<>(16, 0.75f, true);
+
+    private static void trackOpenCachedFile(BitmapsCache cache) {
+        BitmapsCache toClose = null;
+        synchronized (openCachedFiles) {
+            openCachedFiles.put(cache, Boolean.TRUE);
+            if (openCachedFiles.size() > MAX_OPEN_CACHED_FILES) {
+                Iterator<BitmapsCache> it = openCachedFiles.keySet().iterator();
+                while (it.hasNext() && openCachedFiles.size() > MAX_OPEN_CACHED_FILES) {
+                    BitmapsCache candidate = it.next();
+                    if (candidate != cache) {
+                        it.remove();
+                        toClose = candidate;
+                        break;
+                    }
+                }
+            }
+        }
+        if (toClose != null) {
+            toClose.closeCachedFile();
+        }
+    }
+
+    private static void untrackOpenCachedFile(BitmapsCache cache) {
+        synchronized (openCachedFiles) {
+            openCachedFiles.remove(cache);
+        }
+    }
+
     RandomAccessFile cachedFile;
     BitmapFactory.Options options;
 
@@ -188,11 +220,7 @@ public class BitmapsCache {
                         }
                         if (count > 0) {
                             fillFrames(randomAccessFile, count);
-                            randomAccessFile.seek(0);
-                            if (cachedFile != randomAccessFile) {
-                                closeCachedFile();
-                            }
-                            cachedFile = randomAccessFile;
+                            closeCachedFile();
                             fileExist = true;
                             checked = true;
                             return;
@@ -360,7 +388,6 @@ public class BitmapsCache {
             this.frameOffsets.clear();
             this.frameOffsets.addAll(frameOffsets);
             closeCachedFile();
-            cachedFile = new RandomAccessFile(file, "r");
             cacheCreated = true;
             fileExist = true;
             checked = true;
@@ -472,50 +499,60 @@ public class BitmapsCache {
                 return FRAME_RESULT_NO_FRAME;
             }
             byte[] bufferTmp;
-            if (!cacheCreated || cachedFile == null) {
-                randomAccessFile = new RandomAccessFile(file, "r");
-                cacheCreated = randomAccessFile.readBoolean();
-                if (cacheCreated && frameOffsets.isEmpty()) {
-                    randomAccessFile.seek(randomAccessFile.readInt());
-                    int count = randomAccessFile.readInt();
-                    fillFrames(randomAccessFile, count);
+            boolean trackOpened = false;
+            synchronized (mutex) {
+                if (!cacheCreated || cachedFile == null) {
+                    randomAccessFile = new RandomAccessFile(file, "r");
+                    cacheCreated = randomAccessFile.readBoolean();
+                    if (cacheCreated && frameOffsets.isEmpty()) {
+                        randomAccessFile.seek(randomAccessFile.readInt());
+                        int count = randomAccessFile.readInt();
+                        fillFrames(randomAccessFile, count);
+                    }
+                    if (frameOffsets.size() == 0) {
+                        cacheCreated = false;
+                        checked = true;
+                    }
+
+                    if (!cacheCreated) {
+                        randomAccessFile.close();
+                        randomAccessFile = null;
+                        return FRAME_RESULT_NO_FRAME;
+                    }
+                } else {
+                    randomAccessFile = cachedFile;
                 }
                 if (frameOffsets.size() == 0) {
-                    cacheCreated = false;
-                    checked = true;
-                }
-
-                if (!cacheCreated) {
-                    randomAccessFile.close();
-                    randomAccessFile = null;
+                    if (randomAccessFile != null && randomAccessFile != cachedFile) {
+                        try {
+                            randomAccessFile.close();
+                        } catch (IOException ignore) {
+                        }
+                    }
                     return FRAME_RESULT_NO_FRAME;
                 }
-            } else {
-                randomAccessFile = cachedFile;
-            }
-            if (frameOffsets.size() == 0) {
-                if (randomAccessFile != null && randomAccessFile != cachedFile) {
-                    try {
-                        randomAccessFile.close();
-                    } catch (IOException ignore) {
-                    }
-                }
-                return FRAME_RESULT_NO_FRAME;
-            }
-            index = Utilities.clamp(index, frameOffsets.size() - 1, 0);
-            selectedFrame = frameOffsets.get(index);
-            randomAccessFile.seek(selectedFrame.frameOffset);
+                index = Utilities.clamp(index, frameOffsets.size() - 1, 0);
+                selectedFrame = frameOffsets.get(index);
+                randomAccessFile.seek(selectedFrame.frameOffset);
 
-            bufferTmp = getBuffer(selectedFrame);
-            randomAccessFile.readFully(bufferTmp, 0, selectedFrame.frameSize);
-            if (!recycled) {
-                if (cachedFile != randomAccessFile) {
-                    closeCachedFile();
+                bufferTmp = getBuffer(selectedFrame);
+                randomAccessFile.readFully(bufferTmp, 0, selectedFrame.frameSize);
+                if (!recycled) {
+                    if (cachedFile != randomAccessFile) {
+                        closeCachedFileLocked();
+                    }
+                    cachedFile = randomAccessFile;
+                    trackOpened = true;
+                } else {
+                    if (cachedFile == randomAccessFile) {
+                        cachedFile = null;
+                    }
+                    randomAccessFile.close();
+                    randomAccessFile = null;
                 }
-                cachedFile = randomAccessFile;
-            } else {
-                cachedFile = null;
-                randomAccessFile.close();
+            }
+            if (trackOpened) {
+                trackOpenCachedFile(this);
             }
 
             if (options == null) {
@@ -563,7 +600,7 @@ public class BitmapsCache {
         return FRAME_RESULT_NO_FRAME;
     }
 
-    private void closeCachedFile() {
+    private void closeCachedFileLocked() {
         if (cachedFile != null) {
             try {
                 cachedFile.close();
@@ -573,6 +610,13 @@ public class BitmapsCache {
                 cachedFile = null;
             }
         }
+    }
+
+    private void closeCachedFile() {
+        synchronized (mutex) {
+            closeCachedFileLocked();
+        }
+        untrackOpenCachedFile(this);
     }
 
     @Override
@@ -613,15 +657,8 @@ public class BitmapsCache {
     }
 
     public void recycle() {
-        if (cachedFile != null) {
-            try {
-                cachedFile.close();
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-            cachedFile = null;
-        }
         recycled = true;
+        closeCachedFile();
     }
 
     public int getFrameCount() {
