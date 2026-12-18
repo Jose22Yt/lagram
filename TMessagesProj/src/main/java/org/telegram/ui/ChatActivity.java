@@ -32700,6 +32700,9 @@ public class ChatActivity extends BaseFragment implements
         if (chatListView == null) {
             return list;
         }
+        final int topVisible = Math.max(chatListView.getPaddingTop(), actionBar != null ? actionBar.getHeight() : 0);
+        final int bottomVisible = Math.max(topVisible + dp(64), chatListView.getHeight() - chatListView.getPaddingBottom());
+        ArrayList<MessageObject> fallback = new ArrayList<>();
         int count = chatListView.getChildCount();
         for (int a = 0; a < count; a++) {
             View child = chatListView.getChildAt(a);
@@ -32707,9 +32710,17 @@ public class ChatActivity extends BaseFragment implements
                 ChatMessageCell cell = (ChatMessageCell) child;
                 MessageObject msg = cell.getMessageObject();
                 if (msg != null && !msg.isDateObject && msg.messageOwner != null) {
-                    list.add(msg);
+                    fallback.add(msg);
+                    int visibleTop = Math.max(child.getTop(), topVisible);
+                    int visibleBottom = Math.min(child.getBottom(), bottomVisible);
+                    if (visibleBottom - visibleTop >= dp(18)) {
+                        list.add(msg);
+                    }
                 }
             }
+        }
+        if (list.isEmpty()) {
+            list.addAll(fallback);
         }
         // Sort oldest-first (top to bottom) by message id/date
         java.util.Collections.sort(list, (a, b) -> Integer.compare(a.getId(), b.getId()));

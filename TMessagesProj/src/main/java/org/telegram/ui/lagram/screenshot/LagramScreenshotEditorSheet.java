@@ -261,9 +261,11 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         root.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         // 2. Preview Card (real theme wallpaper + date header + real ChatMessageCells + footer)
+        // NOTE: LayoutHelper.createLinear expects DP (not px) — passing px multiplies by density twice!
         previewContainer = new PreviewCanvasFrame(context);
-        int previewHeight = Math.min(dp(390), (int) (AndroidUtilities.displaySize.y * 0.48f));
-        root.addView(previewContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, previewHeight, 16, 4, 16, 10));
+        int displayHeightDp = Math.round(AndroidUtilities.displaySize.y / Math.max(1f, AndroidUtilities.density));
+        int previewHeightDp = Math.max(260, Math.min(430, Math.round(displayHeightDp * 0.50f)));
+        root.addView(previewContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, previewHeightDp, 16, 4, 16, 8));
 
         // Subtle helper hint under preview
         TextView hintView = new TextView(context);
@@ -594,7 +596,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         }
 
         scroll.addView(flowContainer);
-        box.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, Math.min(dp(260), LayoutHelper.WRAP_CONTENT)));
+        box.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, wordSpans.size() > 14 ? 220 : LayoutHelper.WRAP_CONTENT));
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
         builder.setTitle(LocaleController.getString(R.string.LagramScreenshotCutText));
@@ -656,6 +658,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         for (int i = 0; i < items.size(); i++) {
             EditableItem it = items.get(i);
             ChatMessageCell cell = new ChatMessageCell(context, currentAccount, false, null, themeProvider);
+            cell.setDelegate(PREVIEW_CELL_DELEGATE);
             cell.setMessageObject(it.workingCopy, null, isBottomNear(i), isTopNear(i), i == 0);
             cell.measure(
                     View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
@@ -1020,7 +1023,12 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 nameTv.setEllipsize(TextUtils.TruncateAt.END);
                 cell.addView(nameTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 5, 0, 0));
 
-                cell.setTag(new Object[]{ava, checkRing, nameTv});
+                AvatarDrawable ad = new AvatarDrawable();
+                GradientDrawable ring = new GradientDrawable();
+                ring.setShape(GradientDrawable.OVAL);
+                ring.setStroke(dp(2.5f), themeProvider.getAccentColor());
+                ring.setColor(0x00000000);
+                cell.setTag(new Object[]{ava, checkRing, nameTv, ad, ring});
                 return new RecyclerListView.Holder(cell);
             }
 
@@ -1031,8 +1039,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                 BackupImageView ava = (BackupImageView) refs[0];
                 View checkRing = (View) refs[1];
                 TextView nameTv = (TextView) refs[2];
-
-                AvatarDrawable ad = new AvatarDrawable();
+                AvatarDrawable ad = (AvatarDrawable) refs[3];
+                GradientDrawable ring = (GradientDrawable) refs[4];
                 if (did == selfId) {
                     ad.setAvatarType(AvatarDrawable.AVATAR_TYPE_SAVED);
                     ava.setImageDrawable(ad);
@@ -1051,10 +1059,6 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
                 boolean isSel = selectedIds.contains(did);
                 if (isSel) {
-                    GradientDrawable ring = new GradientDrawable();
-                    ring.setShape(GradientDrawable.OVAL);
-                    ring.setStroke(dp(2.5f), themeProvider.getAccentColor());
-                    ring.setColor(0x00000000);
                     checkRing.setBackground(ring);
                     ava.setScaleX(0.90f);
                     ava.setScaleY(0.90f);
@@ -1081,7 +1085,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             }
         };
         grid.setAdapter(gridAdapter);
-        container.addView(grid, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, dp(220)));
+        container.addView(grid, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 220));
 
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s1, int start, int count, int after) {}
@@ -1175,12 +1179,16 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         private final TextView dateHeaderView;
         private final TextView footerBrandView;
         private final ImageView footerIconView;
-        private final Path clipPath = new Path();
-        private final RectF clipRect = new RectF();
-
         PreviewCanvasFrame(Context context) {
             super(context);
             setWillNotDraw(false);
+            setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(22));
+                }
+            });
+            setClipToOutline(true);
 
             LinearLayout contentCol = new LinearLayout(context);
             contentCol.setOrientation(LinearLayout.VERTICAL);
@@ -1198,6 +1206,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             FrameLayout listWrap = new FrameLayout(context);
             messagesRecycler = new RecyclerListView(context);
             messagesRecycler.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+            messagesRecycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
             messagesRecycler.setClipToPadding(false);
             messagesRecycler.setPadding(0, dp(4), 0, dp(4));
             messagesAdapter = new MessagesAdapter();
@@ -1340,14 +1349,29 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            clipRect.set(0, 0, getWidth(), getHeight());
-            clipPath.reset();
-            clipPath.addRoundRect(clipRect, dp(22), dp(22), Path.Direction.CW);
-            canvas.save();
-            canvas.clipPath(clipPath);
             themeProvider.drawWallpaper(canvas, getWidth(), getHeight());
             super.dispatchDraw(canvas);
-            canvas.restore();
+        }
+    }
+
+    private static final ChatMessageCell.ChatMessageCellDelegate PREVIEW_CELL_DELEGATE = new ChatMessageCell.ChatMessageCellDelegate() {
+        @Override
+        public boolean canPerformActions() {
+            return false;
+        }
+    };
+
+    private static final class PreviewChatMessageCell extends ChatMessageCell {
+        PreviewChatMessageCell(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
+            super(context, currentAccount, false, null, resourcesProvider);
+            setDelegate(PREVIEW_CELL_DELEGATE);
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent event) {
+            // Let RecyclerListView handle tap-to-redact and ItemTouchHelper handle swipe-to-hide
+            // without triggering ChatMessageCell's media/file/link click handlers.
+            return false;
         }
     }
 
@@ -1360,7 +1384,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            ChatMessageCell cell = new ChatMessageCell(parent.getContext(), currentAccount, false, null, themeProvider);
+            ChatMessageCell cell = new PreviewChatMessageCell(parent.getContext(), currentAccount, themeProvider);
             cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             return new RecyclerListView.Holder(cell);
         }
@@ -1384,23 +1408,25 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         public ThemeVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             ThemeSwatchView swatch = new ThemeSwatchView(parent.getContext());
             swatch.setLayoutParams(new RecyclerView.LayoutParams(dp(48), dp(48)));
-            return new ThemeVH(swatch);
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull ThemeVH holder, int position) {
-            LagramScreenshotThemeProvider.ThemeOption opt = themeOptions.get(position);
-            holder.swatch.bind(opt, themeProvider.isDarkMode(), position == selectedThemeIndex);
-            holder.swatch.setOnClickListener(v -> {
+            ThemeVH vh = new ThemeVH(swatch);
+            swatch.setOnClickListener(v -> {
+                int pos = vh.getAdapterPosition();
+                if (pos < 0 || pos >= themeOptions.size() || pos == selectedThemeIndex) return;
                 int old = selectedThemeIndex;
-                selectedThemeIndex = holder.getAdapterPosition();
-                if (selectedThemeIndex < 0 || selectedThemeIndex >= themeOptions.size()) return;
+                selectedThemeIndex = pos;
                 themeProvider.setThemeOption(themeOptions.get(selectedThemeIndex));
                 previewContainer.refreshTheme();
                 updateButtonStyles();
                 notifyItemChanged(old);
                 notifyItemChanged(selectedThemeIndex);
             });
+            return vh;
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ThemeVH holder, int position) {
+            LagramScreenshotThemeProvider.ThemeOption opt = themeOptions.get(position);
+            holder.swatch.bind(opt, themeProvider.isDarkMode(), position == selectedThemeIndex);
         }
 
         @Override
