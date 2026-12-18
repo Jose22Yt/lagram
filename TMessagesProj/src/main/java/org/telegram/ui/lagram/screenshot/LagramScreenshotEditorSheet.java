@@ -970,7 +970,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             }
         }
         final ArrayList<Long> filteredIds = new ArrayList<>(allDialogIds);
-        final HashSet<Long> selectedIds = new HashSet<>();
+        final java.util.LinkedHashSet<Long> selectedIds = new java.util.LinkedHashSet<>();
 
         LinearLayout container = new LinearLayout(ctx);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -1218,7 +1218,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         });
 
         container.addView(captionInput, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 4, 16, 10));
-        container.addView(sendBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 4));
+        container.addView(sendBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50, 16, 0, 16, 4));
 
         sendBtn.setOnClickListener(v -> {
             if (selectedIds.isEmpty()) return;

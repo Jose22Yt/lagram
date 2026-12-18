@@ -32700,7 +32700,7 @@ public class ChatActivity extends BaseFragment implements
         if (chatListView == null) {
             return list;
         }
-        final int topVisible = Math.max(chatListView.getPaddingTop(), actionBar != null ? actionBar.getHeight() : 0);
+        final int topVisible = Math.max(chatListView.getPaddingTop(), actionBar != null ? Math.max(0, actionBar.getBottom() - chatListView.getTop()) : 0);
         final int bottomVisible = Math.max(topVisible + dp(64), chatListView.getHeight() - chatListView.getPaddingBottom());
         ArrayList<MessageObject> fallback = new ArrayList<>();
         int count = chatListView.getChildCount();
