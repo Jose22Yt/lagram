@@ -6070,14 +6070,18 @@ public class AndroidUtilities {
         if (view == null) {
             return null;
         }
-        int w = (int) (view.getWidth() / downscale);
-        int h = (int) (view.getHeight() / downscale);
+        int w = Math.max(1, (int) (view.getWidth() / downscale));
+        int h = Math.max(1, (int) (view.getHeight() / downscale));
         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.scale(1.0f / downscale, 1.0f / downscale);
         canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         view.draw(canvas);
-        Utilities.stackBlurBitmap(bitmap, Math.max(maxRadius, Math.max(w, h) / 180));
+        int blurRadius = Math.max(maxRadius, Math.max(w, h) / 180);
+        if (downscale >= 12f && blurRadius > 8) {
+            blurRadius = 8;
+        }
+        Utilities.stackBlurBitmap(bitmap, blurRadius);
         return bitmap;
     }
 
@@ -6178,7 +6182,9 @@ public class AndroidUtilities {
             canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             for (int i = 0; i < finalViews.size(); ++i) {
                 View view = finalViews.get(i);
-                if (PipCoordinator.isFloatingWindow(view) || (exclude != null && exclude.contains(view))) {
+                if (view == null || view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0f
+                        || view.getWidth() <= 0 || view.getHeight() <= 0
+                        || PipCoordinator.isFloatingWindow(view) || (exclude != null && exclude.contains(view))) {
                     continue;
                 }
 
@@ -6200,7 +6206,11 @@ public class AndroidUtilities {
                 }
                 canvas.restore();
             }
-            Utilities.stackBlurBitmap(bitmap, Math.max(amount, Math.max(w, h) / 180));
+            int blurRadius = Math.max(amount, Math.max(w, h) / 180);
+            if (downscale >= 12f && blurRadius > 8) {
+                blurRadius = 8;
+            }
+            Utilities.stackBlurBitmap(bitmap, blurRadius);
 //            AndroidUtilities.runOnUIThread(() -> {
                 onBitmapDone.run(bitmap);
 //            });

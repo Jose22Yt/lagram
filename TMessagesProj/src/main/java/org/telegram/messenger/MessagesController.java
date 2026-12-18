@@ -7181,7 +7181,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void saveTheme(Theme.ThemeInfo themeInfo, Theme.ThemeAccent accent, boolean night, boolean unsave) {
         TLRPC.TL_theme info = accent != null ? accent.info : themeInfo.info;
-        if (info != null) {
+        if (info != null && info.id != 0 && info.access_hash != 0) {
             TL_account.saveTheme req = new TL_account.saveTheme();
             TLRPC.TL_inputTheme inputTheme = new TLRPC.TL_inputTheme();
             inputTheme.id = info.id;
@@ -7206,7 +7206,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         TL_account.installTheme req = new TL_account.installTheme();
         req.dark = night;
-        if (info != null) {
+        if (info != null && info.id != 0 && info.access_hash != 0) {
             req.format = "android";
             TLRPC.TL_inputTheme inputTheme = new TLRPC.TL_inputTheme();
             inputTheme.id = info.id;

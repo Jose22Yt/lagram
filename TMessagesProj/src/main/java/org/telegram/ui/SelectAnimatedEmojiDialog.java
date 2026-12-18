@@ -6101,8 +6101,10 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                         WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
                         WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
                 contentView.setOnApplyWindowInsetsListener((v, insets) -> {
-                    lastInsets = insets;
-                    v.requestLayout();
+                    if (!insets.equals(lastInsets)) {
+                        lastInsets = insets;
+                        v.requestLayout();
+                    }
                     return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
                 });
                 params.flags |= WindowManager.LayoutParams.FLAG_FULLSCREEN;
