@@ -1065,6 +1065,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 });
                 actionModeAnimation.playTogether(alphaUpdate);
             }
+            startLagramLiquidTransition();
             actionModeAnimation.setDuration(200);
             actionModeAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -1230,6 +1231,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             });
             actionModeAnimation.playTogether(alphaUpdate);
         }
+        startLagramLiquidTransition();
         actionModeAnimation.setDuration(200);
         actionModeAnimation.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -1449,6 +1451,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         });
 
+        startLagramLiquidTransition();
         searchVisibleAnimator.setDuration(150).start();
 
         if (backButtonImageView != null) {
@@ -2240,6 +2243,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(lagramLiquidTicker);
+        lagramLiquidRunning = false;
+        lagramLiquidWallProgress = 0f;
         super.onDetachedFromWindow();
         attached = false;
         updateAttachState();
@@ -2389,6 +2395,41 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private final android.graphics.RectF lagramLiquidLeft = new android.graphics.RectF();
     private final android.graphics.RectF lagramLiquidCenter = new android.graphics.RectF();
     private final android.graphics.RectF lagramLiquidRight = new android.graphics.RectF();
+    private static final long LAGRAM_LIQUID_DURATION_MS = 320L;
+    private long lagramLiquidStartMs;
+    private boolean lagramLiquidRunning;
+    private float lagramLiquidWallProgress;
+    private final Runnable lagramLiquidTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!lagramLiquidRunning || !isAttachedToWindow()) {
+                lagramLiquidRunning = false;
+                lagramLiquidWallProgress = 0f;
+                return;
+            }
+            final long elapsed = android.os.SystemClock.uptimeMillis() - lagramLiquidStartMs;
+            if (elapsed >= LAGRAM_LIQUID_DURATION_MS) {
+                lagramLiquidRunning = false;
+                lagramLiquidWallProgress = 0f;
+                invalidate();
+                return;
+            }
+            lagramLiquidWallProgress = Math.max(0.01f, Math.min(0.99f, elapsed / (float) LAGRAM_LIQUID_DURATION_MS));
+            invalidate();
+            postOnAnimation(this);
+        }
+    };
+    private void startLagramLiquidTransition() {
+        if (!glassMode || !isAttachedToWindow()) {
+            return;
+        }
+        removeCallbacks(lagramLiquidTicker);
+        lagramLiquidStartMs = android.os.SystemClock.uptimeMillis();
+        lagramLiquidRunning = true;
+        lagramLiquidWallProgress = 0.01f;
+        invalidate();
+        postOnAnimation(lagramLiquidTicker);
+    }
     private boolean separatedChatHeader;
     private int separatedChatHeaderUnread = -1;
 
@@ -2585,7 +2626,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
-        final float headerExpandFactor = Math.max(searchFactor, actionModeFactor);
+        final float rawHeaderExpand = Math.max(searchFactor, actionModeFactor);
+        final float headerExpandFactor = lagramLiquidRunning ? lagramLiquidWallProgress : rawHeaderExpand;
         final boolean headerLiquidActive = glassMode && glassDrawable != null && !glassOnlyBack
                 && drawGlassTitle && !doNotDrawCenterGlass
                 && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
@@ -2654,7 +2696,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         }
-        final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? Math.max(searchFactor, actionModeFactor) : 0f;
+        final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? headerExpandFactor : 0f;
         final boolean headerLiquidDraw = headerLiquidMorph > 0.005f && headerLiquidMorph < 0.995f;
         final float headerLiquidBlendOuter = headerLiquidDraw ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerLiquidMorph) : 0f;
         final int headerOuterStaticAlpha = Math.round(255f * (1f - headerLiquidBlendOuter));
@@ -2675,6 +2717,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (menuDrawAlpha > 0) {
                 glassDrawableMenu.setAlpha(menuDrawAlpha);
                 glassDrawableMenu.draw(canvas);
+                glassDrawableMenu.setAlpha(255);
             }
         }
         if (headerLiquidDraw) {
@@ -2698,7 +2741,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
             }
             final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
-            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(19f), gapPx);
+            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(22f), gapPx);
             final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
                     canvas,
