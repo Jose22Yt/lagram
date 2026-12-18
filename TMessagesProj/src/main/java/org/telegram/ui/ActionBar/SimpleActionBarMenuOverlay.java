@@ -31,6 +31,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramThermalController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.Utilities;
@@ -38,6 +39,7 @@ import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.PearlV4;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 
@@ -526,21 +528,35 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         final float t = animationTime();
         final float f = animFrom;
+        final boolean hot = LagramThermalController.isHot();
         if (opened) {
             wobble = 0;
-            menuW = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t, 0.78, 0.30);        // ≈2% overshoot
-            menuH = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t - 0.02, 0.80, 0.34); // ≈1.5%
-            if (t > 0.7f) {
-                setAnimating(false);
+            if (hot) {
+                menuW = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t, 0.78, 0.30);
+                menuH = t > 0.7f ? 1f : f + (1f - f) * (float) springStep(t - 0.02, 0.80, 0.34);
+                if (t > 0.7f) {
+                    setAnimating(false);
+                }
+            } else {
+                // Lagram Gota Elástica: snappy elastic spring (~7% overshoot) matching PearlV4 liquid fusion
+                menuW = t > 0.88f ? 1f : f + (1f - f) * (float) springStep(t, 0.56, 0.36);
+                menuH = t > 0.88f ? 1f : f + (1f - f) * (float) springStep(t - 0.022, 0.54, 0.40);
+                if (t > 0.88f) {
+                    setAnimating(false);
+                }
             }
         } else {
-            final float u = Utilities.clamp01(t / 0.2f), uw = Utilities.clamp01(t / 0.17f);
+            final float closeH = hot ? 0.2f : 0.21f;
+            final float closeW = hot ? 0.17f : 0.18f;
+            final float u = Utilities.clamp01(t / closeH), uw = Utilities.clamp01(t / closeW);
             menuW = f * (1f - uw * uw * (3f - 2f * uw));
             menuH = f * (1f - u * u * (3f - 2f * u));
-            // the button settles after the menu pours back: a small squash, ~0.35 s
-            final float tw = t - 0.2f;
-            wobble = tw > 0 && pillGlass ? 0.07f * f * (float) Math.exp(-tw / 0.11f) * (float) Math.sin(2 * Math.PI * tw / 0.17f) : 0f;
-            if (pillGlass ? tw > 0.45f : tw >= 0) { // an action mode button (a title) has no own glass to settle
+            // the button settles after the menu pours back: an elastic droplet wobble
+            final float tw = t - closeH;
+            wobble = tw > 0 && pillGlass
+                ? (hot ? 0.07f : 0.125f) * f * (float) Math.exp(-tw / (hot ? 0.11f : 0.14f)) * (float) Math.sin(2 * Math.PI * tw / (hot ? 0.17f : 0.15f))
+                : 0f;
+            if (pillGlass ? tw > (hot ? 0.45f : 0.52f) : tw >= 0) { // an action mode button (a title) has no own glass to settle
                 wobble = 0;
                 post(() -> {
                     if (!opened && animating) { // not opened again meanwhile
@@ -632,8 +648,15 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
-    /** The top of a menu growing down out of the button: it rises by the host's value, staying on the screen. */
+    private boolean usePearlLiquidAnchor() {
+        return pillGlass && !pillBelow && !centered && startRect.height() > 0;
+    }
+
+    /** The top of a menu growing down out of the button: detaches below the glass pill for PearlV4 liquid fusion. */
     private int getRawContentTop() {
+        if (usePearlLiquidAnchor()) {
+            return Math.round(startRect.bottom) + dp(8);
+        }
         final int top = (int) startRect.top;
         return Math.max(Math.min(top, 0), top - bar.getMenuRise());
     }
@@ -760,6 +783,23 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // the host draws the button's glass under the menu's until it is shown (see getGlassAlpha)
             bar.getMenuHostView().invalidate();
         }
+        final boolean pearlLiquidActive = usePearlLiquidAnchor() && endRect.top > startRect.bottom + dp(2);
+        final boolean pearlNight = bar.getMenuResourcesProvider() != null
+            ? bar.getMenuResourcesProvider().isDark()
+            : Theme.isCurrentThemeDark();
+        float bridgeBlend = 0f;
+        float bridgeKMeta = 0f;
+        float bridgeBell = 0f;
+        if (pearlLiquidActive && animating && !LagramThermalController.isHot() && m > 0.015f && m < 0.985f) {
+            final float gapPx = Math.max(0f, bulgedRect.top - startRect.bottom);
+            final float bridgeProgress = Utilities.clamp01(ph / 0.92f);
+            bridgeKMeta = PearlV4.liquidNeckK(bridgeProgress, dp(22), gapPx);
+            if (bridgeKMeta > 0.5f) {
+                bridgeBlend = smooth(0.015f, 0.12f, m) * (1f - smooth(0.76f, 0.96f, ph));
+                bridgeBell = (float) Math.sin(Math.PI * bridgeProgress);
+            }
+        }
+
         if (glass != null) {
             // from the color of the button's glass (a tinted header) to the menu's
             glassColorsFactor = pillGlass ? Utilities.clamp01(m) : 1f;
@@ -778,14 +818,40 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             // rounded, not truncated: at the start and the end the shape is the button's, it must not move by a pixel
             glass.setBounds(Math.round(bulgedRect.left) - p, Math.round(bulgedRect.top) - p, Math.round(bulgedRect.right) + p, Math.round(bulgedRect.bottom) + p);
             reserveGlass();
-            glass.setAlpha((int) (255 * glassAlpha));
-            glass.draw(canvas);
+            final float cardGlassAlpha = pearlLiquidActive && m <= 0.005f
+                ? 0f
+                : (pearlLiquidActive && bridgeBlend > 0.01f
+                    ? glassAlpha * (1f - bridgeBlend * 0.72f)
+                    : glassAlpha);
+            if (cardGlassAlpha > 0.004f) {
+                glass.setAlpha((int) (255 * cardGlassAlpha));
+                glass.draw(canvas);
+            }
         } else {
             fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
             fallbackPaint.setAlpha((int) (fallbackPaint.getAlpha() * glassAlpha));
             clipPath.rewind();
             clipPath.addRoundRect(bulgedRect, shapeRadii, Path.Direction.CW);
             canvas.drawPath(clipPath, fallbackPaint);
+        }
+
+        if (pearlLiquidActive) {
+            final RectF anchorRect = m <= 0.015f ? bulgedRect : startRect;
+            final float pillR = anchorRect.height() * 0.5f;
+            final boolean widePill = startRect.width() > startRect.height() + dp(4);
+            final float anchorAlpha = widePill ? glassAlpha : glassAlpha * (1f - bridgeBlend);
+            if (anchorAlpha > 0.01f) {
+                PearlV4.SHARED.draw(null, canvas, anchorRect, pillR, PearlV4.CONTROL, pearlNight, Math.round(255 * anchorAlpha));
+            }
+            if (bridgeBlend > 0.01f && bridgeKMeta > 0.5f) {
+                final float circleCx = widePill ? (startRect.right - pillR) : startRect.centerX();
+                final float circleCy = startRect.centerY() + dp(1.5f) * bridgeBell;
+                PearlV4.SHARED.drawLiquidVerticalBridge(
+                    canvas, bulgedRect, radius,
+                    circleCx, circleCy, pillR,
+                    bridgeKMeta, pearlNight, glassAlpha * bridgeBlend
+                );
+            }
         }
 
         // a tinted pill (no glass of its own): its fill rides the shape and gives way to the glass, so it isn't drawn twice
@@ -796,6 +862,18 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             clipPath.rewind();
             clipPath.addRoundRect(bulgedRect, shapeRadii, Path.Direction.CW);
             canvas.drawPath(clipPath, anchorTintPaint);
+        }
+
+        final View icon = startFromPill ? bar.getMenuView() : (item != null ? item.getIconView() : null);
+        if (pearlLiquidActive && icon != null) {
+            // Keep the 3-dot pill icon crisp above the detached menu card with subtle elastic pulse
+            computeViewRect(icon, tmpRect);
+            final float s = 1f - 0.07f * bridgeBell;
+            canvas.save();
+            canvas.scale(s * (1f + wobble * 0.5f), s * (1f - wobble), tmpRect.centerX(), tmpRect.centerY());
+            canvas.translate(tmpRect.left, tmpRect.top);
+            icon.draw(canvas);
+            canvas.restore();
         }
 
         canvas.save();
@@ -809,8 +887,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         // a pill with text crosses over to the items longer than a button's icon, so the text is seen going
         final boolean textPill = startFromPill && bar.isMenuContentFadeByShape();
         final float fadeEnd = textPill ? 0.5f : 0.3f;
-        final float ia = 1f - Utilities.clamp01(cm / (opened ? fadeEnd : textPill ? 0.45f : 0.7f)); // closing: back once the items are gone
-        final View icon = startFromPill ? bar.getMenuView() : item.getIconView();
+        final float ia = pearlLiquidActive ? 0f : 1f - Utilities.clamp01(cm / (opened ? fadeEnd : textPill ? 0.45f : 0.7f)); // closing: back once the items are gone
         if (ia > 0.004f && icon != null) {
             computeViewRect(icon, tmpRect);
             final float s = 1f - 0.15f * Utilities.clamp01(cm / fadeEnd);
@@ -891,7 +968,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     private void reserveGlass() {
         tmpRect.set(content.getLeft(), content.getTop(), content.getRight(), content.getBottom());
         tmpRect.union(startRect);
-        final float over = dp(4) + 0.04f * Math.max(tmpRect.width(), tmpRect.height());
+        final float over = dp(6) + 0.09f * Math.max(tmpRect.width(), tmpRect.height());
         glass.setReservedBounds(
             (int) Math.floor(tmpRect.left - over), (int) Math.floor(tmpRect.top - over),
             (int) Math.ceil(tmpRect.right + over), (int) Math.ceil(tmpRect.bottom + over));

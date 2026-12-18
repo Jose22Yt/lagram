@@ -14,6 +14,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
+import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -48,9 +49,12 @@ import androidx.annotation.Nullable;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LagramThermalController;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -65,6 +69,16 @@ public class ActionBarPopupWindow extends PopupWindow {
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
     private static DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
+    // Lagram Gota Elástica damped spring (~2.8% peak overshoot, fits safely inside PopupWindow shadow padding)
+    private static final TimeInterpolator LAGRAM_ELASTIC_SPRING = t -> {
+        if (t <= 0f) return 0f;
+        if (t >= 1f) return 1f;
+        final double zeta = 0.68;
+        final double omega = 2.0 * Math.PI / 0.58;
+        final double wd = omega * Math.sqrt(1.0 - zeta * zeta);
+        final double env = Math.exp(-zeta * omega * t);
+        return (float) (1.0 - env * (Math.cos(wd * t) + (zeta / Math.sqrt(1.0 - zeta * zeta)) * Math.sin(wd * t)));
+    };
     private AnimatorSet windowAnimatorSet;
     private boolean animationEnabled = true;
     private int dismissAnimationDuration = 150;
@@ -983,8 +997,8 @@ public class ActionBarPopupWindow extends PopupWindow {
         content.startAnimationPending = true;
         content.setTranslationY(0);
         content.setAlpha(1.0f);
-        content.setPivotX(content.getMeasuredWidth());
-        content.setPivotY(0);
+        content.setPivotX(LocaleController.isRTL ? 0 : content.getMeasuredWidth());
+        content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0);
         final int count = content.getItemsCount();
         content.positions.clear();
         int visibleCount = 0;
@@ -1027,16 +1041,28 @@ public class ActionBarPopupWindow extends PopupWindow {
         });
         content.updateAnimation = false;
         content.clipChildren = true;
+        final boolean hot = LagramThermalController.isHot();
+        final ObjectAnimator backScaleAnim = ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY);
+        backScaleAnim.setInterpolator(decelerateInterpolator);
+        final ObjectAnimator backAlphaAnim = ObjectAnimator.ofInt(content, "backAlpha", 0, 255);
+        final ObjectAnimator scaleXAnim = ObjectAnimator.ofFloat(content, View.SCALE_X, hot ? 0.94f : 0.84f, 1.0f);
+        final ObjectAnimator scaleYAnim = ObjectAnimator.ofFloat(content, View.SCALE_Y, hot ? 0.92f : 0.80f, 1.0f);
+        scaleXAnim.setInterpolator(hot ? decelerateInterpolator : LAGRAM_ELASTIC_SPRING);
+        scaleYAnim.setInterpolator(hot ? decelerateInterpolator : LAGRAM_ELASTIC_SPRING);
         windowAnimatorSet.playTogether(
-                ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY),
-                ObjectAnimator.ofInt(content, "backAlpha", 0, 255),
+                backScaleAnim,
+                backAlphaAnim,
+                scaleXAnim,
+                scaleYAnim,
                 childtranslations
         );
-        windowAnimatorSet.setDuration(150 + 16 * visibleCount);
+        windowAnimatorSet.setDuration(hot ? (150 + 16 * visibleCount) : Math.min(360, 240 + 14 * visibleCount));
         windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
                 content.startAnimationPending = false;
+                content.setScaleX(1.0f);
+                content.setScaleY(1.0f);
                 int count = content.getItemsCount();
                 for (int a = 0; a < count; a++) {
                     View child = content.getItemAt(a);
@@ -1046,6 +1072,12 @@ public class ActionBarPopupWindow extends PopupWindow {
                     child.setTranslationY(0);
                     child.setAlpha(child.isEnabled() ? 1f : 0.5f);
                 }
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                content.setScaleX(1.0f);
+                content.setScaleY(1.0f);
             }
         });
         windowAnimatorSet.start();
@@ -1073,8 +1105,8 @@ public class ActionBarPopupWindow extends PopupWindow {
             }
             content.setTranslationY(0);
             content.setAlpha(1.0f);
-            content.setPivotX(content.getMeasuredWidth());
-            content.setPivotY(0);
+            content.setPivotX(LocaleController.isRTL ? 0 : content.getMeasuredWidth());
+            content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0);
             int count = content.getItemsCount();
             content.positions.clear();
             int visibleCount = 0;
@@ -1098,14 +1130,27 @@ public class ActionBarPopupWindow extends PopupWindow {
                 finalScaleY = content.backScaleY;
             }
             windowAnimatorSet = new AnimatorSet();
+            final boolean hot = LagramThermalController.isHot();
+            final ActionBarPopupWindowLayout animContent = content;
+            final ObjectAnimator backScaleAnim = ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY);
+            backScaleAnim.setInterpolator(decelerateInterpolator);
+            final ObjectAnimator backAlphaAnim = ObjectAnimator.ofInt(content, "backAlpha", 0, 255);
+            final ObjectAnimator scaleXAnim = ObjectAnimator.ofFloat(content, View.SCALE_X, hot ? 0.94f : 0.84f, 1.0f);
+            final ObjectAnimator scaleYAnim = ObjectAnimator.ofFloat(content, View.SCALE_Y, hot ? 0.92f : 0.80f, 1.0f);
+            scaleXAnim.setInterpolator(hot ? decelerateInterpolator : LAGRAM_ELASTIC_SPRING);
+            scaleYAnim.setInterpolator(hot ? decelerateInterpolator : LAGRAM_ELASTIC_SPRING);
             windowAnimatorSet.playTogether(
-                    ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY),
-                    ObjectAnimator.ofInt(content, "backAlpha", 0, 255));
-            windowAnimatorSet.setDuration(150 + 16 * visibleCount);
+                    backScaleAnim,
+                    backAlphaAnim,
+                    scaleXAnim,
+                    scaleYAnim);
+            windowAnimatorSet.setDuration(hot ? (150 + 16 * visibleCount) : Math.min(360, 240 + 14 * visibleCount));
             windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
                     windowAnimatorSet = null;
+                    animContent.setScaleX(1.0f);
+                    animContent.setScaleY(1.0f);
                     ViewGroup viewGroup = (ViewGroup) getContentView();
                     ActionBarPopupWindowLayout content = null;
                     if (viewGroup instanceof ActionBarPopupWindowLayout) {
@@ -1127,6 +1172,12 @@ public class ActionBarPopupWindow extends PopupWindow {
                         }
                         child.setAlpha(child.isEnabled() ? 1f : 0.5f);
                     }
+                }
+
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    animContent.setScaleX(1.0f);
+                    animContent.setScaleY(1.0f);
                 }
             });
             windowAnimatorSet.start();
@@ -1201,9 +1252,15 @@ public class ActionBarPopupWindow extends PopupWindow {
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
                 windowAnimatorSet.setDuration(dismissAnimationDuration);
             } else {
+                final boolean fromBottom = content != null && content.shownFromBottom;
+                viewGroup.setPivotX(viewGroup.getWidth() * 0.5f);
+                viewGroup.setPivotY(fromBottom ? viewGroup.getHeight() : 0f);
                 windowAnimatorSet.playTogether(
-                        ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 5 : -5)),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.88f),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.86f),
+                        ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp(fromBottom ? 8 : -8)),
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
+                windowAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT);
                 windowAnimatorSet.setDuration(dismissAnimationDuration);
             }
 
