@@ -1850,6 +1850,10 @@ public class Theme {
             return null;
         }
 
+        default Drawable getWallpaperDrawable() {
+            return null;
+        }
+
         default Paint getPaint(String paintKey) {
             return Theme.getThemePaint(paintKey);
         }

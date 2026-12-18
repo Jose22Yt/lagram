@@ -15,6 +15,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.ChatBackgroundDrawable;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 
 /**
@@ -83,6 +84,13 @@ public final class LagramWallpaperBubbleBlur {
     }
 
     private static BitmapShader getOrBuildShader(Drawable wallpaper, int viewportW, int viewportH) {
+        if (wallpaper instanceof ChatBackgroundDrawable) {
+            Drawable unwrapped = ((ChatBackgroundDrawable) wallpaper).getDrawable(false);
+            if (unwrapped == null) {
+                return null;
+            }
+            wallpaper = unwrapped;
+        }
         final int drawableId = System.identityHashCode(wallpaper);
         final int contentSig;
         if (wallpaper instanceof BitmapDrawable) {

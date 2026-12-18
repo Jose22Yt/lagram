@@ -49,6 +49,11 @@ public class MessageDrawable extends Drawable {
     private Paint glassBorderPaint;
     private Paint wallpaperBlurPaint;
     private Paint ios27TintPaint;
+    private Drawable wallpaperOverride;
+
+    public void setWallpaperOverride(Drawable wallpaper) {
+        this.wallpaperOverride = wallpaper;
+    }
     private LinearGradient glassSheenShader;
     private LinearGradient glassBorderShader;
     private final Matrix glassMatrix = new Matrix();
@@ -673,7 +678,13 @@ public class MessageDrawable extends Drawable {
         boolean ios27Drawn = false;
         if (useGlass && paintToUse == null && overrideColor == null
                 && LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
-            Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
+            Drawable wallpaper = wallpaperOverride;
+            if (wallpaper == null && resourcesProvider != null) {
+                wallpaper = resourcesProvider.getWallpaperDrawable();
+            }
+            if (wallpaper == null) {
+                wallpaper = Theme.getCachedWallpaperNonBlocking();
+            }
             int bgW = currentBackgroundWidth > 0 ? currentBackgroundWidth : AndroidUtilities.displaySize.x;
             int bgH = currentBackgroundHeight > 0 ? currentBackgroundHeight : AndroidUtilities.displaySize.y;
             if (wallpaper != null && bgW > 0 && bgH > 0) {

@@ -17424,6 +17424,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     h = view.getMeasuredHeight();
                 }
             }
+            if (org.telegram.messenger.LagramConfig.glassMessages
+                    && org.telegram.messenger.LagramConfig.glassMessagesStyle == org.telegram.messenger.LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+                drawable.setWallpaperOverride(resourcesProvider != null ? resourcesProvider.getWallpaperDrawable() : null);
+            }
             drawable.setTop((int) ((fromParent ? getY() : getTop()) + parentViewTopOffset), w, h, (int) parentViewTopOffset, blurredViewTopOffset, blurredViewBottomOffset, pinnedTop, pinnedBottom || transitionParams.changePinnedBottomProgress != 1);
             drawable.setBotButtonsBottom(hasInlineBotButtons());
         }
@@ -17441,6 +17445,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 w = view.getMeasuredWidth();
                 h = view.getMeasuredHeight();
             }
+        }
+        if (org.telegram.messenger.LagramConfig.glassMessages
+                && org.telegram.messenger.LagramConfig.glassMessagesStyle == org.telegram.messenger.LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
+            drawable.setWallpaperOverride(resourcesProvider != null ? resourcesProvider.getWallpaperDrawable() : null);
         }
         drawable.setTop((int) (parentViewTopOffset + offset), w, h, (int) parentViewTopOffset, blurredViewTopOffset, blurredViewBottomOffset, pinnedTop, pinnedBottom || transitionParams.changePinnedBottomProgress != 1);
         drawable.setBotButtonsBottom(hasInlineBotButtons());
