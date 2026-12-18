@@ -337,8 +337,14 @@ public class FileUploadOperation {
                     uploadChunkSize = chunkSize;
                 }
                 maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
-                // Native adaptive parallel uploads: full speed on normal networks, conservative on slow networks.
-                if (!slowNetwork) {
+                // Native adaptive parallel uploads: full speed when cool, throttled when warm/hot to reduce modem & CPU heat.
+                if (LagramThermalController.isHot()) {
+                    uploadConnectionsCount = 2;
+                    maxRequestsCount = Math.min(maxRequestsCount, 4);
+                } else if (LagramThermalController.isWarm()) {
+                    uploadConnectionsCount = 4;
+                    maxRequestsCount = Math.min(maxRequestsCount, 6);
+                } else if (!slowNetwork) {
                     uploadConnectionsCount = ConnectionsManager.UploadConnectionsCountPremium;
                     maxRequestsCount = Math.max(maxRequestsCount, 8);
                 } else {

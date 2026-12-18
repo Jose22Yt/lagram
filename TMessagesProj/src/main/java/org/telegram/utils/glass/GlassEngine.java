@@ -124,6 +124,7 @@ public class GlassEngine {
     public void setRoot(View root) {
         if (rootView != root) {
             if (rootView != null) {
+                rootView.removeCallbacks(scrollBlurFlushRunnable);
                 ViewOnPostDrawListener.removeListener(rootView, onPostDrawListener);
             }
             if (root != null) {
@@ -202,6 +203,13 @@ public class GlassEngine {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 scrollGenerationId++;
+                if (newState == RecyclerView.SCROLL_STATE_IDLE && pendingScrollBlurFlush) {
+                    pendingScrollBlurFlush = false;
+                    otherGenerationId++;
+                    if (rootView != null && rootView.isAttachedToWindow()) {
+                        rootView.postInvalidateOnAnimation();
+                    }
+                }
             }
 
             @Override
@@ -321,6 +329,17 @@ public class GlassEngine {
     }
 
     private long lastScrollGenerationId;
+    private long lastScrollBlurUpdateMs;
+    private boolean pendingScrollBlurFlush;
+    private final Runnable scrollBlurFlushRunnable = () -> {
+        if (pendingScrollBlurFlush) {
+            pendingScrollBlurFlush = false;
+            otherGenerationId++;
+            if (rootView != null && rootView.isAttachedToWindow()) {
+                rootView.postInvalidateOnAnimation();
+            }
+        }
+    };
 
     private long lastScrollEdgesGenerationId;
 
@@ -447,6 +466,44 @@ public class GlassEngine {
                 FLAG_INVALIDATED_POSITIONS | FLAG_INVALIDATED_OTHER | FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE);
             final boolean invalidateScroll = blurOn && (BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL)
                 || BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES));
+
+            if (invalidateScroll && !invalidateAll && !hasInvalidatedDrawables
+                    && !BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES)) {
+                final long minIntervalMs = org.telegram.messenger.LagramThermalController.getBlurScrollMinIntervalMs();
+                if (minIntervalMs > 0L) {
+                    final long now = android.os.SystemClock.uptimeMillis();
+                    if ((now - lastScrollBlurUpdateMs) < minIntervalMs) {
+                        if (!pendingScrollBlurFlush) {
+                            pendingScrollBlurFlush = true;
+                            if (rootView != null && rootView.isAttachedToWindow()) {
+                                rootView.removeCallbacks(scrollBlurFlushRunnable);
+                                rootView.postDelayed(scrollBlurFlushRunnable, minIntervalMs);
+                            }
+                        }
+                        return;
+                    }
+                    lastScrollBlurUpdateMs = now;
+                    if (pendingScrollBlurFlush) {
+                        pendingScrollBlurFlush = false;
+                        if (rootView != null) {
+                            rootView.removeCallbacks(scrollBlurFlushRunnable);
+                        }
+                    }
+                } else if (pendingScrollBlurFlush) {
+                    pendingScrollBlurFlush = false;
+                    if (rootView != null) {
+                        rootView.removeCallbacks(scrollBlurFlushRunnable);
+                    }
+                }
+            } else if (invalidateAll || invalidateScroll) {
+                lastScrollBlurUpdateMs = android.os.SystemClock.uptimeMillis();
+                if (pendingScrollBlurFlush) {
+                    pendingScrollBlurFlush = false;
+                    if (rootView != null) {
+                        rootView.removeCallbacks(scrollBlurFlushRunnable);
+                    }
+                }
+            }
 
             if (flags != 0 && (blurOn || invalidateAll)) {
                 Trace.beginSection("G.Listeners");
@@ -691,17 +748,25 @@ public class GlassEngine {
 
     private static volatile GlassSettings glassSettings;
     private static int glassSettingsGenerationId;
+    private static boolean lastRawBlur;
+    private static boolean lastPowerSaverApplied;
 
     private static void checkGlassSettings() {
         final GlassSettings cached = glassSettings;
         final boolean isHarmonyInBlurModeFast = org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
-        if (cached != null && cached.isHarmonyInBlurMode == isHarmonyInBlurModeFast) {
+        final boolean rawBlur = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        final boolean powerSaverApplied = LiteMode.isPowerSaverApplied();
+        if (cached != null
+                && cached.isHarmonyInBlurMode == isHarmonyInBlurModeFast
+                && lastRawBlur == rawBlur
+                && lastPowerSaverApplied == powerSaverApplied) {
             return;
         }
-        final boolean rawBlur = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        lastRawBlur = rawBlur;
+        lastPowerSaverApplied = powerSaverApplied;
         final boolean isLiquidGlassEnabled = LagramGlassPolicy.liquidEnabled(Build.VERSION.SDK_INT, rawBlur, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
         final boolean isBlurEnabled = !isLiquidGlassEnabled && LagramGlassPolicy.blurEnabled(Build.VERSION.SDK_INT, rawBlur);
-        final boolean isHarmonyInBlurMode = org.telegram.messenger.LagramConfig.harmonyLightInBlurMode;
+        final boolean isHarmonyInBlurMode = isHarmonyInBlurModeFast;
 
         final boolean glassSettingsInvalidated = glassSettings == null
             || glassSettings.isBlurEnabled != isBlurEnabled

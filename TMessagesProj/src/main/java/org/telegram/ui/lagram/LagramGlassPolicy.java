@@ -7,7 +7,8 @@ public final class LagramGlassPolicy {
     public static boolean supportsBackdropBlur(int sdkInt) { return sdkInt >= 31; }
 
     public static boolean blurEnabled(int sdkInt, boolean telegramBlurEnabled) {
-        return supportsBackdropBlur(sdkInt);
+        return supportsBackdropBlur(sdkInt)
+                && (!org.telegram.messenger.LiteMode.isPowerSaverApplied() || telegramBlurEnabled);
     }
 
     public static boolean liquidEnabled(int sdkInt, boolean telegramBlurEnabled, boolean telegramLiquidEnabled) {

@@ -197,6 +197,7 @@ public class ApplicationLoader extends Application {
         applicationInited = true;
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
         LagramConfig.ensureLoaded();
+        LagramThermalController.init(applicationContext);
 
         try {
             LocaleController.getInstance(); //TODO improve
@@ -484,7 +485,6 @@ public class ApplicationLoader extends Application {
             try {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 org.telegram.ui.Components.blur3.drawable.GlassRimRenderer.clearCache();
-                org.telegram.ui.Components.blur3.drawable.GlassLabPixels.clearCache();
             } catch (Throwable ignore) {
             }
         }

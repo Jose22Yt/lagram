@@ -300,11 +300,14 @@ public class FileLoadOperation {
 
     private void updateParams() {
         final boolean slowNetwork = ApplicationLoader.isConnectionSlow();
-        if (!forceSmallChunk && (!slowNetwork || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get())) {
+        final boolean thermalHot = LagramThermalController.isHot();
+        final boolean thermalWarm = LagramThermalController.isWarm();
+        maxDownloadRequestsAnimation = thermalHot ? 2 : (thermalWarm ? 4 : 6);
+        if (!forceSmallChunk && !thermalHot && (!slowNetwork || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get())) {
             downloadChunkSizeBig = 1024 * 512;
-            maxDownloadRequests = 8;
-            downloadConnectionsCount = 4;
-            maxDownloadRequestsBig = 8;
+            maxDownloadRequests = thermalWarm ? 6 : 8;
+            downloadConnectionsCount = thermalWarm ? 3 : 4;
+            maxDownloadRequestsBig = thermalWarm ? 6 : 8;
         } else {
             downloadChunkSizeBig = 1024 * 128;
             maxDownloadRequests = 4;
@@ -861,9 +864,13 @@ public class FileLoadOperation {
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             boolean slowNetwork = ApplicationLoader.isConnectionSlow();
-            if (slowNetwork) {
+            if (slowNetwork || LagramThermalController.isHot()) {
                 downloadConnectionsCount = 2;
                 int byteBudget = (premium ? 8 : 4) * 1024 * 1024;
+                currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
+            } else if (LagramThermalController.isWarm()) {
+                downloadConnectionsCount = 3;
+                int byteBudget = (premium ? 12 : 6) * 1024 * 1024;
                 currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
             } else {
                 downloadConnectionsCount = 4;

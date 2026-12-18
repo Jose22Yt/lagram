@@ -35,6 +35,7 @@ public class DownscaleScrollableNoiseSuppressor {
     private int lastAppliedLiquidWarp = -1;
     private int lastAppliedBlurWarp = -1;
     private int lastAppliedBlurTwist = -1;
+    private int lastThermalBlurScale = -1;
     private int cachedBlurSatPercent = 100;
     private RenderEffect cachedBlurSatEffect;
 
@@ -67,7 +68,9 @@ public class DownscaleScrollableNoiseSuppressor {
 
     private void syncBlurTuningIfNeeded() {
         final int ver = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
-        if (lastBlurTuningVersion == ver) {
+        final int thermalScale = isLiquidGlassEnabled ? 8 : org.telegram.messenger.LagramThermalController.getBlurScale();
+        final boolean scaleChanged = !isLiquidGlassEnabled && lastThermalBlurScale != thermalScale;
+        if (lastBlurTuningVersion == ver && !scaleChanged) {
             return;
         }
         lastBlurTuningVersion = ver;
@@ -80,14 +83,23 @@ public class DownscaleScrollableNoiseSuppressor {
         } else {
             final int warp = org.telegram.messenger.LagramConfig.glassSpatialCoreWarp;
             final int twist = org.telegram.messenger.LagramConfig.glassSpatialTwist;
-            if (lastAppliedBlurWarp == warp && lastAppliedBlurTwist == twist) {
+            if (!scaleChanged && lastAppliedBlurWarp == warp && lastAppliedBlurTwist == twist) {
                 return;
             }
             lastAppliedBlurWarp = warp;
             lastAppliedBlurTwist = twist;
+            lastThermalBlurScale = thermalScale;
         }
         for (int a = 0; a < rectRenderNodes.size(); a++) {
-            rectRenderNodes.get(a).applyBlurTuning();
+            final SourcePart part = rectRenderNodes.get(a);
+            if (scaleChanged && part.renderNodesForBlur != null) {
+                part.renderNodesForBlur.setScale(thermalScale, thermalScale);
+                part.lastHash = 0;
+            }
+            part.applyBlurTuning();
+            if (scaleChanged && part.renderNode.hasDisplayList()) {
+                part.invalidate();
+            }
         }
         lastHash = 0;
         hasLostDisplayLists = true;
@@ -546,13 +558,17 @@ public class DownscaleScrollableNoiseSuppressor {
                 renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
                 applyBlurTuning();
             } else if (simpleMode) {
+                final int blurScale = org.telegram.messenger.LagramThermalController.getBlurScale();
+                lastThermalBlurScale = blurScale;
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
-                renderNodesForBlur.setScale(4, 4);
+                renderNodesForBlur.setScale(blurScale, blurScale);
                 renderNodesForGlass = null;
                 applyBlurTuning();
             } else {
+                final int blurScale = org.telegram.messenger.LagramThermalController.getBlurScale();
+                lastThermalBlurScale = blurScale;
                 renderNodesForBlur = new DownscaledRenderNode("blur", 1);
-                renderNodesForBlur.setScale(4, 4);
+                renderNodesForBlur.setScale(blurScale, blurScale);
                 renderNodesForGlass = null;
                 applyBlurTuning();
             }

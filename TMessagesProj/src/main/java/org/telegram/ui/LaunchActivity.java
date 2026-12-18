@@ -8780,7 +8780,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private static void trimLagramMemoryCaches() {
-        org.telegram.ui.Components.blur3.drawable.GlassLabPixels.clearCache();
         org.telegram.ui.Components.blur3.drawable.GlassRimRenderer.clearCache();
         org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
         org.telegram.ui.QrShare.QrGlass.clearCache();

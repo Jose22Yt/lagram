@@ -1541,7 +1541,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
                 checkStopHeavyOperations(newState);
                 if (Build.VERSION.SDK_INT >= 35) {
-                    final boolean wantHigh = LagramConfig.highRefreshRateScroll && newState != SCROLL_STATE_IDLE;
+                    final boolean wantHigh = LagramConfig.highRefreshRateScroll
+                            && org.telegram.messenger.LagramThermalController.allowHighRefreshRateScroll()
+                            && newState != SCROLL_STATE_IDLE;
                     if (wantHigh != highFrameRateActive) {
                         highFrameRateActive = wantHigh;
                         setRequestedFrameRate(wantHigh ? View.REQUESTED_FRAME_RATE_CATEGORY_HIGH : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
@@ -1581,12 +1583,19 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                 if (Build.VERSION.SDK_INT >= 35 && LagramConfig.highRefreshRateScroll && (dx != 0 || dy != 0)) {
-                    // Keep a 2400 px/s floor while actively scrolling/decelerating so LTPO VRR panels
-                    // do not prematurely step down from 120Hz to 60Hz during the tail of a fling.
-                    float velocity = Math.max(2400f, (Math.abs(dx) + Math.abs(dy)) * Math.max(60f, AndroidUtilities.screenRefreshRate));
-                    if (Math.abs(velocity - lastContentVelocity) > 800f) {
-                        lastContentVelocity = velocity;
-                        setFrameContentVelocity(velocity);
+                    if (org.telegram.messenger.LagramThermalController.allowHighRefreshRateScroll()) {
+                        // Adaptive LTPO VRR floor: 2400 px/s when cold, 1200 px/s when warm, off when hot
+                        // so a thermally throttled GPU delivers steady 60–90Hz instead of janky 120Hz drops.
+                        final float floor = org.telegram.messenger.LagramThermalController.getScrollMinVelocityFloor();
+                        float velocity = Math.max(floor, (Math.abs(dx) + Math.abs(dy)) * Math.max(60f, AndroidUtilities.screenRefreshRate));
+                        if (Math.abs(velocity - lastContentVelocity) > 800f) {
+                            lastContentVelocity = velocity;
+                            setFrameContentVelocity(velocity);
+                        }
+                    } else if (highFrameRateActive) {
+                        highFrameRateActive = false;
+                        lastContentVelocity = -1f;
+                        setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
                     }
                 }
                 if (onScrollListener != null) {
