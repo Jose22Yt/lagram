@@ -31659,6 +31659,15 @@ public class ChatActivity extends BaseFragment implements
             if (contentView != null) {
                 contentView.invalidate();
             }
+            if (chatListView != null) {
+                chatListView.invalidate();
+                for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
+                    View child = chatListView.getChildAt(i);
+                    if (child != null) {
+                        child.invalidate();
+                    }
+                }
+            }
         }
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {

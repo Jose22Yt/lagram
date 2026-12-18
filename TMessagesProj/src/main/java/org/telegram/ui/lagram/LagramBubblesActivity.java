@@ -43,6 +43,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     private UItem alphaItem, radiusItem;
     private boolean pendingAlphaSave;
     private boolean pendingRadiusSave;
+    private boolean bubbleVisualDirty;
     private final Runnable flushSliderPrefsRunnable = this::flushPendingSliderPrefs;
 
     private void scheduleSliderPrefsFlush() {
@@ -66,6 +67,10 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     public void onPause() {
         super.onPause();
         flushPendingSliderPrefs();
+        if (bubbleVisualDirty) {
+            bubbleVisualDirty = false;
+            LagramConfig.liquidGlassTuningVersion++;
+        }
     }
 
     @Override
@@ -118,6 +123,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     }
 
     private void notifyBubbleVisualChanged(boolean geometryChanged, boolean updateAdapter) {
+        bubbleVisualDirty = true;
         if (updateAdapter && listView != null && listView.adapter != null) {
             listView.adapter.update(true);
         }
@@ -194,6 +200,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                         int prevPreset = LagramConfig.getBubbleGlassPreset();
                         LagramConfig.glassMessagesAlpha = Math.max(20, Math.min(100, value));
                         pendingAlphaSave = true;
+                        bubbleVisualDirty = true;
                         scheduleSliderPrefsFlush();
                         refreshPreview(false);
                         if (LagramConfig.getBubbleGlassPreset() != prevPreset
@@ -213,6 +220,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                     if (value == SharedConfig.bubbleRadius) return;
                     SharedConfig.bubbleRadius = value;
                     pendingRadiusSave = true;
+                    bubbleVisualDirty = true;
                     scheduleSliderPrefsFlush();
                     refreshPreview(true);
                 }
@@ -244,7 +252,6 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                         if (target == LagramConfig.glassMessagesStyle) return;
                         LagramConfig.setGlassMessagesStyle(target);
                         notifyBubbleVisualChanged(false, true);
-                        getNotificationCenter().postNotificationName(org.telegram.messenger.NotificationCenter.updateInterfaces, 0);
                     }
             ));
         }
