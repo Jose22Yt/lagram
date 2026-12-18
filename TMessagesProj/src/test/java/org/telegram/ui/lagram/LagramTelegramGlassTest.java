@@ -36,6 +36,7 @@ public class LagramTelegramGlassTest {
         AndroidUtilities.density = 3;
         Preferences.blur = false;
         Preferences.liquid = false;
+        Preferences.powerSaver = false;
     }
 
     @Implements(value=AndroidUtilities.class, isInAndroidSdk=false)
@@ -44,10 +45,13 @@ public class LagramTelegramGlassTest {
     public static class Palette { @Implementation protected static void __staticInitializer__() {} }
     @Implements(value=LiteMode.class, isInAndroidSdk=false)
     public static class Preferences {
-        static boolean blur, liquid;
+        static boolean blur, liquid, powerSaver;
         @Implementation protected static void __staticInitializer__() {}
         @Implementation protected static boolean isEnabled(int flag) {
             return flag == LiteMode.FLAG_CHAT_BLUR ? blur : flag == LiteMode.FLAG_LIQUID_GLASS && liquid;
+        }
+        @Implementation protected static boolean isPowerSaverApplied() {
+            return powerSaver;
         }
     }
 

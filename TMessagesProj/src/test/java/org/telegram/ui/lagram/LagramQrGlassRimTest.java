@@ -43,6 +43,7 @@ public class LagramQrGlassRimTest {
     public static class PreferencesBootstrap {
         @Implementation protected static void __staticInitializer__() {}
         @Implementation protected static boolean isEnabled(int flag) { return false; }
+        @Implementation protected static boolean isPowerSaverApplied() { return false; }
     }
 
     @Test public void realPlayerCirclesAndQueueSearchUseTheAttachedRimAndHonorAlpha() {

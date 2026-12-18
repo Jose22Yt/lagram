@@ -392,6 +392,14 @@ public class LagramConfigTest {
             assertEquals(preset != 3, LagramConfig.showBubbleTails);
             assertTrue(LagramConfig.glassMessagesBorder);
         }
+        assertTrue(LagramConfig.applyBubbleGlassPreset(5));
+        assertEquals(5, LagramConfig.getBubbleGlassPreset());
+        assertTrue(LagramConfig.glassMessages);
+        assertTrue(LagramConfig.glassMessagesBorder);
+        assertTrue(LagramConfig.showBubbleTails);
+        assertEquals(LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER, LagramConfig.glassMessagesStyle);
+        assertEquals(48, LagramConfig.glassMessagesAlpha);
+
         LagramConfig.applyBubbleGlassPreset(0);
         LagramConfig.setGlassMessagesAlpha(69);
         assertEquals(-1, LagramConfig.getBubbleGlassPreset());
