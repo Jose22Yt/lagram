@@ -32,8 +32,8 @@ public final class LagramSettingsTransfer {
     public static final String FILE_EXTENSION = ".settings";
     public static final int MAX_SETTINGS_FILE_BYTES = 512 * 1024;
 
-    private static boolean pendingRead;
-    private static boolean applying;
+    private static volatile boolean pendingRead;
+    private static volatile boolean applying;
 
     private LagramSettingsTransfer() {
     }
@@ -174,11 +174,20 @@ public final class LagramSettingsTransfer {
                 cacheDir.mkdirs();
             }
             File outFile = new File(cacheDir, DEFAULT_FILENAME);
+            File tmpFile = new File(cacheDir, DEFAULT_FILENAME + ".tmp");
             String json = LagramConfig.exportBackupFileJson();
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-            try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
+            try (FileOutputStream fos = new FileOutputStream(tmpFile, false)) {
                 fos.write(bytes);
                 fos.flush();
+            }
+            if (!tmpFile.renameTo(outFile)) {
+                try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
+                    fos.write(bytes);
+                    fos.flush();
+                }
+                //noinspection ResultOfMethodCallIgnored
+                tmpFile.delete();
             }
             return outFile;
         } catch (Throwable e) {
@@ -193,6 +202,7 @@ public final class LagramSettingsTransfer {
     public static void restartLagram(Activity activity) {
         Context ctx = activity != null ? activity : ApplicationLoader.applicationContext;
         if (ctx == null) {
+            applying = false;
             return;
         }
         try {
@@ -205,11 +215,17 @@ public final class LagramSettingsTransfer {
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 ctx.startActivity(launch);
             }
+            if (activity != null && !activity.isFinishing()) {
+                activity.finishAffinity();
+            }
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        android.os.Process.killProcess(android.os.Process.myPid());
-        Runtime.getRuntime().exit(0);
+        // Brief handoff delay so Android 14-17 / HyperOS ATMS commits the restart task before process exit
+        AndroidUtilities.runOnUIThread(() -> {
+            android.os.Process.killProcess(android.os.Process.myPid());
+            Runtime.getRuntime().exit(0);
+        }, 150);
     }
 
     private static String readFileBounded(File file, int maxBytes) {
