@@ -197,26 +197,19 @@ public final class PearlV4 {
     private void drawLiquidGpu(Canvas canvas, RectF pillBody, float pillRadius,
                                float circleCx, float circleCy, float circleR,
                                float kMeta, boolean night, float alpha) {
-        drawLiquidGpu(canvas, pillBody, pillRadius, circleCx, circleCy, circleR, circleR, circleR, kMeta, night, alpha, false);
-    }
-
-    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    private void drawLiquidGpu(Canvas canvas, RectF pillBody, float pillRadius,
-                               float rightCx, float rightCy, float rightR, float rightHx, float rightHy,
-                               float kMeta, boolean night, float alpha, boolean vertical) {
         if (sharedLiquidGpuRenderer == null) {
             sharedLiquidGpuRenderer = new LiquidGpuRenderer();
         }
         final float shPad = 14f;
         liquidBounds.set(
-                Math.min(pillBody.left, rightCx - rightHx) - shPad,
-                Math.min(pillBody.top, rightCy - rightHy) - 6f,
-                Math.max(pillBody.right, rightCx + rightHx) + shPad,
-                Math.max(pillBody.bottom, rightCy + rightHy) + shPad + 4f
+                Math.min(pillBody.left, circleCx - circleR) - shPad,
+                Math.min(pillBody.top, circleCy - circleR) - 6f,
+                Math.max(pillBody.right, circleCx + circleR) + shPad,
+                Math.max(pillBody.bottom, circleCy + circleR) + shPad + 4f
         );
         ((LiquidGpuRenderer) sharedLiquidGpuRenderer).draw(
                 canvas, liquidBounds, pillBody, pillRadius,
-                rightCx, rightCy, rightR, rightHx, rightHy, kMeta, night, alpha, vertical
+                circleCx, circleCy, circleR, kMeta, night, alpha
         );
     }
 
@@ -523,7 +516,6 @@ public final class PearlV4 {
         private static final String AGSL =
                 "uniform float4 uPill;\n" +
                 "uniform float4 uRight;\n" +
-                "uniform float2 uRightHalf;\n" +
                 "uniform float4 uParams;\n" +
                 "float sdRoundedBox(float2 p, float2 c, float2 b, float r) {\n" +
                 "    float2 q = abs(p - c) - b + float2(r);\n" +
@@ -541,16 +533,13 @@ public final class PearlV4 {
                 "    return max(a, b) + h * h * h * k * (1.0 / 6.0);\n" +
                 "}\n" +
                 "float2 mapLiquidWithNeck(float2 p) {\n" +
-                "    float cap = abs(uRight.w);\n" +
-                "    float dPill = sdRoundedBox(p, uPill.xy, uPill.zw, cap);\n" +
-                "    float dRight = sdRoundedBox(p, uRight.xy, uRightHalf, uRight.z);\n" +
+                "    float dPill = sdRoundedBox(p, uPill.xy, uPill.zw, uRight.w);\n" +
+                "    float dRight = length(p - uRight.xy) - uRight.z;\n" +
                 "    float k = uParams.x;\n" +
                 "    float dRaw = smin(dPill, dRight, k);\n" +
                 "    float neck = k > 0.001 ? clamp(1.0 - abs(dPill - dRight) / (k * 1.45), 0.0, 1.0) : 0.0;\n" +
                 "    float kc = min(4.2, k * 0.24) * neck * neck;\n" +
-                "    float minX = min(uPill.x - uPill.z, uRight.x - uRightHalf.x);\n" +
-                "    float maxX = max(uPill.x + uPill.z, uRight.x + uRightHalf.x);\n" +
-                "    float dClamp = uRight.w >= 0.0 ? (abs(p.y - uPill.y) - uPill.w) : max(minX - p.x, p.x - maxX);\n" +
+                "    float dClamp = abs(p.y - uPill.y) - uPill.w;\n" +
                 "    return float2(smax(dRaw, dClamp, kc), neck);\n" +
                 "}\n" +
                 "float mapLiquid(float2 p) {\n" +
@@ -634,8 +623,8 @@ public final class PearlV4 {
         }
 
         void draw(Canvas canvas, RectF bounds, RectF pillBody, float pillRadius,
-                  float rightCx, float rightCy, float rightR, float rightHx, float rightHy,
-                  float kMeta, boolean night, float alpha, boolean vertical) {
+                  float circleCx, float circleCy, float circleR,
+                  float kMeta, boolean night, float alpha) {
             final float w = bounds.width();
             final float h = bounds.height();
             if (w < 1f || h < 1f) {
@@ -648,11 +637,9 @@ public final class PearlV4 {
             final float pillHx = pillBody.width() * 0.5f;
             final float pillHy = pillBody.height() * 0.5f;
             final float cap = Math.max(1f, Math.min(Math.min(pillHx, pillHy), pillRadius));
-            final float clampedRightR = Math.max(1f, Math.min(Math.min(rightHx, rightHy), rightR));
 
             shader.setFloatUniform("uPill", pillCx, pillCy, pillHx, pillHy);
-            shader.setFloatUniform("uRight", rightCx - ox, rightCy - oy, clampedRightR, vertical ? -cap : cap);
-            shader.setFloatUniform("uRightHalf", rightHx, rightHy);
+            shader.setFloatUniform("uRight", circleCx - ox, circleCy - oy, Math.max(1f, circleR), cap);
             shader.setFloatUniform("uParams", Math.max(0f, kMeta), night ? alpha : -alpha, w, h);
 
             canvas.save();
