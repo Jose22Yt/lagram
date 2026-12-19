@@ -73,7 +73,6 @@ import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.utils.glass.source.GlassSourceCrossfade;
-import org.telegram.ui.MainTabsLayout;
 
 import java.util.ArrayList;
 
@@ -1065,7 +1064,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 });
                 actionModeAnimation.playTogether(alphaUpdate);
             }
-            startLagramLiquidTransition();
             actionModeAnimation.setDuration(200);
             actionModeAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -1231,7 +1229,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             });
             actionModeAnimation.playTogether(alphaUpdate);
         }
-        startLagramLiquidTransition();
         actionModeAnimation.setDuration(200);
         actionModeAnimation.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -1451,7 +1448,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         });
 
-        startLagramLiquidTransition();
         searchVisibleAnimator.setDuration(150).start();
 
         if (backButtonImageView != null) {
@@ -2243,9 +2239,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     protected void onDetachedFromWindow() {
-        removeCallbacks(lagramLiquidTicker);
-        lagramLiquidRunning = false;
-        lagramLiquidWallProgress = 0f;
         super.onDetachedFromWindow();
         attached = false;
         updateAttachState();
@@ -2392,44 +2385,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private final org.telegram.ui.lagram.LagramChatHeaderBadge chatHeaderBadge = new org.telegram.ui.lagram.LagramChatHeaderBadge();
-    private final android.graphics.RectF lagramLiquidLeft = new android.graphics.RectF();
-    private final android.graphics.RectF lagramLiquidCenter = new android.graphics.RectF();
-    private final android.graphics.RectF lagramLiquidRight = new android.graphics.RectF();
-    private static final long LAGRAM_LIQUID_DURATION_MS = 220L;
-    private long lagramLiquidStartMs;
-    private boolean lagramLiquidRunning;
-    private float lagramLiquidWallProgress;
-    private final Runnable lagramLiquidTicker = new Runnable() {
-        @Override
-        public void run() {
-            if (!lagramLiquidRunning || !isAttachedToWindow()) {
-                lagramLiquidRunning = false;
-                lagramLiquidWallProgress = 0f;
-                return;
-            }
-            final long elapsed = android.os.SystemClock.uptimeMillis() - lagramLiquidStartMs;
-            if (elapsed >= LAGRAM_LIQUID_DURATION_MS) {
-                lagramLiquidRunning = false;
-                lagramLiquidWallProgress = 0f;
-                invalidate();
-                return;
-            }
-            lagramLiquidWallProgress = Math.max(0.01f, Math.min(0.99f, elapsed / (float) LAGRAM_LIQUID_DURATION_MS));
-            invalidate();
-            postOnAnimation(this);
-        }
-    };
-    private void startLagramLiquidTransition() {
-        if (!glassMode || !isAttachedToWindow()) {
-            return;
-        }
-        removeCallbacks(lagramLiquidTicker);
-        lagramLiquidStartMs = android.os.SystemClock.uptimeMillis();
-        lagramLiquidRunning = true;
-        lagramLiquidWallProgress = 0.01f;
-        invalidate();
-        postOnAnimation(lagramLiquidTicker);
-    }
     private boolean separatedChatHeader;
     private int separatedChatHeaderUnread = -1;
 
@@ -2626,14 +2581,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
-        final float rawHeaderExpand = Math.max(searchFactor, actionModeFactor);
-        final float headerExpandFactor = lagramLiquidRunning ? lagramLiquidWallProgress : rawHeaderExpand;
-        final boolean headerLiquidActive = glassMode && glassDrawable != null && !glassOnlyBack
-                && drawGlassTitle && !doNotDrawCenterGlass
-                && headerExpandFactor > 0.005f && headerExpandFactor < 0.995f;
-        final float headerLiquidBlend = headerLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerExpandFactor) : 0f;
-        final int headerStaticAlpha = 255;
-        lagramLiquidCenter.setEmpty();
+        final float headerExpandFactor = Math.max(searchFactor, actionModeFactor);
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
@@ -2641,14 +2589,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);
                 if (!doNotDrawCenterGlass) {
-                    if (headerStaticAlpha > 0) {
-                        glassDrawable.setAlpha(headerStaticAlpha);
-                        glassDrawable.draw(canvas);
-                        glassDrawable.setAlpha(255);
-                    }
-                    if (headerLiquidActive) {
-                        lagramLiquidCenter.set(titleLeft + p, t + p, titleLeft + titleWidth - p, b - p);
-                    }
+                    glassDrawable.draw(canvas);
                 }
             } else {
                 final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
@@ -2685,71 +2626,22 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {
-                    if (headerStaticAlpha > 0) {
-                        glassDrawable.setAlpha(headerStaticAlpha);
-                        glassDrawable.draw(canvas);
-                        glassDrawable.setAlpha(255);
-                    }
-                    if (headerLiquidActive) {
-                        lagramLiquidCenter.set(left + p, t + p, right - p, b - p);
-                    }
+                    glassDrawable.draw(canvas);
                 }
             }
         }
-        final float headerLiquidMorph = !lagramLiquidCenter.isEmpty() ? headerExpandFactor : 0f;
-        final boolean headerLiquidDraw = headerLiquidMorph > 0.005f && headerLiquidMorph < 0.995f;
-        final float headerLiquidBlendOuter = headerLiquidDraw ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(headerLiquidMorph) : 0f;
-        final int headerOuterStaticAlpha = 255;
-        final boolean drawBackPill = glassDrawableBack != null && hasBackButton;
-        if (drawBackPill) {
+        if (glassDrawableBack != null && hasBackButton) {
             glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
-            if (headerOuterStaticAlpha > 0) {
-                glassDrawableBack.setAlpha(headerOuterStaticAlpha);
-                glassDrawableBack.draw(canvas);
-                glassDrawableBack.setAlpha(255);
-            }
+            glassDrawableBack.draw(canvas);
         }
-        final boolean drawMenuPill = glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay();
-        if (drawMenuPill) {
+        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
-            final int menuBaseAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
-            final int menuDrawAlpha = menuBaseAlpha;
+            final int menuDrawAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
             if (menuDrawAlpha > 0) {
                 glassDrawableMenu.setAlpha(menuDrawAlpha);
                 glassDrawableMenu.draw(canvas);
                 glassDrawableMenu.setAlpha(255);
             }
-        }
-        if (headerLiquidDraw) {
-            final float visT = t + p;
-            final float visB = b - p;
-            if (drawBackPill) {
-                lagramLiquidLeft.set(p, visT, s + p + chatHeaderBackExtraWidth(), visB);
-            } else {
-                lagramLiquidLeft.setEmpty();
-            }
-            if (drawMenuPill) {
-                lagramLiquidRight.set(getWidth() - Math.max(s, menuWidth) - p, visT, getWidth() - p, visB);
-            } else {
-                lagramLiquidRight.setEmpty();
-            }
-            float minGap = Float.POSITIVE_INFINITY;
-            if (drawBackPill && !lagramLiquidCenter.isEmpty()) {
-                minGap = Math.min(minGap, Math.max(0f, lagramLiquidCenter.left - lagramLiquidLeft.right));
-            }
-            if (drawMenuPill && !lagramLiquidCenter.isEmpty()) {
-                minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
-            }
-            final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
-            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(headerLiquidMorph, dp(38f), gapPx);
-            final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
-                    canvas,
-                    drawBackPill ? lagramLiquidLeft : null,
-                    lagramLiquidCenter,
-                    drawMenuPill ? lagramLiquidRight : null,
-                    s * 0.5f, kMeta, night, headerLiquidBlendOuter * 0.96f
-            );
         }
 
         if (blurredBackground && actionBarColor != Color.TRANSPARENT) {

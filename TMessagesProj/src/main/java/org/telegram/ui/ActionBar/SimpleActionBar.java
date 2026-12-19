@@ -102,44 +102,6 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     private BlurredBackgroundDrawable glassBack;
     private BlurredBackgroundDrawable lagramGlassTitle;
-    private final RectF lagramLiquidLeft = new RectF();
-    private final RectF lagramLiquidCenter = new RectF();
-    private final RectF lagramLiquidRight = new RectF();
-    private static final long LAGRAM_LIQUID_DURATION_MS = 220L;
-    private long lagramLiquidStartMs;
-    private boolean lagramLiquidRunning;
-    private float lagramLiquidWallProgress;
-    private final Runnable lagramLiquidTicker = new Runnable() {
-        @Override
-        public void run() {
-            if (!lagramLiquidRunning || !isAttachedToWindow()) {
-                lagramLiquidRunning = false;
-                lagramLiquidWallProgress = 0f;
-                return;
-            }
-            final long elapsed = android.os.SystemClock.uptimeMillis() - lagramLiquidStartMs;
-            if (elapsed >= LAGRAM_LIQUID_DURATION_MS) {
-                lagramLiquidRunning = false;
-                lagramLiquidWallProgress = 0f;
-                invalidate();
-                return;
-            }
-            lagramLiquidWallProgress = Math.max(0.01f, Math.min(0.99f, elapsed / (float) LAGRAM_LIQUID_DURATION_MS));
-            invalidate();
-            postOnAnimation(this);
-        }
-    };
-    private void startLagramLiquidTransition() {
-        if (!isAttachedToWindow()) {
-            return;
-        }
-        removeCallbacks(lagramLiquidTicker);
-        lagramLiquidStartMs = android.os.SystemClock.uptimeMillis();
-        lagramLiquidRunning = true;
-        lagramLiquidWallProgress = 0.01f;
-        invalidate();
-        postOnAnimation(lagramLiquidTicker);
-    }
     private boolean drawTitlePill = true;
     private BlurredBackgroundDrawable glassMenu;
     private BlurredBackgroundDrawable glassDone;
@@ -572,27 +534,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         animationsAllowed = attached;
 
         final int p = dp(6);
-        final float rawSimpleExpand = Math.max(getSearchFactor(), getActionModeFactor());
-        final float simpleExpand = lagramLiquidRunning ? lagramLiquidWallProgress : rawSimpleExpand;
-        final boolean simpleLiquidActive = glassMenu != null && simpleExpand > 0.005f && simpleExpand < 0.995f;
-        final float simpleLiquidBlend = simpleLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(simpleExpand) : 0f;
-        final float simpleStaticScale = 1f;
-        lagramLiquidLeft.setEmpty();
-        lagramLiquidCenter.setEmpty();
-        lagramLiquidRight.setEmpty();
 
         if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
-            if (simpleLiquidActive && backButton.getAlpha() > 0.25f) {
-                lagramLiquidLeft.set(cx - hw, cy - hh, cx + hw, cy + hh);
-            }
-            final int backAlpha = Math.round(255 * backButton.getAlpha() * simpleStaticScale);
-            if (backAlpha > 0) {
-                glassBack.setAlpha(backAlpha);
-                glassBack.draw(canvas);
-            }
+            glassBack.setAlpha((int) (255 * backButton.getAlpha()));
+            glassBack.draw(canvas);
         }
 
         if (glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
@@ -644,14 +592,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                     glassMenu.setRadius(radius);
                 }
                 glassMenu.setBounds((int) menuPillRect.left - p, (int) menuPillRect.top - p, (int) menuPillRect.right + p, (int) menuPillRect.bottom + p);
-                if (simpleLiquidActive && !pillInOverlay && (alpha * menuPillAlpha) > 0.25f) {
-                    lagramLiquidRight.set(menuPillRect);
-                }
-                final int menuDrawAlpha = Math.round(getGlassAlphaUnderMenu(pillInOverlay, (int) (255 * alpha * menuPillAlpha)) * (pillInOverlay ? 1f : simpleStaticScale));
-                if (menuDrawAlpha > 0) {
-                    glassMenu.setAlpha(menuDrawAlpha);
-                    glassMenu.draw(canvas);
-                }
+                glassMenu.setAlpha(getGlassAlphaUnderMenu(pillInOverlay, (int) (255 * alpha * menuPillAlpha)));
+                glassMenu.draw(canvas);
             }
         }
 
@@ -665,38 +607,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float titleGlassAlpha = computeTitlePill(titlePillRect);
             if (titleGlassAlpha > 0.01f && titlePillRect.width() > 0) {
                 lagramGlassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
-                if (simpleLiquidActive && titleGlassAlpha > 0.25f) {
-                    lagramLiquidCenter.set(titlePillRect);
-                }
-                final int titleDrawAlpha = Math.round(255 * titleGlassAlpha * simpleStaticScale);
-                if (titleDrawAlpha > 0) {
-                    lagramGlassTitle.setAlpha(titleDrawAlpha);
-                    lagramGlassTitle.draw(canvas);
-                }
+                lagramGlassTitle.setAlpha((int) (255 * titleGlassAlpha));
+                lagramGlassTitle.draw(canvas);
             }
-        }
-
-        if (simpleLiquidActive && (!lagramLiquidLeft.isEmpty() || !lagramLiquidCenter.isEmpty() || !lagramLiquidRight.isEmpty())) {
-            float minGap = Float.POSITIVE_INFINITY;
-            if (!lagramLiquidLeft.isEmpty() && !lagramLiquidCenter.isEmpty()) {
-                minGap = Math.min(minGap, Math.max(0f, lagramLiquidCenter.left - lagramLiquidLeft.right));
-            }
-            if (!lagramLiquidCenter.isEmpty() && !lagramLiquidRight.isEmpty()) {
-                minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidCenter.right));
-            }
-            if (!lagramLiquidLeft.isEmpty() && lagramLiquidCenter.isEmpty() && !lagramLiquidRight.isEmpty()) {
-                minGap = Math.min(minGap, Math.max(0f, lagramLiquidRight.left - lagramLiquidLeft.right));
-            }
-            final float gapPx = minGap == Float.POSITIVE_INFINITY ? 0f : minGap;
-            final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(simpleExpand, dp(38f), gapPx);
-            final boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
-                    canvas,
-                    lagramLiquidLeft.isEmpty() ? null : lagramLiquidLeft,
-                    lagramLiquidCenter.isEmpty() ? null : lagramLiquidCenter,
-                    lagramLiquidRight.isEmpty() ? null : lagramLiquidRight,
-                    dp(23), kMeta, night, simpleLiquidBlend * 0.96f
-            );
         }
 
         super.dispatchDraw(canvas);
@@ -1213,9 +1126,6 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     @Override
     protected void onDetachedFromWindow() {
-        removeCallbacks(lagramLiquidTicker);
-        lagramLiquidRunning = false;
-        lagramLiquidWallProgress = 0f;
         super.onDetachedFromWindow();
         attached = false;
         animationsAllowed = false;
@@ -1607,9 +1517,6 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (searchField != null && searchFieldVisible) {
             AndroidUtilities.hideKeyboard(searchField);
         }
-        if (animated) {
-            startLagramLiquidTransition();
-        }
         actionModeAnimator.setValue(true, animated && isAnimationsAllowed());
         applyFactors();
         backButton.setActionMode(true, animated && isAnimationsAllowed());
@@ -1622,7 +1529,6 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         actionModeVisible = false;
         actionMode.hideAllPopupMenus();
-        startLagramLiquidTransition();
         actionModeAnimator.setValue(false, isAnimationsAllowed());
         applyFactors();
         backButton.setActionMode(false, isAnimationsAllowed());
@@ -1716,9 +1622,6 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             AndroidUtilities.showKeyboard(searchField);
         }
         updateSearchInterpolator();
-        if (animated) {
-            startLagramLiquidTransition();
-        }
         searchAnimator.setValue(true, animated && isAnimationsAllowed());
         applyFactors();
         if (listener != null) {
@@ -1797,7 +1700,6 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             AndroidUtilities.hideKeyboard(searchField);
         }
         updateSearchInterpolator();
-        startLagramLiquidTransition();
         searchAnimator.setValue(false, isAnimationsAllowed());
         applyFactors();
         if (listener != null) {

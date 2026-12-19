@@ -423,7 +423,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
             // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
-            backgroundColor = Color.TRANSPARENT;
+            // When blur is off and staticSource has no color backing, supply a solid no-effects surface.
+            backgroundColor = (!getGlassSettings().isBlurEnabled && !(unwrap(staticSource) instanceof GlassSourceColor))
+                    ? org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(labDark, false)
+                    : Color.TRANSPARENT;
             strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
             outlineWidth = 0;
             final int pad = boundProps.padding;
@@ -1471,6 +1474,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private float lastShadowRadius = -1f, lastShadowDx, lastShadowDy;
         private int lastShadowColor;
         private int lastOutlineShadowColor;
+        private int lastOuterW = -1, lastOuterH = -1;
         private int lastFillW = -1, lastFillH = -1, lastFillDownsample = -1;
         private float lastFillTx = Float.NaN, lastFillTy = Float.NaN;
         private float lastFillSL = Float.NaN, lastFillST = Float.NaN, lastFillSR = Float.NaN, lastFillSB = Float.NaN;
@@ -1561,14 +1565,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (!b.isEmpty()) {
                 final int nw = b.width();
                 final int nh = b.height();
-                final boolean sizeChanged = nw != lastFillW || nh != lastFillH;
-                if (sizeChanged) {
-                    lastFillW = nw;
-                    lastFillH = nh;
-                    renderNodeFill.setPosition(0, 0, lastFillW, lastFillH);
-                    renderNode.setPosition(0, 0, lastFillW, lastFillH);
-                    lastFillSource = null;
-                    lastFillSourceLayoutVersion = -1L;
+                if (nw != lastOuterW || nh != lastOuterH) {
+                    lastOuterW = nw;
+                    lastOuterH = nh;
+                    renderNode.setPosition(0, 0, nw, nh);
                 }
                 renderNode.setOutline(outline);
                 renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow());
@@ -1811,6 +1811,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             renderNode.discardDisplayList();
             renderNodeFill.discardDisplayList();
             outerRecordedValid = false;
+            lastOuterW = -1;
+            lastOuterH = -1;
             lastFillW = -1;
             lastFillH = -1;
             lastFillDownsample = -1;

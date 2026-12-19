@@ -1770,7 +1770,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private final RectF rectF = new RectF();
-        private final RectF lockLiquidRect = new RectF();
         public final RectF onceRect = new RectF();
 
         private long lastUpdateTime;
@@ -1963,25 +1962,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                 dy = maxTranslationDy;
             }
             float s = (1f - hidePause) * controlsScale * (1f - exitProgress2) * slideToCancelLockProgress;
-            final boolean lockLiquidActive = useGlassDesign && s > 0.005f && s < 0.995f;
-            final float lockLiquidBlend = lockLiquidActive ? org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(s) : 0f;
-            if (lockLiquidActive) {
-                final float pivotY = lockMiddleY + dy;
-                final float halfW = dpf2(18) * s;
-                final float scaledTop = pivotY + (lockY + dy - pivotY) * s;
-                final float scaledBottom = pivotY + (lockY + dy + lockSize - pivotY) * s;
-                lockLiquidRect.set(cx - halfW, scaledTop, cx + halfW, scaledBottom);
-                if (lockLiquidRect.width() >= 2f && lockLiquidRect.height() >= 2f) {
-                    final float anchorCy = lockClipBottom + dp(22);
-                    final float anchorR = dpf2(20);
-                    final float vertGap = Math.max(0f, (anchorCy - anchorR) - lockLiquidRect.bottom);
-                    final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(s, dpf2(32f), vertGap);
-                    final boolean night = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_windowBackgroundWhite)) < 0.5f;
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidVerticalBridge(
-                            canvas, lockLiquidRect, halfW, cx, anchorCy, anchorR, kMeta, night, lockLiquidBlend * 0.94f
-                    );
-                }
-            }
             canvas.scale(s, s, cx, lockMiddleY + dy);
 
             rectF.set(cx - dpf2(18), lockY + dy, cx + dpf2(18), lockY + dy + lockSize);
