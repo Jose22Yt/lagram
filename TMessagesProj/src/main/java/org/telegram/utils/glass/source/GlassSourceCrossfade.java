@@ -42,6 +42,17 @@ public final class GlassSourceCrossfade implements GlassSource, BlurredBackgroun
         return progress;
     }
 
+    @Nullable
+    public GlassSource getActiveSteadySource() {
+        if (progress <= 0f) {
+            return from;
+        }
+        if (progress >= 1f) {
+            return to;
+        }
+        return null;
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
         if (progress < 1f) {

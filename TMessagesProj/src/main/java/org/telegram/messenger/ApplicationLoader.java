@@ -295,7 +295,7 @@ public class ApplicationLoader extends Application {
                     MessagesController.getInstance(a).putUser(user, true);
                 }
             }
-        }, 250);
+        }, 1000);
         AndroidUtilities.runOnUIThread(() -> {
             MediaController.getInstance();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -303,7 +303,7 @@ public class ApplicationLoader extends Application {
                     DownloadController.getInstance(a);
                 }
             }
-            }, 400);
+            }, 650);
         AndroidUtilities.runOnUIThread(() -> {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 if (UserConfig.getInstance(a).getCurrentUser() != null) {
@@ -359,19 +359,29 @@ public class ApplicationLoader extends Application {
         }
         LagramCrashReporter.install(this);
         LagramConfig.preloadAsync(this);
-        // Kick off Android's async SharedPreferences XML loaders in parallel with NativeLoader.initNativeLibs().
-        try {
-            final Context preloadCtx = applicationContext != null ? applicationContext : this;
-            preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("emoji", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("camera", Context.MODE_PRIVATE);
-        } catch (Throwable ignore) {
-        }
+        // Kick off Android's SharedPreferences XML loaders on a background thread so we don't trigger 30+ stat() DiskReadViolations on Main Thread.
+        final Context preloadCtx = applicationContext != null ? applicationContext : this;
+        new Thread(() -> {
+            try {
+                // Use favorable priority for the 5 large startup XMLs so Main Thread does not suffer
+                // priority inversion on SharedPreferencesImpl.awaitLoadedLocked().
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE);
+                preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("drafts", Context.MODE_PRIVATE);
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("emoji", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("langconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("chatthemeconfig_0", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("emojithemes_config_0", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("recent_reactions_0", Context.MODE_PRIVATE);
+            } catch (Throwable ignore) {
+            }
+        }, "LagramPrefsWarmup").start();
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
@@ -445,6 +455,24 @@ public class ApplicationLoader extends Application {
 
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService, 500);
 
+        // Start opening the active account's SQLite cache in parallel with Activity creation so
+        // cold-start chats are ready as soon as LaunchActivity inflates DialogsActivity.
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                SharedConfig.loadConfig();
+                UserConfig.getInstance(0).loadConfig();
+                final int activeAcc = (UserConfig.selectedAccount >= 0 && UserConfig.selectedAccount < UserConfig.MAX_ACCOUNT_COUNT)
+                        ? UserConfig.selectedAccount
+                        : 0;
+                if (activeAcc != 0) {
+                    UserConfig.getInstance(activeAcc).loadConfig();
+                }
+                if (UserConfig.getInstance(activeAcc).isClientActivated()) {
+                    MessagesStorage.getInstance(activeAcc);
+                }
+            } catch (Throwable ignore) {
+            }
+        });
         Utilities.globalQueue.postRunnable(LauncherIconController::tryFixLauncherIconIfNeeded);
         ProxyRotationController.init();
 

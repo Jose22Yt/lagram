@@ -120,8 +120,8 @@ public class ThanosEffect extends TextureView {
                     drawThread.kill();
                     drawThread = null;
                 }
-                drawThread = new DrawingThread(surface, ThanosEffect.this::invalidate, ThanosEffect.this::destroy, width, height);
-                drawThread.isEmulator = EmuDetector.with(getContext()).detect();
+                final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
+                drawThread = new DrawingThread(appContext, surface, ThanosEffect.this::invalidate, ThanosEffect.this::destroy, width, height);
                 if (!toSet.isEmpty()) {
                     for (int i = 0; i < toSet.size(); ++i) {
                         ToSet toSetObj = toSet.get(i);
@@ -247,7 +247,7 @@ public class ThanosEffect extends TextureView {
                 found = true;
             }
         }
-        if (!found) {
+        if (!found && drawThread != null) {
             drawThread.cancel(view);
         }
     }
@@ -272,16 +272,19 @@ public class ThanosEffect extends TextureView {
 
     private static class DrawingThread extends DispatchQueue {
 
+        private final Context appContext;
         private boolean isEmulator;
+        private boolean initialized;
         private AtomicBoolean alive = new AtomicBoolean(true);
         private final SurfaceTexture surfaceTexture;
         private final Runnable invalidate;
         private Runnable destroy;
         private int width, height;
 
-        public DrawingThread(SurfaceTexture surfaceTexture, Runnable invalidate, Runnable destroy, int width, int height) {
+        public DrawingThread(Context appContext, SurfaceTexture surfaceTexture, Runnable invalidate, Runnable destroy, int width, int height) {
             super("ThanosEffect.DrawingThread", false);
 
+            this.appContext = appContext;
             this.surfaceTexture = surfaceTexture;
             this.invalidate = invalidate;
             this.destroy = destroy;
@@ -289,6 +292,9 @@ public class ThanosEffect extends TextureView {
             this.height = height;
 
             start();
+            // Run EGL/GLES31 init on the GL Looper instead of before super.run(), so
+            // DispatchQueue.syncLatch releases immediately and never stalls the UI thread.
+            postRunnable(this::initOnGlThread);
         }
 
         public final static int DO_DRAW = 0;
@@ -333,10 +339,16 @@ public class ThanosEffect extends TextureView {
             }
         }
 
-        @Override
-        public void run() {
+        private void initOnGlThread() {
+            if (!alive.get() || initialized) {
+                return;
+            }
             try {
+                if (appContext != null) {
+                    isEmulator = EmuDetector.with(appContext).detect();
+                }
                 init();
+                initialized = true;
             } catch (Exception e) {
                 FileLog.e(e);
                 for (int i = 0; i < toAddAnimations.size(); ++i) {
@@ -359,7 +371,6 @@ public class ThanosEffect extends TextureView {
                 }
                 toAddAnimations.clear();
             }
-            super.run();
         }
 
         public void requestDraw() {
@@ -389,6 +400,9 @@ public class ThanosEffect extends TextureView {
             }
             this.width = width;
             this.height = height;
+            if (!initialized) {
+                return;
+            }
             GLES31.glViewport(0, 0, width, height);
             GLES31.glUniform2f(sizeHandle, width, height);
         }
@@ -601,7 +615,7 @@ public class ThanosEffect extends TextureView {
 
         private boolean drawnAnimations = false;
         private void draw() {
-            if (!alive.get()) return;
+            if (!alive.get() || !initialized) return;
 
             GLES31.glClear(GLES31.GL_COLOR_BUFFER_BIT);
 
@@ -755,6 +769,21 @@ public class ThanosEffect extends TextureView {
         }
 
         private void addAnimationInternal(Animation animation) {
+            if (!alive.get()) {
+                if (animation.bitmap != null && !animation.bitmap.isRecycled()) {
+                    animation.bitmap.recycle();
+                    animation.bitmap = null;
+                }
+                if (animation.startCallback != null) {
+                    AndroidUtilities.runOnUIThread(animation.startCallback);
+                }
+                animation.done(true);
+                return;
+            }
+            if (!initialized) {
+                toAddAnimations.add(animation);
+                return;
+            }
             GLES31.glGenTextures(1, animation.texture, 0);
             GLES20.glBindTexture(GL10.GL_TEXTURE_2D, animation.texture[0]);
             GLES20.glTexParameteri(GL10.GL_TEXTURE_2D, GL10.GL_TEXTURE_MIN_FILTER, GL10.GL_LINEAR);

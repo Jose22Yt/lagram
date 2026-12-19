@@ -711,7 +711,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 && UserConfig.getInstance(currentAccount).isClientActivated()
                 && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
             final int accountToWait = currentAccount;
-            final long waitUntil = SystemClock.uptimeMillis() + 250L;
+            final long waitUntil = SystemClock.uptimeMillis() + 120L;
             final ViewTreeObserver vto = contentRoot.getViewTreeObserver();
             final Runnable safetyRelease = contentRoot::invalidate;
             vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -734,7 +734,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     return true;
                 }
             });
-            contentRoot.postDelayed(safetyRelease, 270L);
+            contentRoot.postDelayed(safetyRelease, 140L);
         }
 
         // A locked app still prepares its key immediately. Without a passcode,

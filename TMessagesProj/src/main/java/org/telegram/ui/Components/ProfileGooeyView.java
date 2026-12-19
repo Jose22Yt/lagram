@@ -302,25 +302,41 @@ public class ProfileGooeyView extends FrameLayout {
             blackNodePaint.setBlendMode(BlendMode.SRC_IN);
         }
 
+        private float lastEffectIntensity = Float.NaN;
+        private float lastBlurNodeRadius = Float.NaN;
+        private boolean colorFilterInstalled;
+
         @Override
         public void setIntensity(float intensity) {
+            if (!colorFilterInstalled) {
+                colorFilterInstalled = true;
+                filter.setColorFilter(new ColorMatrixColorFilter(new float[] {
+                    1f, 0f, 0f, 0f, 0f,
+                    0f, 1f, 0f, 0f, 0f,
+                    0f, 0f, 1f, 0f, 0f,
+                    0f, 0f, 0f, 51, 51 * -125
+                }));
+            }
+            if (lastEffectIntensity == intensity) {
+                return;
+            }
+            lastEffectIntensity = intensity;
             effectNode.setRenderEffect(RenderEffect.createBlurEffect(intensity, intensity, Shader.TileMode.CLAMP));
             effectNotchNode.setRenderEffect(RenderEffect.createBlurEffect(intensity, intensity, Shader.TileMode.CLAMP));
-            filter.setColorFilter(new ColorMatrixColorFilter(new float[] {
-                1f, 0f, 0f, 0f, 0f,
-                0f, 1f, 0f, 0f, 0f,
-                0f, 0f, 1f, 0f, 0f,
-                0f, 0f, 0f, 51, 51 * -125
-            }));
         }
 
         @Override
         public void setBlurIntensity(float blurIntensity) {
-            if (blurIntensity == 0) {
+            final float r = blurIntensity <= 0f ? 0f : (blurIntensity * intensity / factorMult);
+            if (!Float.isNaN(lastBlurNodeRadius) && (r == lastBlurNodeRadius || (r > 0f && lastBlurNodeRadius > 0f && Math.abs(r - lastBlurNodeRadius) < 0.05f))) {
+                return;
+            }
+            lastBlurNodeRadius = r;
+            if (r <= 0f) {
                 blurNode.setRenderEffect(null);
                 return;
             }
-            blurNode.setRenderEffect(RenderEffect.createBlurEffect(blurIntensity * intensity / factorMult, blurIntensity * intensity / factorMult, Shader.TileMode.DECAL));
+            blurNode.setRenderEffect(RenderEffect.createBlurEffect(r, r, Shader.TileMode.DECAL));
         }
 
         private final RectF wholeOptimized = new RectF();

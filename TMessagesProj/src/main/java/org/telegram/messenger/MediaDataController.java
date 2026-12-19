@@ -158,6 +158,8 @@ public class MediaDataController extends BaseController {
         return localInstance;
     }
 
+    private int draftsLoadGeneration;
+
     public MediaDataController(int num) {
         super(num);
 
@@ -166,54 +168,116 @@ public class MediaDataController extends BaseController {
         } else {
             draftPreferences = ApplicationLoader.applicationContext.getSharedPreferences("drafts" + currentAccount, Activity.MODE_PRIVATE);
         }
-        final ArrayList<TLRPC.Message> replyMessageOwners = new ArrayList<>();
-        Map<String, ?> values = draftPreferences.getAll();
-        for (Map.Entry<String, ?> entry : values.entrySet()) {
+        final int loadGen = draftsLoadGeneration;
+        final SharedPreferences prefsRef = draftPreferences;
+        Utilities.globalQueue.postRunnable(() -> {
+            final LongSparseArray<LongSparseArray<TLRPC.DraftMessage>> loadedDrafts = new LongSparseArray<>();
+            final LongSparseArray<LongSparseArray<TLRPC.Message>> loadedDraftMessages = new LongSparseArray<>();
+            final ArrayList<TLRPC.Message> replyMessageOwners = new ArrayList<>();
             try {
-                String key = entry.getKey();
-                long did = Utilities.parseLong(key);
-                byte[] bytes = Utilities.hexToBytes((String) entry.getValue());
-                SerializedData serializedData = new SerializedData(bytes);
-                boolean isThread = false;
-                if (key.startsWith("r_") || (isThread = key.startsWith("rt_"))) {
-                    TLRPC.Message message = TLRPC.Message.TLdeserialize(serializedData, serializedData.readInt32(true), true);
-                    if (message != null) {
-                        message.readAttachPath(serializedData, getUserConfig().clientUserId);
-                        LongSparseArray<TLRPC.Message> threads = draftMessages.get(did);
-                        if (threads == null) {
-                            threads = new LongSparseArray<>();
-                            draftMessages.put(did, threads);
+                Map<String, ?> values = prefsRef.getAll();
+                if (values != null && !values.isEmpty()) {
+                    final long selfUserId = getUserConfig().clientUserId;
+                    for (Map.Entry<String, ?> entry : values.entrySet()) {
+                        try {
+                            String key = entry.getKey();
+                            long did = Utilities.parseLong(key);
+                            byte[] bytes = Utilities.hexToBytes((String) entry.getValue());
+                            SerializedData serializedData = new SerializedData(bytes);
+                            boolean isThread = false;
+                            if (key.startsWith("r_") || (isThread = key.startsWith("rt_"))) {
+                                TLRPC.Message message = TLRPC.Message.TLdeserialize(serializedData, serializedData.readInt32(true), true);
+                                if (message != null) {
+                                    message.readAttachPath(serializedData, selfUserId);
+                                    LongSparseArray<TLRPC.Message> threads = loadedDraftMessages.get(did);
+                                    if (threads == null) {
+                                        threads = new LongSparseArray<>();
+                                        loadedDraftMessages.put(did, threads);
+                                    }
+                                    int threadId = isThread ? Utilities.parseInt(key.substring(key.lastIndexOf('_') + 1)) : 0;
+                                    threads.put(threadId, message);
+                                    if (message.reply_to != null) {
+                                        replyMessageOwners.add(message);
+                                    }
+                                }
+                            } else {
+                                TLRPC.DraftMessage draftMessage = TLRPC.DraftMessage.TLdeserialize(serializedData, serializedData.readInt32(true), true);
+                                if (draftMessage != null) {
+                                    LongSparseArray<TLRPC.DraftMessage> threads = loadedDrafts.get(did);
+                                    if (threads == null) {
+                                        threads = new LongSparseArray<>();
+                                        loadedDrafts.put(did, threads);
+                                    }
+                                    long threadId = key.startsWith("t_") ? Utilities.parseLong(key.substring(key.lastIndexOf('_') + 1)) : 0;
+                                    threads.put(threadId, draftMessage);
+                                }
+                            }
+                            serializedData.cleanup();
+                        } catch (Exception e) {
+                            //ignore
                         }
-                        int threadId = isThread ? Utilities.parseInt(key.substring(key.lastIndexOf('_') + 1)) : 0;
-                        threads.put(threadId, message);
-                        if (message.reply_to != null) {
-                            replyMessageOwners.add(message);
-                        }
-                    }
-                } else {
-                    TLRPC.DraftMessage draftMessage = TLRPC.DraftMessage.TLdeserialize(serializedData, serializedData.readInt32(true), true);
-                    if (draftMessage != null) {
-                        LongSparseArray<TLRPC.DraftMessage> threads = drafts.get(did);
-                        if (threads == null) {
-                            threads = new LongSparseArray<>();
-                            drafts.put(did, threads);
-                        }
-                        long threadId = key.startsWith("t_") ? Utilities.parseLong(key.substring(key.lastIndexOf('_') + 1)) : 0;
-                        threads.put(threadId, draftMessage);
                     }
                 }
-                serializedData.cleanup();
-            } catch (Exception e) {
-                //igonre
+            } catch (Throwable ignore) {
             }
-        }
-        loadRepliesOfDraftReplies(replyMessageOwners);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (loadGen != draftsLoadGeneration) {
+                    return;
+                }
+                boolean changed = false;
+                for (int i = 0, n = loadedDraftMessages.size(); i < n; i++) {
+                    long did = loadedDraftMessages.keyAt(i);
+                    LongSparseArray<TLRPC.Message> srcThreads = loadedDraftMessages.valueAt(i);
+                    LongSparseArray<TLRPC.Message> dstThreads = draftMessages.get(did);
+                    if (dstThreads == null) {
+                        draftMessages.put(did, srcThreads);
+                        changed = true;
+                    } else {
+                        for (int j = 0, m = srcThreads.size(); j < m; j++) {
+                            long tid = srcThreads.keyAt(j);
+                            if (dstThreads.get(tid) == null) {
+                                dstThreads.put(tid, srcThreads.valueAt(j));
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                for (int i = 0, n = loadedDrafts.size(); i < n; i++) {
+                    long did = loadedDrafts.keyAt(i);
+                    LongSparseArray<TLRPC.DraftMessage> srcThreads = loadedDrafts.valueAt(i);
+                    LongSparseArray<TLRPC.DraftMessage> dstThreads = drafts.get(did);
+                    if (dstThreads == null) {
+                        drafts.put(did, srcThreads);
+                        changed = true;
+                    } else {
+                        for (int j = 0, m = srcThreads.size(); j < m; j++) {
+                            long tid = srcThreads.keyAt(j);
+                            if (dstThreads.get(tid) == null) {
+                                dstThreads.put(tid, srcThreads.valueAt(j));
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                if (!replyMessageOwners.isEmpty()) {
+                    loadRepliesOfDraftReplies(replyMessageOwners);
+                }
+                if (changed) {
+                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                }
+            });
+        });
 
         loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
-        loadEmojiThemes();
-        loadRecentAndTopReactions(false);
-        loadAvatarConstructor(false);
-        loadAvatarConstructor(true);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (loadGen != draftsLoadGeneration) {
+                return;
+            }
+            loadEmojiThemes();
+            loadRecentAndTopReactions(false);
+            loadAvatarConstructor(false);
+            loadAvatarConstructor(true);
+        }, 600);
         ringtoneDataStore = new RingtoneDataStore(currentAccount);
 
         menuBotsUpdateDate = getMessagesController().getMainSettings().getInt("menuBotsUpdateDate", 0);
@@ -415,6 +479,7 @@ public class MediaDataController extends BaseController {
             getNotificationCenter().postNotificationName(NotificationCenter.reloadWebappsHints);
         });
 
+        draftsLoadGeneration++;
         drafts.clear();
         draftMessages.clear();
         draftPreferences.edit().clear().apply();

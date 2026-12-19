@@ -47,6 +47,7 @@ import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
 import org.telegram.utils.glass.source.GlassSourceColor;
+import org.telegram.utils.glass.source.GlassSourceCrossfade;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.utils.glass.source.GlassSourceWrapped;
 
@@ -133,6 +134,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public BlurredBackgroundDrawable setRadius(float radius) {
+        if (boundProps.radii[0] == radius && boundProps.radii[2] == radius
+                && boundProps.radii[4] == radius && boundProps.radii[6] == radius
+                && boundProps.shaderRadii[0] == radius && boundProps.shaderRadii[2] == radius
+                && boundProps.shaderRadii[4] == radius && boundProps.shaderRadii[6] == radius) {
+            return this;
+        }
         final boolean wasLab = labEnabled();
         Arrays.fill(boundProps.radii, radius);
         Arrays.fill(boundProps.shaderRadii, radius);
@@ -147,11 +154,21 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     public BlurredBackgroundDrawable setRadius(float topLeft, float topRight, float bottomRight, float bottomLeft) {
+        if (boundProps.radii[0] == topLeft && boundProps.radii[2] == topRight
+                && boundProps.radii[4] == bottomRight && boundProps.radii[6] == bottomLeft
+                && boundProps.shaderRadii[0] == topLeft && boundProps.shaderRadii[2] == topRight
+                && boundProps.shaderRadii[4] == bottomRight && boundProps.shaderRadii[6] == bottomLeft) {
+            return this;
+        }
         final boolean wasLab = labEnabled();
         boundProps.radii[0] = boundProps.radii[1] = topLeft;
         boundProps.radii[2] = boundProps.radii[3] = topRight;
         boundProps.radii[4] = boundProps.radii[5] = bottomRight;
         boundProps.radii[6] = boundProps.radii[7] = bottomLeft;
+        boundProps.shaderRadii[0] = boundProps.shaderRadii[1] = topLeft;
+        boundProps.shaderRadii[2] = boundProps.shaderRadii[3] = topRight;
+        boundProps.shaderRadii[4] = boundProps.shaderRadii[5] = bottomRight;
+        boundProps.shaderRadii[6] = boundProps.shaderRadii[7] = bottomLeft;
         boundProps.build();
 
         if (wasLab != labEnabled()) {
@@ -1674,11 +1691,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 GlassCaptureSourceCanvas.Source canvasSource = null;
                 GlassSourceRenderNode noiseSuppressorSource = null;
                 boolean pureRenderNodeSource = false;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && source instanceof GlassCaptureSourceCanvas.Source) {
-                    canvasSource = (GlassCaptureSourceCanvas.Source) source;
+                GlassSource effectiveSource = unwrap(source);
+                if (effectiveSource instanceof GlassSourceCrossfade) {
+                    final GlassSource steady = ((GlassSourceCrossfade) effectiveSource).getActiveSteadySource();
+                    if (steady != null) {
+                        effectiveSource = unwrap(steady);
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && effectiveSource instanceof GlassCaptureSourceCanvas.Source) {
+                    canvasSource = (GlassCaptureSourceCanvas.Source) effectiveSource;
                     sourceLayoutVersion = canvasSource.getChildNodeLayoutVersion();
-                } else if (source instanceof GlassSourceRenderNode) {
-                    final GlassSourceRenderNode rnSource = (GlassSourceRenderNode) source;
+                } else if (effectiveSource instanceof GlassSourceRenderNode) {
+                    final GlassSourceRenderNode rnSource = (GlassSourceRenderNode) effectiveSource;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         canvasSource = rnSource.getReusableCanvasSource();
                         if (canvasSource == null && rnSource.isReusableNoiseSuppressorSource()) {
@@ -1696,7 +1720,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 if ((canvasSource != null || noiseSuppressorSource != null || pureRenderNodeSource)
                         && !fillGeomChanged
                         && renderNodeFill.hasDisplayList()
-                        && lastFillSource == source
+                        && lastFillSource == effectiveSource
                         && lastFillSourceLayoutVersion == sourceLayoutVersion
                         && lastFillSL == sL && lastFillST == sT && lastFillSR == sR && lastFillSB == sB
                         && lastFillOriginX == originX && lastFillOriginY == originY) {
@@ -1721,7 +1745,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                         c.restore();
                     }
                     renderNodeFill.endRecording();
-                    lastFillSource = source;
+                    lastFillSource = effectiveSource;
                     lastFillSourceLayoutVersion = sourceLayoutVersion;
                     lastFillSL = sL;
                     lastFillST = sT;

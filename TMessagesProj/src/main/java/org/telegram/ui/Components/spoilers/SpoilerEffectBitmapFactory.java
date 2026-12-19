@@ -31,6 +31,7 @@ public class SpoilerEffectBitmapFactory {
 
     private final DispatchQueue dispatchQueue = new DispatchQueue("SpoilerEffectBitmapFactory", true, 3 * Process.THREAD_PRIORITY_LESS_FAVORABLE);
     private final PointsBuffer[] buffers = new PointsBuffer[SpoilerEffect.ALPHAS.length];
+    private final Paint[] softwareParticlePaints = new Paint[SpoilerEffect.ALPHAS.length];
     private final Buffer[] bitmapBuffers = new Buffer[2];
     private int currentBitmapBuffer = 0;
 
@@ -43,7 +44,7 @@ public class SpoilerEffectBitmapFactory {
     final int size;
 
     private SpoilerEffectBitmapFactory() {
-        int maxSize = SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_HIGH ? AndroidUtilities.dp(150) : AndroidUtilities.dp(100);
+        int maxSize = AndroidUtilities.dp(100);
         int size = (int) Math.min(Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) * 0.5f, maxSize);
         if (size < AndroidUtilities.dp(80)) {
             size = AndroidUtilities.dp(80);
@@ -51,6 +52,13 @@ public class SpoilerEffectBitmapFactory {
         this.size = size;
         for (int a = 0; a < buffers.length; a++) {
             buffers[a] = new PointsBuffer();
+            Paint p = new Paint();
+            p.setStrokeWidth(a == 0 ? AndroidUtilities.dp(1.4f) : AndroidUtilities.dp(1.2f));
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.SQUARE);
+            p.setAntiAlias(false);
+            p.setColor(Color.argb((int) (255 * SpoilerEffect.ALPHAS[a]), 255, 255, 255));
+            softwareParticlePaints[a] = p;
         }
     }
 
@@ -58,11 +66,12 @@ public class SpoilerEffectBitmapFactory {
         if (bitmapBuffers[0] == null) {
             bitmapBuffers[0] = new Buffer(size);
             shaderPaint = new Paint();
-            shaderSpoilerEffects = new ArrayList<>(10 * 10);
-            int step = (int) (size / 10f);
-            int particleCount = (int) (60 * (size / (float) AndroidUtilities.dp(200)));
-            for (int i = 0; i < 10; i++) {
-                for (int j = 0; j < 10; j++) {
+            final int grid = 7;
+            shaderSpoilerEffects = new ArrayList<>(grid * grid);
+            int step = (int) (size / (float) grid);
+            int particleCount = (int) (48 * (size / (float) AndroidUtilities.dp(200)));
+            for (int i = 0; i < grid; i++) {
+                for (int j = 0; j < grid; j++) {
                     SpoilerEffect shaderSpoilerEffect = new SpoilerEffect();
                     shaderSpoilerEffect.setSize(size);
                     shaderSpoilerEffect.setBounds(step * i, step * j - AndroidUtilities.dp(5), step * i + step +  AndroidUtilities.dp(3), step * j + step + AndroidUtilities.dp(5));
@@ -82,15 +91,17 @@ public class SpoilerEffectBitmapFactory {
         for (PointsBuffer buffer : buffers) {
             buffer.reset();
         }
-        for (int k = 0; k < 100; k++) {
+        for (int k = 0, n = shaderSpoilerEffects.size(); k < n; k++) {
             shaderSpoilerEffects.get(k).addPoints(buffers);
         }
-        shaderSpoilerEffects.get(0).drawPoints(canvas, buffers);
+        for (int a = 0; a < buffers.length; a++) {
+            buffers[a].draw(canvas, softwareParticlePaints[a]);
+        }
     }
 
     public void checkUpdate() {
         long time = System.currentTimeMillis();
-        if (time - lastUpdateTime > 32 && !isRunning) {
+        if (time - lastUpdateTime > 48 && !isRunning) {
             lastUpdateTime = time;
             isRunning = true;
             final int nextBitmapBuffer = (currentBitmapBuffer + 1) % 2;

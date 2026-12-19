@@ -1668,14 +1668,12 @@ public class SharedConfig {
         int totalCpuFreq = 0;
         int freqResolved = 0;
         for (int i = 0; i < cpuCount; i++) {
-            try {
-                RandomAccessFile reader = new RandomAccessFile(String.format(Locale.ENGLISH, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i), "r");
+            try (RandomAccessFile reader = new RandomAccessFile(String.format(Locale.ENGLISH, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i), "r")) {
                 String line = reader.readLine();
                 if (line != null) {
                     totalCpuFreq += Utilities.parseInt(line) / 1000;
                     freqResolved++;
                 }
-                reader.close();
             } catch (Throwable ignore) {}
         }
         int maxCpuFreq = freqResolved == 0 ? -1 : (int) Math.ceil(totalCpuFreq / (float) freqResolved);
@@ -1820,14 +1818,12 @@ public class SharedConfig {
             int totalCpuFreq = 0;
             int freqResolved = 0;
             for (int i = 0; i < cpuCount; i++) {
-                try {
-                    RandomAccessFile reader = new RandomAccessFile(String.format(Locale.ENGLISH, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i), "r");
+                try (RandomAccessFile reader = new RandomAccessFile(String.format(Locale.ENGLISH, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i), "r")) {
                     String line = reader.readLine();
                     if (line != null) {
                         totalCpuFreq += Utilities.parseInt(line) / 1000;
                         freqResolved++;
                     }
-                    reader.close();
                 } catch (Throwable ignore) {}
             }
             int maxCpuFreq = freqResolved == 0 ? -1 : (int) Math.ceil(totalCpuFreq / (float) freqResolved);

@@ -1572,23 +1572,65 @@ public class AndroidUtilities {
         return media ? documentMediaIcons[0] : documentIcons[0];
     }
 
+    private static final Object calcBitmapColorLock = new Object();
+    private static int lastCalcBitmapIdentity;
+    private static int lastCalcBitmapGenId;
+    private static int lastCalcBitmapColor;
+
     public static int calcBitmapColor(Bitmap bitmap) {
-        if (bitmap == null) {
+        if (bitmap == null || bitmap.isRecycled()) {
             return 0;
         }
+        final int identity = System.identityHashCode(bitmap);
+        final int genId = bitmap.getGenerationId();
+        synchronized (calcBitmapColorLock) {
+            if (identity == lastCalcBitmapIdentity && genId == lastCalcBitmapGenId) {
+                return lastCalcBitmapColor;
+            }
+        }
+        int bitmapColor = 0;
         try {
-            Bitmap b = Bitmap.createScaledBitmap(bitmap, 1, 1, true);
-            if (b != null) {
-                int bitmapColor = b.getPixel(0, 0);
-                if (bitmap != b) {
-                    b.recycle();
+            final int w = bitmap.getWidth();
+            final int h = bitmap.getHeight();
+            if (w > 0 && h > 0 && (Build.VERSION.SDK_INT < 26 || bitmap.getConfig() != Bitmap.Config.HARDWARE)) {
+                final int cols = Math.min(8, w);
+                final int rows = Math.min(8, h);
+                long rSum = 0, gSum = 0, bSum = 0;
+                int count = 0;
+                for (int y = 0; y < rows; y++) {
+                    final int py = (y * h + (h >> 1)) / rows;
+                    final int clampedY = py >= h ? h - 1 : py;
+                    for (int x = 0; x < cols; x++) {
+                        final int px = (x * w + (w >> 1)) / cols;
+                        final int clampedX = px >= w ? w - 1 : px;
+                        final int pxColor = bitmap.getPixel(clampedX, clampedY);
+                        rSum += (pxColor >> 16) & 0xff;
+                        gSum += (pxColor >> 8) & 0xff;
+                        bSum += pxColor & 0xff;
+                        count++;
+                    }
                 }
-                return bitmapColor;
+                if (count > 0) {
+                    bitmapColor = Color.rgb((int) (rSum / count), (int) (gSum / count), (int) (bSum / count));
+                }
+            } else {
+                Bitmap b = Bitmap.createScaledBitmap(bitmap, 1, 1, true);
+                if (b != null) {
+                    bitmapColor = b.getPixel(0, 0);
+                    if (bitmap != b) {
+                        b.recycle();
+                    }
+                }
             }
         } catch (Exception e) {
             FileLog.e(e);
         }
-        return 0;
+        synchronized (calcBitmapColorLock) {
+            lastCalcBitmapIdentity = identity;
+            lastCalcBitmapGenId = genId;
+            lastCalcBitmapColor = bitmapColor;
+        }
+        return bitmapColor;
     }
 
     public static int[] calcDrawableColor(Drawable drawable) {

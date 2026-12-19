@@ -36,9 +36,11 @@ import org.telegram.ui.Components.AnimatedFileDrawable;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
+import java.io.BufferedWriter;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -48,7 +50,30 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class FileLog {
-    private OutputStreamWriter streamWriter = null;
+    private Writer streamWriter = null;
+    private boolean flushScheduled = false;
+    private final Runnable flushRunnable = () -> {
+        flushScheduled = false;
+        try {
+            if (streamWriter != null) {
+                streamWriter.flush();
+            }
+        } catch (Exception ignore) {
+        }
+        try {
+            if (tlStreamWriter != null) {
+                tlStreamWriter.flush();
+            }
+        } catch (Exception ignore) {
+        }
+    };
+
+    private void scheduleFlush() {
+        if (!flushScheduled && logQueue != null) {
+            flushScheduled = true;
+            logQueue.postRunnable(flushRunnable, 1500);
+        }
+    }
     private FastDateFormat dateFormat = null;
     private FastDateFormat fileDateFormat = null;
     private DispatchQueue2 logQueue = null;
@@ -60,7 +85,7 @@ public class FileLog {
     private boolean initiing;
     public static boolean databaseIsMalformed = false;
 
-    private OutputStreamWriter tlStreamWriter = null;
+    private Writer tlStreamWriter = null;
     private File tlRequestsFile = null;
 
     private final static String tag = "tmessages";
@@ -151,7 +176,7 @@ public class FileLog {
                 logger.tlStreamWriter.write("\n");
                 logger.tlStreamWriter.write(res);
                 logger.tlStreamWriter.write("\n\n");
-                logger.tlStreamWriter.flush();
+                logger.scheduleFlush();
 
                 int priority = hasError ? Log.ERROR : Log.DEBUG;
                 Log.println(priority, mtproto_tag, metadata);
@@ -180,7 +205,7 @@ public class FileLog {
                 logger.tlStreamWriter.write("\n");
                 logger.tlStreamWriter.write(messageStr);
                 logger.tlStreamWriter.write("\n\n");
-                logger.tlStreamWriter.flush();
+                logger.scheduleFlush();
 
                 Log.d(mtproto_tag, "msgId=" + messageId + " account=" + account);
                 Log.d(mtproto_tag, messageStr);
@@ -344,12 +369,12 @@ public class FileLog {
             logQueue = new DispatchQueue2("logQueue");
             currentFile.createNewFile();
             FileOutputStream stream = new FileOutputStream(currentFile);
-            streamWriter = new OutputStreamWriter(stream);
+            streamWriter = new BufferedWriter(new OutputStreamWriter(stream), 16384);
             streamWriter.write("-----start log " + date + "-----\n");
             streamWriter.flush();
 
             FileOutputStream tlStream = new FileOutputStream(tlRequestsFile);
-            tlStreamWriter = new OutputStreamWriter(tlStream);
+            tlStreamWriter = new BufferedWriter(new OutputStreamWriter(tlStream), 16384);
             tlStreamWriter.write("-----start log " + date + "-----\n");
             tlStreamWriter.flush();
         } catch (Exception e) {
@@ -587,7 +612,7 @@ public class FileLog {
             getInstance().logQueue.postRunnable(() -> {
                 try {
                     getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " D/tmessages: " + message + "\n");
-                    getInstance().streamWriter.flush();
+                    getInstance().scheduleFlush();
                 } catch (Exception e) {
                     e.printStackTrace();
                     if (AndroidUtilities.isENOSPC(e)) {
@@ -608,7 +633,7 @@ public class FileLog {
             getInstance().logQueue.postRunnable(() -> {
                 try {
                     getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " W/tmessages: " + message + "\n");
-                    getInstance().streamWriter.flush();
+                    getInstance().scheduleFlush();
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
