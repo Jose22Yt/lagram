@@ -1037,24 +1037,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     public void selectTab(int position, boolean animated) {
         boolean selectionChanged = false;
-        GlassTabView oldSelectedTab = null;
-        GlassTabView newSelectedTab = null;
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
             boolean target = isTabMappedToPager(a, position);
-            if (tab.isTabSelected() && !target) {
-                oldSelectedTab = tab;
-            }
-            if (target) {
-                newSelectedTab = tab;
-            }
             if (tab.isTabSelected() != target) {
                 selectionChanged = true;
             }
             tab.setSelected(target, animated);
-        }
-        if (animated && selectionChanged && tabsView != null && oldSelectedTab != null && newSelectedTab != null) {
-            tabsView.startLagramTabLiquidTransition(oldSelectedTab, newSelectedTab);
         }
         if (selectionChanged && tabsView != null && org.telegram.messenger.LagramConfig.mainTabsLabelMode == org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             tabsView.requestLayout();

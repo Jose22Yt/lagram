@@ -512,106 +512,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem optionsItem;
     private org.telegram.ui.lagram.LagramHeaderSearchPillView lagramHeaderSearchPill;
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
-    private org.telegram.ui.ActionBar.MenuOverlayHost lagramOptionsMenuHost;
-    private static final long LAGRAM_SEARCH_LIQUID_DURATION_MS = 220L;
-    private long lagramSearchLiquidStartMs;
-    private boolean lagramSearchLiquidRunning;
-    private boolean lagramSearchLiquidOpening;
-    private float lagramSearchLiquidProgress;
-    private boolean lagramSearchLiquidDrawnThisFrame;
-    private final RectF lagramSearchFromRect = new RectF();
-    private final RectF lagramSearchToRect = new RectF();
-    private final RectF lagramSearchMorphRect = new RectF();
-    private final RectF lagramSearchOptionsRect = new RectF();
-    private final int[] lagramSearchTmpLoc = new int[2];
-    private final int[] lagramSearchRootLoc = new int[2];
-    private final Runnable lagramSearchLiquidTicker = new Runnable() {
-        @Override
-        public void run() {
-            if (!lagramSearchLiquidRunning || fragmentView == null || !fragmentView.isAttachedToWindow()) {
-                lagramSearchLiquidRunning = false;
-                lagramSearchLiquidProgress = 0f;
-                return;
-            }
-            final long elapsed = android.os.SystemClock.uptimeMillis() - lagramSearchLiquidStartMs;
-            if (elapsed >= LAGRAM_SEARCH_LIQUID_DURATION_MS) {
-                lagramSearchLiquidRunning = false;
-                lagramSearchLiquidProgress = 0f;
-                fragmentView.invalidate();
-                return;
-            }
-            lagramSearchLiquidProgress = Math.max(0.01f, Math.min(0.99f, elapsed / (float) LAGRAM_SEARCH_LIQUID_DURATION_MS));
-            fragmentView.invalidate();
-            fragmentView.postOnAnimation(this);
-        }
-    };
-    private void startLagramSearchLiquidTransition(boolean opening) {
-        if (!useLagramHeaderPills || fragmentView == null || !fragmentView.isAttachedToWindow() || lagramHeaderSearchPill == null || fragmentSearchField == null) {
-            return;
-        }
-        fragmentView.getLocationInWindow(lagramSearchRootLoc);
-        if (lagramHeaderSearchPill.getWidth() > 0 && lagramHeaderSearchPill.getHeight() > 0) {
-            lagramHeaderSearchPill.getLocationInWindow(lagramSearchTmpLoc);
-            final float l = lagramSearchTmpLoc[0] - lagramSearchRootLoc[0];
-            final float t = lagramSearchTmpLoc[1] - lagramSearchRootLoc[1];
-            lagramSearchFromRect.set(l, t, l + lagramHeaderSearchPill.getWidth(), t + lagramHeaderSearchPill.getHeight());
-        }
-        if (lagramSearchFromRect.isEmpty()) {
-            return;
-        }
-        if (optionsItem != null && optionsItem.getWidth() > 0 && optionsItem.getHeight() > 0) {
-            optionsItem.getLocationInWindow(lagramSearchTmpLoc);
-            final float ol = lagramSearchTmpLoc[0] - lagramSearchRootLoc[0];
-            final float ot = lagramSearchTmpLoc[1] - lagramSearchRootLoc[1];
-            lagramSearchOptionsRect.set(ol, ot, ol + optionsItem.getWidth(), ot + optionsItem.getHeight());
-        } else {
-            lagramSearchOptionsRect.setEmpty();
-        }
-        final float pad = dp(4);
-        final float toL = fragmentSearchField.getWidth() > 0 ? fragmentSearchField.getLeft() + pad : dp(11);
-        final float toR = fragmentSearchField.getWidth() > 0 ? fragmentSearchField.getRight() - pad : Math.max(toL + dp(120), fragmentView.getWidth() - dp(11));
-        final float toH = Math.max(dp(40), lagramSearchFromRect.height());
-        final float toCy = lagramSearchFromRect.centerY();
-        lagramSearchToRect.set(toL, toCy - toH * 0.5f, toR, toCy + toH * 0.5f);
-        fragmentView.removeCallbacks(lagramSearchLiquidTicker);
-        lagramSearchLiquidStartMs = android.os.SystemClock.uptimeMillis();
-        lagramSearchLiquidOpening = opening;
-        lagramSearchLiquidRunning = true;
-        lagramSearchLiquidProgress = 0.01f;
-        fragmentView.invalidate();
-        fragmentView.postOnAnimation(lagramSearchLiquidTicker);
-    }
-    private void drawLagramSearchLiquidBridge(Canvas canvas) {
-        if (!lagramSearchLiquidRunning || lagramSearchLiquidDrawnThisFrame || lagramSearchFromRect.isEmpty() || lagramSearchToRect.isEmpty()) {
-            return;
-        }
-        lagramSearchLiquidDrawnThisFrame = true;
-        final float p = lagramSearchLiquidProgress;
-        final float blend = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidCrossfade(p);
-        if (blend <= 0.005f) {
-            return;
-        }
-        final float m = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(lagramSearchLiquidOpening ? p : 1f - p);
-        lagramSearchMorphRect.set(
-                lerp(lagramSearchFromRect.left, lagramSearchToRect.left, m),
-                lerp(lagramSearchFromRect.top, lagramSearchToRect.top, m),
-                lerp(lagramSearchFromRect.right, lagramSearchToRect.right, m),
-                lerp(lagramSearchFromRect.bottom, lagramSearchToRect.bottom, m)
-        );
-        final float gapPx = lagramSearchOptionsRect.isEmpty() ? 0f : Math.max(0f, lagramSearchOptionsRect.left - lagramSearchMorphRect.right);
-        final float kMeta = org.telegram.ui.Components.blur3.drawable.PearlV4.liquidNeckK(p, dp(38f), gapPx);
-        final boolean night = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
-        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidTripleBridge(
-                canvas,
-                null,
-                lagramSearchMorphRect,
-                lagramSearchOptionsRect.isEmpty() ? null : lagramSearchOptionsRect,
-                lagramSearchMorphRect.height() * 0.5f,
-                kMeta,
-                night,
-                blend * 0.98f
-        );
-    }
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
     private boolean useLagramHeaderPills;
     private int lastOptionsBgColor;
@@ -1002,9 +902,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (child == blurredView) {
                 return true;
             }
-            if (lagramSearchLiquidRunning && !lagramSearchLiquidDrawnThisFrame && (child == actionBar || child == fragmentSearchField)) {
-                drawLagramSearchLiquidBridge(canvas);
-            }
             boolean result;
             if (child == viewPages[0] || (viewPages.length > 1 && child == viewPages[1]) || child == topPanelLayout || child == filterTabsView) {
                 canvas.save();
@@ -1062,7 +959,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            lagramSearchLiquidDrawnThisFrame = false;
             glassEngine.invalidate();
             if (invalidateScrollY && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment()) && progressToActionMode == 0) {
                 invalidateScrollY = false;
@@ -3160,12 +3056,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         optionsItemBlurredBackground = null;
         optionsItemSolidCircleBackground = null;
-        lagramOptionsMenuHost = null;
-        lagramSearchLiquidRunning = false;
-        lagramSearchLiquidProgress = 0f;
-        if (fragmentView != null) {
-            fragmentView.removeCallbacks(lagramSearchLiquidTicker);
-        }
         optionsStyledOnce = false;
         lastOptionsGlassMode = -1;
         if (shareTopView != null) {
@@ -3320,12 +3210,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         lagramHeaderSearchPill = null;
         optionsItemBlurredBackground = null;
         optionsItemSolidCircleBackground = null;
-        lagramOptionsMenuHost = null;
-        lagramSearchLiquidRunning = false;
-        lagramSearchLiquidProgress = 0f;
-        if (fragmentView != null) {
-            fragmentView.removeCallbacks(lagramSearchLiquidTicker);
-        }
         optionsStyledOnce = false;
         lastOptionsGlassMode = -1;
         useLagramHeaderPills = false;
@@ -7784,9 +7668,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void showSearch(boolean show, boolean startFromDownloads, boolean animated, boolean forceNotOnlyDialogs) {
-        if (animated && show != animatorSearchVisible.getValue()) {
-            startLagramSearchLiquidTransition(show);
-        }
         animatorSearchVisible.setValue(show, animated);
 
         if (!show) {
@@ -13915,14 +13796,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 });
             }
-            showDialogsItemOptions(io);
+            io.show();
+            io.setTranslationY(-dp(64));
             return;
         }
 
         if (isArchive()) {
             io.add(R.drawable.msg_customize, getString(R.string.ArchiveSettings), () -> presentFragment(new ArchiveSettingsActivity()));
             io.add(R.drawable.msg_help, getString(R.string.HowDoesItWork), this::showArchiveHelp);
-            showDialogsItemOptions(io);
+            io.show();
+            io.setTranslationY(-dp(64));
             return;
         }
 
@@ -14044,111 +13927,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
-        showDialogsItemOptions(io);
-    }
-
-    private void showDialogsItemOptions(ItemOptions io) {
-        if (useLagramHeaderPills && optionsItem != null && optionsItem.isAttachedToWindow()
-                && optionsItem.getWidth() > 0 && iBlur3FactoryLiquidGlass != null) {
-            final org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
-            final org.telegram.ui.ActionBar.MenuOverlayHost host = getOrCreateOptionsMenuOverlayHost();
-            if (overlay != null && !overlay.isOpened() && host != null) {
-                io.setMenuOverlay(overlay, host);
-                io.show();
-                return;
-            }
-        }
         io.show();
         io.setTranslationY(-dp(64));
-    }
-
-    private org.telegram.ui.ActionBar.MenuOverlayHost getOrCreateOptionsMenuOverlayHost() {
-        if (optionsItem == null || iBlur3FactoryLiquidGlass == null) {
-            return null;
-        }
-        if (lagramOptionsMenuHost == null) {
-            final org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider colors =
-                    BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider);
-            lagramOptionsMenuHost = new org.telegram.ui.ActionBar.MenuOverlayHost() {
-                private org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay openOverlay;
-                private int savedVisibility = View.VISIBLE;
-
-                @Override
-                public BlurredBackgroundDrawable createMenuGlass(View owner) {
-                    return iBlur3FactoryLiquidGlass.create(owner, colors).setRadius(dp(21)).setPadding(dp(6));
-                }
-
-                @Override
-                public org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider getMenuGlassColorProvider() {
-                    return colors;
-                }
-
-                @Override
-                public int getButtonsGlassBackgroundColor() {
-                    return colors.getBackgroundColor();
-                }
-
-                @Override
-                public org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider getButtonsGlassColorProvider() {
-                    return colors;
-                }
-
-                @Override
-                public boolean hasMenuGlassStroke() {
-                    return true;
-                }
-
-                @Override
-                public void setMenuGlassFrostedProgress(float progress) {
-                }
-
-                @Override
-                public boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out) {
-                    if (optionsItem == null) {
-                        return false;
-                    }
-                    out.set(0, 0, optionsItem.getWidth(), optionsItem.getHeight());
-                    return true;
-                }
-
-                @Override
-                public View getMenuView() {
-                    return optionsItem;
-                }
-
-                @Override
-                public View getMenuHostView() {
-                    return optionsItem;
-                }
-
-                @Override
-                public void setMenuOverlay(org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay overlay, ActionBarMenuItem item) {
-                    final boolean wasShown = openOverlay != null;
-                    final boolean nowShown = overlay != null;
-                    openOverlay = overlay;
-                    if (wasShown == nowShown || optionsItem == null) {
-                        return;
-                    }
-                    if (nowShown) {
-                        savedVisibility = optionsItem.getVisibility();
-                        optionsItem.setVisibility(View.INVISIBLE);
-                    } else if (optionsItem.getVisibility() == View.INVISIBLE) {
-                        optionsItem.setVisibility(savedVisibility);
-                    }
-                }
-
-                @Override
-                public org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay getOpenMenuOverlay() {
-                    return openOverlay;
-                }
-
-                @Override
-                public Theme.ResourcesProvider getMenuResourcesProvider() {
-                    return resourceProvider;
-                }
-            };
-        }
-        return lagramOptionsMenuHost;
     }
 
     @Override
