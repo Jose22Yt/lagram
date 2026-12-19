@@ -382,7 +382,7 @@ public class ApplicationLoader extends Application {
                 // does not stall ~28ms synchronously loading SysSans-Hans-Regular.ttf.
                 final android.graphics.Paint fontWarmupPaint = new android.graphics.Paint();
                 fontWarmupPaint.setTextSize(16f);
-                fontWarmupPaint.measureText("\u4e2d\uD83C\uDDE8\uD83C\uDDF4");
+                fontWarmupPaint.measureText("\u4e2d\uD83D\uDE00\uD83C\uDDE8\uD83C\uDDF4");
             } catch (Throwable ignore) {
             }
         }, "LagramPrefsWarmup").start();

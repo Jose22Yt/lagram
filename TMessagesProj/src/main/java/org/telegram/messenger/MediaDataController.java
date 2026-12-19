@@ -263,7 +263,7 @@ public class MediaDataController extends BaseController {
                     loadRepliesOfDraftReplies(replyMessageOwners);
                 }
                 if (changed) {
-                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                    getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_MESSAGE_TEXT);
                 }
             });
         });
