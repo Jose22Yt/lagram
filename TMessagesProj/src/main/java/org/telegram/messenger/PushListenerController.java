@@ -1834,7 +1834,7 @@ public class PushListenerController {
                 } catch (Throwable e) {
                     FileLog.e(e);
                 }
-            });
+            }, 4000);
         }
 
         @Override
