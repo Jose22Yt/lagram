@@ -423,7 +423,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
             // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
-            backgroundColor = Color.TRANSPARENT;
+            // When blur is off and staticSource has no color backing, supply a solid no-effects surface.
+            backgroundColor = (!getGlassSettings().isBlurEnabled && !(unwrap(staticSource) instanceof GlassSourceColor))
+                    ? org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(labDark, false)
+                    : Color.TRANSPARENT;
             strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
             outlineWidth = 0;
             final int pad = boundProps.padding;

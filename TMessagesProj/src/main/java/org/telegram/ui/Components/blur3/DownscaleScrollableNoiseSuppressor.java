@@ -103,6 +103,7 @@ public class DownscaleScrollableNoiseSuppressor {
         }
         lastHash = 0;
         hasLostDisplayLists = true;
+        layoutVersion++;
     }
 
     public DownscaleScrollableNoiseSuppressor() {
@@ -123,7 +124,7 @@ public class DownscaleScrollableNoiseSuppressor {
             for (SourcePart part : rectRenderNodes) part.discard();
         }
         isLiquidGlassEnabled = liquidEnabled;
-        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 6;
+        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 4;
         resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
         for (int i = 0; i < resultRenderNodes.length; i++) resultRenderNodes[i] = new RenderNode("DSNS_result_" + i);
         rectRenderNodes.clear();

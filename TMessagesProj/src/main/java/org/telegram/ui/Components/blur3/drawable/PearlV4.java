@@ -440,6 +440,9 @@ public final class PearlV4 {
                 "}\n";
 
         private static final int MAX_CACHED_NODES = 24;
+        private static final int SEEN_RING_SIZE = 8;
+        private final long[] seenKeys = new long[SEEN_RING_SIZE];
+        private int seenCursor;
         private final RuntimeShader shader = new RuntimeShader(AGSL);
         private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final LinkedHashMap<Long, RenderNode> nodeCache =
@@ -468,6 +471,19 @@ public final class PearlV4 {
                 }
             }
             nodeCache.clear();
+            java.util.Arrays.fill(seenKeys, 0L);
+            seenCursor = 0;
+        }
+
+        private boolean markOrConfirmStable(long key) {
+            for (int i = 0; i < SEEN_RING_SIZE; i++) {
+                if (seenKeys[i] == key) {
+                    return true;
+                }
+            }
+            seenKeys[seenCursor] = key;
+            seenCursor = (seenCursor + 1) & (SEEN_RING_SIZE - 1);
+            return false;
         }
 
         void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
@@ -482,6 +498,14 @@ public final class PearlV4 {
                         | ((ih & 0xFFFFL) << 16)
                         | (ir & 0xFFFFL);
                 RenderNode node = nodeCache.get(key);
+                if (node == null && !markOrConfirmStable(key)) {
+                    shader.setFloatUniform("uParams", w, h, radius, night ? alpha : -alpha);
+                    canvas.save();
+                    canvas.translate(body.left, body.top);
+                    canvas.drawRect(0f, 0f, w, h, shaderPaint);
+                    canvas.restore();
+                    return;
+                }
                 if (node == null || !node.hasDisplayList()) {
                     if (node == null) {
                         node = new RenderNode("PearlV4Pill");
