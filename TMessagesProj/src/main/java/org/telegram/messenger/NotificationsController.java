@@ -5922,6 +5922,7 @@ public class NotificationsController extends BaseController implements Notificat
         if (avatar != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(avatar), (decoder, info, src) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                     decoder.setPostProcessor((canvas) -> {
                         Path path = new Path();
                         path.setFillType(Path.FillType.INVERSE_EVEN_ODD);
