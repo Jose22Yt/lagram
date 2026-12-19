@@ -13,6 +13,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
@@ -141,6 +142,18 @@ public abstract class BaseCell extends ViewGroup {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
+            if (Build.VERSION.SDK_INT >= 31 && !canvas.isHardwareAccelerated()) {
+                final int count = getNumberOfLayers();
+                for (int i = 0; i < count; i++) {
+                    if (getId(i) != android.R.id.mask) {
+                        final Drawable d = getDrawable(i);
+                        if (d != null) {
+                            d.draw(canvas);
+                        }
+                    }
+                }
+                return;
+            }
             final int save = canvas.save();
             try {
                 super.draw(canvas);
