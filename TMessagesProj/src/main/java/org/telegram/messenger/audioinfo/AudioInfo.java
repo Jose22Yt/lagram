@@ -149,12 +149,13 @@ public abstract class AudioInfo {
 	public static AudioInfo getAudioInfo(File file) {
         try {
             byte header[] = new byte[12];
-            RandomAccessFile randomAccessFile = new RandomAccessFile(file, "r");
-            randomAccessFile.readFully(header, 0, 8);
-            randomAccessFile.close();
-            InputStream input = new BufferedInputStream(new FileInputStream(file));
+            try (RandomAccessFile randomAccessFile = new RandomAccessFile(file, "r")) {
+                randomAccessFile.readFully(header, 0, 8);
+            }
             if (header[4] == 'f' && header[5] == 't' && header[6] == 'y' && header[7] == 'p') {
-                return new M4AInfo(input);
+                try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
+                    return new M4AInfo(input);
+                }
             } else if (header[0] == 'f' && header[1] == 'L' && header[2] == 'a' && header[3] == 'c') {
 				OtherAudioInfo info = new OtherAudioInfo(file);
 				if (info.failed) return null;
@@ -163,7 +164,9 @@ public abstract class AudioInfo {
 				(header[0] == 'I' && header[1] == 'D' && header[2] == '3') ||
 				(header[0] == 'T' && header[1] == 'A' && header[2] == 'G')
 			)) {
-                return new MP3Info(input, file.length());
+                try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
+                    return new MP3Info(input, file.length());
+                }
             } else {
 				OtherAudioInfo info = new OtherAudioInfo(file);
 				if (info.failed) return null;

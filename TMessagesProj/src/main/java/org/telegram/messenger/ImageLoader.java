@@ -4083,7 +4083,7 @@ public class ImageLoader {
         Matrix matrix = null;
         try {
             Pair<Integer, Integer> orientation = AndroidUtilities.getImageOrientation(path);
-            if (orientation.first == 0 && orientation.second == 0) {
+            if (uri != null && orientation.first == 0 && orientation.second == 0) {
                 InputStream stream = null;
                 try {
                     stream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);

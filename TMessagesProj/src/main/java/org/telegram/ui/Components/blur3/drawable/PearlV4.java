@@ -241,6 +241,20 @@ public final class PearlV4 {
         canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
     }
 
+    private void drawProceduralBitmap(Canvas canvas, RectF body, float radius, boolean night, int alpha) {
+        final float w = body.width();
+        final float h = body.height();
+        final float maxDim = Math.max(w, h);
+        final float scale = maxDim > MAX_FALLBACK_DIM ? (MAX_FALLBACK_DIM / maxDim) : 1f;
+        final int bw = Math.max(4, (Math.round(w * scale) + 3) & ~3);
+        final int bh = Math.max(4, (Math.round(h * scale) + 3) & ~3);
+        final int br = Math.max(1, Math.min(Math.min(bw, bh) / 2, Math.round(radius * scale)));
+        final Bitmap bmp = getOrCreateBitmap(bw, bh, br, night);
+        paint.setAlpha(alpha);
+        dst.set(body);
+        canvas.drawBitmap(bmp, null, dst, paint);
+    }
+
     private static Bitmap getOrCreateBitmap(int w, int h, int r, boolean night) {
         final long key = (((long) w) << 33) | (((long) h) << 17) | (((long) r) << 1) | (night ? 1L : 0L);
         Bitmap cached = BITMAP_CACHE.get(key);
