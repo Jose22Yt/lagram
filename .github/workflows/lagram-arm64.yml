@@ -39,12 +39,18 @@ jobs:
             else
               DEPTH_FLAG=""
             fi
-            if git submodule update --init --recursive $DEPTH_FLAG --jobs 4; then
-              exit 0
+            git submodule sync --recursive
+            if git submodule update --init --recursive --force $DEPTH_FLAG --jobs 4; then
+              if [ -d "TMessagesProj_Modules/jlatexmath/jlatexmath" ] && [ -d "TMessagesProj_Modules/media" ]; then
+                exit 0
+              fi
+              echo "Nested submodule missing after attempt $attempt, retrying..."
+            else
+              echo "Submodule fetch failed on attempt $attempt, retrying in 10s..."
             fi
-            echo "Submodule fetch failed on attempt $attempt, retrying in 10s..."
             sleep 10
           done
+          git submodule status --recursive
           exit 1
 
       - name: Fast static & consistency checks
