@@ -1474,6 +1474,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private float lastShadowRadius = -1f, lastShadowDx, lastShadowDy;
         private int lastShadowColor;
         private int lastOutlineShadowColor;
+        private int lastOuterW = -1, lastOuterH = -1;
         private int lastFillW = -1, lastFillH = -1, lastFillDownsample = -1;
         private float lastFillTx = Float.NaN, lastFillTy = Float.NaN;
         private float lastFillSL = Float.NaN, lastFillST = Float.NaN, lastFillSR = Float.NaN, lastFillSB = Float.NaN;
@@ -1564,14 +1565,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (!b.isEmpty()) {
                 final int nw = b.width();
                 final int nh = b.height();
-                final boolean sizeChanged = nw != lastFillW || nh != lastFillH;
-                if (sizeChanged) {
-                    lastFillW = nw;
-                    lastFillH = nh;
-                    renderNodeFill.setPosition(0, 0, lastFillW, lastFillH);
-                    renderNode.setPosition(0, 0, lastFillW, lastFillH);
-                    lastFillSource = null;
-                    lastFillSourceLayoutVersion = -1L;
+                if (nw != lastOuterW || nh != lastOuterH) {
+                    lastOuterW = nw;
+                    lastOuterH = nh;
+                    renderNode.setPosition(0, 0, nw, nh);
                 }
                 renderNode.setOutline(outline);
                 renderNode.setClipToOutline(clipToOutline && !boundProps.hasArrow());
@@ -1814,6 +1811,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             renderNode.discardDisplayList();
             renderNodeFill.discardDisplayList();
             outerRecordedValid = false;
+            lastOuterW = -1;
+            lastOuterH = -1;
             lastFillW = -1;
             lastFillH = -1;
             lastFillDownsample = -1;

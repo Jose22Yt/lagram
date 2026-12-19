@@ -47,17 +47,8 @@ import android.graphics.Point;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
-import android.graphics.HardwareRenderer;
-import android.graphics.PixelFormat;
-import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
-import android.graphics.RenderEffect;
-import android.graphics.RenderNode;
-import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.hardware.HardwareBuffer;
-import android.media.Image;
-import android.media.ImageReader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -6092,73 +6083,6 @@ public class AndroidUtilities {
         return makeBlurBitmap(view, 6f, 7);
     }
 
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.S)
-    private static Bitmap captureHardwareBlurBitmap(int w, int h, float blurRadius, Utilities.Callback<Canvas> drawCallback) {
-        if (w <= 0 || h <= 0 || drawCallback == null) {
-            return null;
-        }
-        ImageReader reader = null;
-        HardwareRenderer renderer = null;
-        RenderNode rootNode = null;
-        Image image = null;
-        HardwareBuffer hb = null;
-        Bitmap hwBitmap = null;
-        try {
-            rootNode = new RenderNode("LagramHwBlur");
-            rootNode.setPosition(0, 0, w, h);
-            RecordingCanvas rc = rootNode.beginRecording(w, h);
-            try {
-                drawCallback.run(rc);
-            } finally {
-                rootNode.endRecording();
-            }
-            if (blurRadius > 0.5f) {
-                final float sigma = Math.max(1.0f, blurRadius * 0.65f);
-                rootNode.setRenderEffect(RenderEffect.createBlurEffect(sigma, sigma, Shader.TileMode.CLAMP));
-            }
-            reader = ImageReader.newInstance(
-                w, h, PixelFormat.RGBA_8888, 1,
-                HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
-            );
-            renderer = new HardwareRenderer();
-            renderer.setSurface(reader.getSurface());
-            renderer.setContentRoot(rootNode);
-            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw();
-            image = reader.acquireNextImage();
-            if (image != null) {
-                hb = image.getHardwareBuffer();
-                if (hb != null) {
-                    hwBitmap = Bitmap.wrapHardwareBuffer(hb, null);
-                    if (hwBitmap != null) {
-                        return hwBitmap.copy(Bitmap.Config.ARGB_8888, true);
-                    }
-                }
-            }
-        } catch (Throwable ignore) {
-            return null;
-        } finally {
-            if (hwBitmap != null) {
-                try { hwBitmap.recycle(); } catch (Throwable ignore) {}
-            }
-            if (hb != null) {
-                try { hb.close(); } catch (Throwable ignore) {}
-            }
-            if (image != null) {
-                try { image.close(); } catch (Throwable ignore) {}
-            }
-            if (renderer != null) {
-                try { renderer.destroy(); } catch (Throwable ignore) {}
-            }
-            if (reader != null) {
-                try { reader.close(); } catch (Throwable ignore) {}
-            }
-            if (rootNode != null) {
-                try { rootNode.discardDisplayList(); } catch (Throwable ignore) {}
-            }
-        }
-        return null;
-    }
-
     public static Bitmap makeBlurBitmap(View view, float downscale, int maxRadius) {
         if (view == null) {
             return null;
@@ -6168,17 +6092,6 @@ public class AndroidUtilities {
         int blurRadius = Math.max(maxRadius, Math.max(w, h) / 180);
         if (downscale >= 12f && blurRadius > 8) {
             blurRadius = 8;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
-            Bitmap hwResult = captureHardwareBlurBitmap(w, h, blurRadius, canvas -> {
-                canvas.scale(1.0f / downscale, 1.0f / downscale);
-                canvas.drawColor(bgColor);
-                view.draw(canvas);
-            });
-            if (hwResult != null) {
-                return hwResult;
-            }
         }
         Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -6315,15 +6228,10 @@ public class AndroidUtilities {
                     canvas.restore();
                 }
             };
-            Bitmap bitmap = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    ? captureHardwareBlurBitmap(w, h, blurRadius, drawAllViews)
-                    : null;
-            if (bitmap == null) {
-                bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(bitmap);
-                drawAllViews.run(canvas);
-                Utilities.stackBlurBitmap(bitmap, blurRadius);
-            }
+            Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawAllViews.run(canvas);
+            Utilities.stackBlurBitmap(bitmap, blurRadius);
 //            AndroidUtilities.runOnUIThread(() -> {
                 onBitmapDone.run(bitmap);
 //            });
