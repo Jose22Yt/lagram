@@ -435,12 +435,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             setShadowParams(defaultShadowRadius, defaultShadowDx, defaultShadowDy);
         }
         if (labEnabled()) {
-            final int surfaceColorBeforeLab = backgroundColor;
             // Respect explicit theme when provided, otherwise infer from dark surfaces (e.g. PhotoViewer/Stories) or current theme.
             labDark = labTheme != null
                     ? labTheme.isDark()
-                    : (Color.alpha(surfaceColorBeforeLab) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
-            labTintRgb = PearlV4.resolveBackgroundTint(surfaceColorBeforeLab, labTheme);
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
             // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
             // When blur is off and staticSource has no color backing, supply a solid no-effects surface.
             backgroundColor = (!getGlassSettings().isBlurEnabled && !(unwrap(staticSource) instanceof GlassSourceColor))
@@ -984,7 +982,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private int labRole;
     private boolean labDark;
-    private int labTintRgb;
     private Theme.ResourcesProvider labTheme;
 
     public void setDefaultGlassLabRole(int role) {
@@ -1166,7 +1163,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         impl.draw(canvas, drawn);
         if (labEnabled()) {
             PearlV4.SHARED.draw(null,
-                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha(), labTintRgb);
+                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
         } else {
             drawRim(canvas, getAlpha() / 255f);
         }
