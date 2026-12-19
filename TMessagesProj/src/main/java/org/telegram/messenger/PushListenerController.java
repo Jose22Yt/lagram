@@ -1811,6 +1811,11 @@ public class PushListenerController {
                     FileLog.d("FCM Registration not found.");
                 }
             }
+            if (TextUtils.isEmpty(currentPushString)
+                    && MessagesController.getGlobalMainSettings().getInt("fcm_hard_fail_vc", 0) == BuildVars.BUILD_VERSION) {
+                SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
+                return;
+            }
             Utilities.globalQueue.postRunnable(() -> {
                 try {
                     SharedConfig.pushStringGetTimeStart = SystemClock.elapsedRealtime();
@@ -1822,12 +1827,45 @@ public class PushListenerController {
                                     if (BuildVars.LOGS_ENABLED) {
                                         FileLog.d("Failed to get regid");
                                     }
+                                    Throwable ex = task.getException();
+                                    boolean hardConfigError = false;
+                                    for (Throwable cur = ex; cur != null; cur = cur.getCause()) {
+                                        String cls = cur.getClass().getName();
+                                        String msg = cur.getMessage();
+                                        if (cls.contains("FirebaseInstallationsException")
+                                                || (msg != null && (msg.contains("FIS") || msg.contains("403")
+                                                || msg.contains("INVALID_CONFIGURATION") || msg.contains("API key")
+                                                || msg.contains("FCM Registration failed")
+                                                || msg.contains("AUTHENTICATION_FAILED")))) {
+                                            hardConfigError = true;
+                                            break;
+                                        }
+                                    }
+                                    android.content.SharedPreferences prefs = MessagesController.getGlobalMainSettings();
+                                    int prevFails = prefs.getInt("fcm_fail_vc", 0) == BuildVars.BUILD_VERSION
+                                            ? prefs.getInt("fcm_fail_count", 0) : 0;
+                                    int fails = prevFails + 1;
+                                    if (hardConfigError || fails >= 2) {
+                                        prefs.edit()
+                                                .putInt("fcm_hard_fail_vc", BuildVars.BUILD_VERSION)
+                                                .putInt("fcm_fail_vc", BuildVars.BUILD_VERSION)
+                                                .putInt("fcm_fail_count", fails)
+                                                .apply();
+                                    } else {
+                                        prefs.edit()
+                                                .putInt("fcm_fail_vc", BuildVars.BUILD_VERSION)
+                                                .putInt("fcm_fail_count", fails)
+                                                .apply();
+                                    }
                                     SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
                                     PushListenerController.sendRegistrationToServer(getPushType(), null);
                                     return;
                                 }
                                 String token = task.getResult();
                                 if (!TextUtils.isEmpty(token)) {
+                                    if (MessagesController.getGlobalMainSettings().contains("fcm_hard_fail_vc")) {
+                                        MessagesController.getGlobalMainSettings().edit().remove("fcm_hard_fail_vc").apply();
+                                    }
                                     PushListenerController.sendRegistrationToServer(getPushType(), token);
                                 }
                             });
