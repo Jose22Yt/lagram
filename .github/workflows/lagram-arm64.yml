@@ -23,11 +23,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository with submodules
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
           fetch-depth: 1
+
+      - name: Init submodules with retry
+        run: |
+          git config --global http.lowSpeedLimit 1000
+          git config --global http.lowSpeedTime 60
+          for attempt in 1 2 3; do
+            if [ "$attempt" -lt 3 ]; then
+              DEPTH_FLAG="--depth 1"
+            else
+              DEPTH_FLAG=""
+            fi
+            if git submodule update --init --recursive $DEPTH_FLAG --jobs 4; then
+              exit 0
+            fi
+            echo "Submodule fetch failed on attempt $attempt, retrying in 10s..."
+            sleep 10
+          done
+          exit 1
 
       - name: Fast static & consistency checks
         run: python3 scripts/lagram_check.py
