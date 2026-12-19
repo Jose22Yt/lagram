@@ -365,24 +365,20 @@ public class ApplicationLoader extends Application {
             try {
                 // Warm the 4 large secondary startup XMLs at favorable priority without colliding
                 // with Main Thread's immediate open of "mainconfig" in SharedConfig.loadConfig().
+                // Pre-warm Minikin fallback fonts (CJK + emoji + flags) first off Main Thread so
+                // bindApplication does not contend on ContextImpl.class while creating SharedPrefs threads,
+                // and first RV OnLayout does not stall synchronously loading fallback fonts.
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE);
+                final android.graphics.Paint fontWarmupPaint = new android.graphics.Paint();
+                fontWarmupPaint.setTextSize(16f);
+                fontWarmupPaint.measureText("\u4e2d\uD83D\uDE00\uD83C\uDDE8\uD83C\uDDF4");
+                // Only pre-warm the 4 large XML SharedPreferences (>100 KB) to avoid unnecessary
+                // ContextImpl.class lock contention and extra loader threads during startup.
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 preloadCtx.getSharedPreferences("drafts", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-                preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("emoji", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("langconfig", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("chatthemeconfig_0", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("emojithemes_config_0", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("recent_reactions_0", Context.MODE_PRIVATE);
-                // Pre-warm Minikin fallback fonts (CJK + flag emoji) off Main Thread so first RV OnLayout
-                // does not stall ~28ms synchronously loading SysSans-Hans-Regular.ttf.
-                final android.graphics.Paint fontWarmupPaint = new android.graphics.Paint();
-                fontWarmupPaint.setTextSize(16f);
-                fontWarmupPaint.measureText("\u4e2d\uD83D\uDE00\uD83C\uDDE8\uD83C\uDDF4");
             } catch (Throwable ignore) {
             }
         }, "LagramPrefsWarmup").start();
