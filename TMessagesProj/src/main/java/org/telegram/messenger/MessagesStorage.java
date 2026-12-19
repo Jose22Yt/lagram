@@ -3372,6 +3372,8 @@ public class MessagesStorage extends BaseController {
                 usersToLoad.add(getUserConfig().getClientUserId());
 
                 filtersCursor = database.queryFinalized("SELECT id, ord, unread_count, flags, title, color, entities, noanimate FROM dialog_filter WHERE 1");
+                dialogFilters.clear();
+                dialogFiltersMap.clear();
 
                 boolean updateCounters = false;
                 boolean hasDefaultFilter = false;
