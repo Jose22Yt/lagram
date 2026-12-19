@@ -51,29 +51,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class FileLog {
     private Writer streamWriter = null;
-    private boolean flushScheduled = false;
-    private final Runnable flushRunnable = () -> {
-        flushScheduled = false;
-        try {
-            if (streamWriter != null) {
-                streamWriter.flush();
-            }
-        } catch (Exception ignore) {
-        }
-        try {
-            if (tlStreamWriter != null) {
-                tlStreamWriter.flush();
-            }
-        } catch (Exception ignore) {
-        }
-    };
-
-    private void scheduleFlush() {
-        if (!flushScheduled && logQueue != null) {
-            flushScheduled = true;
-            logQueue.postRunnable(flushRunnable, 1500);
-        }
-    }
     private FastDateFormat dateFormat = null;
     private FastDateFormat fileDateFormat = null;
     private DispatchQueue2 logQueue = null;
@@ -87,6 +64,29 @@ public class FileLog {
 
     private Writer tlStreamWriter = null;
     private File tlRequestsFile = null;
+    private boolean flushScheduled = false;
+    private final Runnable flushRunnable = () -> {
+        this.flushScheduled = false;
+        try {
+            if (this.streamWriter != null) {
+                this.streamWriter.flush();
+            }
+        } catch (Exception ignore) {
+        }
+        try {
+            if (this.tlStreamWriter != null) {
+                this.tlStreamWriter.flush();
+            }
+        } catch (Exception ignore) {
+        }
+    };
+
+    private void scheduleFlush() {
+        if (!flushScheduled && logQueue != null) {
+            flushScheduled = true;
+            logQueue.postRunnable(flushRunnable, 1500);
+        }
+    }
 
     private final static String tag = "tmessages";
     private final static String mtproto_tag = "MTProto";
