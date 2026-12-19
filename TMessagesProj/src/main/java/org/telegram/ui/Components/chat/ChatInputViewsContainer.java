@@ -97,7 +97,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private BlurredBackgroundDrawable rightPillDrawable;
     private boolean centerPillGlassConfigured = false;
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
-    private static final long SEND_LIQUID_DURATION_MS = 260L;
+    private static final long SEND_LIQUID_DURATION_MS = 620L;
     private float sendLiquidPulse = 0f;
     private float sendLiquidSettleBounce = 0f;
     private float sendLiquidBlend = 0f;
@@ -134,25 +134,31 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             return;
         }
         final float u = Math.max(0f, Math.min(1f, elapsed / (float) SEND_LIQUID_DURATION_MS));
-        if (u < 0.30f) {
-            // Phase 1 (0%..30%): Snappy liquid surge — pill reaches smoothly over Send circle
-            final float t = u / 0.30f;
-            final float inv = 1f - t;
-            sendLiquidPulse = 1f - inv * inv * inv;
+        if (u < 0.34f) {
+            // Phase 1 (0%..34%): Silky liquid surge — pill reaches smoothly over Send circle
+            final float t = u / 0.34f;
+            sendLiquidPulse = t < 0.5f
+                    ? 4f * t * t * t
+                    : 1f - (float) Math.pow(-2f * t + 2f, 3) * 0.5f;
             sendLiquidSettleBounce = 0f;
-        } else if (u < 0.38f) {
-            // Phase 2 (30%..38%): Crisp molten fused crest
+        } else if (u < 0.44f) {
+            // Phase 2 (34%..44%): Brief molten fused crest
             sendLiquidPulse = 1f;
             sendLiquidSettleBounce = 0f;
         } else {
-            // Phase 3 (38%..100%): Critically-damped viscous detachment (zero ordinary spring bounce)
-            final float t = (u - 0.38f) / 0.62f;
-            final float inv = 1f - t;
-            sendLiquidPulse = inv * inv * inv;
-            sendLiquidSettleBounce = 0f;
+            // Phase 3 (44%..100%): Viscous HyperOS-style detachment + gentle cushioned snap-back
+            final float t = (u - 0.44f) / 0.56f;
+            final float c1 = 0.65f;
+            final float c3 = c1 + 1f;
+            final float tm1 = t - 1f;
+            final float back = 1f + c3 * tm1 * tm1 * tm1 + c1 * tm1 * tm1;
+            sendLiquidPulse = Math.max(0f, 1f - back);
+            sendLiquidSettleBounce = Math.max(0f, back - 1f);
         }
-        // Smoothstep handoff to static PearlV4 drawables (zero opacity dip or double shadow)
-        sendLiquidBlend = PearlV4.liquidCrossfade(u);
+        // Seamless fade-in / fade-out handoff to static PearlV4 drawables (zero pop at crest)
+        final float fadeIn = Math.min(1f, u / 0.06f);
+        final float fadeOut = Math.min(1f, (1f - u) / 0.08f);
+        sendLiquidBlend = Math.max(0f, Math.min(fadeIn, fadeOut));
 
         // Delta-preserving GPU-only translationX (never clobbers Telegram's own padding/RTL offsets)
         if (sendLiquidRightButton != null) {
@@ -526,6 +532,20 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
                 if (sendLiquidBlend > 0.001f) {
                     final float blend = sendLiquidBlend;
+                    final int bgAlpha = Math.round(alpha * (1f - blend));
+                    if (bgAlpha > 0) {
+                        blurredBackgroundDrawable.setAlpha(bgAlpha);
+                        blurredBackgroundDrawable.draw(canvas);
+                        blurredBackgroundDrawable.setAlpha(alpha);
+                        if (rightPillDrawable != null) {
+                            rightPillDrawable.setAlpha(bgAlpha);
+                            rightPillDrawable.draw(canvas);
+                            rightPillDrawable.setAlpha(alpha);
+                        }
+                    } else if (rightPillDrawable != null) {
+                        rightPillDrawable.setAlpha(alpha);
+                    }
+
                     final float baseR = pillSize * 0.5f;
                     final float pillLeft = visL + pillSize + gap;
                     final float pillRightIdle = visR - pillSize - gap;
@@ -535,8 +555,12 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                             - dp(3.2f) * sendLiquidSettleBounce;
                     sendLiquidPillRect.set(pillLeft, visT, Math.max(pillLeft + pillSize, pillRight), visB);
 
-                    // Right circle pulls magnetically into the bridge, cushions gently outward on detach
+                    // Viscous bridge bell curve: 0 at idle & 0 at full flush crest (zero bulge),
+                    // peaking generously during both fusion kiss and viscous droplet pinch-off.
                     final float bridgeBell = (float) Math.sin(Math.PI * sendLiquidPulse);
+                    final float kMeta = dp(20f) * (float) Math.pow(Math.max(0f, bridgeBell), 0.82);
+
+                    // Right circle pulls magnetically into the bridge, cushions gently outward on detach
                     final float rightBaseCx = visR - baseR;
                     final float circleCx = rightBaseCx
                             - dp(4.2f) * bridgeBell
@@ -544,25 +568,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     final float circleCy = visB - baseR;
                     final float circleR = Math.max(1f, baseR - dp(0.8f) * sendLiquidPulse);
 
-                    // Distance-adaptive asymmetric surface-tension radius (C2 cubic smin)
-                    final float edgeGap = Math.max(0f, (circleCx - circleR) - sendLiquidPillRect.right);
-                    final float kMeta = PearlV4.liquidNeckK(sendLiquidPulse, dp(38f), edgeGap);
-
                     final boolean night = pillResourcesProvider != null
                             ? pillResourcesProvider.isDark()
                             : Theme.isCurrentThemeDark();
-                    // Draw prominent liquid metaball neck behind the real glass pills: zero transparency hole or blur flash
                     PearlV4.SHARED.drawLiquidSendBridge(
                             canvas, sendLiquidPillRect, dp(20),
                             circleCx, circleCy, circleR,
-                            kMeta, night, (alpha / 255f) * blend * 0.98f
+                            kMeta, night, (alpha / 255f) * blend
                     );
-                    blurredBackgroundDrawable.setAlpha(alpha);
-                    blurredBackgroundDrawable.draw(canvas);
-                    if (rightPillDrawable != null) {
-                        rightPillDrawable.setAlpha(alpha);
-                        rightPillDrawable.draw(canvas);
-                    }
                 } else {
                     blurredBackgroundDrawable.draw(canvas);
                     if (rightPillDrawable != null) {
