@@ -1811,8 +1811,9 @@ public class PushListenerController {
                     FileLog.d("FCM Registration not found.");
                 }
             }
-            if (TextUtils.isEmpty(currentPushString)
-                    && MessagesController.getGlobalMainSettings().getInt("fcm_hard_fail_vc", 0) == BuildVars.BUILD_VERSION) {
+            final String appVer = BuildVars.BUILD_VERSION_STRING != null ? BuildVars.BUILD_VERSION_STRING : "";
+            if (TextUtils.isEmpty(currentPushString) && !TextUtils.isEmpty(appVer)
+                    && TextUtils.equals(MessagesController.getGlobalMainSettings().getString("fcm_hard_fail_ver", ""), appVer)) {
                 SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
                 return;
             }
@@ -1842,18 +1843,18 @@ public class PushListenerController {
                                         }
                                     }
                                     android.content.SharedPreferences prefs = MessagesController.getGlobalMainSettings();
-                                    int prevFails = prefs.getInt("fcm_fail_vc", 0) == BuildVars.BUILD_VERSION
+                                    int prevFails = TextUtils.equals(prefs.getString("fcm_fail_ver", ""), appVer)
                                             ? prefs.getInt("fcm_fail_count", 0) : 0;
                                     int fails = prevFails + 1;
                                     if (hardConfigError || fails >= 2) {
                                         prefs.edit()
-                                                .putInt("fcm_hard_fail_vc", BuildVars.BUILD_VERSION)
-                                                .putInt("fcm_fail_vc", BuildVars.BUILD_VERSION)
+                                                .putString("fcm_hard_fail_ver", appVer)
+                                                .putString("fcm_fail_ver", appVer)
                                                 .putInt("fcm_fail_count", fails)
                                                 .apply();
                                     } else {
                                         prefs.edit()
-                                                .putInt("fcm_fail_vc", BuildVars.BUILD_VERSION)
+                                                .putString("fcm_fail_ver", appVer)
                                                 .putInt("fcm_fail_count", fails)
                                                 .apply();
                                     }
@@ -1863,8 +1864,8 @@ public class PushListenerController {
                                 }
                                 String token = task.getResult();
                                 if (!TextUtils.isEmpty(token)) {
-                                    if (MessagesController.getGlobalMainSettings().contains("fcm_hard_fail_vc")) {
-                                        MessagesController.getGlobalMainSettings().edit().remove("fcm_hard_fail_vc").apply();
+                                    if (MessagesController.getGlobalMainSettings().contains("fcm_hard_fail_ver")) {
+                                        MessagesController.getGlobalMainSettings().edit().remove("fcm_hard_fail_ver").apply();
                                     }
                                     PushListenerController.sendRegistrationToServer(getPushType(), token);
                                 }
