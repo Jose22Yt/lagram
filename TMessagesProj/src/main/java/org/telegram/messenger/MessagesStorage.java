@@ -113,6 +113,8 @@ public class MessagesStorage extends BaseController {
     private volatile int pendingMainUnreadCount;
     private volatile int pendingArchiveUnreadCount;
     private volatile boolean databaseCreated;
+    private final Object initialDialogsLock = new Object();
+    private Runnable pendingInitialDialogsRunnable;
 
     private final CountDownLatch openSync = new CountDownLatch(1);
 
@@ -393,7 +395,9 @@ public class MessagesStorage extends BaseController {
                     }
                 }
             }
-            databaseCreated = true;
+            synchronized (initialDialogsLock) {
+                databaseCreated = true;
+            }
         } catch (Exception e) {
             FileLog.e(e);
             if (openTries < 3 && e.getMessage() != null && e.getMessage().contains("malformed")) {
@@ -414,16 +418,24 @@ public class MessagesStorage extends BaseController {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
             }
         });
-        // Let the initial chat list cache read (getDialogs) win storageQueue ahead of filter/index/unread/pending scans.
-        loadDialogFilters(40);
-        storageQueue.postRunnable(this::checkDeferredIndexes, 250);
-        storageQueue.postRunnable(this::loadUnreadMessages, 350);
-        storageQueue.postRunnable(this::loadPendingTasks, 500);
         try {
             openSync.countDown();
         } catch (Throwable ignore) {
 
         }
+        final Runnable initialDialogs;
+        synchronized (initialDialogsLock) {
+            initialDialogs = pendingInitialDialogsRunnable;
+            pendingInitialDialogsRunnable = null;
+        }
+        if (initialDialogs != null) {
+            initialDialogs.run();
+        }
+        // Run folder filters right after the initial chat list cache read, ahead of index/unread/pending scans.
+        loadDialogFilters(0);
+        storageQueue.postRunnable(this::checkDeferredIndexes, 250);
+        storageQueue.postRunnable(this::loadUnreadMessages, 350);
+        storageQueue.postRunnable(this::loadPendingTasks, 500);
 
         AndroidUtilities.runOnUIThread(() -> {
             //TODO add progress view and uncomment
@@ -17957,7 +17969,7 @@ public class MessagesStorage extends BaseController {
                         cnt = count;
                     } else {
                         off = 0;
-                        cnt = count <= 30 ? 20 : 100;
+                        cnt = count <= 30 ? 4 : 100;
                     }
 
                     ArrayList<Pair<Long, Long>> dialogsToLoadGroupMessages = new ArrayList<>();
@@ -18246,7 +18258,7 @@ public class MessagesStorage extends BaseController {
                         if (database != null) {
                             loadFilterCachedDialogsInternal(alreadyLoaded);
                         }
-                    }, 180);
+                    }, 60);
                 }
             } catch (Exception e) {
                 dialogs.dialogs.clear();
@@ -18261,8 +18273,23 @@ public class MessagesStorage extends BaseController {
                 }
             }
         };
-        if (loadDraftsPeersAndFolders && folderId == 0 && offset == 0 && databaseCreated) {
-            storageQueue.postToFrontRunnable(loadDialogsRunnable);
+        if (loadDraftsPeersAndFolders && folderId == 0 && offset == 0) {
+            final boolean postToQueue;
+            synchronized (initialDialogsLock) {
+                if (!databaseCreated && pendingInitialDialogsRunnable == null) {
+                    pendingInitialDialogsRunnable = loadDialogsRunnable;
+                    postToQueue = false;
+                } else {
+                    postToQueue = true;
+                }
+            }
+            if (postToQueue) {
+                if (databaseCreated) {
+                    storageQueue.postToFrontRunnable(loadDialogsRunnable);
+                } else {
+                    storageQueue.postRunnable(loadDialogsRunnable);
+                }
+            }
         } else {
             storageQueue.postRunnable(loadDialogsRunnable);
         }

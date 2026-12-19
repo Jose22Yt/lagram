@@ -295,7 +295,7 @@ public class ApplicationLoader extends Application {
                     MessagesController.getInstance(a).putUser(user, true);
                 }
             }
-        }, 250);
+        }, 1000);
         AndroidUtilities.runOnUIThread(() -> {
             MediaController.getInstance();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -303,7 +303,7 @@ public class ApplicationLoader extends Application {
                     DownloadController.getInstance(a);
                 }
             }
-            }, 400);
+            }, 650);
         AndroidUtilities.runOnUIThread(() -> {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 if (UserConfig.getInstance(a).getCurrentUser() != null) {
@@ -465,6 +465,24 @@ public class ApplicationLoader extends Application {
 
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService, 500);
 
+        // Start opening the active account's SQLite cache in parallel with Activity creation so
+        // cold-start chats are ready as soon as LaunchActivity inflates DialogsActivity.
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                SharedConfig.loadConfig();
+                UserConfig.getInstance(0).loadConfig();
+                final int activeAcc = (UserConfig.selectedAccount >= 0 && UserConfig.selectedAccount < UserConfig.MAX_ACCOUNT_COUNT)
+                        ? UserConfig.selectedAccount
+                        : 0;
+                if (activeAcc != 0) {
+                    UserConfig.getInstance(activeAcc).loadConfig();
+                }
+                if (UserConfig.getInstance(activeAcc).isClientActivated()) {
+                    MessagesStorage.getInstance(activeAcc);
+                }
+            } catch (Throwable ignore) {
+            }
+        });
         Utilities.globalQueue.postRunnable(LauncherIconController::tryFixLauncherIconIfNeeded);
         ProxyRotationController.init();
 
