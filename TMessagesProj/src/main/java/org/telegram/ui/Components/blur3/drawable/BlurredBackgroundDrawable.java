@@ -1126,6 +1126,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     @Override
+    public boolean setVisible(boolean visible, boolean restart) {
+        final boolean changed = super.setVisible(visible, restart);
+        if (!visible && changed) {
+            discardDisplayList();
+        }
+        return changed;
+    }
+
+    @Override
     protected void onAlphaChanged(int oldAlpha, int alpha) {
         if (renderNodeImpl != null) {
             renderNodeImpl.setAlpha(alpha / 255f);

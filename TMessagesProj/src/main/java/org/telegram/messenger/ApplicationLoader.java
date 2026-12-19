@@ -363,14 +363,13 @@ public class ApplicationLoader extends Application {
         final Context preloadCtx = applicationContext != null ? applicationContext : this;
         new Thread(() -> {
             try {
-                // Use favorable priority for the 5 large startup XMLs so Main Thread does not suffer
-                // priority inversion on SharedPreferencesImpl.awaitLoadedLocked().
+                // Warm the 4 large secondary startup XMLs at favorable priority without colliding
+                // with Main Thread's immediate open of "mainconfig" in SharedConfig.loadConfig().
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_MORE_FAVORABLE);
-                preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("drafts", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                 preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
@@ -379,6 +378,11 @@ public class ApplicationLoader extends Application {
                 preloadCtx.getSharedPreferences("chatthemeconfig_0", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("emojithemes_config_0", Context.MODE_PRIVATE);
                 preloadCtx.getSharedPreferences("recent_reactions_0", Context.MODE_PRIVATE);
+                // Pre-warm Minikin fallback fonts (CJK + flag emoji) off Main Thread so first RV OnLayout
+                // does not stall ~28ms synchronously loading SysSans-Hans-Regular.ttf.
+                final android.graphics.Paint fontWarmupPaint = new android.graphics.Paint();
+                fontWarmupPaint.setTextSize(16f);
+                fontWarmupPaint.measureText("\u4e2d\uD83D\uDE00\uD83C\uDDE8\uD83C\uDDF4");
             } catch (Throwable ignore) {
             }
         }, "LagramPrefsWarmup").start();
