@@ -244,6 +244,30 @@ public class MessagesStorage extends BaseController {
         storageQueue.postRunnable(() -> openDatabase(1));
     }
 
+    public static void shrinkMemoryForActiveAccounts() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            final MessagesStorage storage = Instance[a];
+            if (storage != null) {
+                storage.shrinkMemory();
+            }
+        }
+    }
+
+    public void shrinkMemory() {
+        if (storageQueue == null) {
+            return;
+        }
+        storageQueue.postRunnable(() -> {
+            if (database == null) {
+                return;
+            }
+            try {
+                database.executeFast("PRAGMA shrink_memory").stepThis().dispose();
+            } catch (Exception ignore) {
+            }
+        });
+    }
+
     public SQLiteDatabase getDatabase() {
         return database;
     }

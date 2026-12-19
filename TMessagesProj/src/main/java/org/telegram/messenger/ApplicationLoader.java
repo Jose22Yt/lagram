@@ -515,14 +515,24 @@ public class ApplicationLoader extends Application {
                 || LagramCrashReporter.isCrashProcess(this)) {
             return;
         }
-        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+        final boolean uiHidden = level >= TRIM_MEMORY_UI_HIDDEN;
+        final boolean backgroundOrCritical = level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL;
+        if (uiHidden || backgroundOrCritical) {
             try {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 org.telegram.ui.Components.blur3.drawable.GlassRimRenderer.clearCache();
             } catch (Throwable ignore) {
             }
+            try {
+                ImageLoader.trimMemoryIfCreated(backgroundOrCritical);
+            } catch (Throwable ignore) {
+            }
+            try {
+                MessagesStorage.shrinkMemoryForActiveAccounts();
+            } catch (Throwable ignore) {
+            }
         }
-        if (level >= TRIM_MEMORY_COMPLETE && mainInterfacePaused) {
+        if (backgroundOrCritical && mainInterfacePaused) {
             try {
                 org.telegram.ui.Components.AnimatedEmojiDrawable.dropGlobalEmojiCache();
             } catch (Throwable ignore) {

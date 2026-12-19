@@ -2834,6 +2834,35 @@ public class ImageLoader {
         }
     }
 
+    public static void trimMemoryIfCreated(boolean aggressive) {
+        ImageLoader localInstance = Instance;
+        if (localInstance != null) {
+            localInstance.trimMemory(aggressive);
+        }
+    }
+
+    public void trimMemory(boolean aggressive) {
+        if (aggressive) {
+            clearMemory();
+            if (wallpaperMemCache != null) {
+                wallpaperMemCache.evictAll();
+            }
+            return;
+        }
+        if (lottieMemCache != null) {
+            lottieMemCache.evictAll();
+        }
+        if (wallpaperMemCache != null) {
+            wallpaperMemCache.evictAll();
+        }
+        if (memCache != null) {
+            memCache.trimTo(memCache.maxSize() / 4);
+        }
+        if (smallImagesMemCache != null) {
+            smallImagesMemCache.trimTo(smallImagesMemCache.maxSize() / 2);
+        }
+    }
+
     public void clearMemory() {
         smallImagesMemCache.evictAll();
         memCache.evictAll();
