@@ -414,8 +414,8 @@ public class MessagesStorage extends BaseController {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.onDatabaseMigration, false);
             }
         });
-        loadDialogFilters();
-        // Let the initial chat list cache read (getDialogs) win storageQueue ahead of index/unread/pending scans.
+        // Let the initial chat list cache read (getDialogs) win storageQueue ahead of filter/index/unread/pending scans.
+        loadDialogFilters(40);
         storageQueue.postRunnable(this::checkDeferredIndexes, 250);
         storageQueue.postRunnable(this::loadUnreadMessages, 350);
         storageQueue.postRunnable(this::loadPendingTasks, 500);
@@ -3355,8 +3355,11 @@ public class MessagesStorage extends BaseController {
         return dialogs;
     }
 
-    private void loadDialogFilters() {
+    private void loadDialogFilters(long delay) {
         storageQueue.postRunnable(() -> {
+            if (database == null) {
+                return;
+            }
             SQLiteCursor filtersCursor = null;
             SQLitePreparedStatement state = null;
             try {
@@ -3518,7 +3521,7 @@ public class MessagesStorage extends BaseController {
                     state.dispose();
                 }
             }
-        });
+        }, delay);
     }
 
     private int[][] contacts = new int[][]{new int[2], new int[2]};
@@ -17952,7 +17955,7 @@ public class MessagesStorage extends BaseController {
                         cnt = count;
                     } else {
                         off = 0;
-                        cnt = 100;
+                        cnt = count <= 30 ? 20 : 100;
                     }
 
                     ArrayList<Pair<Long, Long>> dialogsToLoadGroupMessages = new ArrayList<>();
@@ -18237,7 +18240,11 @@ public class MessagesStorage extends BaseController {
                     for (int i = 0; i < dialogs.dialogs.size(); i++) {
                         alreadyLoaded.add(dialogs.dialogs.get(i).id);
                     }
-                    loadFilterCachedDialogsInternal(alreadyLoaded);
+                    storageQueue.postRunnable(() -> {
+                        if (database != null) {
+                            loadFilterCachedDialogsInternal(alreadyLoaded);
+                        }
+                    }, 180);
                 }
             } catch (Exception e) {
                 dialogs.dialogs.clear();
