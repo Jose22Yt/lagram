@@ -473,8 +473,16 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         clipPath.addRoundRect(rect, r, r, Path.Direction.CW);
 
         if (backgroundDrawable != null) {
-            backgroundDrawable.setAlpha(0xFF);
-            backgroundDrawable.setBounds((int) rect.left - dp(7), 0, (int) rect.right + dp(7), getMeasuredHeight());
+            if (backgroundDrawable.getAlpha() != 0xFF) {
+                backgroundDrawable.setAlpha(0xFF);
+            }
+            final int bl = (int) rect.left - dp(7);
+            final int br = (int) rect.right + dp(7);
+            final int bb = getMeasuredHeight();
+            final android.graphics.Rect cur = backgroundDrawable.getBounds();
+            if (cur.left != bl || cur.top != 0 || cur.right != br || cur.bottom != bb) {
+                backgroundDrawable.setBounds(bl, 0, br, bb);
+            }
             backgroundDrawable.setRadius(r);
         }
     }
