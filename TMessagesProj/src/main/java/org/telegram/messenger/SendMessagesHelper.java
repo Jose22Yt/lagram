@@ -2131,8 +2131,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             newThumb = new TLRPC.TL_photoCachedSize();
                             int len = (int) file.length();
                             arr = new byte[(int) file.length()];
-                            RandomAccessFile reader = new RandomAccessFile(file, "r");
-                            reader.readFully(arr);
+                            try (RandomAccessFile reader = new RandomAccessFile(file, "r")) {
+                                reader.readFully(arr);
+                            }
                         }
 
                         TLRPC.TL_fileLocation_layer82 fileLocation = new TLRPC.TL_fileLocation_layer82();

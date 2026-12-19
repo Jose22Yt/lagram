@@ -1642,9 +1642,9 @@ public class FileLoadOperation {
                 if (cacheFileTempLocal != null) {
                     if (ungzip) {
                         try {
-                            GZIPInputStream gzipInputStream = new GZIPInputStream(new FileInputStream(cacheFileTempLocal));
-                            FileLoader.copyFile(gzipInputStream, cacheFileGzipTemp, 1024 * 1024 * 2);
-                            gzipInputStream.close();
+                            try (GZIPInputStream gzipInputStream = new GZIPInputStream(new FileInputStream(cacheFileTempLocal))) {
+                                FileLoader.copyFile(gzipInputStream, cacheFileGzipTemp, 1024 * 1024 * 2);
+                            }
                             cacheFileTempLocal.delete();
                             cacheFileTempLocal = cacheFileGzipTemp;
                             ungzip = false;
@@ -1685,17 +1685,25 @@ public class FileLoadOperation {
                                         }
                                     }
                                 }
-                                renameResult = cacheFileTempLocal.renameTo(cacheFileFinal);
+                                File parentDir = cacheFileFinal != null ? cacheFileFinal.getParentFile() : null;
+                                if (parentDir != null && !parentDir.exists()) {
+                                    parentDir.mkdirs();
+                                }
+                                if (!cacheFileTempLocal.exists() && cacheFileFinal != null && cacheFileFinal.exists() && cacheFileFinal.length() > 0) {
+                                    renameResult = true;
+                                } else {
+                                    renameResult = cacheFileTempLocal.renameTo(cacheFileFinal);
+                                }
                             } catch (Exception e) {
                                 renameResult = false;
                                 FileLog.e(e);
                             }
                         }
-                        if (!renameResult && renameRetryCount == 3) {
+                        if (!renameResult && renameRetryCount >= 2 && cacheFileTempLocal.exists()) {
                             try {
                                 renameResult = AndroidUtilities.copyFile(cacheFileTempLocal, cacheFileFinal);
                                 if (renameResult) {
-                                    cacheFileFinal.delete();
+                                    cacheFileTempLocal.delete();
                                 }
                             } catch (Throwable e) {
                                 FileLog.e(e);
