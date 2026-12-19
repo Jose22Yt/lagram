@@ -571,10 +571,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     final boolean night = pillResourcesProvider != null
                             ? pillResourcesProvider.isDark()
                             : Theme.isCurrentThemeDark();
+                    final int tintRgb = PearlV4.resolveBackgroundTint(0, pillResourcesProvider);
                     PearlV4.SHARED.drawLiquidSendBridge(
                             canvas, sendLiquidPillRect, dp(20),
                             circleCx, circleCy, circleR,
-                            kMeta, night, (alpha / 255f) * blend
+                            kMeta, night, (alpha / 255f) * blend, tintRgb
                     );
                 } else {
                     blurredBackgroundDrawable.draw(canvas);
