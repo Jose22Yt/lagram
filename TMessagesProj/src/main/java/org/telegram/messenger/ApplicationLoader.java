@@ -359,39 +359,42 @@ public class ApplicationLoader extends Application {
         }
         LagramCrashReporter.install(this);
         LagramConfig.preloadAsync(this);
-        // Kick off Android's async SharedPreferences XML loaders in parallel with NativeLoader.initNativeLibs().
-        try {
-            final Context preloadCtx = applicationContext != null ? applicationContext : this;
-            preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("emoji", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("camera", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("langconfig", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("media_saved_pos", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("playback_speed", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("chatthemeconfig_0", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("chatthemeconfig_emoji", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("emojithemes_config_0", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("recent_reactions_0", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("stats", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("purchases", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("webview_bots", Context.MODE_PRIVATE);
-            preloadCtx.getSharedPreferences("articles", Context.MODE_PRIVATE);
-            for (int acc = 1; acc < UserConfig.MAX_ACCOUNT_COUNT; acc++) {
-                preloadCtx.getSharedPreferences("mainconfig" + acc, Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("Notifications" + acc, Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("userconfig" + acc, Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("emoji" + acc, Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("chatthemeconfig_" + acc, Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("emojithemes_config_" + acc, Context.MODE_PRIVATE);
-                preloadCtx.getSharedPreferences("recent_reactions_" + acc, Context.MODE_PRIVATE);
+        // Kick off Android's SharedPreferences XML loaders on a background thread so we don't trigger 30+ stat() DiskReadViolations on Main Thread.
+        final Context preloadCtx = applicationContext != null ? applicationContext : this;
+        new Thread(() -> {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                preloadCtx.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("themeconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("Notifications", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("systemConfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("background_activity", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("emoji", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("camera", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("langconfig", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("media_saved_pos", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("playback_speed", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("chatthemeconfig_0", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("chatthemeconfig_emoji", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("emojithemes_config_0", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("recent_reactions_0", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("stats", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("purchases", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("webview_bots", Context.MODE_PRIVATE);
+                preloadCtx.getSharedPreferences("articles", Context.MODE_PRIVATE);
+                for (int acc = 1; acc < UserConfig.MAX_ACCOUNT_COUNT; acc++) {
+                    preloadCtx.getSharedPreferences("mainconfig" + acc, Context.MODE_PRIVATE);
+                    preloadCtx.getSharedPreferences("Notifications" + acc, Context.MODE_PRIVATE);
+                    preloadCtx.getSharedPreferences("userconfig" + acc, Context.MODE_PRIVATE);
+                    preloadCtx.getSharedPreferences("emoji" + acc, Context.MODE_PRIVATE);
+                    preloadCtx.getSharedPreferences("chatthemeconfig_" + acc, Context.MODE_PRIVATE);
+                    preloadCtx.getSharedPreferences("emojithemes_config_" + acc, Context.MODE_PRIVATE);
+                    preloadCtx.getSharedPreferences("recent_reactions_" + acc, Context.MODE_PRIVATE);
+                }
+            } catch (Throwable ignore) {
             }
-        } catch (Throwable ignore) {
-        }
+        }, "LagramPrefsWarmup").start();
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();

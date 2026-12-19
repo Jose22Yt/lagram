@@ -136,17 +136,28 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         return scrollableNoiseSuppressor == null || scrollableNoiseSuppressor.checkDisplayLists(scrollableNoiseSuppressorIndex);
     }
 
+    private boolean blurEffectConfigured;
+    private float lastBlurRadius = Float.NaN;
+    private RenderEffect lastBlurExtraEffect;
+
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void setBlur(float radius) {
-        renderNode.setRenderEffect(radius > 0 ? RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) : null);
+        setBlur(radius, null);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void setBlur(float radius, RenderEffect effect) {
-        if (radius > 0f && effect != null) {
-            renderNode.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP), effect));
-        } else if (radius > 0f) {
-            renderNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+        final float safeRadius = radius > 0f ? radius : 0f;
+        if (blurEffectConfigured && lastBlurRadius == safeRadius && lastBlurExtraEffect == effect) {
+            return;
+        }
+        blurEffectConfigured = true;
+        lastBlurRadius = safeRadius;
+        lastBlurExtraEffect = effect;
+        if (safeRadius > 0f && effect != null) {
+            renderNode.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createBlurEffect(safeRadius, safeRadius, Shader.TileMode.CLAMP), effect));
+        } else if (safeRadius > 0f) {
+            renderNode.setRenderEffect(RenderEffect.createBlurEffect(safeRadius, safeRadius, Shader.TileMode.CLAMP));
         } else {
             renderNode.setRenderEffect(effect);
         }

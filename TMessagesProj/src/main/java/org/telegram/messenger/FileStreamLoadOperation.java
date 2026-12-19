@@ -118,6 +118,13 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
         if (loadOperation != null) {
             currentFile = loadOperation.getCurrentFile();
             if (currentFile != null) {
+                if (file != null) {
+                    try {
+                        file.close();
+                    } catch (Throwable ignore) {
+                    }
+                    file = null;
+                }
                 try {
                     file = new RandomAccessFile(currentFile, "r");
                     file.seek(currentOffset);
@@ -129,6 +136,13 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                         }
                     }
                 } catch (Throwable e) {
+                    if (file != null) {
+                        try {
+                            file.close();
+                        } catch (Throwable ignore) {
+                        }
+                        file = null;
+                    }
                 }
             }
         }
@@ -188,6 +202,7 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                             } catch (Exception ignore) {
 
                             }
+                            file = null;
                         }
 //                        FileLog.e("FileStreamLoadOperation " + document.id + " read update file from " + currentFile + " to " + currentFileFast + " me=" + this);
                         currentFile = currentFileFast;

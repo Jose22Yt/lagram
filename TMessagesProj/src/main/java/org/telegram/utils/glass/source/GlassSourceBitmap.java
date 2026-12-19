@@ -98,6 +98,8 @@ public final class GlassSourceBitmap implements GlassSource {
     }
 
     private Bitmap bitmapInternal;
+    private final Bitmap[] recordingPool = new Bitmap[2];
+    private int recordingPoolIndex;
 
     public Canvas beginRecording(int width, int height) {
         return beginRecording(width, height, 1);
@@ -109,11 +111,19 @@ public final class GlassSourceBitmap implements GlassSource {
         final int safeHeight = Math.max(1, height);
         final int bitmapWidth = Math.max(1, Math.round(safeWidth / safeScale));
         final int bitmapHeight = Math.max(1, Math.round(safeHeight / safeScale));
-        if (bitmapInternal == null || bitmapInternal.isRecycled() || bitmapInternal.getWidth() != bitmapWidth || bitmapInternal.getHeight() != bitmapHeight) {
-            bitmapInternal = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
-        } else {
-            bitmapInternal.eraseColor(0);
+        Bitmap candidate = recordingPool[recordingPoolIndex];
+        if (candidate == this.bitmap) {
+            recordingPoolIndex ^= 1;
+            candidate = recordingPool[recordingPoolIndex];
         }
+        if (candidate == null || candidate.isRecycled() || candidate.getWidth() != bitmapWidth || candidate.getHeight() != bitmapHeight) {
+            candidate = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
+            recordingPool[recordingPoolIndex] = candidate;
+        } else {
+            candidate.eraseColor(0);
+        }
+        bitmapInternal = candidate;
+        recordingPoolIndex ^= 1;
 
         final Canvas canvas = new Canvas(bitmapInternal);
         canvas.scale((float) bitmapWidth / safeWidth, (float) bitmapHeight / safeHeight);
