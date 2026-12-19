@@ -14,10 +14,7 @@ import android.util.LruCache;
 
 import androidx.annotation.RequiresApi;
 
-import android.graphics.Color;
-
 import org.telegram.messenger.LagramThermalController;
-import org.telegram.ui.ActionBar.Theme;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -106,95 +103,8 @@ public final class PearlV4 {
         c.restore();
     }
 
-    /**
-     * Resolves an adaptive background tint RGB from the active surface color or Theme/wallpaper.
-     * Returns 0 when the background is near-achromatic (preserving pure neutral Grafito/Perla).
-     */
-    public static int resolveBackgroundTint(int surfaceColor, Theme.ResourcesProvider provider) {
-        final boolean isChatWallpaper = provider != null
-                && (provider.hasGradientService() || provider.getWallpaperDrawable() != null);
-        if (isChatWallpaper) {
-            final int svc = Theme.getColor(Theme.key_chat_serviceBackground, provider);
-            if (Color.alpha(svc) > 0 && isChromatic(svc)) {
-                return svc & 0x00FFFFFF;
-            }
-            final int wp = Theme.getColor(Theme.key_chat_wallpaper, provider);
-            if (Color.alpha(wp) > 0 && isChromatic(wp)) {
-                return wp & 0x00FFFFFF;
-            }
-        }
-        if (Color.alpha(surfaceColor) > 0 && isChromatic(surfaceColor)) {
-            return surfaceColor & 0x00FFFFFF;
-        }
-        if (provider != null) {
-            final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, provider);
-            if (isChromatic(bg)) {
-                return bg & 0x00FFFFFF;
-            }
-        }
-        return 0;
-    }
-
-    private static boolean isChromatic(int color) {
-        final int r = (color >> 16) & 0xFF;
-        final int g = (color >> 8) & 0xFF;
-        final int b = color & 0xFF;
-        final int maxC = Math.max(r, Math.max(g, b));
-        final int minC = Math.min(r, Math.min(g, b));
-        return (maxC - minC) >= 11;
-    }
-
-    private static int quantizeTintKey16(int tintRgb) {
-        if (tintRgb == 0) {
-            return 0;
-        }
-        final int r = (tintRgb >> 16) & 0xFF;
-        final int g = (tintRgb >> 8) & 0xFF;
-        final int b = tintRgb & 0xFF;
-        if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) < 11) {
-            return 0;
-        }
-        return (1 << 15) | ((r & 0xF8) << 7) | ((g & 0xF8) << 2) | ((b & 0xF8) >> 3);
-    }
-
-    private static void computeTintUniform(int tintRgb, float[] out4) {
-        if (tintRgb == 0) {
-            out4[0] = 0f;
-            out4[1] = 0f;
-            out4[2] = 0f;
-            out4[3] = 0f;
-            return;
-        }
-        final float r = ((tintRgb >> 16) & 0xFF) / 255f;
-        final float g = ((tintRgb >> 8) & 0xFF) / 255f;
-        final float b = (tintRgb & 0xFF) / 255f;
-        final float maxC = Math.max(r, Math.max(g, b));
-        final float minC = Math.min(r, Math.min(g, b));
-        final float chroma = maxC - minC;
-        if (chroma < 0.04f) {
-            out4[0] = 0f;
-            out4[1] = 0f;
-            out4[2] = 0f;
-            out4[3] = 0f;
-            return;
-        }
-        final float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-        final float invNorm = 1f / Math.max(chroma, 0.25f);
-        final float tSmooth = Math.max(0f, Math.min(1f, (chroma - 0.04f) / 0.18f));
-        final float strength = tSmooth * tSmooth * (3f - 2f * tSmooth);
-        out4[0] = (r - lum) * invNorm;
-        out4[1] = (g - lum) * invNorm;
-        out4[2] = (b - lum) * invNorm;
-        out4[3] = strength;
-    }
-
     public void draw(AssetManager assets, Canvas canvas, RectF body, float radius,
                      int role, boolean night, int alpha) {
-        draw(assets, canvas, body, radius, role, night, alpha, 0);
-    }
-
-    public void draw(AssetManager assets, Canvas canvas, RectF body, float radius,
-                     int role, boolean night, int alpha, int tintRgb) {
         if (body == null || body.isEmpty() || alpha <= 0 || role == 0) {
             return;
         }
@@ -206,18 +116,18 @@ public final class PearlV4 {
         }
         final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
-            drawGpu(canvas, body, cap, night, alpha / 255f, tintRgb);
+            drawGpu(canvas, body, cap, night, alpha / 255f);
         } else {
-            drawProceduralBitmap(canvas, body, cap, night, alpha, tintRgb);
+            drawProceduralBitmap(canvas, body, cap, night, alpha);
         }
     }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    private void drawGpu(Canvas canvas, RectF body, float radius, boolean night, float alpha, int tintRgb) {
+    private void drawGpu(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
         if (sharedGpuRenderer == null) {
             sharedGpuRenderer = new GpuRenderer();
         }
-        ((GpuRenderer) sharedGpuRenderer).draw(canvas, body, radius, night, alpha, tintRgb);
+        ((GpuRenderer) sharedGpuRenderer).draw(canvas, body, radius, night, alpha);
     }
 
     /**
@@ -266,12 +176,6 @@ public final class PearlV4 {
     public void drawLiquidSendBridge(Canvas canvas, RectF pillBody, float pillRadius,
                                      float circleCx, float circleCy, float circleR,
                                      float kMeta, boolean night, float alpha) {
-        drawLiquidSendBridge(canvas, pillBody, pillRadius, circleCx, circleCy, circleR, kMeta, night, alpha, 0);
-    }
-
-    public void drawLiquidSendBridge(Canvas canvas, RectF pillBody, float pillRadius,
-                                     float circleCx, float circleCy, float circleR,
-                                     float kMeta, boolean night, float alpha, int tintRgb) {
         if (pillBody == null || pillBody.isEmpty() || alpha <= 0.001f || circleR < 1f) {
             return;
         }
@@ -280,19 +184,19 @@ public final class PearlV4 {
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
         if (!liquidGpuFailed && !LagramThermalController.isHot() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             try {
-                drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha, tintRgb);
+                drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
                 return;
             } catch (Throwable ignored) {
                 liquidGpuFailed = true;
             }
         }
-        drawLiquidFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha, tintRgb);
+        drawLiquidFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     private void drawLiquidGpu(Canvas canvas, RectF pillBody, float pillRadius,
                                float circleCx, float circleCy, float circleR,
-                               float kMeta, boolean night, float alpha, int tintRgb) {
+                               float kMeta, boolean night, float alpha) {
         if (sharedLiquidGpuRenderer == null) {
             sharedLiquidGpuRenderer = new LiquidGpuRenderer();
         }
@@ -305,25 +209,15 @@ public final class PearlV4 {
         );
         ((LiquidGpuRenderer) sharedLiquidGpuRenderer).draw(
                 canvas, liquidBounds, pillBody, pillRadius,
-                circleCx, circleCy, circleR, kMeta, night, alpha, tintRgb
+                circleCx, circleCy, circleR, kMeta, night, alpha
         );
     }
 
-    private final float[] fallbackTintTmp = new float[4];
-
     private void drawLiquidFallback(Canvas canvas, RectF pillBody, float pillRadius,
                                     float circleCx, float circleCy, float circleR,
-                                    float kMeta, boolean night, float alpha, int tintRgb) {
+                                    float kMeta, boolean night, float alpha) {
         liquidFallbackPaint.setStyle(Paint.Style.FILL);
-        int baseColor = night ? 0xFF424245 : 0xFFF0F1F4;
-        if (tintRgb != 0) {
-            computeTintUniform(tintRgb, fallbackTintTmp);
-            final float w = fallbackTintTmp[3] * (night ? 0.22f : 0.14f) * 255f;
-            final int br = clamp255(((baseColor >> 16) & 0xFF) + fallbackTintTmp[0] * w);
-            final int bg = clamp255(((baseColor >> 8) & 0xFF) + fallbackTintTmp[1] * w);
-            final int bb = clamp255((baseColor & 0xFF) + fallbackTintTmp[2] * w);
-            baseColor = 0xFF000000 | (br << 16) | (bg << 8) | bb;
-        }
+        final int baseColor = night ? 0xFF424245 : 0xFFF0F1F4;
         final int baseAlpha = night ? 188 : 178;
         liquidFallbackPaint.setColor(baseColor);
         liquidFallbackPaint.setAlpha(Math.round(baseAlpha * alpha));
@@ -347,7 +241,7 @@ public final class PearlV4 {
         canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
     }
 
-    private void drawProceduralBitmap(Canvas canvas, RectF body, float radius, boolean night, int alpha, int tintRgb) {
+    private void drawProceduralBitmap(Canvas canvas, RectF body, float radius, boolean night, int alpha) {
         final float w = body.width();
         final float h = body.height();
         final float maxDim = Math.max(w, h);
@@ -355,37 +249,26 @@ public final class PearlV4 {
         final int bw = Math.max(4, (Math.round(w * scale) + 3) & ~3);
         final int bh = Math.max(4, (Math.round(h * scale) + 3) & ~3);
         final int br = Math.max(1, Math.min(Math.min(bw, bh) / 2, Math.round(radius * scale)));
-        final Bitmap bmp = getOrCreateBitmap(bw, bh, br, night, tintRgb);
+        final Bitmap bmp = getOrCreateBitmap(bw, bh, br, night);
         paint.setAlpha(alpha);
         dst.set(body);
         canvas.drawBitmap(bmp, null, dst, paint);
     }
 
-    private static Bitmap getOrCreateBitmap(int w, int h, int r, boolean night, int tintRgb) {
-        final int tintKey16 = quantizeTintKey16(tintRgb);
-        final long key = (((long) tintKey16) << 24)
-                | ((w & 0xFFL) << 16)
-                | ((h & 0xFFL) << 8)
-                | ((r & 0x7FL) << 1)
-                | (night ? 1L : 0L);
+    private static Bitmap getOrCreateBitmap(int w, int h, int r, boolean night) {
+        final long key = (((long) w) << 33) | (((long) h) << 17) | (((long) r) << 1) | (night ? 1L : 0L);
         Bitmap cached = BITMAP_CACHE.get(key);
         if (cached != null && !cached.isRecycled()) {
             return cached;
         }
-        final Bitmap rendered = renderProceduralSurface(w, h, r, night, tintRgb);
+        final Bitmap rendered = renderProceduralSurface(w, h, r, night);
         BITMAP_CACHE.put(key, rendered);
         return rendered;
     }
 
     /** Exact Java port of referencia/relief.py for API < 33 and software Canvas. */
-    private static Bitmap renderProceduralSurface(int w, int h, int rInt, boolean night, int tintRgb) {
+    private static Bitmap renderProceduralSurface(int w, int h, int rInt, boolean night) {
         final int[] pixels = new int[w * h];
-        final float[] tint = new float[4];
-        computeTintUniform(tintRgb, tint);
-        final float tintDr = tint[0] * 255f;
-        final float tintDg = tint[1] * 255f;
-        final float tintDb = tint[2] * 255f;
-        final float tintStr = tint[3];
         final float fw = w;
         final float fh = h;
         final float r = Math.max(1f, Math.min(Math.min(fw, fh) * 0.5f, rInt));
@@ -430,10 +313,9 @@ public final class PearlV4 {
                     final float bottomBevel = 8f * (float) Math.exp(-dBot * dBot) * (1f - top);
                     final float level = 246f - 7f * t - 3f * t * t
                             + 20f * spec - bottomBevel - outerRim;
-                    final float tw = tintStr * (0.14f - 0.06f * Math.min(1f, spec));
-                    rr = level - 0.8f + tintDr * tw;
-                    gg = level + tintDg * tw;
-                    bb = level + 1.5f + tintDb * tw;
+                    rr = level - 0.8f;
+                    gg = level;
+                    bb = level + 1.5f;
                     a = 0.54f + 0.20f * Math.min(1f, spec) + 0.04f * t + 0.14f * edgeGauss;
                 } else {
                     final float top = Math.max(0f, Math.min(1f, -ySigned / rSafe));
@@ -447,10 +329,9 @@ public final class PearlV4 {
                     final float d3 = depth / 9f;
                     final float level = 76f - 12f * t - 4f * t * t
                             + 76f * spec - 6f * (float) Math.exp(-d3 * d3) * (1f - top);
-                    final float tw = tintStr * (0.22f - 0.11f * Math.min(1f, spec));
-                    rr = level + tintDr * tw;
-                    gg = level + tintDg * tw;
-                    bb = level + 1.3f + tintDb * tw;
+                    rr = level;
+                    gg = level;
+                    bb = level + 1.3f;
                     a = 0.625f + 0.155f * Math.min(1f, spec) + 0.075f * t;
                 }
                 final float aClamped = Math.max(0f, Math.min(1f, a));
@@ -518,7 +399,6 @@ public final class PearlV4 {
     private static final class GpuRenderer {
         private static final String AGSL =
                 "uniform float4 uParams;\n" +
-                "uniform float4 uTint;\n" +
                 "half4 main(float2 fragCoord) {\n" +
                 "    float w = max(uParams.x, 1.0);\n" +
                 "    float h = max(uParams.y, 1.0);\n" +
@@ -554,7 +434,7 @@ public final class PearlV4 {
                 "        float dBot = (depth - 2.0) / 9.5;\n" +
                 "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
                 "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec - bottomBevel - outerRim;\n" +
-                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0 + uTint.rgb * (uTint.w * (0.14 - 0.06 * min(1.0, spec))), 0.0, 1.0);\n" +
+                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
                 "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss, 0.0, 1.0);\n" +
                 "    } else {\n" +
                 "        float top = clamp(-ySigned / rSafe, 0.0, 1.0);\n" +
@@ -565,7 +445,7 @@ public final class PearlV4 {
                 "        float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
                 "        float d3 = depth / 9.0;\n" +
                 "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
-                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0 + uTint.rgb * (uTint.w * (0.22 - 0.11 * min(1.0, spec))), 0.0, 1.0);\n" +
+                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
                 "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t, 0.0, 1.0);\n" +
                 "    }\n" +
                 "    float a2 = coverage * a * uAlpha;\n" +
@@ -579,7 +459,6 @@ public final class PearlV4 {
         private int seenCursor;
         private final RuntimeShader shader = new RuntimeShader(AGSL);
         private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float[] tintTmp = new float[4];
         private final LinkedHashMap<Long, RenderNode> nodeCache =
                 new LinkedHashMap<Long, RenderNode>(MAX_CACHED_NODES + 1, 0.75f, true) {
                     @Override
@@ -621,24 +500,20 @@ public final class PearlV4 {
             return false;
         }
 
-        void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha, int tintRgb) {
+        void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
             final float w = body.width();
             final float h = body.height();
             final int iw = Math.round(w);
             final int ih = Math.round(h);
             final int ir = Math.max(1, Math.round(radius));
             if (alpha >= 0.999f && iw >= 8 && ih >= 8 && iw <= 1600 && ih <= 400) {
-                final int tintKey16 = quantizeTintKey16(tintRgb);
-                final long key = (((long) tintKey16) << 29)
-                        | ((night ? 1L : 0L) << 28)
-                        | ((iw & 0x7FFL) << 17)
-                        | ((ih & 0x1FFL) << 8)
-                        | (ir & 0xFFL);
+                final long key = ((night ? 1L : 0L) << 48)
+                        | ((iw & 0xFFFFL) << 32)
+                        | ((ih & 0xFFFFL) << 16)
+                        | (ir & 0xFFFFL);
                 RenderNode node = nodeCache.get(key);
                 if (node == null && !markOrConfirmStable(key)) {
-                    computeTintUniform(tintRgb, tintTmp);
                     shader.setFloatUniform("uParams", w, h, radius, night ? alpha : -alpha);
-                    shader.setFloatUniform("uTint", tintTmp[0], tintTmp[1], tintTmp[2], tintTmp[3]);
                     canvas.save();
                     canvas.translate(body.left, body.top);
                     canvas.drawRect(0f, 0f, w, h, shaderPaint);
@@ -652,9 +527,7 @@ public final class PearlV4 {
                         nodeCache.put(key, node);
                     }
                     node.setPosition(0, 0, iw, ih);
-                    computeTintUniform(tintRgb, tintTmp);
                     shader.setFloatUniform("uParams", (float) iw, (float) ih, (float) ir, night ? 1f : -1f);
-                    shader.setFloatUniform("uTint", tintTmp[0], tintTmp[1], tintTmp[2], tintTmp[3]);
                     RecordingCanvas rc = node.beginRecording(iw, ih);
                     try {
                         rc.drawRect(0f, 0f, iw, ih, shaderPaint);
@@ -668,9 +541,7 @@ public final class PearlV4 {
                 canvas.restore();
                 return;
             }
-            computeTintUniform(tintRgb, tintTmp);
             shader.setFloatUniform("uParams", w, h, radius, night ? alpha : -alpha);
-            shader.setFloatUniform("uTint", tintTmp[0], tintTmp[1], tintTmp[2], tintTmp[3]);
             canvas.save();
             canvas.translate(body.left, body.top);
             canvas.drawRect(0f, 0f, w, h, shaderPaint);
@@ -684,7 +555,6 @@ public final class PearlV4 {
                 "uniform float4 uPill;\n" +
                 "uniform float4 uRight;\n" +
                 "uniform float4 uParams;\n" +
-                "uniform float4 uTint;\n" +
                 "float sdRoundedBox(float2 p, float2 c, float2 b, float r) {\n" +
                 "    float2 q = abs(p - c) - b + float2(r);\n" +
                 "    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;\n" +
@@ -738,8 +608,7 @@ public final class PearlV4 {
                 "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
                 "    if (depth > 26.0) {\n" +
                 "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
-                "        float3 baseRgb = isNight ? (float3(level, level, level + 1.3) / 255.0) : (float3(level - 0.8, level, level + 1.5) / 255.0);\n" +
-                "        float3 rgb = clamp(baseRgb + uTint.rgb * (uTint.w * (isNight ? 0.22 : 0.14)), 0.0, 1.0);\n" +
+                "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
                 "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
                 "        float a2 = coverage * a * uAlpha;\n" +
                 "        float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
@@ -768,7 +637,7 @@ public final class PearlV4 {
                 "        float dBot = (depth - 2.0) / 9.5;\n" +
                 "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
                 "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec + 11.0 * neckGlint - bottomBevel - outerRim;\n" +
-                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0 + uTint.rgb * (uTint.w * (0.14 - 0.06 * min(1.0, spec))), 0.0, 1.0);\n" +
+                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
                 "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss + 0.05 * neckGlint, 0.0, 1.0);\n" +
                 "    } else {\n" +
                 "        float d1 = depth / 2.35;\n" +
@@ -776,7 +645,7 @@ public final class PearlV4 {
                 "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
                 "        float d3 = depth / 9.0;\n" +
                 "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec + 26.0 * neckGlint * (0.45 + 0.55 * top) - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
-                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0 + uTint.rgb * (uTint.w * (0.22 - 0.11 * min(1.0, spec))), 0.0, 1.0);\n" +
+                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
                 "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t + 0.06 * neckGlint, 0.0, 1.0);\n" +
                 "    }\n" +
                 "    float a2 = coverage * a * uAlpha;\n" +
@@ -786,7 +655,6 @@ public final class PearlV4 {
 
         private final RuntimeShader shader = new RuntimeShader(AGSL);
         private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float[] tintTmp = new float[4];
 
         LiquidGpuRenderer() {
             shaderPaint.setShader(shader);
@@ -794,7 +662,7 @@ public final class PearlV4 {
 
         void draw(Canvas canvas, RectF bounds, RectF pillBody, float pillRadius,
                   float circleCx, float circleCy, float circleR,
-                  float kMeta, boolean night, float alpha, int tintRgb) {
+                  float kMeta, boolean night, float alpha) {
             final float w = bounds.width();
             final float h = bounds.height();
             if (w < 1f || h < 1f) {
@@ -808,11 +676,9 @@ public final class PearlV4 {
             final float pillHy = pillBody.height() * 0.5f;
             final float cap = Math.max(1f, Math.min(Math.min(pillHx, pillHy), pillRadius));
 
-            computeTintUniform(tintRgb, tintTmp);
             shader.setFloatUniform("uPill", pillCx, pillCy, pillHx, pillHy);
             shader.setFloatUniform("uRight", circleCx - ox, circleCy - oy, Math.max(1f, circleR), cap);
             shader.setFloatUniform("uParams", Math.max(0f, kMeta), night ? alpha : -alpha, w, h);
-            shader.setFloatUniform("uTint", tintTmp[0], tintTmp[1], tintTmp[2], tintTmp[3]);
 
             canvas.save();
             canvas.translate(ox, oy);
