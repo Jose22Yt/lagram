@@ -629,7 +629,6 @@ public final class LagramConfig {
             ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", false);
             ghostHideIncomingPreview = prefs.getBoolean("ghostHideIncomingPreview", false);
             ghostChatOverrides = prefs.getString("ghostChatOverrides", "{}");
-            parseChatGhostOverridesLocked(ghostChatOverrides);
 
             // Deleted Bubble & Label Customization
             deletedBubbleStyle = clampInt(prefs.getInt("deletedBubbleStyle", DELETED_BUBBLE_TINTED), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
@@ -654,7 +653,8 @@ public final class LagramConfig {
             saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
             saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
             keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", false);
-            allowScreenshots = prefs.getBoolean("allowScreenshots", false);            bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
+            allowScreenshots = prefs.getBoolean("allowScreenshots", false);
+            bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
             // Clean-showcase build: temporarily disable all Ghost Mode & privacy/anti-restriction tricks in memory
             // (preferences remain preserved for future re-enable via single commit revert).

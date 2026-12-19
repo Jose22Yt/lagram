@@ -701,7 +701,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ApplicationLoader.startAppCenter(this);
 
         // Hold the first frame (and Android 12+ splash exit) until the initial 30 cached chats are
-        // loaded from SQLite (capped at 500 ms) so cold start opens directly to the populated chat list
+        // loaded from SQLite (capped at 250 ms) so cold start opens directly to the populated chat list
         // instead of flashing an empty black screen.
         final View contentRoot = findViewById(android.R.id.content);
         final boolean openingRootDialogs = actionBarLayout == null || actionBarLayout.getFragmentStack().size() <= 1;
@@ -711,7 +711,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 && UserConfig.getInstance(currentAccount).isClientActivated()
                 && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
             final int accountToWait = currentAccount;
-            final long waitUntil = SystemClock.uptimeMillis() + 500L;
+            final long waitUntil = SystemClock.uptimeMillis() + 250L;
             final ViewTreeObserver vto = contentRoot.getViewTreeObserver();
             final Runnable safetyRelease = contentRoot::invalidate;
             vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -734,7 +734,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     return true;
                 }
             });
-            contentRoot.postDelayed(safetyRelease, 520L);
+            contentRoot.postDelayed(safetyRelease, 270L);
         }
 
         // A locked app still prepares its key immediately. Without a passcode,
