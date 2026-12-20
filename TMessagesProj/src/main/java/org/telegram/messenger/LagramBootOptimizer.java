@@ -52,17 +52,18 @@ public final class LagramBootOptimizer {
         if (!prefetchStarted.compareAndSet(false, true)) {
             return;
         }
-        final File dataDir;
-        try {
-            final File filesDir = base.getFilesDir();
-            dataDir = filesDir != null ? filesDir.getParentFile() : null;
-        } catch (Throwable ignore) {
-            return;
-        }
-        if (dataDir == null) {
-            return;
-        }
-        final Thread t = new Thread(() -> prefetchCriticalFiles(dataDir), "lagram-boot-prefetch");
+        final Thread t = new Thread(() -> {
+            final File dataDir;
+            try {
+                final File filesDir = base.getFilesDir();
+                dataDir = filesDir != null ? filesDir.getParentFile() : null;
+            } catch (Throwable ignore) {
+                return;
+            }
+            if (dataDir != null) {
+                prefetchCriticalFiles(dataDir);
+            }
+        }, "lagram-boot-prefetch");
         t.setDaemon(true);
         t.start();
     }
