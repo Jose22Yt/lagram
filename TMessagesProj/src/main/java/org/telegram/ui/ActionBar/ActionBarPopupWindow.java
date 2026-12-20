@@ -999,8 +999,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
     }
 
-    public static AnimatorSet startAnimation(ActionBarPopupWindowLayout content) {
-        // Lagram 01 Liquid Jelly: 1 frozen RenderNode (0 invalidate, 0 saveLayerAlpha, 0 child animators)
+    private static void preparePopupLayoutForSpring(ActionBarPopupWindowLayout content) {
         content.startAnimationPending = false;
         content.updateAnimation = false;
         content.clipChildren = false;
@@ -1027,6 +1026,11 @@ public class ActionBarPopupWindow extends PopupWindow {
                 ((ActionBarMenuSubItem) child).onItemShown();
             }
         }
+    }
+
+    public static AnimatorSet startAnimation(ActionBarPopupWindowLayout content) {
+        // Lagram 01 Liquid Jelly: 1 frozen RenderNode (0 invalidate, 0 saveLayerAlpha, 0 child animators)
+        preparePopupLayoutForSpring(content);
 
         final int mw = content.getWidth() > 0 ? content.getWidth() : content.getMeasuredWidth();
         final int mh = content.getHeight() > 0 ? content.getHeight() : content.getMeasuredHeight();
@@ -1050,14 +1054,37 @@ public class ActionBarPopupWindow extends PopupWindow {
                 viewGroup.setClipToPadding(false);
             }
             ActionBarPopupWindowLayout content = null;
+            int popupChildCount = 0;
             if (viewGroup instanceof ActionBarPopupWindowLayout) {
                 content = (ActionBarPopupWindowLayout) viewGroup;
+                popupChildCount = 1;
             } else if (viewGroup != null) {
                 for (int i = 0; i < viewGroup.getChildCount(); i++) {
                     if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
                         content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+                        popupChildCount++;
                     }
                 }
+            }
+            if (popupChildCount > 1 && viewGroup != null) {
+                boolean anyFromBottom = false;
+                for (int i = 0; i < viewGroup.getChildCount(); i++) {
+                    View child = viewGroup.getChildAt(i);
+                    if (child instanceof ActionBarPopupWindowLayout) {
+                        ActionBarPopupWindowLayout island = (ActionBarPopupWindowLayout) child;
+                        preparePopupLayoutForSpring(island);
+                        if (island.shownFromBottom) {
+                            anyFromBottom = true;
+                        }
+                    }
+                }
+                final int mw = viewGroup.getWidth() > 0 ? viewGroup.getWidth() : viewGroup.getMeasuredWidth();
+                final int mh = viewGroup.getHeight() > 0 ? viewGroup.getHeight() : viewGroup.getMeasuredHeight();
+                final boolean anchorRight = !LocaleController.isRTL;
+                viewGroup.setPivotX(anchorRight ? Math.max(0, mw - dp(22)) : dp(22));
+                viewGroup.setPivotY(anyFromBottom ? mh : 0f);
+                LagramPopupSpring.open(viewGroup, anchorRight, anyFromBottom, false, null, 0f, null);
+                return;
             }
             if (content == null) {
                 return;
@@ -1114,16 +1141,19 @@ public class ActionBarPopupWindow extends PopupWindow {
         if (animationEnabled && animated) {
             ViewGroup viewGroup = (ViewGroup) getContentView();
             ActionBarPopupWindowLayout content = null;
+            int popupChildCount = 0;
             if (viewGroup instanceof ActionBarPopupWindowLayout) {
                 content = (ActionBarPopupWindowLayout) viewGroup;
+                popupChildCount = 1;
             } else if (viewGroup != null) {
                 for (int i = 0; i < viewGroup.getChildCount(); i++) {
                     if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
                         content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+                        popupChildCount++;
                     }
                 }
             }
-            final View animTarget = content != null ? content : viewGroup;
+            final View animTarget = (popupChildCount > 1 && viewGroup != null) ? viewGroup : (content != null ? content : viewGroup);
             if (animTarget == null) {
                 try {
                     super.dismiss();

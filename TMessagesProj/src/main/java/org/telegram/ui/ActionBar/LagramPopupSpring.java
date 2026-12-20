@@ -29,11 +29,12 @@ public final class LagramPopupSpring {
     public static final float HOT_S = 0.86f;
 
     public static final float STIFFNESS_X = 300f;
-    public static final float DAMPING_X_POPUP = 0.60f;
+    // PopupWindow surface has ~8dp 9-patch margin: ζ=0.72 caps peak overshoot to ~3% (~6dp) = zero edge clipping
+    public static final float DAMPING_X_POPUP = 0.72f;
     public static final float DAMPING_X_OVERLAY = 0.56f;
 
     public static final float STIFFNESS_Y = 480f;
-    public static final float DAMPING_Y_POPUP = 0.64f;
+    public static final float DAMPING_Y_POPUP = 0.74f;
     public static final float DAMPING_Y_OVERLAY = 0.62f;
 
     public static final float STIFFNESS_HOT = 900f;

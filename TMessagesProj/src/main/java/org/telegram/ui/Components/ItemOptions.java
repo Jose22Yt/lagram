@@ -1676,7 +1676,8 @@ public class ItemOptions {
         actionBarPopupWindow.setOutsideTouchable(true);
         actionBarPopupWindow.setFocusable(!dontFocus);
         actionBarPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        actionBarPopupWindow.setAnimationStyle(R.style.PopupContextAnimation);
+        // Lagram: 100% autonomous native Liquid Jelly GPU springs (zero Android WindowAnimation)
+        actionBarPopupWindow.setAnimationStyle(0);
         if (menuFollowsMovingScrim && allowMoveScrim) {
             // [NEWS-ADS] One motion with the card: no window animation and no unfolding of the menu (it bounced while the
             // card glided); followMovingScrim fades it in. Its close stays animated (re-enabled once shown).
@@ -1873,6 +1874,9 @@ public class ItemOptions {
             (int) (offsetX = (X + this.translateX)),
             (int) (offsetY = (Y + this.translateY))
         );
+        if (!(menuFollowsMovingScrim && allowMoveScrim)) {
+            actionBarPopupWindow.startAnimation();
+        }
         // [NEWS-ADS] Hidden from its first frame until the card settles.
         followMovingScrim(dimAnimator != null ? (float) dimAnimator.getAnimatedValue() : 1f, null);
         if (menuFollowsMovingScrim && allowMoveScrim) {
