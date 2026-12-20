@@ -531,6 +531,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private View lagramLiquidMenuCardView;
     private Drawable lagramLiquidMenuCardBg;
     private View.OnAttachStateChangeListener lagramLiquidMenuDetachListener;
+    private Runnable lagramLiquidMenuPendingDismiss;
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
     private boolean useLagramHeaderPills;
@@ -7953,10 +7954,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (cancelSpring) {
             lagramLiquidMenuSpring.cancel();
         }
+        final Runnable pendingDismiss = lagramLiquidMenuPendingDismiss;
+        lagramLiquidMenuPendingDismiss = null;
         if (lagramLiquidMenuCardView != null && lagramLiquidMenuDetachListener != null) {
             lagramLiquidMenuCardView.removeOnAttachStateChangeListener(lagramLiquidMenuDetachListener);
         }
         lagramLiquidMenuDetachListener = null;
+        if (pendingDismiss != null) {
+            pendingDismiss.run();
+        }
         setLagramLiquidMenuVisualActive(false, false);
         lagramLiquidMenuCardView = null;
         lagramLiquidMenuCardBg = null;
@@ -8068,9 +8074,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 clearLagramLiquidMenuState(true);
                 return;
             }
+            lagramLiquidMenuPendingDismiss = onFinished;
             setLagramLiquidMenuVisualActive(true, false);
             lagramLiquidMenuSpring.animateTo(0f, false, this::applyLagramLiquidMenuFrame, () -> {
-                onFinished.run();
                 clearLagramLiquidMenuState(false);
             });
         });
