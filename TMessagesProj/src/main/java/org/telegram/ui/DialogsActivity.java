@@ -511,6 +511,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
     private org.telegram.ui.lagram.LagramHeaderSearchPillView lagramHeaderSearchPill;
+    private final org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver lagramLiquidSearchSpring = new org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver();
+    private final org.telegram.ui.ActionBar.LagramLiquidSearchSurface lagramLiquidSearchSurface = new org.telegram.ui.ActionBar.LagramLiquidSearchSurface();
+    private View lagramLiquidSearchOverlay;
+    private float lagramLiquidSearchRaw;
+    private boolean lagramLiquidSearchActive;
+    private final RectF lagramLiquidPillARect = new RectF();
+    private final RectF lagramLiquidPillBRect = new RectF();
+    private final RectF lagramLiquidOpenRect = new RectF();
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
     private boolean useLagramHeaderPills;
@@ -3050,6 +3058,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (commentView != null) {
             commentView.onDestroy();
         }
+        lagramLiquidSearchSpring.cancel();
+        lagramLiquidSearchActive = false;
+        lagramLiquidSearchOverlay = null;
         if (lagramHeaderSearchPill != null) {
             lagramHeaderSearchPill.cancelPressAnimation();
             lagramHeaderSearchPill = null;
@@ -3448,19 +3459,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lagramHeaderSearchPill = new org.telegram.ui.lagram.LagramHeaderSearchPillView(context, resourceProvider);
             lagramHeaderSearchPill.setOnClickListener(v -> {
                 lagramHeaderSearchPill.cancelPressAnimation();
-                if (fragmentSearchField != null) {
-                    fragmentSearchField.animate().cancel();
-                    fragmentSearchField.setPivotX(fragmentSearchField.getMeasuredWidth() > 0 ? fragmentSearchField.getMeasuredWidth() * 0.68f : dp(180));
-                    fragmentSearchField.setPivotY(fragmentSearchField.getMeasuredHeight() > 0 ? fragmentSearchField.getMeasuredHeight() * 0.5f : dp(22));
-                    fragmentSearchField.setScaleX(0.88f);
-                    fragmentSearchField.setScaleY(0.94f);
-                    fragmentSearchField.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(240)
-                            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                            .start();
-                }
                 showSearch(true, false, true);
                 fragmentSearchFieldWatcher.toggleSearch(true);
                 AndroidUtilities.runOnUIThread(() -> {
@@ -5395,6 +5393,67 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (onlySelect && initialDialogsType == DIALOGS_TYPE_FORWARD) {
             MessagesController.getInstance(currentAccount).getSavedReactionTags(0);
+        }
+
+        if (useLagramHeaderPills) {
+            lagramLiquidSearchOverlay = new View(context) {
+                @Override
+                protected void onDraw(@NonNull Canvas canvas) {
+                    if (!lagramLiquidSearchActive || lagramLiquidPillARect.width() <= 0f || lagramLiquidOpenRect.width() <= 0f) {
+                        return;
+                    }
+                    final float pc = Math.max(0f, Math.min(1f, lagramLiquidSearchRaw));
+                    final float ov = Math.max(0f, lagramLiquidSearchRaw - 1f);
+
+                    final float startAL = lagramLiquidPillARect.left;
+                    final float startAR = lagramLiquidPillARect.right;
+                    final float startCy = lagramLiquidPillARect.centerY();
+                    final float startHy = lagramLiquidPillARect.height() * 0.5f;
+
+                    final float endAL = lagramLiquidOpenRect.left;
+                    final float endAR = lagramLiquidOpenRect.right;
+                    final float endCy = lagramLiquidOpenRect.centerY();
+                    final float endHy = lagramLiquidOpenRect.height() * 0.5f;
+
+                    final float pRight = (float) Math.pow(pc, 0.58);
+                    final float pLeft = (float) Math.pow(pc, 1.08);
+                    final float curL = lerp(startAL, endAL, pLeft) - ov * dp(5);
+                    final float curR = lerp(startAR, endAR, pRight) + ov * dp(4);
+                    final float curCy = lerp(startCy, endCy, pc);
+                    final float curHy = lerp(startHy, endHy, pc) * (1f + ov * 0.12f);
+
+                    final float aCx = (curL + curR) * 0.5f;
+                    final float aHx = Math.max(curHy, (curR - curL) * 0.5f);
+
+                    float bCx = 0f, bCy = curCy, bR = 0f;
+                    final boolean hasB = lagramLiquidPillBRect.width() > 0f;
+                    if (hasB) {
+                        final float bStartCx = lagramLiquidPillBRect.centerX();
+                        final float bStartCy = lagramLiquidPillBRect.centerY();
+                        final float bStartR = Math.min(lagramLiquidPillBRect.width(), lagramLiquidPillBRect.height()) * 0.5f;
+                        bCx = lerp(bStartCx, bStartCx - dp(11), pc);
+                        bCy = lerp(bStartCy, curCy, pc);
+                        bR = bStartR * (1f - 0.55f * pc);
+                    }
+
+                    final float neckEnv = (float) Math.sin(pc * Math.PI);
+                    final float liquidK = dp(org.telegram.ui.ActionBar.LagramLiquidSearchSurface.LIQUID_K_DP);
+                    final float kAB = hasB ? liquidK * (0.28f + 0.95f * neckEnv) : 0f;
+                    final boolean isNight = Theme.isCurrentThemeDark();
+
+                    lagramLiquidSearchSurface.draw(
+                            canvas, getWidth(),
+                            aCx, curCy, aHx, curHy,
+                            bCx, bCy, bR, bR,
+                            0f, 0f, 0f, 0f,
+                            kAB, 0f, false, isNight
+                    );
+                }
+            };
+            lagramLiquidSearchOverlay.setClickable(false);
+            lagramLiquidSearchOverlay.setFocusable(false);
+            lagramLiquidSearchOverlay.setVisibility(View.GONE);
+            contentView.addView(lagramLiquidSearchOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
 
         //if (!onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD) {
@@ -7667,8 +7726,144 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         showSearch(show, startFromDownloads, animated, false);
     }
 
+    private void captureViewRectInContentView(@Nullable View v, @NonNull RectF out) {
+        if (v == null || fragmentView == null || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            return;
+        }
+        float x = v.getLeft();
+        float y = v.getTop();
+        android.view.ViewParent p = v.getParent();
+        while (p instanceof View && p != fragmentView) {
+            View pv = (View) p;
+            x += pv.getLeft() + pv.getTranslationX();
+            y += pv.getTop() + pv.getTranslationY();
+            p = pv.getParent();
+        }
+        if (p == fragmentView) {
+            out.set(x, y, x + v.getWidth(), y + v.getHeight());
+        }
+    }
+
+    private void captureLagramLiquidSearchRects(boolean opening) {
+        if (opening || lagramLiquidPillARect.width() <= 0f) {
+            captureViewRectInContentView(lagramHeaderSearchPill, lagramLiquidPillARect);
+            captureViewRectInContentView(optionsItem, lagramLiquidPillBRect);
+        }
+        if (fragmentSearchField != null && fragmentView != null && fragmentView.getWidth() > 0) {
+            final float endL = fragmentSearchField.getWidth() > 0
+                    ? (fragmentSearchField.getLeft() + fragmentSearchField.getPaddingLeft())
+                    : dp(11);
+            final float endR = fragmentSearchField.getWidth() > 0
+                    ? (fragmentSearchField.getRight() - fragmentSearchField.getPaddingRight())
+                    : (fragmentView.getWidth() - dp(11));
+            final float endH = fragmentSearchField.getHeight() > 0
+                    ? (fragmentSearchField.getHeight() - fragmentSearchField.getPaddingTop() - fragmentSearchField.getPaddingBottom())
+                    : dp(40);
+            float endTop;
+            if (!opening && fragmentSearchField.getHeight() > 0) {
+                endTop = fragmentSearchField.getTop() + fragmentSearchField.getTranslationY() + fragmentSearchField.getPaddingTop();
+            } else if (fragmentSearchField.getHeight() > 0) {
+                endTop = fragmentSearchField.getTop() - dp(SEARCH_FIELD_HEIGHT) + fragmentSearchField.getPaddingTop();
+            } else if (lagramLiquidPillARect.height() > 0f) {
+                endTop = lagramLiquidPillARect.centerY() - endH * 0.5f;
+            } else {
+                endTop = AndroidUtilities.statusBarHeight + dp(8);
+            }
+            lagramLiquidOpenRect.set(endL, endTop, endR, endTop + endH);
+        }
+    }
+
+    private void setLagramLiquidMorphActive(boolean active) {
+        lagramLiquidSearchActive = active;
+        if (lagramLiquidSearchOverlay != null) {
+            lagramLiquidSearchOverlay.setVisibility(active ? View.VISIBLE : View.GONE);
+            if (active) {
+                lagramLiquidSearchOverlay.invalidate();
+            }
+        }
+        if (fragmentSearchField != null) {
+            fragmentSearchField.setSuppressBackgroundDraw(active);
+        }
+        if (lagramHeaderSearchPill != null) {
+            lagramHeaderSearchPill.setSuppressBackgroundDraw(active);
+        }
+        if (optionsItem != null && optionsItem.getBackground() != null) {
+            optionsItem.getBackground().setAlpha(active ? 0 : 255);
+            optionsItem.invalidate();
+        }
+        if (!active) {
+            if (actionBar != null && actionBar.getTitlesContainer() != null) {
+                actionBar.getTitlesContainer().setTranslationX(hasMainTabs ? dp(4) : 0f);
+                actionBar.getTitlesContainer().setScaleX(1f);
+                actionBar.getTitlesContainer().setScaleY(1f);
+                actionBar.getTitlesContainer().setAlpha(1f);
+            }
+            if (optionsItem != null) {
+                optionsItem.setTranslationX(0f);
+                optionsItem.setScaleX(1f);
+                optionsItem.setScaleY(1f);
+            }
+            checkUi_searchFieldVisibility();
+            checkUi_menuItems();
+        }
+    }
+
+    private void applyLagramLiquidSearchFrame(float raw) {
+        lagramLiquidSearchRaw = raw;
+        final float pc = Math.max(0f, Math.min(1f, raw));
+
+        if (lagramLiquidSearchOverlay != null) {
+            lagramLiquidSearchOverlay.invalidate();
+        }
+        if (actionBar != null && actionBar.getTitlesContainer() != null) {
+            final float brandFade = 1f - Math.min(1f, pc / 0.38f);
+            final View titles = actionBar.getTitlesContainer();
+            titles.setAlpha(brandFade);
+            titles.setTranslationX((hasMainTabs ? dp(4) : 0f) - pc * dp(20));
+            titles.setScaleX(1f - pc * 0.10f);
+            titles.setScaleY(1f - pc * 0.10f);
+        }
+        if (lagramHeaderSearchPill != null) {
+            final float trigFade = 1f - Math.min(1f, pc / 0.32f);
+            lagramHeaderSearchPill.setAlpha(trigFade);
+            lagramHeaderSearchPill.setScaleX(1f);
+            lagramHeaderSearchPill.setScaleY(1f);
+            lagramHeaderSearchPill.setVisibility(trigFade > 0.01f ? View.VISIBLE : View.INVISIBLE);
+        }
+        if (optionsItem != null) {
+            final float dotFade = 1f - Math.min(1f, pc / 0.35f);
+            optionsItem.setAlpha(dotFade);
+            optionsItem.setTranslationX(-dp(11) * pc);
+            optionsItem.setScaleX(1f - pc * 0.35f);
+            optionsItem.setScaleY(1f - pc * 0.35f);
+            optionsItem.setVisibility(dotFade > 0.01f ? View.VISIBLE : View.INVISIBLE);
+        }
+        if (fragmentSearchField != null) {
+            final float openFade = Math.max(0f, Math.min(1f, (pc - 0.32f) / 0.52f));
+            fragmentSearchField.setAlpha(openFade);
+            fragmentSearchField.setVisibility(openFade > 0.01f ? View.VISIBLE : View.GONE);
+        }
+    }
+
     private void showSearch(boolean show, boolean startFromDownloads, boolean animated, boolean forceNotOnlyDialogs) {
         animatorSearchVisible.setValue(show, animated);
+        if (useLagramHeaderPills && lagramLiquidSearchOverlay != null && lagramHeaderSearchPill != null && fragmentSearchField != null) {
+            if (animated && fragmentView != null && fragmentView.isAttachedToWindow() && fragmentView.getWidth() > 0) {
+                captureLagramLiquidSearchRects(show);
+                if (lagramLiquidPillARect.width() > 0f && lagramLiquidOpenRect.width() > 0f) {
+                    setLagramLiquidMorphActive(true);
+                    final boolean targetShow = show;
+                    lagramLiquidSearchSpring.animateTo(targetShow ? 1f : 0f, targetShow, this::applyLagramLiquidSearchFrame, () -> {
+                        lagramLiquidSearchRaw = targetShow ? 1f : 0f;
+                        setLagramLiquidMorphActive(false);
+                    });
+                }
+            } else {
+                lagramLiquidSearchSpring.setValue(show ? 1f : 0f);
+                lagramLiquidSearchRaw = show ? 1f : 0f;
+                setLagramLiquidMorphActive(false);
+            }
+        }
 
         if (!show) {
             updateSpeedItem(false);
@@ -14178,7 +14373,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_searchFieldVisibility() {
-        if (fragmentSearchField == null) {
+        if (fragmentSearchField == null || lagramLiquidSearchActive) {
             return;
         }
 
@@ -14280,6 +14475,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemOptionsVisibility() {
+        if (lagramLiquidSearchActive) {
+            return;
+        }
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
@@ -14315,6 +14513,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemSearchVisibility() {
+        if (lagramLiquidSearchActive) {
+            return;
+        }
         final float factor0 = isSupportSearch() ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();

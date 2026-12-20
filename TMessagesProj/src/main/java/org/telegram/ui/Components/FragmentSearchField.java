@@ -195,27 +195,29 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             updateColors();
         }
         canvas.save();
-        final int fallbackAlpha = blurredBackgroundDrawable == null ? 255 : (255 - blurredBackgroundDrawable.getAlpha());
-        if (fallbackAlpha > 0) {
-            final int l = getPaddingLeft();
-            final int t = getPaddingTop();
-            final int r = getWidth() - getPaddingRight();
-            final int b = getHeight() - getPaddingBottom();
-            if (r > l && b > t) {
-                final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                AndroidUtilities.rectTmp.set(l, t, r, b);
-                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
-                        null, canvas, AndroidUtilities.rectTmp, dp(20),
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, fallbackAlpha);
+        if (!suppressBackgroundDraw) {
+            final int fallbackAlpha = blurredBackgroundDrawable == null ? 255 : (255 - blurredBackgroundDrawable.getAlpha());
+            if (fallbackAlpha > 0) {
+                final int l = getPaddingLeft();
+                final int t = getPaddingTop();
+                final int r = getWidth() - getPaddingRight();
+                final int b = getHeight() - getPaddingBottom();
+                if (r > l && b > t) {
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    AndroidUtilities.rectTmp.set(l, t, r, b);
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
+                            null, canvas, AndroidUtilities.rectTmp, dp(20),
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, fallbackAlpha);
+                }
             }
-        }
-        if (blurredBackgroundDrawable != null) {
-            blurredBackgroundDrawable.setBounds(
-                    getPaddingLeft() - dp(4),
-                    getPaddingTop() - dp(4),
-                    getWidth() - getPaddingRight() + dp(4),
-                    (getHeight() - getPaddingBottom()) + dp(4));
-            blurredBackgroundDrawable.draw(canvas);
+            if (blurredBackgroundDrawable != null) {
+                blurredBackgroundDrawable.setBounds(
+                        getPaddingLeft() - dp(4),
+                        getPaddingTop() - dp(4),
+                        getWidth() - getPaddingRight() + dp(4),
+                        (getHeight() - getPaddingBottom()) + dp(4));
+                blurredBackgroundDrawable.draw(canvas);
+            }
         }
         super.dispatchDraw(canvas);
         canvas.restore();
@@ -227,6 +229,15 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         blurredBackgroundDrawable = drawable;
         setBlurredBackgroundVisibility(1f);
+    }
+
+    private boolean suppressBackgroundDraw;
+
+    public void setSuppressBackgroundDraw(boolean suppress) {
+        if (this.suppressBackgroundDraw != suppress) {
+            this.suppressBackgroundDraw = suppress;
+            invalidate();
+        }
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {
