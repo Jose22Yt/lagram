@@ -2432,7 +2432,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             lagramLiquidBackExtraStart = separatedChatHeader ? chatHeaderBadge.getExtraWidth() : 0f;
         }
         lagramLiquidHeaderActive = true;
+        final float startP = open ? 0f : 1f;
         final float target = open ? 1f : 0f;
+        lagramLiquidHeaderRaw = startP;
+        lagramLiquidHeaderSpring.setValue(startP);
+        invalidate();
         lagramLiquidHeaderSpring.animateTo(target, open, progress -> {
             lagramLiquidHeaderRaw = progress;
             invalidate();
@@ -2803,7 +2807,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         super.dispatchDraw(canvas);
         if (hasBackButton && chatHeaderBackExtraWidth() > 0) {
-            chatHeaderBadge.draw(canvas, (t + b) / 2f, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(), (1f - searchFactor) * (1f - actionModeFactor));
+            chatHeaderBadge.draw(canvas, (t + b) / 2f, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(), 1f - headerExpandFactor);
         }
     }
 

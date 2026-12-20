@@ -17,6 +17,7 @@ import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
@@ -216,6 +217,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         cancelSendLiquidPulse();
+        cancelChannelSearchLiquidMorph();
         if (leftPillDrawable != null) {
             leftPillDrawable.discardDisplayList();
         }
@@ -611,7 +613,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 if (!blurredBackgroundDrawable.getBounds().equals(tmpRect)) {
                     blurredBackgroundDrawable.setBounds(tmpRect);
                 }
-                blurredBackgroundDrawable.draw(canvas);
+                if (lagramChannelSearchActive && getMeasuredWidth() > dp(140) && inputBubbleHeightRound >= dp(36)) {
+                    drawLagramChannelSearchLiquid(canvas, blurTop + (int) bubbleInputTranlationY, inputBubbleHeightRound);
+                } else {
+                    blurredBackgroundDrawable.draw(canvas);
+                }
             }
             if (dictationDrawer != null) { // [DICTATION] glow above the island's glass, under its content
                 dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
@@ -747,5 +753,124 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
 
         return captured;
+    }
+
+    // Autonomous AGSL liquid fusion for Channel Bottom Bar ([Search] + [Center Pill] + [Mute] <-> [Wide Search Bar])
+    private final org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver lagramChannelSearchSpring =
+            new org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver();
+    private final org.telegram.ui.ActionBar.LagramLiquidSearchSurface lagramChannelSearchSurface =
+            new org.telegram.ui.ActionBar.LagramLiquidSearchSurface();
+    private boolean lagramChannelSearchActive;
+    private float lagramChannelSearchRaw;
+    private float lagramChannelStartLeftInset;
+    private float lagramChannelStartRightInset;
+    @Nullable private View lagramChannelSearchContentView;
+    @Nullable private View lagramChannelButtonsView;
+
+    public void triggerLagramChannelSearchMorph(boolean opening, @Nullable View channelButtonsView, @Nullable View searchContentView) {
+        if (!isAttachedToWindow() || getMeasuredWidth() <= dp(140)) {
+            cancelChannelSearchLiquidMorph();
+            return;
+        }
+        if (opening) {
+            lagramChannelStartLeftInset = Math.max(dp(44), inputBubbleOffsetLeft);
+            lagramChannelStartRightInset = Math.max(dp(44), inputBubbleOffsetRight);
+        } else if (lagramChannelStartLeftInset <= 0f && lagramChannelStartRightInset <= 0f) {
+            lagramChannelStartLeftInset = dp(48);
+            lagramChannelStartRightInset = dp(48);
+        }
+        lagramChannelButtonsView = channelButtonsView;
+        lagramChannelSearchContentView = searchContentView;
+        lagramChannelSearchActive = true;
+        final float startP = opening ? 0f : 1f;
+        final float target = opening ? 1f : 0f;
+        lagramChannelSearchRaw = startP;
+        lagramChannelSearchSpring.setValue(startP);
+        applyLagramChannelSearchContentAlpha(startP);
+        invalidate();
+        lagramChannelSearchSpring.animateTo(target, opening, progress -> {
+            lagramChannelSearchRaw = progress;
+            applyLagramChannelSearchContentAlpha(progress);
+            invalidate();
+        }, () -> {
+            lagramChannelSearchRaw = target;
+            lagramChannelSearchActive = false;
+            restoreLagramChannelSearchViews();
+            invalidate();
+        });
+    }
+
+    public void cancelChannelSearchLiquidMorph() {
+        lagramChannelSearchSpring.cancel();
+        lagramChannelSearchActive = false;
+        lagramChannelSearchRaw = 0f;
+        restoreLagramChannelSearchViews();
+    }
+
+    private void applyLagramChannelSearchContentAlpha(float raw) {
+        final float pc = Math.max(0f, Math.min(1f, raw));
+        if (lagramChannelSearchContentView != null) {
+            final float sAlpha = Math.max(0f, Math.min(1f, (pc - 0.30f) / 0.50f));
+            lagramChannelSearchContentView.setAlpha(sAlpha);
+        }
+        if (lagramChannelButtonsView != null && lagramChannelButtonsView.getVisibility() == VISIBLE) {
+            final float cAlpha = 1f - Math.min(1f, pc / 0.35f);
+            lagramChannelButtonsView.setAlpha(cAlpha);
+        }
+    }
+
+    private void restoreLagramChannelSearchViews() {
+        if (lagramChannelSearchContentView != null) {
+            lagramChannelSearchContentView.setAlpha(1f);
+            lagramChannelSearchContentView = null;
+        }
+        if (lagramChannelButtonsView != null) {
+            lagramChannelButtonsView.setAlpha(1f);
+            lagramChannelButtonsView = null;
+        }
+    }
+
+    private void drawLagramChannelSearchLiquid(@NonNull Canvas canvas, float topY, float heightPx) {
+        final float pc = Math.max(0f, Math.min(1f, lagramChannelSearchRaw));
+        final float w = getMeasuredWidth();
+        final float pad = dp(7);
+        final float pillH = Math.min(dp(44), Math.max(dp(40), heightPx - dp(4)));
+        final float hy = pillH * 0.5f;
+        final float cy = topY + heightPx * 0.5f;
+
+        final float startAL = lagramChannelStartLeftInset + dp(1);
+        final float startAR = w - lagramChannelStartRightInset - dp(1);
+        final float endAL = pad;
+        final float endAR = w - pad;
+
+        final float pExpand = (float) Math.pow(pc, 0.80);
+        final float curL = startAL + (endAL - startAL) * pExpand;
+        final float curR = startAR + (endAR - startAR) * pExpand;
+        final float aCx = (curL + curR) * 0.5f;
+        final float aHx = Math.max(hy, (curR - curL) * 0.5f);
+
+        final boolean hasC = lagramChannelStartLeftInset >= dp(28);
+        final float cStartCx = pad + hy;
+        final float cCx = cStartCx + dp(14) * pc;
+        final float cR = hy * (1f - 0.50f * pc);
+
+        final boolean hasB = lagramChannelStartRightInset >= dp(28);
+        final float bStartCx = w - pad - hy;
+        final float bCx = bStartCx - dp(14) * pc;
+        final float bR = hy * (1f - 0.50f * pc);
+
+        final float neckEnv = (float) Math.sin(pc * Math.PI);
+        final float liquidK = dp(org.telegram.ui.ActionBar.LagramLiquidSearchSurface.LIQUID_K_DP);
+        final float kAB = hasB ? liquidK * 1.45f * neckEnv : 0f;
+        final float kAC = hasC ? liquidK * 1.45f * neckEnv : 0f;
+        final boolean isNight = pillResourcesProvider != null ? pillResourcesProvider.isDark() : Theme.isCurrentThemeDark();
+
+        lagramChannelSearchSurface.draw(
+                canvas, (int) w,
+                aCx, cy, aHx, hy,
+                hasB ? bCx : 0f, cy, hasB ? bR : 0f, hasB ? bR : 0f,
+                hasC ? cCx : 0f, cy, hasC ? cR : 0f, hasC ? cR : 0f,
+                kAB, kAC, hasC, isNight
+        );
     }
 }
