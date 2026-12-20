@@ -457,7 +457,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
         flagSecureReason.attach();
         if (Build.VERSION.SDK_INT >= 31) {
-            getSplashScreen().setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
+            getSplashScreen().setOnExitAnimationListener(LagramBootOptimizer::animateSplashExit);
         }
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 24) {
@@ -475,6 +475,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
+        LagramBootOptimizer.onLaunchActivityColdStart(this, frameLayout);
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
 

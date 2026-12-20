@@ -298,13 +298,33 @@ public class BaseFragmentSimpleGlass {
         this.capture = capture;
     }
 
+    private @Nullable Runnable lagramBootBlurUnlockRunnable;
+    private boolean lagramBootPendingPositions;
+
     private void invalidate(int flags) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || glassCaptureSourceCanvas == null || !captureIgnoresBlurSetting && !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
             return;
         }
+        if (org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur()) {
+            if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
+                lagramBootPendingPositions = true;
+            }
+            if (lagramBootBlurUnlockRunnable == null) {
+                lagramBootBlurUnlockRunnable = () -> {
+                    lagramBootBlurUnlockRunnable = null;
+                    glassEngine.invalidate();
+                    if (contentView != null && contentView.isAttachedToWindow()) {
+                        contentView.postInvalidateOnAnimation();
+                    }
+                };
+                org.telegram.messenger.LagramBootOptimizer.registerBlurUnlockListener(lagramBootBlurUnlockRunnable);
+            }
+            return;
+        }
 
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES) || lagramBootPendingPositions) {
+            lagramBootPendingPositions = false;
             GlassPositionsArray glassPositionsArray = glassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged();
             if (clipView != null) {
                 glassPositionsArray.clip(0, clipView.getY(), contentView.getWidth(), clipView.getY() + clipView.getHeight());

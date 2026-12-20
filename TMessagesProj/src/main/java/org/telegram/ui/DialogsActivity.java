@@ -14854,9 +14854,33 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         iBlur3Positions.add(iBlur3PositionMainTabs);
     }
 
+    private Runnable lagramBootBlurUnlockRunnable;
+    private boolean lagramBootPendingPositions;
+
     private void invalidateBlurCaptures(int flags) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null
                 || fragmentView == null || actionBar == null) {
+            return;
+        }
+        if (org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur()) {
+            if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+                lagramBootPendingPositions = true;
+            }
+            if (lagramBootBlurUnlockRunnable == null) {
+                lagramBootBlurUnlockRunnable = () -> {
+                    lagramBootBlurUnlockRunnable = null;
+                    if (!isFinished) {
+                        glassEngine.invalidate();
+                        if (fragmentView != null && fragmentView.isAttachedToWindow()) {
+                            fragmentView.postInvalidateOnAnimation();
+                        }
+                    }
+                };
+                org.telegram.messenger.LagramBootOptimizer.registerBlurUnlockListener(lagramBootBlurUnlockRunnable);
+            }
+            if (parentGlassOnCaptured != null) {
+                parentGlassOnCaptured.run();
+            }
             return;
         }
         if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
@@ -14869,7 +14893,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || lagramBootPendingPositions) {
+            lagramBootPendingPositions = false;
             final int additionalList = dp(48);
             final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
             final int mainTabTop = mainTabBottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);

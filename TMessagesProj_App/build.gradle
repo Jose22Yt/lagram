@@ -18,6 +18,7 @@ configurations.all {
 dependencies {
     implementation project(':TMessagesProj')
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
 }
 
@@ -30,6 +31,8 @@ android {
     buildFeatures {
         buildConfig true
     }
+
+    experimentalProperties["android.experimental.r8.dex-startup-optimization"] = true
 
 
     lint {

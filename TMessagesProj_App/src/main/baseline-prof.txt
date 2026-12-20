@@ -93,3 +93,17 @@ Lorg/telegram/ui/Cells/ChatMessageCell;
 HSPLorg/telegram/ui/Cells/ChatMessageCell;->**(**)**
 Lorg/telegram/ui/Components/ChatActivityEnterView;
 HSPLorg/telegram/ui/Components/ChatActivityEnterView;->**(**)**
+Lorg/telegram/messenger/LagramBootOptimizer;
+HSPLorg/telegram/messenger/LagramBootOptimizer;->**(**)**
+Lorg/telegram/ui/ActionBar/LagramLiquidSearchSurface;
+HSPLorg/telegram/ui/ActionBar/LagramLiquidSearchSurface;->**(**)**
+Lorg/telegram/ui/lagram/LagramHeaderSearchPillView;
+HSPLorg/telegram/ui/lagram/LagramHeaderSearchPillView;->**(**)**
+Lorg/telegram/ui/lagram/focus/LagramMessageFocusLayout;
+HSPLorg/telegram/ui/lagram/focus/LagramMessageFocusLayout;->**(**)**
+Lorg/telegram/ui/lagram/focus/LagramMessageFocusController;
+HSPLorg/telegram/ui/lagram/focus/LagramMessageFocusController;->**(**)**
+Lorg/telegram/utils/glass/GlassCaptureSourceCanvas;
+HSPLorg/telegram/utils/glass/GlassCaptureSourceCanvas;->**(**)**
+Lorg/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor;
+HSPLorg/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor;->**(**)**
