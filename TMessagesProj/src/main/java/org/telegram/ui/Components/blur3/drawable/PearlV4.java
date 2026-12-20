@@ -14,6 +14,8 @@ import android.util.LruCache;
 
 import androidx.annotation.RequiresApi;
 
+import org.telegram.messenger.LagramThermalController;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -53,7 +55,12 @@ public final class PearlV4 {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF dst = new RectF();
+    private final RectF liquidBounds = new RectF();
+    private final Path liquidFallbackPath = new Path();
+    private final Paint liquidFallbackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static Object sharedGpuRenderer;
+    private static Object sharedLiquidGpuRenderer;
+    private static boolean liquidGpuFailed;
 
     public PearlV4() {
         iconPaint.setStyle(Paint.Style.STROKE);
@@ -121,6 +128,117 @@ public final class PearlV4 {
             sharedGpuRenderer = new GpuRenderer();
         }
         ((GpuRenderer) sharedGpuRenderer).draw(canvas, body, radius, night, alpha);
+    }
+
+    /**
+     * Smoothstep crossfade envelope for liquid-fusion transitions.
+     * Ramps to full 1.0 within the outer 7% edges so 86% of the morph runs in a single GPU pass
+     * with zero double-layer opacity dip or duplicate drop shadow.
+     */
+    public static float liquidCrossfade(float progress) {
+        if (progress <= 0.002f || progress >= 0.998f) {
+            return 0f;
+        }
+        final float fadeIn = Math.min(1f, progress / 0.07f);
+        final float fadeOut = Math.min(1f, (1f - progress) / 0.07f);
+        final float u = Math.max(0f, Math.min(fadeIn, fadeOut));
+        return u * u * (3f - 2f * u);
+    }
+
+    /**
+     * Asymmetric viscous surface-tension metaball radius (kMeta), dynamically adapted to the
+     * actual pixel gap between pill edges so the bridge stretches organically and snaps cleanly.
+     */
+    public static float liquidNeckK(float progress, float maxK, float gapPx) {
+        if (progress <= 0.002f || progress >= 0.998f || maxK <= 0.01f) {
+            return 0f;
+        }
+        final float t = Math.max(0f, Math.min(1f, progress));
+        final float skewed = (float) Math.pow(t, 0.88);
+        final float bell = (float) Math.sin(Math.PI * skewed);
+        if (bell <= 0.001f) {
+            return 0f;
+        }
+        final float baseK = maxK * (float) Math.pow(bell, 0.46);
+        if (gapPx <= 0f) {
+            return baseK;
+        }
+        final float gapNorm = gapPx / Math.max(maxK * 4.0f, 1f);
+        final float gapScale = Math.max(0.60f, Math.min(1f, 1.44f - gapNorm));
+        return baseK * gapScale;
+    }
+
+    /**
+     * Renders a single-pass liquid metaball fusion bridge between the chat input pill and
+     * the right Send/Audio circle using the exact PearlV4 sculpted Grafito/Perla material.
+     * Vertically clamped to pillBody.top..pillBody.bottom so the fused capsule never bulges.
+     */
+    public void drawLiquidSendBridge(Canvas canvas, RectF pillBody, float pillRadius,
+                                     float circleCx, float circleCy, float circleR,
+                                     float kMeta, boolean night, float alpha) {
+        if (pillBody == null || pillBody.isEmpty() || alpha <= 0.001f || circleR < 1f) {
+            return;
+        }
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
+        final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
+                pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
+        if (!liquidGpuFailed && !LagramThermalController.isHot() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
+            try {
+                drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+                return;
+            } catch (Throwable ignored) {
+                liquidGpuFailed = true;
+            }
+        }
+        drawLiquidFallback(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private void drawLiquidGpu(Canvas canvas, RectF pillBody, float pillRadius,
+                               float circleCx, float circleCy, float circleR,
+                               float kMeta, boolean night, float alpha) {
+        if (sharedLiquidGpuRenderer == null) {
+            sharedLiquidGpuRenderer = new LiquidGpuRenderer();
+        }
+        final float shPad = 14f;
+        liquidBounds.set(
+                Math.min(pillBody.left, circleCx - circleR) - shPad,
+                Math.min(pillBody.top, circleCy - circleR) - 6f,
+                Math.max(pillBody.right, circleCx + circleR) + shPad,
+                Math.max(pillBody.bottom, circleCy + circleR) + shPad + 4f
+        );
+        ((LiquidGpuRenderer) sharedLiquidGpuRenderer).draw(
+                canvas, liquidBounds, pillBody, pillRadius,
+                circleCx, circleCy, circleR, kMeta, night, alpha
+        );
+    }
+
+    private void drawLiquidFallback(Canvas canvas, RectF pillBody, float pillRadius,
+                                    float circleCx, float circleCy, float circleR,
+                                    float kMeta, boolean night, float alpha) {
+        liquidFallbackPaint.setStyle(Paint.Style.FILL);
+        final int baseColor = night ? 0xFF424245 : 0xFFF0F1F4;
+        final int baseAlpha = night ? 188 : 178;
+        liquidFallbackPaint.setColor(baseColor);
+        liquidFallbackPaint.setAlpha(Math.round(baseAlpha * alpha));
+
+        liquidFallbackPath.rewind();
+        liquidFallbackPath.addRoundRect(pillBody, pillRadius, pillRadius, Path.Direction.CW);
+        liquidFallbackPath.addCircle(circleCx, circleCy, circleR, Path.Direction.CW);
+        if (kMeta > 0.5f && circleCx - circleR > pillBody.right - pillRadius) {
+            final float leftX = Math.max(pillBody.left + pillRadius, pillBody.right - pillRadius * 0.6f);
+            final float rightX = Math.min(circleCx, circleCx - circleR * 0.2f);
+            final float midX = 0.5f * (leftX + rightX);
+            final float pinch = Math.max(0f, (rightX - leftX) * 0.18f);
+            final float topY = Math.max(pillBody.top, circleCy - circleR);
+            final float botY = Math.min(pillBody.bottom, circleCy + circleR);
+            liquidFallbackPath.moveTo(leftX, topY);
+            liquidFallbackPath.quadTo(midX, topY + pinch, rightX, topY);
+            liquidFallbackPath.lineTo(rightX, botY);
+            liquidFallbackPath.quadTo(midX, botY - pinch, leftX, botY);
+            liquidFallbackPath.close();
+        }
+        canvas.drawPath(liquidFallbackPath, liquidFallbackPaint);
     }
 
     private void drawProceduralBitmap(Canvas canvas, RectF body, float radius, boolean night, int alpha) {
@@ -426,6 +544,144 @@ public final class PearlV4 {
             shader.setFloatUniform("uParams", w, h, radius, night ? alpha : -alpha);
             canvas.save();
             canvas.translate(body.left, body.top);
+            canvas.drawRect(0f, 0f, w, h, shaderPaint);
+            canvas.restore();
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private static final class LiquidGpuRenderer {
+        private static final String AGSL =
+                "uniform float4 uPill;\n" +
+                "uniform float4 uRight;\n" +
+                "uniform float4 uParams;\n" +
+                "float sdRoundedBox(float2 p, float2 c, float2 b, float r) {\n" +
+                "    float2 q = abs(p - c) - b + float2(r);\n" +
+                "    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;\n" +
+                "}\n" +
+                "float smin(float a, float b, float k) {\n" +
+                "    if (k <= 0.001) return min(a, b);\n" +
+                "    float ke = k * 1.45;\n" +
+                "    float h = max(ke - abs(a - b), 0.0) / ke;\n" +
+                "    return min(a, b) - h * h * h * ke * (1.0 / 6.0);\n" +
+                "}\n" +
+                "float smax(float a, float b, float k) {\n" +
+                "    if (k <= 0.001) return max(a, b);\n" +
+                "    float h = max(k - abs(a - b), 0.0) / k;\n" +
+                "    return max(a, b) + h * h * h * k * (1.0 / 6.0);\n" +
+                "}\n" +
+                "float2 mapLiquidWithNeck(float2 p) {\n" +
+                "    float dPill = sdRoundedBox(p, uPill.xy, uPill.zw, uRight.w);\n" +
+                "    float dRight = length(p - uRight.xy) - uRight.z;\n" +
+                "    float k = uParams.x;\n" +
+                "    float dRaw = smin(dPill, dRight, k);\n" +
+                "    float neck = k > 0.001 ? clamp(1.0 - abs(dPill - dRight) / (k * 1.45), 0.0, 1.0) : 0.0;\n" +
+                "    float kc = min(4.2, k * 0.24) * neck * neck;\n" +
+                "    float dClamp = abs(p.y - uPill.y) - uPill.w;\n" +
+                "    return float2(smax(dRaw, dClamp, kc), neck);\n" +
+                "}\n" +
+                "float mapLiquid(float2 p) {\n" +
+                "    return mapLiquidWithNeck(p).x;\n" +
+                "}\n" +
+                "half4 main(float2 fragCoord) {\n" +
+                "    float2 m = mapLiquidWithNeck(fragCoord);\n" +
+                "    float d = m.x;\n" +
+                "    float neck = m.y;\n" +
+                "    float uAlpha = abs(uParams.y);\n" +
+                "    bool isNight = uParams.y > 0.0;\n" +
+                "    float coverage = clamp(0.5 - d, 0.0, 1.0);\n" +
+                "    if (coverage <= 0.0) {\n" +
+                "        if (d > 14.0) {\n" +
+                "            return half4(0.0);\n" +
+                "        }\n" +
+                "        float sDy = isNight ? 5.0 : 3.0;\n" +
+                "        float sSig = isNight ? 4.4 : 3.8;\n" +
+                "        float ds = max(0.0, mapLiquid(fragCoord - float2(0.0, sDy)));\n" +
+                "        float sh = exp(-(ds * ds) / (2.0 * sSig * sSig));\n" +
+                "        float sa = sh * (isNight ? 0.34 : 0.095) * uAlpha;\n" +
+                "        float3 sRgb = isNight ? float3(0.0) : float3(0.137, 0.216, 0.157);\n" +
+                "        return half4(half3(sRgb * sa), half(sa));\n" +
+                "    }\n" +
+                "    float r = max(abs(uRight.w), 1.0);\n" +
+                "    float invRef = 62.5 / r;\n" +
+                "    float depth = max(0.0, -d) * invRef;\n" +
+                "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
+                "    if (depth > 26.0) {\n" +
+                "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
+                "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
+                "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
+                "        float a2 = coverage * a * uAlpha;\n" +
+                "        float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
+                "        return half4(half3(rgb * a2), half(outA));\n" +
+                "    }\n" +
+                "    float eps = 0.75;\n" +
+                "    float2 grad = float2(\n" +
+                "        mapLiquid(fragCoord + float2(eps, 0.0)) - d,\n" +
+                "        mapLiquid(fragCoord + float2(0.0, eps)) - d\n" +
+                "    );\n" +
+                "    float2 n = normalize(grad + float2(1e-5));\n" +
+                "    float top = clamp(-n.y, 0.0, 1.0);\n" +
+                "    float w = max(uParams.z, 1.0);\n" +
+                "    float xNorm = clamp((fragCoord.x - w * 0.5) / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
+                "    float bias = 1.0 - 0.37 * xNorm;\n" +
+                "    float neckGlint = neck * neck * exp(-(depth * depth) / 18.0) * clamp(uParams.x / 14.0, 0.0, 1.0);\n" +
+                "    float3 rgb;\n" +
+                "    float a;\n" +
+                "    if (!isNight) {\n" +
+                "        float dSpec1 = (depth - 3.2) / 3.2;\n" +
+                "        float dSpec2 = (depth - 6.0) / 11.0;\n" +
+                "        float spec = (top > 0.0 ? pow(top, 1.75) : 0.0) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
+                "        float dEdge = depth / 1.5;\n" +
+                "        float edgeGauss = exp(-dEdge * dEdge);\n" +
+                "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
+                "        float dBot = (depth - 2.0) / 9.5;\n" +
+                "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
+                "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec + 11.0 * neckGlint - bottomBevel - outerRim;\n" +
+                "        rgb = clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.54 + 0.20 * min(1.0, spec) + 0.04 * t + 0.14 * edgeGauss + 0.05 * neckGlint, 0.0, 1.0);\n" +
+                "    } else {\n" +
+                "        float d1 = depth / 2.35;\n" +
+                "        float d2 = depth / 9.4;\n" +
+                "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
+                "        float d3 = depth / 9.0;\n" +
+                "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec + 26.0 * neckGlint * (0.45 + 0.55 * top) - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
+                "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
+                "        a = clamp(0.625 + 0.155 * min(1.0, spec) + 0.075 * t + 0.06 * neckGlint, 0.0, 1.0);\n" +
+                "    }\n" +
+                "    float a2 = coverage * a * uAlpha;\n" +
+                "    float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
+                "    return half4(half3(rgb * a2), half(outA));\n" +
+                "}\n";
+
+        private final RuntimeShader shader = new RuntimeShader(AGSL);
+        private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        LiquidGpuRenderer() {
+            shaderPaint.setShader(shader);
+        }
+
+        void draw(Canvas canvas, RectF bounds, RectF pillBody, float pillRadius,
+                  float circleCx, float circleCy, float circleR,
+                  float kMeta, boolean night, float alpha) {
+            final float w = bounds.width();
+            final float h = bounds.height();
+            if (w < 1f || h < 1f) {
+                return;
+            }
+            final float ox = bounds.left;
+            final float oy = bounds.top;
+            final float pillCx = pillBody.centerX() - ox;
+            final float pillCy = pillBody.centerY() - oy;
+            final float pillHx = pillBody.width() * 0.5f;
+            final float pillHy = pillBody.height() * 0.5f;
+            final float cap = Math.max(1f, Math.min(Math.min(pillHx, pillHy), pillRadius));
+
+            shader.setFloatUniform("uPill", pillCx, pillCy, pillHx, pillHy);
+            shader.setFloatUniform("uRight", circleCx - ox, circleCy - oy, Math.max(1f, circleR), cap);
+            shader.setFloatUniform("uParams", Math.max(0f, kMeta), night ? alpha : -alpha, w, h);
+
+            canvas.save();
+            canvas.translate(ox, oy);
             canvas.drawRect(0f, 0f, w, h, shaderPaint);
             canvas.restore();
         }

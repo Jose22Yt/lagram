@@ -12018,6 +12018,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (messageEditText != null) {
                     messageEditText.suppressLagramFallingDeleteOnSend();
                 }
+                if (isChat && LagramConfig.ios27BottomBar && !recordingAudioVideo) {
+                    final ChatInputViewsContainer pillsContainer = linkedThreePillsContainer != null
+                            ? linkedThreePillsContainer : findInputViewsContainer();
+                    if (pillsContainer != null) {
+                        pillsContainer.triggerSendLiquidPulse(sendButtonContainer, emojiButton);
+                    }
+                }
                 if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
                     if (messageEditText != null) {
                         messageEditText.setText("");
