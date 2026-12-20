@@ -620,10 +620,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      * glass starts flat), then barely visible, so that it stays recorded for when the menu closes into it again.
      */
     private int getGlassAlphaUnderMenu(boolean inOverlay, int alpha) {
-        if (!inOverlay || openMenuOverlay == null || openMenuOverlay.getGlassAlpha() < 1f) {
-            return alpha;
-        }
-        return Math.min(1, alpha);
+        // Lagram: keep header glass pill visible under solid Liquid Jelly menu overlay
+        return alpha;
     }
 
     private final RectF menuPillRect = new RectF(), titlePillRect = new RectF();
@@ -806,9 +804,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
-        if (child == menu && isMenuPillInOverlay() || child == titleLayout && isTitleInOverlay()) {
-            return false; // the overlay draws the buttons (the title) inside the menu growing out of them
-        }
+        // Lagram: SimpleActionBarMenuOverlay uses solid Liquid Jelly card without redrawing header buttons/title
         if (child == searchLayout && getSearchFactor() < 1f) {
             computeMenuPill(menuPillRect);
             canvas.save();
