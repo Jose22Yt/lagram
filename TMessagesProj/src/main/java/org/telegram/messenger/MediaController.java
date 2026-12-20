@@ -2426,10 +2426,13 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (chatActivity == null || accelerometerSensor == null && (gravitySensor == null || linearAcceleration == null) || proximitySensor == null) {
             return;
         }
-        if (!SharedConfig.enabledRaiseTo(false) && (playingMessageObject == null || !playingMessageObject.isVoice() && !playingMessageObject.isRoundVideo())) {
+        raiseChat = chatActivity;
+        LagramConfig.ensureLoaded();
+        final boolean playingVoice = playingMessageObject != null && (playingMessageObject.isVoice() || playingMessageObject.isRoundVideo());
+        // Lagram: only register 30ms gravity/linear_acc/proximity sensors when raise-to-speak is ON or voice/round video is actually playing
+        if (!SharedConfig.enabledRaiseTo(true) && !(playingVoice && SharedConfig.enabledRaiseTo(false) && !LagramConfig.disableProximitySensor)) {
             return;
         }
-        raiseChat = chatActivity;
         if (!sensorsStarted) {
             gravity[0] = gravity[1] = gravity[2] = 0;
             linearAcceleration[0] = linearAcceleration[1] = linearAcceleration[2] = 0;
@@ -2469,9 +2472,14 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             }
         }
         if (!sensorsStarted || ignoreOnPause || accelerometerSensor == null && (gravitySensor == null || linearAcceleration == null) || proximitySensor == null || raiseChat != chatActivity) {
+            if (fromChat && raiseChat == chatActivity) {
+                raiseChat = null;
+            }
             return;
         }
-        raiseChat = null;
+        if (fromChat) {
+            raiseChat = null;
+        }
         sensorsStarted = false;
         accelerometerVertical = false;
         proximityTouched = false;
