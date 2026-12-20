@@ -7910,7 +7910,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private void setLagramLiquidMenuVisualActive(boolean active) {
+    private void setLagramLiquidMenuVisualActive(boolean active, boolean restoreCard) {
         lagramLiquidMenuActive = active;
         if (lagramLiquidSearchOverlay != null) {
             lagramLiquidSearchOverlay.setTranslationZ(active ? dp(12) : 0f);
@@ -7937,13 +7937,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItem.setScaleY(1f);
         }
         if (lagramLiquidMenuCardBg != null) {
-            lagramLiquidMenuCardBg.setAlpha(active ? 0 : 255);
-        }
-        if (lagramLiquidMenuCardView != null) {
-            if (!active) {
-                lagramLiquidMenuCardView.setClipBounds(null);
-                lagramLiquidMenuCardView.setAlpha(1f);
+            if (active) {
+                lagramLiquidMenuCardBg.setAlpha(0);
+            } else if (restoreCard) {
+                lagramLiquidMenuCardBg.setAlpha(255);
             }
+        }
+        if (lagramLiquidMenuCardView != null && !active && restoreCard) {
+            lagramLiquidMenuCardView.setClipBounds(null);
+            lagramLiquidMenuCardView.setAlpha(1f);
         }
     }
 
@@ -7955,7 +7957,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lagramLiquidMenuCardView.removeOnAttachStateChangeListener(lagramLiquidMenuDetachListener);
         }
         lagramLiquidMenuDetachListener = null;
-        setLagramLiquidMenuVisualActive(false);
+        setLagramLiquidMenuVisualActive(false, false);
         lagramLiquidMenuCardView = null;
         lagramLiquidMenuCardBg = null;
         lagramLiquidMenuRaw = 0f;
@@ -8017,7 +8019,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             @NonNull ActionBarPopupWindow popupWindow
     ) {
         if (!useLagramHeaderPills || lagramLiquidSearchOverlay == null || !lagramLiquidSearchOverlay.isAttachedToWindow()
-                || lagramHeaderSearchPill == null || optionsItem == null || searchIsShowed || lagramLiquidSearchActive) {
+                || lagramHeaderSearchPill == null || lagramHeaderSearchPill.getVisibility() != View.VISIBLE
+                || lagramHeaderSearchPill.getAlpha() < 0.5f
+                || optionsItem == null || optionsItem.getVisibility() != View.VISIBLE
+                || searchIsShowed || lagramLiquidSearchActive) {
             return false;
         }
         captureViewRectInContentView(lagramHeaderSearchPill, lagramLiquidPillARect);
@@ -8059,23 +8064,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         popupWindow.setLiquidMorphCallback(onFinished -> {
             if (lagramLiquidMenuCardView != cardView || lagramLiquidSearchOverlay == null || !lagramLiquidSearchOverlay.isAttachedToWindow()) {
-                clearLagramLiquidMenuState(true);
                 onFinished.run();
+                clearLagramLiquidMenuState(true);
                 return;
             }
-            setLagramLiquidMenuVisualActive(true);
+            setLagramLiquidMenuVisualActive(true, false);
             lagramLiquidMenuSpring.animateTo(0f, false, this::applyLagramLiquidMenuFrame, () -> {
-                clearLagramLiquidMenuState(false);
                 onFinished.run();
+                clearLagramLiquidMenuState(false);
             });
         });
 
-        setLagramLiquidMenuVisualActive(true);
+        setLagramLiquidMenuVisualActive(true, false);
         applyLagramLiquidMenuFrame(0f);
         lagramLiquidMenuSpring.setValue(0f);
         lagramLiquidMenuSpring.animateTo(1f, true, this::applyLagramLiquidMenuFrame, () -> {
             lagramLiquidMenuRaw = 1f;
-            setLagramLiquidMenuVisualActive(false);
+            setLagramLiquidMenuVisualActive(false, true);
         });
         return true;
     }
