@@ -5438,7 +5438,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                     final float neckEnv = (float) Math.sin(pc * Math.PI);
                     final float liquidK = dp(org.telegram.ui.ActionBar.LagramLiquidSearchSurface.LIQUID_K_DP);
-                    final float kAB = hasB ? liquidK * (0.28f + 0.95f * neckEnv) : 0f;
+                    final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
                     final boolean isNight = Theme.isCurrentThemeDark();
 
                     lagramLiquidSearchSurface.draw(

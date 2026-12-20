@@ -2725,13 +2725,26 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final float aHy = hy * (1f + ov * 0.12f);
 
             float bCx = 0f, bHx = 0f, bHy = 0f;
-            final boolean hasB = lagramLiquidHasMenuStart && lagramLiquidMenuStartR > lagramLiquidMenuStartL;
+            final boolean actionModeKeepsMenu = !isSearchFieldVisible && actionModeVisible && glassDrawableMenu != null && menuWidth > 0 && !doNotDrawGlassMenu;
+            final boolean hasB = (lagramLiquidHasMenuStart && lagramLiquidMenuStartR > lagramLiquidMenuStartL) || actionModeKeepsMenu;
             if (hasB) {
-                final float bStartCx = (lagramLiquidMenuStartL + lagramLiquidMenuStartR) * 0.5f;
-                final float bStartHx = Math.max(hy, (lagramLiquidMenuStartR - lagramLiquidMenuStartL) * 0.5f);
-                bCx = lerp(bStartCx, bStartCx - dp(12), pc);
-                bHx = bStartHx * (1f - 0.55f * pc);
-                bHy = hy * (1f - 0.45f * pc);
+                final float bStartL = lagramLiquidHasMenuStart ? lagramLiquidMenuStartL : (getWidth() - Math.max(s, menuWidth) - p);
+                final float bStartR = lagramLiquidHasMenuStart ? lagramLiquidMenuStartR : (getWidth() - p);
+                final float bStartCx = (bStartL + bStartR) * 0.5f;
+                final float bStartHx = Math.max(hy, (bStartR - bStartL) * 0.5f);
+                if (actionModeKeepsMenu) {
+                    final float bEndL = getWidth() - Math.max(s, menuWidth) - p;
+                    final float bEndR = getWidth() - p;
+                    final float bEndCx = (bEndL + bEndR) * 0.5f;
+                    final float bEndHx = Math.max(hy, (bEndR - bEndL) * 0.5f);
+                    bCx = lerp(bStartCx, bEndCx, pc);
+                    bHx = lerp(bStartHx, bEndHx, pc);
+                    bHy = hy;
+                } else {
+                    bCx = lerp(bStartCx, bStartCx - dp(12), pc);
+                    bHx = bStartHx * (1f - 0.55f * pc);
+                    bHy = hy * (1f - 0.45f * pc);
+                }
             }
 
             final boolean hasC = glassDrawableBack != null && hasBackButton;
@@ -2744,7 +2757,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             final float neckEnv = (float) Math.sin(pc * Math.PI);
             final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
-            final float kAB = hasB ? liquidK * (0.28f + 1.05f * neckEnv) : 0f;
+            final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
             final float kAC = hasC ? liquidK * 0.36f * neckEnv : 0f;
             final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
 
