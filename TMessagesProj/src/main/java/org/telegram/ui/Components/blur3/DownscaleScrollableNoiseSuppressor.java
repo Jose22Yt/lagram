@@ -139,6 +139,24 @@ public class DownscaleScrollableNoiseSuppressor {
         layoutVersion++;
     }
 
+    public void discardDisplayLists() {
+        if (resultRenderNodes != null) {
+            for (RenderNode node : resultRenderNodes) {
+                if (node != null && node.hasDisplayList()) {
+                    node.discardDisplayList();
+                }
+            }
+        }
+        for (int a = 0, n = rectRenderNodes.size(); a < n; a++) {
+            final SourcePart part = rectRenderNodes.get(a);
+            part.discard();
+            part.lastHash = 0;
+        }
+        lastHash = 0;
+        hasLostDisplayLists = true;
+        layoutVersion++;
+    }
+
     public static final int DRAW_GLASS = -2;
     public static final int DRAW_FROSTED_GLASS = -3;
     public static final int DRAW_FROSTED_GLASS_NO_SATURATION = -4;
@@ -391,7 +409,9 @@ public class DownscaleScrollableNoiseSuppressor {
         private void discard() {
             renderNodeOriginalWithOffset.discardDisplayList();
             for (RenderNode node : renderNodeDownsampled) node.discardDisplayList();
-            for (RenderNode node : renderNodeRestored) node.discardDisplayList();
+            if (renderNodeRestored != renderNodeDownsampled) {
+                for (RenderNode node : renderNodeRestored) node.discardDisplayList();
+            }
         }
 
         public void onScrolled(float dx, float dy) {

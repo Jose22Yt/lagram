@@ -28991,6 +28991,14 @@ public class ChatActivity extends BaseFragment implements
     }
 
     @Override
+    public void discardGlassDisplayLists() {
+        super.discardGlassDisplayLists();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
+            scrollableViewNoiseSuppressor.discardDisplayLists();
+        }
+    }
+
+    @Override
     public void onBecomeFullyHidden() {
         hideTagSelector();
         if (!getMessagesController().premiumFeaturesBlocked() && getMessagesController().transcribeAudioTrialWeeklyNumber <= 0 && !getMessagesController().didPressTranscribeButtonEnough() && !getUserConfig().isPremium() && messages != null) {

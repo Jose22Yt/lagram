@@ -7641,6 +7641,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
+    public void discardGlassDisplayLists() {
+        super.discardGlassDisplayLists();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
+            scrollableViewNoiseSuppressor.discardDisplayLists();
+        }
+    }
+
+    @Override
     public void onBecomeFullyHidden() {
         if (closeSearchFieldOnHide) {
             if (actionBar != null) {

@@ -399,9 +399,7 @@ public abstract class BaseFragment {
     }
 
     public void clearViews() {
-        if (simpleGlass != null) {
-            simpleGlass.discardDisplayLists();
-        }
+        discardGlassDisplayLists();
         if (fragmentView != null) {
             ViewGroup parent = (ViewGroup) fragmentView.getParent();
             if (parent != null) {
@@ -645,9 +643,7 @@ public abstract class BaseFragment {
 
     @CallSuper
     public void onFragmentDestroy() {
-        if (simpleGlass != null) {
-            simpleGlass.discardDisplayLists();
-        }
+        discardGlassDisplayLists();
         getConnectionsManager().cancelRequestsForGuid(classGuid);
         getMessagesStorage().cancelTasksForGuid(classGuid);
         isFinished = true;
