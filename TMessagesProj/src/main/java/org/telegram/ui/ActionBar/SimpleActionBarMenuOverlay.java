@@ -535,16 +535,21 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         dimView.setAlpha(pClamp * targetDim);
         liquidSurface.updateFrame(startRect, endRect, p, dp(18), comboIsDark);
 
-        final float sx = 0.24f + 0.76f * p;
-        final float sy = 0.16f + 0.84f * p;
-        final float dx = (startRect.centerX() - endRect.centerX()) * (1f - p);
-        final float dy = (startRect.centerY() - endRect.centerY()) * (1f - p);
-        final float itemAlpha = Math.max(0f, Math.min(1f, (pClamp - 0.28f) / 0.58f));
+        final float endW = Math.max(1f, endRect.width());
+        final float endH = Math.max(1f, endRect.height());
+        final float sx = liquidSurface.getCurrentWidth() / endW;
+        final float sy = liquidSurface.getCurrentHeight() / endH;
+        final float dx = liquidSurface.getCurrentCenterX() - endRect.centerX();
+        final float dy = liquidSurface.getCurrentCenterY() - endRect.centerY();
+        final float itemAlpha = Math.max(0f, Math.min(1f, (pClamp - 0.34f) / 0.50f));
         content.setTranslationX(dx);
         content.setTranslationY(dy);
         content.setScaleX(Math.max(0.05f, sx));
         content.setScaleY(Math.max(0.05f, sy));
         content.setAlpha(itemAlpha);
+        if (item != null && item.getIconView() != null) {
+            item.getIconView().setAlpha(1f - Math.min(1f, pClamp / 0.30f));
+        }
 
         invalidateDirtyCombo();
     }

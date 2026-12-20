@@ -88,6 +88,9 @@ final class LagramLiquidMenuSurface {
     private boolean isNight;
     private boolean active;
 
+    // Synchronized per-frame liquid morph geometry (shared 1:1 with content items, zero alloc)
+    private float curCx, curCy, curW, curH, curR, curBtnR, curKMeta, curAlpha;
+
     boolean isSupported() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && !gpuFailed
@@ -217,10 +220,45 @@ final class LagramLiquidMenuSurface {
         this.cardRadius = cardRadiusPx;
         this.isNight = night;
         this.active = true;
+        computeMorphGeometry();
         if (frozen && progress < 0.995f) {
             unfreeze();
         }
     }
+
+    private void computeMorphGeometry() {
+        final float p = progress;
+        final float pClamp = Math.max(0f, Math.min(1f, p));
+        final float ov = Math.max(0f, p - 1f);
+        final float pPos = (float) Math.pow(pClamp, 0.72f);
+        final float pW = (float) Math.pow(pClamp, 1.32f);
+        final float pH = (float) Math.pow(pClamp, 1.12f);
+
+        final float cardW = Math.max(dp(24), cardRect.width());
+        final float cardH = Math.max(dp(24), cardRect.height());
+        final float baseBtnW = Math.max(dp(28), Math.min(buttonRect.width(), cardW));
+        final float baseBtnH = Math.max(dp(28), Math.min(buttonRect.height(), cardH));
+
+        curW = (baseBtnW + (cardW - baseBtnW) * pW) * (1f + ov * 0.55f);
+        curH = (baseBtnH + (cardH - baseBtnH) * pH) * (1f + ov * 0.75f);
+        final float btnCx = buttonRect.centerX();
+        final float btnCy = buttonRect.centerY();
+        curCx = btnCx + (cardRect.centerX() - btnCx) * pPos;
+        curCy = btnCy + (cardRect.centerY() - btnCy) * pPos;
+
+        final float startR = Math.min(baseBtnW, baseBtnH) * 0.5f;
+        curR = Math.min(Math.min(curW, curH) * 0.49f, startR + (cardRadius - startR) * pW);
+        curBtnR = Math.max(dp(12), Math.min(buttonRect.width(), buttonRect.height()) * 0.48f) * (1f - 0.55f * pClamp);
+
+        final float neckEnv = (float) Math.sin(pClamp * Math.PI);
+        curKMeta = dp(28) * neckEnv * (1f - 0.12f * pClamp);
+        curAlpha = Math.min(1f, pClamp * 4.5f);
+    }
+
+    float getCurrentCenterX() { return curCx; }
+    float getCurrentCenterY() { return curCy; }
+    float getCurrentWidth() { return curW; }
+    float getCurrentHeight() { return curH; }
 
     void getDirtyRect(@NonNull RectF out) {
         out.set(cardRect);
@@ -310,27 +348,12 @@ final class LagramLiquidMenuSurface {
             return;
         }
 
-        final float p = progress;
-        final float pClamp = Math.max(0f, Math.min(1f, p));
-        final float alpha = Math.min(1f, pClamp * 2.4f);
-        if (alpha <= 0.002f) {
+        if (curAlpha <= 0.002f) {
             return;
         }
 
-        final float sx = 0.24f + 0.76f * p;
-        final float sy = 0.16f + 0.84f * p;
-        final float curW = Math.max(dp(18), cardRect.width() * sx);
-        final float curH = Math.max(dp(18), cardRect.height() * sy);
         final float btnCx = buttonRect.centerX();
         final float btnCy = buttonRect.centerY();
-        final float btnR = Math.max(dp(12), Math.min(buttonRect.width(), buttonRect.height()) * 0.45f) * (1f - 0.20f * pClamp);
-        final float cx = btnCx + (cardRect.centerX() - btnCx) * p;
-        final float cy = btnCy + (cardRect.centerY() - btnCy) * p;
-        final float r = Math.min(cardRadius, Math.min(curW, curH) * 0.48f);
-
-        // Metaball neck peaks mid-flight and cleanly detaches at p >= 0.98
-        final float neckEnv = (float) Math.sin(pClamp * Math.PI);
-        final float kMeta = dp(20) * neckEnv * (1f - 0.15f * pClamp);
 
         getDirtyRect(unionBounds);
         final float ox = unionBounds.left;
@@ -346,9 +369,9 @@ final class LagramLiquidMenuSurface {
         drawShaderIntoCanvasApi33(
                 renderer, canvas,
                 ox, oy, bw, bh,
-                cx, cy, curW * 0.5f, curH * 0.5f,
-                btnCx, btnCy, btnR,
-                r, kMeta, alpha
+                curCx, curCy, curW * 0.5f, curH * 0.5f,
+                btnCx, btnCy, curBtnR,
+                curR, curKMeta, curAlpha
         );
         canvas.restore();
     }
