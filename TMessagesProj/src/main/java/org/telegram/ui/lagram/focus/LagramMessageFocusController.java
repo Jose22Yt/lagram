@@ -248,6 +248,11 @@ public final class LagramMessageFocusController {
     private float dismissStartBlur;
     private float dismissStartClip;
     private float dismissStartShift;
+    private Runnable onDismissComplete;
+
+    public void setOnDismissComplete(Runnable r) {
+        onDismissComplete = r;
+    }
     private final Runnable progressAnimTicker = new Runnable() {
         @Override
         public void run() {
@@ -306,6 +311,11 @@ public final class LagramMessageFocusController {
         }
         if (containerView != null) {
             containerView.invalidate();
+        }
+        final Runnable done = onDismissComplete;
+        onDismissComplete = null;
+        if (done != null) {
+            done.run();
         }
     }
     SpringAnimation shiftSpring;
@@ -863,6 +873,7 @@ public final class LagramMessageFocusController {
         if (focusLayout != null) {
             focusLayout.stopScroll();
         }
+        onDismissComplete = null;
         boolean wasActive = isActive;
         isActive = false;
         isDismissing = false;
