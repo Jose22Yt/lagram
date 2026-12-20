@@ -84,6 +84,7 @@ public class ActionBarPopupWindow extends PopupWindow {
     };
     private AnimatorSet windowAnimatorSet;
     private boolean animationEnabled = true;
+    private boolean autoSpringOnShow;
     private int dismissAnimationDuration = 150;
     private boolean isClosingAnimated;
     private boolean closingLockedNotifications;
@@ -886,7 +887,17 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
     }
 
+    @Override
+    public void setAnimationStyle(int animationStyle) {
+        // Lagram: intercept XML WindowAnimation styles so no ActionBarPopupWindow ever depends on
+        // Android Window animation scale; auto-run autonomous LagramPopupSpring on show when an XML style was requested.
+        autoSpringOnShow = animationStyle != 0;
+        super.setAnimationStyle(0);
+    }
+
     private void init() {
+        // Lagram: disable system PopupWindow window animations (0 dependency on Android Window animation scale)
+        super.setAnimationStyle(0);
         View contentView = getContentView();
         if (contentView instanceof ActionBarPopupWindowLayout && ((ActionBarPopupWindowLayout) contentView).getSwipeBack() != null) {
             setTouchInterceptor((v, e) -> {
@@ -994,6 +1005,10 @@ public class ActionBarPopupWindow extends PopupWindow {
         try {
             super.showAsDropDown(anchor, xoff, yoff);
             registerListener(anchor);
+            if (autoSpringOnShow && animationEnabled) {
+                autoSpringOnShow = false;
+                startAnimation();
+            }
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -1109,6 +1124,10 @@ public class ActionBarPopupWindow extends PopupWindow {
     public void showAtLocation(View parent, int gravity, int x, int y) {
         super.showAtLocation(parent, gravity, x, y);
         unregisterListener();
+        if (autoSpringOnShow && animationEnabled) {
+            autoSpringOnShow = false;
+            startAnimation();
+        }
     }
 
     @Override

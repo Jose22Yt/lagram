@@ -7,46 +7,52 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.FloatValueHolder;
 import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.LagramThermalController;
 import org.telegram.messenger.R;
 
 /**
  * Self-contained, 100% autonomous GPU spring engine for Lagram 3-dot menus and option cards
- * (01 · Liquid Jelly).
+ * (Kinetic Pulse + Combo Maestro Liquid Progress).
  *
  * Runs exclusively on AndroidX SpringAnimation (Choreographer VSYNC):
- * - Zero WindowAnimation dependency
+ * - Zero WindowAnimation dependency (immune to Android Window animation scale)
  * - Zero Animator duration scale dependency (no ObjectAnimator / ViewPropertyAnimator)
- * - Zero invalidate(), zero clipPath(), zero saveLayerAlpha(), zero child animators
+ * - Zero clipPath(), zero saveLayerAlpha(), zero child animators
  * - Fully interruptible & redirectable mid-flight with live velocity preservation
  */
 public final class LagramPopupSpring {
 
-    public static final float OPEN_SX = 0.22f;
-    public static final float OPEN_SY = 0.14f;
-    public static final float HOT_S = 0.86f;
+    public interface ProgressListener {
+        void onProgress(float progress);
+    }
 
-    public static final float STIFFNESS_X = 300f;
-    // PopupWindow surface has ~8dp 9-patch margin: ζ=0.72 caps peak overshoot to ~3% (~6dp) = zero edge clipping
-    public static final float DAMPING_X_POPUP = 0.72f;
-    public static final float DAMPING_X_OVERLAY = 0.56f;
+    public static final float OPEN_SX = 0.72f;
+    public static final float OPEN_SY = 0.68f;
+    public static final float HOT_S = 0.88f;
 
-    public static final float STIFFNESS_Y = 480f;
-    public static final float DAMPING_Y_POPUP = 0.74f;
-    public static final float DAMPING_Y_OVERLAY = 0.62f;
+    // Kinetic Pulse: crisp ~235ms open, subtle controlled bounce, zero sluggish tail
+    public static final float STIFFNESS_X = 640f;
+    public static final float DAMPING_X_POPUP = 0.80f;
+    public static final float DAMPING_X_OVERLAY = 0.74f;
 
-    public static final float STIFFNESS_HOT = 900f;
+    public static final float STIFFNESS_Y = 660f;
+    public static final float DAMPING_Y_POPUP = 0.80f;
+    public static final float DAMPING_Y_OVERLAY = 0.74f;
+
+    public static final float STIFFNESS_HOT = 960f;
     public static final float DAMPING_HOT = 1.0f;
 
-    public static final float STIFFNESS_CLOSE = 820f;
+    public static final float STIFFNESS_CLOSE = 920f;
     public static final float DAMPING_CLOSE = 0.96f;
 
-    // Critically-damped alpha springs (no overshoot, ~90ms open / ~110ms close, immune to system animator scale)
-    public static final float ALPHA_OPEN_STIFFNESS = 1400f;
-    public static final float ALPHA_HOT_STIFFNESS = 1800f;
-    public static final float ALPHA_CLOSE_STIFFNESS = 1250f;
+    // Critically-damped alpha springs (~75ms open / ~95ms close, immune to system animator scale)
+    public static final float ALPHA_OPEN_STIFFNESS = 1800f;
+    public static final float ALPHA_HOT_STIFFNESS = 2000f;
+    public static final float ALPHA_CLOSE_STIFFNESS = 1650f;
 
     private static final class Holder {
         final SpringAnimation sx;
@@ -59,8 +65,8 @@ public final class LagramPopupSpring {
         @Nullable Runnable pendingEndAction;
 
         Holder(@NonNull View target) {
-            sx = new SpringAnimation(target, DynamicAnimation.SCALE_X, 1f).setMinimumVisibleChange(0.002f);
-            sy = new SpringAnimation(target, DynamicAnimation.SCALE_Y, 1f).setMinimumVisibleChange(0.002f);
+            sx = new SpringAnimation(target, DynamicAnimation.SCALE_X, 1f).setMinimumVisibleChange(0.003f);
+            sy = new SpringAnimation(target, DynamicAnimation.SCALE_Y, 1f).setMinimumVisibleChange(0.003f);
             tx = new SpringAnimation(target, DynamicAnimation.TRANSLATION_X, 0f).setMinimumVisibleChange(0.5f);
             ty = new SpringAnimation(target, DynamicAnimation.TRANSLATION_Y, 0f).setMinimumVisibleChange(0.5f);
             alpha = new SpringAnimation(target, DynamicAnimation.ALPHA, 1f).setMinimumVisibleChange(0.004f);
@@ -99,6 +105,71 @@ public final class LagramPopupSpring {
         }
     }
 
+    /**
+     * Autonomous 0..1 SpringAnimation controller for Combo Maestro liquid fusion progress.
+     * 100% Choreographer VSYNC: completely immune to Window animation scale & Animator duration scale.
+     */
+    public static final class ProgressDriver {
+        private final FloatValueHolder holder = new FloatValueHolder(0f);
+        private final SpringAnimation spring;
+        @Nullable private ProgressListener listener;
+        @Nullable private Runnable endAction;
+
+        public ProgressDriver() {
+            spring = new SpringAnimation(holder);
+            spring.setSpring(new SpringForce(0f));
+            spring.setMinimumVisibleChange(0.0025f);
+            spring.addUpdateListener((animation, value, velocity) -> {
+                if (listener != null) {
+                    listener.onProgress(value);
+                }
+            });
+            spring.addEndListener((animation, canceled, value, velocity) -> {
+                if (canceled) {
+                    return;
+                }
+                if (listener != null) {
+                    listener.onProgress(value);
+                }
+                final Runnable r = endAction;
+                endAction = null;
+                if (r != null) {
+                    r.run();
+                }
+            });
+        }
+
+        public float getValue() {
+            return holder.getValue();
+        }
+
+        public boolean isRunning() {
+            return spring.isRunning();
+        }
+
+        public void animateTo(float target, boolean opening, @Nullable ProgressListener onUpdate, @Nullable Runnable onSettled) {
+            this.listener = onUpdate;
+            this.endAction = onSettled;
+            final boolean hot = LagramThermalController.isHot();
+            final float k = hot ? STIFFNESS_HOT : (opening ? STIFFNESS_X : STIFFNESS_CLOSE);
+            final float z = hot ? DAMPING_HOT : (opening ? DAMPING_X_OVERLAY : DAMPING_CLOSE);
+            if (!spring.isRunning()) {
+                holder.setValue(opening ? 0f : Math.max(0f, Math.min(1f, holder.getValue())));
+            }
+            spring.getSpring().setStiffness(k).setDampingRatio(z).setFinalPosition(target);
+            spring.start();
+        }
+
+        public void cancel() {
+            endAction = null;
+            listener = null;
+            if (spring.isRunning()) {
+                spring.cancel();
+            }
+            holder.setValue(0f);
+        }
+    }
+
     private LagramPopupSpring() {
     }
 
@@ -129,8 +200,8 @@ public final class LagramPopupSpring {
 
         final float sx0 = hot ? HOT_S : OPEN_SX;
         final float sy0 = hot ? HOT_S : OPEN_SY;
-        final float tx0 = hot ? 0f : dp(anchorRight ? 10 : -10);
-        final float ty0 = dp(fromBottom ? (hot ? 6 : 16) : (hot ? -6 : -16));
+        final float tx0 = hot ? 0f : dp(anchorRight ? 6 : -6);
+        final float ty0 = dp(fromBottom ? (hot ? 5 : 10) : (hot ? -5 : -10));
 
         final float kx = hot ? STIFFNESS_HOT : STIFFNESS_X;
         final float zx = hot ? DAMPING_HOT : (isOverlay ? DAMPING_X_OVERLAY : DAMPING_X_POPUP);
@@ -175,11 +246,11 @@ public final class LagramPopupSpring {
         h.dimMaxAlpha = dimMaxAlpha;
         h.pendingEndAction = onClosed;
 
-        final float txEnd = dp(anchorRight ? 8 : -8);
-        final float tyEnd = dp(fromBottom ? 10 : -10);
+        final float txEnd = dp(anchorRight ? 5 : -5);
+        final float tyEnd = dp(fromBottom ? 8 : -8);
 
-        h.sx.getSpring().setStiffness(STIFFNESS_CLOSE).setDampingRatio(DAMPING_CLOSE).setFinalPosition(0.28f);
-        h.sy.getSpring().setStiffness(STIFFNESS_CLOSE).setDampingRatio(DAMPING_CLOSE).setFinalPosition(0.22f);
+        h.sx.getSpring().setStiffness(STIFFNESS_CLOSE).setDampingRatio(DAMPING_CLOSE).setFinalPosition(0.76f);
+        h.sy.getSpring().setStiffness(STIFFNESS_CLOSE).setDampingRatio(DAMPING_CLOSE).setFinalPosition(0.72f);
         h.tx.getSpring().setStiffness(STIFFNESS_CLOSE).setDampingRatio(DAMPING_CLOSE).setFinalPosition(txEnd);
         h.ty.getSpring().setStiffness(STIFFNESS_CLOSE).setDampingRatio(DAMPING_CLOSE).setFinalPosition(tyEnd);
         h.alpha.getSpring().setStiffness(ALPHA_CLOSE_STIFFNESS).setDampingRatio(1.0f).setFinalPosition(0f);

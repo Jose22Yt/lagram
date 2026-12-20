@@ -261,7 +261,7 @@ public class ApplicationLoader extends Application {
             } catch (Exception e) {
                 e.printStackTrace();
             }
-        });
+        }, 350);
 
         SharedConfig.loadConfig();
         UserConfig.getInstance(0).loadConfig();
