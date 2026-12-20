@@ -255,6 +255,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 glass = bar.createMenuGlass(this);
                 if (glass != null) {
                     glass.setColorProvider(glassColors);
+                    glass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
                     glasses.put(bar, glass);
                 }
             }
