@@ -301,10 +301,10 @@ public class ChatObject {
 
                         if (key > 0) {
                             TLRPC.User user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getUser(key);
-                            Log.d("GroupCall", "remove from speaking " + key + " " + (user == null ? null : user.first_name));
+                            if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "remove from speaking " + key + " " + (user == null ? null : user.first_name));
                         } else {
                             TLRPC.Chat user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getChat(-key);
-                            Log.d("GroupCall", "remove from speaking " + key + " " + (user == null ? null : user.title));
+                            if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "remove from speaking " + key + " " + (user == null ? null : user.title));
                         }
                         i--;
                     }
@@ -814,10 +814,10 @@ public class ChatObject {
                         if (currentSpeakingPeers.get(peerId, null) == null) {
                             if (peerId > 0) {
                                 TLRPC.User user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getUser(peerId);
-                                Log.d("GroupCall", "add to current speaking " + peerId + " " + (user == null ? null : user.first_name));
+                                if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "add to current speaking " + peerId + " " + (user == null ? null : user.first_name));
                             } else {
                                 TLRPC.Chat user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getChat(-peerId);
-                                Log.d("GroupCall", "add to current speaking " + peerId + " " + (user == null ? null : user.title));
+                                if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "add to current speaking " + peerId + " " + (user == null ? null : user.title));
                             }
                             currentSpeakingPeers.put(peerId, participant);
                             updateCurrentSpeakingList = true;
@@ -829,10 +829,10 @@ public class ChatObject {
 
                                 if (peerId > 0) {
                                     TLRPC.User user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getUser(peerId);
-                                    Log.d("GroupCall", "remove from speaking " + peerId + " " + (user == null ? null : user.first_name));
+                                    if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "remove from speaking " + peerId + " " + (user == null ? null : user.first_name));
                                 } else {
                                     TLRPC.Chat user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getChat(-peerId);
-                                    Log.d("GroupCall", "remove from speaking " + peerId + " " + (user == null ? null : user.title));
+                                    if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "remove from speaking " + peerId + " " + (user == null ? null : user.title));
                                 }
 
                                 updateCurrentSpeakingList = true;
@@ -1100,10 +1100,10 @@ public class ChatObject {
                         if (currentSpeakingPeers.get(pid, null) != null) {
                             if (pid > 0) {
                                 TLRPC.User user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getUser(pid);
-                                Log.d("GroupCall", "left remove from speaking " + pid + " " + (user == null ? null : user.first_name));
+                                if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "left remove from speaking " + pid + " " + (user == null ? null : user.first_name));
                             } else {
                                 TLRPC.Chat user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getChat(-pid);
-                                Log.d("GroupCall", "left remove from speaking " + pid + " " + (user == null ? null : user.title));
+                                if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "left remove from speaking " + pid + " " + (user == null ? null : user.title));
                             }
                             currentSpeakingPeers.remove(pid);
                             speakingUpdated = true;
@@ -1136,10 +1136,10 @@ public class ChatObject {
                             currentSpeakingPeers.remove(pid);
                             if (pid > 0) {
                                 TLRPC.User user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getUser(pid);
-                                Log.d("GroupCall", "muted remove from speaking " + pid + " " + (user == null ? null : user.first_name));
+                                if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "muted remove from speaking " + pid + " " + (user == null ? null : user.first_name));
                             } else {
                                 TLRPC.Chat user = MessagesController.getInstance(currentAccount.getCurrentAccount()).getChat(-pid);
-                                Log.d("GroupCall", "muted remove from speaking " + pid + " " + (user == null ? null : user.title));
+                                if (BuildVars.LOGS_ENABLED && BuildVars.DEBUG_VERSION) Log.d("GroupCall", "muted remove from speaking " + pid + " " + (user == null ? null : user.title));
                             }
                             speakingUpdated = true;
                         }

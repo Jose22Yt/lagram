@@ -607,7 +607,9 @@ public class FileLog {
             return;
         }
         ensureInitied();
-        Log.d(tag, message);
+        if (BuildVars.DEBUG_VERSION) {
+            Log.d(tag, message);
+        }
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
@@ -628,7 +630,9 @@ public class FileLog {
             return;
         }
         ensureInitied();
-        Log.w(tag, message);
+        if (BuildVars.DEBUG_VERSION) {
+            Log.w(tag, message);
+        }
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {

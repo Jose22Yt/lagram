@@ -966,8 +966,16 @@ public abstract class BaseFragment {
         return LayoutHelper.MATCH_PARENT;
     }
 
+    public void discardGlassDisplayLists() {
+        if (simpleGlass != null) {
+            simpleGlass.discardDisplayLists();
+            glassEngine.invalidate();
+        }
+    }
+
     public void onBecomeFullyHidden() {
         isFullyVisible = false;
+        discardGlassDisplayLists();
         updateSheetsVisibility();
     }
 
@@ -976,7 +984,7 @@ public abstract class BaseFragment {
     }
 
     public void onLowMemory() {
-
+        discardGlassDisplayLists();
     }
 
     public Dialog showDialog(Dialog dialog) {

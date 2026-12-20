@@ -8790,11 +8790,34 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         org.telegram.ui.lagram.LagramWallpaperBubbleBlur.clearCache();
     }
 
+    private void trimFragmentGlassDisplayLists(INavigationLayout layout) {
+        if (layout == null) {
+            return;
+        }
+        java.util.List<BaseFragment> stack = layout.getFragmentStack();
+        if (stack == null) {
+            return;
+        }
+        for (int i = 0, n = stack.size(); i < n; i++) {
+            BaseFragment f = stack.get(i);
+            if (f != null) {
+                f.discardGlassDisplayLists();
+            }
+        }
+    }
+
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             trimLagramMemoryCaches();
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            trimFragmentGlassDisplayLists(actionBarLayout);
+            if (AndroidUtilities.isTablet()) {
+                trimFragmentGlassDisplayLists(rightActionBarLayout);
+                trimFragmentGlassDisplayLists(layersActionBarLayout);
+            }
         }
     }
 

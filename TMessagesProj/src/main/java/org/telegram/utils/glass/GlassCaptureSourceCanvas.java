@@ -132,9 +132,9 @@ public class GlassCaptureSourceCanvas {
     private boolean allowDownsample;
     private boolean rawGlassRequested;
     private int lastThermalGen = -1;
-    private int glassDownsample = 1;
-    private int frostedGlassDownsample = 1;
-    private int normalizationDownsample = 1;
+    private int glassDownsample = 2;
+    private int frostedGlassDownsample = FROSTED_GLASS_DOWNSAMPLE;
+    private int normalizationDownsample = FROSTED_GLASS_DOWNSAMPLE;
 
     public void setAllowDownsample(boolean allowDownsample) {
         if (this.allowDownsample == allowDownsample) {
@@ -150,22 +150,32 @@ public class GlassCaptureSourceCanvas {
             return;
         }
         lastThermalGen = gen;
-        final int newGlass;
+        final int tier = LagramThermalController.getTier();
         final int newFrosted;
-        if (!allowDownsample) {
-            newGlass = 1;
-            newFrosted = 1;
+        if (tier >= LagramThermalController.TIER_HOT) {
+            newFrosted = 12;
+        } else if (tier >= LagramThermalController.TIER_WARM) {
+            newFrosted = 10;
         } else {
-            final int tier = LagramThermalController.getTier();
+            newFrosted = FROSTED_GLASS_DOWNSAMPLE;
+        }
+        final int newGlass;
+        if (!allowDownsample) {
+            // Keep overscroll crisp (2x instead of 1x) while avoiding 1:1 full-res Vulkan scratch allocations.
+            if (tier >= LagramThermalController.TIER_HOT) {
+                newGlass = 6;
+            } else if (tier >= LagramThermalController.TIER_WARM) {
+                newGlass = 4;
+            } else {
+                newGlass = 2;
+            }
+        } else {
             if (tier >= LagramThermalController.TIER_HOT) {
                 newGlass = 8;
-                newFrosted = 12;
             } else if (tier >= LagramThermalController.TIER_WARM) {
                 newGlass = 6;
-                newFrosted = 10;
             } else {
                 newGlass = GLASS_DOWNSAMPLE;
-                newFrosted = FROSTED_GLASS_DOWNSAMPLE;
             }
         }
         final int newNorm = Math.max(newGlass, newFrosted);
@@ -272,9 +282,7 @@ public class GlassCaptureSourceCanvas {
             lastCaptureRootH = rootH;
             childNodeLayoutVersion++;
         }
-        if (allowDownsample) {
-            applyEffectiveDownsamples(false);
-        }
+        applyEffectiveDownsamples(false);
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
             position.capture(capture, frostedFilteredRequested, rootW, rootH);
