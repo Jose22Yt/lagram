@@ -158,7 +158,7 @@ public final class LagramThermalController {
             case TIER_WARM:
                 return 33L; // ~30 Hz blur updates while warm
             default:
-                return 24L; // ~42 Hz backdrop blur during active scroll while list stays at 90-120 Hz (resting frame flushes immediately)
+                return 16L; // ~60 Hz silky backdrop blur at cool/normal temps (30-38 C) while list stays at 90-120 Hz (resting frame flushes immediately)
         }
     }
 
