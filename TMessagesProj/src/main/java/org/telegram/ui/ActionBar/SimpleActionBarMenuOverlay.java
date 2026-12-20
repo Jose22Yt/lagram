@@ -160,6 +160,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     private final Paint fallbackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint anchorTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dimPaint = new Paint();
+    private final View dimView;
+    private boolean pendingOpenJelly;
 
     private boolean opened;
     private boolean startFromPill;
@@ -186,10 +188,15 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     public SimpleActionBarMenuOverlay(Context context) {
         super(context);
-        setWillNotDraw(false);
+        setWillNotDraw(true);
         setClipChildren(false);
+        setClipToPadding(false);
         setVisibility(GONE);
         dimPaint.setColor(0xFF000000);
+        dimView = new View(context);
+        dimView.setBackgroundColor(0xFF000000);
+        dimView.setAlpha(0f);
+        addView(dimView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
     /* State */
@@ -244,20 +251,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             AndroidUtilities.removeFromParent(content);
             addView(content, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
-        if (glass == null || glassBar != bar) {
-            // one glass per host (its own source), each owned by this view; the one of another host is put away
+        if (glass != null || glassBar != bar) {
+            // Lagram: 3-dot overlay menus use solid native surface (no blur/PearlV4)
             if (glass != null) {
                 glass.clearReservedBounds();
                 glass.setBounds(0, 0, 0, 0);
             }
-            glass = glasses.get(bar);
-            if (glass == null) {
-                glass = bar.createMenuGlass(this);
-                if (glass != null) {
-                    glass.setColorProvider(glassColors);
-                    glasses.put(bar, glass);
-                }
-            }
+            glass = null;
             glassBar = bar;
         }
         final ViewParent parent = getParent();
@@ -268,12 +268,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         opened = true;
         openedAt = SystemClock.uptimeMillis();
         reportShown(true);
+        pendingOpenJelly = true;
         startAnimation();
         bar.setMenuOverlay(this, item);
         computeStartRect();
-        if (!startFromPill && item != null) {
-            item.getIconView().setAlpha(0f); // the overlay draws it (a pill is left to the overlay as a whole)
-        }
         // the keys (back, menu) come to the focused overlay; a text field keeps its focus and its keyboard,
         // the back press then reaches the screen, which closes the menu
         final View focused = getRootView() != null ? getRootView().findFocus() : null;
@@ -290,7 +288,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         if (opened) {
             opened = false;
-            if (animated && isAttachedToWindow() && isLaidOut()) {
+            if (animated && !pendingOpenJelly && isAttachedToWindow() && isLaidOut()) {
                 startAnimation();
                 return;
             }
@@ -334,6 +332,12 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (glass != null) {
             glass.clearReservedBounds();
         }
+        if (content != null) {
+            LagramPopupSpring.cancelAndReset(content);
+            content.setElevation(0f);
+        }
+        dimView.setAlpha(0f);
+        pendingOpenJelly = false;
         setAnimating(false);
         opened = false;
         menuPlaced = false;
@@ -389,6 +393,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             }
             layout.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom);
             layout.setEdgeRowsInset(0);
+            layout.setClipToOutline(false);
+            layout.setElevation(0f);
         }
     }
 
@@ -421,14 +427,26 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     }
 
     private void prepareContent(ActionBarPopupWindow.ActionBarPopupWindowLayout content) {
-        // the glass is drawn by the overlay: no popup background, rows to the edges of the shape
+        // Lagram: crisp solid rounded native card directly on content (0 blur, 0 clipPath, 0 saveLayerAlpha)
         takeOffPopupLook(content, dp(5));
+        final Theme.ResourcesProvider rp = bar != null ? bar.getMenuResourcesProvider() : null;
+        final int bgColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, rp);
+        final boolean isDark = AndroidUtilities.computePerceivedBrightness(bgColor) < 0.721f;
+        final android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+        cardBg.setColor(bgColor);
+        cardBg.setCornerRadius(dp(16));
+        cardBg.setStroke(Math.max(1, dp(0.75f)), isDark ? 0x16FFFFFF : 0x14000000);
+        content.setBackground(cardBg);
+        content.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        content.setClipToOutline(true);
+        LagramPopupSpring.cancel(content);
+        content.setElevation(dp(10));
         content.setTranslationX(0);
         content.setTranslationY(0);
-        content.setAlpha(1f);
+        content.setAlpha(0f);
         // the items are out of the view tree while closed: a theme switch since the last open has not reached them
         ThemeBind.updateTree(content, false);
-        ItemOptions.setGapBackgroundColor(content, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, bar.getMenuResourcesProvider()), 0.06f));
+        ItemOptions.setGapBackgroundColor(content, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, rp), 0.06f));
         content.updateRadialSelectors();
         final PopupSwipeBackLayout swipeBack = content.getSwipeBack();
         if (swipeBack != null) {
@@ -446,7 +464,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                     // the padding of the popup's background: the rows go to the edges of the glass as on the main page
                     takeOffPopupLook(page, dp(5));
                     ThemeBind.updateTree(page, false);
-                    ItemOptions.setGapBackgroundColor(page, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, bar.getMenuResourcesProvider()), 0.06f));
+                    ItemOptions.setGapBackgroundColor(page, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, rp), 0.06f));
                 }
             }
         }
@@ -478,12 +496,59 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     }
 
     private void startAnimation() {
-        animFrom = Math.max(menuW, menuH);
-        lastMenuH = menuH;
-        lastStepTime = 0;
-        animStart = 0; // the clock starts with the first frame drawn: opening measures the items first
         setAnimating(true);
-        invalidate();
+        if (opened) {
+            if (content != null && content.getWidth() > 0 && content.getHeight() > 0 && !pendingOpenJelly) {
+                runOverlayLiquidJellyOpen();
+            } else {
+                pendingOpenJelly = true;
+                requestLayout();
+            }
+        } else {
+            runOverlayLiquidJellyClose();
+        }
+    }
+
+    private void runOverlayLiquidJellyOpen() {
+        if (content == null || bar == null) {
+            return;
+        }
+        pendingOpenJelly = false;
+        computeStartRect();
+        computeContentRect(endRect);
+        final int w = content.getWidth();
+        final int h = content.getHeight();
+        final float pivotX = Math.max(0f, Math.min(w, startRect.centerX() - content.getLeft()));
+        final float pivotY = pillBelow ? h : 0f;
+        final boolean anchorRight = pivotX >= w * 0.5f;
+        content.setPivotX(pivotX);
+        content.setPivotY(pivotY);
+        final float targetDim = (bar.getMenuDimAlpha() >= 0 ? bar.getMenuDimAlpha() : 0x1A) / 255f;
+        LagramPopupSpring.open(content, anchorRight, pillBelow, true, dimView, targetDim, () -> {
+            if (opened) {
+                setAnimating(false);
+            }
+        });
+    }
+
+    private void runOverlayLiquidJellyClose() {
+        if (content == null) {
+            finish();
+            return;
+        }
+        final int w = content.getWidth();
+        final int h = content.getHeight();
+        final float pivotX = Math.max(0f, Math.min(w, startRect.centerX() - content.getLeft()));
+        final float pivotY = pillBelow ? h : 0f;
+        final boolean anchorRight = pivotX >= w * 0.5f;
+        content.setPivotX(pivotX);
+        content.setPivotY(pivotY);
+        final float targetDim = (bar != null && bar.getMenuDimAlpha() >= 0 ? bar.getMenuDimAlpha() : 0x1A) / 255f;
+        LagramPopupSpring.close(content, anchorRight, pillBelow, dimView, targetDim, () -> {
+            if (!opened && animating) {
+                finish();
+            }
+        });
     }
 
     private void setAnimating(boolean animating) {
@@ -590,6 +655,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int width = MeasureSpec.getSize(widthMeasureSpec), height = MeasureSpec.getSize(heightMeasureSpec);
         setMeasuredDimension(width, height);
+        dimView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         // a closed menu keeps its content here; a parent measuring gone children too (a sheet's) measures it without a host
         if (bar != null && content != null && content.getParent() == this) {
             computeStartRect();
@@ -605,6 +671,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        dimView.layout(0, 0, right - left, bottom - top);
         if (bar != null && content != null && content.getParent() == this) {
             computeStartRect();
             final int w = content.getMeasuredWidth(), h = content.getMeasuredHeight();
@@ -628,6 +695,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 final int r = (int) startRect.right, t = getContentTop(h);
                 final int l = Math.max(dp(8), r - w);
                 content.layout(l, t, l + w, t + h);
+            }
+            computeContentRect(endRect);
+            if (pendingOpenJelly && opened) {
+                runOverlayLiquidJellyOpen();
             }
         }
     }
@@ -708,7 +779,12 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        // Lagram 01 Liquid Jelly: pure GPU RenderNode springs on content + dimView (0 invalidate, 0 clipPath, 0 saveLayerAlpha)
         if (bar == null || content == null) {
+            return;
+        }
+        super.dispatchDraw(canvas);
+        if (true) {
             return;
         }
         stepAnimation();

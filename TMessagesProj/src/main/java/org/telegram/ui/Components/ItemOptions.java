@@ -1382,21 +1382,12 @@ public class ItemOptions {
     }
 
     public ItemOptions setBlurBackgroundForSwipeback(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundProvider colorProvider, boolean multiwindow) {
-        if (linearLayout != null) {
-            linearLayout.setBackground(factory.create(linearLayout, multiwindow)
-                .setColorProvider(colorProvider));
-        }
+        // Lagram: option cards use native solid popup surface (no blur/PearlV4)
         return this;
     }
 
     public ItemOptions setBlurBackground(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundProvider colorProvider, boolean multiwindow) {
-        if (layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
-            layout.setBackground(factory.create(layout, multiwindow)
-                .setColorProvider(colorProvider)
-                .setPadding(dp(8))
-                .setHasPadding(true)
-                .setRadius(dp(12)));
-        }
+        // Lagram: option cards use native solid popup surface (no blur/PearlV4)
         return this;
     }
 
@@ -1552,15 +1543,10 @@ public class ItemOptions {
             return this;
         }
 
-        final org.telegram.utils.glass.GlassSettings ioGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        if (!blurForMenu
-                && (ioGs.isBlurEnabled || ioGs.isLiquidGlassEnabled)
-                && layout != null
-                && !(layout.getBackground() instanceof BlurredBackgroundDrawable)) {
-            blurForMenu = true;
-        }
+        // Lagram: disable blur and PearlV4 on all ItemOptions cards for minimal GPU/CPU cost
+        blurForMenu = false;
 
-        if ((blur || blurForMenu) && scrimBlur3SourceBitmap == null) {
+        if (blur && scrimBlur3SourceBitmap == null) {
             scrimBlur3SourceBitmap = new GlassSourceBitmap();
         }
 
@@ -1690,7 +1676,8 @@ public class ItemOptions {
         actionBarPopupWindow.setOutsideTouchable(true);
         actionBarPopupWindow.setFocusable(!dontFocus);
         actionBarPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        actionBarPopupWindow.setAnimationStyle(R.style.PopupContextAnimation);
+        // Lagram: 100% autonomous native Liquid Jelly GPU springs (zero Android WindowAnimation)
+        actionBarPopupWindow.setAnimationStyle(0);
         if (menuFollowsMovingScrim && allowMoveScrim) {
             // [NEWS-ADS] One motion with the card: no window animation and no unfolding of the menu (it bounced while the
             // card glided); followMovingScrim fades it in. Its close stays animated (re-enabled once shown).
@@ -1887,6 +1874,9 @@ public class ItemOptions {
             (int) (offsetX = (X + this.translateX)),
             (int) (offsetY = (Y + this.translateY))
         );
+        if (!(menuFollowsMovingScrim && allowMoveScrim)) {
+            actionBarPopupWindow.startAnimation();
+        }
         // [NEWS-ADS] Hidden from its first frame until the card settles.
         followMovingScrim(dimAnimator != null ? (float) dimAnimator.getAnimatedValue() : 1f, null);
         if (menuFollowsMovingScrim && allowMoveScrim) {

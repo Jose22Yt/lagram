@@ -834,14 +834,9 @@ public class ActionBarMenuItem extends FrameLayout {
     private BlurredBackgroundProvider subMenuProvider;
 
     public void setBlurredBackgroundFactory(BlurredBackgroundDrawableViewFactory subMenuFactory, BlurredBackgroundProvider subMenuProvider) {
-        this.subMenuFactory = subMenuFactory;
-        this.subMenuProvider = subMenuProvider;
-        if (popupLayout != null && subMenuFactory != null) {
-            popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
-                    .setColorProvider(subMenuProvider)
-                    .setRadius(dp(12))
-                    .setPadding(dp(8)));
-        }
+        // Lagram: 3-dot menus use native solid popup surface (no blur/PearlV4)
+        this.subMenuFactory = null;
+        this.subMenuProvider = null;
     }
 
     /* Sub menu in the overlay of the screen, growing out of the glass of the header */

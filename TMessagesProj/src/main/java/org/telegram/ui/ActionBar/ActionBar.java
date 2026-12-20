@@ -539,9 +539,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (drawBackButton && child == backButtonImageView) {
             return true;
         }
-        if (child == menu && openMenuItem != null && isMenuPillInOverlay()) {
-            return true;
-        }
+        // Lagram: SimpleActionBarMenuOverlay uses solid Liquid Jelly card without redrawing header pill
 
         boolean clip = shouldClipChild(child);
         if (clip) {
@@ -2634,7 +2632,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
             glassDrawableBack.draw(canvas);
         }
-        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
+        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
             final int menuDrawAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
             if (menuDrawAlpha > 0) {

@@ -115,8 +115,7 @@ public class GlassPillMenuHost implements MenuOverlayHost {
     @Override
     public void setMenuOverlay(@Nullable SimpleActionBarMenuOverlay overlay, @Nullable ActionBarMenuItem item) {
         shown = overlay != null;
-        // the overlay draws the pill's glass and its content while the menu is shown
-        pill.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
+        // Lagram: keep host pill visible under solid Liquid Jelly menu overlay
     }
 
     @Nullable

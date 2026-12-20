@@ -111,13 +111,7 @@ public class SimpleButtonMenuHost implements MenuOverlayHost {
             return;
         }
         this.shown = shown;
-        // the overlay draws the button inside the growing menu
-        if (shown) {
-            buttonVisibility = button.getVisibility();
-            button.setVisibility(View.INVISIBLE);
-        } else if (button.getVisibility() == View.INVISIBLE) {
-            button.setVisibility(buttonVisibility);
-        }
+        // Lagram: keep host button visible under solid Liquid Jelly menu overlay
     }
 
     @Nullable
