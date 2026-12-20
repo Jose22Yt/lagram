@@ -7860,6 +7860,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             fragmentSearchField.setSuppressBackgroundDraw(active);
         }
         if (lagramHeaderSearchPill != null) {
+            if (active) {
+                lagramHeaderSearchPill.cancelPressAnimation();
+            }
             lagramHeaderSearchPill.setSuppressBackgroundDraw(active);
         }
         if (optionsItem != null && optionsItem.getBackground() != null) {
@@ -8136,6 +8139,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (lagramLiquidPillARect.width() > 0f && lagramLiquidOpenRect.width() > 0f) {
                     setLagramLiquidMorphActive(true);
                     final boolean targetShow = show;
+                    final float startP = targetShow ? 0f : 1f;
+                    lagramLiquidSearchSpring.setValue(startP);
+                    applyLagramLiquidSearchFrame(startP);
                     lagramLiquidSearchSpring.animateTo(targetShow ? 1f : 0f, targetShow, this::applyLagramLiquidSearchFrame, () -> {
                         lagramLiquidSearchRaw = targetShow ? 1f : 0f;
                         setLagramLiquidMorphActive(false);
