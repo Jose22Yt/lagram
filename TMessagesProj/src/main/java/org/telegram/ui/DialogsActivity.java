@@ -5439,7 +5439,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     final float neckEnv = (float) Math.sin(pc * Math.PI);
                     final float liquidK = dp(org.telegram.ui.ActionBar.LagramLiquidSearchSurface.LIQUID_K_DP);
                     final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
-                    final boolean isNight = Theme.isCurrentThemeDark();
+                    final boolean isNight = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
 
                     lagramLiquidSearchSurface.draw(
                             canvas, getWidth(),
@@ -5452,7 +5452,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             };
             lagramLiquidSearchOverlay.setClickable(false);
             lagramLiquidSearchOverlay.setFocusable(false);
-            lagramLiquidSearchOverlay.setVisibility(View.GONE);
+            lagramLiquidSearchOverlay.setVisibility(View.INVISIBLE);
             contentView.addView(lagramLiquidSearchOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
 
@@ -7776,7 +7776,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void setLagramLiquidMorphActive(boolean active) {
         lagramLiquidSearchActive = active;
         if (lagramLiquidSearchOverlay != null) {
-            lagramLiquidSearchOverlay.setVisibility(active ? View.VISIBLE : View.GONE);
+            lagramLiquidSearchOverlay.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
             if (active) {
                 lagramLiquidSearchOverlay.invalidate();
             }
