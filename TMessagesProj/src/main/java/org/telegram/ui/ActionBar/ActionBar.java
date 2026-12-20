@@ -2710,7 +2710,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             final float backExtra = lagramLiquidBackExtraStart;
             final float endL = (hasBackButton ? (s + p * 2) : p);
-            final float endR = getWidth() - p;
+            final float endR = (!isSearchFieldVisible && actionModeVisible && glassDrawable.getBounds().width() > p * 2)
+                    ? Math.max(endL + s, glassDrawable.getBounds().right - p)
+                    : (getWidth() - p);
             final float startAL = lagramLiquidCenterStartL;
             final float startAR = lagramLiquidCenterStartR;
 

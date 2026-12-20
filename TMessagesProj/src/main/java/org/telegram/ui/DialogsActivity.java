@@ -7803,6 +7803,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 optionsItem.setScaleX(1f);
                 optionsItem.setScaleY(1f);
             }
+            animatorSearchButtonVisible.setValue(!searchIsShowed, false);
             checkUi_searchFieldVisibility();
             checkUi_menuItems();
         }
