@@ -235,7 +235,7 @@ public final class LagramLiquidSearchSurface {
                 "    if (isNight) {\n" +
                 "        float d1 = depth / 2.4;\n" +
                 "        float d2 = depth / 9.5;\n" +
-                "        float spec = pow(max(top, 0.0), 1.8) * bias * (0.72 * exp(-d1 * d1) + 0.28 * exp(-d2 * d2));\n" +
+                "        float spec = pow(max(top, 1e-4), 1.8) * bias * (0.72 * exp(-d1 * d1) + 0.28 * exp(-d2 * d2));\n" +
                 "        float rim = exp(-(depth * depth) / 2.0) * (0.55 + 0.45 * top);\n" +
                 "        float level = 44.0 - 9.0 * t + 78.0 * spec + 38.0 * rim + 56.0 * neckGlint;\n" +
                 "        rgb = clamp(float3(level, level + 3.0, level + 7.0) / 255.0, 0.0, 1.0);\n" +
@@ -243,7 +243,7 @@ public final class LagramLiquidSearchSurface {
                 "    } else {\n" +
                 "        float d1 = (depth - 2.0) / 2.8;\n" +
                 "        float d2 = (depth - 5.0) / 10.5;\n" +
-                "        float spec = pow(max(top, 0.0), 1.7) * bias * (0.72 * exp(-d1 * d1) + 0.28 * exp(-d2 * d2));\n" +
+                "        float spec = pow(max(top, 1e-4), 1.7) * bias * (0.72 * exp(-d1 * d1) + 0.28 * exp(-d2 * d2));\n" +
                 "        float rim = exp(-(depth * depth) / 2.2);\n" +
                 "        float level = 247.0 - 8.0 * t + 16.0 * spec + 20.0 * neckGlint - 14.0 * rim * (1.0 - top);\n" +
                 "        rgb = clamp(float3(level - 1.0, level, level + 2.0) / 255.0, 0.0, 1.0);\n" +

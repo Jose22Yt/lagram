@@ -7763,7 +7763,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (!opening && fragmentSearchField.getHeight() > 0) {
                 endTop = fragmentSearchField.getTop() + fragmentSearchField.getTranslationY() + fragmentSearchField.getPaddingTop();
             } else if (fragmentSearchField.getHeight() > 0) {
-                endTop = fragmentSearchField.getTop() - dp(SEARCH_FIELD_HEIGHT) + fragmentSearchField.getPaddingTop();
+                endTop = fragmentSearchField.getTop() - dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)) + fragmentSearchField.getPaddingTop();
             } else if (lagramLiquidPillARect.height() > 0f) {
                 endTop = lagramLiquidPillARect.centerY() - endH * 0.5f;
             } else {

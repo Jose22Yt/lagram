@@ -1687,6 +1687,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (searchField != null && searchFieldVisible) {
             AndroidUtilities.hideKeyboard(searchField);
         }
+        if (lagramLiquidSearchActive) {
+            lagramLiquidSearchSpring.setValue(searchFieldVisible ? 1f : 0f);
+            lagramLiquidSearchRaw = searchFieldVisible ? 1f : 0f;
+            lagramLiquidSearchActive = false;
+        }
         if (animated && isAnimationsAllowed() && getWidth() > 0) {
             lagramLiquidHasTitleStart = computeTitlePillAtRest(lagramLiquidTitleStartRect);
             actionModeAnimator.setValue(true, false);
@@ -1834,6 +1839,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             AndroidUtilities.showKeyboard(searchField);
         }
         updateSearchInterpolator();
+        if (lagramLiquidActionModeActive) {
+            lagramLiquidActionModeSpring.setValue(actionModeVisible ? 1f : 0f);
+            lagramLiquidActionModeRaw = actionModeVisible ? 1f : 0f;
+            lagramLiquidActionModeActive = false;
+        }
         if (animated && isAnimationsAllowed() && hasMenuPill()) {
             lagramLiquidHasTitleStart = computeTitlePillAtRest(lagramLiquidTitleStartRect);
             searchAnimator.setValue(true, false);
