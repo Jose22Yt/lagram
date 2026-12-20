@@ -156,7 +156,6 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             enterSpring = null;
         }
         exitSpring.cancel();
-        pendingExitFinish = null;
         if (pendingExitFinish != null) {
             final Runnable prev = pendingExitFinish;
             pendingExitFinish = null;
@@ -484,6 +483,12 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         if (enterSpring != null) {
             enterSpring.cancel();
             enterSpring = null;
+        }
+        exitSpring.cancel();
+        if (pendingExitFinish != null) {
+            final Runnable fin = pendingExitFinish;
+            pendingExitFinish = null;
+            fin.run();
         }
         if (scrimPopupContainerLayout.getLayerType() != View.LAYER_TYPE_NONE) {
             scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_NONE, null);

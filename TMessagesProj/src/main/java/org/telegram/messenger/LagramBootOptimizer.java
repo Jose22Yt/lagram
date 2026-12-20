@@ -208,11 +208,22 @@ public final class LagramBootOptimizer {
     }
 
     /**
-     * Autonomous 125 ms VSYNC dissolve + subtle 1.00 -> 1.045 scale lift for Android 12+ SplashScreenView,
-     * immune to system animator duration scale settings.
+     * Installs the autonomous 125 ms VSYNC dissolve + subtle 1.00 -> 1.045 scale lift on Android 12+,
+     * isolating {@link SplashScreenView} in an inner helper so ART verification stays clean on API 23-30.
      */
+    public static void installSplashExit(@NonNull Activity activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Api31Splash.install(activity);
+        }
+    }
+
     @RequiresApi(api = Build.VERSION_CODES.S)
-    public static void animateSplashExit(@NonNull SplashScreenView splashScreenView) {
+    private static final class Api31Splash {
+        static void install(@NonNull Activity activity) {
+            activity.getSplashScreen().setOnExitAnimationListener(Api31Splash::animateSplashExit);
+        }
+
+        static void animateSplashExit(@NonNull SplashScreenView splashScreenView) {
         try {
             final long startMs = SystemClock.uptimeMillis();
             final boolean[] finished = new boolean[1];
@@ -271,6 +282,7 @@ public final class LagramBootOptimizer {
                 splashScreenView.remove();
             } catch (Throwable ignore2) {
             }
+        }
         }
     }
 

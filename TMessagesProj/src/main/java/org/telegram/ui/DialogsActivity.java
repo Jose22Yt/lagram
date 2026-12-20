@@ -7646,6 +7646,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         super.discardGlassDisplayLists();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
             scrollableViewNoiseSuppressor.discardDisplayLists();
+            glassEngine.invalidate();
         }
     }
 

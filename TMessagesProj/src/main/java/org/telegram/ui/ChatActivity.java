@@ -28995,6 +28995,7 @@ public class ChatActivity extends BaseFragment implements
         super.discardGlassDisplayLists();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
             scrollableViewNoiseSuppressor.discardDisplayLists();
+            glassEngine.invalidate();
         }
     }
 
