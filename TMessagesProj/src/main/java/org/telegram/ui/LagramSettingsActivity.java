@@ -35,6 +35,7 @@ import org.telegram.ui.lagram.LagramUniversalSettingsFragment;
 import org.telegram.ui.lagram.LagramAppearanceActivity;
 import org.telegram.ui.lagram.LagramBottomBarActivity;
 import org.telegram.ui.lagram.LagramBubblesActivity;
+import org.telegram.ui.lagram.LagramLiquidGlassActivity;
 import org.telegram.ui.lagram.LagramChatHeaderActivity;
 import org.telegram.ui.lagram.LagramChatsActivity;
 import org.telegram.ui.lagram.LagramFolderBarActivity;
@@ -65,6 +66,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     private static final int ID_CAT_FOLDER_BAR = 8;
     private static final int ID_CAT_CHAT_HEADER = 9;
     private static final int ID_CAT_BUBBLES = 11;
+    private static final int ID_CAT_LIQUID_GLASS = 12;
 
     private static final int ID_GHOST_MASTER = 10;
     private static final int ID_BACKUP_EXPORT = 20;
@@ -129,6 +131,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(204, R.string.LagramUseSystemFonts, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(205, R.string.LagramShowBubbleTails, 0, catAppearance, R.drawable.msg_theme, ID_CAT_BUBBLES));
         list.add(new SearchEntry(206, R.string.LagramGlassMessages, 0, catAppearance, R.drawable.msg_theme, ID_CAT_BUBBLES));
+        list.add(new SearchEntry(217, R.string.LagramLiquidGlassTitle, R.string.LagramLiquidGlassSummary, catAppearance, R.drawable.msg_photo_blur, ID_CAT_LIQUID_GLASS));
         list.add(new SearchEntry(207, R.string.LagramChatEdgeBlur, 0, catAppearance, R.drawable.msg_theme, ID_CAT_BUBBLES));
         list.add(new SearchEntry(208, R.string.LagramFolderTabsStyle, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
         list.add(new SearchEntry(209, R.string.LagramShowFolderCounters, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
@@ -321,6 +324,9 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_CAT_BUBBLES:
                 presentFragment(new LagramBubblesActivity());
+                break;
+            case ID_CAT_LIQUID_GLASS:
+                presentFragment(new LagramLiquidGlassActivity());
                 break;
             case ID_BACKUP_EXPORT: {
                 showExportOptions();
