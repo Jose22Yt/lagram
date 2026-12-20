@@ -31,6 +31,8 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
  */
 public final class LagramLiquidPopupMorph {
 
+    private static final LagramLiquidSearchSurface SHARED_SURFACE = new LagramLiquidSearchSurface();
+
     private LagramLiquidPopupMorph() {}
 
     /**
@@ -265,8 +267,8 @@ public final class LagramLiquidPopupMorph {
         final boolean fromBottom = endCy < anchorCy;
 
         final LagramPopupSpring.ProgressDriver liquidSpring = new LagramPopupSpring.ProgressDriver();
-        final LagramLiquidSearchSurface liquidSurface = new LagramLiquidSearchSurface();
-        final float[] liquidRaw = new float[]{0f};
+        // Precomputed per-frame geometry [curL, curT, curW, curH, pmc] shared between applyFrame and onDraw (zero duplicate Math.pow)
+        final float[] geom = new float[5];
         final Rect clipRect = new Rect();
         final Runnable[] pendingDismiss = new Runnable[1];
         final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
@@ -274,34 +276,14 @@ public final class LagramLiquidPopupMorph {
         final View overlayView = new View(hostGroup.getContext()) {
             @Override
             protected void onDraw(Canvas canvas) {
-                final float pmc = Math.max(0f, Math.min(1f, liquidRaw[0]));
-                final float pExpand = (float) Math.pow(pmc, 0.85);
-                final float pH = (float) Math.pow(pmc, 0.92);
-                final float pDir = (float) Math.pow(pmc, 1.20);
-
-                final float curW = anchorR * 2f + (endW - anchorR * 2f) * pExpand;
-                final float curH = anchorR * 2f + (endH - anchorR * 2f) * pH;
-
-                final float curL;
-                if (anchorRight) {
-                    final float startR = anchorCx + anchorR;
-                    final float curR = startR + (endR - startR) * pExpand;
-                    curL = curR - curW;
-                } else {
-                    final float startL = anchorCx - anchorR;
-                    curL = startL + (endL - startL) * pExpand;
+                final float curL = geom[0];
+                final float curT = geom[1];
+                final float curW = geom[2];
+                final float curH = geom[3];
+                final float pmc = geom[4];
+                if (curW <= 0f || curH <= 0f) {
+                    return;
                 }
-
-                final float curT;
-                if (fromBottom) {
-                    final float startB = anchorCy + anchorR;
-                    final float curB = startB + (endB - startB) * pDir;
-                    curT = curB - curH;
-                } else {
-                    final float startT = anchorCy - anchorR;
-                    curT = startT + (endT - startT) * pDir;
-                }
-
                 final float cardCx = curL + curW * 0.5f;
                 final float cardCy = curT + curH * 0.5f;
                 final float curCorner = anchorR + (cardRad - anchorR) * pmc;
@@ -309,7 +291,7 @@ public final class LagramLiquidPopupMorph {
                 final boolean hasCard = pmc > 0.002f;
                 final float kCard = hasCard ? liquidK * 1.55f * bridgeEnv : 0f;
 
-                liquidSurface.draw(
+                SHARED_SURFACE.draw(
                         canvas, getWidth(),
                         anchorCx, anchorCy, anchorR, anchorR,
                         0f, 0f, 0f, 0f,
@@ -329,8 +311,6 @@ public final class LagramLiquidPopupMorph {
         };
 
         final LagramPopupSpring.ProgressListener applyFrame = raw -> {
-            liquidRaw[0] = raw;
-            overlayView.invalidate();
             final float pmc = Math.max(0f, Math.min(1f, raw));
             final float pExpand = (float) Math.pow(pmc, 0.85);
             final float pH = (float) Math.pow(pmc, 0.92);
@@ -358,6 +338,13 @@ public final class LagramLiquidPopupMorph {
                 final float startT = anchorCy - anchorR;
                 curT = startT + (endT - startT) * pDir;
             }
+
+            geom[0] = curL;
+            geom[1] = curT;
+            geom[2] = curW;
+            geom[3] = curH;
+            geom[4] = pmc;
+            overlayView.invalidate();
 
             final int cL = Math.round(curL - cardOriginX);
             final int cT = Math.round(curT - cardOriginY);
