@@ -1217,7 +1217,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         } else {
             AndroidUtilities.setLightStatusBar((Activity) getContext(), true);
         }
-        triggerLagramLiquidHeaderMorph(false);
+        if (!isSearchFieldVisible) {
+            triggerLagramLiquidHeaderMorph(false);
+        }
         if (actionModeAnimation != null) {
             actionModeAnimation.cancel();
         }
@@ -1366,7 +1368,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean stateChanged = (visible != isSearchFieldVisible);
         isSearchFieldVisible = visible;
         checkMenuItemsWidth();
-        if (stateChanged) {
+        if (stateChanged && !actionModeVisible) {
             triggerLagramLiquidHeaderMorph(visible);
         }
         if (searchVisibleAnimator != null) {
