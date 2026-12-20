@@ -43,10 +43,10 @@ import org.telegram.messenger.Utilities;
  */
 final class LagramLiquidMenuSurface {
 
-    private static final int DOWNSAMPLE = 16;
-    private static final int MAX_MICRO_W = 64;
-    private static final int MAX_MICRO_H = 96;
-    private static final int MICRO_BLUR_RADIUS = 3;
+    private static final int DOWNSAMPLE = 10;
+    private static final int MAX_MICRO_W = 96;
+    private static final int MAX_MICRO_H = 144;
+    private static final int MICRO_BLUR_RADIUS = 6;
 
     private static final Handler UI_HANDLER = new Handler(Looper.getMainLooper());
 
@@ -189,7 +189,11 @@ final class LagramLiquidMenuSurface {
                             return;
                         }
                         microBitmap = staging;
-                        backdropShader = new BitmapShader(staging, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        final BitmapShader bs = new BitmapShader(staging, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            bs.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                        }
+                        backdropShader = bs;
                         lastMatShader = null;
                         captureLeft = capLeftInOverlay;
                         captureTop = capTopInOverlay;
