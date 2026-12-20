@@ -392,6 +392,8 @@ public final class LagramMessageFocusController {
         }
         popupWindow.setAnimationStyle(0);
         popupWindow.setClippingEnabled(false);
+        final LagramMessageFocusLayout fl = focusLayout;
+        popupWindow.setLiquidMorphCallback(fl::animateExit);
         if (Build.VERSION.SDK_INT >= 29) {
             popupWindow.setIsLaidOutInScreen(true);
         } else {
@@ -842,7 +844,7 @@ public final class LagramMessageFocusController {
         dismissStartShift = totalShift;
         progressAnimDismissing = true;
         progressAnimStartMs = android.os.SystemClock.uptimeMillis();
-        progressAnimDurationMs = Math.max(1L, (long) LagramConfig.getTransitionDurationMs(false));
+        progressAnimDurationMs = Math.max(210L, (long) LagramConfig.getTransitionDurationMs(false));
         progressAnimRunning = true;
         if (containerView != null) {
             containerView.postOnAnimation(progressAnimTicker);

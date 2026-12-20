@@ -58,8 +58,11 @@ public final class LagramMessageFocusLayout extends FrameLayout {
 
     int currentScrollOffset;
     private SpringAnimation enterSpring;
+    private final org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver exitSpring = new org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver();
+    private Runnable pendingExitFinish;
     boolean enterAnimStarted;
     boolean alphaCompleted;
+    private float lastEnterProgress = 1.0f;
     private float pivotX;
     private float pivotY;
 
@@ -129,8 +132,9 @@ public final class LagramMessageFocusLayout extends FrameLayout {
     }
 
     public void applyEnterProgress(float progress) {
-        float scale = 0.01f + 0.99f * progress;
-        float alpha = Utilities.clamp(progress * 5.0f, 1.0f, 0.0f);
+        lastEnterProgress = progress;
+        float scale = 0.72f + 0.28f * progress;
+        float alpha = Utilities.clamp(progress * 3.8f, 1.0f, 0.0f);
         boolean wasCompleted = alphaCompleted;
         alphaCompleted = alpha >= 1.0f;
         int count = scrimPopupContainerLayout.getChildCount();
@@ -139,11 +143,61 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             if (child != reactionsLayout) {
                 child.setScaleX(scale);
                 child.setScaleY(scale);
-                if (!wasCompleted) {
+                if (!wasCompleted || alpha < 1.0f) {
                     child.setAlpha(alpha);
                 }
             }
         }
+    }
+
+    public void animateExit(Runnable onFinished) {
+        if (enterSpring != null) {
+            enterSpring.cancel();
+            enterSpring = null;
+        }
+        exitSpring.cancel();
+        pendingExitFinish = null;
+        if (pendingExitFinish != null) {
+            final Runnable prev = pendingExitFinish;
+            pendingExitFinish = null;
+            prev.run();
+        }
+        pendingExitFinish = onFinished;
+        final float startP = Utilities.clamp(lastEnterProgress, 1.0f, 0.05f);
+        scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (reactionsLayout != null) {
+            reactionsLayout.setPivotX(reactionsLayout.getWidth() * 0.5f);
+            reactionsLayout.setPivotY(reactionsLayout.getHeight());
+        }
+        exitSpring.setValue(startP);
+        exitSpring.animateTo(0.0f, false, value -> {
+            final float p = Utilities.clamp(value, 1.0f, 0.0f);
+            final float scale = 0.76f + 0.24f * p;
+            final float alpha = Utilities.clamp(p * 1.35f, 1.0f, 0.0f);
+            int count = scrimPopupContainerLayout.getChildCount();
+            for (int i = 0; i < count; i++) {
+                View child = scrimPopupContainerLayout.getChildAt(i);
+                if (child == reactionsLayout) {
+                    final float rScale = 0.82f + 0.18f * p;
+                    child.setScaleX(rScale);
+                    child.setScaleY(rScale);
+                    child.setAlpha(alpha);
+                } else {
+                    child.setScaleX(scale);
+                    child.setScaleY(scale);
+                    child.setAlpha(alpha);
+                }
+            }
+        }, () -> {
+            if (scrimPopupContainerLayout.getLayerType() != View.LAYER_TYPE_NONE) {
+                scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
+            final Runnable fin = pendingExitFinish;
+            pendingExitFinish = null;
+            if (fin != null) {
+                fin.run();
+            }
+        });
     }
 
     private int computeAvailablePopupWidth(int totalWidth) {
@@ -393,6 +447,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         }
         enterAnimStarted = true;
         scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        applyEnterProgress(0.0f);
         SpringAnimation spring = new SpringAnimation(new FloatValueHolder(0.0f));
         enterSpring = spring;
         SpringForce force = new SpringForce(1.0f);
