@@ -887,6 +887,8 @@ public class ActionBarPopupWindow extends PopupWindow {
     }
 
     private void init() {
+        // Lagram: disable system PopupWindow window animations (0 dependency on Android Window animation scale)
+        setAnimationStyle(0);
         View contentView = getContentView();
         if (contentView instanceof ActionBarPopupWindowLayout && ((ActionBarPopupWindowLayout) contentView).getSwipeBack() != null) {
             setTouchInterceptor((v, e) -> {
