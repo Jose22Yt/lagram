@@ -69,6 +69,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
+import org.telegram.ui.ActionBar.LagramLiquidPopupMorph;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
@@ -1950,6 +1951,22 @@ public class ItemOptions {
                     morphCardView,
                     cardBg,
                     actionBarPopupWindow
+            );
+        }
+        if (!handledByLiquidHost && !(menuFollowsMovingScrim && allowMoveScrim)
+                && scrimView != null && scrimView.isAttachedToWindow()
+                && morphCardView != null && lw > 0 && lh > 0
+                && scrimView.getWidth() <= dp(140) && scrimView.getHeight() <= dp(140)
+                && (layout == morphCardView || layout == lastLayout)) {
+            final float cRad = menuGlassRadius > 0 ? menuGlassRadius : dp(20);
+            handledByLiquidHost = LagramLiquidPopupMorph.attachToShownPopup(
+                    container,
+                    scrimView,
+                    actionBarPopupWindow,
+                    morphCardView,
+                    resourcesProvider,
+                    cRad,
+                    true
             );
         }
         if (!handledByLiquidHost && !(menuFollowsMovingScrim && allowMoveScrim)) {
