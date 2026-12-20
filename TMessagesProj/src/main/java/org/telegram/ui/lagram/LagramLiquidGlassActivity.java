@@ -403,6 +403,11 @@ public class LagramLiquidGlassActivity extends LagramUniversalSettingsFragment {
         }
     }
 
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
     private static String formatTenthsDp(int tenths) {
         return trimZeros(String.format(Locale.US, "%.1f", tenths / 10f)) + "dp";
     }
