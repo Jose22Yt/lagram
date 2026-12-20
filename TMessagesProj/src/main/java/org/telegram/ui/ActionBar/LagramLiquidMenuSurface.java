@@ -31,6 +31,7 @@ import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramThermalController;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.Utilities;
 
 /**
@@ -50,6 +51,16 @@ public final class LagramLiquidMenuSurface {
     private static final int MAX_MICRO_W = 96;
     private static final int MAX_MICRO_H = 144;
     private static final int MICRO_BLUR_RADIUS = 6;
+
+    private static int resolveMicroBlurRadius() {
+        if (!LagramConfig.mbGlassEnabled) {
+            return MICRO_BLUR_RADIUS;
+        }
+        if (!LagramConfig.mbGlassBlurEnabled || LagramConfig.mbGlassBlurTenths <= 0) {
+            return 0;
+        }
+        return Math.max(1, Math.min(12, Math.round(LagramConfig.mbGlassBlurTenths / 26f)));
+    }
 
     private static final Handler UI_HANDLER = new Handler(Looper.getMainLooper());
     @Nullable
@@ -204,7 +215,10 @@ public final class LagramLiquidMenuSurface {
                         return;
                     }
                     try {
-                        Utilities.stackBlurBitmap(staging, MICRO_BLUR_RADIUS);
+                        final int blurR = resolveMicroBlurRadius();
+                        if (blurR > 0) {
+                            Utilities.stackBlurBitmap(staging, blurR);
+                        }
                     } catch (Throwable ignore) {
                         return;
                     }
@@ -484,6 +498,9 @@ public final class LagramLiquidMenuSurface {
                 "uniform float4 uBtn;\n" +     // cx, cy, r, cardRadius
                 "uniform float4 uParams;\n" +  // kMeta, alpha, isNight(1/-1), hasBackdrop(1/0)
                 "uniform float uRefract;\n" +
+                "uniform float4 uMbA;\n" +     // strengthPx, edgePower, chroma, rimIntensity
+                "uniform float4 uMbB;\n" +     // lineWidthPx, lightAlpha, shadowAlpha, fadeWidthPx
+                "uniform float4 uMbC;\n" +     // fadeOpacity, themeTint, densityPx, mbEnabled(1/0)
                 "float sdRoundedBox(float2 p, float2 c, float2 b, float r) {\n" +
                 "    float2 q = abs(p - c) - b + float2(r);\n" +
                 "    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;\n" +
@@ -503,6 +520,9 @@ public final class LagramLiquidMenuSurface {
                 "    float neck = clamp(1.0 - abs(dCard - dBtn) / (k * 1.45), 0.0, 1.0);\n" +
                 "    return float2(d, neck);\n" +
                 "}\n" +
+                "half4 overPremul(half4 src, half4 dst) {\n" +
+                "    return src + dst * (1.0 - src.a);\n" +
+                "}\n" +
                 "half4 main(float2 p) {\n" +
                 "    float alpha = uParams.y;\n" +
                 "    if (alpha <= 0.002) return half4(0.0);\n" +
@@ -516,13 +536,74 @@ public final class LagramLiquidMenuSurface {
                 "        float ds = max(0.0, mapLiquid(p - float2(0.0, 6.0)).x);\n" +
                 "        float sig = isNight ? 9.5 : 8.0;\n" +
                 "        float sh = exp(-(ds * ds) / (2.0 * sig * sig));\n" +
-                "        float sa = sh * (isNight ? 0.38 : 0.14) * alpha;\n" +
+                "        float sa = sh * (isNight ? 0.34 : 0.14) * alpha;\n" +
                 "        float3 sRgb = isNight ? float3(0.0) : float3(0.08, 0.14, 0.24);\n" +
                 "        return half4(half3(sRgb * sa), half(sa));\n" +
                 "    }\n" +
                 "    float depth = max(0.0, -d);\n" +
+                "    if (uMbC.w > 0.5) {\n" +
+                "        float rRef = max(4.0, min(uBtn.w, min(uCard.z, uCard.w)));\n" +
+                "        float edge = clamp(1.0 - depth / rRef, 0.0, 1.0);\n" +
+                "        float eps = 1.0;\n" +
+                "        float2 grad = float2(mapLiquid(p + float2(eps, 0.0)).x - d, mapLiquid(p + float2(0.0, eps)).x - d);\n" +
+                "        float2 n = normalize(grad + float2(1e-5));\n" +
+                "        float bend = pow(edge, max(1.0, uMbA.y)) * uMbA.x + neck * uMbA.x * 0.45;\n" +
+                "        float3 rgb;\n" +
+                "        if (uParams.w > 0.5) {\n" +
+                "            float2 uv = p - n * bend;\n" +
+                "            float chroma = uMbA.z;\n" +
+                "            if (chroma > 0.0005 && bend > 0.05) {\n" +
+                "                float2 fringe = n * (bend * chroma);\n" +
+                "                rgb.r = uBackdrop.eval(uv + fringe).r;\n" +
+                "                rgb.g = uBackdrop.eval(uv).g;\n" +
+                "                rgb.b = uBackdrop.eval(uv - fringe).b;\n" +
+                "            } else {\n" +
+                "                rgb = uBackdrop.eval(uv).rgb;\n" +
+                "            }\n" +
+                "        } else {\n" +
+                "            rgb = isNight ? float3(0.11, 0.13, 0.17) : float3(0.95, 0.96, 0.98);\n" +
+                "        }\n" +
+                "        float rim = pow(edge, 18.0) * uMbA.w;\n" +
+                "        rgb = clamp(rgb * (1.0 - rim * n.x * n.x) + float3(rim * n.y * n.y), 0.0, 1.0);\n" +
+                "        float tintF = uMbC.y;\n" +
+                "        if (tintF > 0.001) {\n" +
+                "            float3 tintC = isNight ? float3(0.17, 0.17, 0.18) : float3(0.95, 0.96, 0.92);\n" +
+                "            float tintA = (isNight ? 0.28 : 0.38) * tintF;\n" +
+                "            rgb = rgb * (1.0 - tintA) + tintC * tintA;\n" +
+                "        }\n" +
+                "        float refractedRimW = uMbB.y > 0.001 ? uMbB.x * 2.0 : 0.0;\n" +
+                "        if (refractedRimW > 0.0 && depth < refractedRimW) {\n" +
+                "            float vertical = pow(abs(n.y), 1.4);\n" +
+                "            float reflection = (1.0 - smoothstep(0.0, refractedRimW, depth)) * vertical;\n" +
+                "            float peak = max(rgb.r, max(rgb.g, rgb.b));\n" +
+                "            float gain = peak > 0.0001 ? min(3.0, 1.0 / peak) : 1.0;\n" +
+                "            float3 raised = max(rgb * gain, float3(0.22 * (1.0 - smoothstep(0.0, 0.08, peak))));\n" +
+                "            rgb = mix(rgb, raised, reflection);\n" +
+                "        }\n" +
+                "        float contactA = 0.05 * (1.0 - smoothstep(0.0, max(0.5, uMbC.z), depth));\n" +
+                "        half4 outCol = overPremul(half4(0.0, 0.0, 0.0, half(contactA)), half4(half3(rgb), 1.0));\n" +
+                "        float lineW = uMbB.x;\n" +
+                "        float fadeW = uMbB.w;\n" +
+                "        if (lineW > 0.001 || fadeW > 0.001) {\n" +
+                "            float vertical = pow(abs(n.y), 1.4);\n" +
+                "            float contourW = lineW * mix(1.15, 0.8, vertical);\n" +
+                "            float line = contourW > 0.0 ? (1.0 - smoothstep(contourW * 0.25, contourW + 0.5, depth)) : 0.0;\n" +
+                "            float fade = fadeW > 0.0 ? exp(-depth / max(max(fadeW, lineW * 1.8), 0.001)) * max(uMbC.x, lineW > 0.0 ? 0.12 : 0.0) : 0.0;\n" +
+                "            float offset = max(0.2, lineW * 0.15);\n" +
+                "            float aa = max(1.2, abs(n.x) + abs(n.y));\n" +
+                "            float refEnd = offset + lineW * 1.15;\n" +
+                "            float refl = lineW > 0.0 ? (clamp((-d - offset) / aa + 0.5, 0.0, 1.0) - clamp((-d - refEnd) / aa + 0.5, 0.0, 1.0)) : 0.0;\n" +
+                "            float shA = clamp(uMbB.z * line * mix(0.12, 1.0, pow(abs(n.x), 1.4)), 0.0, 1.0);\n" +
+                "            float liA = clamp((uMbB.y * refl + fade * uMbB.y) * vertical, 0.0, 1.0);\n" +
+                "            if (shA > 0.001) outCol = overPremul(half4(0.0, 0.0, 0.0, half(shA)), outCol);\n" +
+                "            if (liA > 0.001) outCol = overPremul(half4(half3(liA), half(liA)), outCol);\n" +
+                "        }\n" +
+                "        float neckGlint = neck * neck * exp(-(depth * depth) / 34.0) * clamp(uParams.x / 18.0, 0.0, 1.0);\n" +
+                "        outCol.rgb = clamp(outCol.rgb + half3(neckGlint * 0.18), half3(0.0), half3(1.0));\n" +
+                "        float outA = cov * alpha;\n" +
+                "        return half4(outCol.rgb * half(outA), half(outA));\n" +
+                "    }\n" +
                 "    float t = clamp((p.y - (uCard.y - uCard.w)) / max(2.0 * uCard.w, 1.0), 0.0, 1.0);\n" +
-                "    // Fast interior path (~80% of menu pixels skip gradient & exp)\n" +
                 "    if (depth > 26.0 && neck <= 0.01) {\n" +
                 "        float level = isNight ? (46.0 - 10.0 * t) : (248.0 - 8.0 * t);\n" +
                 "        float3 pearlRgb = isNight ? clamp(float3(level, level + 2.0, level + 6.0) / 255.0, 0.0, 1.0)\n" +
@@ -599,6 +680,27 @@ public final class LagramLiquidMenuSurface {
             shader.setFloatUniform("uBtn", btnCx, btnCy, Math.max(1f, btnR), Math.max(1f, radius));
             shader.setFloatUniform("uParams", Math.max(0f, kMeta), alpha, isNight ? 1f : -1f, backdrop != null ? 1f : 0f);
             shader.setFloatUniform("uRefract", refractPx);
+            shader.setFloatUniform(
+                    "uMbA",
+                    AndroidUtilities.dpf2(LagramConfig.mbGlassRefractTenths / 10f),
+                    Math.max(1.0f, LagramConfig.mbGlassEdgePowerTenths / 10f),
+                    Math.max(0f, Math.min(1f, LagramConfig.mbGlassChromaMilli / 1000f)),
+                    Math.max(0f, Math.min(0.3f, LagramConfig.mbGlassRimMilli / 1000f))
+            );
+            shader.setFloatUniform(
+                    "uMbB",
+                    AndroidUtilities.dpf2(LagramConfig.mbGlassBorderWidthCenti / 100f),
+                    Math.max(0f, Math.min(1f, LagramConfig.mbGlassLightAlpha / 255f)),
+                    Math.max(0f, Math.min(1f, LagramConfig.mbGlassShadowAlpha / 255f)),
+                    AndroidUtilities.dpf2(LagramConfig.mbGlassFadeWidthTenths / 10f)
+            );
+            shader.setFloatUniform(
+                    "uMbC",
+                    Math.max(0f, Math.min(1f, LagramConfig.mbGlassFadeOpacityCenti / 100f)),
+                    Math.max(0f, Math.min(1f, LagramConfig.mbGlassThemeTint / 100f)),
+                    AndroidUtilities.dpf2(1f),
+                    LagramConfig.mbGlassEnabled ? 1f : 0f
+            );
             canvas.drawRect(0f, 0f, w, h, paint);
         }
     }
@@ -698,7 +800,10 @@ public final class LagramLiquidMenuSurface {
                     }
                     Utilities.globalQueue.postRunnable(() -> {
                         try {
-                            Utilities.stackBlurBitmap(staging, MICRO_BLUR_RADIUS);
+                            final int blurR = resolveMicroBlurRadius();
+                        if (blurR > 0) {
+                            Utilities.stackBlurBitmap(staging, blurR);
+                        }
                         } catch (Throwable ignore) {
                             return;
                         }

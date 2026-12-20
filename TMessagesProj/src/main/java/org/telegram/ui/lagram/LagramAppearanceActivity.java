@@ -28,6 +28,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_DETAILS = 103;
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
+    private static final int ID_NAV_LIQUID_GLASS = 106;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -155,6 +156,12 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader("Chats y estilo visual"));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_LIQUID_GLASS, R.drawable.msg_photo_blur,
+                    LocaleController.getString(R.string.LagramLiquidGlassTitle),
+                    LocaleController.getString(R.string.LagramLiquidGlassSummary),
+                    LagramConfig.mbGlassEnabled ? "ON" : "OFF"
+            ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_BUBBLES, R.drawable.msg_theme,
                     LocaleController.getString(R.string.LagramBubbleGlassTitle),
@@ -415,6 +422,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         switch (item.id) {
             case ID_NAV_CHAT_HEADER:
                 presentFragment(new LagramChatHeaderActivity());
+                return;
+            case ID_NAV_LIQUID_GLASS:
+                presentFragment(new LagramLiquidGlassActivity());
                 return;
             case ID_NAV_BUBBLES:
                 presentFragment(new LagramBubblesActivity());
