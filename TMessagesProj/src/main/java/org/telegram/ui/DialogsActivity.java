@@ -8086,11 +8086,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void showLagramItemOptions(@NonNull ItemOptions io) {
-        io.translate(0, -dp(64));
         if (useLagramHeaderPills && lagramLiquidSearchOverlay != null && lagramHeaderSearchPill != null
-                && optionsItem != null && !searchIsShowed && !lagramLiquidSearchActive) {
+                && lagramHeaderSearchPill.getVisibility() == View.VISIBLE
+                && optionsItem != null && optionsItem.getVisibility() == View.VISIBLE
+                && !searchIsShowed && !lagramLiquidSearchActive) {
+            // Sit ~7dp below [⋮] (ComboCardDrawable adds 8dp top pad) so [Buscar], [⋮], and [Card] stay cleanly visible in triple fusion
+            io.translate(0, -dp(1));
             io.setMenuGlassRadius(dp(22));
             io.setLiquidMorphHost(this::startLagramTripleMenuMorph);
+        } else {
+            io.translate(0, -dp(64));
         }
         io.show();
     }
