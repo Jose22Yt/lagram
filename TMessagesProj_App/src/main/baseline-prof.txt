@@ -56,7 +56,9 @@ HSPLorg/telegram/ui/ActionBar/ActionBarMenuItem;->**(**)**
 Lorg/telegram/ui/ActionBar/ActionBarPopupWindow;
 HSPLorg/telegram/ui/ActionBar/ActionBarPopupWindow;->**(**)**
 Lorg/telegram/ui/ActionBar/LagramPopupSpring;
+Lorg/telegram/ui/ActionBar/LagramLiquidMenuSurface;
 HSPLorg/telegram/ui/ActionBar/LagramPopupSpring;->**(**)**
+HSPLorg/telegram/ui/ActionBar/LagramLiquidMenuSurface;->**(**)**
 Lorg/telegram/ui/ActionBar/SimpleActionBarMenuOverlay;
 HSPLorg/telegram/ui/ActionBar/SimpleActionBarMenuOverlay;->**(**)**
 Lorg/telegram/ui/ActionBar/SimpleTextView;

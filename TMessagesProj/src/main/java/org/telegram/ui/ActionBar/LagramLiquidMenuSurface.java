@@ -67,7 +67,7 @@ final class LagramLiquidMenuSurface {
     private float captureScaleX = 1f;
     private float captureScaleY = 1f;
     private boolean hasBackdrop;
-    private int captureGen;
+    private volatile int captureGen;
     private final int[] winLoc = new int[2];
 
     @Nullable
