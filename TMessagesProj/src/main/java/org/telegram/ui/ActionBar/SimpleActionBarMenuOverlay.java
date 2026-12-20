@@ -333,16 +333,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             glass.clearReservedBounds();
         }
         if (content != null) {
-            ActionBarPopupWindow.cancelLiquidJellySprings(content);
-            content.animate().cancel();
-            content.setScaleX(1f);
-            content.setScaleY(1f);
-            content.setTranslationX(0f);
-            content.setTranslationY(0f);
-            content.setAlpha(1f);
+            LagramPopupSpring.cancelAndReset(content);
             content.setElevation(0f);
         }
-        dimView.animate().cancel();
         dimView.setAlpha(0f);
         pendingOpenJelly = false;
         setAnimating(false);
@@ -529,23 +522,12 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final boolean anchorRight = pivotX >= w * 0.5f;
         content.setPivotX(pivotX);
         content.setPivotY(pivotY);
-        ActionBarPopupWindow.launchLiquidJellyOpen(content, anchorRight, pillBelow, true);
-
-        final boolean hot = org.telegram.messenger.LagramThermalController.isHot();
-        final long alphaDur = hot ? ActionBarPopupWindow.JELLY_ALPHA_HOT_MS : ActionBarPopupWindow.JELLY_ALPHA_OPEN_MS;
-        content.animate().cancel();
-        content.animate().alpha(1f).setDuration(alphaDur)
-            .setInterpolator(ActionBarPopupWindow.decelerateInterpolator)
-            .withEndAction(() -> {
-                if (opened) {
-                    setAnimating(false);
-                }
-            })
-            .start();
-
         final float targetDim = (bar.getMenuDimAlpha() >= 0 ? bar.getMenuDimAlpha() : 0x1A) / 255f;
-        dimView.animate().cancel();
-        dimView.animate().alpha(targetDim).setDuration(alphaDur).start();
+        LagramPopupSpring.open(content, anchorRight, pillBelow, true, dimView, targetDim, () -> {
+            if (opened) {
+                setAnimating(false);
+            }
+        });
     }
 
     private void runOverlayLiquidJellyClose() {
@@ -560,20 +542,12 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final boolean anchorRight = pivotX >= w * 0.5f;
         content.setPivotX(pivotX);
         content.setPivotY(pivotY);
-        ActionBarPopupWindow.launchLiquidJellyClose(content, anchorRight, pillBelow);
-
-        content.animate().cancel();
-        content.animate().alpha(0f).setDuration(ActionBarPopupWindow.JELLY_ALPHA_CLOSE_MS)
-            .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT)
-            .withEndAction(() -> {
-                if (!opened && animating) {
-                    finish();
-                }
-            })
-            .start();
-
-        dimView.animate().cancel();
-        dimView.animate().alpha(0f).setDuration(ActionBarPopupWindow.JELLY_ALPHA_CLOSE_MS).start();
+        final float targetDim = (bar != null && bar.getMenuDimAlpha() >= 0 ? bar.getMenuDimAlpha() : 0x1A) / 255f;
+        LagramPopupSpring.close(content, anchorRight, pillBelow, dimView, targetDim, () -> {
+            if (!opened && animating) {
+                finish();
+            }
+        });
     }
 
     private void setAnimating(boolean animating) {

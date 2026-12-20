@@ -46,9 +46,6 @@ import android.widget.ScrollView;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.dynamicanimation.animation.DynamicAnimation;
-import androidx.dynamicanimation.animation.SpringAnimation;
-import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
@@ -73,96 +70,6 @@ public class ActionBarPopupWindow extends PopupWindow {
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
     static final DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
-    // Lagram 01 Liquid Jelly native GPU dual-spring constants (exact match to visual reference)
-    static final float JELLY_OPEN_SX = 0.22f;
-    static final float JELLY_OPEN_SY = 0.14f;
-    static final float JELLY_HOT_S = 0.86f;
-    static final float JELLY_STIFFNESS_X = 300f;
-    static final float JELLY_DAMPING_X = 0.60f;
-    static final float JELLY_STIFFNESS_Y = 480f;
-    static final float JELLY_DAMPING_Y = 0.64f;
-    static final float JELLY_OVERLAY_DAMPING_X = 0.56f;
-    static final float JELLY_OVERLAY_DAMPING_Y = 0.62f;
-    static final float JELLY_STIFFNESS_HOT = 900f;
-    static final float JELLY_DAMPING_HOT = 1.0f;
-    static final float JELLY_STIFFNESS_CLOSE = 820f;
-    static final float JELLY_DAMPING_CLOSE = 0.96f;
-    static final long JELLY_ALPHA_OPEN_MS = 90L;
-    static final long JELLY_ALPHA_HOT_MS = 70L;
-    static final long JELLY_ALPHA_CLOSE_MS = 110L;
-
-    static void cancelLiquidJellySprings(@Nullable View target) {
-        if (target == null) {
-            return;
-        }
-        Object tag = target.getTag(R.id.lagram_jelly_springs_tag);
-        if (tag instanceof SpringAnimation[]) {
-            SpringAnimation[] springs = (SpringAnimation[]) tag;
-            for (int i = 0; i < springs.length; i++) {
-                if (springs[i] != null && springs[i].isRunning()) {
-                    springs[i].cancel();
-                }
-            }
-        }
-    }
-
-    static SpringAnimation[] ensureLiquidJellySprings(@NonNull View target) {
-        Object tag = target.getTag(R.id.lagram_jelly_springs_tag);
-        if (tag instanceof SpringAnimation[]) {
-            return (SpringAnimation[]) tag;
-        }
-        SpringAnimation sx = new SpringAnimation(target, DynamicAnimation.SCALE_X, 1f).setMinimumVisibleChange(0.002f);
-        SpringAnimation sy = new SpringAnimation(target, DynamicAnimation.SCALE_Y, 1f).setMinimumVisibleChange(0.002f);
-        SpringAnimation tx = new SpringAnimation(target, DynamicAnimation.TRANSLATION_X, 0f).setMinimumVisibleChange(0.5f);
-        SpringAnimation ty = new SpringAnimation(target, DynamicAnimation.TRANSLATION_Y, 0f).setMinimumVisibleChange(0.5f);
-        SpringAnimation[] arr = new SpringAnimation[]{sx, sy, tx, ty};
-        target.setTag(R.id.lagram_jelly_springs_tag, arr);
-        return arr;
-    }
-
-    static void launchLiquidJellyOpen(@NonNull View target, boolean anchorRight, boolean fromBottom, boolean isOverlay) {
-        final boolean hot = LagramThermalController.isHot();
-        final SpringAnimation[] s = ensureLiquidJellySprings(target);
-        final float sx0 = hot ? JELLY_HOT_S : JELLY_OPEN_SX;
-        final float sy0 = hot ? JELLY_HOT_S : JELLY_OPEN_SY;
-        final float tx0 = hot ? 0f : dp(anchorRight ? 10 : -10);
-        final float ty0 = dp(fromBottom ? (hot ? 6 : 16) : (hot ? -6 : -16));
-        final float kx = hot ? JELLY_STIFFNESS_HOT : JELLY_STIFFNESS_X;
-        final float zx = hot ? JELLY_DAMPING_HOT : (isOverlay ? JELLY_OVERLAY_DAMPING_X : JELLY_DAMPING_X);
-        final float ky = hot ? JELLY_STIFFNESS_HOT : JELLY_STIFFNESS_Y;
-        final float zy = hot ? JELLY_DAMPING_HOT : (isOverlay ? JELLY_OVERLAY_DAMPING_Y : JELLY_DAMPING_Y);
-
-        if (!s[0].isRunning()) {
-            target.setScaleX(sx0);
-            target.setScaleY(sy0);
-            target.setTranslationX(tx0);
-            target.setTranslationY(ty0);
-            target.setAlpha(0f);
-        }
-        s[0].getSpring().setStiffness(kx).setDampingRatio(zx).setFinalPosition(1f);
-        s[1].getSpring().setStiffness(ky).setDampingRatio(zy).setFinalPosition(1f);
-        s[2].getSpring().setStiffness(kx).setDampingRatio(zx).setFinalPosition(0f);
-        s[3].getSpring().setStiffness(ky).setDampingRatio(zy).setFinalPosition(0f);
-        s[0].start();
-        s[1].start();
-        s[2].start();
-        s[3].start();
-    }
-
-    static void launchLiquidJellyClose(@NonNull View target, boolean anchorRight, boolean fromBottom) {
-        final SpringAnimation[] s = ensureLiquidJellySprings(target);
-        final float txEnd = dp(anchorRight ? 8 : -8);
-        final float tyEnd = dp(fromBottom ? 10 : -10);
-        s[0].getSpring().setStiffness(JELLY_STIFFNESS_CLOSE).setDampingRatio(JELLY_DAMPING_CLOSE).setFinalPosition(0.28f);
-        s[1].getSpring().setStiffness(JELLY_STIFFNESS_CLOSE).setDampingRatio(JELLY_DAMPING_CLOSE).setFinalPosition(0.22f);
-        s[2].getSpring().setStiffness(JELLY_STIFFNESS_CLOSE).setDampingRatio(JELLY_DAMPING_CLOSE).setFinalPosition(txEnd);
-        s[3].getSpring().setStiffness(JELLY_STIFFNESS_CLOSE).setDampingRatio(JELLY_DAMPING_CLOSE).setFinalPosition(tyEnd);
-        s[0].start();
-        s[1].start();
-        s[2].start();
-        s[3].start();
-    }
-
     // Legacy spring constants kept for binary compatibility if referenced elsewhere
     private static final double LAGRAM_SPRING_ZETA = 0.68;
     private static final double LAGRAM_SPRING_OMEGA = 2.0 * Math.PI / 0.58;
@@ -1126,16 +1033,8 @@ public class ActionBarPopupWindow extends PopupWindow {
         content.setPivotX(anchorRight ? Math.max(0, mw - dp(22)) : dp(22));
         content.setPivotY(content.shownFromBottom ? mh : 0f);
 
-        launchLiquidJellyOpen(content, anchorRight, content.shownFromBottom, false);
-
-        final boolean hot = LagramThermalController.isHot();
-        AnimatorSet windowAnimatorSet = new AnimatorSet();
-        ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(content, View.ALPHA, content.getAlpha(), 1.0f);
-        alphaAnim.setInterpolator(decelerateInterpolator);
-        windowAnimatorSet.playTogether(alphaAnim);
-        windowAnimatorSet.setDuration(hot ? JELLY_ALPHA_HOT_MS : JELLY_ALPHA_OPEN_MS);
-        windowAnimatorSet.start();
-        return windowAnimatorSet;
+        LagramPopupSpring.open(content, anchorRight, content.shownFromBottom, false, null, 0f, null);
+        return new AnimatorSet();
     }
 
     public void startAnimation() {
@@ -1162,18 +1061,7 @@ public class ActionBarPopupWindow extends PopupWindow {
             if (content == null) {
                 return;
             }
-            windowAnimatorSet = startAnimation(content);
-            windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    windowAnimatorSet = null;
-                }
-
-                @Override
-                public void onAnimationCancel(Animator animation) {
-                    windowAnimatorSet = null;
-                }
-            });
+            startAnimation(content);
         }
     }
 
@@ -1241,80 +1129,65 @@ public class ActionBarPopupWindow extends PopupWindow {
             final View animTarget = content != null ? content : viewGroup;
             final boolean fromBottom = content != null && content.shownFromBottom;
             final boolean anchorRight = !LocaleController.isRTL;
-            windowAnimatorSet = new AnimatorSet();
             if (outEmptyTime > 0) {
-                cancelLiquidJellySprings(animTarget);
+                LagramPopupSpring.cancel(animTarget);
+                windowAnimatorSet = new AnimatorSet();
                 windowAnimatorSet.playTogether(ValueAnimator.ofFloat(0, 1f));
                 windowAnimatorSet.setDuration(outEmptyTime);
+                windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        windowAnimatorSet = null;
+                        isClosingAnimated = false;
+                        LagramPopupSpring.cancelAndReset(animTarget);
+                        setFocusable(false);
+                        try {
+                            ActionBarPopupWindow.super.dismiss();
+                        } catch (Exception ignore) {
+                        }
+                        unregisterListener();
+                        if (pauseNotifications) {
+                            notificationsLocker.unlock();
+                        }
+                    }
+                });
+                if (pauseNotifications) {
+                    notificationsLocker.lock();
+                }
+                windowAnimatorSet.start();
             } else {
                 final int aw = animTarget.getWidth() > 0 ? animTarget.getWidth() : animTarget.getMeasuredWidth();
                 final int ah = animTarget.getHeight() > 0 ? animTarget.getHeight() : animTarget.getMeasuredHeight();
                 animTarget.setPivotX(anchorRight ? Math.max(0, aw - dp(22)) : dp(22));
                 animTarget.setPivotY(fromBottom ? ah : 0f);
-                // Redirect live Liquid Jelly springs smoothly into fast close (interruptible!)
-                launchLiquidJellyClose(animTarget, anchorRight, fromBottom);
-                ObjectAnimator closeAlpha = ObjectAnimator.ofFloat(animTarget, View.ALPHA, animTarget.getAlpha(), 0.0f);
-                closeAlpha.setInterpolator(CubicBezierInterpolator.EASE_OUT);
-                windowAnimatorSet.playTogether(closeAlpha);
-                windowAnimatorSet.setDuration(Math.min(dismissAnimationDuration, JELLY_ALPHA_CLOSE_MS));
-            }
-
-            windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    windowAnimatorSet = null;
+                if (pauseNotifications) {
+                    notificationsLocker.lock();
+                }
+                // 100% autonomous Choreographer SpringAnimation close (immune to system animator scale)
+                LagramPopupSpring.close(animTarget, anchorRight, fromBottom, null, 0f, () -> {
                     isClosingAnimated = false;
-                    cancelLiquidJellySprings(animTarget);
-                    animTarget.setScaleX(1.0f);
-                    animTarget.setScaleY(1.0f);
-                    animTarget.setTranslationX(0.0f);
-                    animTarget.setTranslationY(0.0f);
-                    animTarget.setAlpha(1.0f);
+                    LagramPopupSpring.cancelAndReset(animTarget);
                     setFocusable(false);
                     try {
                         ActionBarPopupWindow.super.dismiss();
                     } catch (Exception ignore) {
-
                     }
                     unregisterListener();
                     if (pauseNotifications) {
                         notificationsLocker.unlock();
                     }
-                }
-
-                @Override
-                public void onAnimationCancel(Animator animation) {
-                    cancelLiquidJellySprings(animTarget);
-                    animTarget.setScaleX(1.0f);
-                    animTarget.setScaleY(1.0f);
-                    animTarget.setTranslationX(0.0f);
-                    animTarget.setTranslationY(0.0f);
-                }
-            });
-            if (pauseNotifications) {
-                notificationsLocker.lock();
+                });
             }
-            windowAnimatorSet.start();
         } else {
             View cv = getContentView();
             if (cv != null) {
-                cancelLiquidJellySprings(cv);
-                cv.setScaleX(1.0f);
-                cv.setScaleY(1.0f);
-                cv.setTranslationX(0.0f);
-                cv.setTranslationY(0.0f);
-                cv.setAlpha(1.0f);
+                LagramPopupSpring.cancelAndReset(cv);
                 if (cv instanceof ViewGroup) {
                     ViewGroup vg = (ViewGroup) cv;
                     for (int i = 0; i < vg.getChildCount(); i++) {
                         View child = vg.getChildAt(i);
                         if (child instanceof ActionBarPopupWindowLayout) {
-                            cancelLiquidJellySprings(child);
-                            child.setScaleX(1.0f);
-                            child.setScaleY(1.0f);
-                            child.setTranslationX(0.0f);
-                            child.setTranslationY(0.0f);
-                            child.setAlpha(1.0f);
+                            LagramPopupSpring.cancelAndReset(child);
                         }
                     }
                 }
