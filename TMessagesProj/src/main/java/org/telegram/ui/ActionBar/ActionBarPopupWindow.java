@@ -1188,7 +1188,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                 notificationsLocker.unlock();
             }
         }
-        if (animationEnabled && animated) {
+        if ((animationEnabled || liquidMorphCallback != null) && animated) {
             ViewGroup viewGroup = (ViewGroup) getContentView();
             ActionBarPopupWindowLayout content = null;
             int popupChildCount = 0;

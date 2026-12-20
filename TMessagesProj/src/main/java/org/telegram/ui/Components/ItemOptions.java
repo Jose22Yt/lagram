@@ -1931,12 +1931,18 @@ public class ItemOptions {
             (int) (offsetY = finalPopupY)
         );
         boolean handledByLiquidHost = false;
-        final View morphCardView = (layout != null && layout.getBackground() != null) ? layout : lastLayout;
+        final View morphCardView = (layout != null && (layout.getBackground() != null
+                || (layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
+                    && ((ActionBarPopupWindow.ActionBarPopupWindowLayout) layout).getBackgroundDrawable() != null)))
+                ? layout : lastLayout;
         if (liquidMorphHost != null && morphCardView != null && lw > 0 && lh > 0) {
             final int[] winLoc = new int[2];
             container.getLocationInWindow(winLoc);
             final android.graphics.Rect bgPad = new android.graphics.Rect();
-            final Drawable cardBg = morphCardView.getBackground();
+            final Drawable cardBg = (morphCardView instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
+                    && ((ActionBarPopupWindow.ActionBarPopupWindowLayout) morphCardView).getBackgroundDrawable() != null)
+                    ? ((ActionBarPopupWindow.ActionBarPopupWindowLayout) morphCardView).getBackgroundDrawable()
+                    : morphCardView.getBackground();
             if (cardBg != null) {
                 cardBg.getPadding(bgPad);
             }

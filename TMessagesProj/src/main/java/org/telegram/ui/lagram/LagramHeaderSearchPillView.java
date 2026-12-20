@@ -37,7 +37,7 @@ import org.telegram.utils.glass.GlassSettings;
 public class LagramHeaderSearchPillView extends LinearLayout {
 
     public static final int PILL_HEIGHT_DP = 36;
-    private static final OvershootInterpolator RELEASE_INTERPOLATOR = new OvershootInterpolator(1.1f);
+    private static final CubicBezierInterpolator RELEASE_INTERPOLATOR = CubicBezierInterpolator.EASE_OUT_QUINT;
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final ImageView iconView;

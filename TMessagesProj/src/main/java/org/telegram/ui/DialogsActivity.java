@@ -7950,6 +7950,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItem.setScaleX(1f);
             optionsItem.setScaleY(1f);
         }
+        if (lagramLiquidMenuCardView instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
+            final ActionBarPopupWindow.ActionBarPopupWindowLayout popupCard =
+                    (ActionBarPopupWindow.ActionBarPopupWindowLayout) lagramLiquidMenuCardView;
+            if (active) {
+                popupCard.setBackAlpha(0);
+            } else if (restoreCard) {
+                popupCard.setBackAlpha(255);
+            }
+        }
         if (lagramLiquidMenuCardBg != null) {
             if (active) {
                 lagramLiquidMenuCardBg.setAlpha(0);
