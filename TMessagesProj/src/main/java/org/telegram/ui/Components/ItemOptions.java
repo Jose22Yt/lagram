@@ -1602,36 +1602,21 @@ public class ItemOptions {
             if (hideScrimUnder) {
                 setScrimHidden(true);
             }
-            if (dimAnimator != null) {
-                dimAnimator.cancel();
-                dimAnimator = null;
-            }
-            dimAnimator = ValueAnimator.ofFloat(0, 1);
-            dimAnimator.addUpdateListener((anm) -> {
-                final float t = (float) anm.getAnimatedValue();
+            dimDriver.cancel();
+            final float openDimStiffness = allowMoveScrim ? 420f : 1150f;
+            dimDriver.animateOverdamped(0f, 1f, openDimStiffness, t -> {
+                final float tc = Math.max(0f, Math.min(1f, t));
                 if (dimView != null) {
-                    dimView.setProgress(t);
+                    dimView.setProgress(tc);
                 }
-                followMovingScrim(t, scrimViewBounds);
-            });
-            dimAnimator.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    if (dimView != null) {
-                        dimView.setProgress(1);
-                        dimView.invalidate();
-                    }
-                    followMovingScrim(1f, scrimViewBounds);
-                    dimAnimator = null;
+                followMovingScrim(tc, scrimViewBounds);
+            }, () -> {
+                if (dimView != null) {
+                    dimView.setProgress(1f);
+                    dimView.invalidate();
                 }
+                followMovingScrim(1f, scrimViewBounds);
             });
-            if (allowMoveScrim) {
-                dimAnimator.setDuration(380);
-                dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-            } else {
-                dimAnimator.setDuration(150);
-            }
-            dimAnimator.start();
         }
         if (allowMoveScrim && dimView != null) {
             if (animateToWidth != 0) {
@@ -1865,20 +1850,72 @@ public class ItemOptions {
             } else {
                 layout.setBackground(bg);
             }
+        } else if (org.telegram.ui.ActionBar.LagramLiquidMenuSurface.isDeviceSupported()) {
+            final int subBgColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
+            final boolean isDarkCard = AndroidUtilities.computePerceivedBrightness(subBgColor) < 0.721f;
+            final int[] winLoc = new int[2];
+            container.getLocationInWindow(winLoc);
+            final float ox = winLoc[0] + X + this.translateX;
+            final float oy = winLoc[1] + Y + this.translateY;
+            final float cardRad = menuGlassRadius > 0 ? menuGlassRadius : dp(18);
+            setGapBackgroundColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
+            if (layout != lastLayout && layout instanceof LinearLayout && ((LinearLayout) layout).getChildCount() > 1) {
+                int accY = 0;
+                for (int i = 0; i < layout.getChildCount(); i++) {
+                    final View island = layout.getChildAt(i);
+                    final ViewGroup.LayoutParams ilp = island.getLayoutParams();
+                    final int topM = (ilp instanceof ViewGroup.MarginLayoutParams) ? ((ViewGroup.MarginLayoutParams) ilp).topMargin : 0;
+                    final int botM = (ilp instanceof ViewGroup.MarginLayoutParams) ? ((ViewGroup.MarginLayoutParams) ilp).bottomMargin : 0;
+                    accY += topM;
+                    if (island instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
+                        final ActionBarPopupWindow.ActionBarPopupWindowLayout islandLayout = (ActionBarPopupWindow.ActionBarPopupWindowLayout) island;
+                        final Drawable cardDrawable = org.telegram.ui.ActionBar.LagramLiquidMenuSurface.createCardDrawable(
+                                container, ox, oy + accY, isDarkCard, cardRad
+                        );
+                        if (cardDrawable != null) {
+                            islandLayout.setBackgroundDrawable(null);
+                            islandLayout.setBackground(cardDrawable);
+                        }
+                    }
+                    accY += island.getMeasuredHeight() + botM;
+                }
+            } else if (lastLayout != null) {
+                final Drawable cardDrawable = org.telegram.ui.ActionBar.LagramLiquidMenuSurface.createCardDrawable(
+                        container, ox, oy, isDarkCard, cardRad
+                );
+                if (cardDrawable != null) {
+                    lastLayout.setBackgroundDrawable(null);
+                    lastLayout.setBackground(cardDrawable);
+                }
+            }
+        }
+
+        final float finalPopupX = X + this.translateX;
+        final float finalPopupY = Y + this.translateY;
+        final int lw = layout.getMeasuredWidth();
+        final int lh = layout.getMeasuredHeight();
+        if (scrimView != null && lw > 0 && lh > 0) {
+            final float anchorCx = point[0] + scrimView.getWidth() * 0.5f;
+            final float anchorCy = point[1] + scrimView.getHeight() * 0.5f;
+            final float pivX = Math.max(dp(16), Math.min(lw - dp(16), anchorCx - finalPopupX));
+            final float pivY = Math.max(0f, Math.min(lh, anchorCy - finalPopupY));
+            final boolean anchorRight = pivX >= lw * 0.5f;
+            final boolean fromBottom = pivY >= lh * 0.5f;
+            actionBarPopupWindow.setCustomAnchorPivot(pivX, pivY, anchorRight, fromBottom);
         }
 
         actionBarPopupWindow.setScaleOut(scaleOut);
         actionBarPopupWindow.showAtLocation(
             container,
             0,
-            (int) (offsetX = (X + this.translateX)),
-            (int) (offsetY = (Y + this.translateY))
+            (int) (offsetX = finalPopupX),
+            (int) (offsetY = finalPopupY)
         );
         if (!(menuFollowsMovingScrim && allowMoveScrim)) {
             actionBarPopupWindow.startAnimation();
         }
         // [NEWS-ADS] Hidden from its first frame until the card settles.
-        followMovingScrim(dimAnimator != null ? (float) dimAnimator.getAnimatedValue() : 1f, null);
+        followMovingScrim(dimDriver.isRunning() ? dimDriver.getValue() : 1f, null);
         if (menuFollowsMovingScrim && allowMoveScrim) {
             actionBarPopupWindow.setAnimationEnabled(true);
             actionBarPopupWindow.setDismissAnimationDuration(120);
@@ -2163,7 +2200,7 @@ public class ItemOptions {
         return offsetY;
     }
 
-    private ValueAnimator dimAnimator;
+    private final org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver dimDriver = new org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver();
     private void dismissDim(ViewGroup container) {
         if (dimView == null) {
             return;
@@ -2171,46 +2208,24 @@ public class ItemOptions {
         DimView dimViewFinal = dimView;
         dimView = null;
         dimViewFinal.leaving = leaveScrimInPlace && allowMoveScrim;
-        if (dimAnimator != null) {
-            dimAnimator.cancel();
-        }
-        dimAnimator = ValueAnimator.ofFloat(dimViewFinal.dimProgress, 0);
-        dimAnimator.addUpdateListener((anm) -> {
-            final float t = (float) anm.getAnimatedValue();
-            dimViewFinal.setProgress(t);
-        });
-        dimAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                dimViewFinal.setProgress(0);
-                dimViewFinal.invalidate();
+        dimDriver.cancel();
+        final float closeDimStiffness = (dimViewFinal.leaving || allowMoveScrim) ? 580f : 1250f;
+        dimDriver.animateOverdamped(dimViewFinal.dimProgress, 0f, closeDimStiffness, t -> {
+            dimViewFinal.setProgress(Math.max(0f, Math.min(1f, t)));
+        }, () -> {
+            dimViewFinal.setProgress(0f);
+            dimViewFinal.invalidate();
 
-                AndroidUtilities.removeFromParent(dimViewFinal);
-                container.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
-                // [NEWS-FEED] a row that left the list stays hidden to the end of its removal (its rebind shows it again)
-                if (hideScrimUnder && !dimViewFinal.leaving) {
-                    setScrimHidden(false);
-                    if (scrimView instanceof GiftSheet.GiftCell) {
-                        ((GiftSheet.GiftCell) scrimView).invalidateCustom();
-                    }
+            AndroidUtilities.removeFromParent(dimViewFinal);
+            container.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
+            // [NEWS-FEED] a row that left the list stays hidden to the end of its removal (its rebind shows it again)
+            if (hideScrimUnder && !dimViewFinal.leaving) {
+                setScrimHidden(false);
+                if (scrimView instanceof GiftSheet.GiftCell) {
+                    ((GiftSheet.GiftCell) scrimView).invalidateCustom();
                 }
             }
         });
-        if (dimViewFinal.leaving) {
-            dimAnimator.setDuration(220);
-            dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
-        } else if (allowMoveScrim && menuFollowsMovingScrim) {
-            // [NEWS-ADS] A brisk close: the card flies back and the blur clears in 250ms (the quint's long tail kept the
-            // blur lingering after the card had landed).
-            dimAnimator.setDuration(250);
-            dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
-        } else if (allowMoveScrim) {
-            dimAnimator.setDuration(380);
-            dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-        } else {
-            dimAnimator.setDuration(150);
-        }
-        dimAnimator.start();
     }
 
     public void updateColors() {

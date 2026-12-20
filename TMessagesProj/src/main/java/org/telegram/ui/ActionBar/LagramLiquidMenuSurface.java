@@ -7,6 +7,9 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.ColorFilter;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -41,7 +44,7 @@ import org.telegram.messenger.Utilities;
  * 3) Auto-freezes into a static RenderNode the instant the spring settles (0.0ms shader cost while open).
  * 4) Automatic bypass on Android < 13 or when LagramThermalController.isHot().
  */
-final class LagramLiquidMenuSurface {
+public final class LagramLiquidMenuSurface {
 
     private static final int DOWNSAMPLE = 10;
     private static final int MAX_MICRO_W = 96;
@@ -90,6 +93,25 @@ final class LagramLiquidMenuSurface {
 
     // Synchronized per-frame liquid morph geometry (shared 1:1 with content items, zero alloc)
     private float curCx, curCy, curW, curH, curR, curBtnR, curKMeta, curAlpha;
+
+    public static boolean isDeviceSupported() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !LagramThermalController.isHot();
+    }
+
+    @Nullable
+    public static Drawable createCardDrawable(
+            @NonNull View hostView,
+            float windowLeft,
+            float windowTop,
+            boolean isNight,
+            float cornerRadiusPx
+    ) {
+        if (!isDeviceSupported() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return null;
+        }
+        return new ComboCardDrawable(hostView, windowLeft, windowTop, isNight, cornerRadiusPx);
+    }
 
     boolean isSupported() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -576,6 +598,195 @@ final class LagramLiquidMenuSurface {
             shader.setFloatUniform("uParams", Math.max(0f, kMeta), alpha, isNight ? 1f : -1f, backdrop != null ? 1f : 0f);
             shader.setFloatUniform("uRefract", refractPx);
             canvas.drawRect(0f, 0f, w, h, paint);
+        }
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
+    private static final class ComboCardDrawable extends Drawable {
+        private final View hostView;
+        private final float winLeft;
+        private final float winTop;
+        private final boolean isNight;
+        private final float cornerRadius;
+        private final int padPx = dp(8);
+
+        @Nullable private MenuComboGpuRenderer renderer;
+        @Nullable private RenderNode cachedNode;
+        @Nullable private Bitmap backdropBitmap;
+        @Nullable private BitmapShader backdropShader;
+        private final Matrix shaderMatrix = new Matrix();
+        private float capScaleX = 1f;
+        private float capScaleY = 1f;
+        private boolean hasBackdrop;
+        private boolean captureRequested;
+        private int lastW = -1;
+        private int lastH = -1;
+        private int alpha = 255;
+
+        ComboCardDrawable(@NonNull View hostView, float winLeft, float winTop, boolean isNight, float cornerRadius) {
+            this.hostView = hostView;
+            this.winLeft = winLeft;
+            this.winTop = winTop;
+            this.isNight = isNight;
+            this.cornerRadius = cornerRadius;
+        }
+
+        @Override
+        public boolean getPadding(@NonNull Rect padding) {
+            padding.set(padPx, padPx, padPx, padPx);
+            return true;
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull Rect bounds) {
+            super.onBoundsChange(bounds);
+            final int w = bounds.width();
+            final int h = bounds.height();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            if (w != lastW || h != lastH) {
+                lastW = w;
+                lastH = h;
+                if (!captureRequested) {
+                    captureRequested = true;
+                    triggerAsyncCapture(w, h);
+                }
+                recordNode(w, h);
+            }
+        }
+
+        private void triggerAsyncCapture(int w, int h) {
+            if (!hostView.isAttachedToWindow()) {
+                return;
+            }
+            final Window window = resolveWindow(hostView);
+            if (window == null) {
+                return;
+            }
+            final View decor = window.getDecorView();
+            if (decor == null || decor.getWidth() <= 0 || decor.getHeight() <= 0) {
+                return;
+            }
+            final int srcLeft = Math.max(0, (int) Math.floor(winLeft));
+            final int srcTop = Math.max(0, (int) Math.floor(winTop));
+            final int srcRight = Math.min(decor.getWidth(), (int) Math.ceil(winLeft + w));
+            final int srcBottom = Math.min(decor.getHeight(), (int) Math.ceil(winTop + h));
+            final int rw = srcRight - srcLeft;
+            final int rh = srcBottom - srcTop;
+            if (rw < 8 || rh < 8) {
+                return;
+            }
+            final int mw = Math.max(12, Math.min(MAX_MICRO_W, Math.round((float) rw / DOWNSAMPLE)));
+            final int mh = Math.max(12, Math.min(MAX_MICRO_H, Math.round((float) rh / DOWNSAMPLE)));
+            final float sx = (float) rw / mw;
+            final float sy = (float) rh / mh;
+            final Bitmap staging;
+            try {
+                staging = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
+            } catch (Throwable ignore) {
+                return;
+            }
+            final Rect srcRect = new Rect(srcLeft, srcTop, srcRight, srcBottom);
+            try {
+                PixelCopy.request(window, srcRect, staging, copyResult -> {
+                    if (copyResult != PixelCopy.SUCCESS) {
+                        return;
+                    }
+                    Utilities.globalQueue.postRunnable(() -> {
+                        try {
+                            Utilities.stackBlurBitmap(staging, MICRO_BLUR_RADIUS);
+                        } catch (Throwable ignore) {
+                            return;
+                        }
+                        AndroidUtilities.runOnUIThread(() -> {
+                            backdropBitmap = staging;
+                            final BitmapShader bs = new BitmapShader(staging, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                            bs.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+                            backdropShader = bs;
+                            capScaleX = sx;
+                            capScaleY = sy;
+                            hasBackdrop = true;
+                            if (lastW > 0 && lastH > 0) {
+                                recordNode(lastW, lastH);
+                                invalidateSelf();
+                            }
+                        });
+                    });
+                }, UI_HANDLER);
+            } catch (Throwable ignore) {
+                // Falls back seamlessly to pure PearlV4
+            }
+        }
+
+        private void recordNode(int w, int h) {
+            try {
+                if (renderer == null) {
+                    renderer = new MenuComboGpuRenderer();
+                }
+                if (cachedNode == null) {
+                    cachedNode = new RenderNode("LagramComboCard");
+                }
+                cachedNode.setPosition(0, 0, w, h);
+                final float cardW = Math.max(2f, w - padPx * 2f);
+                final float cardH = Math.max(2f, h - padPx * 2f);
+                final float cx = w * 0.5f;
+                final float cy = h * 0.5f;
+                BitmapShader bg = null;
+                if (hasBackdrop && backdropShader != null) {
+                    shaderMatrix.reset();
+                    shaderMatrix.setScale(capScaleX, capScaleY);
+                    backdropShader.setLocalMatrix(shaderMatrix);
+                    bg = backdropShader;
+                }
+                final Canvas rc = cachedNode.beginRecording(w, h);
+                try {
+                    renderer.draw(
+                            rc, w, h,
+                            cx, cy, cardW * 0.5f, cardH * 0.5f,
+                            cx, cy, 1f, cornerRadius,
+                            0f, alpha / 255f, isNight, dp(10), bg
+                    );
+                } finally {
+                    cachedNode.endRecording();
+                }
+            } catch (Throwable ignore) {
+                cachedNode = null;
+            }
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            final Rect b = getBounds();
+            if (b.isEmpty() || alpha <= 0) {
+                return;
+            }
+            if (canvas.isHardwareAccelerated() && cachedNode != null && cachedNode.hasDisplayList()) {
+                canvas.save();
+                canvas.translate(b.left, b.top);
+                canvas.drawRenderNode(cachedNode);
+                canvas.restore();
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            if (this.alpha != alpha) {
+                this.alpha = alpha;
+                if (lastW > 0 && lastH > 0) {
+                    recordNode(lastW, lastH);
+                }
+                invalidateSelf();
+            }
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
         }
     }
 }
