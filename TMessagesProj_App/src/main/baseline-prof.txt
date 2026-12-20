@@ -55,10 +55,6 @@ Lorg/telegram/ui/ActionBar/ActionBarMenuItem;
 HSPLorg/telegram/ui/ActionBar/ActionBarMenuItem;->**(**)**
 Lorg/telegram/ui/ActionBar/ActionBarPopupWindow;
 HSPLorg/telegram/ui/ActionBar/ActionBarPopupWindow;->**(**)**
-Lorg/telegram/ui/ActionBar/LagramPopupSpring;
-Lorg/telegram/ui/ActionBar/LagramLiquidMenuSurface;
-HSPLorg/telegram/ui/ActionBar/LagramPopupSpring;->**(**)**
-HSPLorg/telegram/ui/ActionBar/LagramLiquidMenuSurface;->**(**)**
 Lorg/telegram/ui/ActionBar/SimpleActionBarMenuOverlay;
 HSPLorg/telegram/ui/ActionBar/SimpleActionBarMenuOverlay;->**(**)**
 Lorg/telegram/ui/ActionBar/SimpleTextView;
@@ -95,8 +91,6 @@ Lorg/telegram/ui/Components/ChatActivityEnterView;
 HSPLorg/telegram/ui/Components/ChatActivityEnterView;->**(**)**
 Lorg/telegram/messenger/LagramBootOptimizer;
 HSPLorg/telegram/messenger/LagramBootOptimizer;->**(**)**
-Lorg/telegram/ui/ActionBar/LagramLiquidSearchSurface;
-HSPLorg/telegram/ui/ActionBar/LagramLiquidSearchSurface;->**(**)**
 Lorg/telegram/ui/lagram/LagramHeaderSearchPillView;
 HSPLorg/telegram/ui/lagram/LagramHeaderSearchPillView;->**(**)**
 Lorg/telegram/ui/lagram/focus/LagramMessageFocusLayout;

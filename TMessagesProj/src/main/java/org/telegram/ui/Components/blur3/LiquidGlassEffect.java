@@ -190,24 +190,25 @@ public class LiquidGlassEffect {
             this.isDark = isDark;
             this.lastTuningVersion = LagramConfig.liquidGlassTuningVersion;
             if (shader == plainShader) {
-                final float strengthPx = AndroidUtilities.dpf2(LagramConfig.mbGlassRefractTenths / 10f) * scale;
-                final float edgePower = Math.max(1.0f, LagramConfig.mbGlassEdgePowerTenths / 10f);
-                final float chroma = Math.max(0f, Math.min(1f, LagramConfig.mbGlassChromaMilli / 1000f));
-                final float rimIntensity = Math.max(0f, Math.min(0.3f, LagramConfig.mbGlassRimMilli / 1000f));
-                final float lineWidthPx = AndroidUtilities.dpf2(LagramConfig.mbGlassBorderWidthCenti / 100f) * scale;
-                final float lightAlpha = Math.max(0f, Math.min(1f, LagramConfig.mbGlassLightAlpha / 255f));
-                final float shadowAlpha = Math.max(0f, Math.min(1f, LagramConfig.mbGlassShadowAlpha / 255f));
-                final float fadeWidthPx = AndroidUtilities.dpf2(LagramConfig.mbGlassFadeWidthTenths / 10f) * scale;
-                final float fadeOpacity = Math.max(0f, Math.min(1f, LagramConfig.mbGlassFadeOpacityCenti / 100f));
-                final float themeTint = Math.max(0f, Math.min(1f, LagramConfig.mbGlassThemeTint / 100f));
-                final float refractedRimWidthPx = (lightAlpha > 0.001f ? (lineWidthPx * 2f) : 0f);
-                final float densityPx = AndroidUtilities.dpf2(1f) * scale;
-                final float cornerScale = Math.max(0.4f, Math.min(1.0f, LagramConfig.mbGlassCornerPercent / 500f));
-
-                shader.setFloatUniform("mb_a", strengthPx, edgePower, chroma, rimIntensity);
-                shader.setFloatUniform("mb_b", lineWidthPx, lightAlpha, shadowAlpha, fadeWidthPx);
-                shader.setFloatUniform("mb_c", fadeOpacity, themeTint, refractedRimWidthPx, densityPx);
-                shader.setFloatUniform("mb_d", isDark ? 1f : 0f, cornerScale, 0f, 0f);
+                shader.setFloatUniform(
+                    "optical_a",
+                    isDark ? 1f : 0f,
+                    Math.max(0f, Math.min(1f, LagramConfig.glassEdgeBend / 100f)),
+                    Math.max(0f, Math.min(1f, LagramConfig.glassRimSoftness / 100f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassSpatialCoreWarp / 100f))
+                );
+                shader.setFloatUniform(
+                    "optical_b",
+                    Math.max(0f, Math.min(2f, LagramConfig.glassSpatialTwist / 100f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassInteriorFill / 50f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassLightHighlight / 100f)),
+                    Math.max(0f, Math.min(2f, LagramConfig.glassDarkHighlight / 100f))
+                );
+                shader.setFloatUniform(
+                    "optical_c",
+                    LagramConfig.glassCircularCurve ? 2.0f : 2.14f,
+                    LagramConfig.glassCleanCorners ? 1.0f : 0.0f
+                );
             } else if (shader == arrowShader) {
                 shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
                 shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);

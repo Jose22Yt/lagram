@@ -174,23 +174,6 @@ public final class LagramConfig {
     public static boolean glassCircularCurve = true;
     public static int glassPreset = 0;
     public static boolean harmonyLightInBlurMode = false;
-    // MB Transparent Liquid Glass (1-pass shared AGSL over Lagram single-capture backdrop)
-    public static boolean mbGlassEnabled = true;
-    public static boolean mbGlassBlurEnabled = true;
-    public static int mbGlassBlurTenths = 155;         // 0..320 (0.0..32.0 dp, step 0.5)
-    public static int mbGlassRefractTenths = 110;      // 0..400 (0.0..40.0 dp, step 0.5)
-    public static int mbGlassEdgePowerTenths = 101;    // 10..200 (1.0..20.0, step 0.1)
-    public static int mbGlassChromaMilli = 445;        // 0..1000 (0.000..1.000, step 0.005)
-    public static int mbGlassRimMilli = 65;            // 0..300 (0.000..0.300, step 0.005)
-    public static int mbGlassThemeTint = 100;          // 0..100 (%)
-    public static int mbGlassBorderWidthCenti = 40;    // 0..400 (0.00..4.00 dp, step 0.05)
-    public static int mbGlassLightAlpha = 136;         // 0..255
-    public static int mbGlassShadowAlpha = 0;          // 0..255
-    public static int mbGlassFadeWidthTenths = 0;      // 0..120 (0.0..12.0 dp, step 0.1)
-    public static int mbGlassFadeOpacityCenti = 0;     // 0..100 (0.00..1.00, step 0.01)
-    public static int mbGlassCornerPercent = 500;      // 200..500 (20.0..50.0%, step 0.5)
-    public static int mbGlassPressHighlightCenti = 12; // 0..30 (0.00..0.30, step 0.01)
-    public static int mbGlassPressScaleCenti = 106;    // 100..115 (1.00x..1.15x, step 0.01)
     public static volatile int liquidGlassTuningVersion = 1;
     public static final int TICK_STYLE_DEFAULT = 0;
     public static final int TICK_STYLE_FLUID = 1;
@@ -496,22 +479,6 @@ public final class LagramConfig {
             glassPreset = clampInt(prefs.getInt("glassPreset", 0), 0, 5);
             migrateBlurTuningIfNeeded(prefs);
             harmonyLightInBlurMode = prefs.getBoolean("harmonyLightInBlurMode", false);
-            mbGlassEnabled = prefs.getBoolean("mbGlassEnabled", true);
-            mbGlassBlurEnabled = prefs.getBoolean("mbGlassBlurEnabled", true);
-            mbGlassBlurTenths = clampInt(prefs.getInt("mbGlassBlurTenths", 155), 0, 320);
-            mbGlassRefractTenths = clampInt(prefs.getInt("mbGlassRefractTenths", 110), 0, 400);
-            mbGlassEdgePowerTenths = clampInt(prefs.getInt("mbGlassEdgePowerTenths", 101), 10, 200);
-            mbGlassChromaMilli = clampInt(prefs.getInt("mbGlassChromaMilli", 445), 0, 1000);
-            mbGlassRimMilli = clampInt(prefs.getInt("mbGlassRimMilli", 65), 0, 300);
-            mbGlassThemeTint = clampInt(prefs.getInt("mbGlassThemeTint", 100), 0, 100);
-            mbGlassBorderWidthCenti = clampInt(prefs.getInt("mbGlassBorderWidthCenti", 40), 0, 400);
-            mbGlassLightAlpha = clampInt(prefs.getInt("mbGlassLightAlpha", 136), 0, 255);
-            mbGlassShadowAlpha = clampInt(prefs.getInt("mbGlassShadowAlpha", 0), 0, 255);
-            mbGlassFadeWidthTenths = clampInt(prefs.getInt("mbGlassFadeWidthTenths", 0), 0, 120);
-            mbGlassFadeOpacityCenti = clampInt(prefs.getInt("mbGlassFadeOpacityCenti", 0), 0, 100);
-            mbGlassCornerPercent = clampInt(prefs.getInt("mbGlassCornerPercent", 500), 200, 500);
-            mbGlassPressHighlightCenti = clampInt(prefs.getInt("mbGlassPressHighlightCenti", 12), 0, 30);
-            mbGlassPressScaleCenti = clampInt(prefs.getInt("mbGlassPressScaleCenti", 106), 100, 115);
             glassMessagesBorder = prefs.getBoolean("glassMessagesBorder", true);
             glassMessagesStyle = clampInt(prefs.getInt("glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC), BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
             messageTickStyle = clampInt(prefs.getInt("messageTickStyle", TICK_STYLE_DEFAULT), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
@@ -2603,22 +2570,6 @@ public final class LagramConfig {
             obj.put("glassCircularCurve", glassCircularCurve);
             obj.put("glassPreset", glassPreset);
             obj.put("harmonyLightInBlurMode", harmonyLightInBlurMode);
-            obj.put("mbGlassEnabled", mbGlassEnabled);
-            obj.put("mbGlassBlurEnabled", mbGlassBlurEnabled);
-            obj.put("mbGlassBlurTenths", mbGlassBlurTenths);
-            obj.put("mbGlassRefractTenths", mbGlassRefractTenths);
-            obj.put("mbGlassEdgePowerTenths", mbGlassEdgePowerTenths);
-            obj.put("mbGlassChromaMilli", mbGlassChromaMilli);
-            obj.put("mbGlassRimMilli", mbGlassRimMilli);
-            obj.put("mbGlassThemeTint", mbGlassThemeTint);
-            obj.put("mbGlassBorderWidthCenti", mbGlassBorderWidthCenti);
-            obj.put("mbGlassLightAlpha", mbGlassLightAlpha);
-            obj.put("mbGlassShadowAlpha", mbGlassShadowAlpha);
-            obj.put("mbGlassFadeWidthTenths", mbGlassFadeWidthTenths);
-            obj.put("mbGlassFadeOpacityCenti", mbGlassFadeOpacityCenti);
-            obj.put("mbGlassCornerPercent", mbGlassCornerPercent);
-            obj.put("mbGlassPressHighlightCenti", mbGlassPressHighlightCenti);
-            obj.put("mbGlassPressScaleCenti", mbGlassPressScaleCenti);
             obj.put("glassMessagesBorder", glassMessagesBorder);
             obj.put("glassMessagesStyle", glassMessagesStyle);
             obj.put("messageTickStyle", messageTickStyle);
@@ -2955,22 +2906,6 @@ public final class LagramConfig {
             if (obj.has("glassCircularCurve")) applied += importBool(obj, editor, "glassCircularCurve");
             if (obj.has("glassPreset")) applied += importInt(obj, editor, "glassPreset", 0, 5);
             if (obj.has("harmonyLightInBlurMode")) applied += importBool(obj, editor, "harmonyLightInBlurMode");
-            if (obj.has("mbGlassEnabled")) applied += importBool(obj, editor, "mbGlassEnabled");
-            if (obj.has("mbGlassBlurEnabled")) applied += importBool(obj, editor, "mbGlassBlurEnabled");
-            if (obj.has("mbGlassBlurTenths")) applied += importInt(obj, editor, "mbGlassBlurTenths", 0, 320);
-            if (obj.has("mbGlassRefractTenths")) applied += importInt(obj, editor, "mbGlassRefractTenths", 0, 400);
-            if (obj.has("mbGlassEdgePowerTenths")) applied += importInt(obj, editor, "mbGlassEdgePowerTenths", 10, 200);
-            if (obj.has("mbGlassChromaMilli")) applied += importInt(obj, editor, "mbGlassChromaMilli", 0, 1000);
-            if (obj.has("mbGlassRimMilli")) applied += importInt(obj, editor, "mbGlassRimMilli", 0, 300);
-            if (obj.has("mbGlassThemeTint")) applied += importInt(obj, editor, "mbGlassThemeTint", 0, 100);
-            if (obj.has("mbGlassBorderWidthCenti")) applied += importInt(obj, editor, "mbGlassBorderWidthCenti", 0, 400);
-            if (obj.has("mbGlassLightAlpha")) applied += importInt(obj, editor, "mbGlassLightAlpha", 0, 255);
-            if (obj.has("mbGlassShadowAlpha")) applied += importInt(obj, editor, "mbGlassShadowAlpha", 0, 255);
-            if (obj.has("mbGlassFadeWidthTenths")) applied += importInt(obj, editor, "mbGlassFadeWidthTenths", 0, 120);
-            if (obj.has("mbGlassFadeOpacityCenti")) applied += importInt(obj, editor, "mbGlassFadeOpacityCenti", 0, 100);
-            if (obj.has("mbGlassCornerPercent")) applied += importInt(obj, editor, "mbGlassCornerPercent", 200, 500);
-            if (obj.has("mbGlassPressHighlightCenti")) applied += importInt(obj, editor, "mbGlassPressHighlightCenti", 0, 30);
-            if (obj.has("mbGlassPressScaleCenti")) applied += importInt(obj, editor, "mbGlassPressScaleCenti", 100, 115);
             if (obj.has("glassMessagesBorder")) applied += importBool(obj, editor, "glassMessagesBorder");
             if (obj.has("glassMessagesStyle")) applied += importInt(obj, editor, "glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
             if (obj.has("messageTickStyle")) applied += importInt(obj, editor, "messageTickStyle", TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
@@ -3303,22 +3238,6 @@ public final class LagramConfig {
         profileGiftOrbitRadius = 1;
         profileGiftOrbitSpeed = 1;
         profileMusicSync = true;
-        mbGlassEnabled = true;
-        mbGlassBlurEnabled = true;
-        mbGlassBlurTenths = 155;
-        mbGlassRefractTenths = 110;
-        mbGlassEdgePowerTenths = 101;
-        mbGlassChromaMilli = 445;
-        mbGlassRimMilli = 65;
-        mbGlassThemeTint = 100;
-        mbGlassBorderWidthCenti = 40;
-        mbGlassLightAlpha = 136;
-        mbGlassShadowAlpha = 0;
-        mbGlassFadeWidthTenths = 0;
-        mbGlassFadeOpacityCenti = 0;
-        mbGlassCornerPercent = 500;
-        mbGlassPressHighlightCenti = 12;
-        mbGlassPressScaleCenti = 106;
     }
 
     public static void resetToDefaults() {
@@ -3496,117 +3415,5 @@ public final class LagramConfig {
             final float textBaseline = centerY - (tm.ascent + tm.descent) * 0.5f;
             canvas.drawText(LABEL, x + (pillW - textW) * 0.5f, textBaseline, textPaint);
         }
-    }
-
-    // --- MB Transparent Liquid Glass setters & presets ---
-
-    public static void saveMbGlassAll() {
-        ensureLoaded();
-        if (ApplicationLoader.applicationContext != null) {
-            ApplicationLoader.applicationContext
-                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("mbGlassEnabled", mbGlassEnabled)
-                    .putBoolean("mbGlassBlurEnabled", mbGlassBlurEnabled)
-                    .putInt("mbGlassBlurTenths", mbGlassBlurTenths)
-                    .putInt("mbGlassRefractTenths", mbGlassRefractTenths)
-                    .putInt("mbGlassEdgePowerTenths", mbGlassEdgePowerTenths)
-                    .putInt("mbGlassChromaMilli", mbGlassChromaMilli)
-                    .putInt("mbGlassRimMilli", mbGlassRimMilli)
-                    .putInt("mbGlassThemeTint", mbGlassThemeTint)
-                    .putInt("mbGlassBorderWidthCenti", mbGlassBorderWidthCenti)
-                    .putInt("mbGlassLightAlpha", mbGlassLightAlpha)
-                    .putInt("mbGlassShadowAlpha", mbGlassShadowAlpha)
-                    .putInt("mbGlassFadeWidthTenths", mbGlassFadeWidthTenths)
-                    .putInt("mbGlassFadeOpacityCenti", mbGlassFadeOpacityCenti)
-                    .putInt("mbGlassCornerPercent", mbGlassCornerPercent)
-                    .putInt("mbGlassPressHighlightCenti", mbGlassPressHighlightCenti)
-                    .putInt("mbGlassPressScaleCenti", mbGlassPressScaleCenti)
-                    .apply();
-        }
-        liquidGlassTuningVersion++;
-    }
-
-    public static boolean toggleMbGlassEnabled() {
-        ensureLoaded();
-        mbGlassEnabled = !mbGlassEnabled;
-        saveBoolean("mbGlassEnabled", mbGlassEnabled);
-        liquidGlassTuningVersion++;
-        return mbGlassEnabled;
-    }
-
-    public static boolean toggleMbGlassBlurEnabled() {
-        ensureLoaded();
-        mbGlassBlurEnabled = !mbGlassBlurEnabled;
-        saveBoolean("mbGlassBlurEnabled", mbGlassBlurEnabled);
-        liquidGlassTuningVersion++;
-        return mbGlassBlurEnabled;
-    }
-
-    public static void applyMbGlassCrystalPreset() {
-        ensureLoaded();
-        mbGlassEnabled = true;
-        mbGlassBlurEnabled = true;
-        mbGlassBlurTenths = 155;
-        mbGlassRefractTenths = 110;
-        mbGlassEdgePowerTenths = 101;
-        mbGlassChromaMilli = 445;
-        mbGlassRimMilli = 65;
-        mbGlassThemeTint = 100;
-        mbGlassBorderWidthCenti = 40;
-        mbGlassLightAlpha = 136;
-        mbGlassShadowAlpha = 0;
-        mbGlassFadeWidthTenths = 0;
-        mbGlassFadeOpacityCenti = 0;
-        mbGlassCornerPercent = 500;
-        mbGlassPressHighlightCenti = 12;
-        mbGlassPressScaleCenti = 106;
-        saveMbGlassAll();
-    }
-
-    public static void applyMbGlassClassicPreset() {
-        ensureLoaded();
-        mbGlassEnabled = true;
-        mbGlassBlurEnabled = true;
-        mbGlassBlurTenths = 80;
-        mbGlassRefractTenths = 200;
-        mbGlassEdgePowerTenths = 30;
-        mbGlassChromaMilli = 35;
-        mbGlassRimMilli = 20;
-        mbGlassThemeTint = 0;
-        mbGlassBorderWidthCenti = 75;
-        mbGlassLightAlpha = 136;
-        mbGlassShadowAlpha = 102;
-        mbGlassFadeWidthTenths = 25;
-        mbGlassFadeOpacityCenti = 4;
-        mbGlassCornerPercent = 500;
-        mbGlassPressHighlightCenti = 12;
-        mbGlassPressScaleCenti = 106;
-        saveMbGlassAll();
-    }
-
-    public static int getMbGlassPresetIndex() {
-        ensureLoaded();
-        if (mbGlassEnabled && mbGlassBlurEnabled
-                && mbGlassBlurTenths == 155 && mbGlassRefractTenths == 110
-                && mbGlassEdgePowerTenths == 101 && mbGlassChromaMilli == 445
-                && mbGlassRimMilli == 65 && mbGlassThemeTint == 100
-                && mbGlassBorderWidthCenti == 40 && mbGlassLightAlpha == 136
-                && mbGlassShadowAlpha == 0 && mbGlassFadeWidthTenths == 0
-                && mbGlassFadeOpacityCenti == 0 && mbGlassCornerPercent == 500
-                && mbGlassPressHighlightCenti == 12 && mbGlassPressScaleCenti == 106) {
-            return 0;
-        }
-        if (mbGlassEnabled && mbGlassBlurEnabled
-                && mbGlassBlurTenths == 80 && mbGlassRefractTenths == 200
-                && mbGlassEdgePowerTenths == 30 && mbGlassChromaMilli == 35
-                && mbGlassRimMilli == 20 && mbGlassThemeTint == 0
-                && mbGlassBorderWidthCenti == 75 && mbGlassLightAlpha == 136
-                && mbGlassShadowAlpha == 102 && mbGlassFadeWidthTenths == 25
-                && mbGlassFadeOpacityCenti == 4 && mbGlassCornerPercent == 500
-                && mbGlassPressHighlightCenti == 12 && mbGlassPressScaleCenti == 106) {
-            return 1;
-        }
-        return -1;
     }
 }

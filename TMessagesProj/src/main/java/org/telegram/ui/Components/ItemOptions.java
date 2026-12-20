@@ -69,7 +69,6 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
-import org.telegram.ui.ActionBar.LagramLiquidPopupMorph;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.Theme;
@@ -231,24 +230,6 @@ public class ItemOptions {
     private int menuGlassRadius;
     public ItemOptions setMenuGlassRadius(int radius) {
         this.menuGlassRadius = radius;
-        return this;
-    }
-
-    public interface LiquidMorphHost {
-        boolean onShowLiquidCard(
-                @NonNull RectF cardRectInWindow,
-                float cardRadiusPx,
-                @NonNull View cardView,
-                @Nullable Drawable cardBackground,
-                @NonNull ActionBarPopupWindow popupWindow
-        );
-    }
-
-    @Nullable
-    private LiquidMorphHost liquidMorphHost;
-
-    public ItemOptions setLiquidMorphHost(@Nullable LiquidMorphHost host) {
-        this.liquidMorphHost = host;
         return this;
     }
 
@@ -1401,12 +1382,25 @@ public class ItemOptions {
     }
 
     public ItemOptions setBlurBackgroundForSwipeback(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundProvider colorProvider, boolean multiwindow) {
-        // Lagram: option cards use native solid popup surface (no blur/PearlV4)
+        if (linearLayout != null) {
+            BlurredBackgroundDrawable bg = factory.create(linearLayout, multiwindow)
+                .setColorProvider(colorProvider);
+            bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            linearLayout.setBackground(bg);
+        }
         return this;
     }
 
     public ItemOptions setBlurBackground(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundProvider colorProvider, boolean multiwindow) {
-        // Lagram: option cards use native solid popup surface (no blur/PearlV4)
+        if (layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
+            BlurredBackgroundDrawable bg = factory.create(layout, multiwindow)
+                .setColorProvider(colorProvider)
+                .setPadding(dp(8))
+                .setHasPadding(true)
+                .setRadius(dp(12));
+            bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            layout.setBackground(bg);
+        }
         return this;
     }
 
@@ -1562,10 +1556,15 @@ public class ItemOptions {
             return this;
         }
 
-        // Lagram: disable blur and PearlV4 on all ItemOptions cards for minimal GPU/CPU cost
-        blurForMenu = false;
+        final org.telegram.utils.glass.GlassSettings ioGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+        if (!blurForMenu
+                && (ioGs.isBlurEnabled || ioGs.isLiquidGlassEnabled)
+                && layout != null
+                && !(layout.getBackground() instanceof BlurredBackgroundDrawable)) {
+            blurForMenu = true;
+        }
 
-        if (blur && scrimBlur3SourceBitmap == null) {
+        if ((blur || blurForMenu) && scrimBlur3SourceBitmap == null) {
             scrimBlur3SourceBitmap = new GlassSourceBitmap();
         }
 
@@ -1621,21 +1620,36 @@ public class ItemOptions {
             if (hideScrimUnder) {
                 setScrimHidden(true);
             }
-            dimDriver.cancel();
-            final float openDimStiffness = allowMoveScrim ? 420f : 1150f;
-            dimDriver.animateOverdamped(0f, 1f, openDimStiffness, t -> {
-                final float tc = Math.max(0f, Math.min(1f, t));
+            if (dimAnimator != null) {
+                dimAnimator.cancel();
+                dimAnimator = null;
+            }
+            dimAnimator = ValueAnimator.ofFloat(0, 1);
+            dimAnimator.addUpdateListener((anm) -> {
+                final float t = (float) anm.getAnimatedValue();
                 if (dimView != null) {
-                    dimView.setProgress(tc);
+                    dimView.setProgress(t);
                 }
-                followMovingScrim(tc, scrimViewBounds);
-            }, () -> {
-                if (dimView != null) {
-                    dimView.setProgress(1f);
-                    dimView.invalidate();
-                }
-                followMovingScrim(1f, scrimViewBounds);
+                followMovingScrim(t, scrimViewBounds);
             });
+            dimAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (dimView != null) {
+                        dimView.setProgress(1);
+                        dimView.invalidate();
+                    }
+                    followMovingScrim(1f, scrimViewBounds);
+                    dimAnimator = null;
+                }
+            });
+            if (allowMoveScrim) {
+                dimAnimator.setDuration(380);
+                dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            } else {
+                dimAnimator.setDuration(150);
+            }
+            dimAnimator.start();
         }
         if (allowMoveScrim && dimView != null) {
             if (animateToWidth != 0) {
@@ -1680,8 +1694,7 @@ public class ItemOptions {
         actionBarPopupWindow.setOutsideTouchable(true);
         actionBarPopupWindow.setFocusable(!dontFocus);
         actionBarPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        // Lagram: 100% autonomous native Liquid Jelly GPU springs (zero Android WindowAnimation)
-        actionBarPopupWindow.setAnimationStyle(0);
+        actionBarPopupWindow.setAnimationStyle(R.style.PopupContextAnimation);
         if (menuFollowsMovingScrim && allowMoveScrim) {
             // [NEWS-ADS] One motion with the card: no window animation and no unfolding of the menu (it bounced while the
             // card glided); followMovingScrim fades it in. Its close stays animated (re-enabled once shown).
@@ -1869,117 +1882,17 @@ public class ItemOptions {
             } else {
                 layout.setBackground(bg);
             }
-        } else if (org.telegram.ui.ActionBar.LagramLiquidMenuSurface.isDeviceSupported()) {
-            final int subBgColor = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider);
-            final boolean isDarkCard = AndroidUtilities.computePerceivedBrightness(subBgColor) < 0.721f;
-            final int[] winLoc = new int[2];
-            container.getLocationInWindow(winLoc);
-            final float ox = winLoc[0] + X + this.translateX;
-            final float oy = winLoc[1] + Y + this.translateY;
-            final float cardRad = menuGlassRadius > 0 ? menuGlassRadius : dp(18);
-            setGapBackgroundColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
-            if (layout != lastLayout && layout instanceof LinearLayout && ((LinearLayout) layout).getChildCount() > 1) {
-                int accY = 0;
-                for (int i = 0; i < layout.getChildCount(); i++) {
-                    final View island = layout.getChildAt(i);
-                    final ViewGroup.LayoutParams ilp = island.getLayoutParams();
-                    final int topM = (ilp instanceof ViewGroup.MarginLayoutParams) ? ((ViewGroup.MarginLayoutParams) ilp).topMargin : 0;
-                    final int botM = (ilp instanceof ViewGroup.MarginLayoutParams) ? ((ViewGroup.MarginLayoutParams) ilp).bottomMargin : 0;
-                    accY += topM;
-                    if (island instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
-                        final ActionBarPopupWindow.ActionBarPopupWindowLayout islandLayout = (ActionBarPopupWindow.ActionBarPopupWindowLayout) island;
-                        final Drawable cardDrawable = org.telegram.ui.ActionBar.LagramLiquidMenuSurface.createCardDrawable(
-                                container, ox, oy + accY, isDarkCard, cardRad
-                        );
-                        if (cardDrawable != null) {
-                            islandLayout.setBackgroundDrawable(null);
-                            islandLayout.setBackground(cardDrawable);
-                        }
-                    }
-                    accY += island.getMeasuredHeight() + botM;
-                }
-            } else if (lastLayout != null) {
-                final Drawable cardDrawable = org.telegram.ui.ActionBar.LagramLiquidMenuSurface.createCardDrawable(
-                        container, ox, oy, isDarkCard, cardRad
-                );
-                if (cardDrawable != null) {
-                    lastLayout.setBackgroundDrawable(null);
-                    lastLayout.setBackground(cardDrawable);
-                }
-            }
-        }
-
-        final float finalPopupX = X + this.translateX;
-        final float finalPopupY = Y + this.translateY;
-        final int lw = layout.getMeasuredWidth();
-        final int lh = layout.getMeasuredHeight();
-        if (scrimView != null && lw > 0 && lh > 0) {
-            final float anchorCx = point[0] + scrimView.getWidth() * 0.5f;
-            final float anchorCy = point[1] + scrimView.getHeight() * 0.5f;
-            final float pivX = Math.max(dp(16), Math.min(lw - dp(16), anchorCx - finalPopupX));
-            final float pivY = Math.max(0f, Math.min(lh, anchorCy - finalPopupY));
-            final boolean anchorRight = pivX >= lw * 0.5f;
-            final boolean fromBottom = pivY >= lh * 0.5f;
-            actionBarPopupWindow.setCustomAnchorPivot(pivX, pivY, anchorRight, fromBottom);
         }
 
         actionBarPopupWindow.setScaleOut(scaleOut);
         actionBarPopupWindow.showAtLocation(
             container,
             0,
-            (int) (offsetX = finalPopupX),
-            (int) (offsetY = finalPopupY)
+            (int) (offsetX = (X + this.translateX)),
+            (int) (offsetY = (Y + this.translateY))
         );
-        boolean handledByLiquidHost = false;
-        final View morphCardView = (layout != null && (layout.getBackground() != null
-                || (layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
-                    && ((ActionBarPopupWindow.ActionBarPopupWindowLayout) layout).getBackgroundDrawable() != null)))
-                ? layout : lastLayout;
-        if (liquidMorphHost != null && morphCardView != null && lw > 0 && lh > 0) {
-            final int[] winLoc = new int[2];
-            container.getLocationInWindow(winLoc);
-            final android.graphics.Rect bgPad = new android.graphics.Rect();
-            final Drawable cardBg = (morphCardView instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
-                    && ((ActionBarPopupWindow.ActionBarPopupWindowLayout) morphCardView).getBackgroundDrawable() != null)
-                    ? ((ActionBarPopupWindow.ActionBarPopupWindowLayout) morphCardView).getBackgroundDrawable()
-                    : morphCardView.getBackground();
-            if (cardBg != null) {
-                cardBg.getPadding(bgPad);
-            }
-            final float cL = winLoc[0] + finalPopupX + bgPad.left;
-            final float cT = winLoc[1] + finalPopupY + bgPad.top;
-            final float cR = winLoc[0] + finalPopupX + lw - bgPad.right;
-            final float cB = winLoc[1] + finalPopupY + lh - bgPad.bottom;
-            final float cRad = menuGlassRadius > 0 ? menuGlassRadius : dp(18);
-            handledByLiquidHost = liquidMorphHost.onShowLiquidCard(
-                    new RectF(cL, cT, cR, cB),
-                    cRad,
-                    morphCardView,
-                    cardBg,
-                    actionBarPopupWindow
-            );
-        }
-        if (!handledByLiquidHost && !(menuFollowsMovingScrim && allowMoveScrim)
-                && scrimView != null && scrimView.isAttachedToWindow()
-                && morphCardView != null && lw > 0 && lh > 0
-                && scrimView.getWidth() <= dp(140) && scrimView.getHeight() <= dp(140)
-                && (layout == morphCardView || layout == lastLayout)) {
-            final float cRad = menuGlassRadius > 0 ? menuGlassRadius : dp(20);
-            handledByLiquidHost = LagramLiquidPopupMorph.attachToShownPopup(
-                    container,
-                    scrimView,
-                    actionBarPopupWindow,
-                    morphCardView,
-                    resourcesProvider,
-                    cRad,
-                    true
-            );
-        }
-        if (!handledByLiquidHost && !(menuFollowsMovingScrim && allowMoveScrim)) {
-            actionBarPopupWindow.startAnimation();
-        }
         // [NEWS-ADS] Hidden from its first frame until the card settles.
-        followMovingScrim(dimDriver.isRunning() ? dimDriver.getValue() : 1f, null);
+        followMovingScrim(dimAnimator != null ? (float) dimAnimator.getAnimatedValue() : 1f, null);
         if (menuFollowsMovingScrim && allowMoveScrim) {
             actionBarPopupWindow.setAnimationEnabled(true);
             actionBarPopupWindow.setDismissAnimationDuration(120);
@@ -2264,7 +2177,7 @@ public class ItemOptions {
         return offsetY;
     }
 
-    private final org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver dimDriver = new org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver();
+    private ValueAnimator dimAnimator;
     private void dismissDim(ViewGroup container) {
         if (dimView == null) {
             return;
@@ -2272,24 +2185,46 @@ public class ItemOptions {
         DimView dimViewFinal = dimView;
         dimView = null;
         dimViewFinal.leaving = leaveScrimInPlace && allowMoveScrim;
-        dimDriver.cancel();
-        final float closeDimStiffness = (dimViewFinal.leaving || allowMoveScrim) ? 580f : 1250f;
-        dimDriver.animateOverdamped(dimViewFinal.dimProgress, 0f, closeDimStiffness, t -> {
-            dimViewFinal.setProgress(Math.max(0f, Math.min(1f, t)));
-        }, () -> {
-            dimViewFinal.setProgress(0f);
-            dimViewFinal.invalidate();
+        if (dimAnimator != null) {
+            dimAnimator.cancel();
+        }
+        dimAnimator = ValueAnimator.ofFloat(dimViewFinal.dimProgress, 0);
+        dimAnimator.addUpdateListener((anm) -> {
+            final float t = (float) anm.getAnimatedValue();
+            dimViewFinal.setProgress(t);
+        });
+        dimAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                dimViewFinal.setProgress(0);
+                dimViewFinal.invalidate();
 
-            AndroidUtilities.removeFromParent(dimViewFinal);
-            container.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
-            // [NEWS-FEED] a row that left the list stays hidden to the end of its removal (its rebind shows it again)
-            if (hideScrimUnder && !dimViewFinal.leaving) {
-                setScrimHidden(false);
-                if (scrimView instanceof GiftSheet.GiftCell) {
-                    ((GiftSheet.GiftCell) scrimView).invalidateCustom();
+                AndroidUtilities.removeFromParent(dimViewFinal);
+                container.getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
+                // [NEWS-FEED] a row that left the list stays hidden to the end of its removal (its rebind shows it again)
+                if (hideScrimUnder && !dimViewFinal.leaving) {
+                    setScrimHidden(false);
+                    if (scrimView instanceof GiftSheet.GiftCell) {
+                        ((GiftSheet.GiftCell) scrimView).invalidateCustom();
+                    }
                 }
             }
         });
+        if (dimViewFinal.leaving) {
+            dimAnimator.setDuration(220);
+            dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+        } else if (allowMoveScrim && menuFollowsMovingScrim) {
+            // [NEWS-ADS] A brisk close: the card flies back and the blur clears in 250ms (the quint's long tail kept the
+            // blur lingering after the card had landed).
+            dimAnimator.setDuration(250);
+            dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+        } else if (allowMoveScrim) {
+            dimAnimator.setDuration(380);
+            dimAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        } else {
+            dimAnimator.setDuration(150);
+        }
+        dimAnimator.start();
     }
 
     public void updateColors() {

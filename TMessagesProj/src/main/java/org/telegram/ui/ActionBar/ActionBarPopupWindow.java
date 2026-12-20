@@ -14,7 +14,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
-import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.os.Build;
@@ -50,12 +49,9 @@ import androidx.annotation.Nullable;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.LagramThermalController;
-import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
-import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -69,38 +65,21 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
-    static final DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
-    // Legacy spring constants kept for binary compatibility if referenced elsewhere
-    private static final double LAGRAM_SPRING_ZETA = 0.68;
-    private static final double LAGRAM_SPRING_OMEGA = 2.0 * Math.PI / 0.58;
-    private static final double LAGRAM_SPRING_SQRT = Math.sqrt(1.0 - LAGRAM_SPRING_ZETA * LAGRAM_SPRING_ZETA);
-    private static final double LAGRAM_SPRING_WD = LAGRAM_SPRING_OMEGA * LAGRAM_SPRING_SQRT;
-    private static final double LAGRAM_SPRING_RATIO = LAGRAM_SPRING_ZETA / LAGRAM_SPRING_SQRT;
-    private static final TimeInterpolator LAGRAM_ELASTIC_SPRING = t -> {
-        if (t <= 0f) return 0f;
-        if (t >= 1f) return 1f;
-        final double env = Math.exp(-LAGRAM_SPRING_ZETA * LAGRAM_SPRING_OMEGA * t);
-        return (float) (1.0 - env * (Math.cos(LAGRAM_SPRING_WD * t) + LAGRAM_SPRING_RATIO * Math.sin(LAGRAM_SPRING_WD * t)));
-    };
+    private static DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
     private AnimatorSet windowAnimatorSet;
     private boolean animationEnabled = true;
-    private boolean autoSpringOnShow;
-    private boolean hasCustomPivot;
-    private float customPivotX;
-    private float customPivotY;
-    private boolean customAnchorRight;
-    private boolean customFromBottom;
-
-    public void setCustomAnchorPivot(float pivotX, float pivotY, boolean anchorRight, boolean fromBottom) {
-        this.hasCustomPivot = true;
-        this.customPivotX = pivotX;
-        this.customPivotY = pivotY;
-        this.customAnchorRight = anchorRight;
-        this.customFromBottom = fromBottom;
-    }
     private int dismissAnimationDuration = 150;
     private boolean isClosingAnimated;
-    private boolean closingLockedNotifications;
+
+    public interface DismissCallback {
+        void animateDismiss(Runnable onFinished);
+    }
+
+    private DismissCallback dismissCallback;
+
+    public void setDismissCallback(DismissCallback callback) {
+        this.dismissCallback = callback;
+    }
     private int currentAccount = UserConfig.selectedAccount;
     private boolean pauseNotifications;
     private long outEmptyTime = -1;
@@ -135,16 +114,6 @@ public class ActionBarPopupWindow extends PopupWindow {
         void onDispatchKeyEvent(KeyEvent keyEvent);
     }
 
-    public interface LiquidMorphCallback {
-        void onDismissAnimated(Runnable onFinished);
-    }
-
-    private LiquidMorphCallback liquidMorphCallback;
-
-    public void setLiquidMorphCallback(LiquidMorphCallback callback) {
-        this.liquidMorphCallback = callback;
-    }
-
     public static class ActionBarPopupWindowLayout extends FrameLayout {
         public final static int FLAG_USE_SWIPEBACK = 1;
         public final static int FLAG_SHOWN_FROM_BOTTOM = 2;
@@ -177,11 +146,6 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         private int backgroundColor = Color.WHITE;
         protected Drawable backgroundDrawable;
-        private Paint lagramFlatBgPaint;
-        private org.telegram.ui.Components.blur3.drawable.GlassRimRenderer lagramPopupRimRenderer;
-        private org.telegram.ui.Components.blur3.drawable.GlassRim lagramPopupRimDark;
-        private org.telegram.ui.Components.blur3.drawable.GlassRim lagramPopupRimLight;
-        private float[] lagramPopupRimRadii;
 
         private boolean fitItems;
         private final Theme.ResourcesProvider resourcesProvider;
@@ -346,11 +310,6 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         public void setBackgroundColor(int color) {
-            if (!org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
-                    && color != 0 && Color.alpha(color) >= 240) {
-                final boolean isDarkMenu = AndroidUtilities.computePerceivedBrightness(color) < 0.721f;
-                color = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDarkMenu, true);
-            }
             if (backgroundColor != color && backgroundDrawable != null) {
                 backgroundDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor = color, PorterDuff.Mode.MULTIPLY));
             }
@@ -595,61 +554,24 @@ public class ActionBarPopupWindow extends PopupWindow {
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);
                     }
                     backgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    final boolean isNinePatchPopupBg = backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable;
-                    final org.telegram.utils.glass.GlassSettings popupGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                    final boolean isDarkPopup = (backgroundColor != 0 && backgroundColor != Color.WHITE)
-                            ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
-                            : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
-                    if (isNinePatchPopupBg && !popupGs.isBlurEnabled && !popupGs.isLiquidGlassEnabled) {
-                        if (lagramFlatBgPaint == null) {
-                            lagramFlatBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                        }
-                        final int flatColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDarkPopup, true);
-                        lagramFlatBgPaint.setColor(flatColor);
-                        lagramFlatBgPaint.setAlpha(applyAlpha ? backAlpha : 255);
-                        AndroidUtilities.rectTmp.set(
-                                AndroidUtilities.rectTmp2.left + bgPaddings.left,
-                                AndroidUtilities.rectTmp2.top + bgPaddings.top,
-                                AndroidUtilities.rectTmp2.right - bgPaddings.right,
-                                AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom
-                        );
-                        canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(12), dp(12), lagramFlatBgPaint);
-                    } else {
-                        backgroundDrawable.draw(canvas);
-                        if (false && isNinePatchPopupBg && popupGs.isLiquidGlassEnabled) {
-                            final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
-                            if (rimScale > 0.005f) {
-                                if (lagramPopupRimRenderer == null) {
-                                    lagramPopupRimRenderer = new org.telegram.ui.Components.blur3.drawable.GlassRimRenderer();
-                                    final float rad = dp(12);
-                                    lagramPopupRimRadii = new float[]{rad, rad, rad, rad, rad, rad, rad, rad};
-                                }
-                                final org.telegram.ui.Components.blur3.drawable.GlassRim rim;
-                                if (isDarkPopup) {
-                                    if (lagramPopupRimDark == null) {
-                                        lagramPopupRimDark = org.telegram.ui.Components.blur3.drawable.GlassRim.of(
-                                                135f, AndroidUtilities.dpf2(0.75f), 0x46FFFFFF, AndroidUtilities.dpf2(0.65f), 0x32FFFFFF, 0f, 0);
-                                    }
-                                    rim = lagramPopupRimDark;
-                                } else {
-                                    if (lagramPopupRimLight == null) {
-                                        lagramPopupRimLight = org.telegram.ui.Components.blur3.drawable.GlassRim.of(
-                                                135f, AndroidUtilities.dpf2(0.75f), 0xFFFFFFFF, AndroidUtilities.dpf2(0.65f), 0xE6FFFFFF, 0f, 0);
-                                    }
-                                    rim = lagramPopupRimLight;
-                                }
-                                final float baseAlpha = (applyAlpha ? backAlpha : 255) / 255f;
-                                lagramPopupRimRenderer.draw(
-                                        canvas,
-                                        AndroidUtilities.rectTmp2.left + bgPaddings.left,
-                                        AndroidUtilities.rectTmp2.top + bgPaddings.top,
-                                        AndroidUtilities.rectTmp2.right - bgPaddings.right,
-                                        AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom,
-                                        lagramPopupRimRadii,
-                                        rim,
-                                        Math.min(1f, baseAlpha * 0.45f * rimScale)
-                                );
-                            }
+                    backgroundDrawable.draw(canvas);
+                    if (backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable) {
+                        final org.telegram.utils.glass.GlassSettings popupGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                        if (popupGs.isBlurEnabled || popupGs.isLiquidGlassEnabled) {
+                            final boolean isDarkPopup = (backgroundColor != 0 && backgroundColor != Color.WHITE)
+                                    ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
+                                    : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+                            AndroidUtilities.rectTmp.set(
+                                    AndroidUtilities.rectTmp2.left + bgPaddings.left,
+                                    AndroidUtilities.rectTmp2.top + bgPaddings.top,
+                                    AndroidUtilities.rectTmp2.right - bgPaddings.right,
+                                    AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom
+                            );
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
+                                    null, canvas, AndroidUtilities.rectTmp, dp(12),
+                                    org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
+                                    isDarkPopup, applyAlpha ? backAlpha : 255
+                            );
                         }
                     }
                     if (clipChildren) {
@@ -910,17 +832,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
     }
 
-    @Override
-    public void setAnimationStyle(int animationStyle) {
-        // Lagram: intercept XML WindowAnimation styles so no ActionBarPopupWindow ever depends on
-        // Android Window animation scale; auto-run autonomous LagramPopupSpring on show when an XML style was requested.
-        autoSpringOnShow = animationStyle != 0;
-        super.setAnimationStyle(0);
-    }
-
     private void init() {
-        // Lagram: disable system PopupWindow window animations (0 dependency on Android Window animation scale)
-        super.setAnimationStyle(0);
         View contentView = getContentView();
         if (contentView instanceof ActionBarPopupWindowLayout && ((ActionBarPopupWindowLayout) contentView).getSwipeBack() != null) {
             setTouchInterceptor((v, e) -> {
@@ -1028,114 +940,162 @@ public class ActionBarPopupWindow extends PopupWindow {
         try {
             super.showAsDropDown(anchor, xoff, yoff);
             registerListener(anchor);
-            if (autoSpringOnShow && animationEnabled) {
-                autoSpringOnShow = false;
-                startAnimation();
-            }
         } catch (Exception e) {
             FileLog.e(e);
         }
     }
 
-    private static void preparePopupLayoutForSpring(ActionBarPopupWindowLayout content) {
-        content.startAnimationPending = false;
-        content.updateAnimation = false;
-        content.clipChildren = false;
-        content.setClipChildren(false);
-        content.setClipToPadding(false);
-        float finalScaleY = 1f;
-        if (content.getSwipeBack() != null) {
-            content.getSwipeBack().invalidateTransforms();
-            finalScaleY = content.backScaleY;
-        }
-        content.backScaleY = finalScaleY;
-        content.backAlpha = 255;
-
+    public static AnimatorSet startAnimation(ActionBarPopupWindowLayout content) {
+        content.startAnimationPending = true;
+        content.setTranslationY(0);
+        content.setAlpha(1.0f);
+        content.setPivotX(content.getMeasuredWidth());
+        content.setPivotY(0);
         final int count = content.getItemsCount();
         content.positions.clear();
+        int visibleCount = 0;
         for (int a = 0; a < count; a++) {
             View child = content.getItemAt(a);
             if (child instanceof GapView) {
                 continue;
             }
-            child.setTranslationY(0f);
-            child.setAlpha(child.isEnabled() ? 1f : 0.5f);
-            if (child instanceof ActionBarMenuSubItem) {
-                ((ActionBarMenuSubItem) child).onItemShown();
+            child.setAlpha(0.0f);
+            if (child.getVisibility() != View.VISIBLE) {
+                continue;
             }
+            content.positions.put(child, visibleCount);
+            visibleCount++;
         }
-    }
-
-    public static AnimatorSet startAnimation(ActionBarPopupWindowLayout content) {
-        // Lagram 01 Liquid Jelly: 1 frozen RenderNode (0 invalidate, 0 saveLayerAlpha, 0 child animators)
-        preparePopupLayoutForSpring(content);
-
-        final int mw = content.getWidth() > 0 ? content.getWidth() : content.getMeasuredWidth();
-        final int mh = content.getHeight() > 0 ? content.getHeight() : content.getMeasuredHeight();
-        final boolean anchorRight = !LocaleController.isRTL;
-        content.setPivotX(anchorRight ? Math.max(0, mw - dp(22)) : dp(22));
-        content.setPivotY(content.shownFromBottom ? mh : 0f);
-
-        LagramPopupSpring.open(content, anchorRight, content.shownFromBottom, false, null, 0f, null);
-        return new AnimatorSet();
+        if (content.shownFromBottom) {
+            content.lastStartedChild = count - 1;
+        } else {
+            content.lastStartedChild = 0;
+        }
+        float finalScaleY = 1f;
+        if (content.getSwipeBack() != null) {
+            content.getSwipeBack().invalidateTransforms();
+            finalScaleY = content.backScaleY;
+        }
+        AnimatorSet windowAnimatorSet = new AnimatorSet();
+        ValueAnimator childtranslations = ValueAnimator.ofFloat(0, 1);
+        childtranslations.addUpdateListener(anm -> {
+            final int count2 = content.getItemsCount();
+            final float t = (float) anm.getAnimatedValue();
+            for (int a = 0; a < count2; a++) {
+                View child = content.getItemAt(a);
+                if (child instanceof GapView) {
+                    continue;
+                }
+                float at = AndroidUtilities.cascade(t, content.shownFromBottom ? count2 - 1 - a : a, count2, 4);
+                child.setTranslationY((1f - at) * dp(-6));
+                child.setAlpha(at * (child.isEnabled() ? 1f : 0.5f));
+            }
+        });
+        content.updateAnimation = false;
+        content.clipChildren = true;
+        windowAnimatorSet.playTogether(
+                ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY),
+                ObjectAnimator.ofInt(content, "backAlpha", 0, 255),
+                childtranslations
+        );
+        windowAnimatorSet.setDuration(150 + 16 * visibleCount);
+        windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                content.startAnimationPending = false;
+                int count = content.getItemsCount();
+                for (int a = 0; a < count; a++) {
+                    View child = content.getItemAt(a);
+                    if (child instanceof GapView) {
+                        continue;
+                    }
+                    child.setTranslationY(0);
+                    child.setAlpha(child.isEnabled() ? 1f : 0.5f);
+                }
+            }
+        });
+        windowAnimatorSet.start();
+        return windowAnimatorSet;
     }
 
     public void startAnimation() {
         if (animationEnabled) {
-            if (windowAnimatorSet != null || isClosingAnimated) {
+            if (windowAnimatorSet != null) {
                 return;
             }
 
             ViewGroup viewGroup = (ViewGroup) getContentView();
-            if (viewGroup != null) {
-                viewGroup.setClipChildren(false);
-                viewGroup.setClipToPadding(false);
-            }
             ActionBarPopupWindowLayout content = null;
-            int popupChildCount = 0;
             if (viewGroup instanceof ActionBarPopupWindowLayout) {
                 content = (ActionBarPopupWindowLayout) viewGroup;
-                popupChildCount = 1;
-            } else if (viewGroup != null) {
+                content.startAnimationPending = true;
+            } else {
                 for (int i = 0; i < viewGroup.getChildCount(); i++) {
                     if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
                         content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
-                        popupChildCount++;
+                        content.startAnimationPending = true;
                     }
                 }
             }
-            if (popupChildCount > 1 && viewGroup != null) {
-                boolean anyFromBottom = false;
-                for (int i = 0; i < viewGroup.getChildCount(); i++) {
-                    View child = viewGroup.getChildAt(i);
-                    if (child instanceof ActionBarPopupWindowLayout) {
-                        ActionBarPopupWindowLayout island = (ActionBarPopupWindowLayout) child;
-                        preparePopupLayoutForSpring(island);
-                        if (island.shownFromBottom) {
-                            anyFromBottom = true;
+            content.setTranslationY(0);
+            content.setAlpha(1.0f);
+            content.setPivotX(content.getMeasuredWidth());
+            content.setPivotY(0);
+            int count = content.getItemsCount();
+            content.positions.clear();
+            int visibleCount = 0;
+            for (int a = 0; a < count; a++) {
+                View child = content.getItemAt(a);
+                child.setAlpha(0.0f);
+                if (child.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                content.positions.put(child, visibleCount);
+                visibleCount++;
+            }
+            if (content.shownFromBottom) {
+                content.lastStartedChild = count - 1;
+            } else {
+                content.lastStartedChild = 0;
+            }
+            float finalScaleY = 1f;
+            if (content.getSwipeBack() != null) {
+                content.getSwipeBack().invalidateTransforms();
+                finalScaleY = content.backScaleY;
+            }
+            windowAnimatorSet = new AnimatorSet();
+            windowAnimatorSet.playTogether(
+                    ObjectAnimator.ofFloat(content, "backScaleY", 0.0f, finalScaleY),
+                    ObjectAnimator.ofInt(content, "backAlpha", 0, 255));
+            windowAnimatorSet.setDuration(150 + 16 * visibleCount);
+            windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    windowAnimatorSet = null;
+                    ViewGroup viewGroup = (ViewGroup) getContentView();
+                    ActionBarPopupWindowLayout content = null;
+                    if (viewGroup instanceof ActionBarPopupWindowLayout) {
+                        content = (ActionBarPopupWindowLayout) viewGroup;
+                        content.startAnimationPending = false;
+                    } else {
+                        for (int i = 0; i < viewGroup.getChildCount(); i++) {
+                            if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
+                                content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+                                content.startAnimationPending = false;
+                            }
                         }
                     }
+                    int count = content.getItemsCount();
+                    for (int a = 0; a < count; a++) {
+                        View child = content.getItemAt(a);
+                        if (child instanceof GapView) {
+                            continue;
+                        }
+                        child.setAlpha(child.isEnabled() ? 1f : 0.5f);
+                    }
                 }
-                final int mw = viewGroup.getWidth() > 0 ? viewGroup.getWidth() : viewGroup.getMeasuredWidth();
-                final int mh = viewGroup.getHeight() > 0 ? viewGroup.getHeight() : viewGroup.getMeasuredHeight();
-                final boolean anchorRight = hasCustomPivot ? customAnchorRight : !LocaleController.isRTL;
-                final boolean fromBottom = hasCustomPivot ? customFromBottom : anyFromBottom;
-                viewGroup.setPivotX(hasCustomPivot ? customPivotX : (anchorRight ? Math.max(0, mw - dp(22)) : dp(22)));
-                viewGroup.setPivotY(hasCustomPivot ? customPivotY : (fromBottom ? mh : 0f));
-                LagramPopupSpring.open(viewGroup, anchorRight, fromBottom, false, null, 0f, null);
-                return;
-            }
-            if (content == null) {
-                return;
-            }
-            if (hasCustomPivot) {
-                preparePopupLayoutForSpring(content);
-                content.setPivotX(customPivotX);
-                content.setPivotY(customPivotY);
-                LagramPopupSpring.open(content, customAnchorRight, customFromBottom, false, null, 0f, null);
-                return;
-            }
-            startAnimation(content);
+            });
+            windowAnimatorSet.start();
         }
     }
 
@@ -1155,10 +1115,6 @@ public class ActionBarPopupWindow extends PopupWindow {
     public void showAtLocation(View parent, int gravity, int x, int y) {
         super.showAtLocation(parent, gravity, x, y);
         unregisterListener();
-        if (autoSpringOnShow && animationEnabled) {
-            autoSpringOnShow = false;
-            startAnimation();
-        }
     }
 
     @Override
@@ -1171,48 +1127,45 @@ public class ActionBarPopupWindow extends PopupWindow {
     }
 
     public void dismiss(boolean animated) {
-        if (animated && isClosingAnimated) {
-            return;
-        }
         setFocusable(false);
         dismissDim();
         if (windowAnimatorSet != null) {
-            windowAnimatorSet.removeAllListeners();
+            if (animated && isClosingAnimated) {
+                return;
+            }
             windowAnimatorSet.cancel();
             windowAnimatorSet = null;
         }
-        if (isClosingAnimated) {
-            isClosingAnimated = false;
-            if (closingLockedNotifications) {
-                closingLockedNotifications = false;
-                notificationsLocker.unlock();
-            }
-        }
-        if ((animationEnabled || liquidMorphCallback != null) && animated) {
-            ViewGroup viewGroup = (ViewGroup) getContentView();
-            ActionBarPopupWindowLayout content = null;
-            int popupChildCount = 0;
-            if (viewGroup instanceof ActionBarPopupWindowLayout) {
-                content = (ActionBarPopupWindowLayout) viewGroup;
-                popupChildCount = 1;
-            } else if (viewGroup != null) {
-                for (int i = 0; i < viewGroup.getChildCount(); i++) {
-                    if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
-                        content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
-                        popupChildCount++;
+        isClosingAnimated = false;
+        if ((animationEnabled || dismissCallback != null) && animated) {
+            isClosingAnimated = true;
+            if (dismissCallback != null) {
+                final DismissCallback cb = dismissCallback;
+                dismissCallback = null;
+                if (pauseNotifications) {
+                    notificationsLocker.lock();
+                }
+                cb.animateDismiss(() -> {
+                    isClosingAnimated = false;
+                    setFocusable(false);
+                    try {
+                        ActionBarPopupWindow.super.dismiss();
+                    } catch (Exception ignore) {
                     }
-                }
-            }
-            final View animTarget = (popupChildCount > 1 && viewGroup != null) ? viewGroup : (content != null ? content : viewGroup);
-            if (animTarget == null) {
-                try {
-                    super.dismiss();
-                } catch (Exception ignore) {
-                }
-                unregisterListener();
+                    unregisterListener();
+                    if (pauseNotifications) {
+                        notificationsLocker.unlock();
+                    }
+                });
                 return;
             }
-            isClosingAnimated = true;
+            ViewGroup viewGroup = (ViewGroup) getContentView();
+            ActionBarPopupWindowLayout content = null;
+            for (int i = 0; i < viewGroup.getChildCount(); i++) {
+                if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
+                    content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+                }
+            }
             if (content != null) {
                 if (content.itemAnimators != null && !content.itemAnimators.isEmpty()) {
                     for (int a = 0, N = content.itemAnimators.size(); a < N; a++) {
@@ -1223,98 +1176,46 @@ public class ActionBarPopupWindow extends PopupWindow {
                     content.itemAnimators.clear();
                 }
             }
-            final boolean fromBottom = hasCustomPivot ? customFromBottom : (content != null && content.shownFromBottom);
-            final boolean anchorRight = hasCustomPivot ? customAnchorRight : !LocaleController.isRTL;
-            if (liquidMorphCallback != null) {
-                final LiquidMorphCallback cb = liquidMorphCallback;
-                liquidMorphCallback = null;
-                if (pauseNotifications && !closingLockedNotifications) {
-                    closingLockedNotifications = true;
-                    notificationsLocker.lock();
-                }
-                cb.onDismissAnimated(() -> {
-                    isClosingAnimated = false;
-                    setFocusable(false);
-                    try {
-                        ActionBarPopupWindow.super.dismiss();
-                    } catch (Exception ignore) {
-                    }
-                    unregisterListener();
-                    if (closingLockedNotifications) {
-                        closingLockedNotifications = false;
-                        notificationsLocker.unlock();
-                    }
-                });
-                return;
-            }
+            windowAnimatorSet = new AnimatorSet();
             if (outEmptyTime > 0) {
-                LagramPopupSpring.cancel(animTarget);
-                windowAnimatorSet = new AnimatorSet();
                 windowAnimatorSet.playTogether(ValueAnimator.ofFloat(0, 1f));
                 windowAnimatorSet.setDuration(outEmptyTime);
-                windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        windowAnimatorSet = null;
-                        isClosingAnimated = false;
-                        LagramPopupSpring.cancelAndReset(animTarget);
-                        setFocusable(false);
-                        try {
-                            ActionBarPopupWindow.super.dismiss();
-                        } catch (Exception ignore) {
-                        }
-                        unregisterListener();
-                        if (closingLockedNotifications) {
-                            closingLockedNotifications = false;
-                            notificationsLocker.unlock();
-                        }
-                    }
-                });
-                if (pauseNotifications && !closingLockedNotifications) {
-                    closingLockedNotifications = true;
-                    notificationsLocker.lock();
-                }
-                windowAnimatorSet.start();
+            } else if (scaleOut) {
+                windowAnimatorSet.playTogether(
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.8f),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.8f),
+                        ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
+                windowAnimatorSet.setDuration(dismissAnimationDuration);
             } else {
-                final int aw = animTarget.getWidth() > 0 ? animTarget.getWidth() : animTarget.getMeasuredWidth();
-                final int ah = animTarget.getHeight() > 0 ? animTarget.getHeight() : animTarget.getMeasuredHeight();
-                animTarget.setPivotX(hasCustomPivot ? customPivotX : (anchorRight ? Math.max(0, aw - dp(22)) : dp(22)));
-                animTarget.setPivotY(hasCustomPivot ? customPivotY : (fromBottom ? ah : 0f));
-                if (pauseNotifications && !closingLockedNotifications) {
-                    closingLockedNotifications = true;
-                    notificationsLocker.lock();
-                }
-                // 100% autonomous Choreographer SpringAnimation close (immune to system animator scale)
-                LagramPopupSpring.close(animTarget, anchorRight, fromBottom, null, 0f, () -> {
+                windowAnimatorSet.playTogether(
+                        ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 5 : -5)),
+                        ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
+                windowAnimatorSet.setDuration(dismissAnimationDuration);
+            }
+
+            windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    windowAnimatorSet = null;
                     isClosingAnimated = false;
-                    LagramPopupSpring.cancelAndReset(animTarget);
                     setFocusable(false);
                     try {
                         ActionBarPopupWindow.super.dismiss();
                     } catch (Exception ignore) {
+
                     }
                     unregisterListener();
-                    if (closingLockedNotifications) {
-                        closingLockedNotifications = false;
+                    if (pauseNotifications) {
                         notificationsLocker.unlock();
                     }
-                });
-            }
-        } else {
-            liquidMorphCallback = null;
-            View cv = getContentView();
-            if (cv != null) {
-                LagramPopupSpring.cancelAndReset(cv);
-                if (cv instanceof ViewGroup) {
-                    ViewGroup vg = (ViewGroup) cv;
-                    for (int i = 0; i < vg.getChildCount(); i++) {
-                        View child = vg.getChildAt(i);
-                        if (child instanceof ActionBarPopupWindowLayout) {
-                            LagramPopupSpring.cancelAndReset(child);
-                        }
-                    }
                 }
+            });
+            if (pauseNotifications) {
+                notificationsLocker.lock();
             }
+            windowAnimatorSet.start();
+        } else {
+            dismissCallback = null;
             try {
                 super.dismiss();
             } catch (Exception ignore) {

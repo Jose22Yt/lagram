@@ -403,7 +403,7 @@ public final class LagramMessageFocusController {
         popupWindow.setAnimationStyle(0);
         popupWindow.setClippingEnabled(false);
         final LagramMessageFocusLayout fl = focusLayout;
-        popupWindow.setLiquidMorphCallback(fl::animateExit);
+        popupWindow.setDismissCallback(fl::animateExit);
         if (Build.VERSION.SDK_INT >= 29) {
             popupWindow.setIsLaidOutInScreen(true);
         } else {

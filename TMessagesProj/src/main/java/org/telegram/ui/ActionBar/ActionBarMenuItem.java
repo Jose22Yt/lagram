@@ -86,6 +86,7 @@ import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
@@ -497,10 +498,12 @@ public class ActionBarMenuItem extends FrameLayout {
         popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
 
         if (subMenuFactory != null) {
-            popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
+            BlurredBackgroundDrawable bg = subMenuFactory.create(popupLayout, true)
                     .setColorProvider(subMenuProvider)
                     .setRadius(dp(12))
-                    .setPadding(dp(8)));
+                    .setPadding(dp(8));
+            bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            popupLayout.setBackground(bg);
         }
 
         popupLayout.setOnTouchListener((v, event) -> {
@@ -599,7 +602,7 @@ public class ActionBarMenuItem extends FrameLayout {
                 }
                 processedPopupClick = true;
                 if (!allowCloseAnimation && popupWindow != null) {
-                    popupWindow.setAnimationStyle(0);
+                    popupWindow.setAnimationStyle(R.style.PopupAnimation);
                 }
                 dismissSubMenuOnClick();
             }
@@ -834,9 +837,16 @@ public class ActionBarMenuItem extends FrameLayout {
     private BlurredBackgroundProvider subMenuProvider;
 
     public void setBlurredBackgroundFactory(BlurredBackgroundDrawableViewFactory subMenuFactory, BlurredBackgroundProvider subMenuProvider) {
-        // Lagram: 3-dot menus use native solid popup surface (no blur/PearlV4)
-        this.subMenuFactory = null;
-        this.subMenuProvider = null;
+        this.subMenuFactory = subMenuFactory;
+        this.subMenuProvider = subMenuProvider;
+        if (popupLayout != null && subMenuFactory != null) {
+            BlurredBackgroundDrawable bg = subMenuFactory.create(popupLayout, true)
+                    .setColorProvider(subMenuProvider)
+                    .setRadius(dp(12))
+                    .setPadding(dp(8));
+            bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            popupLayout.setBackground(bg);
+        }
     }
 
     /* Sub menu in the overlay of the screen, growing out of the glass of the header */
@@ -981,11 +991,13 @@ public class ActionBarMenuItem extends FrameLayout {
             }
             if (topView instanceof ActionBarMenuSubItem || topView instanceof LinearLayout) {
                 if (subMenuFactory != null) {
-                    frameLayout.setBackground(subMenuFactory.create(popupLayout, true)
+                    BlurredBackgroundDrawable bg = subMenuFactory.create(popupLayout, true)
                         .setColorProvider(subMenuProvider)
                         .setRadius(dp(12))
                         .setPadding(dp(8))
-                        .setHasPadding(true));
+                        .setHasPadding(true);
+                    bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+                    frameLayout.setBackground(bg);
                 } else {
                     Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert2).mutate();
                     drawable.setColorFilter(new PorterDuffColorFilter(popupLayout.getBackgroundColor(), PorterDuff.Mode.MULTIPLY));
@@ -1009,7 +1021,7 @@ public class ActionBarMenuItem extends FrameLayout {
         if (animationEnabled) {
             popupWindow.setAnimationStyle(0);
         } else {
-            popupWindow.setAnimationStyle(0);
+            popupWindow.setAnimationStyle(R.style.PopupAnimation);
         }
         if (!animationEnabled) {
             popupWindow.setAnimationEnabled(animationEnabled);
@@ -1053,19 +1065,7 @@ public class ActionBarMenuItem extends FrameLayout {
         if (popupLayout.getSwipeBack() != null) {
             popupLayout.getSwipeBack().closeForeground(false);
         }
-        final View anchorForLiquid = showSubMenuFrom == null ? this : showSubMenuFrom;
-        final boolean handledByLiquid = animationEnabled && LagramLiquidPopupMorph.attachToShownPopup(
-                null,
-                anchorForLiquid,
-                popupWindow,
-                popupLayout,
-                resourcesProvider,
-                AndroidUtilities.dp(20),
-                true
-        );
-        if (!handledByLiquid) {
-            popupWindow.startAnimation();
-        }
+        popupWindow.startAnimation();
         if (dimMenu > 0) {
             popupWindow.dimBehind(dimMenu);
         }
