@@ -599,7 +599,7 @@ public class ActionBarMenuItem extends FrameLayout {
                 }
                 processedPopupClick = true;
                 if (!allowCloseAnimation && popupWindow != null) {
-                    popupWindow.setAnimationStyle(R.style.PopupAnimation);
+                    popupWindow.setAnimationStyle(0);
                 }
                 dismissSubMenuOnClick();
             }
@@ -1009,7 +1009,7 @@ public class ActionBarMenuItem extends FrameLayout {
         if (animationEnabled) {
             popupWindow.setAnimationStyle(0);
         } else {
-            popupWindow.setAnimationStyle(R.style.PopupAnimation);
+            popupWindow.setAnimationStyle(0);
         }
         if (!animationEnabled) {
             popupWindow.setAnimationEnabled(animationEnabled);
