@@ -132,6 +132,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private float lagramLiquidSearchRaw;
     private boolean lagramLiquidSearchActive;
     private boolean lagramLiquidHasTitleStart;
+    private final LagramPopupSpring.ProgressDriver lagramLiquidActionModeSpring = new LagramPopupSpring.ProgressDriver();
+    private float lagramLiquidActionModeRaw;
+    private boolean lagramLiquidActionModeActive;
     private final BoolAnimator actionModeAnimator = new BoolAnimator(ANIMATOR_ACTION_MODE, this, CubicBezierInterpolator.EASE_OUT_QUINT, DURATION);
     private final BoolAnimator searchClearAnimator = new BoolAnimator(ANIMATOR_SEARCH_CLEAR, this, CubicBezierInterpolator.EASE_OUT_QUINT, 250);
 
@@ -545,7 +548,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
         final int p = dp(6);
         final boolean liquidMorph = isLagramLiquidSearchMorphing();
-        final boolean liquidHasBack = liquidMorph && glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0;
+        final boolean liquidActionMode = !liquidMorph && lagramLiquidActionModeActive && getSearchFactor() < 0.01f && getWidth() > 0 && (glassMenu != null || lagramGlassTitle != null);
+        final boolean liquidAny = liquidMorph || liquidActionMode;
+        final boolean liquidHasBack = liquidAny && glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0;
 
         if (liquidMorph) {
             final float pc = Math.max(0f, Math.min(1f, lagramLiquidSearchRaw));
@@ -586,6 +591,55 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
             final float kAB = hasB ? liquidK * (0.25f + 1.10f * neckEnv) : 0f;
             final float kAC = liquidHasBack ? liquidK * 0.38f * neckEnv : 0f;
+            final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+
+            lagramLiquidSearchSurface.draw(
+                    canvas, getWidth(),
+                    aCx, cy, aHx, aHy,
+                    bCx, cy, bHx, bHy,
+                    cCx, cCy, cR, cR,
+                    kAB, kAC, liquidHasBack, isNight
+            );
+        }
+
+        if (liquidActionMode) {
+            final float pc = Math.max(0f, Math.min(1f, lagramLiquidActionModeRaw));
+            final float ov = Math.max(0f, lagramLiquidActionModeRaw - 1f);
+            final float half = dp(23);
+            final float cy = getRowTop() + getRowHeight() / 2f;
+            final float menuW = menu != null && menu.getVisibility() != GONE ? menu.getPillWidth() : 0f;
+            final float modeW = actionMode != null ? actionMode.getPillWidth() : 0f;
+            final float startW = Math.max(menuW, half * 2f);
+            final float endW = Math.max(modeW, half * 2f);
+            final float rightEdge = getWidth() - p - getDoneButtonSpace(false);
+            final float curW = lerp(startW, endW, (float) Math.pow(pc, 0.84));
+            final float curL = rightEdge - curW - ov * dp(4);
+            final float curR = rightEdge + ov * dp(2.5f);
+            final float aCx = (curL + curR) * 0.5f;
+            final float aHx = Math.max(half, (curR - curL) * 0.5f);
+            final float aHy = half * (1f + ov * 0.12f);
+
+            float bCx = 0f, bHx = 0f, bHy = 0f;
+            final boolean hasB = lagramLiquidHasTitleStart && lagramLiquidTitleStartRect.width() > 0f;
+            if (hasB) {
+                final float bStartCx = lagramLiquidTitleStartRect.centerX();
+                final float bStartHx = Math.max(dp(36), lagramLiquidTitleStartRect.width() * 0.5f);
+                bCx = lerp(bStartCx, bStartCx + dp(22), pc);
+                bHx = bStartHx * (1f - 0.55f * pc);
+                bHy = half * (1f - 0.40f * pc);
+            }
+
+            float cCx = 0f, cCy = cy, cR = 0f;
+            if (liquidHasBack) {
+                cCx = backButton.getX() + backButton.getWidth() / 2f;
+                cCy = backButton.getY() + backButton.getHeight() / 2f;
+                cR = Math.min(backButton.getWidth(), backButton.getHeight()) / 2f;
+            }
+
+            final float neckEnv = (float) Math.sin(pc * Math.PI);
+            final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
+            final float kAB = hasB ? liquidK * (0.25f + 1.05f * neckEnv) : 0f;
+            final float kAC = liquidHasBack ? liquidK * 0.35f * neckEnv : 0f;
             final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
 
             lagramLiquidSearchSurface.draw(
@@ -643,7 +697,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
         }
 
-        if (!liquidMorph && glassMenu != null) {
+        if (!liquidAny && glassMenu != null) {
             final float alpha = computeMenuPill(menuPillRect);
             // a menu growing out of the pill takes over its glass
             final boolean pillInOverlay = isMenuPillInOverlay();
@@ -665,7 +719,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassSearchClose.draw(canvas);
         }
 
-        if (!liquidMorph && lagramGlassTitle != null && !titleGlass) {
+        if (!liquidAny && lagramGlassTitle != null && !titleGlass) {
             final float titleGlassAlpha = computeTitlePill(titlePillRect);
             if (titleGlassAlpha > 0.01f && titlePillRect.width() > 0) {
                 lagramGlassTitle.setBounds((int) titlePillRect.left - p, (int) titlePillRect.top - p, (int) titlePillRect.right + p, (int) titlePillRect.bottom + p);
@@ -1242,6 +1296,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         lagramLiquidSearchSpring.setValue(searchFieldVisible ? 1f : 0f);
         lagramLiquidSearchActive = false;
         lagramLiquidSearchRaw = searchFieldVisible ? 1f : 0f;
+        lagramLiquidActionModeSpring.setValue(actionModeVisible ? 1f : 0f);
+        lagramLiquidActionModeActive = false;
+        lagramLiquidActionModeRaw = actionModeVisible ? 1f : 0f;
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
     }
 
@@ -1630,7 +1687,24 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (searchField != null && searchFieldVisible) {
             AndroidUtilities.hideKeyboard(searchField);
         }
-        actionModeAnimator.setValue(true, animated && isAnimationsAllowed());
+        if (animated && isAnimationsAllowed() && getWidth() > 0) {
+            lagramLiquidHasTitleStart = computeTitlePillAtRest(lagramLiquidTitleStartRect);
+            actionModeAnimator.setValue(true, false);
+            lagramLiquidActionModeActive = true;
+            lagramLiquidActionModeSpring.animateTo(1f, true, progress -> {
+                lagramLiquidActionModeRaw = progress;
+                applyFactors();
+            }, () -> {
+                lagramLiquidActionModeRaw = 1f;
+                lagramLiquidActionModeActive = false;
+                applyFactors();
+            });
+        } else {
+            lagramLiquidActionModeSpring.setValue(1f);
+            lagramLiquidActionModeActive = false;
+            lagramLiquidActionModeRaw = 1f;
+            actionModeAnimator.setValue(true, animated && isAnimationsAllowed());
+        }
         applyFactors();
         backButton.setActionMode(true, animated && isAnimationsAllowed());
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
@@ -1642,7 +1716,26 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         actionModeVisible = false;
         actionMode.hideAllPopupMenus();
-        actionModeAnimator.setValue(false, isAnimationsAllowed());
+        if (isAnimationsAllowed() && getWidth() > 0) {
+            if (!lagramLiquidHasTitleStart) {
+                lagramLiquidHasTitleStart = computeTitlePillAtRest(lagramLiquidTitleStartRect);
+            }
+            actionModeAnimator.setValue(false, false);
+            lagramLiquidActionModeActive = true;
+            lagramLiquidActionModeSpring.animateTo(0f, false, progress -> {
+                lagramLiquidActionModeRaw = progress;
+                applyFactors();
+            }, () -> {
+                lagramLiquidActionModeRaw = 0f;
+                lagramLiquidActionModeActive = false;
+                applyFactors();
+            });
+        } else {
+            lagramLiquidActionModeSpring.setValue(0f);
+            lagramLiquidActionModeActive = false;
+            lagramLiquidActionModeRaw = 0f;
+            actionModeAnimator.setValue(false, isAnimationsAllowed());
+        }
         applyFactors();
         backButton.setActionMode(false, isAnimationsAllowed());
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
@@ -1653,6 +1746,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     public float getActionModeFactor() {
+        if (lagramLiquidActionModeActive) {
+            return Math.max(0f, Math.min(1f, lagramLiquidActionModeRaw));
+        }
         return actionModeAnimator.getFloatValue();
     }
 

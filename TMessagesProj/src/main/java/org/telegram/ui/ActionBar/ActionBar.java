@@ -1048,6 +1048,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else {
                 AndroidUtilities.setLightStatusBar((Activity) getContext(), true);
             }
+            triggerLagramLiquidHeaderMorph(true, false);
             if (actionModeAnimation != null) {
                 actionModeAnimation.cancel();
             }
@@ -1213,6 +1214,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         } else {
             AndroidUtilities.setLightStatusBar((Activity) getContext(), true);
         }
+        triggerLagramLiquidHeaderMorph(false, false);
         if (actionModeAnimation != null) {
             actionModeAnimation.cancel();
         }
@@ -1360,6 +1362,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void onSearchFieldVisibilityChanged(boolean visible) {
         isSearchFieldVisible = visible;
         checkMenuItemsWidth();
+        triggerLagramLiquidHeaderMorph(visible, true);
         if (searchVisibleAnimator != null) {
             searchVisibleAnimator.cancel();
         }
@@ -2238,6 +2241,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        lagramLiquidHeaderSpring.setValue((isSearchFieldVisible || actionModeVisible) ? 1f : 0f);
+        lagramLiquidHeaderRaw = (isSearchFieldVisible || actionModeVisible) ? 1f : 0f;
+        lagramLiquidHeaderActive = false;
         attached = false;
         updateAttachState();
         if (actionModeVisible) {
@@ -2374,6 +2380,58 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private float searchFactor;
+    private final LagramPopupSpring.ProgressDriver lagramLiquidHeaderSpring = new LagramPopupSpring.ProgressDriver();
+    private final LagramLiquidSearchSurface lagramLiquidHeaderSurface = new LagramLiquidSearchSurface();
+    private float lagramLiquidHeaderRaw;
+    private boolean lagramLiquidHeaderActive;
+    private boolean lagramLiquidHeaderIsSearch;
+    private float lagramLiquidCenterStartL, lagramLiquidCenterStartR;
+    private float lagramLiquidMenuStartL, lagramLiquidMenuStartR;
+    private boolean lagramLiquidHasMenuStart;
+
+    private void triggerLagramLiquidHeaderMorph(boolean open, boolean isSearch) {
+        if (glassDrawable == null || glassOnlyBack || !drawGlassTitle || doNotDrawCenterGlass || getWidth() <= 0 || !isAttachedToWindow()) {
+            lagramLiquidHeaderSpring.setValue(open ? 1f : 0f);
+            lagramLiquidHeaderRaw = open ? 1f : 0f;
+            lagramLiquidHeaderActive = false;
+            return;
+        }
+        final int p = dp(6);
+        if (open || lagramLiquidCenterStartR <= lagramLiquidCenterStartL) {
+            final android.graphics.Rect cb = glassDrawable.getBounds();
+            if (cb.width() > p * 2) {
+                lagramLiquidCenterStartL = cb.left + p;
+                lagramLiquidCenterStartR = cb.right - p;
+            } else {
+                final float halfW = Math.min(getWidth() * 0.32f, dp(104));
+                lagramLiquidCenterStartL = getWidth() * 0.5f - halfW;
+                lagramLiquidCenterStartR = getWidth() * 0.5f + halfW;
+            }
+            if (glassDrawableMenu != null && !doNotDrawGlassMenu) {
+                final android.graphics.Rect mb = glassDrawableMenu.getBounds();
+                if (mb.width() > p * 2) {
+                    lagramLiquidMenuStartL = mb.left + p;
+                    lagramLiquidMenuStartR = mb.right - p;
+                    lagramLiquidHasMenuStart = true;
+                } else {
+                    lagramLiquidHasMenuStart = false;
+                }
+            } else {
+                lagramLiquidHasMenuStart = false;
+            }
+        }
+        lagramLiquidHeaderIsSearch = isSearch;
+        lagramLiquidHeaderActive = true;
+        final float target = open ? 1f : 0f;
+        lagramLiquidHeaderSpring.animateTo(target, open, progress -> {
+            lagramLiquidHeaderRaw = progress;
+            invalidate();
+        }, () -> {
+            lagramLiquidHeaderRaw = target;
+            lagramLiquidHeaderActive = false;
+            invalidate();
+        });
+    }
 
     public void setSearchFactor(float factor) {
         if (searchFactor != factor) {
@@ -2580,13 +2638,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int b = t + s + p * 2;
 
         final float headerExpandFactor = Math.max(searchFactor, actionModeFactor);
+        final boolean liquidHeaderMorph = lagramLiquidHeaderActive
+                && glassDrawable != null
+                && !glassOnlyBack
+                && drawGlassTitle
+                && !doNotDrawCenterGlass
+                && getWidth() > 0;
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);
-                if (!doNotDrawCenterGlass) {
+                if (!doNotDrawCenterGlass && !liquidHeaderMorph) {
                     glassDrawable.draw(canvas);
                 }
             } else {
@@ -2623,22 +2687,75 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 glassDrawable.setBounds(left, t, right, b);
-                if (!doNotDrawCenterGlass) {
+                if (!doNotDrawCenterGlass && !liquidHeaderMorph) {
                     glassDrawable.draw(canvas);
                 }
             }
         }
-        if (glassDrawableBack != null && hasBackButton) {
-            glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
-            glassDrawableBack.draw(canvas);
-        }
-        if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu) {
-            glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
-            final int menuDrawAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
-            if (menuDrawAlpha > 0) {
-                glassDrawableMenu.setAlpha(menuDrawAlpha);
-                glassDrawableMenu.draw(canvas);
-                glassDrawableMenu.setAlpha(255);
+        if (liquidHeaderMorph) {
+            final float pc = Math.max(0f, Math.min(1f, lagramLiquidHeaderRaw));
+            final float ov = Math.max(0f, lagramLiquidHeaderRaw - 1f);
+            final float cy = (t + b) * 0.5f;
+            final float hy = s * 0.5f;
+
+            final float backExtra = chatHeaderBackExtraWidth();
+            final float endL = (hasBackButton ? (s + p * 2) : p);
+            final float endR = getWidth() - p;
+            final float startAL = lagramLiquidCenterStartL;
+            final float startAR = lagramLiquidCenterStartR;
+
+            final float pRight = (float) Math.pow(pc, 0.62);
+            final float pLeft = (float) Math.pow(pc, 0.96);
+            final float curL = lerp(startAL, endL, pLeft) - ov * dp(5);
+            final float curR = lerp(startAR, endR, pRight) + ov * dp(4);
+            final float aCx = (curL + curR) * 0.5f;
+            final float aHx = Math.max(hy, (curR - curL) * 0.5f);
+            final float aHy = hy * (1f + ov * 0.12f);
+
+            float bCx = 0f, bHx = 0f, bHy = 0f;
+            final boolean hasB = lagramLiquidHasMenuStart && lagramLiquidMenuStartR > lagramLiquidMenuStartL;
+            if (hasB) {
+                final float bStartCx = (lagramLiquidMenuStartL + lagramLiquidMenuStartR) * 0.5f;
+                final float bStartHx = Math.max(hy, (lagramLiquidMenuStartR - lagramLiquidMenuStartL) * 0.5f);
+                bCx = lerp(bStartCx, bStartCx - dp(12), pc);
+                bHx = bStartHx * (1f - 0.55f * pc);
+                bHy = hy * (1f - 0.45f * pc);
+            }
+
+            final boolean hasC = glassDrawableBack != null && hasBackButton;
+            float cCx = 0f, cHx = 0f;
+            if (hasC) {
+                final float curBackW = s + backExtra * (1f - pc);
+                cCx = p + curBackW * 0.5f;
+                cHx = curBackW * 0.5f;
+            }
+
+            final float neckEnv = (float) Math.sin(pc * Math.PI);
+            final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
+            final float kAB = hasB ? liquidK * (0.28f + 1.05f * neckEnv) : 0f;
+            final float kAC = hasC ? liquidK * 0.36f * neckEnv : 0f;
+            final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+
+            lagramLiquidHeaderSurface.draw(
+                    canvas, getWidth(),
+                    aCx, cy, aHx, aHy,
+                    bCx, cy, bHx, bHy,
+                    cCx, cy, cHx, hy,
+                    kAB, kAC, hasC, isNight
+            );
+        } else {
+            if (glassDrawableBack != null && hasBackButton) {
+                glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
+                glassDrawableBack.draw(canvas);
+            }
+            if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu) {
+                glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
+                final int menuDrawAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
+                if (menuDrawAlpha > 0) {
+                    glassDrawableMenu.setAlpha(menuDrawAlpha);
+                    glassDrawableMenu.draw(canvas);
+                    glassDrawableMenu.setAlpha(255);
+                }
             }
         }
 
