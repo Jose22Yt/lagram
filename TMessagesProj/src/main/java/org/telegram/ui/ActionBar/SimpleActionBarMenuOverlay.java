@@ -867,13 +867,6 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     /* Drawing */
 
     @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
-        liquidDriver.cancel();
-        liquidSurface.release();
-    }
-
-    @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (bar == null || content == null) {
             return;
@@ -1136,6 +1129,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        liquidDriver.cancel();
+        liquidSurface.release();
         if (opened || animating) {
             finish();
         }
