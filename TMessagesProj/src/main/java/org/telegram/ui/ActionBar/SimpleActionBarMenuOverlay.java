@@ -569,10 +569,15 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (usingLiquidCombo && liquidSurface.isSupported()) {
             dirtyRect.set(endRect);
             dirtyRect.union(startRect);
-            final ViewParent parent = getParent();
-            if (parent instanceof View) {
-                liquidSurface.captureFrozenBackdrop((View) parent, this, dirtyRect);
-            }
+            liquidSurface.captureFrozenBackdrop(this, dirtyRect, () -> {
+                if (!opened || !usingLiquidCombo) {
+                    return;
+                }
+                if (!animating) {
+                    liquidSurface.freezeFinal();
+                }
+                invalidateDirtyCombo();
+            });
             content.setPivotX(w * 0.5f);
             content.setPivotY(h * 0.5f);
             applyLiquidComboFrame(0f, targetDim);

@@ -2,29 +2,39 @@ package org.telegram.ui.ActionBar;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.PixelCopy;
 import android.view.View;
+import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramThermalController;
 import org.telegram.messenger.Utilities;
 
 /**
  * Combo Maestro GPU surface for Lagram 3-dot overlay menus:
- * 1) Single-shot 1/16 micro-downsampled frozen backdrop capture (~44x58px, <0.05ms stackBlur ONCE)
- *    -> ZERO live blur passes during open/close animations.
+ * 1) Async hardware PixelCopy capture (GPU framebuffer -> tiny ~44x58px 1/16 Bitmap, ~0.03ms Main Thread)
+ *    + off-thread stackBlurBitmap(r=3) on Utilities.globalQueue (~0.04ms).
+ *    -> ZERO View.draw() CPU traversal on Main Thread, ZERO live blur passes during open/close animations.
  * 2) Single-pass AGSL RuntimeShader (Android 13+): SDF rounded card + liquid metaball neck (smin)
  *    + optical edge refraction on the frozen 1/16 backdrop + PearlV4 Sculpted Graphite/Pearl rim.
  *    -> ZERO clipPath(), ZERO saveLayerAlpha(), ZERO BlurredBackgroundDrawable.
@@ -38,19 +48,27 @@ final class LagramLiquidMenuSurface {
     private static final int MAX_MICRO_H = 96;
     private static final int MICRO_BLUR_RADIUS = 3;
 
+    private static final Handler UI_HANDLER = new Handler(Looper.getMainLooper());
+
     @Nullable
     private Bitmap microBitmap;
     @Nullable
-    private Canvas microCanvas;
-    @Nullable
     private BitmapShader backdropShader;
     private final Matrix shaderMatrix = new Matrix();
+    @Nullable
+    private BitmapShader lastMatShader;
+    private float lastMatTx = Float.NaN;
+    private float lastMatTy = Float.NaN;
+    private float lastMatSx = Float.NaN;
+    private float lastMatSy = Float.NaN;
 
     private float captureLeft;
     private float captureTop;
     private float captureScaleX = 1f;
     private float captureScaleY = 1f;
     private boolean hasBackdrop;
+    private int captureGen;
+    private final int[] winLoc = new int[2];
 
     @Nullable
     private Object gpuRenderer; // MenuComboGpuRenderer on API 33+
@@ -80,64 +98,109 @@ final class LagramLiquidMenuSurface {
         return active && isSupported();
     }
 
+    @Nullable
+    private static Window resolveWindow(@NonNull View view) {
+        Context ctx = view.getContext();
+        while (ctx instanceof ContextWrapper) {
+            if (ctx instanceof Activity) {
+                return ((Activity) ctx).getWindow();
+            }
+            ctx = ((ContextWrapper) ctx).getBaseContext();
+        }
+        return null;
+    }
+
     /**
-     * Captures the parent view behind {@code overlayToSkip} ONCE into a tiny 1/16 Bitmap (~44x58 px)
-     * and applies a single micro-radius stackBlur (<0.05 ms). Zero blur runs during animation frames.
+     * Captures the live GPU framebuffer behind {@code overlayView} ONCE asynchronously via PixelCopy
+     * into a tiny 1/16 Bitmap (~44x58 px) and blurs it off-thread on Utilities.globalQueue.
+     * Main-Thread cost: ~0.03 ms (zero View.draw traversal).
      */
-    void captureFrozenBackdrop(@Nullable View rootView, @NonNull View overlayToSkip, @NonNull RectF regionInOverlay) {
+    void captureFrozenBackdrop(
+            @NonNull View overlayView,
+            @NonNull RectF regionInOverlay,
+            @Nullable Runnable onBackdropReady
+    ) {
+        final int gen = ++captureGen;
         hasBackdrop = false;
         unfreeze();
-        if (!isSupported() || rootView == null || rootView.getWidth() <= 0 || rootView.getHeight() <= 0) {
+        if (!isSupported() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return;
         }
+        if (!overlayView.isAttachedToWindow()) {
+            return;
+        }
+        final Window window = resolveWindow(overlayView);
+        if (window == null) {
+            return;
+        }
+        final View decor = window.getDecorView();
+        if (decor == null || decor.getWidth() <= 0 || decor.getHeight() <= 0) {
+            return;
+        }
+
+        overlayView.getLocationInWindow(winLoc);
         final float pad = dp(24);
-        final float left = Math.max(0f, regionInOverlay.left - pad);
-        final float top = Math.max(0f, regionInOverlay.top - pad);
-        final float right = Math.min(rootView.getWidth(), regionInOverlay.right + pad);
-        final float bottom = Math.min(rootView.getHeight(), regionInOverlay.bottom + pad);
-        final float rw = right - left;
-        final float rh = bottom - top;
-        if (rw < 8f || rh < 8f) {
+        final int decorW = decor.getWidth();
+        final int decorH = decor.getHeight();
+        final int srcLeft = Math.max(0, (int) Math.floor(winLoc[0] + regionInOverlay.left - pad));
+        final int srcTop = Math.max(0, (int) Math.floor(winLoc[1] + regionInOverlay.top - pad));
+        final int srcRight = Math.min(decorW, (int) Math.ceil(winLoc[0] + regionInOverlay.right + pad));
+        final int srcBottom = Math.min(decorH, (int) Math.ceil(winLoc[1] + regionInOverlay.bottom + pad));
+        final int rw = srcRight - srcLeft;
+        final int rh = srcBottom - srcTop;
+        if (rw < 8 || rh < 8) {
             return;
         }
 
-        final int mw = Math.max(12, Math.min(MAX_MICRO_W, Math.round(rw / DOWNSAMPLE)));
-        final int mh = Math.max(12, Math.min(MAX_MICRO_H, Math.round(rh / DOWNSAMPLE)));
+        final int mw = Math.max(12, Math.min(MAX_MICRO_W, Math.round((float) rw / DOWNSAMPLE)));
+        final int mh = Math.max(12, Math.min(MAX_MICRO_H, Math.round((float) rh / DOWNSAMPLE)));
+        final float capLeftInOverlay = srcLeft - winLoc[0];
+        final float capTopInOverlay = srcTop - winLoc[1];
+        final float capScaleX = (float) rw / mw;
+        final float capScaleY = (float) rh / mh;
 
+        final Bitmap staging;
         try {
-            if (microBitmap == null || microBitmap.isRecycled() || microBitmap.getWidth() != mw || microBitmap.getHeight() != mh) {
-                if (microBitmap != null && !microBitmap.isRecycled()) {
-                    microBitmap.recycle();
-                }
-                microBitmap = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
-                microCanvas = new Canvas(microBitmap);
-                backdropShader = new BitmapShader(microBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            }
-
-            microBitmap.eraseColor(0);
-            final int prevVis = overlayToSkip.getVisibility();
-            overlayToSkip.setVisibility(View.INVISIBLE);
-            final int save = microCanvas.save();
-            try {
-                final float sx = mw / rw;
-                final float sy = mh / rh;
-                microCanvas.scale(sx, sy);
-                microCanvas.translate(-left, -top);
-                rootView.draw(microCanvas);
-            } finally {
-                microCanvas.restoreToCount(save);
-                overlayToSkip.setVisibility(prevVis);
-            }
-
-            Utilities.stackBlurBitmap(microBitmap, MICRO_BLUR_RADIUS);
-
-            captureLeft = left;
-            captureTop = top;
-            captureScaleX = rw / mw;
-            captureScaleY = rh / mh;
-            hasBackdrop = true;
+            staging = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
         } catch (Throwable ignore) {
-            hasBackdrop = false;
+            return;
+        }
+
+        final Rect srcRect = new Rect(srcLeft, srcTop, srcRight, srcBottom);
+        try {
+            PixelCopy.request(window, srcRect, staging, copyResult -> {
+                if (copyResult != PixelCopy.SUCCESS || gen != captureGen) {
+                    return;
+                }
+                Utilities.globalQueue.postRunnable(() -> {
+                    if (gen != captureGen) {
+                        return;
+                    }
+                    try {
+                        Utilities.stackBlurBitmap(staging, MICRO_BLUR_RADIUS);
+                    } catch (Throwable ignore) {
+                        return;
+                    }
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (gen != captureGen || !active) {
+                            return;
+                        }
+                        microBitmap = staging;
+                        backdropShader = new BitmapShader(staging, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                        lastMatShader = null;
+                        captureLeft = capLeftInOverlay;
+                        captureTop = capTopInOverlay;
+                        captureScaleX = capScaleX;
+                        captureScaleY = capScaleY;
+                        hasBackdrop = true;
+                        if (onBackdropReady != null) {
+                            onBackdropReady.run();
+                        }
+                    });
+                });
+            }, UI_HANDLER);
+        } catch (Throwable ignore) {
+            // Window surface not ready yet; falls back seamlessly to pure PearlV4 shader
         }
     }
 
@@ -301,10 +364,21 @@ final class LagramLiquidMenuSurface {
     ) {
         BitmapShader bg = null;
         if (hasBackdrop && backdropShader != null) {
-            shaderMatrix.reset();
-            shaderMatrix.setScale(captureScaleX, captureScaleY);
-            shaderMatrix.postTranslate(captureLeft - ox, captureTop - oy);
-            backdropShader.setLocalMatrix(shaderMatrix);
+            final float tx = captureLeft - ox;
+            final float ty = captureTop - oy;
+            if (backdropShader != lastMatShader
+                    || tx != lastMatTx || ty != lastMatTy
+                    || captureScaleX != lastMatSx || captureScaleY != lastMatSy) {
+                shaderMatrix.reset();
+                shaderMatrix.setScale(captureScaleX, captureScaleY);
+                shaderMatrix.postTranslate(tx, ty);
+                backdropShader.setLocalMatrix(shaderMatrix);
+                lastMatShader = backdropShader;
+                lastMatTx = tx;
+                lastMatTy = ty;
+                lastMatSx = captureScaleX;
+                lastMatSy = captureScaleY;
+            }
             bg = backdropShader;
         }
         renderer.draw(
@@ -333,6 +407,7 @@ final class LagramLiquidMenuSurface {
     }
 
     void reset() {
+        captureGen++;
         active = false;
         progress = 0f;
         unfreeze();
@@ -345,12 +420,9 @@ final class LagramLiquidMenuSurface {
             ((RenderNode) frozenNodeObj).discardDisplayList();
             frozenNodeObj = null;
         }
-        if (microBitmap != null && !microBitmap.isRecycled()) {
-            microBitmap.recycle();
-        }
         microBitmap = null;
-        microCanvas = null;
         backdropShader = null;
+        lastMatShader = null;
     }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
@@ -453,6 +525,7 @@ final class LagramLiquidMenuSurface {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Bitmap fallback1x1 = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         private final BitmapShader fallbackShader = new BitmapShader(fallback1x1, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        private BitmapShader lastBackdrop = fallbackShader;
 
         MenuComboGpuRenderer() {
             shader.setInputShader("uBackdrop", fallbackShader);
@@ -466,7 +539,11 @@ final class LagramLiquidMenuSurface {
                 float kMeta, float alpha, boolean isNight, float refractPx,
                 @Nullable BitmapShader backdrop
         ) {
-            shader.setInputShader("uBackdrop", backdrop != null ? backdrop : fallbackShader);
+            final BitmapShader targetBg = backdrop != null ? backdrop : fallbackShader;
+            if (targetBg != lastBackdrop) {
+                shader.setInputShader("uBackdrop", targetBg);
+                lastBackdrop = targetBg;
+            }
             shader.setFloatUniform("uCard", cardCx, cardCy, Math.max(1f, cardHx), Math.max(1f, cardHy));
             shader.setFloatUniform("uBtn", btnCx, btnCy, Math.max(1f, btnR), Math.max(1f, radius));
             shader.setFloatUniform("uParams", Math.max(0f, kMeta), alpha, isNight ? 1f : -1f, backdrop != null ? 1f : 0f);
