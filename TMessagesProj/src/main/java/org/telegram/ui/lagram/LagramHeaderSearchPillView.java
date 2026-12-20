@@ -45,6 +45,17 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private final GradientDrawable solidBackground;
     private BlurredBackgroundDrawable blurredBackground;
     private boolean pressedDown;
+    private boolean suppressBackgroundDraw;
+
+    public void setSuppressBackgroundDraw(boolean suppress) {
+        if (this.suppressBackgroundDraw != suppress) {
+            this.suppressBackgroundDraw = suppress;
+            if (getBackground() != null) {
+                getBackground().setAlpha(suppress ? 0 : 255);
+            }
+            invalidate();
+        }
+    }
 
     // Zero-alloc caches for repeated checkUi_searchFieldStyle() calls
     private int lastIconColor = 0;
@@ -134,6 +145,9 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             if (getBackground() != solidBackground) {
                 setBackground(solidBackground);
             }
+        }
+        if (getBackground() != null) {
+            getBackground().setAlpha(suppressBackgroundDraw ? 0 : 255);
         }
         invalidate();
     }

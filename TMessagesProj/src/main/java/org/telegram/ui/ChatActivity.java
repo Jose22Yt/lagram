@@ -11690,15 +11690,26 @@ public class ChatActivity extends BaseFragment implements
                     if (cell != null) {
                         cell.invalidate();
                     }
-                    if (messageFocus.isActive) {
-                        messageFocus.reset();
-                        messageFocus.focusLayout = null;
+                    final Runnable finishScrimCleanup = () -> {
+                        if (messageFocus.isActive) {
+                            messageFocus.reset();
+                            messageFocus.focusLayout = null;
+                        }
+                        setScrimView(null);
+                        scrimViewTask = null;
+                        scrimViewReaction = null;
+                        if (contentView != null) {
+                            contentView.invalidate();
+                        }
+                        if (chatListView != null) {
+                            chatListView.invalidate();
+                        }
+                    };
+                    if (messageFocus.isActive && messageFocus.isDismissing) {
+                        messageFocus.setOnDismissComplete(finishScrimCleanup);
+                    } else {
+                        finishScrimCleanup.run();
                     }
-                    setScrimView(null);
-                    scrimViewTask = null;
-                    scrimViewReaction = null;
-                    contentView.invalidate();
-                    chatListView.invalidate();
                 }
             }
         });
@@ -28976,6 +28987,15 @@ public class ChatActivity extends BaseFragment implements
                 AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
                 AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
             }
+        }
+    }
+
+    @Override
+    public void discardGlassDisplayLists() {
+        super.discardGlassDisplayLists();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
+            scrollableViewNoiseSuppressor.discardDisplayLists();
+            glassEngine.invalidate();
         }
     }
 

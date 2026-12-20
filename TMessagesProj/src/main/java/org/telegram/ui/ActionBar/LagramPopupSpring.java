@@ -176,13 +176,17 @@ public final class LagramPopupSpring {
             spring.start();
         }
 
-        public void cancel() {
+        public void setValue(float value) {
             endAction = null;
             listener = null;
             if (spring.isRunning()) {
                 spring.cancel();
             }
-            holder.setValue(0f);
+            holder.setValue(value);
+        }
+
+        public void cancel() {
+            setValue(0f);
         }
     }
 

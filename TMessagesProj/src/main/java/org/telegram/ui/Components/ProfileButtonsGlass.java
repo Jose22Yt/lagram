@@ -203,6 +203,9 @@ public final class ProfileButtonsGlass {
         return buttonColor;
     }
 
+    private float lastFilterProgress = -1f;
+    private boolean lastFilterBlurOn;
+
     /** 0 over the colored header, 1 over the expanded photo. */
     public void setPhotoProgress(float progress) {
         if (photoProgress != progress && (progress <= 0f || progress >= 1f || Math.abs(photoProgress - progress) >= 0.001f)) {
@@ -210,7 +213,12 @@ public final class ProfileButtonsGlass {
             photoProgress = progress;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && captureCanvas != null) {
                 final boolean blurOn = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
-                setFilter(captureCanvas, blurOn && progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress, photoMatrixScratch)) : null);
+                final boolean boundary = (progress <= 0f && lastFilterProgress > 0f) || (progress >= 1f && lastFilterProgress < 1f);
+                if (lastFilterProgress < 0f || lastFilterBlurOn != blurOn || boundary || Math.abs(progress - lastFilterProgress) >= 0.02f) {
+                    lastFilterProgress = progress;
+                    lastFilterBlurOn = blurOn;
+                    setFilter(captureCanvas, blurOn && progress > 0 ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, progress, photoMatrixScratch)) : null);
+                }
             }
             if (wasPhoto != (progress >= 0.5f)) {
                 updateLinkedColors();
@@ -241,6 +249,8 @@ public final class ProfileButtonsGlass {
     public void onGlassSettingsChanged() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && captureCanvas != null) {
             final boolean blurOn = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
+            lastFilterProgress = photoProgress;
+            lastFilterBlurOn = blurOn;
             setFilter(captureCanvas, blurOn && photoProgress > 0f
                     ? new ColorMatrixColorFilter(lerp(IDENTITY, PHOTO_MATRIX, photoProgress, photoMatrixScratch))
                     : null);

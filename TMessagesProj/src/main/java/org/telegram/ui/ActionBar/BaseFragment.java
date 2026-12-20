@@ -399,9 +399,7 @@ public abstract class BaseFragment {
     }
 
     public void clearViews() {
-        if (simpleGlass != null) {
-            simpleGlass.discardDisplayLists();
-        }
+        discardGlassDisplayLists();
         if (fragmentView != null) {
             ViewGroup parent = (ViewGroup) fragmentView.getParent();
             if (parent != null) {
@@ -645,9 +643,7 @@ public abstract class BaseFragment {
 
     @CallSuper
     public void onFragmentDestroy() {
-        if (simpleGlass != null) {
-            simpleGlass.discardDisplayLists();
-        }
+        discardGlassDisplayLists();
         getConnectionsManager().cancelRequestsForGuid(classGuid);
         getMessagesStorage().cancelTasksForGuid(classGuid);
         isFinished = true;
@@ -966,8 +962,16 @@ public abstract class BaseFragment {
         return LayoutHelper.MATCH_PARENT;
     }
 
+    public void discardGlassDisplayLists() {
+        if (simpleGlass != null) {
+            simpleGlass.discardDisplayLists();
+            glassEngine.invalidate();
+        }
+    }
+
     public void onBecomeFullyHidden() {
         isFullyVisible = false;
+        discardGlassDisplayLists();
         updateSheetsVisibility();
     }
 
@@ -976,7 +980,7 @@ public abstract class BaseFragment {
     }
 
     public void onLowMemory() {
-
+        discardGlassDisplayLists();
     }
 
     public Dialog showDialog(Dialog dialog) {

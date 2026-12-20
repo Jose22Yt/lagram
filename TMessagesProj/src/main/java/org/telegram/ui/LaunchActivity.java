@@ -456,9 +456,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
         flagSecureReason.attach();
-        if (Build.VERSION.SDK_INT >= 31) {
-            getSplashScreen().setOnExitAnimationListener(splashScreenView -> splashScreenView.remove());
-        }
+        LagramBootOptimizer.installSplashExit(this);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 24) {
             AndroidUtilities.isInMultiwindow = isInMultiWindowMode();
@@ -475,6 +473,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
+        LagramBootOptimizer.onLaunchActivityColdStart(this, frameLayout);
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
 
@@ -8790,11 +8789,38 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         org.telegram.ui.lagram.LagramWallpaperBubbleBlur.clearCache();
     }
 
+    private void trimFragmentGlassDisplayLists(INavigationLayout layout, boolean includeTop) {
+        if (layout == null) {
+            return;
+        }
+        java.util.List<BaseFragment> stack = layout.getFragmentStack();
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        final int end = includeTop ? stack.size() : stack.size() - 1;
+        for (int i = 0; i < end; i++) {
+            BaseFragment f = stack.get(i);
+            if (f != null) {
+                f.discardGlassDisplayLists();
+            }
+        }
+    }
+
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             trimLagramMemoryCaches();
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            // Keep the top fragment's glass RenderNodes warm on brief app switches for 0-ms warm resume;
+            // discard all fragments (including top) once Android signals background memory pressure.
+            final boolean includeTop = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND;
+            trimFragmentGlassDisplayLists(actionBarLayout, includeTop);
+            if (AndroidUtilities.isTablet()) {
+                trimFragmentGlassDisplayLists(rightActionBarLayout, includeTop);
+                trimFragmentGlassDisplayLists(layersActionBarLayout, includeTop);
+            }
         }
     }
 

@@ -187,16 +187,25 @@ public class GlassEngine {
             scrollEdgesGenerationId++;
             scrollEdgesCount = Math.max(0, scrollEdgesCount + (isVisible ? 1 : -1));
         });
-        // rows that appear without a scroll, e.g. a loaded page, change what is under the glass too
+        // rows that appear without a scroll, e.g. a loaded page, change what is under the glass too;
+        // during active scrolling, row recycling is already part of the scroll and must respect the blur throttle.
         recyclerListView.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
             @Override
             public void onChildViewAttachedToWindow(@NonNull View view) {
-                otherGenerationId++;
+                if (recyclerListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+                    scrollGenerationId++;
+                } else {
+                    otherGenerationId++;
+                }
             }
 
             @Override
             public void onChildViewDetachedFromWindow(@NonNull View view) {
-                otherGenerationId++;
+                if (recyclerListView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+                    scrollGenerationId++;
+                } else {
+                    otherGenerationId++;
+                }
             }
         });
         recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {

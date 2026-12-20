@@ -233,6 +233,24 @@ public class ItemOptions {
         return this;
     }
 
+    public interface LiquidMorphHost {
+        boolean onShowLiquidCard(
+                @NonNull RectF cardRectInWindow,
+                float cardRadiusPx,
+                @NonNull View cardView,
+                @Nullable Drawable cardBackground,
+                @NonNull ActionBarPopupWindow popupWindow
+        );
+    }
+
+    @Nullable
+    private LiquidMorphHost liquidMorphHost;
+
+    public ItemOptions setLiquidMorphHost(@Nullable LiquidMorphHost host) {
+        this.liquidMorphHost = host;
+        return this;
+    }
+
     // [NEWS-ADS] A softer shadow under the blurred menu (a share of the glass's own); -1 keeps it.
     private float menuGlassShadowAlpha = -1;
     public ItemOptions setMenuGlassShadowAlpha(float alpha) {
@@ -1911,7 +1929,27 @@ public class ItemOptions {
             (int) (offsetX = finalPopupX),
             (int) (offsetY = finalPopupY)
         );
-        if (!(menuFollowsMovingScrim && allowMoveScrim)) {
+        boolean handledByLiquidHost = false;
+        if (liquidMorphHost != null && lastLayout != null && lw > 0 && lh > 0) {
+            final android.graphics.Rect bgPad = new android.graphics.Rect();
+            final Drawable cardBg = lastLayout.getBackground();
+            if (cardBg != null) {
+                cardBg.getPadding(bgPad);
+            }
+            final float cL = finalPopupX + bgPad.left;
+            final float cT = finalPopupY + bgPad.top;
+            final float cR = finalPopupX + lw - bgPad.right;
+            final float cB = finalPopupY + lh - bgPad.bottom;
+            final float cRad = menuGlassRadius > 0 ? menuGlassRadius : dp(18);
+            handledByLiquidHost = liquidMorphHost.onShowLiquidCard(
+                    new RectF(cL, cT, cR, cB),
+                    cRad,
+                    lastLayout,
+                    cardBg,
+                    actionBarPopupWindow
+            );
+        }
+        if (!handledByLiquidHost && !(menuFollowsMovingScrim && allowMoveScrim)) {
             actionBarPopupWindow.startAnimation();
         }
         // [NEWS-ADS] Hidden from its first frame until the card settles.
