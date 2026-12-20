@@ -35,8 +35,8 @@ public final class LagramLiquidSearchSurface {
     public static final float LIQUID_K_DP = 18f;
 
     @Nullable
-    private Object gpuRenderer; // SearchLiquidGpuRenderer on API 33+
-    private boolean gpuFailed;
+    private static Object sharedGpuRenderer; // Shared SearchLiquidGpuRenderer on API 33+ (Main Thread)
+    private static boolean sharedGpuFailed;
 
     private final RectF drawBounds = new RectF();
     private final RectF tmpRect = new RectF();
@@ -138,12 +138,12 @@ public final class LagramLiquidSearchSurface {
         drawBounds.set(minL - pad, minT - pad, maxR + pad, maxB + pad);
         final float spanY = Math.max(1f, maxB - minT);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !gpuFailed && !LagramThermalController.isHot()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !sharedGpuFailed && !LagramThermalController.isHot()) {
             try {
-                if (gpuRenderer == null) {
-                    gpuRenderer = new SearchLiquidGpuRenderer();
+                if (sharedGpuRenderer == null) {
+                    sharedGpuRenderer = new SearchLiquidGpuRenderer();
                 }
-                ((SearchLiquidGpuRenderer) gpuRenderer).draw(
+                ((SearchLiquidGpuRenderer) sharedGpuRenderer).draw(
                         canvas, drawBounds, viewW, Math.max(1f, AndroidUtilities.density),
                         minT, spanY,
                         aCx, aCy, aHx, aHy,
@@ -153,8 +153,8 @@ public final class LagramLiquidSearchSurface {
                 );
                 return;
             } catch (Throwable ignore) {
-                gpuFailed = true;
-                gpuRenderer = null;
+                sharedGpuFailed = true;
+                sharedGpuRenderer = null;
             }
         }
 

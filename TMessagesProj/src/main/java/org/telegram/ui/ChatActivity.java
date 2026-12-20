@@ -478,6 +478,7 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem searchIconItem;
     private ActionBarMenu.LazyItem audioCallIconItem;
     private boolean searchItemVisible;
+    private boolean lagramChannelBottomSearchWasOpen;
     private RadialProgressView progressBar;
     private ActionBarMenuItem.Item addContactItem;
     private ActionBarMenuItem.Item clearHistoryItem;
@@ -29734,14 +29735,28 @@ public class ChatActivity extends BaseFragment implements
             chatActivityEnterView.setFieldFocused(false);
             chatActivityEnterView.setVisibility(View.INVISIBLE);
         } else if (bottomOverlayLinks || forceVisible) {
+            final boolean closingFromSearch = lagramChannelBottomSearchWasOpen;
+            lagramChannelBottomSearchWasOpen = false;
             bottomChannelButtonsLayout.setVisibility(View.VISIBLE);
             chatActivityEnterView.setVisibility(View.INVISIBLE);
+            if (closingFromSearch && chatInputViewsContainer != null) {
+                chatInputViewsContainer.triggerLagramChannelSearchMorph(false, bottomChannelButtonsLayout, searchContainer);
+            }
         } else if (searchItem != null && searchItemVisible) {
             createSearchContainer();
             if (searchContainer == null) {
                 return;
             }
+            final boolean openingFromChannelButtons = !lagramChannelBottomSearchWasOpen
+                    && bottomChannelButtonsLayout != null
+                    && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE;
+            if (openingFromChannelButtons) {
+                lagramChannelBottomSearchWasOpen = true;
+            }
             bottomViewsVisibilityController.setViewVisible(MESSAGE_SEARCH_CONTAINER, true, true);
+            if (openingFromChannelButtons && chatInputViewsContainer != null) {
+                chatInputViewsContainer.triggerLagramChannelSearchMorph(true, bottomChannelButtonsLayout, searchContainer);
+            }
             if (searchCountText != null) {
                 searchCountText.setText("", false);
             }

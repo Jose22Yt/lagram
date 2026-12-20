@@ -1053,7 +1053,19 @@ public class ActionBarMenuItem extends FrameLayout {
         if (popupLayout.getSwipeBack() != null) {
             popupLayout.getSwipeBack().closeForeground(false);
         }
-        popupWindow.startAnimation();
+        final View anchorForLiquid = showSubMenuFrom == null ? this : showSubMenuFrom;
+        final boolean handledByLiquid = animationEnabled && LagramLiquidPopupMorph.attachToShownPopup(
+                null,
+                anchorForLiquid,
+                popupWindow,
+                popupLayout,
+                resourcesProvider,
+                AndroidUtilities.dp(20),
+                true
+        );
+        if (!handledByLiquid) {
+            popupWindow.startAnimation();
+        }
         if (dimMenu > 0) {
             popupWindow.dimBehind(dimMenu);
         }

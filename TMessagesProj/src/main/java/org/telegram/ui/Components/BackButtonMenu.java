@@ -238,7 +238,11 @@ public class BackButtonMenu {
             popupX += location[0];
         }
         int popupY = (int) (backButton.getBottom() - backgroundPaddings.top - AndroidUtilities.dp(1));
-        scrimPopupWindow.showAtLocation(fragmentView, Gravity.LEFT | Gravity.TOP, popupX, popupY);
+        org.telegram.ui.ActionBar.LagramLiquidPopupMorph.showAtLocation(
+                fragmentView, backButton, scrimPopupWindow, layout,
+                fragmentView, Gravity.LEFT | Gravity.TOP, popupX, popupY,
+                resourcesProvider, AndroidUtilities.dp(20), true
+        );
 
 //        try {
 //            fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);

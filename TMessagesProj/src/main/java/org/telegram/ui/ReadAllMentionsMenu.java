@@ -71,7 +71,11 @@ public class ReadAllMentionsMenu {
             x += v.getX() + v.getPaddingLeft();
             y += v.getY() + v.getPaddingTop();
         }
-        scrimPopupWindow.showAtLocation(contentView, Gravity.LEFT | Gravity.TOP, (int) x, (int) y);
+        org.telegram.ui.ActionBar.LagramLiquidPopupMorph.showAtLocation(
+                contentView, mentionButton, scrimPopupWindow, popupWindowLayout,
+                contentView, Gravity.LEFT | Gravity.TOP, (int) x, (int) y,
+                resourcesProvider, AndroidUtilities.dp(20), true
+        );
         return scrimPopupWindow;
     }
 }

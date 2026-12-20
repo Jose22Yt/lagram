@@ -5439,14 +5439,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         final float pH = (float) Math.pow(pmc, 0.92);
                         final float pTop = (float) Math.pow(pmc, 1.25);
 
-                        final float curW = lerp(lagramLiquidPillBRect.width(), lagramLiquidMenuEndRect.width(), pExpand) + ovm * dp(8);
-                        final float curH = lerp(lagramLiquidPillBRect.height(), lagramLiquidMenuEndRect.height(), pH) + ovm * dp(10);
+                        final float curW = lerp(lagramLiquidPillBRect.width(), lagramLiquidMenuEndRect.width(), pExpand);
+                        final float curH = lerp(lagramLiquidPillBRect.height(), lagramLiquidMenuEndRect.height(), pH);
                         final float curL;
                         if (sign > 0f) {
-                            final float curR = lerp(lagramLiquidPillBRect.right, lagramLiquidMenuEndRect.right, pExpand) + ovm * dp(2);
+                            final float curR = lerp(lagramLiquidPillBRect.right, lagramLiquidMenuEndRect.right, pExpand);
                             curL = curR - curW;
                         } else {
-                            curL = lerp(lagramLiquidPillBRect.left, lagramLiquidMenuEndRect.left, pExpand) - ovm * dp(2);
+                            curL = lerp(lagramLiquidPillBRect.left, lagramLiquidMenuEndRect.left, pExpand);
                         }
                         final float curT = lerp(lagramLiquidPillBRect.top, lagramLiquidMenuEndRect.top, pTop);
                         final float cardCx = curL + curW * 0.5f;
@@ -5485,10 +5485,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                     final float pRight = (float) Math.pow(pc, 0.58);
                     final float pLeft = (float) Math.pow(pc, 1.08);
-                    final float curL = lerp(startAL, endAL, pLeft) - ov * dp(5);
-                    final float curR = lerp(startAR, endAR, pRight) + ov * dp(4);
+                    final float curL = lerp(startAL, endAL, pLeft);
+                    final float curR = lerp(startAR, endAR, pRight);
                     final float curCy = lerp(startCy, endCy, pc);
-                    final float curHy = lerp(startHy, endHy, pc) * (1f + ov * 0.12f);
+                    final float curHy = lerp(startHy, endHy, pc);
 
                     final float aCx = (curL + curR) * 0.5f;
                     final float aHx = Math.max(curHy, (curR - curL) * 0.5f);
@@ -7837,10 +7837,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             float endTop;
             if (!opening && fragmentSearchField.getHeight() > 0) {
                 endTop = fragmentSearchField.getTop() + fragmentSearchField.getTranslationY() + fragmentSearchField.getPaddingTop();
-            } else if (fragmentSearchField.getHeight() > 0) {
-                endTop = fragmentSearchField.getTop() - dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)) + fragmentSearchField.getPaddingTop();
             } else if (lagramLiquidPillARect.height() > 0f) {
                 endTop = lagramLiquidPillARect.centerY() - endH * 0.5f;
+            } else if (fragmentSearchField.getHeight() > 0) {
+                endTop = fragmentSearchField.getTop() - dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)) + fragmentSearchField.getPaddingTop();
             } else {
                 endTop = AndroidUtilities.statusBarHeight + dp(8);
             }
@@ -7860,6 +7860,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             fragmentSearchField.setSuppressBackgroundDraw(active);
         }
         if (lagramHeaderSearchPill != null) {
+            if (active) {
+                lagramHeaderSearchPill.cancelPressAnimation();
+            }
             lagramHeaderSearchPill.setSuppressBackgroundDraw(active);
         }
         if (optionsItem != null && optionsItem.getBackground() != null) {
@@ -7947,11 +7950,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItem.setScaleX(1f);
             optionsItem.setScaleY(1f);
         }
+        if (lagramLiquidMenuCardView instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
+            final ActionBarPopupWindow.ActionBarPopupWindowLayout popupCard =
+                    (ActionBarPopupWindow.ActionBarPopupWindowLayout) lagramLiquidMenuCardView;
+            if (active) {
+                popupCard.setBackAlpha(0);
+            } else if (restoreCard) {
+                popupCard.setBackAlpha(255);
+            }
+        }
         if (lagramLiquidMenuCardBg != null) {
             if (active) {
                 lagramLiquidMenuCardBg.setAlpha(0);
             } else if (restoreCard) {
                 lagramLiquidMenuCardBg.setAlpha(255);
+            }
+            if (lagramLiquidMenuCardView != null) {
+                lagramLiquidMenuCardView.invalidate();
             }
         }
         if (lagramLiquidMenuCardView != null && !active && restoreCard) {
@@ -8002,14 +8017,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final float pH = (float) Math.pow(pmc, 0.92);
             final float pTop = (float) Math.pow(pmc, 1.25);
 
-            final float curW = lerp(lagramLiquidPillBRect.width(), lagramLiquidMenuEndRect.width(), pExpand) + ovm * dp(8);
-            final float curH = lerp(lagramLiquidPillBRect.height(), lagramLiquidMenuEndRect.height(), pH) + ovm * dp(10);
+            final float curW = lerp(lagramLiquidPillBRect.width(), lagramLiquidMenuEndRect.width(), pExpand);
+            final float curH = lerp(lagramLiquidPillBRect.height(), lagramLiquidMenuEndRect.height(), pH);
             final float curL;
             if (sign > 0f) {
-                final float curR = lerp(lagramLiquidPillBRect.right, lagramLiquidMenuEndRect.right, pExpand) + ovm * dp(2);
+                final float curR = lerp(lagramLiquidPillBRect.right, lagramLiquidMenuEndRect.right, pExpand);
                 curL = curR - curW;
             } else {
-                curL = lerp(lagramLiquidPillBRect.left, lagramLiquidMenuEndRect.left, pExpand) - ovm * dp(2);
+                curL = lerp(lagramLiquidPillBRect.left, lagramLiquidMenuEndRect.left, pExpand);
             }
             final float curT = lerp(lagramLiquidPillBRect.top, lagramLiquidMenuEndRect.top, pTop);
 
@@ -8133,6 +8148,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (lagramLiquidPillARect.width() > 0f && lagramLiquidOpenRect.width() > 0f) {
                     setLagramLiquidMorphActive(true);
                     final boolean targetShow = show;
+                    final float startP = targetShow ? 0f : 1f;
+                    lagramLiquidSearchSpring.setValue(startP);
+                    applyLagramLiquidSearchFrame(startP);
                     lagramLiquidSearchSpring.animateTo(targetShow ? 1f : 0f, targetShow, this::applyLagramLiquidSearchFrame, () -> {
                         lagramLiquidSearchRaw = targetShow ? 1f : 0f;
                         setLagramLiquidMorphActive(false);

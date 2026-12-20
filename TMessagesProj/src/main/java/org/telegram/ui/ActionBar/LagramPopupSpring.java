@@ -49,11 +49,12 @@ public final class LagramPopupSpring {
     public static final float STIFFNESS_CLOSE = 920f;
     public static final float DAMPING_CLOSE = 0.96f;
 
-    // Dedicated liquid metaball fusion spring (~285ms open so the sculpted neck is clearly visible & satisfying)
-    public static final float STIFFNESS_LIQUID_OPEN = 470f;
-    public static final float DAMPING_LIQUID_OPEN = 0.72f;
-    public static final float STIFFNESS_LIQUID_CLOSE = 780f;
-    public static final float DAMPING_LIQUID_CLOSE = 0.94f;
+    // Dedicated viscous liquid metaball fusion spring (~345ms open / ~260ms close):
+    // clearly noticeable, silky, critically-near-damped organic glide with zero vibration/wobble.
+    public static final float STIFFNESS_LIQUID_OPEN = 320f;
+    public static final float DAMPING_LIQUID_OPEN = 0.92f;
+    public static final float STIFFNESS_LIQUID_CLOSE = 480f;
+    public static final float DAMPING_LIQUID_CLOSE = 0.96f;
 
     // Critically-damped alpha springs (~75ms open / ~95ms close, immune to system animator scale)
     public static final float ALPHA_OPEN_STIFFNESS = 1800f;

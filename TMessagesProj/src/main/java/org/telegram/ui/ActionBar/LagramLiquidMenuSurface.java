@@ -52,6 +52,8 @@ public final class LagramLiquidMenuSurface {
     private static final int MICRO_BLUR_RADIUS = 6;
 
     private static final Handler UI_HANDLER = new Handler(Looper.getMainLooper());
+    @Nullable
+    private static Object sharedComboRenderer; // Shared MenuComboGpuRenderer on API 33+ (Main Thread)
 
     @Nullable
     private Bitmap microBitmap;
@@ -723,7 +725,10 @@ public final class LagramLiquidMenuSurface {
         private void recordNode(int w, int h) {
             try {
                 if (renderer == null) {
-                    renderer = new MenuComboGpuRenderer();
+                    if (sharedComboRenderer == null) {
+                        sharedComboRenderer = new MenuComboGpuRenderer();
+                    }
+                    renderer = (MenuComboGpuRenderer) sharedComboRenderer;
                 }
                 if (cachedNode == null) {
                     cachedNode = new RenderNode("LagramComboCard");

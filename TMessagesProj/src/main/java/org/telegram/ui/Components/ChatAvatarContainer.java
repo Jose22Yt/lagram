@@ -565,7 +565,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         autoDeletePopupWrapper.windowLayout.measure(View.MeasureSpec.makeMeasureSpec(dp(1000), View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(dp(1000), View.MeasureSpec.AT_MOST));
         scrimPopupWindow[0].setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
         scrimPopupWindow[0].getContentView().setFocusableInTouchMode(true);
-        scrimPopupWindow[0].showAtLocation(avatarImageView, 0, (int) (avatarImageView.getX() + getX()), (int) avatarImageView.getY());
+        org.telegram.ui.ActionBar.LagramLiquidPopupMorph.showAtLocation(
+                parentFragment != null ? parentFragment.getFragmentView() : null,
+                avatarImageView, scrimPopupWindow[0], autoDeletePopupWrapper.windowLayout,
+                avatarImageView, 0, (int) (avatarImageView.getX() + getX()), (int) avatarImageView.getY(),
+                resourcesProvider, dp(20), true
+        );
         parentFragment.dimBehindView(true);
         return true;
     }

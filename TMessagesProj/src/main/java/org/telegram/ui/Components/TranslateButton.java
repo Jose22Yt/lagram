@@ -21,7 +21,9 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.ImageSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.graphics.Rect;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -400,11 +402,41 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         popupWindow.setDismissAnimationDuration(220);
         popupWindow.setOutsideTouchable(true);
         popupWindow.setClippingEnabled(true);
-        popupWindow.setAnimationStyle(R.style.PopupContextAnimation);
         popupWindow.setFocusable(true);
         popupWindow.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
         popupWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
-        popupWindow.showAsDropDown(menuView, 0, -menuView.getMeasuredHeight() - dp(8));
+
+        final ViewGroup hostGroup = (fragment != null && fragment.getFragmentView() instanceof ViewGroup)
+                ? (ViewGroup) fragment.getFragmentView() : null;
+        if (hostGroup != null && hostGroup.isAttachedToWindow() && menuView != null && menuView.isAttachedToWindow()) {
+            final int maxW = Math.max(dp(180), hostGroup.getWidth() - dp(16));
+            final int maxH = Math.max(dp(200), hostGroup.getHeight() - dp(32));
+            popupLayout.measure(
+                    MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST),
+                    MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST)
+            );
+            final int lw = popupLayout.getMeasuredWidth();
+            final int lh = popupLayout.getMeasuredHeight();
+            final int[] hostLoc = new int[2];
+            final int[] menuLoc = new int[2];
+            hostGroup.getLocationInWindow(hostLoc);
+            menuView.getLocationInWindow(menuLoc);
+
+            int popupX = menuLoc[0] + menuView.getWidth() - lw + dp(6);
+            popupX = Math.max(hostLoc[0] + dp(8), Math.min(popupX, hostLoc[0] + hostGroup.getWidth() - lw - dp(8)));
+            int popupY = menuLoc[1] + menuView.getHeight() - dp(2);
+            if (popupY + lh > hostLoc[1] + hostGroup.getHeight() - dp(12)) {
+                popupY = Math.max(hostLoc[1] + dp(12), hostLoc[1] + hostGroup.getHeight() - lh - dp(12));
+            }
+            org.telegram.ui.ActionBar.LagramLiquidPopupMorph.showAtLocation(
+                    hostGroup, menuView, popupWindow, popupLayout,
+                    hostGroup, Gravity.TOP | Gravity.LEFT, popupX, popupY,
+                    resourcesProvider, dp(20), true
+            );
+        } else {
+            popupWindow.setAnimationStyle(R.style.PopupContextAnimation);
+            popupWindow.showAsDropDown(menuView, 0, -menuView.getMeasuredHeight() - dp(8));
+        }
     }
 
     public void updateText() {
