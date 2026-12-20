@@ -200,7 +200,7 @@ public class LiquidGlassEffect {
                 final float fadeWidthPx = AndroidUtilities.dpf2(LagramConfig.mbGlassFadeWidthTenths / 10f) * scale;
                 final float fadeOpacity = Math.max(0f, Math.min(1f, LagramConfig.mbGlassFadeOpacityCenti / 100f));
                 final float themeTint = Math.max(0f, Math.min(1f, LagramConfig.mbGlassThemeTint / 100f));
-                final float refractedRimWidthPx = (rimIntensity > 0.001f ? AndroidUtilities.dpf2(1.4f) : 0f) * scale;
+                final float refractedRimWidthPx = (lightAlpha > 0.001f ? (lineWidthPx * 2f) : 0f);
                 final float densityPx = AndroidUtilities.dpf2(1f) * scale;
                 final float cornerScale = Math.max(0.4f, Math.min(1.0f, LagramConfig.mbGlassCornerPercent / 500f));
 

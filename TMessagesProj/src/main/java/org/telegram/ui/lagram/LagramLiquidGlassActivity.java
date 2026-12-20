@@ -157,6 +157,12 @@ public class LagramLiquidGlassActivity extends LagramUniversalSettingsFragment {
         LagramConfig.liquidGlassTuningVersion++;
         scheduleSave();
         refreshPreview(blurChanged);
+        if (simpleActionBar != null) {
+            simpleActionBar.invalidate();
+        }
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
     }
 
     @Override
@@ -1140,11 +1146,11 @@ public class LagramLiquidGlassActivity extends LagramUniversalSettingsFragment {
                     "    }\n" +
                     "    float tintF = uMbC.y;\n" +
                     "    if (tintF > 0.001) {\n" +
-                    "        float3 tC = (uMeta.w > 0.5) ? float3(0.06, 0.075, 0.10) : float3(1.0);\n" +
+                    "        float3 tC = (uMeta.w > 0.5) ? float3(0.17, 0.17, 0.18) : float3(0.95, 0.96, 0.92);\n" +
                     "        float tA = ((uMeta.w > 0.5) ? 0.24 : 0.34) * tintF;\n" +
                     "        rgb = half3(float3(rgb) * (1.0 - tA) + tC * tA);\n" +
                     "    }\n" +
-                    "    float refrW = (uMbC.w > 0.5 && uMbA.w > 0.001) ? uMbC.z * 1.4 : 0.0;\n" +
+                    "    float refrW = (uMbC.w > 0.5 && uMbB.y > 0.001) ? uMbB.x * 2.0 : 0.0;\n" +
                     "    if (refrW > 0.0 && depth < refrW) {\n" +
                     "        float refl = (1.0 - smoothstep(0.0, refrW, depth)) * pow(abs(n.y), 1.4);\n" +
                     "        float peak = float(max(rgb.r, max(rgb.g, rgb.b)));\n" +

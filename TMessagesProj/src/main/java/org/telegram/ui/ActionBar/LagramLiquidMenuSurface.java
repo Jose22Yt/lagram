@@ -567,11 +567,11 @@ public final class LagramLiquidMenuSurface {
                 "        rgb = clamp(rgb * (1.0 - rim * n.x * n.x) + float3(rim * n.y * n.y), 0.0, 1.0);\n" +
                 "        float tintF = uMbC.y;\n" +
                 "        if (tintF > 0.001) {\n" +
-                "            float3 tintC = isNight ? float3(0.06, 0.075, 0.10) : float3(1.0, 1.0, 1.0);\n" +
+                "            float3 tintC = isNight ? float3(0.17, 0.17, 0.18) : float3(0.95, 0.96, 0.92);\n" +
                 "            float tintA = (isNight ? 0.28 : 0.38) * tintF;\n" +
                 "            rgb = rgb * (1.0 - tintA) + tintC * tintA;\n" +
                 "        }\n" +
-                "        float refractedRimW = uMbA.w > 0.001 ? uMbC.z * 1.4 : 0.0;\n" +
+                "        float refractedRimW = uMbB.y > 0.001 ? uMbB.x * 2.0 : 0.0;\n" +
                 "        if (refractedRimW > 0.0 && depth < refractedRimW) {\n" +
                 "            float vertical = pow(abs(n.y), 1.4);\n" +
                 "            float reflection = (1.0 - smoothstep(0.0, refractedRimW, depth)) * vertical;\n" +
