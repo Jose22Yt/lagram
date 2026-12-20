@@ -7846,9 +7846,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void showSearch(boolean show, boolean startFromDownloads, boolean animated, boolean forceNotOnlyDialogs) {
+        final boolean searchStateChanged = (show != searchIsShowed);
         animatorSearchVisible.setValue(show, animated);
         if (useLagramHeaderPills && lagramLiquidSearchOverlay != null && lagramHeaderSearchPill != null && fragmentSearchField != null) {
-            if (animated && fragmentView != null && fragmentView.isAttachedToWindow() && fragmentView.getWidth() > 0) {
+            if (!animated) {
+                lagramLiquidSearchSpring.setValue(show ? 1f : 0f);
+                lagramLiquidSearchRaw = show ? 1f : 0f;
+                setLagramLiquidMorphActive(false);
+            } else if (searchStateChanged && fragmentView != null && fragmentView.isAttachedToWindow() && fragmentView.getWidth() > 0) {
                 captureLagramLiquidSearchRects(show);
                 if (lagramLiquidPillARect.width() > 0f && lagramLiquidOpenRect.width() > 0f) {
                     setLagramLiquidMorphActive(true);
@@ -7858,10 +7863,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         setLagramLiquidMorphActive(false);
                     });
                 }
-            } else {
-                lagramLiquidSearchSpring.setValue(show ? 1f : 0f);
-                lagramLiquidSearchRaw = show ? 1f : 0f;
-                setLagramLiquidMorphActive(false);
             }
         }
 

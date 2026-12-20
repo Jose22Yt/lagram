@@ -2281,12 +2281,16 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final float sk = s * (1f - a);
 
         final float titleFadeS = lagramLiquidSearchActive ? Math.min(1f, s / 0.34f) : s;
-        final float titleAlpha = (1f - titleFadeS) * (1f - a) * titlesAlpha;
-        final float titleScale = lagramLiquidSearchActive ? (1f - 0.14f * s) : lerp(1f, 0.94f, Math.max(s, a));
+        final float titleFadeA = lagramLiquidActionModeActive ? Math.min(1f, a / 0.34f) : a;
+        final float titleAlpha = (1f - titleFadeS) * (1f - titleFadeA) * titlesAlpha;
+        final float liquidTitleP = lagramLiquidSearchActive ? s : (lagramLiquidActionModeActive ? a : 0f);
+        final float titleScale = (lagramLiquidSearchActive || lagramLiquidActionModeActive)
+                ? (1f - 0.14f * liquidTitleP)
+                : lerp(1f, 0.94f, Math.max(s, a));
         setAlphaAndVisibility(titleLayout, titleAlpha);
         titleLayout.setScaleX(titleScale);
         titleLayout.setScaleY(titleScale);
-        titleLayout.setTranslationX(lagramLiquidSearchActive ? dp(20) * s : 0f);
+        titleLayout.setTranslationX((lagramLiquidSearchActive || lagramLiquidActionModeActive) ? dp(20) * liquidTitleP : 0f);
 
         applyDoneButtonFactors();
         if (menu != null) {

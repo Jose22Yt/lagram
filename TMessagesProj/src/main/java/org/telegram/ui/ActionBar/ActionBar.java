@@ -1048,7 +1048,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             } else {
                 AndroidUtilities.setLightStatusBar((Activity) getContext(), true);
             }
-            triggerLagramLiquidHeaderMorph(true, false);
+            triggerLagramLiquidHeaderMorph(true);
             if (actionModeAnimation != null) {
                 actionModeAnimation.cancel();
             }
@@ -1111,6 +1111,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 backButtonImageView.setBackgroundDrawable(Theme.createSelectorDrawable(itemsActionModeBackgroundColor));
             }
         } else {
+            lagramLiquidHeaderSpring.setValue(1f);
+            lagramLiquidHeaderRaw = 1f;
+            lagramLiquidHeaderActive = false;
             actionMode.setAlpha(1.0f);
             if (hidingViews != null) {
                 for (int a = 0; a < hidingViews.length; a++) {
@@ -1214,7 +1217,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         } else {
             AndroidUtilities.setLightStatusBar((Activity) getContext(), true);
         }
-        triggerLagramLiquidHeaderMorph(false, false);
+        triggerLagramLiquidHeaderMorph(false);
         if (actionModeAnimation != null) {
             actionModeAnimation.cancel();
         }
@@ -1360,9 +1363,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     public void onSearchFieldVisibilityChanged(boolean visible) {
+        final boolean stateChanged = (visible != isSearchFieldVisible);
         isSearchFieldVisible = visible;
         checkMenuItemsWidth();
-        triggerLagramLiquidHeaderMorph(visible, true);
+        if (stateChanged) {
+            triggerLagramLiquidHeaderMorph(visible);
+        }
         if (searchVisibleAnimator != null) {
             searchVisibleAnimator.cancel();
         }
@@ -2384,12 +2390,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private final LagramLiquidSearchSurface lagramLiquidHeaderSurface = new LagramLiquidSearchSurface();
     private float lagramLiquidHeaderRaw;
     private boolean lagramLiquidHeaderActive;
-    private boolean lagramLiquidHeaderIsSearch;
     private float lagramLiquidCenterStartL, lagramLiquidCenterStartR;
     private float lagramLiquidMenuStartL, lagramLiquidMenuStartR;
     private boolean lagramLiquidHasMenuStart;
+    private float lagramLiquidBackExtraStart;
 
-    private void triggerLagramLiquidHeaderMorph(boolean open, boolean isSearch) {
+    private void triggerLagramLiquidHeaderMorph(boolean open) {
         if (glassDrawable == null || glassOnlyBack || !drawGlassTitle || doNotDrawCenterGlass || getWidth() <= 0 || !isAttachedToWindow()) {
             lagramLiquidHeaderSpring.setValue(open ? 1f : 0f);
             lagramLiquidHeaderRaw = open ? 1f : 0f;
@@ -2420,7 +2426,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 lagramLiquidHasMenuStart = false;
             }
         }
-        lagramLiquidHeaderIsSearch = isSearch;
+        if (open) {
+            lagramLiquidBackExtraStart = separatedChatHeader ? chatHeaderBadge.getExtraWidth() : 0f;
+        }
         lagramLiquidHeaderActive = true;
         final float target = open ? 1f : 0f;
         lagramLiquidHeaderSpring.animateTo(target, open, progress -> {
@@ -2637,13 +2645,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
-        final float headerExpandFactor = Math.max(searchFactor, actionModeFactor);
         final boolean liquidHeaderMorph = lagramLiquidHeaderActive
                 && glassDrawable != null
                 && !glassOnlyBack
                 && drawGlassTitle
                 && !doNotDrawCenterGlass
                 && getWidth() > 0;
+        final float headerExpandFactor = liquidHeaderMorph
+                ? Math.max(0f, Math.min(1f, lagramLiquidHeaderRaw))
+                : Math.max(searchFactor, actionModeFactor);
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
@@ -2698,7 +2708,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final float cy = (t + b) * 0.5f;
             final float hy = s * 0.5f;
 
-            final float backExtra = chatHeaderBackExtraWidth();
+            final float backExtra = lagramLiquidBackExtraStart;
             final float endL = (hasBackButton ? (s + p * 2) : p);
             final float endR = getWidth() - p;
             final float startAL = lagramLiquidCenterStartL;
