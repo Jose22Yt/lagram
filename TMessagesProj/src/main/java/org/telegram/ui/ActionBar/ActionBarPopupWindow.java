@@ -591,7 +591,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(12), dp(12), lagramFlatBgPaint);
                     } else {
                         backgroundDrawable.draw(canvas);
-                        if (isNinePatchPopupBg && popupGs.isLiquidGlassEnabled) {
+                        if (false && isNinePatchPopupBg && popupGs.isLiquidGlassEnabled) {
                             final float rimScale = Math.max(0f, Math.min(2f, org.telegram.messenger.LagramConfig.glassTopBottomWhiteRim / 100f));
                             if (rimScale > 0.005f) {
                                 if (lagramPopupRimRenderer == null) {

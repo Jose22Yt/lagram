@@ -244,20 +244,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             AndroidUtilities.removeFromParent(content);
             addView(content, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
-        if (glass == null || glassBar != bar) {
-            // one glass per host (its own source), each owned by this view; the one of another host is put away
+        if (glass != null || glassBar != bar) {
+            // Lagram: 3-dot overlay menus use solid native surface (no blur/PearlV4)
             if (glass != null) {
                 glass.clearReservedBounds();
                 glass.setBounds(0, 0, 0, 0);
             }
-            glass = glasses.get(bar);
-            if (glass == null) {
-                glass = bar.createMenuGlass(this);
-                if (glass != null) {
-                    glass.setColorProvider(glassColors);
-                    glasses.put(bar, glass);
-                }
-            }
+            glass = null;
             glassBar = bar;
         }
         final ViewParent parent = getParent();

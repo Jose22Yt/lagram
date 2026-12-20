@@ -33520,12 +33520,7 @@ public class ChatActivity extends BaseFragment implements
 
             updateScrimSourceBitmap();
 
-            BlurredBackgroundDrawable messageMenuGlass = scrimBlur3Factory.create(popupLayout, true)
-                .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
-                .setRadius(dp(12))
-                .setPadding(dp(8));
-            messageMenuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
-            popupLayout.setBackground(messageMenuGlass);
+            // Lagram: message options card keeps native solid submenu background (no blur/PearlV4)
 
             boolean addGap = false;
 
@@ -47719,13 +47714,9 @@ public class ChatActivity extends BaseFragment implements
 
             scrimPopupContainerLayout.setClipToOutline(true);
             scrimPopupContainerLayout.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(12)));
-            BlurredBackgroundDrawable scrimPopupGlass = scrimBlur3Factory.create(scrimPopupContainerLayout, true)
-                .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourceProvider))
-                .setRadius(dp(12))
-                .setPadding(dp(8))
-                .setHasPadding(true);
-            scrimPopupGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
-            scrimPopupContainerLayout.setBackground(scrimPopupGlass);
+            Drawable scrimPopupSolidBg = getParentActivity().getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
+            scrimPopupSolidBg.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground), PorterDuff.Mode.MULTIPLY));
+            scrimPopupContainerLayout.setBackground(scrimPopupSolidBg);
 
             float bottom = reactionsLayoutInBubble.y + button.y + AndroidUtilities.dp(28);
             float left = reactionsLayoutInBubble.x + button.x;
