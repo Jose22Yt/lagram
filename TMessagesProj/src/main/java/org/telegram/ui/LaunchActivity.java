@@ -463,7 +463,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (Build.VERSION.SDK_INT >= 24) {
             AndroidUtilities.isInMultiwindow = isInMultiWindowMode();
         }
-        Theme.createCommonChatResources();
+        // Defer chat-only paints & wallpaper decode until after Frame 0 (DialogsActivity does not use Theme.chat_*).
         Theme.createDialogsResources(this);
         if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.appLocked) {
             SharedConfig.lastPauseTime = (int) (SystemClock.elapsedRealtime() / 1000);
@@ -544,7 +544,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         });
         actionBarLayout.setDelegate(this);
-        Theme.loadWallpaper(true);
+        AndroidUtilities.runOnUIThread(() -> {
+            Theme.createCommonChatResources();
+            Theme.loadWallpaper(true);
+        }, 350);
 
         checkCurrentAccount();
         updateCurrentConnectionState(currentAccount);
