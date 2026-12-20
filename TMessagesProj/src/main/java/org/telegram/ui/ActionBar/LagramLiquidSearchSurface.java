@@ -246,12 +246,18 @@ public final class LagramLiquidSearchSurface {
                 "    }\n" +
                 "\n" +
                 "    float depth = max(0.0, -d) * invDen;\n" +
+                "    float t = clamp((p.y - uShade.y) / max(1.0, uShade.z), 0.0, 1.0);\n" +
+                "    if (depth > 24.0) {\n" +
+                "        float level = isNight ? (41.0 - 7.0 * t) : (247.0 - 7.0 * t);\n" +
+                "        float3 rgb = isNight ? clamp(float3(level, level + 2.0, level + 5.0) / 255.0, 0.0, 1.0)\n" +
+                "                             : clamp(float3(level - 1.0, level, level + 2.0) / 255.0, 0.0, 1.0);\n" +
+                "        return half4(half3(rgb * cov), half(cov));\n" +
+                "    }\n" +
                 "    float eps = uDensity;\n" +
                 "    float2 grad = float2(mapAll(p + float2(eps, 0.0)) - d, mapAll(p + float2(0.0, eps)) - d);\n" +
                 "    float2 n = normalize(grad + float2(1e-5));\n" +
                 "    float top = clamp(-n.y, 0.0, 1.0);\n" +
                 "    float side = abs(n.x);\n" +
-                "    float t = clamp((p.y - uShade.y) / max(1.0, uShade.z), 0.0, 1.0);\n" +
                 "    float xNorm = clamp((p.x - uViewW * 0.5) / max(1.0, uViewW * 0.5), -1.0, 1.0);\n" +
                 "    float bias = 1.0 - 0.22 * xNorm;\n" +
                 "\n" +

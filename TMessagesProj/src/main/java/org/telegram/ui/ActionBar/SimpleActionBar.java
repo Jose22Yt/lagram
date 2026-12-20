@@ -589,7 +589,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
             final float neckEnv = (float) Math.sin(pc * Math.PI);
             final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
-            final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
+            final float kAB = hasB ? liquidK * 1.45f * neckEnv : 0f;
             final float kAC = liquidHasBack ? liquidK * 0.38f * neckEnv : 0f;
             final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
 
@@ -639,7 +639,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
             final float neckEnv = (float) Math.sin(pc * Math.PI);
             final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
-            final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
+            final float kAB = hasB ? liquidK * 1.45f * neckEnv : 0f;
             final float kAC = liquidHasBack ? liquidK * 0.35f * neckEnv : 0f;
             final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
 

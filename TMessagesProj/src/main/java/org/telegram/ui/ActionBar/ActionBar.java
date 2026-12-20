@@ -2759,7 +2759,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             final float neckEnv = (float) Math.sin(pc * Math.PI);
             final float liquidK = dp(LagramLiquidSearchSurface.LIQUID_K_DP);
-            final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
+            final float kAB = hasB ? liquidK * 1.45f * neckEnv : 0f;
             final float kAC = hasC ? liquidK * 0.36f * neckEnv : 0f;
             final boolean isNight = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
 
