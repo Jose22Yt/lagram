@@ -288,7 +288,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         if (opened) {
             opened = false;
-            if (animated && isAttachedToWindow() && isLaidOut()) {
+            if (animated && !pendingOpenJelly && isAttachedToWindow() && isLaidOut()) {
                 startAnimation();
                 return;
             }
@@ -439,13 +439,14 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         content.setBackground(cardBg);
         content.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         content.setClipToOutline(true);
+        LagramPopupSpring.cancel(content);
         content.setElevation(dp(10));
         content.setTranslationX(0);
         content.setTranslationY(0);
         content.setAlpha(0f);
         // the items are out of the view tree while closed: a theme switch since the last open has not reached them
         ThemeBind.updateTree(content, false);
-        ItemOptions.setGapBackgroundColor(content, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, bar.getMenuResourcesProvider()), 0.06f));
+        ItemOptions.setGapBackgroundColor(content, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, rp), 0.06f));
         content.updateRadialSelectors();
         final PopupSwipeBackLayout swipeBack = content.getSwipeBack();
         if (swipeBack != null) {
@@ -463,7 +464,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                     // the padding of the popup's background: the rows go to the edges of the glass as on the main page
                     takeOffPopupLook(page, dp(5));
                     ThemeBind.updateTree(page, false);
-                    ItemOptions.setGapBackgroundColor(page, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, bar.getMenuResourcesProvider()), 0.06f));
+                    ItemOptions.setGapBackgroundColor(page, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, rp), 0.06f));
                 }
             }
         }

@@ -86,6 +86,7 @@ public class ActionBarPopupWindow extends PopupWindow {
     private boolean animationEnabled = true;
     private int dismissAnimationDuration = 150;
     private boolean isClosingAnimated;
+    private boolean closingLockedNotifications;
     private int currentAccount = UserConfig.selectedAccount;
     private boolean pauseNotifications;
     private long outEmptyTime = -1;
@@ -1027,8 +1028,8 @@ public class ActionBarPopupWindow extends PopupWindow {
             }
         }
 
-        final int mw = content.getMeasuredWidth();
-        final int mh = content.getMeasuredHeight();
+        final int mw = content.getWidth() > 0 ? content.getWidth() : content.getMeasuredWidth();
+        final int mh = content.getHeight() > 0 ? content.getHeight() : content.getMeasuredHeight();
         final boolean anchorRight = !LocaleController.isRTL;
         content.setPivotX(anchorRight ? Math.max(0, mw - dp(22)) : dp(22));
         content.setPivotY(content.shownFromBottom ? mh : 0f);
@@ -1039,7 +1040,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     public void startAnimation() {
         if (animationEnabled) {
-            if (windowAnimatorSet != null) {
+            if (windowAnimatorSet != null || isClosingAnimated) {
                 return;
             }
 
@@ -1093,29 +1094,45 @@ public class ActionBarPopupWindow extends PopupWindow {
     }
 
     public void dismiss(boolean animated) {
+        if (animated && isClosingAnimated) {
+            return;
+        }
         setFocusable(false);
         dismissDim();
         if (windowAnimatorSet != null) {
-            if (animated && isClosingAnimated) {
-                return;
-            }
+            windowAnimatorSet.removeAllListeners();
             windowAnimatorSet.cancel();
             windowAnimatorSet = null;
         }
-        isClosingAnimated = false;
+        if (isClosingAnimated) {
+            isClosingAnimated = false;
+            if (closingLockedNotifications) {
+                closingLockedNotifications = false;
+                notificationsLocker.unlock();
+            }
+        }
         if (animationEnabled && animated) {
-            isClosingAnimated = true;
             ViewGroup viewGroup = (ViewGroup) getContentView();
             ActionBarPopupWindowLayout content = null;
             if (viewGroup instanceof ActionBarPopupWindowLayout) {
                 content = (ActionBarPopupWindowLayout) viewGroup;
-            } else {
+            } else if (viewGroup != null) {
                 for (int i = 0; i < viewGroup.getChildCount(); i++) {
                     if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
                         content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
                     }
                 }
             }
+            final View animTarget = content != null ? content : viewGroup;
+            if (animTarget == null) {
+                try {
+                    super.dismiss();
+                } catch (Exception ignore) {
+                }
+                unregisterListener();
+                return;
+            }
+            isClosingAnimated = true;
             if (content != null) {
                 if (content.itemAnimators != null && !content.itemAnimators.isEmpty()) {
                     for (int a = 0, N = content.itemAnimators.size(); a < N; a++) {
@@ -1126,7 +1143,6 @@ public class ActionBarPopupWindow extends PopupWindow {
                     content.itemAnimators.clear();
                 }
             }
-            final View animTarget = content != null ? content : viewGroup;
             final boolean fromBottom = content != null && content.shownFromBottom;
             final boolean anchorRight = !LocaleController.isRTL;
             if (outEmptyTime > 0) {
@@ -1146,12 +1162,14 @@ public class ActionBarPopupWindow extends PopupWindow {
                         } catch (Exception ignore) {
                         }
                         unregisterListener();
-                        if (pauseNotifications) {
+                        if (closingLockedNotifications) {
+                            closingLockedNotifications = false;
                             notificationsLocker.unlock();
                         }
                     }
                 });
-                if (pauseNotifications) {
+                if (pauseNotifications && !closingLockedNotifications) {
+                    closingLockedNotifications = true;
                     notificationsLocker.lock();
                 }
                 windowAnimatorSet.start();
@@ -1160,7 +1178,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                 final int ah = animTarget.getHeight() > 0 ? animTarget.getHeight() : animTarget.getMeasuredHeight();
                 animTarget.setPivotX(anchorRight ? Math.max(0, aw - dp(22)) : dp(22));
                 animTarget.setPivotY(fromBottom ? ah : 0f);
-                if (pauseNotifications) {
+                if (pauseNotifications && !closingLockedNotifications) {
+                    closingLockedNotifications = true;
                     notificationsLocker.lock();
                 }
                 // 100% autonomous Choreographer SpringAnimation close (immune to system animator scale)
@@ -1173,7 +1192,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                     } catch (Exception ignore) {
                     }
                     unregisterListener();
-                    if (pauseNotifications) {
+                    if (closingLockedNotifications) {
+                        closingLockedNotifications = false;
                         notificationsLocker.unlock();
                     }
                 });

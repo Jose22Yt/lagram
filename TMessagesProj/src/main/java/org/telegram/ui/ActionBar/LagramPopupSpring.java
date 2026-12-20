@@ -56,7 +56,6 @@ public final class LagramPopupSpring {
         @Nullable View dimView;
         float dimMaxAlpha;
         @Nullable Runnable pendingEndAction;
-        int endToken;
 
         Holder(@NonNull View target) {
             sx = new SpringAnimation(target, DynamicAnimation.SCALE_X, 1f).setMinimumVisibleChange(0.002f);
@@ -75,6 +74,11 @@ public final class LagramPopupSpring {
                 if (canceled) {
                     return;
                 }
+                if (dimView != null) {
+                    float clamped = value < 0f ? 0f : (value > 1f ? 1f : value);
+                    dimView.setAlpha(clamped * dimMaxAlpha);
+                    dimView = null;
+                }
                 final Runnable r = pendingEndAction;
                 pendingEndAction = null;
                 if (r != null) {
@@ -85,7 +89,7 @@ public final class LagramPopupSpring {
 
         void cancelAll() {
             pendingEndAction = null;
-            endToken++;
+            dimView = null;
             if (sx.isRunning()) sx.cancel();
             if (sy.isRunning()) sy.cancel();
             if (tx.isRunning()) tx.cancel();
@@ -121,7 +125,6 @@ public final class LagramPopupSpring {
         h.dimView = dimView;
         h.dimMaxAlpha = dimMaxAlpha;
         h.pendingEndAction = onAlphaSettled;
-        h.endToken++;
 
         final float sx0 = hot ? HOT_S : OPEN_SX;
         final float sy0 = hot ? HOT_S : OPEN_SY;
@@ -170,7 +173,6 @@ public final class LagramPopupSpring {
         h.dimView = dimView;
         h.dimMaxAlpha = dimMaxAlpha;
         h.pendingEndAction = onClosed;
-        h.endToken++;
 
         final float txEnd = dp(anchorRight ? 8 : -8);
         final float tyEnd = dp(fromBottom ? 10 : -10);
