@@ -2720,11 +2720,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             final float pRight = (float) Math.pow(pc, 0.62);
             final float pLeft = (float) Math.pow(pc, 0.96);
-            final float curL = lerp(startAL, endL, pLeft) - ov * dp(5);
-            final float curR = lerp(startAR, endR, pRight) + ov * dp(4);
+            final float curL = lerp(startAL, endL, pLeft);
+            final float curR = lerp(startAR, endR, pRight);
             final float aCx = (curL + curR) * 0.5f;
             final float aHx = Math.max(hy, (curR - curL) * 0.5f);
-            final float aHy = hy * (1f + ov * 0.12f);
+            final float aHy = hy;
 
             float bCx = 0f, bHx = 0f, bHy = 0f;
             final boolean actionModeKeepsMenu = !isSearchFieldVisible && actionModeVisible && glassDrawableMenu != null && menuWidth > 0 && !doNotDrawGlassMenu;

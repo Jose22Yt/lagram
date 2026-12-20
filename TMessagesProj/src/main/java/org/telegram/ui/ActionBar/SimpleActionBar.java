@@ -564,11 +564,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float endAR = getWidth() - p;
 
             final float pLeft = (float) Math.pow(pc, 0.82);
-            final float curL = lerp(startAL, endAL, pLeft) - ov * dp(5);
-            final float curR = lerp(startAR, endAR, pc) + ov * dp(3);
+            final float curL = lerp(startAL, endAL, pLeft);
+            final float curR = lerp(startAR, endAR, pc);
             final float aCx = (curL + curR) * 0.5f;
             final float aHx = Math.max(half, (curR - curL) * 0.5f);
-            final float aHy = half * (1f + ov * 0.12f);
+            final float aHy = half;
 
             float bCx = 0f, bHx = 0f, bHy = 0f;
             final boolean hasB = lagramLiquidHasTitleStart && lagramLiquidTitleStartRect.width() > 0f;
@@ -613,11 +613,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final float endW = Math.max(modeW, half * 2f);
             final float rightEdge = getWidth() - p - getDoneButtonSpace(false);
             final float curW = lerp(startW, endW, (float) Math.pow(pc, 0.84));
-            final float curL = rightEdge - curW - ov * dp(4);
-            final float curR = rightEdge + ov * dp(2.5f);
+            final float curL = rightEdge - curW;
+            final float curR = rightEdge;
             final float aCx = (curL + curR) * 0.5f;
             final float aHx = Math.max(half, (curR - curL) * 0.5f);
-            final float aHy = half * (1f + ov * 0.12f);
+            final float aHy = half;
 
             float bCx = 0f, bHx = 0f, bHy = 0f;
             final boolean hasB = lagramLiquidHasTitleStart && lagramLiquidTitleStartRect.width() > 0f;

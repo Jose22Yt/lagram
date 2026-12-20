@@ -1930,21 +1930,24 @@ public class ItemOptions {
             (int) (offsetY = finalPopupY)
         );
         boolean handledByLiquidHost = false;
-        if (liquidMorphHost != null && lastLayout != null && lw > 0 && lh > 0) {
+        final View morphCardView = (layout != null && layout.getBackground() != null) ? layout : lastLayout;
+        if (liquidMorphHost != null && morphCardView != null && lw > 0 && lh > 0) {
+            final int[] winLoc = new int[2];
+            container.getLocationInWindow(winLoc);
             final android.graphics.Rect bgPad = new android.graphics.Rect();
-            final Drawable cardBg = lastLayout.getBackground();
+            final Drawable cardBg = morphCardView.getBackground();
             if (cardBg != null) {
                 cardBg.getPadding(bgPad);
             }
-            final float cL = finalPopupX + bgPad.left;
-            final float cT = finalPopupY + bgPad.top;
-            final float cR = finalPopupX + lw - bgPad.right;
-            final float cB = finalPopupY + lh - bgPad.bottom;
+            final float cL = winLoc[0] + finalPopupX + bgPad.left;
+            final float cT = winLoc[1] + finalPopupY + bgPad.top;
+            final float cR = winLoc[0] + finalPopupX + lw - bgPad.right;
+            final float cB = winLoc[1] + finalPopupY + lh - bgPad.bottom;
             final float cRad = menuGlassRadius > 0 ? menuGlassRadius : dp(18);
             handledByLiquidHost = liquidMorphHost.onShowLiquidCard(
                     new RectF(cL, cT, cR, cB),
                     cRad,
-                    lastLayout,
+                    morphCardView,
                     cardBg,
                     actionBarPopupWindow
             );

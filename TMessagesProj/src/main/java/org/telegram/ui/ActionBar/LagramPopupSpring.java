@@ -50,8 +50,8 @@ public final class LagramPopupSpring {
     public static final float DAMPING_CLOSE = 0.96f;
 
     // Dedicated liquid metaball fusion spring (~285ms open so the sculpted neck is clearly visible & satisfying)
-    public static final float STIFFNESS_LIQUID_OPEN = 470f;
-    public static final float DAMPING_LIQUID_OPEN = 0.72f;
+    public static final float STIFFNESS_LIQUID_OPEN = 540f;
+    public static final float DAMPING_LIQUID_OPEN = 0.90f;
     public static final float STIFFNESS_LIQUID_CLOSE = 780f;
     public static final float DAMPING_LIQUID_CLOSE = 0.94f;
 
