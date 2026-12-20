@@ -72,7 +72,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
-    private static DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
+    static final DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
     // Lagram 01 Liquid Jelly native GPU dual-spring constants (exact match to visual reference)
     static final float JELLY_OPEN_SX = 0.22f;
     static final float JELLY_OPEN_SY = 0.14f;
@@ -1296,6 +1296,29 @@ public class ActionBarPopupWindow extends PopupWindow {
             }
             windowAnimatorSet.start();
         } else {
+            View cv = getContentView();
+            if (cv != null) {
+                cancelLiquidJellySprings(cv);
+                cv.setScaleX(1.0f);
+                cv.setScaleY(1.0f);
+                cv.setTranslationX(0.0f);
+                cv.setTranslationY(0.0f);
+                cv.setAlpha(1.0f);
+                if (cv instanceof ViewGroup) {
+                    ViewGroup vg = (ViewGroup) cv;
+                    for (int i = 0; i < vg.getChildCount(); i++) {
+                        View child = vg.getChildAt(i);
+                        if (child instanceof ActionBarPopupWindowLayout) {
+                            cancelLiquidJellySprings(child);
+                            child.setScaleX(1.0f);
+                            child.setScaleY(1.0f);
+                            child.setTranslationX(0.0f);
+                            child.setTranslationY(0.0f);
+                            child.setAlpha(1.0f);
+                        }
+                    }
+                }
+            }
             try {
                 super.dismiss();
             } catch (Exception ignore) {

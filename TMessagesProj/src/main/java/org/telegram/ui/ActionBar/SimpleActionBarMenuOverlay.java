@@ -449,7 +449,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         content.setElevation(dp(10));
         content.setTranslationX(0);
         content.setTranslationY(0);
-        content.setAlpha(1f);
+        content.setAlpha(0f);
         // the items are out of the view tree while closed: a theme switch since the last open has not reached them
         ThemeBind.updateTree(content, false);
         ItemOptions.setGapBackgroundColor(content, Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, bar.getMenuResourcesProvider()), 0.06f));
@@ -535,7 +535,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final long alphaDur = hot ? ActionBarPopupWindow.JELLY_ALPHA_HOT_MS : ActionBarPopupWindow.JELLY_ALPHA_OPEN_MS;
         content.animate().cancel();
         content.animate().alpha(1f).setDuration(alphaDur)
-            .setInterpolator(new android.view.animation.DecelerateInterpolator())
+            .setInterpolator(ActionBarPopupWindow.decelerateInterpolator)
             .withEndAction(() -> {
                 if (opened) {
                     setAnimating(false);
