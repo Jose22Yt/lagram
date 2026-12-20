@@ -135,6 +135,16 @@ public class ActionBarPopupWindow extends PopupWindow {
         void onDispatchKeyEvent(KeyEvent keyEvent);
     }
 
+    public interface LiquidMorphCallback {
+        void onDismissAnimated(Runnable onFinished);
+    }
+
+    private LiquidMorphCallback liquidMorphCallback;
+
+    public void setLiquidMorphCallback(LiquidMorphCallback callback) {
+        this.liquidMorphCallback = callback;
+    }
+
     public static class ActionBarPopupWindowLayout extends FrameLayout {
         public final static int FLAG_USE_SWIPEBACK = 1;
         public final static int FLAG_SHOWN_FROM_BOTTOM = 2;
@@ -1215,6 +1225,28 @@ public class ActionBarPopupWindow extends PopupWindow {
             }
             final boolean fromBottom = hasCustomPivot ? customFromBottom : (content != null && content.shownFromBottom);
             final boolean anchorRight = hasCustomPivot ? customAnchorRight : !LocaleController.isRTL;
+            if (liquidMorphCallback != null) {
+                final LiquidMorphCallback cb = liquidMorphCallback;
+                liquidMorphCallback = null;
+                if (pauseNotifications && !closingLockedNotifications) {
+                    closingLockedNotifications = true;
+                    notificationsLocker.lock();
+                }
+                cb.onDismissAnimated(() -> {
+                    isClosingAnimated = false;
+                    setFocusable(false);
+                    try {
+                        ActionBarPopupWindow.super.dismiss();
+                    } catch (Exception ignore) {
+                    }
+                    unregisterListener();
+                    if (closingLockedNotifications) {
+                        closingLockedNotifications = false;
+                        notificationsLocker.unlock();
+                    }
+                });
+                return;
+            }
             if (outEmptyTime > 0) {
                 LagramPopupSpring.cancel(animTarget);
                 windowAnimatorSet = new AnimatorSet();
@@ -1269,6 +1301,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                 });
             }
         } else {
+            liquidMorphCallback = null;
             View cv = getContentView();
             if (cv != null) {
                 LagramPopupSpring.cancelAndReset(cv);

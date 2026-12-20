@@ -622,6 +622,7 @@ public final class LagramLiquidMenuSurface {
         private int lastW = -1;
         private int lastH = -1;
         private int alpha = 255;
+        private int recordedAlpha = -1;
 
         ComboCardDrawable(@NonNull View hostView, float winLeft, float winTop, boolean isNight, float cornerRadius) {
             this.hostView = hostView;
@@ -739,17 +740,19 @@ public final class LagramLiquidMenuSurface {
                     backdropShader.setLocalMatrix(shaderMatrix);
                     bg = backdropShader;
                 }
+                final int drawAlpha = alpha > 0 ? alpha : 255;
                 final Canvas rc = cachedNode.beginRecording(w, h);
                 try {
                     renderer.draw(
                             rc, w, h,
                             cx, cy, cardW * 0.5f, cardH * 0.5f,
                             cx, cy, 1f, cornerRadius,
-                            0f, alpha / 255f, isNight, dp(10), bg
+                            0f, drawAlpha / 255f, isNight, dp(10), bg
                     );
                 } finally {
                     cachedNode.endRecording();
                 }
+                recordedAlpha = drawAlpha;
             } catch (Throwable ignore) {
                 cachedNode = null;
             }
@@ -773,7 +776,7 @@ public final class LagramLiquidMenuSurface {
         public void setAlpha(int alpha) {
             if (this.alpha != alpha) {
                 this.alpha = alpha;
-                if (lastW > 0 && lastH > 0) {
+                if (alpha > 0 && alpha != recordedAlpha && lastW > 0 && lastH > 0) {
                     recordNode(lastW, lastH);
                 }
                 invalidateSelf();

@@ -519,6 +519,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private final RectF lagramLiquidPillARect = new RectF();
     private final RectF lagramLiquidPillBRect = new RectF();
     private final RectF lagramLiquidOpenRect = new RectF();
+    private final org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver lagramLiquidMenuSpring = new org.telegram.ui.ActionBar.LagramPopupSpring.ProgressDriver();
+    private final RectF lagramLiquidMenuEndRect = new RectF();
+    private final Rect lagramLiquidMenuClipRect = new Rect();
+    private final int[] lagramLiquidWinLoc = new int[2];
+    private float lagramLiquidMenuRaw;
+    private float lagramLiquidMenuCardRadius;
+    private float lagramLiquidMenuCardPadL;
+    private float lagramLiquidMenuCardPadT;
+    private boolean lagramLiquidMenuActive;
+    private View lagramLiquidMenuCardView;
+    private Drawable lagramLiquidMenuCardBg;
+    private View.OnAttachStateChangeListener lagramLiquidMenuDetachListener;
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
     private boolean useLagramHeaderPills;
@@ -3060,6 +3072,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         lagramLiquidSearchSpring.cancel();
         lagramLiquidSearchActive = false;
+        clearLagramLiquidMenuState(true);
         lagramLiquidSearchOverlay = null;
         if (lagramHeaderSearchPill != null) {
             lagramHeaderSearchPill.cancelPressAnimation();
@@ -5399,6 +5412,59 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lagramLiquidSearchOverlay = new View(context) {
                 @Override
                 protected void onDraw(@NonNull Canvas canvas) {
+                    final boolean isNight = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
+                    final float liquidK = dp(org.telegram.ui.ActionBar.LagramLiquidSearchSurface.LIQUID_K_DP);
+
+                    if (lagramLiquidMenuActive && lagramLiquidPillARect.width() > 0f && lagramLiquidPillBRect.width() > 0f && lagramLiquidMenuEndRect.width() > 0f) {
+                        final float pmc = Math.max(0f, Math.min(1f, lagramLiquidMenuRaw));
+                        final float ovm = Math.max(0f, lagramLiquidMenuRaw - 1f);
+                        final float bridgeEnv = (float) Math.sin(pmc * Math.PI);
+                        final float sign = lagramLiquidPillBRect.centerX() >= lagramLiquidPillARect.centerX() ? 1f : -1f;
+
+                        final float pull = dp(5.5f) * bridgeEnv;
+                        final float aL = lagramLiquidPillARect.left + (sign > 0f ? pull * 0.35f : -pull);
+                        final float aR = lagramLiquidPillARect.right + (sign > 0f ? pull : -pull * 0.35f);
+                        final float aCx = (aL + aR) * 0.5f;
+                        final float aCy = lagramLiquidPillARect.centerY();
+                        final float aHx = Math.max(1f, (aR - aL) * 0.5f);
+                        final float aHy = Math.max(1f, lagramLiquidPillARect.height() * 0.5f);
+
+                        final float bCx = lagramLiquidPillBRect.centerX();
+                        final float bCy = lagramLiquidPillBRect.centerY();
+                        final float bR = Math.max(1f, Math.min(lagramLiquidPillBRect.width(), lagramLiquidPillBRect.height()) * 0.5f);
+
+                        final float pExpand = (float) Math.pow(pmc, 0.85);
+                        final float pH = (float) Math.pow(pmc, 0.92);
+                        final float pTop = (float) Math.pow(pmc, 1.25);
+
+                        final float curW = lerp(lagramLiquidPillBRect.width(), lagramLiquidMenuEndRect.width(), pExpand) + ovm * dp(8);
+                        final float curH = lerp(lagramLiquidPillBRect.height(), lagramLiquidMenuEndRect.height(), pH) + ovm * dp(10);
+                        final float curL;
+                        if (sign > 0f) {
+                            final float curR = lerp(lagramLiquidPillBRect.right, lagramLiquidMenuEndRect.right, pExpand) + ovm * dp(2);
+                            curL = curR - curW;
+                        } else {
+                            curL = lerp(lagramLiquidPillBRect.left, lagramLiquidMenuEndRect.left, pExpand) - ovm * dp(2);
+                        }
+                        final float curT = lerp(lagramLiquidPillBRect.top, lagramLiquidMenuEndRect.top, pTop);
+                        final float cardCx = curL + curW * 0.5f;
+                        final float cardCy = curT + curH * 0.5f;
+                        final float cardR = lerp(bR, lagramLiquidMenuCardRadius, pmc);
+
+                        final boolean hasCard = pmc > 0.002f;
+                        final float kAB = hasCard ? liquidK * 1.15f * bridgeEnv : 0f;
+                        final float kCard = hasCard ? liquidK * 1.55f * bridgeEnv : 0f;
+
+                        lagramLiquidSearchSurface.draw(
+                                canvas, getWidth(),
+                                aCx, aCy, aHx, aHy,
+                                bCx, bCy, bR, bR,
+                                cardCx, cardCy, curW * 0.5f, curH * 0.5f,
+                                kAB, kCard, cardR, hasCard, isNight
+                        );
+                        return;
+                    }
+
                     if (!lagramLiquidSearchActive || lagramLiquidPillARect.width() <= 0f || lagramLiquidOpenRect.width() <= 0f) {
                         return;
                     }
@@ -5437,9 +5503,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     final float neckEnv = (float) Math.sin(pc * Math.PI);
-                    final float liquidK = dp(org.telegram.ui.ActionBar.LagramLiquidSearchSurface.LIQUID_K_DP);
-                    final float kAB = hasB ? liquidK * 1.25f * neckEnv : 0f;
-                    final boolean isNight = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
+                    final float kAB = hasB ? liquidK * 1.45f * neckEnv : 0f;
 
                     lagramLiquidSearchSurface.draw(
                             canvas, getWidth(),
@@ -7846,7 +7910,190 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void setLagramLiquidMenuVisualActive(boolean active) {
+        lagramLiquidMenuActive = active;
+        if (lagramLiquidSearchOverlay != null) {
+            lagramLiquidSearchOverlay.setTranslationZ(active ? dp(12) : 0f);
+            lagramLiquidSearchOverlay.setVisibility((active || lagramLiquidSearchActive) ? View.VISIBLE : View.INVISIBLE);
+            if (active) {
+                lagramLiquidSearchOverlay.invalidate();
+            }
+        }
+        if (actionBar != null) {
+            actionBar.setTranslationZ(active ? dp(13) : 0f);
+        }
+        if (lagramHeaderSearchPill != null) {
+            lagramHeaderSearchPill.setSuppressBackgroundDraw(active || lagramLiquidSearchActive);
+            if (!active && !lagramLiquidSearchActive) {
+                lagramHeaderSearchPill.setTranslationX(0f);
+            }
+        }
+        if (optionsItem != null && optionsItem.getBackground() != null) {
+            optionsItem.getBackground().setAlpha((active || lagramLiquidSearchActive) ? 0 : 255);
+            optionsItem.invalidate();
+        }
+        if (!active && !lagramLiquidSearchActive && optionsItem != null) {
+            optionsItem.setScaleX(1f);
+            optionsItem.setScaleY(1f);
+        }
+        if (lagramLiquidMenuCardBg != null) {
+            lagramLiquidMenuCardBg.setAlpha(active ? 0 : 255);
+        }
+        if (lagramLiquidMenuCardView != null) {
+            if (!active) {
+                lagramLiquidMenuCardView.setClipBounds(null);
+                lagramLiquidMenuCardView.setAlpha(1f);
+            }
+        }
+    }
+
+    private void clearLagramLiquidMenuState(boolean cancelSpring) {
+        if (cancelSpring) {
+            lagramLiquidMenuSpring.cancel();
+        }
+        if (lagramLiquidMenuCardView != null && lagramLiquidMenuDetachListener != null) {
+            lagramLiquidMenuCardView.removeOnAttachStateChangeListener(lagramLiquidMenuDetachListener);
+        }
+        lagramLiquidMenuDetachListener = null;
+        setLagramLiquidMenuVisualActive(false);
+        lagramLiquidMenuCardView = null;
+        lagramLiquidMenuCardBg = null;
+        lagramLiquidMenuRaw = 0f;
+    }
+
+    private void applyLagramLiquidMenuFrame(float raw) {
+        lagramLiquidMenuRaw = raw;
+        final float pmc = Math.max(0f, Math.min(1f, raw));
+        final float ovm = Math.max(0f, raw - 1f);
+        final float bridgeEnv = (float) Math.sin(pmc * Math.PI);
+        final float sign = lagramLiquidPillBRect.centerX() >= lagramLiquidPillARect.centerX() ? 1f : -1f;
+
+        if (lagramLiquidSearchOverlay != null) {
+            lagramLiquidSearchOverlay.invalidate();
+        }
+        if (lagramHeaderSearchPill != null) {
+            lagramHeaderSearchPill.setTranslationX(sign * dp(5.5f) * 0.65f * bridgeEnv);
+        }
+        if (optionsItem != null) {
+            final float s = 1f + 0.05f * bridgeEnv;
+            optionsItem.setScaleX(s);
+            optionsItem.setScaleY(s);
+        }
+        if (lagramLiquidMenuCardView != null && lagramLiquidMenuEndRect.width() > 0f && lagramLiquidPillBRect.width() > 0f) {
+            final float pExpand = (float) Math.pow(pmc, 0.85);
+            final float pH = (float) Math.pow(pmc, 0.92);
+            final float pTop = (float) Math.pow(pmc, 1.25);
+
+            final float curW = lerp(lagramLiquidPillBRect.width(), lagramLiquidMenuEndRect.width(), pExpand) + ovm * dp(8);
+            final float curH = lerp(lagramLiquidPillBRect.height(), lagramLiquidMenuEndRect.height(), pH) + ovm * dp(10);
+            final float curL;
+            if (sign > 0f) {
+                final float curR = lerp(lagramLiquidPillBRect.right, lagramLiquidMenuEndRect.right, pExpand) + ovm * dp(2);
+                curL = curR - curW;
+            } else {
+                curL = lerp(lagramLiquidPillBRect.left, lagramLiquidMenuEndRect.left, pExpand) - ovm * dp(2);
+            }
+            final float curT = lerp(lagramLiquidPillBRect.top, lagramLiquidMenuEndRect.top, pTop);
+
+            final float originX = lagramLiquidMenuEndRect.left - lagramLiquidMenuCardPadL;
+            final float originY = lagramLiquidMenuEndRect.top - lagramLiquidMenuCardPadT;
+            final int clipL = Math.round(curL - originX);
+            final int clipT = Math.round(curT - originY);
+            final int clipR = Math.round(curL + curW - originX);
+            final int clipB = Math.round(curT + curH - originY);
+            lagramLiquidMenuClipRect.set(clipL, clipT, Math.max(clipL, clipR), Math.max(clipT, clipB));
+            lagramLiquidMenuCardView.setClipBounds(lagramLiquidMenuClipRect);
+
+            final float itemsAlpha = Math.max(0f, Math.min(1f, (pmc - 0.34f) / 0.48f));
+            lagramLiquidMenuCardView.setAlpha(itemsAlpha);
+        }
+    }
+
+    private boolean startLagramTripleMenuMorph(
+            @NonNull RectF cardRectInWindow,
+            float cardRadiusPx,
+            @NonNull View cardView,
+            @Nullable Drawable cardBg,
+            @NonNull ActionBarPopupWindow popupWindow
+    ) {
+        if (!useLagramHeaderPills || lagramLiquidSearchOverlay == null || !lagramLiquidSearchOverlay.isAttachedToWindow()
+                || lagramHeaderSearchPill == null || optionsItem == null || searchIsShowed || lagramLiquidSearchActive) {
+            return false;
+        }
+        captureViewRectInContentView(lagramHeaderSearchPill, lagramLiquidPillARect);
+        captureViewRectInContentView(optionsItem, lagramLiquidPillBRect);
+        if (lagramLiquidPillARect.width() <= 0f || lagramLiquidPillBRect.width() <= 0f || cardRectInWindow.width() <= 0f) {
+            return false;
+        }
+        clearLagramLiquidMenuState(true);
+
+        lagramLiquidSearchOverlay.getLocationInWindow(lagramLiquidWinLoc);
+        lagramLiquidMenuEndRect.set(
+                cardRectInWindow.left - lagramLiquidWinLoc[0],
+                cardRectInWindow.top - lagramLiquidWinLoc[1],
+                cardRectInWindow.right - lagramLiquidWinLoc[0],
+                cardRectInWindow.bottom - lagramLiquidWinLoc[1]
+        );
+        final Rect pad = new Rect();
+        if (cardBg != null) {
+            cardBg.getPadding(pad);
+        }
+        lagramLiquidMenuCardPadL = pad.left;
+        lagramLiquidMenuCardPadT = pad.top;
+        lagramLiquidMenuCardRadius = cardRadiusPx > 0f ? cardRadiusPx : dp(22);
+        lagramLiquidMenuCardView = cardView;
+        lagramLiquidMenuCardBg = cardBg;
+
+        lagramLiquidMenuDetachListener = new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(@NonNull View v) {}
+
+            @Override
+            public void onViewDetachedFromWindow(@NonNull View v) {
+                if (lagramLiquidMenuCardView == v) {
+                    clearLagramLiquidMenuState(true);
+                }
+            }
+        };
+        cardView.addOnAttachStateChangeListener(lagramLiquidMenuDetachListener);
+
+        popupWindow.setLiquidMorphCallback(onFinished -> {
+            if (lagramLiquidMenuCardView != cardView || lagramLiquidSearchOverlay == null || !lagramLiquidSearchOverlay.isAttachedToWindow()) {
+                clearLagramLiquidMenuState(true);
+                onFinished.run();
+                return;
+            }
+            setLagramLiquidMenuVisualActive(true);
+            lagramLiquidMenuSpring.animateTo(0f, false, this::applyLagramLiquidMenuFrame, () -> {
+                clearLagramLiquidMenuState(false);
+                onFinished.run();
+            });
+        });
+
+        setLagramLiquidMenuVisualActive(true);
+        applyLagramLiquidMenuFrame(0f);
+        lagramLiquidMenuSpring.setValue(0f);
+        lagramLiquidMenuSpring.animateTo(1f, true, this::applyLagramLiquidMenuFrame, () -> {
+            lagramLiquidMenuRaw = 1f;
+            setLagramLiquidMenuVisualActive(false);
+        });
+        return true;
+    }
+
+    private void showLagramItemOptions(@NonNull ItemOptions io) {
+        io.translate(0, -dp(64));
+        if (useLagramHeaderPills && lagramLiquidSearchOverlay != null && lagramHeaderSearchPill != null
+                && optionsItem != null && !searchIsShowed && !lagramLiquidSearchActive) {
+            io.setMenuGlassRadius(dp(22));
+            io.setLiquidMorphHost(this::startLagramTripleMenuMorph);
+        }
+        io.show();
+    }
+
     private void showSearch(boolean show, boolean startFromDownloads, boolean animated, boolean forceNotOnlyDialogs) {
+        if (lagramLiquidMenuActive || lagramLiquidMenuCardView != null) {
+            clearLagramLiquidMenuState(true);
+        }
         final boolean searchStateChanged = (show != searchIsShowed);
         animatorSearchVisible.setValue(show, animated);
         if (useLagramHeaderPills && lagramLiquidSearchOverlay != null && lagramHeaderSearchPill != null && fragmentSearchField != null) {
@@ -13990,16 +14237,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 });
             }
-            io.show();
-            io.setTranslationY(-dp(64));
+            showLagramItemOptions(io);
             return;
         }
 
         if (isArchive()) {
             io.add(R.drawable.msg_customize, getString(R.string.ArchiveSettings), () -> presentFragment(new ArchiveSettingsActivity()));
             io.add(R.drawable.msg_help, getString(R.string.HowDoesItWork), this::showArchiveHelp);
-            io.show();
-            io.setTranslationY(-dp(64));
+            showLagramItemOptions(io);
             return;
         }
 
@@ -14121,8 +14366,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
-        io.show();
-        io.setTranslationY(-dp(64));
+        showLagramItemOptions(io);
     }
 
     @Override
