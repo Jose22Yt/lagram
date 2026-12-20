@@ -85,6 +85,19 @@ public class ActionBarPopupWindow extends PopupWindow {
     private AnimatorSet windowAnimatorSet;
     private boolean animationEnabled = true;
     private boolean autoSpringOnShow;
+    private boolean hasCustomPivot;
+    private float customPivotX;
+    private float customPivotY;
+    private boolean customAnchorRight;
+    private boolean customFromBottom;
+
+    public void setCustomAnchorPivot(float pivotX, float pivotY, boolean anchorRight, boolean fromBottom) {
+        this.hasCustomPivot = true;
+        this.customPivotX = pivotX;
+        this.customPivotY = pivotY;
+        this.customAnchorRight = anchorRight;
+        this.customFromBottom = fromBottom;
+    }
     private int dismissAnimationDuration = 150;
     private boolean isClosingAnimated;
     private boolean closingLockedNotifications;
@@ -1095,13 +1108,21 @@ public class ActionBarPopupWindow extends PopupWindow {
                 }
                 final int mw = viewGroup.getWidth() > 0 ? viewGroup.getWidth() : viewGroup.getMeasuredWidth();
                 final int mh = viewGroup.getHeight() > 0 ? viewGroup.getHeight() : viewGroup.getMeasuredHeight();
-                final boolean anchorRight = !LocaleController.isRTL;
-                viewGroup.setPivotX(anchorRight ? Math.max(0, mw - dp(22)) : dp(22));
-                viewGroup.setPivotY(anyFromBottom ? mh : 0f);
-                LagramPopupSpring.open(viewGroup, anchorRight, anyFromBottom, false, null, 0f, null);
+                final boolean anchorRight = hasCustomPivot ? customAnchorRight : !LocaleController.isRTL;
+                final boolean fromBottom = hasCustomPivot ? customFromBottom : anyFromBottom;
+                viewGroup.setPivotX(hasCustomPivot ? customPivotX : (anchorRight ? Math.max(0, mw - dp(22)) : dp(22)));
+                viewGroup.setPivotY(hasCustomPivot ? customPivotY : (fromBottom ? mh : 0f));
+                LagramPopupSpring.open(viewGroup, anchorRight, fromBottom, false, null, 0f, null);
                 return;
             }
             if (content == null) {
+                return;
+            }
+            if (hasCustomPivot) {
+                preparePopupLayoutForSpring(content);
+                content.setPivotX(customPivotX);
+                content.setPivotY(customPivotY);
+                LagramPopupSpring.open(content, customAnchorRight, customFromBottom, false, null, 0f, null);
                 return;
             }
             startAnimation(content);
@@ -1192,8 +1213,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                     content.itemAnimators.clear();
                 }
             }
-            final boolean fromBottom = content != null && content.shownFromBottom;
-            final boolean anchorRight = !LocaleController.isRTL;
+            final boolean fromBottom = hasCustomPivot ? customFromBottom : (content != null && content.shownFromBottom);
+            final boolean anchorRight = hasCustomPivot ? customAnchorRight : !LocaleController.isRTL;
             if (outEmptyTime > 0) {
                 LagramPopupSpring.cancel(animTarget);
                 windowAnimatorSet = new AnimatorSet();
@@ -1225,8 +1246,8 @@ public class ActionBarPopupWindow extends PopupWindow {
             } else {
                 final int aw = animTarget.getWidth() > 0 ? animTarget.getWidth() : animTarget.getMeasuredWidth();
                 final int ah = animTarget.getHeight() > 0 ? animTarget.getHeight() : animTarget.getMeasuredHeight();
-                animTarget.setPivotX(anchorRight ? Math.max(0, aw - dp(22)) : dp(22));
-                animTarget.setPivotY(fromBottom ? ah : 0f);
+                animTarget.setPivotX(hasCustomPivot ? customPivotX : (anchorRight ? Math.max(0, aw - dp(22)) : dp(22)));
+                animTarget.setPivotY(hasCustomPivot ? customPivotY : (fromBottom ? ah : 0f));
                 if (pauseNotifications && !closingLockedNotifications) {
                     closingLockedNotifications = true;
                     notificationsLocker.lock();

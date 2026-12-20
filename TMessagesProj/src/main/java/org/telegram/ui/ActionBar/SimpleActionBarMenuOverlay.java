@@ -527,6 +527,13 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
     }
 
+    private float getBaseContentTranslationX() {
+        if (content != null && content.swipeBackGravityRight) {
+            return content.getMeasuredWidth() * (1f - content.getBackScaleX());
+        }
+        return 0f;
+    }
+
     private void applyLiquidComboFrame(float p, float targetDim) {
         if (content == null) {
             return;
@@ -535,6 +542,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         dimView.setAlpha(pClamp * targetDim);
         liquidSurface.updateFrame(startRect, endRect, p, dp(18), comboIsDark);
 
+        final float baseTx = getBaseContentTranslationX();
         final float endW = Math.max(1f, endRect.width());
         final float endH = Math.max(1f, endRect.height());
         final float sx = liquidSurface.getCurrentWidth() / endW;
@@ -542,7 +550,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         final float dx = liquidSurface.getCurrentCenterX() - endRect.centerX();
         final float dy = liquidSurface.getCurrentCenterY() - endRect.centerY();
         final float itemAlpha = Math.max(0f, Math.min(1f, (pClamp - 0.34f) / 0.50f));
-        content.setTranslationX(dx);
+        content.setTranslationX(baseTx + dx);
         content.setTranslationY(dy);
         content.setScaleX(Math.max(0.05f, sx));
         content.setScaleY(Math.max(0.05f, sy));
@@ -583,8 +591,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 }
                 invalidateDirtyCombo();
             });
-            content.setPivotX(w * 0.5f);
-            content.setPivotY(h * 0.5f);
+            final float baseTx = getBaseContentTranslationX();
+            content.setPivotX((endRect.centerX() - content.getLeft()) - baseTx);
+            content.setPivotY(endRect.centerY() - content.getTop());
             applyLiquidComboFrame(0f, targetDim);
             liquidDriver.animateTo(1f, true, p -> applyLiquidComboFrame(p, targetDim), () -> {
                 if (opened) {

@@ -49,6 +49,12 @@ public final class LagramPopupSpring {
     public static final float STIFFNESS_CLOSE = 920f;
     public static final float DAMPING_CLOSE = 0.96f;
 
+    // Dedicated liquid metaball fusion spring (~285ms open so the sculpted neck is clearly visible & satisfying)
+    public static final float STIFFNESS_LIQUID_OPEN = 470f;
+    public static final float DAMPING_LIQUID_OPEN = 0.72f;
+    public static final float STIFFNESS_LIQUID_CLOSE = 780f;
+    public static final float DAMPING_LIQUID_CLOSE = 0.94f;
+
     // Critically-damped alpha springs (~75ms open / ~95ms close, immune to system animator scale)
     public static final float ALPHA_OPEN_STIFFNESS = 1800f;
     public static final float ALPHA_HOT_STIFFNESS = 2000f;
@@ -151,12 +157,22 @@ public final class LagramPopupSpring {
             this.listener = onUpdate;
             this.endAction = onSettled;
             final boolean hot = LagramThermalController.isHot();
-            final float k = hot ? STIFFNESS_HOT : (opening ? STIFFNESS_X : STIFFNESS_CLOSE);
-            final float z = hot ? DAMPING_HOT : (opening ? DAMPING_X_OVERLAY : DAMPING_CLOSE);
+            final float k = hot ? STIFFNESS_HOT : (opening ? STIFFNESS_LIQUID_OPEN : STIFFNESS_LIQUID_CLOSE);
+            final float z = hot ? DAMPING_HOT : (opening ? DAMPING_LIQUID_OPEN : DAMPING_LIQUID_CLOSE);
             if (!spring.isRunning()) {
                 holder.setValue(opening ? 0f : Math.max(0f, Math.min(1f, holder.getValue())));
             }
             spring.getSpring().setStiffness(k).setDampingRatio(z).setFinalPosition(target);
+            spring.start();
+        }
+
+        public void animateOverdamped(float startValue, float target, float stiffness, @Nullable ProgressListener onUpdate, @Nullable Runnable onSettled) {
+            this.listener = onUpdate;
+            this.endAction = onSettled;
+            if (!spring.isRunning()) {
+                holder.setValue(startValue);
+            }
+            spring.getSpring().setStiffness(stiffness).setDampingRatio(1.0f).setFinalPosition(target);
             spring.start();
         }
 
