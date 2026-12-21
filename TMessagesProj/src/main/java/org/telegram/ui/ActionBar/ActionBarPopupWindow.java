@@ -555,9 +555,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);
                     }
                     backgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    final boolean m3PopupActive = !org.telegram.messenger.LagramConfig.pearlV4Enabled
-                            && backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable;
-                    if (m3PopupActive) {
+                    if (backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable) {
                         final boolean isDarkPopup = (backgroundColor != 0 && backgroundColor != Color.WHITE)
                                 ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
                                 : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
@@ -567,25 +565,6 @@ public class ActionBarPopupWindow extends PopupWindow {
                         }
                     } else {
                         backgroundDrawable.draw(canvas);
-                        if (backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable) {
-                            final org.telegram.utils.glass.GlassSettings popupGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                            if (popupGs.isBlurEnabled || popupGs.isLiquidGlassEnabled) {
-                                final boolean isDarkPopup = (backgroundColor != 0 && backgroundColor != Color.WHITE)
-                                        ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
-                                        : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
-                                AndroidUtilities.rectTmp.set(
-                                        AndroidUtilities.rectTmp2.left + bgPaddings.left,
-                                        AndroidUtilities.rectTmp2.top + bgPaddings.top,
-                                        AndroidUtilities.rectTmp2.right - bgPaddings.right,
-                                        AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom
-                                );
-                                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
-                                        null, canvas, AndroidUtilities.rectTmp, dp(12),
-                                        org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
-                                        isDarkPopup, applyAlpha ? backAlpha : 255
-                                );
-                            }
-                        }
                     }
                     if (clipChildren) {
                         AndroidUtilities.rectTmp2.left += bgPaddings.left;

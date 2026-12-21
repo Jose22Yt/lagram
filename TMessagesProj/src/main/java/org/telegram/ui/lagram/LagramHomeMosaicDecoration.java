@@ -31,7 +31,6 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     private static boolean hasCardColorCache;
     private static int cachedBgColor;
     private static boolean cachedIsDark;
-    private static boolean cachedPearlV4Enabled;
     private static int cachedCardColor;
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -58,29 +57,12 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     public static int resolveCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
         final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final boolean isDark = Theme.isCurrentThemeDark();
-        final boolean pearlV4 = LagramConfig.pearlV4Enabled;
-        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark && cachedPearlV4Enabled == pearlV4) {
+        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
             return cachedCardColor;
         }
-        final int resolved;
-        if (!pearlV4) {
-            resolved = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
-        } else if (isDark) {
-            if (Color.red(bg) < 16 && Color.green(bg) < 16 && Color.blue(bg) < 16) {
-                resolved = 0xFF161618;
-            } else {
-                resolved = ColorUtils.blendARGB(bg, 0xFFFFFFFF, 0.065f);
-            }
-        } else {
-            if (Color.red(bg) > 245 && Color.green(bg) > 245 && Color.blue(bg) > 245) {
-                resolved = 0xFFF2F4F7;
-            } else {
-                resolved = ColorUtils.blendARGB(bg, 0xFF000000, 0.045f);
-            }
-        }
+        final int resolved = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         cachedBgColor = bg;
         cachedIsDark = isDark;
-        cachedPearlV4Enabled = pearlV4;
         cachedCardColor = resolved;
         hasCardColorCache = true;
         return resolved;
@@ -203,17 +185,9 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
         final int cardColor = resolveCardColor(resourcesProvider);
-        final boolean m3Active = !LagramConfig.pearlV4Enabled;
-        final int m3PinnedColor;
-        final int m3UnreadColor;
-        if (m3Active) {
-            final boolean isDark = Theme.isCurrentThemeDark();
-            m3PinnedColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
-            m3UnreadColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
-        } else {
-            m3PinnedColor = cardColor;
-            m3UnreadColor = cardColor;
-        }
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final int m3PinnedColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+        final int m3UnreadColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
 
@@ -261,12 +235,10 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final float bottom = top + child.getHeight();
 
             int rowCardColor = cardColor;
-            if (m3Active) {
-                if (currDialog != null && currDialog.unread_count > 0) {
-                    rowCardColor = m3UnreadColor;
-                } else if (isPinned) {
-                    rowCardColor = m3PinnedColor;
-                }
+            if (currDialog != null && currDialog.unread_count > 0) {
+                rowCardColor = m3UnreadColor;
+            } else if (isPinned) {
+                rowCardColor = m3PinnedColor;
             }
 
             drawCardPath(c, left, top, right, bottom, topR, bottomR, rowCardColor, child.getAlpha(),

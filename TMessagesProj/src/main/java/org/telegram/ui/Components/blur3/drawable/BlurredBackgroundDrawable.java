@@ -1087,7 +1087,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
-        if (labEnabled() && !org.telegram.messenger.LagramConfig.pearlV4Enabled) {
+        if (!boundProps.hasArrow()) {
             return true;
         }
         return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
@@ -1095,8 +1095,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     public void updateDisplayList() {
         checkGlassSettings();
-        if (!(labEnabled() && !org.telegram.messenger.LagramConfig.pearlV4Enabled)
-                && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+        if (boundProps.hasArrow() && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
         if (linkedDrawables != null) {
@@ -1157,9 +1156,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
 
-        if (labEnabled() && !org.telegram.messenger.LagramConfig.pearlV4Enabled) {
-            PearlV4.SHARED.draw(null,
-                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
+        if (!boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+            final boolean isDarkM3 = labTheme != null
+                    ? labTheme.isDark()
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
+            LagramMaterial3Expressive.SHARED.drawSurfaceRadii(
+                    canvas, boundProps.body, boundProps.radii, labRole, isDarkM3, getAlpha());
             return;
         }
 

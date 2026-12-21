@@ -263,6 +263,50 @@ public final class LagramMaterial3Expressive {
 
     // --- Core Surface Renderer (Pills, Circles, Bars, FABs, Cards) ---
 
+    public void drawSurfaceRadii(Canvas canvas, RectF body, @Nullable float[] radii8, int role, boolean dark, int alpha) {
+        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        if (radii8 == null || radii8.length < 8) {
+            drawSurface(canvas, body, Math.min(body.width(), body.height()) * 0.5f, role, dark, alpha);
+            return;
+        }
+        final float r0 = radii8[0];
+        if (r0 == radii8[2] && r0 == radii8[4] && r0 == radii8[6]) {
+            drawSurface(canvas, body, r0, role, dark, alpha);
+            return;
+        }
+        ensurePalette(dark);
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
+        final int fillColor = (role == PearlV4.FIELD) ? surfaceContainerHighest : surfaceContainerHigh;
+
+        tmpPath.rewind();
+        tmpPath.addRoundRect(body, radii8, Path.Direction.CW);
+        fillPaint.setColor(fillColor);
+        fillPaint.setAlpha(Math.round(255f * clampedAlpha));
+        canvas.drawPath(tmpPath, fillPaint);
+
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float halfStroke = strokeW * 0.5f;
+        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+            strokeRect.set(
+                    body.left + halfStroke,
+                    body.top + halfStroke,
+                    body.right - halfStroke,
+                    body.bottom - halfStroke
+            );
+            for (int i = 0; i < 8; i++) {
+                tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
+            }
+            tmpPath.rewind();
+            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setColor(outlineVariant);
+            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            canvas.drawPath(tmpPath, strokePaint);
+        }
+    }
+
     public void drawSurface(Canvas canvas, RectF body, float radius, int role, boolean dark, int alpha) {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
             return;

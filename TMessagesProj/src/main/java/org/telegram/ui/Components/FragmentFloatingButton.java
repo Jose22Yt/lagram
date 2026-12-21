@@ -192,45 +192,30 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 setBackground(themedBackground = Theme.createInsetRoundRectDrawable(themedBackgroundPressedColor = pressedColor, rad, dp(6)));
             }
         } else {
-            final boolean m3Active = !org.telegram.messenger.LagramConfig.pearlV4Enabled;
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            final int iconColor = m3Active
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark)
-                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
+            final int iconColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
             progressView.setProgressColor(iconColor);
-            final int color = m3Active
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark)
-                    : Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            final int pressedColor = m3Active
-                    ? androidx.core.graphics.ColorUtils.blendARGB(color, isDark ? 0xFFFFFFFF : 0xFF000000, 0.14f)
-                    : Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
-            final boolean modeChanged = themedM3Active != m3Active;
-            themedM3Active = m3Active;
-            if (modeChanged || !recolorBackground) {
+            final int color = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
+            final int pressedColor = androidx.core.graphics.ColorUtils.blendARGB(color, isDark ? 0xFFFFFFFF : 0xFF000000, 0.14f);
+            if (!themedM3Active || !recolorBackground) {
+                themedM3Active = true;
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                if (m3Active) {
-                    final int rad = dp(17);
-                    setClipToOutline(true);
-                    setOutlineProvider(new android.view.ViewOutlineProvider() {
-                        @Override
-                        public void getOutline(View view, android.graphics.Outline outline) {
-                            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
-                        }
-                    });
-                    setTranslationZ(dp(4));
-                    setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
-                } else {
-                    setClipToOutline(false);
-                    setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
-                    setTranslationZ(dpf2(0.5f));
-                    setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
-                }
+                final int rad = dp(17);
+                setClipToOutline(true);
+                setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+                    }
+                });
+                setTranslationZ(dp(4));
+                setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
             } else if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;

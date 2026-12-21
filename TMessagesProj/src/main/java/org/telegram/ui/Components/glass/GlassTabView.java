@@ -293,86 +293,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (alpha <= 0.001f || pillStyle == LagramConfig.MAIN_TABS_PILL_TEXT) {
             return;
         }
-        if (!LagramConfig.pearlV4Enabled) {
-            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            fillPaint.setShader(null);
-            fillPaint.setColor(m3.primaryContainer(isDark));
-            fillPaint.setAlpha(Math.round(255f * alpha));
-            canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            fillPaint.setAlpha(255);
-            return;
-        }
-        strokePaint.setStyle(Paint.Style.STROKE);
-        final float strokeW = dpf2(1.25f);
-        strokePaint.setStrokeWidth(strokeW);
-
-        if (pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS) {
-            if (pillGlass && glassGradient != null) {
-                fillPaint.setShader(glassGradient);
-                fillPaint.setAlpha(Math.round(255f * alpha));
-                canvas.drawRoundRect(rect, radius, radius, fillPaint);
-                fillPaint.setShader(null);
-                fillPaint.setAlpha(255);
-
-                int borderColor = pillAccentTint
-                        ? Theme.multAlpha(accentColor, (isDark ? 0.42f : 0.34f) * alpha)
-                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.28f : 0.18f) * alpha);
-                strokePaint.setColor(borderColor);
-                float halfS = strokeW / 2f;
-                canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
-                        Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
-            } else {
-                int flatColor = pillAccentTint
-                        ? Theme.multAlpha(accentColor, 0.17f * alpha)
-                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.11f : 0.08f) * alpha);
-                fillPaint.setShader(null);
-                fillPaint.setColor(flatColor);
-                canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            }
-        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_CHIP) {
-            int chipColor = pillAccentTint
-                    ? Theme.multAlpha(accentColor, 0.24f * alpha)
-                    : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.12f : 0.09f) * alpha);
-            fillPaint.setShader(null);
-            fillPaint.setColor(chipColor);
-            canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            if (pillGlass) {
-                strokePaint.setColor(Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.18f : 0.12f) * alpha));
-                float halfS = strokeW / 2f;
-                canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
-                        Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
-            }
-        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE) {
-            if (pillGlass) {
-                int tintBg = pillAccentTint
-                        ? Theme.multAlpha(accentColor, 0.12f * alpha)
-                        : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.08f : 0.05f) * alpha);
-                fillPaint.setShader(null);
-                fillPaint.setColor(tintBg);
-                canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            }
-            int outlineColor = pillAccentTint
-                    ? Theme.multAlpha(accentColor, alpha)
-                    : Theme.multAlpha(isDark ? Color.WHITE : neutralTextColor, (isDark ? 0.34f : 0.26f) * alpha);
-            strokePaint.setColor(outlineColor);
-            float halfS = strokeW / 2f;
-            canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
-                    Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
-        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
-            int solidColor = pillAccentTint
-                    ? Theme.multAlpha(accentColor, alpha)
-                    : Theme.multAlpha(neutralTextColor, alpha);
-            fillPaint.setShader(null);
-            fillPaint.setColor(solidColor);
-            canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            if (pillGlass) {
-                strokePaint.setColor(Theme.multAlpha(Color.WHITE, (isDark ? 0.28f : 0.38f) * alpha));
-                float halfS = strokeW / 2f;
-                canvas.drawRoundRect(rect.left + halfS, rect.top + halfS, rect.right - halfS, rect.bottom - halfS,
-                        Math.max(0f, radius - halfS), Math.max(0f, radius - halfS), strokePaint);
-            }
-        }
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        fillPaint.setShader(null);
+        fillPaint.setColor(m3.primaryContainer(isDark));
+        fillPaint.setAlpha(Math.round(255f * alpha));
+        canvas.drawRoundRect(rect, radius, radius, fillPaint);
+        fillPaint.setAlpha(255);
     }
 
     private LinearGradient getOrCreatePillGradient(float height, int topColor, int bottomColor) {
