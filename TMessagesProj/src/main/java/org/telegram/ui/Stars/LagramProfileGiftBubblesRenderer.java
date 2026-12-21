@@ -186,7 +186,6 @@ final class LagramProfileGiftBubblesRenderer {
     // Interactive touch state
     private long grabbedGiftId;
     private boolean isDragging;
-    private float downX, downY;
     private float lastTouchX, lastTouchY;
     private float grabOffsetX, grabOffsetY;
     private float totalDragPx;
@@ -209,6 +208,10 @@ final class LagramProfileGiftBubblesRenderer {
         return grabbedGiftId != 0;
     }
 
+    boolean hasFrameToDraw() {
+        return hasFrameToDraw;
+    }
+
     void cancelActiveGrab() {
         if (grabbedGiftId != 0) {
             BubblePhysics phys = bubblesById.get(grabbedGiftId);
@@ -228,6 +231,11 @@ final class LagramProfileGiftBubblesRenderer {
         reusableBack.clear();
         reusableFront.clear();
         reusableActive.clear();
+        for (int i = 0; i < itemPool.size(); i++) {
+            DrawItem item = itemPool.get(i);
+            item.gift = null;
+            item.phys = null;
+        }
     }
 
     private BubblePhysics getOrCreateBubble(long id) {
@@ -285,10 +293,12 @@ final class LagramProfileGiftBubblesRenderer {
         int viewW = host.getWidth();
         int viewH = host.getHeight();
         if (gifts.isEmpty() || viewW <= 0 || viewH <= 0 || host.getAlpha() <= 0.01f) {
+            lastTickMs = 0;
             clearHitState(gifts);
             return;
         }
         if (expandProgress >= 0.98f || collapseProgress <= 0.02f || avatarContainer == null) {
+            lastTickMs = 0;
             clearHitState(gifts);
             return;
         }
@@ -372,8 +382,8 @@ final class LagramProfileGiftBubblesRenderer {
             BubblePhysics phys = getOrCreateBubble(gift.id);
             if (!phys.initialized) {
                 phys.initialized = true;
-                int slot = gift.position >= 0 ? gift.position : i;
-                int denom = Math.max(1, gift.position >= 0 ? Math.max(count, 6) : count);
+                int slot = i;
+                int denom = Math.max(1, count);
                 phys.angle = (float) (baseStart + (slot * Math.PI * 2.0) / denom);
                 phys.orbitTilt = ((slot % 3) - 1) * 0.16f;
                 phys.rxScale = (slot % 2 == 0) ? 0.94f : 1.09f;
@@ -654,6 +664,12 @@ final class LagramProfileGiftBubblesRenderer {
             }
         }
 
+        for (int i = poolIdx; i < itemPool.size(); i++) {
+            DrawItem unused = itemPool.get(i);
+            unused.gift = null;
+            unused.phys = null;
+        }
+
         Collections.sort(reusableBack, DEPTH_CMP);
         Collections.sort(reusableFront, DEPTH_CMP);
         hasFrameToDraw = !reusableBack.isEmpty() || !reusableFront.isEmpty();
@@ -668,6 +684,7 @@ final class LagramProfileGiftBubblesRenderer {
         }
 
         if (hasFrameToDraw
+                && host.isActiveForBubbles()
                 && host.isAttachedToWindow()
                 && host.isShown()
                 && host.getAlpha() > 0.02f
@@ -814,8 +831,10 @@ final class LagramProfileGiftBubblesRenderer {
             int patternTint = item.patternColor != 0
                     ? (item.patternColor | 0xFF000000)
                     : darken(centerCol, 0.35f);
-            item.gift.patternDrawable.setColor(patternTint);
-            item.gift.patternDrawable.setColorFilter(getPatternFilter(patternTint));
+            if (item.gift.lastPatternTint != patternTint) {
+                item.gift.lastPatternTint = patternTint;
+                item.gift.patternDrawable.setColorFilter(getPatternFilter(patternTint));
+            }
 
             canvas.save();
             if (item.phys.tugStretch > 0.01f) {
@@ -1068,14 +1087,17 @@ final class LagramProfileGiftBubblesRenderer {
         final long now = SystemClock.uptimeMillis();
 
         if (action == MotionEvent.ACTION_DOWN) {
+            float abBottom = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
+            float cornerGuard = dpf2(52f);
+            if (y < abBottom && (x < cornerGuard || x > host.getWidth() - cornerGuard)) {
+                return false;
+            }
             ProfileGiftsView.Gift hit = hitTestBubble(gifts, x, y);
             if (hit == null) {
                 return false;
             }
             BubblePhysics phys = getOrCreateBubble(hit.id);
             grabbedGiftId = hit.id;
-            downX = x;
-            downY = y;
             lastTouchX = x;
             lastTouchY = y;
             grabOffsetX = phys.lastRadius > 1f ? (phys.lastScreenX - x) : 0f;

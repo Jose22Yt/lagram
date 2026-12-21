@@ -84,7 +84,20 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private boolean active = true;
     public void setActive(boolean f) {
-        this.active = f;
+        if (this.active != f) {
+            this.active = f;
+            if (bubbles) {
+                if (!f) {
+                    lagramBubbleRenderer.cancelActiveGrab();
+                } else {
+                    invalidate();
+                }
+            }
+        }
+    }
+
+    boolean isActiveForBubbles() {
+        return active;
     }
 
     public ProfileGiftsView(Context context, int currentAccount, long dialogId, @NonNull View avatarContainer, ProfileActivity.AvatarImageView avatarImage, Theme.ResourcesProvider resourcesProvider) {
@@ -298,7 +311,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             patternDocument = pattern != null ? pattern.document : null;
             patternDocumentId = patternDocument != null ? patternDocument.id : 0;
             slug = gift.slug;
-            initParticles();
+            if (!bubbles) {
+                initParticles();
+            }
         }
 
         public Gift(TLRPC.TL_emojiStatusCollectible status) {
@@ -311,7 +326,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             patternDocument = null;
             patternDocumentId = status.pattern_document_id;
             slug = status.slug;
-            initParticles();
+            if (!bubbles) {
+                initParticles();
+            }
         }
 
         private void initParticles() {
@@ -331,6 +348,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public Paint bubblePaint;
         public AnimatedEmojiDrawable emojiDrawable;
         public AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable patternDrawable;
+        public int lastPatternTint;
         public AnimatedFloat animatedFloat;
 
         public final RectF bounds = new RectF();
@@ -340,6 +358,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             gradient = b.gradient;
             emojiDrawable = b.emojiDrawable;
             patternDrawable = b.patternDrawable;
+            lastPatternTint = b.lastPatternTint;
             gradientPaint = b.gradientPaint;
             bubblePaint = b.bubblePaint;
             animatedFloat = b.animatedFloat;
@@ -473,9 +492,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (oldGift != null) {
                 g.copy(oldGift);
             } else {
-                g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
-                g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                g.gradientPaint.setShader(g.gradient);
+                if (!bubbles) {
+                    g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
+                    g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    g.gradientPaint.setShader(g.gradient);
+                }
                 if (g.document != null) {
                     g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.document);
                 } else {
@@ -553,6 +574,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (bubbles) {
+            final boolean hadFrame = lagramBubbleRenderer.hasFrameToDraw();
             lagramBubbleRenderer.stepAndDrawBack(
                     canvas,
                     gifts,
@@ -565,7 +587,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                     maxExpandY,
                     isOpening
             );
-            if (frontLayer != null) {
+            if (frontLayer != null && (hadFrame || lagramBubbleRenderer.hasFrameToDraw())) {
                 frontLayer.invalidate();
             }
             return;
