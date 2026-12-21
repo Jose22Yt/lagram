@@ -3040,6 +3040,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        if (dialogFlingStoppedHeavyOps) {
+            dialogFlingStoppedHeavyOps = false;
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
+        }
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
         super.onFragmentDestroy();
@@ -7453,9 +7457,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return b;
     }
 
-    @Override
     private boolean dialogFlingStoppedHeavyOps;
 
+    @Override
     public void onPause() {
         super.onPause();
         if (dialogFlingStoppedHeavyOps) {

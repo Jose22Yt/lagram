@@ -1060,7 +1060,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                     child.setAlpha(child.isEnabled() ? 1f : 0.5f);
                 }
                 final float startTy = dp(content.shownFromBottom ? 8 : -8);
-                content.setPivotX(content.getMeasuredWidth() * 0.92f);
+                content.setPivotX(content.getMeasuredWidth() * (org.telegram.messenger.LocaleController.isRTL ? 0.08f : 0.92f));
                 content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0f);
                 content.setScaleX(0.86f);
                 content.setScaleY(0.80f);
@@ -1081,26 +1081,31 @@ public class ActionBarPopupWindow extends PopupWindow {
                 windowAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
                 windowAnimatorSet.setDuration(200);
                 windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
-                    private void finishLayer() {
+                    private boolean cancelled;
+
+                    private void releaseLayer() {
                         windowAnimatorSet = null;
                         targetContent.startAnimationPending = false;
-                        targetContent.setScaleX(1.0f);
-                        targetContent.setScaleY(1.0f);
-                        targetContent.setTranslationY(0.0f);
-                        targetContent.setAlpha(1.0f);
                         if (prevLayerType == View.LAYER_TYPE_NONE && targetContent.getLayerType() == View.LAYER_TYPE_HARDWARE) {
                             targetContent.setLayerType(View.LAYER_TYPE_NONE, null);
                         }
                     }
 
                     @Override
-                    public void onAnimationEnd(Animator animation) {
-                        finishLayer();
+                    public void onAnimationCancel(Animator animation) {
+                        cancelled = true;
+                        releaseLayer();
                     }
 
                     @Override
-                    public void onAnimationCancel(Animator animation) {
-                        finishLayer();
+                    public void onAnimationEnd(Animator animation) {
+                        releaseLayer();
+                        if (!cancelled) {
+                            targetContent.setScaleX(1.0f);
+                            targetContent.setScaleY(1.0f);
+                            targetContent.setTranslationY(0.0f);
+                            targetContent.setAlpha(1.0f);
+                        }
                     }
                 });
                 windowAnimatorSet.start();
