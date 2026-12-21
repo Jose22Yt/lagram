@@ -211,6 +211,10 @@ public class GlassEngine {
         recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                isFlingSettling = (newState == RecyclerView.SCROLL_STATE_SETTLING);
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    lastScrollDeltaPx = 0;
+                }
                 scrollGenerationId++;
                 if (newState == RecyclerView.SCROLL_STATE_IDLE && pendingScrollBlurFlush) {
                     pendingScrollBlurFlush = false;
@@ -226,6 +230,7 @@ public class GlassEngine {
 
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                lastScrollDeltaPx = Math.max(Math.abs(dx), Math.abs(dy));
                 GlassEngine.this.onScrolled(dx, dy);
             }
         });
@@ -343,6 +348,8 @@ public class GlassEngine {
     private long lastScrollGenerationId;
     private long lastScrollBlurUpdateMs;
     private boolean pendingScrollBlurFlush;
+    private boolean isFlingSettling;
+    private int lastScrollDeltaPx;
     private final Runnable scrollBlurFlushRunnable = () -> {
         if (pendingScrollBlurFlush) {
             pendingScrollBlurFlush = false;
@@ -481,7 +488,9 @@ public class GlassEngine {
 
             if (invalidateScroll && !invalidateAll && !hasInvalidatedDrawables
                     && !BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES)) {
-                final long minIntervalMs = org.telegram.messenger.LagramThermalController.getBlurScrollMinIntervalMs();
+                final long minIntervalMs = (isFlingSettling && lastScrollDeltaPx >= 18)
+                        ? org.telegram.messenger.LagramThermalController.getBlurFlingMinIntervalMs()
+                        : org.telegram.messenger.LagramThermalController.getBlurScrollMinIntervalMs();
                 if (minIntervalMs > 0L) {
                     final long now = android.os.SystemClock.uptimeMillis();
                     if ((now - lastScrollBlurUpdateMs) < minIntervalMs) {

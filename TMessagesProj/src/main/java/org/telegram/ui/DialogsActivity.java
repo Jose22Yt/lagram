@@ -4526,6 +4526,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         scrollingManually = false;
                     }
+                    if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                        if (!stoppedAllHeavyOperations) {
+                            stoppedAllHeavyOperations = true;
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
+                        }
+                    } else if (stoppedAllHeavyOperations) {
+                        stoppedAllHeavyOperations = false;
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
+                    }
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         wasManualScroll = false;
                         disableActionBarScrolling = false;

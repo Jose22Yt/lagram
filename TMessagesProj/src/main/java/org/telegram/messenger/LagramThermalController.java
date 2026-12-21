@@ -163,6 +163,22 @@ public final class LagramThermalController {
     }
 
     /**
+     * Minimum interval (ms) between pure-scroll backdrop blur re-captures during high-velocity flings
+     * (SCROLL_STATE_SETTLING). Cuts GPU blur capture load by ~50% while slow finger drags remain 60 Hz
+     * and resting frames still flush immediately on SCROLL_STATE_IDLE.
+     */
+    public static long getBlurFlingMinIntervalMs() {
+        switch (currentTier) {
+            case TIER_HOT:
+                return 66L; // ~15 Hz during fast fling under severe thermal throttling
+            case TIER_WARM:
+                return 50L; // ~20 Hz during fast fling while warm
+            default:
+                return 33L; // ~30 Hz during fast fling at cool/normal temps while list runs at 120 Hz
+        }
+    }
+
+    /**
      * Whether RecyclerListView should request REQUESTED_FRAME_RATE_CATEGORY_HIGH (120 Hz) on scroll.
      * In HOT state, letting the system thermal VRR governor choose a rock-solid 60–90 Hz avoids
      * alternating dropped frames (jank) and reduces SoC heat.
