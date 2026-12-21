@@ -91,8 +91,10 @@ public final class LagramBootOptimizer {
         prefetchFile(new File(prefsDir, "mainconfig.xml"), 256 * 1024, buf);
         prefetchFile(new File(prefsDir, "userconfing.xml"), 128 * 1024, buf);
         prefetchFile(new File(prefsDir, "lagram_config.xml"), 128 * 1024, buf);
-        prefetchFile(new File(prefsDir, "themeconfig.xml"), 128 * 1024, buf);
+        prefetchFile(new File(prefsDir, "themeconfig.xml"), 256 * 1024, buf);
         prefetchFile(new File(prefsDir, "systemConfig.xml"), 64 * 1024, buf);
+        prefetchFile(new File(prefsDir, "Notifications.xml"), 640 * 1024, buf);
+        prefetchFile(new File(prefsDir, "drafts.xml"), 640 * 1024, buf);
 
         final File filesDir = new File(dataDir, "files");
         prefetchFile(new File(filesDir, "cache4.db"), CACHE_DB_PREFETCH_BYTES, buf);

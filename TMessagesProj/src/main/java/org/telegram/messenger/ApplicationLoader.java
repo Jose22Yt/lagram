@@ -518,6 +518,11 @@ public class ApplicationLoader extends Application {
             try {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 org.telegram.ui.Components.blur3.drawable.GlassRimRenderer.clearCache();
+                org.telegram.ui.QrShare.QrGlass.clearCache();
+                org.telegram.ui.lagram.LagramProfileBackdropHelper.clearCache();
+                if (uiHidden) {
+                    org.telegram.ui.lagram.LagramWallpaperBubbleBlur.clearCache();
+                }
             } catch (Throwable ignore) {
             }
             try {

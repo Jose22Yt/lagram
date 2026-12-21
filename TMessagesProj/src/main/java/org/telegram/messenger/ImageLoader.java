@@ -2691,7 +2691,28 @@ public class ImageLoader {
         return publicMediaDir;
     }
 
+    private final java.util.HashMap<String, Boolean> canMoveFilesCache = new java.util.HashMap<>(4);
+
     private boolean canMoveFiles(File from, File to, int type) {
+        if (from != null && to != null) {
+            final File parentTo = to.getParentFile();
+            final String cacheKey = from.getAbsolutePath() + "->" + (parentTo != null ? parentTo.getAbsolutePath() : to.getAbsolutePath());
+            synchronized (canMoveFilesCache) {
+                final Boolean cached = canMoveFilesCache.get(cacheKey);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+            final boolean result = canMoveFilesUncached(from, to, type);
+            synchronized (canMoveFilesCache) {
+                canMoveFilesCache.put(cacheKey, result);
+            }
+            return result;
+        }
+        return canMoveFilesUncached(from, to, type);
+    }
+
+    private boolean canMoveFilesUncached(File from, File to, int type) {
         RandomAccessFile file = null;
         try {
             File srcFile = null;
@@ -2711,7 +2732,7 @@ public class ImageLoader {
             }
             byte[] buffer = new byte[1024];
             srcFile.createNewFile();
-            file = new RandomAccessFile(srcFile, "rws");
+            file = new RandomAccessFile(srcFile, "rw");
             file.write(buffer);
             file.close();
             file = null;
