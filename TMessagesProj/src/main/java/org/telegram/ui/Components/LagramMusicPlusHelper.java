@@ -128,6 +128,7 @@ public final class LagramMusicPlusHelper {
     // Reopening lyrics while the same lookup is running must not enqueue another HTTP request.
     // Guarded by LYRICS_CACHE, including the cache check and completion handoff.
     private static final HashMap<String, ArrayList<Utilities.Callback<LyricsResult>>> LYRICS_IN_FLIGHT = new HashMap<>();
+    private static final java.util.HashMap<String, Long> LYRICS_MISS_UNTIL = new java.util.HashMap<>();
     private static final ExecutorService LYRICS_EXECUTOR;
     static {
         ThreadPoolExecutor exec = new ThreadPoolExecutor(
@@ -424,11 +425,20 @@ public final class LagramMusicPlusHelper {
             return;
         }
         final String cacheKey = (artist + "\0" + title).toLowerCase(Locale.ROOT) + "\0" + Math.round(durSec);
+        final long nowMs = android.os.SystemClock.elapsedRealtime();
         synchronized (LYRICS_CACHE) {
             LyricsResult cached = LYRICS_CACHE.get(cacheKey);
             if (cached != null) {
                 AndroidUtilities.runOnUIThread(() -> callback.run(cached));
                 return;
+            }
+            Long missUntil = LYRICS_MISS_UNTIL.get(cacheKey);
+            if (missUntil != null) {
+                if (nowMs < missUntil) {
+                    AndroidUtilities.runOnUIThread(() -> callback.run(null));
+                    return;
+                }
+                LYRICS_MISS_UNTIL.remove(cacheKey);
             }
             ArrayList<Utilities.Callback<LyricsResult>> pending = LYRICS_IN_FLIGHT.get(cacheKey);
             if (pending != null) {
@@ -454,6 +464,12 @@ public final class LagramMusicPlusHelper {
             synchronized (LYRICS_CACHE) {
                 if (res != null && !res.lines.isEmpty()) {
                     LYRICS_CACHE.put(cacheKey, res);
+                    LYRICS_MISS_UNTIL.remove(cacheKey);
+                } else {
+                    if (LYRICS_MISS_UNTIL.size() > 128) {
+                        LYRICS_MISS_UNTIL.clear();
+                    }
+                    LYRICS_MISS_UNTIL.put(cacheKey, android.os.SystemClock.elapsedRealtime() + 120_000L);
                 }
                 pending = LYRICS_IN_FLIGHT.remove(cacheKey);
             }
@@ -586,7 +602,7 @@ public final class LagramMusicPlusHelper {
             conn.setConnectTimeout(3500);
             conn.setReadTimeout(5000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "Lagram-Android/13.4.0");
+            conn.setRequestProperty("User-Agent", "Lagram-Android/13.4.6");
             conn.setRequestProperty("Accept-Encoding", "gzip");
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
@@ -604,9 +620,13 @@ public final class LagramMusicPlusHelper {
             try (InputStream rawIn = conn.getInputStream();
                  InputStream in = isGzip ? new GZIPInputStream(rawIn) : rawIn;
                  BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                final int maxChars = 512 * 1024;
                 char[] buf = new char[2048];
                 int n;
                 while ((n = br.read(buf)) != -1) {
+                    if (sb.length() + n > maxChars) {
+                        return null;
+                    }
                     sb.append(buf, 0, n);
                 }
             }

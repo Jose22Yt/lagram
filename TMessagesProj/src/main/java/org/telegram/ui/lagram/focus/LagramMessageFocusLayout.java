@@ -66,10 +66,17 @@ public final class LagramMessageFocusLayout extends FrameLayout {
     private float pivotX;
     private float pivotY;
 
+    private int consecutivePreDrawSkips;
+
     private final ViewTreeObserver.OnPreDrawListener preDrawListener = new ViewTreeObserver.OnPreDrawListener() {
         @Override
         public boolean onPreDraw() {
             if (menuBar == null || !menuBar.syncState()) {
+                consecutivePreDrawSkips = 0;
+                return true;
+            }
+            if (++consecutivePreDrawSkips > 3) {
+                consecutivePreDrawSkips = 0;
                 return true;
             }
             requestLayout();
@@ -164,9 +171,9 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             pendingExitFinish = null;
             prev.run();
         }
+        stopScroll();
         pendingExitFinish = onFinished;
         final float startP = Utilities.clamp(lastEnterProgress, 1.0f, 0.05f);
-        scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         if (reactionsLayout != null) {
             reactionsLayout.setPivotX(reactionsLayout.getWidth() * 0.5f);
             reactionsLayout.setPivotY(reactionsLayout.getHeight());
@@ -198,9 +205,6 @@ public final class LagramMessageFocusLayout extends FrameLayout {
         });
         exitSpring.addEndListener((anim, canceled, value, velocity) -> {
             exitSpring = null;
-            if (scrimPopupContainerLayout.getLayerType() != View.LAYER_TYPE_NONE) {
-                scrimPopupContainerLayout.setLayerType(View.LAYER_TYPE_NONE, null);
-            }
             final Runnable fin = pendingExitFinish;
             pendingExitFinish = null;
             if (fin != null) {

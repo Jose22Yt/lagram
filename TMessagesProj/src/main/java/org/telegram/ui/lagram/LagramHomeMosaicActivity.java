@@ -412,7 +412,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
             viewport.addView(mosaicLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             viewport.setLayers(classicLayer, mosaicLayer);
 
-            final int fixedViewportHeightDp = SharedConfig.useThreeLinesLayout ? 336 : 312;
+            final int fixedViewportHeightDp = SharedConfig.useThreeLinesLayout ? 380 : 356;
             addView(viewport, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, fixedViewportHeightDp));
 
             bindRealDialogs();

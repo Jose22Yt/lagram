@@ -550,7 +550,6 @@ public final class PearlV4 {
                         node = new RenderNode("PearlV4Pill");
                         nodeCache.put(key, node);
                     }
-                    node.setUseCompositingLayer(wantCompositingLayer, null);
                     node.setPosition(0, 0, iw, ih);
                     shader.setFloatUniform("uParams", (float) iw, (float) ih, (float) ir, night ? 1f : -1f);
                     RecordingCanvas rc = node.beginRecording(iw, ih);

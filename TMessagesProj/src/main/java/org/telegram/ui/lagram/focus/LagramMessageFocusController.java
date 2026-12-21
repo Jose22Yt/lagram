@@ -194,9 +194,6 @@ public final class LagramMessageFocusController {
                 c.scale((float) bw / w, (float) bh / h);
                 container.draw(c);
                 Utilities.stackBlurBitmap(bmp, Math.max(4, Math.round((AndroidUtilities.dpf2(24.0f) * 1.2f) / 8.0f)));
-                if (blurBitmap != null && blurBitmap != bmp && !blurBitmap.isRecycled()) {
-                    blurBitmap.recycle();
-                }
                 blurBitmap = bmp;
                 if (bitmapPaint == null) {
                     ColorMatrix cm = new ColorMatrix();
@@ -214,10 +211,7 @@ public final class LagramMessageFocusController {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hardwareNode != null) {
                 ((HardwareBlurNode) hardwareNode).release();
             }
-            if (blurBitmap != null) {
-                blurBitmap.recycle();
-                blurBitmap = null;
-            }
+            blurBitmap = null;
         }
     }
 

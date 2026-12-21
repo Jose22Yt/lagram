@@ -51,16 +51,17 @@ public final class LagramWallpaperBubbleBlur {
                     && tintColor == color && tintAlpha == alpha255) {
                 return shader;
             }
-            if (bitmap == null || bitmap.isRecycled()) {
-                bitmap = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
-                canvas = new Canvas(bitmap);
-                shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            }
-            canvas.drawBitmap(baseSaturated, 0f, 0f, null);
+            // Allocate a fresh 64x64 bitmap when tint changes so any BitmapShader already queued in Skia/RenderThread is never mutated in place.
+            final Bitmap fresh = Bitmap.createBitmap(BLUR_SIZE, BLUR_SIZE, Bitmap.Config.ARGB_8888);
+            final Canvas freshCanvas = new Canvas(fresh);
+            freshCanvas.drawBitmap(baseSaturated, 0f, 0f, null);
             if (alpha255 > 0) {
                 int argb = (alpha255 << 24) | (color & 0x00FFFFFF);
-                canvas.drawColor(argb);
+                freshCanvas.drawColor(argb);
             }
+            bitmap = fresh;
+            canvas = freshCanvas;
+            shader = new BitmapShader(fresh, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             tintColor = color;
             tintAlpha = alpha255;
             return shader;

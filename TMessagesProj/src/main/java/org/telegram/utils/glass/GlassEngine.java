@@ -211,14 +211,29 @@ public class GlassEngine {
                 }
             }
         });
-        recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            private boolean settling;
+        final boolean[] listSettling = new boolean[1];
+        recyclerListView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(@NonNull View v) {
+            }
 
+            @Override
+            public void onViewDetachedFromWindow(@NonNull View v) {
+                if (listSettling[0]) {
+                    listSettling[0] = false;
+                    activeFlingScrollCount = Math.max(0, activeFlingScrollCount - 1);
+                    if (activeFlingScrollCount == 0) {
+                        lastScrollDeltaPx = 0;
+                    }
+                }
+            }
+        });
+        recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 final boolean nowSettling = (newState == RecyclerView.SCROLL_STATE_SETTLING);
-                if (nowSettling != settling) {
-                    settling = nowSettling;
+                if (nowSettling != listSettling[0]) {
+                    listSettling[0] = nowSettling;
                     activeFlingScrollCount = Math.max(0, activeFlingScrollCount + (nowSettling ? 1 : -1));
                 }
                 if (newState == RecyclerView.SCROLL_STATE_IDLE && activeFlingScrollCount == 0) {
