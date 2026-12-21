@@ -226,6 +226,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     setTranslationZ(dp(4));
                     setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
                 } else {
+                    setClipToOutline(false);
                     setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
                     setTranslationZ(dpf2(0.5f));
                     setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));

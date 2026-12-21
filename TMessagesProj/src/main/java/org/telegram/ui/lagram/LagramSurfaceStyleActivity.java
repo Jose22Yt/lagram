@@ -8,7 +8,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
@@ -57,6 +56,7 @@ public class LagramSurfaceStyleActivity extends BaseFragment {
     private SeekBarView demoSeekBar;
     private LinearLayout rootLayout;
     private FrameLayout switchCard;
+    private FrameLayout modeCard;
     private LinearLayout infoCard;
     private LinearLayout playgroundCard;
 
@@ -140,7 +140,7 @@ public class LagramSurfaceStyleActivity extends BaseFragment {
         controls.addView(switchCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
 
         // Preview Mode Selector Card (Live vs Before/After Split)
-        FrameLayout modeCard = new FrameLayout(context);
+        modeCard = new FrameLayout(context);
         modeCard.setClipToOutline(true);
         modeCard.setBackground(createRoundedCardDrawable(resolveCardBg(), dp(18)));
         viewModeCell = new LagramSettingsComponents.SegmentedPillCell(context, resourceProvider);
@@ -258,6 +258,12 @@ public class LagramSurfaceStyleActivity extends BaseFragment {
         if (switchCard != null) {
             switchCard.setBackground(createRoundedCardDrawable(cardBg, dp(18)));
         }
+        if (modeCard != null) {
+            modeCard.setBackground(createRoundedCardDrawable(cardBg, dp(18)));
+        }
+        if (viewModeCell != null) {
+            invalidateTree(viewModeCell);
+        }
         if (infoCard != null) {
             infoCard.setBackground(createRoundedCardDrawable(cardBg, dp(18)));
         }
@@ -294,6 +300,31 @@ public class LagramSurfaceStyleActivity extends BaseFragment {
         }
     }
 
+    @Override
+    public void onFragmentDestroy() {
+        previewView = null;
+        masterSwitchCell = null;
+        viewModeCell = null;
+        demoSwitch = null;
+        demoSeekBar = null;
+        rootLayout = null;
+        switchCard = null;
+        modeCard = null;
+        infoCard = null;
+        playgroundCard = null;
+        super.onFragmentDestroy();
+    }
+
+    private static void invalidateTree(View v) {
+        v.invalidate();
+        if (v instanceof android.view.ViewGroup) {
+            final android.view.ViewGroup vg = (android.view.ViewGroup) v;
+            for (int i = 0, n = vg.getChildCount(); i < n; i++) {
+                invalidateTree(vg.getChildAt(i));
+            }
+        }
+    }
+
     private static GradientDrawable createRoundedCardDrawable(int color, float radiusPx) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -313,7 +344,6 @@ public class LagramSurfaceStyleActivity extends BaseFragment {
         private final Paint subTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dividerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final Path clipPath = new Path();
 
         private boolean compareMode = false;
         private float splitRatio = 0.5f;

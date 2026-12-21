@@ -335,8 +335,14 @@ public final class LagramMaterial3Expressive {
      */
     public void drawM3Switch(@Nullable View view, @NonNull Canvas canvas, int width, int height,
                              float progress, boolean dark) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         if (view != null && view.getParent() instanceof ViewGroup) {
-            ((ViewGroup) view.getParent()).setClipChildren(false);
+            final ViewGroup parent = (ViewGroup) view.getParent();
+            if (parent.getClipChildren()) {
+                parent.setClipChildren(false);
+            }
         }
         ensurePalette(dark);
         final float density = AndroidUtilities.density;

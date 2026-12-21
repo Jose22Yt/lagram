@@ -203,6 +203,17 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
         final int cardColor = resolveCardColor(resourcesProvider);
+        final boolean m3Active = !LagramConfig.pearlV4Enabled;
+        final int m3PinnedColor;
+        final int m3UnreadColor;
+        if (m3Active) {
+            final boolean isDark = Theme.isCurrentThemeDark();
+            m3PinnedColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+            m3UnreadColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+        } else {
+            m3PinnedColor = cardColor;
+            m3UnreadColor = cardColor;
+        }
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
 
@@ -250,12 +261,11 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final float bottom = top + child.getHeight();
 
             int rowCardColor = cardColor;
-            if (!LagramConfig.pearlV4Enabled) {
-                final boolean isDark = Theme.isCurrentThemeDark();
+            if (m3Active) {
                 if (currDialog != null && currDialog.unread_count > 0) {
-                    rowCardColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+                    rowCardColor = m3UnreadColor;
                 } else if (isPinned) {
-                    rowCardColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+                    rowCardColor = m3PinnedColor;
                 }
             }
 
