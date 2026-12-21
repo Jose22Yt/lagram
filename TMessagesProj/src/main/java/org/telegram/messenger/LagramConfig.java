@@ -147,6 +147,12 @@ public final class LagramConfig {
     // Appearance & UI
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
+    public static boolean homeChatMosaicEnabled = false;
+    public static int homeChatMosaicGapDp = 1;
+    public static int homeChatMosaicOuterRadiusDp = 29;
+    public static int homeChatMosaicInnerRadiusDp = 6;
+    public static int homeChatMosaicSideMarginDp = 12;
+    public static int homeChatMosaicGroupGapDp = 12;
     public static int animationSpeed = ANIM_SPEED_FAST;
     public static boolean hideStories = false;
     public static boolean hideStoriesInProfile = false;
@@ -450,6 +456,12 @@ public final class LagramConfig {
             // Appearance
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
+            homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
+            homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
+            homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
+            homeChatMosaicInnerRadiusDp = clampInt(prefs.getInt("homeChatMosaicInnerRadiusDp", 6), 0, 22);
+            homeChatMosaicSideMarginDp = clampInt(prefs.getInt("homeChatMosaicSideMarginDp", 12), 0, 20);
+            homeChatMosaicGroupGapDp = clampInt(prefs.getInt("homeChatMosaicGroupGapDp", 12), 4, 24);
             animationSpeed = prefs.getInt("animationSpeed", ANIM_SPEED_FAST);
             hideStories = prefs.getBoolean("hideStories", false);
             hideStoriesInProfile = prefs.getBoolean("hideStoriesInProfile", false);
@@ -722,6 +734,66 @@ public final class LagramConfig {
         amoledSettingsBackdrop = !amoledSettingsBackdrop;
         saveBoolean("amoledSettingsBackdrop", amoledSettingsBackdrop);
         return amoledSettingsBackdrop;
+    }
+
+    public static void setHomeChatMosaicEnabled(boolean value) {
+        ensureLoaded();
+        homeChatMosaicEnabled = value;
+        saveBoolean("homeChatMosaicEnabled", homeChatMosaicEnabled);
+    }
+
+    public static void setHomeChatMosaicGapDp(int value) {
+        ensureLoaded();
+        homeChatMosaicGapDp = clampInt(value, 0, 14);
+        saveInt("homeChatMosaicGapDp", homeChatMosaicGapDp);
+    }
+
+    public static void setHomeChatMosaicOuterRadiusDp(int value) {
+        ensureLoaded();
+        homeChatMosaicOuterRadiusDp = clampInt(value, 6, 32);
+        saveInt("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
+    }
+
+    public static void setHomeChatMosaicInnerRadiusDp(int value) {
+        ensureLoaded();
+        homeChatMosaicInnerRadiusDp = clampInt(value, 0, 22);
+        saveInt("homeChatMosaicInnerRadiusDp", homeChatMosaicInnerRadiusDp);
+    }
+
+    public static void setHomeChatMosaicSideMarginDp(int value) {
+        ensureLoaded();
+        homeChatMosaicSideMarginDp = clampInt(value, 0, 20);
+        saveInt("homeChatMosaicSideMarginDp", homeChatMosaicSideMarginDp);
+    }
+
+    public static void setHomeChatMosaicGroupGapDp(int value) {
+        ensureLoaded();
+        homeChatMosaicGroupGapDp = clampInt(value, 4, 24);
+        saveInt("homeChatMosaicGroupGapDp", homeChatMosaicGroupGapDp);
+    }
+
+    public static void resetHomeChatMosaicDefaults() {
+        ensureLoaded();
+        homeChatMosaicGapDp = 1;
+        homeChatMosaicOuterRadiusDp = 29;
+        homeChatMosaicInnerRadiusDp = 6;
+        homeChatMosaicSideMarginDp = 12;
+        homeChatMosaicGroupGapDp = 12;
+        saveInt("homeChatMosaicGapDp", homeChatMosaicGapDp);
+        saveInt("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
+        saveInt("homeChatMosaicInnerRadiusDp", homeChatMosaicInnerRadiusDp);
+        saveInt("homeChatMosaicSideMarginDp", homeChatMosaicSideMarginDp);
+        saveInt("homeChatMosaicGroupGapDp", homeChatMosaicGroupGapDp);
+    }
+
+    public static int getHomeChatMosaicHash() {
+        ensureLoaded();
+        return (homeChatMosaicEnabled ? 1 : 0)
+                | ((homeChatMosaicGapDp & 0x1F) << 1)
+                | ((homeChatMosaicOuterRadiusDp & 0x3F) << 6)
+                | ((homeChatMosaicInnerRadiusDp & 0x1F) << 12)
+                | ((homeChatMosaicSideMarginDp & 0x1F) << 17)
+                | ((homeChatMosaicGroupGapDp & 0x1F) << 22);
     }
 
     public static void setAnimationSpeed(int value) {
@@ -2543,6 +2615,12 @@ public final class LagramConfig {
             JSONObject obj = new JSONObject();
             obj.put("ios27BottomBar", ios27BottomBar);
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
+            obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
+            obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
+            obj.put("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
+            obj.put("homeChatMosaicInnerRadiusDp", homeChatMosaicInnerRadiusDp);
+            obj.put("homeChatMosaicSideMarginDp", homeChatMosaicSideMarginDp);
+            obj.put("homeChatMosaicGroupGapDp", homeChatMosaicGroupGapDp);
             obj.put("animationSpeed", animationSpeed);
             obj.put("hideStories", hideStories);
             obj.put("hideStoriesInProfile", hideStoriesInProfile);
@@ -2879,6 +2957,12 @@ public final class LagramConfig {
             int applied = 0;
             if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
+            if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
+            if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
+            if (obj.has("homeChatMosaicOuterRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicOuterRadiusDp", 6, 32);
+            if (obj.has("homeChatMosaicInnerRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicInnerRadiusDp", 0, 22);
+            if (obj.has("homeChatMosaicSideMarginDp")) applied += importInt(obj, editor, "homeChatMosaicSideMarginDp", 0, 20);
+            if (obj.has("homeChatMosaicGroupGapDp")) applied += importInt(obj, editor, "homeChatMosaicGroupGapDp", 4, 24);
             if (obj.has("animationSpeed")) applied += importInt(obj, editor, "animationSpeed", ANIM_SPEED_NORMAL, ANIM_SPEED_INSTANT);
             if (obj.has("hideStories")) applied += importBool(obj, editor, "hideStories");
             if (obj.has("hideStoriesInProfile")) applied += importBool(obj, editor, "hideStoriesInProfile");
@@ -3080,6 +3164,12 @@ public final class LagramConfig {
         chatHeaderOnlineDot = true;
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
+        homeChatMosaicEnabled = false;
+        homeChatMosaicGapDp = 1;
+        homeChatMosaicOuterRadiusDp = 29;
+        homeChatMosaicInnerRadiusDp = 6;
+        homeChatMosaicSideMarginDp = 12;
+        homeChatMosaicGroupGapDp = 12;
         animationSpeed = ANIM_SPEED_FAST;
         hideStories = false;
         hideStoriesInProfile = false;

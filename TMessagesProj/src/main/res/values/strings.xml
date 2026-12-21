@@ -12491,4 +12491,14 @@
     <string name="LagramScreenshotsSentToMany">Screenshots sent to %1$s and %2$d others</string>
     <string name="LagramScreenshotShareWith">Share with</string>
     <string name="LagramScreenshotHideSelectedText">Hide Text</string>
+    <string name="LagramHomeMosaicTitle">Chat Mosaics</string>
+    <string name="LagramHomeMosaicSummary">Segmented cards on the home screen with live comparator</string>
+    <string name="LagramHomeMosaicClassic">Classic</string>
+    <string name="LagramHomeMosaicMosaics">Mosaics</string>
+    <string name="LagramHomeMosaicGap">Segment spacing</string>
+    <string name="LagramHomeMosaicOuterRadius">Outer corner radius</string>
+    <string name="LagramHomeMosaicInnerRadius">Inner corner radius</string>
+    <string name="LagramHomeMosaicSideMargin">Side margin</string>
+    <string name="LagramHomeMosaicGroupGap">Pinned / Recent gap</string>
+    <string name="LagramHomeMosaicReset">Defaults restored</string>
 </resources>

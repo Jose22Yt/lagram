@@ -569,6 +569,28 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public boolean useForceThreeLines;
     public boolean useSeparator;
+    private boolean mosaicCardMode;
+
+    public void setMosaicCardMode(boolean enabled) {
+        if (mosaicCardMode != enabled) {
+            mosaicCardMode = enabled;
+            invalidate();
+        }
+    }
+
+    public boolean isMosaicCardMode() {
+        return mosaicCardMode;
+    }
+
+    public boolean isArchiveFolderCell() {
+        return currentDialogFolderId != 0;
+    }
+
+    private int getCellSurfaceColor() {
+        return mosaicCardMode
+                ? org.telegram.ui.lagram.LagramHomeMosaicDecoration.resolveCardColor(resourcesProvider)
+                : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+    }
     public boolean fullSeparator;
     public boolean fullSeparator2;
     private static Paint iosChatListSeparatorPaint;
@@ -4139,7 +4161,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (translationX != 0 || cornerProgress != 0.0f) {
                 canvas.save();
 
-                Theme.dialogs_pinnedPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                Theme.dialogs_pinnedPaint.setColor(getCellSurfaceColor());
                 rect.set(getMeasuredWidth() - dp(64), 0, getMeasuredWidth(), getMeasuredHeight());
                 rect.offset(0, -translateY);
                 canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_pinnedPaint);
@@ -4899,7 +4921,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator && !mosaicCardMode) {
             final boolean isFullSep = fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden;
             final int left;
             final int rightInset;
@@ -5071,7 +5093,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private int reorderGradientLastColor;
     private Paint reorderGradientPaint;
     private Paint getPaintReorderGradient() {
-        final int color = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final int color = getCellSurfaceColor();
         if (reorderGradientLastColor != color || reorderGradientPaint == null) {
             reorderGradientLastColor = color;
 
@@ -5102,7 +5124,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (starBg == null) {
                 starBg = getContext().getResources().getDrawable(R.drawable.star_small_outline).mutate();
             }
-            final int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
+            final int bg = getCellSurfaceColor();
             if (starBgColor != bg) {
                 starBg.setColorFilter(new PorterDuffColorFilter(starBgColor = bg, PorterDuff.Mode.SRC_IN));
             }
@@ -5127,7 +5149,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             float left = avatarImage.getCenterX() + dp(18);
 
             canvas.save();
-            Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            Theme.dialogs_onlineCirclePaint.setColor(getCellSurfaceColor());
             canvas.drawCircle(left, top, dp(10 + 1.33f) * lockT, Theme.dialogs_onlineCirclePaint);
             if (premiumGradient == null) {
                 premiumGradient = new PremiumGradient.PremiumGradientTools(Theme.key_premiumGradient1, Theme.key_premiumGradient2, -1, -1, -1, resourcesProvider);
@@ -5215,7 +5237,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         left = (int) (storyParams.originalAvatarRect.right - dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 10 : 6));
                     }
 
-                    Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    Theme.dialogs_onlineCirclePaint.setColor(getCellSurfaceColor());
                     canvas.drawCircle(left, top, dp(7) * onlineProgress, Theme.dialogs_onlineCirclePaint);
                     Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider));
                     canvas.drawCircle(left, top, dp(5) * onlineProgress, Theme.dialogs_onlineCirclePaint);
@@ -5254,7 +5276,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         float scale = 1f - rightFragmentOpenedProgress;
                         canvas.scale(scale, scale, left, top);
                     }
-                    Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    Theme.dialogs_onlineCirclePaint.setColor(getCellSurfaceColor());
                     canvas.drawCircle(left, top, dp(11) * chatCallProgress * checkProgress, Theme.dialogs_onlineCirclePaint);
                     Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider));
                     canvas.drawCircle(left, top, dp(9) * chatCallProgress * checkProgress, Theme.dialogs_onlineCirclePaint);

@@ -1631,4 +1631,14 @@
     <string name="LagramScreenshotsSentToMany">Capturas enviadas a %1$s y %2$d más</string>
     <string name="LagramScreenshotShareWith">Compartir con</string>
     <string name="LagramScreenshotHideSelectedText">Ocultar texto</string>
+    <string name="LagramHomeMosaicTitle">Mosaicos de chats</string>
+    <string name="LagramHomeMosaicSummary">Tarjetas segmentadas en la pantalla principal con comparador en vivo</string>
+    <string name="LagramHomeMosaicClassic">Clásico</string>
+    <string name="LagramHomeMosaicMosaics">Mosaicos</string>
+    <string name="LagramHomeMosaicGap">Separación</string>
+    <string name="LagramHomeMosaicOuterRadius">Curvatura ext.</string>
+    <string name="LagramHomeMosaicInnerRadius">Curvatura int.</string>
+    <string name="LagramHomeMosaicSideMargin">Margen</string>
+    <string name="LagramHomeMosaicGroupGap">Fijados / Recientes</string>
+    <string name="LagramHomeMosaicReset">Valores restaurados</string>
 </resources>

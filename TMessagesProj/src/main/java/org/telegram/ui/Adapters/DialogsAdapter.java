@@ -1043,6 +1043,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     cell.isHiddenInCommunity = communityId != 0 && ChatObject.isHiddenInCommunity(currentAccount, dialog.id);
                     cell.useSeparator = nextDialog != null;
                     cell.fullSeparator = dialog.pinned && nextDialog != null && !nextDialog.pinned;
+                    cell.setMosaicCardMode(dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !(dialog instanceof TLRPC.TL_dialogFolder) && org.telegram.messenger.LagramConfig.homeChatMosaicEnabled);
                     if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
                         if (AndroidUtilities.isTablet()) {
                             cell.setDialogSelected(dialog.id == openedDialogId);
