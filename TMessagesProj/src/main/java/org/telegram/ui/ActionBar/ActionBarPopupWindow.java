@@ -1061,8 +1061,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                         ObjectAnimator.ofFloat(targetContent, View.TRANSLATION_Y, startTy, 0.0f),
                         ObjectAnimator.ofFloat(targetContent, View.ALPHA, 0.0f, 1.0f)
                 );
-                windowAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                windowAnimatorSet.setDuration(200);
+                windowAnimatorSet.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE);
+                windowAnimatorSet.setDuration(220);
                 windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
                     private boolean cancelled;
 
@@ -1262,7 +1262,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.90f),
                         ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 6 : -6)),
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
-                windowAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+                windowAnimatorSet.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_ACCELERATE);
                 windowAnimatorSet.setDuration(Math.min(dismissAnimationDuration, 130));
             }
 

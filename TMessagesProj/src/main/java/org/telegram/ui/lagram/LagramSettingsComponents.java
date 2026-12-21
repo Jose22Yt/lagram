@@ -504,8 +504,8 @@ public final class LagramSettingsComponents {
                         return;
                     }
                     final long elapsed = android.os.SystemClock.uptimeMillis() - animStartMs;
-                    final float raw = Math.min(1f, Math.max(0f, elapsed / 220f));
-                    final float eased = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(raw);
+                    final float raw = Math.min(1f, Math.max(0f, elapsed / 260f));
+                    final float eased = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT.getInterpolation(raw);
                     progress = animFrom + (animTo - animFrom) * eased;
                     invalidate();
                     if (raw >= 1f) {
@@ -528,6 +528,7 @@ public final class LagramSettingsComponents {
                 checkPaint.setStrokeCap(Paint.Cap.ROUND);
                 checkPaint.setStrokeJoin(Paint.Join.ROUND);
                 checkPaint.setStrokeWidth(dpf2(1.8f));
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.attachPressBounce(this);
             }
 
             void setText(String label) {
@@ -581,12 +582,13 @@ public final class LagramSettingsComponents {
                 final int selectedBg = accent;
                 final int unselectedText = m3.onSurfaceVariant(isDark);
                 final int selectedText = m3.onM3Accent(isDark);
-                int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, progress);
-                int textColor = ColorUtils.blendARGB(unselectedText, selectedText, progress);
+                final float colorP = Math.max(0f, Math.min(1f, progress));
+                int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, colorP);
+                int textColor = ColorUtils.blendARGB(unselectedText, selectedText, colorP);
 
                 float pad = dpf2(1f);
                 rect.set(pad, pad, w - pad, h - pad);
-                float radius = AndroidUtilities.lerp(dpf2(10f), h / 2f, progress);
+                float radius = Math.max(dpf2(10f), Math.min(h / 2f, AndroidUtilities.lerp(dpf2(10f), h / 2f, progress)));
 
                 bgPaint.setColor(bgColor);
                 canvas.drawRoundRect(rect, radius, radius, bgPaint);

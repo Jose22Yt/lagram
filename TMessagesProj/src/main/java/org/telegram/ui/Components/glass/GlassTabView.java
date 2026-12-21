@@ -67,7 +67,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private static final int ANIMATOR_ID_COUNTER_VISIBLE = 1;
     private static final int ANIMATOR_ID_COUNTER_ERROR = 2;
 
-    private final BoolAnimator isSelectedAnimator = new BoolAnimator(ANIMATOR_ID_IS_SELECTED, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 320);
+    private final BoolAnimator isSelectedAnimator = new BoolAnimator(ANIMATOR_ID_IS_SELECTED, this, org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT, 340);
     private final BoolAnimator isHasCounterAnimator = new BoolAnimator(ANIMATOR_ID_COUNTER_VISIBLE, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
     private final BoolAnimator isHasCounterErrorAnimator = new BoolAnimator(ANIMATOR_ID_COUNTER_ERROR, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
     private int colorSelected;
@@ -492,7 +492,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         final int idleColor = m3.onSurfaceVariant(isDark);
         final int activeInk = m3.onM3Accent(isDark);
-        final float sel = isSelectedAnimator.getFloatValue();
+        final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
         final int color = ColorUtils.blendARGB(idleColor, activeInk, sel);
         final int colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
 

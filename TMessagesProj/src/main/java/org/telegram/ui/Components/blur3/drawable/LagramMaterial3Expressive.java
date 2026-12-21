@@ -12,7 +12,11 @@ import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.view.animation.OvershootInterpolator;
+import android.view.animation.PathInterpolator;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -35,9 +39,14 @@ public final class LagramMaterial3Expressive {
     public static final LagramMaterial3Expressive SHARED = new LagramMaterial3Expressive();
 
     public static final float POPUP_RADIUS_DP = 24f;
+    public static final float DIALOG_RADIUS_DP = 28f;
     public static final float CARD_OUTER_RADIUS_DP = 24f;
     public static final float CARD_INNER_RADIUS_DP = 8f;
 
+    /** Android 16 Material 3 Expressive motion curves (Opexgram M3EMotion + TelegyouMotion). */
+    public static final PathInterpolator EMPHASIZED_DECELERATE = new PathInterpolator(0.2f, 0.0f, 0.0f, 1.0f);
+    public static final PathInterpolator EMPHASIZED_ACCELERATE = new PathInterpolator(0.3f, 0.0f, 0.8f, 0.15f);
+    public static final OvershootInterpolator EXPRESSIVE_SPATIAL_OVERSHOOT = new OvershootInterpolator(1.35f);
     private static final OvershootInterpolator RELEASE_INTERPOLATOR = new OvershootInterpolator(2.2f);
 
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -379,6 +388,11 @@ public final class LagramMaterial3Expressive {
      */
     public void drawM3Switch(@Nullable View view, @NonNull Canvas canvas, int width, int height,
                              float progress, boolean dark) {
+        drawM3Switch(view, canvas, width, height, progress, dark, view != null && view.isPressed());
+    }
+
+    public void drawM3Switch(@Nullable View view, @NonNull Canvas canvas, int width, int height,
+                             float progress, boolean dark, boolean pressed) {
         if (width <= 0 || height <= 0) {
             return;
         }
@@ -418,7 +432,8 @@ public final class LagramMaterial3Expressive {
             canvas.drawRoundRect(strokeRect, r - inset, r - inset, strokePaint);
         }
 
-        final float thumbR = (7.5f + 3.2f * p) * density;
+        final float baseThumbR = 7.5f + 3.2f * p;
+        final float thumbR = (pressed ? Math.max(baseThumbR, 11.5f) : baseThumbR) * density;
         final float startCx = left + r;
         final float endCx = right - r;
         final float cx = startCx + (endCx - startCx) * p;
@@ -559,6 +574,19 @@ public final class LagramMaterial3Expressive {
     /**
      * Exact Telegyou M3E tactile press bounce (0.965x in 110ms -> 1.0x in 260ms with Overshoot(2.2)).
      */
+    /** Styles an AlertDialog container with M3 Expressive 28dp corners and surfaceContainerHigh. */
+    public void styleDialog(@Nullable View dialogView, int insetPx, boolean dark) {
+        if (dialogView == null) {
+            return;
+        }
+        ensurePalette(dark);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(surfaceContainerHigh);
+        gd.setCornerRadius(DIALOG_RADIUS_DP * AndroidUtilities.density);
+        Drawable bg = insetPx > 0 ? new InsetDrawable(gd, insetPx, insetPx, insetPx, insetPx) : gd;
+        dialogView.setBackground(bg);
+    }
+
     public static void attachPressBounce(@Nullable View view) {
         if (view == null) {
             return;

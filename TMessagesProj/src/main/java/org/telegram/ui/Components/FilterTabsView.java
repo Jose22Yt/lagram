@@ -516,7 +516,8 @@ public class FilterTabsView extends FrameLayout {
             if (lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final float chipPadX = dp(2);
                 final float chipPadY = dp(5);
-                final float chipR = dp(11);
+                final float chipH = (getMeasuredHeight() - chipPadY * 2f);
+                final float chipR = AndroidUtilities.lerp(dp(10), chipH * 0.5f, lagramActiveProgress);
                 rect.set(chipPadX, chipPadY, getMeasuredWidth() - chipPadX, getMeasuredHeight() - chipPadY);
                 counterPaint.setColor(m3.secondaryContainer(isDarkM3));
                 counterPaint.setAlpha(Math.round(255f * (1f - lagramActiveProgress)));

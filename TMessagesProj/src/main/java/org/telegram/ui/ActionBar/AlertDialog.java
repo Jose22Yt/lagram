@@ -851,9 +851,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             } else {
                 containerView.setBackground(null);
                 containerView.setPadding(0, 0, 0, 0);
-                containerView.setBackground(shadowDrawable);
+                final boolean isDarkDlg = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.styleDialog(containerView, dp(8), isDarkDlg);
 
-                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(20)));
+                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(28)));
                 containerView.setClipToOutline(true);
 
                 drawBackground = false;
