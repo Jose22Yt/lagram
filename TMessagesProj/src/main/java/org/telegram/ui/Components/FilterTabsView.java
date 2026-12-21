@@ -2192,13 +2192,8 @@ public class FilterTabsView extends FrameLayout {
                     // Solid opaque accent/adaptive pill; Glass adds top sheen + specular rim without making the pill transparent
                     final float radius = resolveLagramPillRadius(pillH, true);
                     final boolean isDark = Theme.isCurrentThemeDark();
-                    final boolean m3Active = !org.telegram.messenger.LagramConfig.pearlV4Enabled;
                     final boolean accentTint = org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint;
-                    final int fillColor = m3Active
-                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryContainer(isDark)
-                            : ((indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS && !accentTint)
-                                    ? (isDark ? 0xFFFFFFFF : 0xFF141820)
-                                    : accentColor);
+                    final int fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryContainer(isDark);
                     final int fillAlpha = 255;
                     selectorDrawable.setColor(fillColor);
                     selectorDrawable.setCornerRadius(radius);
@@ -2206,7 +2201,7 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.setAlpha((int) (fillAlpha * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
 
-                    if (glassOn && !m3Active) {
+                    if (false && glassOn) {
                         if (lagramGlassSheenPaint == null) {
                             lagramGlassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                             lagramGlassSheenPaint.setStyle(Paint.Style.FILL);

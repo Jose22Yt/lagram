@@ -573,31 +573,14 @@ public final class LagramSettingsComponents {
                 int h = getHeight();
                 if (w <= 0 || h <= 0) return;
 
-                final boolean m3Active = !LagramConfig.pearlV4Enabled;
                 final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                final int accent;
-                final int unselectedBg;
-                final int selectedBg;
-                final int unselectedText;
-                final int selectedText;
-                if (m3Active) {
-                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                    accent = m3.m3Accent(isDark);
-                    unselectedBg = m3.secondaryContainer(isDark);
-                    selectedBg = accent;
-                    unselectedText = m3.onSurfaceVariant(isDark);
-                    selectedText = m3.onM3Accent(isDark);
-                } else {
-                    accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-                    unselectedBg = ColorUtils.setAlphaComponent(
-                            Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider),
-                            isDark ? 28 : 22
-                    );
-                    selectedBg = ColorUtils.setAlphaComponent(accent, isDark ? 56 : 38);
-                    unselectedText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-                    selectedText = accent;
-                }
+                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                final int accent = m3.m3Accent(isDark);
+                final int unselectedBg = m3.secondaryContainer(isDark);
+                final int selectedBg = accent;
+                final int unselectedText = m3.onSurfaceVariant(isDark);
+                final int selectedText = m3.onM3Accent(isDark);
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, progress);
                 int textColor = ColorUtils.blendARGB(unselectedText, selectedText, progress);
 
@@ -607,11 +590,6 @@ public final class LagramSettingsComponents {
 
                 bgPaint.setColor(bgColor);
                 canvas.drawRoundRect(rect, radius, radius, bgPaint);
-
-                if (!m3Active && progress > 0.01f) {
-                    borderPaint.setColor(ColorUtils.setAlphaComponent(accent, (int) (130 * progress)));
-                    canvas.drawRoundRect(rect, radius, radius, borderPaint);
-                }
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
                 float iconSpace = drawCheck ? dp(14) * progress : 0f;

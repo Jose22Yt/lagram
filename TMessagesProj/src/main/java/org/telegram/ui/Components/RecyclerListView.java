@@ -3693,10 +3693,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private static int resolveSectionCardColor(Theme.ResourcesProvider resourcesProvider) {
-        if (!LagramConfig.pearlV4Enabled) {
-            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
-        }
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
+    }
+
+    @SuppressWarnings("unused")
+    private static int resolveSectionCardColorLegacy(Theme.ResourcesProvider resourcesProvider) {
         final int card = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int bg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
         // When pure AMOLED dark surfaces set both windowBackgroundWhite and windowBackgroundGray to #000000,
@@ -3708,11 +3710,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
+        return resolveSectionCardColor(resourcesProvider);
+    }
+
+    @SuppressWarnings("unused")
+    int getSectionColorForDecorationLegacy() {
         LagramConfig.ensureLoaded();
-        if (!LagramConfig.pearlV4Enabled) {
-            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
-        }
         if (LagramConfig.amoledSettingsBackdrop) {
             final boolean isDark = Theme.isCurrentThemeDark();
             if (hasAmoledBackdropSurface(isDark)) {
