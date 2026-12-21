@@ -573,25 +573,42 @@ public final class LagramSettingsComponents {
                 int h = getHeight();
                 if (w <= 0 || h <= 0) return;
 
-                int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-                int unselectedBg = ColorUtils.setAlphaComponent(
-                        Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider),
-                        Theme.isCurrentThemeDark() ? 28 : 22
-                );
-                int selectedBg = ColorUtils.setAlphaComponent(accent, Theme.isCurrentThemeDark() ? 56 : 38);
+                final boolean m3Active = !LagramConfig.pearlV4Enabled;
+                final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                final int accent;
+                final int unselectedBg;
+                final int selectedBg;
+                final int unselectedText;
+                final int selectedText;
+                if (m3Active) {
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    accent = m3.m3Accent(isDark);
+                    unselectedBg = m3.secondaryContainer(isDark);
+                    selectedBg = accent;
+                    unselectedText = m3.onSurfaceVariant(isDark);
+                    selectedText = m3.onM3Accent(isDark);
+                } else {
+                    accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
+                    unselectedBg = ColorUtils.setAlphaComponent(
+                            Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider),
+                            isDark ? 28 : 22
+                    );
+                    selectedBg = ColorUtils.setAlphaComponent(accent, isDark ? 56 : 38);
+                    unselectedText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+                    selectedText = accent;
+                }
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, progress);
-
-                int unselectedText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-                int textColor = ColorUtils.blendARGB(unselectedText, accent, progress);
+                int textColor = ColorUtils.blendARGB(unselectedText, selectedText, progress);
 
                 float pad = dpf2(1f);
                 rect.set(pad, pad, w - pad, h - pad);
-                float radius = AndroidUtilities.lerp(dpf2(11f), h / 2f, progress);
+                float radius = AndroidUtilities.lerp(dpf2(10f), h / 2f, progress);
 
                 bgPaint.setColor(bgColor);
                 canvas.drawRoundRect(rect, radius, radius, bgPaint);
 
-                if (progress > 0.01f) {
+                if (!m3Active && progress > 0.01f) {
                     borderPaint.setColor(ColorUtils.setAlphaComponent(accent, (int) (130 * progress)));
                     canvas.drawRoundRect(rect, radius, radius, borderPaint);
                 }

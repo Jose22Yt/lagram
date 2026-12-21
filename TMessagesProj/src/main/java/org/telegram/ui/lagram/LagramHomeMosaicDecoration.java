@@ -221,11 +221,13 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
             final boolean hasAbove;
             final boolean hasBelow;
+            TLRPC.Dialog currDialog = null;
             if (isDialogsAdapter && pos != RecyclerView.NO_POSITION) {
                 final boolean sequential = lastPos != RecyclerView.NO_POSITION && pos == lastPos + 1;
                 final TLRPC.Dialog prev = sequential ? lastCurr : getMosaicDialogAt(adapter, pos - 1);
                 final TLRPC.Dialog curr = sequential ? lastNext : getMosaicDialogAt(adapter, pos);
                 final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
+                currDialog = curr;
                 lastPos = pos;
                 lastCurr = curr;
                 lastNext = next;
@@ -247,7 +249,17 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final float right = left + child.getWidth();
             final float bottom = top + child.getHeight();
 
-            drawCardPath(c, left, top, right, bottom, topR, bottomR, cardColor, child.getAlpha(),
+            int rowCardColor = cardColor;
+            if (!LagramConfig.pearlV4Enabled) {
+                final boolean isDark = Theme.isCurrentThemeDark();
+                if (currDialog != null && currDialog.unread_count > 0) {
+                    rowCardColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+                } else if (isPinned) {
+                    rowCardColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+                }
+            }
+
+            drawCardPath(c, left, top, right, bottom, topR, bottomR, rowCardColor, child.getAlpha(),
                     cardPaint, cardPath, cardRect, radii);
         }
     }
