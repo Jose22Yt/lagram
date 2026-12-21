@@ -8457,11 +8457,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             px -= popupLayout.getMeasuredWidth() / 2f;
-            org.telegram.ui.ActionBar.LagramLiquidPopupMorph.showAtLocation(
-                    getFragmentView(), view, popupWindow, popupLayout,
-                    getFragmentView(), 0, (int) px, (int) py,
-                    resourcesProvider, AndroidUtilities.dp(20), true
-            );
+            popupWindow.showAtLocation(getFragmentView(), 0, (int) px, (int) py);
             popupWindow.dimBehind();
             return true;
         }

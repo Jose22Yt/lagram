@@ -15,11 +15,9 @@ public abstract class CustomPopupMenu {
 
     ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout;
     ActionBarPopupWindow popupWindow;
-    private final Theme.ResourcesProvider resourcesProvider;
     boolean isShowing;
 
     public CustomPopupMenu(Context context, Theme.ResourcesProvider resourcesProvider, boolean containsSwipeBack) {
-        this.resourcesProvider = resourcesProvider;
         popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, R.drawable.popup_fixed_alert2, resourcesProvider, containsSwipeBack ? ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK : 0);
         popupLayout.setAnimationEnabled(false);
         popupLayout.setOnTouchListener((v, event) -> {
@@ -61,12 +59,7 @@ public abstract class CustomPopupMenu {
 
     public void show(View anchorView, int x, int y) {
         isShowing = true;
-        popupWindow.setAnimationStyle(0);
         popupWindow.showAsDropDown(anchorView, x, y);
-        org.telegram.ui.ActionBar.LagramLiquidPopupMorph.attachToShownPopup(
-                null, anchorView, popupWindow, popupLayout,
-                resourcesProvider, AndroidUtilities.dp(20), true
-        );
     }
 
 

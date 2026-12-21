@@ -299,11 +299,7 @@ public class ChatNotificationsPopupWrapper {
             x -= windowLayout.getMeasuredWidth() / 2f;
             y -= windowLayout.getMeasuredHeight() / 2f;
         }
-        org.telegram.ui.ActionBar.LagramLiquidPopupMorph.showAtLocation(
-                parentFragment.getFragmentView(), anchorView, popupWindow, windowLayout,
-                parentFragment.getFragmentView(), 0, (int) x, (int) y,
-                parentFragment.getResourceProvider(), AndroidUtilities.dp(20), true
-        );
+        popupWindow.showAtLocation(parentFragment.getFragmentView(), 0, (int) x, (int) y);
         popupWindow.dimBehind();
         //  parentFragment.dimBehindView(true);
     }

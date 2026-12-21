@@ -417,6 +417,15 @@ public final class PearlV4 {
                 "    }\n" +
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, r - rDist) * invRef;\n" +
+                "    float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
+                "    if (depth > 30.0) {\n" +
+                "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
+                "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
+                "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
+                "        float a2 = coverage * a * uAlpha;\n" +
+                "        float outA = isNight ? (a2 + 0.12 * coverage * uAlpha * (1.0 - a2)) : a2;\n" +
+                "        return half4(half3(rgb * a2), half(outA));\n" +
+                "    }\n" +
                 "    float ySigned = (p.y < 0.0 ? -dy : dy);\n" +
                 "    float rSafe = max(rDist, 0.01);\n" +
                 "    float3 rgb;\n" +
@@ -430,7 +439,6 @@ public final class PearlV4 {
                 "        float dEdge = depth / 1.5;\n" +
                 "        float edgeGauss = exp(-dEdge * dEdge);\n" +
                 "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
-                "        float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
                 "        float dBot = (depth - 2.0) / 9.5;\n" +
                 "        float bottomBevel = 8.0 * exp(-dBot * dBot) * (1.0 - top);\n" +
                 "        float level = 246.0 - 7.0 * t - 3.0 * t * t + 20.0 * spec - bottomBevel - outerRim;\n" +
@@ -442,7 +450,6 @@ public final class PearlV4 {
                 "        float d1 = depth / 2.35;\n" +
                 "        float d2 = depth / 9.4;\n" +
                 "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
-                "        float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
                 "        float d3 = depth / 9.0;\n" +
                 "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
                 "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +

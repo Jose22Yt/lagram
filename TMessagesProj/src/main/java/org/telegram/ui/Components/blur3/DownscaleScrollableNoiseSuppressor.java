@@ -55,15 +55,7 @@ public class DownscaleScrollableNoiseSuppressor {
         return cachedBlurSatEffect;
     }
 
-    private int lastAppliedMbBlurKey = Integer.MIN_VALUE;
-
     private float getBlurRadiusPx() {
-        if (org.telegram.messenger.LagramConfig.mbGlassEnabled) {
-            if (!org.telegram.messenger.LagramConfig.mbGlassBlurEnabled || org.telegram.messenger.LagramConfig.mbGlassBlurTenths <= 0) {
-                return 0f;
-            }
-            return dpf2(org.telegram.messenger.LagramConfig.mbGlassBlurTenths / 10f);
-        }
         final float pct = Math.max(0f, Math.min(200f, org.telegram.messenger.LagramConfig.glassSpatialCoreWarp));
         return pct <= 0.5f ? 0f : dpf2(18f * (pct / 100f));
     }
@@ -91,15 +83,11 @@ public class DownscaleScrollableNoiseSuppressor {
         } else {
             final int warp = org.telegram.messenger.LagramConfig.glassSpatialCoreWarp;
             final int twist = org.telegram.messenger.LagramConfig.glassSpatialTwist;
-            final int mbBlurKey = org.telegram.messenger.LagramConfig.mbGlassEnabled
-                    ? (org.telegram.messenger.LagramConfig.mbGlassBlurEnabled ? org.telegram.messenger.LagramConfig.mbGlassBlurTenths : 0)
-                    : -1;
-            if (!scaleChanged && lastAppliedBlurWarp == warp && lastAppliedBlurTwist == twist && lastAppliedMbBlurKey == mbBlurKey) {
+            if (!scaleChanged && lastAppliedBlurWarp == warp && lastAppliedBlurTwist == twist) {
                 return;
             }
             lastAppliedBlurWarp = warp;
             lastAppliedBlurTwist = twist;
-            lastAppliedMbBlurKey = mbBlurKey;
             lastThermalBlurScale = thermalScale;
         }
         for (int a = 0; a < rectRenderNodes.size(); a++) {

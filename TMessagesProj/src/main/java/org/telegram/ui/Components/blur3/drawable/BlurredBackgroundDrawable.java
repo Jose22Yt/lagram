@@ -1026,11 +1026,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isShaderEffectEnabled() {
-        return Build.VERSION.SDK_INT >= 33
-                && org.telegram.messenger.LagramConfig.mbGlassEnabled
-                && !org.telegram.messenger.LagramThermalController.isHot()
-                && !boundProps.hasArrow()
-                && (liquidGlassEffectAllowed || labEnabled());
+        return false;
     }
 
     private GlassSource pickSource() {
@@ -1067,7 +1063,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         final int tuning = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
         if (glassTuningVersion != tuning) {
             glassTuningVersion = tuning;
-            implInvalidated = true;
             updateColors();
             if (renderNodeImpl != null) {
                 renderNodeImpl.invalidate();
@@ -1166,13 +1161,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         impl.draw(canvas, drawn);
-        final boolean mbShaderActive = impl == renderNodeImpl && isShaderEffectEnabled();
         if (labEnabled()) {
-            if (!mbShaderActive) {
-                PearlV4.SHARED.draw(null,
-                        canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
-            }
-        } else if (!mbShaderActive) {
+            PearlV4.SHARED.draw(null,
+                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
+        } else {
             drawRim(canvas, getAlpha() / 255f);
         }
     }

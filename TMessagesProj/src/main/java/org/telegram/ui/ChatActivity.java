@@ -478,7 +478,6 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem searchIconItem;
     private ActionBarMenu.LazyItem audioCallIconItem;
     private boolean searchItemVisible;
-    private boolean lagramChannelBottomSearchWasOpen;
     private RadialProgressView progressBar;
     private ActionBarMenuItem.Item addContactItem;
     private ActionBarMenuItem.Item clearHistoryItem;
@@ -29735,28 +29734,14 @@ public class ChatActivity extends BaseFragment implements
             chatActivityEnterView.setFieldFocused(false);
             chatActivityEnterView.setVisibility(View.INVISIBLE);
         } else if (bottomOverlayLinks || forceVisible) {
-            final boolean closingFromSearch = lagramChannelBottomSearchWasOpen;
-            lagramChannelBottomSearchWasOpen = false;
             bottomChannelButtonsLayout.setVisibility(View.VISIBLE);
             chatActivityEnterView.setVisibility(View.INVISIBLE);
-            if (closingFromSearch && chatInputViewsContainer != null) {
-                chatInputViewsContainer.triggerLagramChannelSearchMorph(false, bottomChannelButtonsLayout, searchContainer);
-            }
         } else if (searchItem != null && searchItemVisible) {
             createSearchContainer();
             if (searchContainer == null) {
                 return;
             }
-            final boolean openingFromChannelButtons = !lagramChannelBottomSearchWasOpen
-                    && bottomChannelButtonsLayout != null
-                    && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE;
-            if (openingFromChannelButtons) {
-                lagramChannelBottomSearchWasOpen = true;
-            }
             bottomViewsVisibilityController.setViewVisible(MESSAGE_SEARCH_CONTAINER, true, true);
-            if (openingFromChannelButtons && chatInputViewsContainer != null) {
-                chatInputViewsContainer.triggerLagramChannelSearchMorph(true, bottomChannelButtonsLayout, searchContainer);
-            }
             if (searchCountText != null) {
                 searchCountText.setText("", false);
             }
@@ -33555,7 +33540,12 @@ public class ChatActivity extends BaseFragment implements
 
             updateScrimSourceBitmap();
 
-            // Lagram: message options card keeps native solid submenu background (no blur/PearlV4)
+            BlurredBackgroundDrawable messageMenuGlass = scrimBlur3Factory.create(popupLayout, true)
+                .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
+                .setRadius(dp(12))
+                .setPadding(dp(8));
+            messageMenuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            popupLayout.setBackground(messageMenuGlass);
 
             boolean addGap = false;
 
@@ -47749,9 +47739,13 @@ public class ChatActivity extends BaseFragment implements
 
             scrimPopupContainerLayout.setClipToOutline(true);
             scrimPopupContainerLayout.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(12)));
-            Drawable scrimPopupSolidBg = getParentActivity().getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
-            scrimPopupSolidBg.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground), PorterDuff.Mode.MULTIPLY));
-            scrimPopupContainerLayout.setBackground(scrimPopupSolidBg);
+            BlurredBackgroundDrawable scrimPopupGlass = scrimBlur3Factory.create(scrimPopupContainerLayout, true)
+                .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourceProvider))
+                .setRadius(dp(12))
+                .setPadding(dp(8))
+                .setHasPadding(true);
+            scrimPopupGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            scrimPopupContainerLayout.setBackground(scrimPopupGlass);
 
             float bottom = reactionsLayoutInBubble.y + button.y + AndroidUtilities.dp(28);
             float left = reactionsLayoutInBubble.x + button.x;

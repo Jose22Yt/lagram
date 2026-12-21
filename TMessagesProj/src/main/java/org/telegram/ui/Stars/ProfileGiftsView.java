@@ -84,7 +84,20 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private boolean active = true;
     public void setActive(boolean f) {
-        this.active = f;
+        if (this.active != f) {
+            this.active = f;
+            if (bubbles) {
+                if (!f) {
+                    lagramBubbleRenderer.cancelActiveGrab();
+                } else {
+                    invalidate();
+                }
+            }
+        }
+    }
+
+    boolean isActiveForBubbles() {
+        return active;
     }
 
     public ProfileGiftsView(Context context, int currentAccount, long dialogId, @NonNull View avatarContainer, ProfileActivity.AvatarImageView avatarImage, Theme.ResourcesProvider resourcesProvider) {
@@ -100,10 +113,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private View frontLayer;
+    private final LagramProfileGiftBubblesRenderer lagramBubbleRenderer = new LagramProfileGiftBubblesRenderer(this);
 
-    /** Flat gifts in fixed places instead of the bubbles (they need Android 13+ anyway); before the gifts are loaded. */
+    /** Enable native Plugin V2 floating 3D liquid-glass gift bubbles on all API levels. */
     public void setBubbles(boolean enabled) {
-        bubbles = false;
+        bubbles = true;
     }
 
     /** The bubbles in front of the avatar, to be added right above it; null where the gifts are flat. */
@@ -125,7 +139,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                     if (alpha < 1f) {
                         canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (0xFF * alpha));
                     }
-                    drawBubbles(canvas, true);
+                    lagramBubbleRenderer.drawFrontAndAvatarGlow(canvas);
                     if (alpha < 1f) {
                         canvas.restore();
                     }
@@ -133,6 +147,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             };
         }
         return frontLayer;
+    }
+
+    private float resolveAvatarCornerRadius() {
+        if (avatarImage != null && avatarImage.getImageReceiver() != null) {
+            int[] rr = avatarImage.getImageReceiver().getRoundRadius();
+            if (rr != null && rr.length > 0 && rr[0] > 0) {
+                return rr[0];
+            }
+        }
+        return 0f;
     }
 
     @Override
@@ -221,7 +245,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
 
         for (Gift gift : gifts) {
-            gift.emojiDrawable.addView(this);
+            if (gift.emojiDrawable != null) {
+                gift.emojiDrawable.addView(this);
+            }
+            if (gift.patternDrawable != null) {
+                gift.patternDrawable.attach();
+            }
         }
 
         update();
@@ -237,8 +266,27 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
 
+        lagramBubbleRenderer.onDetached();
         for (Gift gift : gifts) {
-            gift.emojiDrawable.removeView(this);
+            if (gift.emojiDrawable != null) {
+                gift.emojiDrawable.removeView(this);
+            }
+            if (gift.patternDrawable != null) {
+                gift.patternDrawable.detach();
+            }
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (!bubbles) {
+            return;
+        }
+        if (visibility != VISIBLE) {
+            lagramBubbleRenderer.onWindowHidden();
+        } else if (active && !gifts.isEmpty()) {
+            invalidate();
         }
     }
 
@@ -256,7 +304,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final long id;
         public final TLRPC.Document document;
         public final long documentId;
-        public final int color, edgeColor;
+        public final int color, edgeColor, patternColor;
+        public final TLRPC.Document patternDocument;
+        public final long patternDocumentId;
         public final String slug;
         private StarsReactionsSheet.Particles particles;
 
@@ -267,10 +317,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             document = gift.getDocument();
             documentId = document == null ? 0 : document.id;
             final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
-            color = backdrop.center_color | 0xFF000000;
-            edgeColor = backdrop.edge_color | 0xFF000000;
+            color = backdrop != null ? (backdrop.center_color | 0xFF000000) : 0xFF72C6FF;
+            edgeColor = backdrop != null ? (backdrop.edge_color | 0xFF000000) : 0;
+            patternColor = backdrop != null && backdrop.pattern_color != 0 ? (backdrop.pattern_color | 0xFF000000) : 0;
+            final TL_stars.starGiftAttributePattern pattern = findAttribute(gift.attributes, TL_stars.starGiftAttributePattern.class);
+            patternDocument = pattern != null ? pattern.document : null;
+            patternDocumentId = patternDocument != null ? patternDocument.id : 0;
             slug = gift.slug;
-            initParticles();
+            if (!bubbles) {
+                initParticles();
+            }
         }
 
         public Gift(TLRPC.TL_emojiStatusCollectible status) {
@@ -279,8 +335,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             documentId = status.document_id;
             color = status.center_color | 0xFF000000;
             edgeColor = status.edge_color | 0xFF000000;
+            patternColor = status.pattern_color != 0 ? (status.pattern_color | 0xFF000000) : 0;
+            patternDocument = null;
+            patternDocumentId = status.pattern_document_id;
             slug = status.slug;
-            initParticles();
+            if (!bubbles) {
+                initParticles();
+            }
         }
 
         private void initParticles() {
@@ -299,6 +360,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         /** The bubble's shader, Android 13+. */
         public Paint bubblePaint;
         public AnimatedEmojiDrawable emojiDrawable;
+        public AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable patternDrawable;
+        public int lastPatternTint;
         public AnimatedFloat animatedFloat;
 
         public final RectF bounds = new RectF();
@@ -307,6 +370,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public void copy(Gift b) {
             gradient = b.gradient;
             emojiDrawable = b.emojiDrawable;
+            patternDrawable = b.patternDrawable;
+            lastPatternTint = b.lastPatternTint;
             gradientPaint = b.gradientPaint;
             bubblePaint = b.bubblePaint;
             animatedFloat = b.animatedFloat;
@@ -440,21 +505,36 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (oldGift != null) {
                 g.copy(oldGift);
             } else {
-                g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
-                g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                g.gradientPaint.setShader(g.gradient);
-                if (bubbles) {
-                    g.bubblePaint = GiftBubbleShader.createPaint(g.color, g.edgeColor, dp(BUBBLE_RADIUS), dp(BUBBLE_GLOW));
+                if (!bubbles) {
+                    g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
+                    g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    g.gradientPaint.setShader(g.gradient);
                 }
                 if (g.document != null) {
                     g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.document);
                 } else {
                     g.emojiDrawable = AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, g.documentId);
                 }
+                if (g.patternDocument != null || g.patternDocumentId != 0) {
+                    g.patternDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(this, false, dp(22), AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC);
+                    g.patternDrawable.setCurrentAccount(currentAccount);
+                    if (g.patternDocument != null) {
+                        g.patternDrawable.set(g.patternDocument, false);
+                    } else {
+                        g.patternDrawable.set(g.patternDocumentId, false);
+                    }
+                    if (g.patternColor != 0) {
+                        g.patternDrawable.setColor(g.patternColor);
+                        g.lastPatternTint = g.patternColor;
+                    }
+                }
                 g.animatedFloat = new AnimatedFloat(this, 0, 320, null);
                 g.animatedFloat.force(0.0f);
                 if (isAttachedToWindow()) {
                     g.emojiDrawable.addView(this);
+                    if (g.patternDrawable != null) {
+                        g.patternDrawable.attach();
+                    }
                 }
             }
         }
@@ -474,8 +554,15 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 }
             }
             if (newGift == null) {
-                g.emojiDrawable.removeView(this);
-                g.emojiDrawable = null;
+                lagramBubbleRenderer.onGiftRemoved(g.id);
+                if (g.emojiDrawable != null) {
+                    g.emojiDrawable.removeView(this);
+                    g.emojiDrawable = null;
+                }
+                if (g.patternDrawable != null) {
+                    g.patternDrawable.detach();
+                    g.patternDrawable = null;
+                }
                 g.gradient = null;
             } else {
                 positions.remove((Object) g.position);
@@ -502,9 +589,20 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (bubbles) {
-            layoutBubbles();
-            drawBubbles(canvas, false);
-            if (frontLayer != null) {
+            final boolean hadFrame = lagramBubbleRenderer.hasFrameToDraw();
+            lagramBubbleRenderer.stepAndDrawBack(
+                    canvas,
+                    gifts,
+                    avatarContainer,
+                    resolveAvatarCornerRadius(),
+                    expandProgress,
+                    collapseProgress,
+                    actionBarProgress,
+                    expandY,
+                    maxExpandY,
+                    isOpening
+            );
+            if (frontLayer != null && (hadFrame || lagramBubbleRenderer.hasFrameToDraw())) {
                 frontLayer.invalidate();
             }
             return;
@@ -718,14 +816,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     public Gift getGiftUnder(float x, float y) {
         if (bubbles) {
-            // the nearest first; the ones behind the avatar are hidden by it
-            for (int i = sortedGifts.size() - 1; i >= 0; --i) {
-                final Gift gift = sortedGifts.get(i);
-                if (gift.bubbleAlpha <= 0f || !gift.bounds.contains(x, y)) continue;
-                if (gift.bubbleDepth < 0 && Math.hypot(x - avatarCX, y - avatarCY) < avatarR) continue;
-                return gift;
-            }
-            return null;
+            return lagramBubbleRenderer.hitTestBubble(gifts, x, y);
         }
         for (int i = 0; i < gifts.size(); ++i) {
             if (gifts.get(i).bounds.contains(x, y))
@@ -803,14 +894,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     /** Whether a horizontal swipe from (x, y) of this view turns the orbits. */
     public boolean isInSpinArea(float x, float y) {
-        if (!bubbles || !active || !bubblesVisible || getVisibility() != VISIBLE || getAlpha() < 1f || expandProgress > 0f || collapseProgress < 1f || y > expandY) {
+        if (!bubbles) {
             return false;
         }
-        return Math.abs(x - spinAreaCX) <= spinAreaHalfW && Math.abs(y - spinAreaCY) <= spinAreaHalfH;
+        if (lagramBubbleRenderer.isGrabbing()) {
+            return true;
+        }
+        return isVisibleForTouch() && lagramBubbleRenderer.hitTestBubble(gifts, x, y) != null;
     }
 
     public boolean isSpinning() {
-        return spinDragging;
+        return bubbles ? lagramBubbleRenderer.isGrabbing() : spinDragging;
     }
 
     /**
@@ -819,6 +913,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
      * with the finger and keep its speed when it lets go, coming back to the usual one slowly.
      */
     public boolean onSpinTouchEvent(MotionEvent e, float x, float y) {
+        if (bubbles) {
+            return lagramBubbleRenderer.handleTouchEvent(e, x, y, gifts);
+        }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 spinDragging = false;
@@ -902,6 +999,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (bubbles) {
+            return lagramBubbleRenderer.handleTouchEvent(event, event.getX(), event.getY(), gifts);
+        }
         if (!isVisibleForTouch()) {
             if (pressedGift != null) {
                 pressedGift.bounce.setPressed(false);
