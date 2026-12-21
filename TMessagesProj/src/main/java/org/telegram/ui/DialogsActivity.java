@@ -4101,6 +4101,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.addView(viewPage.progressView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             viewPage.listView = new DialogsRecyclerView(context, viewPage);
+            if (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect) {
+                viewPage.listView.addItemDecoration(new org.telegram.ui.lagram.LagramHomeMosaicDecoration(getResourceProvider()));
+            }
             glassEngine.addScrolledView(viewPage.listView);
             viewPage.scroller = new RecyclerListViewScroller(viewPage.listView);
             viewPage.listView.setAllowStopHeaveOperations(true);
@@ -7156,6 +7159,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int lastLagramFolderConfigHash = Integer.MIN_VALUE;
+    private int lastLagramHomeMosaicHash = Integer.MIN_VALUE;
     private Runnable delayedEmojiStickersCheckRunnable;
 
     @Override
@@ -7183,6 +7187,27 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filterTabsView.applyLagramContainerStyle();
             }
             lastLagramFolderConfigHash = fHash;
+        }
+        if (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect) {
+            final int mHash = LagramConfig.getHomeChatMosaicHash();
+            if (lastLagramHomeMosaicHash != Integer.MIN_VALUE && lastLagramHomeMosaicHash != mHash && viewPages != null) {
+                final boolean mosaicOn = LagramConfig.homeChatMosaicEnabled;
+                for (int a = 0; a < viewPages.length; a++) {
+                    if (viewPages[a] != null && viewPages[a].listView != null) {
+                        for (int c = 0, cnt = viewPages[a].listView.getChildCount(); c < cnt; c++) {
+                            View child = viewPages[a].listView.getChildAt(c);
+                            if (child instanceof DialogCell) {
+                                DialogCell dc = (DialogCell) child;
+                                dc.setMosaicCardMode(mosaicOn && !dc.isArchiveFolderCell());
+                            }
+                        }
+                        viewPages[a].listView.invalidateItemDecorations();
+                        viewPages[a].listView.requestLayout();
+                        viewPages[a].listView.invalidate();
+                    }
+                }
+            }
+            lastLagramHomeMosaicHash = mHash;
         }
         checkUi_searchFieldStyle();
         listViewTick();

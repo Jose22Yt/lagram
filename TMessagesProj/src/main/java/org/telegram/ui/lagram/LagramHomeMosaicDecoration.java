@@ -1,0 +1,211 @@
+package org.telegram.ui.lagram;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.telegram.messenger.LagramConfig;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.DialogCell;
+
+/**
+ * Zero-allocation segmented card mosaic decorator for Lagram's home chat list ({@link DialogCell}).
+ * Mirrors {@code RecyclerListView.segmentedSections} used in Contacts, with real-time configurable
+ * spacing, outer/inner radii, horizontal inset, and pinned/recent block separation.
+ */
+public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoration {
+
+    private final Theme.ResourcesProvider resourcesProvider;
+    private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path cardPath = new Path();
+    private final RectF cardRect = new RectF();
+    private final float[] radii = new float[8];
+
+    public LagramHomeMosaicDecoration(@Nullable Theme.ResourcesProvider resourcesProvider) {
+        this.resourcesProvider = resourcesProvider;
+        cardPaint.setStyle(Paint.Style.FILL);
+    }
+
+    public static boolean isActive() {
+        LagramConfig.ensureLoaded();
+        return LagramConfig.homeChatMosaicEnabled;
+    }
+
+    /**
+     * Resolves the mosaic card surface color matching Contacts' segmented sections:
+     * #161618 over pure AMOLED #000000, #F2F4F7 over pure light #FFFFFF, and subtle
+     * tonal elevation over any custom theme background.
+     */
+    public static int resolveCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
+        final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final boolean isDark = Theme.isCurrentThemeDark();
+        if (isDark) {
+            if (Color.red(bg) < 16 && Color.green(bg) < 16 && Color.blue(bg) < 16) {
+                return 0xFF161618;
+            }
+            return ColorUtils.blendARGB(bg, 0xFFFFFFFF, 0.065f);
+        } else {
+            if (Color.red(bg) > 245 && Color.green(bg) > 245 && Color.blue(bg) > 245) {
+                return 0xFFF2F4F7;
+            }
+            return ColorUtils.blendARGB(bg, 0xFF000000, 0.045f);
+        }
+    }
+
+    public static void drawCardPath(
+            @NonNull Canvas canvas,
+            float left,
+            float top,
+            float right,
+            float bottom,
+            float topRadius,
+            float bottomRadius,
+            int color,
+            float alpha,
+            @NonNull Paint paint,
+            @NonNull Path path,
+            @NonNull RectF rect,
+            @NonNull float[] radii
+    ) {
+        if (right <= left || bottom <= top || alpha <= 0f) {
+            return;
+        }
+        final float maxR = Math.min((right - left) * 0.5f, (bottom - top) * 0.5f);
+        final float tr = Math.max(0f, Math.min(topRadius, maxR));
+        final float br = Math.max(0f, Math.min(bottomRadius, maxR));
+
+        radii[0] = radii[1] = radii[2] = radii[3] = tr;
+        radii[4] = radii[5] = radii[6] = radii[7] = br;
+
+        rect.set(left, top, right, bottom);
+        path.rewind();
+        path.addRoundRect(rect, radii, Path.Direction.CW);
+
+        paint.setColor(color);
+        if (alpha < 1f) {
+            paint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(color) * alpha))));
+        }
+        canvas.drawPath(path, paint);
+    }
+
+    private static boolean isMosaicDialog(@Nullable View view) {
+        return view instanceof DialogCell && !((DialogCell) view).isArchiveFolderCell();
+    }
+
+    @Override
+    public void getItemOffsets(
+            @NonNull Rect outRect,
+            @NonNull View view,
+            @NonNull RecyclerView parent,
+            @NonNull RecyclerView.State state
+    ) {
+        if (!isActive() || !isMosaicDialog(view)) {
+            return;
+        }
+        final int side = dp(LagramConfig.homeChatMosaicSideMarginDp);
+        final int gap = dp(LagramConfig.homeChatMosaicGapDp);
+        final int groupGap = dp(LagramConfig.homeChatMosaicGroupGapDp);
+
+        outRect.left = side;
+        outRect.right = side;
+
+        final DialogCell cell = (DialogCell) view;
+        final int pos = parent.getChildAdapterPosition(view);
+        final RecyclerView.Adapter<?> adapter = parent.getAdapter();
+        if (pos == RecyclerView.NO_POSITION || adapter == null) {
+            outRect.bottom = gap;
+            return;
+        }
+
+        final int itemCount = adapter.getItemCount();
+        final boolean isPinned = cell.getIsPinned();
+        boolean nextIsDialog = false;
+        boolean nextIsPinned = isPinned;
+
+        if (pos + 1 < itemCount) {
+            final RecyclerView.ViewHolder nextVh = parent.findViewHolderForAdapterPosition(pos + 1);
+            if (nextVh != null && isMosaicDialog(nextVh.itemView)) {
+                nextIsDialog = true;
+                nextIsPinned = ((DialogCell) nextVh.itemView).getIsPinned();
+            } else {
+                // Fallback when next item isn't laid out yet: assume normal dialog if same viewType
+                nextIsDialog = adapter.getItemViewType(pos + 1) == adapter.getItemViewType(pos);
+                nextIsPinned = false;
+            }
+        }
+
+        if (nextIsDialog) {
+            outRect.bottom = (isPinned && !nextIsPinned) ? groupGap : gap;
+        } else {
+            outRect.bottom = gap;
+        }
+    }
+
+    @Override
+    public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+        if (!isActive()) {
+            return;
+        }
+        final int childCount = parent.getChildCount();
+        if (childCount <= 0) {
+            return;
+        }
+
+        final int cardColor = resolveCardColor(resourcesProvider);
+        final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
+        final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
+
+        for (int i = 0; i < childCount; i++) {
+            final View child = parent.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f || !isMosaicDialog(child)) {
+                continue;
+            }
+            final DialogCell cell = (DialogCell) child;
+            final boolean isPinned = cell.getIsPinned();
+            final int pos = parent.getChildAdapterPosition(child);
+
+            final boolean hasAbove = hasSameBlockNeighbour(parent, i - 1, pos - 1, isPinned);
+            final boolean hasBelow = hasSameBlockNeighbour(parent, i + 1, pos + 1, isPinned);
+
+            final float topR = hasAbove ? innerR : outerR;
+            final float bottomR = hasBelow ? innerR : outerR;
+
+            final float left = child.getX();
+            final float top = child.getY();
+            final float right = left + child.getWidth();
+            final float bottom = top + child.getHeight();
+
+            drawCardPath(c, left, top, right, bottom, topR, bottomR, cardColor, child.getAlpha(),
+                    cardPaint, cardPath, cardRect, radii);
+        }
+    }
+
+    private static boolean hasSameBlockNeighbour(
+            @NonNull RecyclerView parent,
+            int childIndex,
+            int expectedAdapterPos,
+            boolean isPinned
+    ) {
+        if (childIndex >= 0 && childIndex < parent.getChildCount()) {
+            final View neighbour = parent.getChildAt(childIndex);
+            if (neighbour != null && neighbour.getVisibility() == View.VISIBLE && isMosaicDialog(neighbour)) {
+                final int nPos = parent.getChildAdapterPosition(neighbour);
+                if (expectedAdapterPos < 0 || nPos == RecyclerView.NO_POSITION || nPos == expectedAdapterPos) {
+                    return ((DialogCell) neighbour).getIsPinned() == isPinned;
+                }
+            }
+        }
+        return false;
+    }
+}

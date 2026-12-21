@@ -28,6 +28,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_DETAILS = 103;
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
+    private static final int ID_NAV_HOME_MOSAIC = 106;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -125,6 +126,12 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader("Interfaz principal"));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_HOME_MOSAIC, R.drawable.msg_list,
+                    LocaleController.getString(R.string.LagramHomeMosaicTitle),
+                    LocaleController.getString(R.string.LagramHomeMosaicSummary),
+                    LagramConfig.homeChatMosaicEnabled ? "Activado" : null
+            ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_CHAT_HEADER, R.drawable.msg_discussion,
                     LocaleController.getString(R.string.LagramChatHeaderTitle),
@@ -430,6 +437,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 return;
             case ID_NAV_BOTTOM_BAR:
                 presentFragment(new LagramBottomBarActivity());
+                return;
+            case ID_NAV_HOME_MOSAIC:
+                presentFragment(new LagramHomeMosaicActivity());
                 return;
         }
 
