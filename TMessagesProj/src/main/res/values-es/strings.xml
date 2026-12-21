@@ -1641,4 +1641,6 @@
     <string name="LagramHomeMosaicSideMargin">Margen</string>
     <string name="LagramHomeMosaicGroupGap">Fijados / Recientes</string>
     <string name="LagramHomeMosaicReset">Valores restaurados</string>
+    <string name="LagramPearlV4Title">Cristal esculpido PearlV4</string>
+    <string name="LagramPearlV4Summary">Desactívalo para cambiar todas las píldoras, bolitas, barras y tarjetas a Material 3 Expressive</string>
 </resources>

@@ -147,6 +147,7 @@ public final class LagramConfig {
     // Appearance & UI
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
+    public static boolean pearlV4Enabled = true;
     public static boolean homeChatMosaicEnabled = false;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
@@ -456,6 +457,7 @@ public final class LagramConfig {
             // Appearance
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
+            pearlV4Enabled = prefs.getBoolean("pearlV4Enabled", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
@@ -734,6 +736,23 @@ public final class LagramConfig {
         amoledSettingsBackdrop = !amoledSettingsBackdrop;
         saveBoolean("amoledSettingsBackdrop", amoledSettingsBackdrop);
         return amoledSettingsBackdrop;
+    }
+
+    public static boolean togglePearlV4Enabled() {
+        ensureLoaded();
+        setPearlV4Enabled(!pearlV4Enabled);
+        return pearlV4Enabled;
+    }
+
+    public static void setPearlV4Enabled(boolean value) {
+        ensureLoaded();
+        if (pearlV4Enabled == value) {
+            return;
+        }
+        pearlV4Enabled = value;
+        saveBoolean("pearlV4Enabled", pearlV4Enabled);
+        liquidGlassTuningVersion++;
+        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
     }
 
     public static void setHomeChatMosaicEnabled(boolean value) {
@@ -2615,6 +2634,7 @@ public final class LagramConfig {
             JSONObject obj = new JSONObject();
             obj.put("ios27BottomBar", ios27BottomBar);
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
+            obj.put("pearlV4Enabled", pearlV4Enabled);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
             obj.put("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
@@ -2957,6 +2977,7 @@ public final class LagramConfig {
             int applied = 0;
             if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
+            if (obj.has("pearlV4Enabled")) applied += importBool(obj, editor, "pearlV4Enabled");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
             if (obj.has("homeChatMosaicOuterRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicOuterRadiusDp", 6, 32);
@@ -3164,6 +3185,7 @@ public final class LagramConfig {
         chatHeaderOnlineDot = true;
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
+        pearlV4Enabled = true;
         homeChatMosaicEnabled = false;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;

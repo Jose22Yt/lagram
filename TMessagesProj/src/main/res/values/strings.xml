@@ -12501,4 +12501,6 @@
     <string name="LagramHomeMosaicSideMargin">Side margin</string>
     <string name="LagramHomeMosaicGroupGap">Pinned / Recent gap</string>
     <string name="LagramHomeMosaicReset">Defaults restored</string>
+    <string name="LagramPearlV4Title">PearlV4 sculpted glass</string>
+    <string name="LagramPearlV4Summary">Disable to switch all pills, buttons, bars and cards to Material 3 Expressive</string>
 </resources>

@@ -1087,12 +1087,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
+        if (labEnabled() && !org.telegram.messenger.LagramConfig.pearlV4Enabled) {
+            return true;
+        }
         return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
     }
 
     public void updateDisplayList() {
         checkGlassSettings();
-        if (resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+        if (!(labEnabled() && !org.telegram.messenger.LagramConfig.pearlV4Enabled)
+                && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
         if (linkedDrawables != null) {
@@ -1150,6 +1154,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         checkThemeColors();
         checkGlassSettings();
         if (boundProps.boundsWithPadding.isEmpty()) {
+            return;
+        }
+
+        if (labEnabled() && !org.telegram.messenger.LagramConfig.pearlV4Enabled) {
+            PearlV4.SHARED.draw(null,
+                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
             return;
         }
 

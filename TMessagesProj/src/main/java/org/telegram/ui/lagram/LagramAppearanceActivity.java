@@ -29,6 +29,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
+    private static final int ID_PEARL_V4_ENABLED = 107;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -126,6 +127,13 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader("Interfaz principal"));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_PEARL_V4_ENABLED,
+                    R.drawable.msg_theme,
+                    LocaleController.getString(R.string.LagramPearlV4Title),
+                    LocaleController.getString(R.string.LagramPearlV4Summary),
+                    LagramConfig.pearlV4Enabled
+            ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_HOME_MOSAIC, R.drawable.msg_list,
                     LocaleController.getString(R.string.LagramHomeMosaicTitle),
@@ -446,6 +454,14 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
+            case ID_PEARL_V4_ENABLED:
+                newVal = LagramConfig.togglePearlV4Enabled();
+                checkChanged = true;
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, false);
+                if (fragmentView != null) {
+                    fragmentView.invalidate();
+                }
+                break;
             case ID_TABS_SHOW_LABELS:
                 newVal = LagramConfig.toggleMainTabsShowLabels();
                 checkChanged = true;

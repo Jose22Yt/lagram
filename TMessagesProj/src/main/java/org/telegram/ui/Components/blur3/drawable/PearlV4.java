@@ -43,6 +43,7 @@ public final class PearlV4 {
 
     public static void clearCache() {
         BITMAP_CACHE.evictAll();
+        LagramMaterial3Expressive.clearCache();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && sharedGpuRenderer instanceof GpuRenderer) {
             ((GpuRenderer) sharedGpuRenderer).clearCache();
         }
@@ -94,7 +95,9 @@ public final class PearlV4 {
             color = dark ? 0xFFFAFAFA : 0xFF535955;
         }
 
-        iconPaint.setColor(color);
+        iconPaint.setColor(org.telegram.messenger.LagramConfig.pearlV4Enabled
+                ? color
+                : LagramMaterial3Expressive.SHARED.resolveIconColor(dark));
         iconPaint.setStrokeWidth(strokeWidth);
         c.save();
         c.translate(w * 0.5f - box * 0.5f, h * 0.5f - box * 0.5f);
@@ -115,6 +118,10 @@ public final class PearlV4 {
             return;
         }
         final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
+        if (!org.telegram.messenger.LagramConfig.pearlV4Enabled) {
+            LagramMaterial3Expressive.SHARED.drawSurface(canvas, body, cap, role, night, alpha);
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             drawGpu(canvas, body, cap, night, alpha / 255f);
         } else {
@@ -182,6 +189,11 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
+        if (!org.telegram.messenger.LagramConfig.pearlV4Enabled) {
+            LagramMaterial3Expressive.SHARED.drawLiquidSendBridge(
+                    canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+            return;
+        }
         if (!liquidGpuFailed && !LagramThermalController.isHot() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             try {
                 drawLiquidGpu(canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
