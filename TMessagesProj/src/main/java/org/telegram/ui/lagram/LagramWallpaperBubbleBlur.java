@@ -359,16 +359,9 @@ public final class LagramWallpaperBubbleBlur {
     }
 
     public static void clearCache() {
-        for (WallpaperEntry entry : ENTRY_CACHE.values()) {
-            if (entry != null) {
-                entry.recycle();
-            }
-        }
+        // Drop references without calling recycle() so any BitmapShader still in flight on RenderThread never crashes.
         ENTRY_CACHE.clear();
         workCanvas = null;
-        if (workBitmap != null && !workBitmap.isRecycled()) {
-            workBitmap.recycle();
-        }
         workBitmap = null;
     }
 }

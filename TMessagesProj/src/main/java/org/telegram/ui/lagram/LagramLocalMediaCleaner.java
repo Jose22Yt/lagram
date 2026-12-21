@@ -137,6 +137,7 @@ public final class LagramLocalMediaCleaner {
             long freedBytes = 0L;
             final HashSet<String> seenPaths = new HashSet<>();
             final LinkedHashSet<String> mediaStoreNames = new LinkedHashSet<>();
+            final boolean[] cleaned = new boolean[targets.size()];
 
             for (int i = 0; i < targets.size(); i++) {
                 final MessageObject msg = targets.get(i);
@@ -144,23 +145,28 @@ public final class LagramLocalMediaCleaner {
                     continue;
                 }
                 final ArrayList<File> files = collectLocalFilesForMessage(loader, msg, mediaStoreNames);
+                boolean allGone = true;
                 for (int j = 0; j < files.size(); j++) {
                     final File f = files.get(j);
                     if (f == null) {
                         continue;
                     }
                     final String abs = f.getAbsolutePath();
-                    if (!seenPaths.add(abs)) {
-                        continue;
-                    }
-                    if (f.exists() && f.isFile()) {
-                        final long len = Math.max(0L, f.length());
-                        if (f.delete()) {
-                            deletedCount++;
-                            freedBytes += len;
+                    if (seenPaths.add(abs)) {
+                        if (f.exists() && f.isFile()) {
+                            final long len = Math.max(0L, f.length());
+                            if (f.delete()) {
+                                deletedCount++;
+                                freedBytes += len;
+                            } else {
+                                allGone = false;
+                            }
                         }
+                    } else if (f.exists()) {
+                        allGone = false;
                     }
                 }
+                cleaned[i] = allGone;
             }
 
             if (!mediaStoreNames.isEmpty()) {
@@ -174,7 +180,7 @@ public final class LagramLocalMediaCleaner {
             AndroidUtilities.runOnUIThread(() -> {
                 for (int i = 0; i < targets.size(); i++) {
                     final MessageObject msg = targets.get(i);
-                    if (isCleanableMedia(msg)) {
+                    if (cleaned[i] && isCleanableMedia(msg)) {
                         msg.attachPathExists = false;
                         msg.mediaExists = false;
                     }

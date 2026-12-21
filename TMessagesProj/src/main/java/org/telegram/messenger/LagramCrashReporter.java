@@ -155,7 +155,7 @@ public final class LagramCrashReporter {
         }
     }
 
-    private static final int MAX_BINDER_REPORT_CHARS = 120_000;
+    private static final int MAX_BINDER_REPORT_CHARS = 48_000;
 
     private static String clampForBinder(@Nullable String text) {
         if (text == null || text.length() <= MAX_BINDER_REPORT_CHARS) {

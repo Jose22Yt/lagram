@@ -1050,31 +1050,23 @@ public class ActionBarPopupWindow extends PopupWindow {
                 content.backScaleX = 1.0f;
                 content.backScaleY = 1.0f;
                 content.backAlpha = 255;
-                final int count = content.getItemsCount();
-                for (int a = 0; a < count; a++) {
-                    View child = content.getItemAt(a);
-                    if (child instanceof GapView) {
-                        continue;
-                    }
-                    child.setTranslationY(0f);
-                    child.setAlpha(child.isEnabled() ? 1f : 0.5f);
-                }
                 final float startTy = dp(content.shownFromBottom ? 8 : -8);
-                content.setPivotX(content.getMeasuredWidth() * (org.telegram.messenger.LocaleController.isRTL ? 0.08f : 0.92f));
+                content.setPivotX(content.getMeasuredWidth() * 0.5f);
                 content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0f);
-                content.setScaleX(0.86f);
-                content.setScaleY(0.80f);
+                content.setScaleX(0.90f);
+                content.setScaleY(0.84f);
                 content.setTranslationY(startTy);
                 content.setAlpha(0f);
                 final ActionBarPopupWindowLayout targetContent = content;
+                final View rootContainer = getContentView();
                 final int prevLayerType = targetContent.getLayerType();
                 if (prevLayerType == View.LAYER_TYPE_NONE) {
                     targetContent.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 }
                 windowAnimatorSet = new AnimatorSet();
                 windowAnimatorSet.playTogether(
-                        ObjectAnimator.ofFloat(targetContent, View.SCALE_X, 0.86f, 1.0f),
-                        ObjectAnimator.ofFloat(targetContent, View.SCALE_Y, 0.80f, 1.0f),
+                        ObjectAnimator.ofFloat(targetContent, View.SCALE_X, 0.90f, 1.0f),
+                        ObjectAnimator.ofFloat(targetContent, View.SCALE_Y, 0.84f, 1.0f),
                         ObjectAnimator.ofFloat(targetContent, View.TRANSLATION_Y, startTy, 0.0f),
                         ObjectAnimator.ofFloat(targetContent, View.ALPHA, 0.0f, 1.0f)
                 );
@@ -1095,6 +1087,12 @@ public class ActionBarPopupWindow extends PopupWindow {
                     public void onAnimationCancel(Animator animation) {
                         cancelled = true;
                         releaseLayer();
+                        if (rootContainer != targetContent) {
+                            targetContent.setScaleX(1.0f);
+                            targetContent.setScaleY(1.0f);
+                            targetContent.setTranslationY(0.0f);
+                            targetContent.setAlpha(1.0f);
+                        }
                     }
 
                     @Override
@@ -1261,6 +1259,9 @@ public class ActionBarPopupWindow extends PopupWindow {
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
                 windowAnimatorSet.setDuration(dismissAnimationDuration);
             } else {
+                if (viewGroup != null && viewGroup.getLayerType() == View.LAYER_TYPE_NONE) {
+                    viewGroup.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                }
                 windowAnimatorSet.playTogether(
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.92f),
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.90f),
@@ -1277,6 +1278,9 @@ public class ActionBarPopupWindow extends PopupWindow {
                     isClosingAnimated = false;
                     setFocusable(false);
                     if (viewGroup != null) {
+                        if (viewGroup.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                            viewGroup.setLayerType(View.LAYER_TYPE_NONE, null);
+                        }
                         viewGroup.setScaleX(1.0f);
                         viewGroup.setScaleY(1.0f);
                     }
