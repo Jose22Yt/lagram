@@ -293,6 +293,16 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (alpha <= 0.001f || pillStyle == LagramConfig.MAIN_TABS_PILL_TEXT) {
             return;
         }
+        if (!LagramConfig.pearlV4Enabled) {
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            fillPaint.setShader(null);
+            fillPaint.setColor(m3.primaryContainer(isDark));
+            fillPaint.setAlpha(Math.round(255f * alpha));
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            fillPaint.setAlpha(255);
+            return;
+        }
         strokePaint.setStyle(Paint.Style.STROKE);
         final float strokeW = dpf2(1.25f);
         strokePaint.setStrokeWidth(strokeW);

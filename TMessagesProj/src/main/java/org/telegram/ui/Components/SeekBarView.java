@@ -468,6 +468,14 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
         float centerY = getMeasuredHeight() / 2f;
         float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;
+        if (!org.telegram.messenger.LagramConfig.pearlV4Enabled && !twoSided && minProgress < 0 && timestamps == null) {
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3Slider(
+                    canvas, left, right, centerY, left + thumbX, pressed, isDark
+            );
+            drawTimestampLabel(canvas);
+            return;
+        }
         float top = centerY - AndroidUtilities.dp(lineWidthDp) / 2f, bottom = centerY + AndroidUtilities.dp(lineWidthDp) / 2f;
 
         rect.set(left, top, right, bottom);
