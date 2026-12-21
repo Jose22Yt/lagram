@@ -74,6 +74,7 @@ public class GlassCaptureSourceCanvas {
     private final Source frostedGlassSource = new SourceImpl(SourceIndex.FROSTED_GLASS);
     private final Source frostedFilteredSource = new SourceImpl(SourceIndex.FROSTED_FILTERED);
 
+    private boolean frostedGlassRequested;
     private boolean frostedFilteredRequested;
     private @Nullable ColorFilter frostedFilteredColorFilter;
 
@@ -209,6 +210,7 @@ public class GlassCaptureSourceCanvas {
                 }
                 return glassSource;
             case FROSTED_GLASS:
+                frostedGlassRequested = true;
                 return frostedGlassSource;
             case FROSTED_FILTERED:
                 frostedFilteredRequested = true;
@@ -285,7 +287,7 @@ public class GlassCaptureSourceCanvas {
         applyEffectiveDownsamples(false);
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
-            position.capture(capture, frostedFilteredRequested, rootW, rootH);
+            position.capture(capture, frostedGlassRequested || frostedFilteredRequested, rootW, rootH);
         }
 
         if (debugViewCreated) {
@@ -608,9 +610,9 @@ public class GlassCaptureSourceCanvas {
             originalPosition.set(position);
         }
 
-        public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
+        public void capture(IBlur3Capture capture, boolean frostedRequested, int rootWidth, int rootHeight) {
             final int padding = blurPadding(glassRadius, glassDownsample)
-                    + blurPadding(frostedGlassRadius, frostedGlassDownsample)
+                    + (frostedRequested ? blurPadding(frostedGlassRadius, frostedGlassDownsample) : 0)
                     + normalizationDownsample / 2 + 1;
             paddedPosition.set(originalPosition);
             paddedPosition.inset(-padding, -padding);
