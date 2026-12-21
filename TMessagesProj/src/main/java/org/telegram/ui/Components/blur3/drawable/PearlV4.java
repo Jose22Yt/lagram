@@ -295,15 +295,29 @@ public final class PearlV4 {
                     continue;
                 }
                 final float depth = Math.max(0f, r - rDist) * invRef;
-                final float rSafe = Math.max(rDist, 0.01f);
                 final float rr, gg, bb, a;
-                if (!night) {
+                if (depth > 22.0f) {
+                    if (!night) {
+                        final float level = 246f - 7f * t - 3f * t * t;
+                        rr = level - 0.8f;
+                        gg = level;
+                        bb = level + 1.5f;
+                        a = 0.54f + 0.04f * t;
+                    } else {
+                        final float level = 76f - 12f * t - 4f * t * t;
+                        rr = level;
+                        gg = level;
+                        bb = level + 1.3f;
+                        a = 0.625f + 0.075f * t;
+                    }
+                } else if (!night) {
+                    final float rSafe = Math.max(rDist, 0.01f);
                     final float top = Math.max(0f, Math.min(1f, -ySigned / rSafe));
                     final float xNorm = Math.max(-1f, Math.min(1f, x * invHalfW));
                     final float bias = 1f - 0.37f * xNorm;
                     final float dSpec1 = (depth - 3.2f) / 3.2f;
                     final float dSpec2 = (depth - 6.0f) / 11.0f;
-                    final float spec = (top > 0f ? (float) Math.pow(top, 1.75) : 0f) * bias
+                    final float spec = (top * top) * bias
                             * (0.72f * (float) Math.exp(-dSpec1 * dSpec1)
                             + 0.28f * (float) Math.exp(-dSpec2 * dSpec2));
                     final float dEdge = depth / 1.5f;
@@ -318,12 +332,13 @@ public final class PearlV4 {
                     bb = level + 1.5f;
                     a = 0.54f + 0.20f * Math.min(1f, spec) + 0.04f * t + 0.14f * edgeGauss;
                 } else {
+                    final float rSafe = Math.max(rDist, 0.01f);
                     final float top = Math.max(0f, Math.min(1f, -ySigned / rSafe));
                     final float xNorm = Math.max(-1f, Math.min(1f, x * invHalfW));
                     final float bias = 1f - 0.37f * xNorm;
                     final float d1 = depth / 2.35f;
                     final float d2 = depth / 9.4f;
-                    final float spec = (top > 0f ? (float) Math.pow(top, 1.85) : 0f) * bias
+                    final float spec = (top * top) * bias
                             * (0.73f * (float) Math.exp(-d1 * d1)
                             + 0.27f * (float) Math.exp(-d2 * d2));
                     final float d3 = depth / 9f;
@@ -418,7 +433,7 @@ public final class PearlV4 {
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, r - rDist) * invRef;\n" +
                 "    float t = clamp((p.y + h * 0.5) / h, 0.0, 1.0);\n" +
-                "    if (depth > 30.0) {\n" +
+                "    if (depth > 22.0) {\n" +
                 "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
                 "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
                 "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
@@ -435,7 +450,7 @@ public final class PearlV4 {
                 "        float bias = 1.0 - 0.37 * clamp(p.x / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "        float dSpec1 = (depth - 3.2) / 3.2;\n" +
                 "        float dSpec2 = (depth - 6.0) / 11.0;\n" +
-                "        float spec = (top > 0.0 ? pow(top, 1.75) : 0.0) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
+                "        float spec = (top * top) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
                 "        float dEdge = depth / 1.5;\n" +
                 "        float edgeGauss = exp(-dEdge * dEdge);\n" +
                 "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
@@ -449,7 +464,7 @@ public final class PearlV4 {
                 "        float bias = 1.0 - 0.37 * clamp(p.x / max(w * 0.5, 1.0), -1.0, 1.0);\n" +
                 "        float d1 = depth / 2.35;\n" +
                 "        float d2 = depth / 9.4;\n" +
-                "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
+                "        float spec = (top * top) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
                 "        float d3 = depth / 9.0;\n" +
                 "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
                 "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
@@ -461,7 +476,7 @@ public final class PearlV4 {
                 "}\n";
 
         private static final int MAX_CACHED_NODES = 24;
-        private static final int SEEN_RING_SIZE = 8;
+        private static final int SEEN_RING_SIZE = 16;
         private final long[] seenKeys = new long[SEEN_RING_SIZE];
         private int seenCursor;
         private final RuntimeShader shader = new RuntimeShader(AGSL);
@@ -510,10 +525,10 @@ public final class PearlV4 {
         void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
             final float w = body.width();
             final float h = body.height();
-            final int iw = Math.round(w);
-            final int ih = Math.round(h);
-            final int ir = Math.max(1, Math.round(radius));
-            if (alpha >= 0.999f && iw >= 8 && ih >= 8 && iw <= 1600 && ih <= 400) {
+            final int iw = Math.max(8, (Math.round(w) + 2) & ~3);
+            final int ih = Math.max(8, (Math.round(h) + 2) & ~3);
+            final int ir = Math.max(1, Math.min(Math.min(iw, ih) / 2, (Math.round(radius) + 1) & ~1));
+            if (alpha >= 0.999f && w >= 8f && h >= 8f && iw <= 1600 && ih <= 400) {
                 final long key = ((night ? 1L : 0L) << 48)
                         | ((iw & 0xFFFFL) << 32)
                         | ((ih & 0xFFFFL) << 16)
@@ -530,7 +545,7 @@ public final class PearlV4 {
                 if (node == null || !node.hasDisplayList()) {
                     if (node == null) {
                         node = new RenderNode("PearlV4Pill");
-                        node.setUseCompositingLayer(true, null);
+                        node.setUseCompositingLayer(!LagramThermalController.isHot(), null);
                         nodeCache.put(key, node);
                     }
                     node.setPosition(0, 0, iw, ih);
@@ -544,6 +559,9 @@ public final class PearlV4 {
                 }
                 canvas.save();
                 canvas.translate(body.left, body.top);
+                if (Math.abs(w - iw) > 0.25f || Math.abs(h - ih) > 0.25f) {
+                    canvas.scale(w / iw, h / ih);
+                }
                 canvas.drawRenderNode(node);
                 canvas.restore();
                 return;
@@ -613,7 +631,7 @@ public final class PearlV4 {
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
                 "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
-                "    if (depth > 26.0) {\n" +
+                "    if (depth > 20.0) {\n" +
                 "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
                 "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
                 "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
@@ -637,7 +655,7 @@ public final class PearlV4 {
                 "    if (!isNight) {\n" +
                 "        float dSpec1 = (depth - 3.2) / 3.2;\n" +
                 "        float dSpec2 = (depth - 6.0) / 11.0;\n" +
-                "        float spec = (top > 0.0 ? pow(top, 1.75) : 0.0) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
+                "        float spec = (top * top) * bias * (0.72 * exp(-dSpec1 * dSpec1) + 0.28 * exp(-dSpec2 * dSpec2));\n" +
                 "        float dEdge = depth / 1.5;\n" +
                 "        float edgeGauss = exp(-dEdge * dEdge);\n" +
                 "        float outerRim = 24.0 * edgeGauss * (0.62 + 0.38 * (1.0 - top));\n" +
@@ -649,7 +667,7 @@ public final class PearlV4 {
                 "    } else {\n" +
                 "        float d1 = depth / 2.35;\n" +
                 "        float d2 = depth / 9.4;\n" +
-                "        float spec = (top > 0.0 ? pow(top, 1.85) : 0.0) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
+                "        float spec = (top * top) * bias * (0.73 * exp(-d1 * d1) + 0.27 * exp(-d2 * d2));\n" +
                 "        float d3 = depth / 9.0;\n" +
                 "        float level = 76.0 - 12.0 * t - 4.0 * t * t + 76.0 * spec + 26.0 * neckGlint * (0.45 + 0.55 * top) - 6.0 * exp(-d3 * d3) * (1.0 - top);\n" +
                 "        rgb = clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0);\n" +
