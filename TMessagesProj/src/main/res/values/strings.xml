@@ -12503,4 +12503,15 @@
     <string name="LagramHomeMosaicReset">Defaults restored</string>
     <string name="LagramPearlV4Title">PearlV4 sculpted glass</string>
     <string name="LagramPearlV4Summary">Disable to switch all pills, buttons, bars and cards to Material 3 Expressive</string>
+    <string name="LagramSurfaceStyleTitle">Surface style</string>
+    <string name="LagramSurfaceStyleSummary">Live preview: switch between PearlV4 sculpted glass and Material 3 Expressive</string>
+    <string name="LagramSurfacePreviewMode">Preview mode</string>
+    <string name="LagramSurfaceModeLive">Live</string>
+    <string name="LagramSurfaceModeCompare">Before / After</string>
+    <string name="LagramSurfaceEnginePearlTitle">PearlV4 Sculpted Glass active</string>
+    <string name="LagramSurfaceEnginePearlDesc">Procedural glass refraction, specular rim and liquid bridge on floating pills, circles and popups.</string>
+    <string name="LagramSurfaceEngineM3Title">Material 3 Expressive active</string>
+    <string name="LagramSurfaceEngineM3Desc">Zero GPU shaders or blur. Dynamic Monet tonal surfaces, WCAG >= 4.6:1 contrast, M3E switches, sliders, popups and cards.</string>
+    <string name="LagramSurfacePlaygroundTitle">Live interactive controls</string>
+    <string name="LagramSurfacePlaygroundSwitch">Expressive switch preview</string>
 </resources>

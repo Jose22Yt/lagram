@@ -122,6 +122,22 @@ public final class PearlV4 {
             LagramMaterial3Expressive.SHARED.drawSurface(canvas, body, cap, role, night, alpha);
             return;
         }
+        drawPearlDirect(canvas, body, cap, night, alpha);
+    }
+
+    /**
+     * Renders PearlV4 directly without checking {@link org.telegram.messenger.LagramConfig#pearlV4Enabled}.
+     * Used strictly by the real-time Before/After preview in {@code LagramSurfaceStyleActivity}.
+     */
+    public void drawPearlDirect(Canvas canvas, RectF body, float radius, boolean night, int alpha) {
+        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        final float small = Math.min(body.width(), body.height());
+        if (small < 1f) {
+            return;
+        }
+        final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && canvas.isHardwareAccelerated()) {
             drawGpu(canvas, body, cap, night, alpha / 255f);
         } else {

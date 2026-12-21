@@ -1643,4 +1643,15 @@
     <string name="LagramHomeMosaicReset">Valores restaurados</string>
     <string name="LagramPearlV4Title">Cristal esculpido PearlV4</string>
     <string name="LagramPearlV4Summary">Desactívalo para cambiar todas las píldoras, bolitas, barras y tarjetas a Material 3 Expressive</string>
+    <string name="LagramSurfaceStyleTitle">Estilo de superficies</string>
+    <string name="LagramSurfaceStyleSummary">Vista previa en vivo: alterna entre cristal PearlV4 y Material 3 Expressive</string>
+    <string name="LagramSurfacePreviewMode">Modo de vista previa</string>
+    <string name="LagramSurfaceModeLive">En vivo</string>
+    <string name="LagramSurfaceModeCompare">Antes / Después</string>
+    <string name="LagramSurfaceEnginePearlTitle">Cristal esculpido PearlV4 activo</string>
+    <string name="LagramSurfaceEnginePearlDesc">Refracción de cristal procedural, borde especular y puente líquido en píldoras, botones y menús.</string>
+    <string name="LagramSurfaceEngineM3Title">Material 3 Expressive activo</string>
+    <string name="LagramSurfaceEngineM3Desc">Cero shaders GPU ni blur. Superficies tonales Monet dinámicas, contraste WCAG >= 4.6:1, switches, sliders, popups y tarjetas M3E.</string>
+    <string name="LagramSurfacePlaygroundTitle">Controles interactivos en vivo</string>
+    <string name="LagramSurfacePlaygroundSwitch">Vista previa del interruptor</string>
 </resources>

@@ -381,6 +381,13 @@ public class Switch extends View implements Theme.Colorable {
         if (getVisibility() != VISIBLE) {
             return;
         }
+        if (!org.telegram.messenger.LagramConfig.pearlV4Enabled && overrideColorProgress == 0) {
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3Switch(
+                    this, canvas, getMeasuredWidth(), getMeasuredHeight(), progress, isDark
+            );
+            return;
+        }
 
         int width = AndroidUtilities.dp(31);
         int thumb = AndroidUtilities.dp(20);
