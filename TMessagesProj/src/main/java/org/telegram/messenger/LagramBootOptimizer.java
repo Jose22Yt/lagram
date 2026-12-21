@@ -133,12 +133,22 @@ public final class LagramBootOptimizer {
         }
         deferFirstFrameBlur = true;
         final Handler h = getMainHandler();
-        final Runnable watchdog = () -> unlockFirstFrameBlur(activity);
+        final ViewTreeObserver.OnDrawListener[] holder = new ViewTreeObserver.OnDrawListener[1];
+        final Runnable watchdog = () -> {
+            final ViewTreeObserver.OnDrawListener pending = holder[0];
+            holder[0] = null;
+            if (pending != null) {
+                final ViewTreeObserver cur = rootView.getViewTreeObserver();
+                if (cur != null && cur.isAlive()) {
+                    cur.removeOnDrawListener(pending);
+                }
+            }
+            unlockFirstFrameBlur(activity);
+        };
         h.postDelayed(watchdog, BLUR_DEFER_WATCHDOG_MS);
 
         final ViewTreeObserver vto = rootView.getViewTreeObserver();
         if (vto != null && vto.isAlive()) {
-            final ViewTreeObserver.OnDrawListener[] holder = new ViewTreeObserver.OnDrawListener[1];
             holder[0] = () -> {
                 final ViewTreeObserver.OnDrawListener self = holder[0];
                 if (self == null) {

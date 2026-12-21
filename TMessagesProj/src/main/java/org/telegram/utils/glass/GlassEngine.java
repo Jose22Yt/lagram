@@ -127,7 +127,7 @@ public class GlassEngine {
                 rootView.removeCallbacks(scrollBlurFlushRunnable);
                 ViewOnPostDrawListener.removeListener(rootView, onPostDrawListener);
                 pendingScrollBlurFlush = false;
-                isFlingSettling = false;
+                activeFlingScrollCount = 0;
                 lastScrollDeltaPx = 0;
             }
             if (root != null) {
@@ -212,10 +212,16 @@ public class GlassEngine {
             }
         });
         recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            private boolean settling;
+
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                isFlingSettling = (newState == RecyclerView.SCROLL_STATE_SETTLING);
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                final boolean nowSettling = (newState == RecyclerView.SCROLL_STATE_SETTLING);
+                if (nowSettling != settling) {
+                    settling = nowSettling;
+                    activeFlingScrollCount = Math.max(0, activeFlingScrollCount + (nowSettling ? 1 : -1));
+                }
+                if (newState == RecyclerView.SCROLL_STATE_IDLE && activeFlingScrollCount == 0) {
                     lastScrollDeltaPx = 0;
                 }
                 scrollGenerationId++;
@@ -351,7 +357,7 @@ public class GlassEngine {
     private long lastScrollGenerationId;
     private long lastScrollBlurUpdateMs;
     private boolean pendingScrollBlurFlush;
-    private boolean isFlingSettling;
+    private int activeFlingScrollCount;
     private int lastScrollDeltaPx;
     private final Runnable scrollBlurFlushRunnable = () -> {
         if (pendingScrollBlurFlush) {
@@ -491,7 +497,7 @@ public class GlassEngine {
 
             if (invalidateScroll && !invalidateAll && !hasInvalidatedDrawables
                     && !BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_SCROLL_EDGES)) {
-                final long minIntervalMs = (isFlingSettling && lastScrollDeltaPx >= 18)
+                final long minIntervalMs = (activeFlingScrollCount > 0 && lastScrollDeltaPx >= org.telegram.messenger.AndroidUtilities.dp(6))
                         ? org.telegram.messenger.LagramThermalController.getBlurFlingMinIntervalMs()
                         : org.telegram.messenger.LagramThermalController.getBlurScrollMinIntervalMs();
                 if (minIntervalMs > 0L) {

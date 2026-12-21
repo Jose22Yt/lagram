@@ -525,9 +525,11 @@ public final class PearlV4 {
         void draw(Canvas canvas, RectF body, float radius, boolean night, float alpha) {
             final float w = body.width();
             final float h = body.height();
-            final int iw = Math.max(8, (Math.round(w) + 2) & ~3);
-            final int ih = Math.max(8, (Math.round(h) + 2) & ~3);
-            final int ir = Math.max(1, Math.min(Math.min(iw, ih) / 2, (Math.round(radius) + 1) & ~1));
+            final int iw = w >= 48f ? Math.max(8, (Math.round(w) + 2) & ~3) : Math.max(8, Math.round(w));
+            final int ih = h >= 48f ? Math.max(8, (Math.round(h) + 2) & ~3) : Math.max(8, Math.round(h));
+            final int ir = (w >= 48f && h >= 48f)
+                    ? Math.max(1, Math.min(Math.min(iw, ih) / 2, (Math.round(radius) + 1) & ~1))
+                    : Math.max(1, Math.min(Math.min(iw, ih) / 2, Math.round(radius)));
             if (alpha >= 0.999f && w >= 8f && h >= 8f && iw <= 1600 && ih <= 1200 && (long) iw * ih <= 700_000L) {
                 final long key = ((night ? 1L : 0L) << 48)
                         | ((iw & 0xFFFFL) << 32)
@@ -542,12 +544,13 @@ public final class PearlV4 {
                     canvas.restore();
                     return;
                 }
+                final boolean wantCompositingLayer = !LagramThermalController.isHot();
                 if (node == null || !node.hasDisplayList()) {
                     if (node == null) {
                         node = new RenderNode("PearlV4Pill");
-                        node.setUseCompositingLayer(!LagramThermalController.isHot(), null);
                         nodeCache.put(key, node);
                     }
+                    node.setUseCompositingLayer(wantCompositingLayer, null);
                     node.setPosition(0, 0, iw, ih);
                     shader.setFloatUniform("uParams", (float) iw, (float) ih, (float) ir, night ? 1f : -1f);
                     RecordingCanvas rc = node.beginRecording(iw, ih);
@@ -557,6 +560,7 @@ public final class PearlV4 {
                         node.endRecording();
                     }
                 }
+                node.setUseCompositingLayer(wantCompositingLayer, null);
                 canvas.save();
                 canvas.translate(body.left, body.top);
                 if (Math.abs(w - iw) > 0.25f || Math.abs(h - ih) > 0.25f) {
@@ -631,7 +635,7 @@ public final class PearlV4 {
                 "    float invRef = 62.5 / r;\n" +
                 "    float depth = max(0.0, -d) * invRef;\n" +
                 "    float t = uRight.w >= 0.0 ? clamp((fragCoord.y - (uPill.y - uPill.w)) / max(2.0 * uPill.w, 1.0), 0.0, 1.0) : clamp(fragCoord.y / max(uParams.w, 1.0), 0.0, 1.0);\n" +
-                "    if (depth > 20.0) {\n" +
+                "    if (depth > 26.0) {\n" +
                 "        float level = isNight ? (76.0 - 12.0 * t - 4.0 * t * t) : (246.0 - 7.0 * t - 3.0 * t * t);\n" +
                 "        float3 rgb = isNight ? clamp(float3(level, level, level + 1.3) / 255.0, 0.0, 1.0) : clamp(float3(level - 0.8, level, level + 1.5) / 255.0, 0.0, 1.0);\n" +
                 "        float a = isNight ? clamp(0.625 + 0.075 * t, 0.0, 1.0) : clamp(0.54 + 0.04 * t, 0.0, 1.0);\n" +
