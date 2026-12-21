@@ -28,6 +28,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -327,7 +328,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         if (slidersCard == null) {
             return;
         }
-        final float targetAlpha = LagramConfig.homeChatMosaicEnabled ? 1.0f : 0.52f;
+        final float targetAlpha = LagramConfig.homeChatMosaicEnabled ? 1.0f : 0.86f;
         if (animated) {
             slidersCard.animate().alpha(targetAlpha).setDuration(180).start();
         } else {
@@ -405,11 +406,14 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
                 mosaicLayer.addView(mCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             }
 
+            viewport.setClipChildren(true);
+            viewport.setClipToPadding(true);
             viewport.addView(classicLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             viewport.addView(mosaicLayer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             viewport.setLayers(classicLayer, mosaicLayer);
 
-            addView(viewport, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            final int fixedViewportHeightDp = SharedConfig.useThreeLinesLayout ? 336 : 312;
+            addView(viewport, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, fixedViewportHeightDp));
 
             bindRealDialogs();
             refreshMosaicGeometry();
@@ -471,25 +475,23 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
             final int gray = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider);
             mosaicLabel.setTextColor(enabled ? accent : gray);
 
-            final int side = enabled ? dp(LagramConfig.homeChatMosaicSideMarginDp) : 0;
-            final int gap = enabled ? dp(LagramConfig.homeChatMosaicGapDp) : 0;
-            final int groupGap = enabled ? dp(LagramConfig.homeChatMosaicGroupGapDp) : 0;
+            final int side = dp(LagramConfig.homeChatMosaicSideMarginDp);
+            final int gap = dp(LagramConfig.homeChatMosaicGapDp);
+            final int groupGap = dp(LagramConfig.homeChatMosaicGroupGapDp);
 
             boolean layoutChanged = false;
             for (int i = 0; i < PREVIEW_ROW_COUNT; i++) {
                 DialogCell mCell = mosaicCells[i];
-                mCell.setMosaicCardMode(enabled);
-                mCell.useSeparator = !enabled && (i < PREVIEW_ROW_COUNT - 1);
+                mCell.setMosaicCardMode(true);
+                mCell.useSeparator = false;
 
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) mCell.getLayoutParams();
-                int bottomMargin = 0;
-                if (enabled) {
-                    if (i < PREVIEW_ROW_COUNT - 1) {
-                        boolean boundary = slotPinned[i] && !slotPinned[i + 1];
-                        bottomMargin = boundary ? groupGap : gap;
-                    } else {
-                        bottomMargin = dp(6);
-                    }
+                int bottomMargin;
+                if (i < PREVIEW_ROW_COUNT - 1) {
+                    boolean boundary = slotPinned[i] && !slotPinned[i + 1];
+                    bottomMargin = boundary ? groupGap : gap;
+                } else {
+                    bottomMargin = dp(6);
                 }
                 if (lp.leftMargin != side || lp.rightMargin != side || lp.bottomMargin != bottomMargin) {
                     lp.leftMargin = side;
@@ -572,9 +574,6 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
             super.onDraw(canvas);
-            if (!LagramConfig.homeChatMosaicEnabled) {
-                return;
-            }
             final int count = getChildCount();
             if (count <= 0) {
                 return;
