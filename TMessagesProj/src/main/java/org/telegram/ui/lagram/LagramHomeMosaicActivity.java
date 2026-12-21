@@ -65,6 +65,16 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
     private final Runnable persistRunnable = this::flushPendingConfig;
 
     @Override
+    public boolean isLightStatusBar() {
+        return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider)) > 0.7f;
+    }
+
+    @Override
+    public int getNavigationBarColor() {
+        return Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+    }
+
+    @Override
     public boolean onFragmentCreate() {
         if (!super.onFragmentCreate()) {
             return false;

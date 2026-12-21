@@ -140,7 +140,15 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             @NonNull RecyclerView parent,
             @NonNull RecyclerView.State state
     ) {
-        if (!isActive() || !isMosaicDialog(view)) {
+        if (!(view instanceof DialogCell)) {
+            return;
+        }
+        final DialogCell cell = (DialogCell) view;
+        final boolean shouldBeMosaic = isActive() && !cell.isArchiveFolderCell();
+        if (cell.isMosaicCardMode() != shouldBeMosaic) {
+            cell.setMosaicCardMode(shouldBeMosaic);
+        }
+        if (!shouldBeMosaic) {
             return;
         }
         final int side = dp(LagramConfig.homeChatMosaicSideMarginDp);
@@ -149,8 +157,6 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
         outRect.left = side;
         outRect.right = side;
-
-        final DialogCell cell = (DialogCell) view;
         final int pos = parent.getChildAdapterPosition(view);
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         if (pos == RecyclerView.NO_POSITION || adapter == null) {
