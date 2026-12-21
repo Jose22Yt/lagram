@@ -598,13 +598,12 @@ public final class LagramMusicPlusHelper {
                 } catch (Throwable ignored) {}
                 return null;
             }
-            InputStream in = conn.getInputStream();
             String enc = conn.getContentEncoding();
-            if (enc != null && enc.toLowerCase(Locale.US).contains("gzip")) {
-                in = new GZIPInputStream(in);
-            }
+            boolean isGzip = enc != null && enc.toLowerCase(Locale.US).contains("gzip");
             StringBuilder sb = new StringBuilder(1024);
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            try (InputStream rawIn = conn.getInputStream();
+                 InputStream in = isGzip ? new GZIPInputStream(rawIn) : rawIn;
+                 BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 char[] buf = new char[2048];
                 int n;
                 while ((n = br.read(buf)) != -1) {
