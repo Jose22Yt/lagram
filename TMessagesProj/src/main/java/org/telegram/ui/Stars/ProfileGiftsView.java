@@ -512,6 +512,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                     }
                     if (g.patternColor != 0) {
                         g.patternDrawable.setColor(g.patternColor);
+                        g.lastPatternTint = g.patternColor;
                     }
                 }
                 g.animatedFloat = new AnimatedFloat(this, 0, 320, null);
@@ -540,6 +541,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 }
             }
             if (newGift == null) {
+                lagramBubbleRenderer.onGiftRemoved(g.id);
                 if (g.emojiDrawable != null) {
                     g.emojiDrawable.removeView(this);
                     g.emojiDrawable = null;

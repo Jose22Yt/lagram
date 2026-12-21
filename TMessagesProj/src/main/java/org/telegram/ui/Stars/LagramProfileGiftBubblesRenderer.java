@@ -54,7 +54,12 @@ final class LagramProfileGiftBubblesRenderer {
 
     private static final float[] COS_TAB = new float[BLOB_POINTS];
     private static final float[] SIN_TAB = new float[BLOB_POINTS];
-    private static final float[] ANG_TAB = new float[BLOB_POINTS];
+    private static final float[] COS2_TAB = new float[BLOB_POINTS];
+    private static final float[] SIN2_TAB = new float[BLOB_POINTS];
+    private static final float[] COS3_TAB = new float[BLOB_POINTS];
+    private static final float[] SIN3_TAB = new float[BLOB_POINTS];
+    private static final float[] COS4_TAB = new float[BLOB_POINTS];
+    private static final float[] SIN4_TAB = new float[BLOB_POINTS];
 
     private static final float[][] BUBBLE_PATTERN_SLOTS = new float[][]{
             {-0.54f, -0.34f, 0.42f, -16.0f, 0.72f},
@@ -80,9 +85,14 @@ final class LagramProfileGiftBubblesRenderer {
     static {
         for (int i = 0; i < BLOB_POINTS; i++) {
             double ang = (Math.PI * 2.0 * i) / BLOB_POINTS;
-            ANG_TAB[i] = (float) ang;
             COS_TAB[i] = (float) Math.cos(ang);
             SIN_TAB[i] = (float) Math.sin(ang);
+            COS2_TAB[i] = (float) Math.cos(2.0 * ang);
+            SIN2_TAB[i] = (float) Math.sin(2.0 * ang);
+            COS3_TAB[i] = (float) Math.cos(3.0 * ang);
+            SIN3_TAB[i] = (float) Math.sin(3.0 * ang);
+            COS4_TAB[i] = (float) Math.cos(4.0 * ang);
+            SIN4_TAB[i] = (float) Math.sin(4.0 * ang);
         }
     }
 
@@ -146,7 +156,6 @@ final class LagramProfileGiftBubblesRenderer {
 
     private final LongSparseArray<RadialGradient> auraCache = new LongSparseArray<>();
     private final LongSparseArray<RadialGradient> shellCache = new LongSparseArray<>();
-    private final SparseArray<PorterDuffColorFilter> patternFilterCache = new SparseArray<>();
     private final SparseArray<PorterDuffColorFilter> proxFilterCache = new SparseArray<>();
 
     private final Paint ripplePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -222,6 +231,13 @@ final class LagramProfileGiftBubblesRenderer {
             isDragging = false;
             setParentDisallowIntercept(false);
         }
+    }
+
+    void onGiftRemoved(long giftId) {
+        if (grabbedGiftId == giftId) {
+            cancelActiveGrab();
+        }
+        bubblesById.remove(giftId);
     }
 
     void onDetached() {
@@ -833,7 +849,7 @@ final class LagramProfileGiftBubblesRenderer {
                     : darken(centerCol, 0.35f);
             if (item.gift.lastPatternTint != patternTint) {
                 item.gift.lastPatternTint = patternTint;
-                item.gift.patternDrawable.setColorFilter(getPatternFilter(patternTint));
+                item.gift.patternDrawable.setColor(patternTint);
             }
 
             canvas.save();
@@ -1029,16 +1045,6 @@ final class LagramProfileGiftBubblesRenderer {
             proxArcGrad = new SweepGradient(0f, 0f, PROX_GRAD_COLORS, PROX_GRAD_STOPS);
         }
         return proxArcGrad;
-    }
-
-    private PorterDuffColorFilter getPatternFilter(int color) {
-        PorterDuffColorFilter f = patternFilterCache.get(color);
-        if (f == null) {
-            if (patternFilterCache.size() > 64) patternFilterCache.clear();
-            f = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
-            patternFilterCache.put(color, f);
-        }
-        return f;
     }
 
     private PorterDuffColorFilter getProxColorFilter(int color) {
@@ -1315,17 +1321,29 @@ final class LagramProfileGiftBubblesRenderer {
         final float p3 = -0.62f * morphPhase + 1.15f;
         final float p4 = 1.30f * morphPhase + 2.10f;
 
+        final float cp2 = (float) Math.cos(p2);
+        final float sp2 = (float) Math.sin(p2);
+        final float cp3 = (float) Math.cos(p3);
+        final float sp3 = (float) Math.sin(p3);
+        final float cp4 = (float) Math.cos(p4);
+        final float sp4 = (float) Math.sin(p4);
+        final boolean hasTug = tugStretch > 0.005f;
+        final float cTug1 = hasTug ? (float) Math.cos(tugAngleRad) : 0f;
+        final float sTug1 = hasTug ? (float) Math.sin(tugAngleRad) : 0f;
+        final float cTug2 = hasTug ? (cTug1 * cTug1 - sTug1 * sTug1) : 0f;
+        final float sTug2 = hasTug ? (2f * sTug1 * cTug1) : 0f;
+        final float tugW2 = 0.36f * tugStretch;
+        final float tugW1 = 0.14f * tugStretch;
+
         for (int i = 0; i < BLOB_POINTS; i++) {
-            float ang = ANG_TAB[i];
             float r = 1.0f
-                    + a2 * (float) Math.cos(2f * ang - p2)
-                    + a3 * (float) Math.cos(3f * ang - p3)
-                    + a4 * (float) Math.cos(4f * ang - p4)
+                    + a2 * (COS2_TAB[i] * cp2 + SIN2_TAB[i] * sp2)
+                    + a3 * (COS3_TAB[i] * cp3 + SIN3_TAB[i] * sp3)
+                    + a4 * (COS4_TAB[i] * cp4 + SIN4_TAB[i] * sp4)
                     + 0.022f * SIN_TAB[i];
-            if (tugStretch > 0.005f) {
-                float rel = ang - tugAngleRad;
-                r += 0.36f * tugStretch * (float) Math.cos(2f * rel)
-                        + 0.14f * tugStretch * (float) Math.cos(rel);
+            if (hasTug) {
+                r += tugW2 * (COS2_TAB[i] * cTug2 + SIN2_TAB[i] * sTug2)
+                        + tugW1 * (COS_TAB[i] * cTug1 + SIN_TAB[i] * sTug1);
             }
             float rr = Math.max(0.42f, r) * radius;
             xs[i] = COS_TAB[i] * rr;
