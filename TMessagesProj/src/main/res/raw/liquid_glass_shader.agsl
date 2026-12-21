@@ -80,33 +80,20 @@ half4 main(in float2 fragCoord) {
   float2 rx = fragCoord + shift;
   half3 c0 = sampleClamped(rx, minUV, maxUV);
 
-  // 13-tap 2-ring Gaussian optical smoothing kernel (anti-noise at curved corners & orbs)
+  // 5-tap rotated diamond optical smoothing kernel (leverages HW bilinear filter on downsampled glass source)
   float dpUnit = max(r40 / 22.0, 0.5) * max(0.0, userBlur);
-  float rimR1 = mix(0.55, 1.25 + 1.55 * userRimBlur, isClean);
-  float rimR2 = mix(1.05, 2.35 + 2.65 * userRimBlur, isClean);
-  float r1 = mix(rimR1, 1.15, centerCore) * dpUnit;
-  float r2 = mix(rimR2, 2.20, centerCore) * dpUnit;
-  float d2 = r2 * 0.7071;
+  float rimR = mix(0.85, 1.85 + 2.10 * userRimBlur, isClean);
+  float r1 = mix(rimR, 1.65, centerCore) * dpUnit;
 
   half3 sr = c0;
   if (dpUnit > 0.02) {
-    half3 inSum =
+    half3 ringSum =
       sampleClamped(rx + float2(r1, r1 * 0.42), minUV, maxUV) +
       sampleClamped(rx - float2(r1, r1 * 0.42), minUV, maxUV) +
       sampleClamped(rx + float2(-r1 * 0.42, r1), minUV, maxUV) +
       sampleClamped(rx + float2(r1 * 0.42, -r1), minUV, maxUV);
 
-    half3 outSum =
-      sampleClamped(rx + float2(r2, 0.0), minUV, maxUV) +
-      sampleClamped(rx - float2(r2, 0.0), minUV, maxUV) +
-      sampleClamped(rx + float2(0.0, r2), minUV, maxUV) +
-      sampleClamped(rx - float2(0.0, r2), minUV, maxUV) +
-      sampleClamped(rx + float2(d2, d2), minUV, maxUV) +
-      sampleClamped(rx + float2(-d2, d2), minUV, maxUV) +
-      sampleClamped(rx + float2(d2, -d2), minUV, maxUV) +
-      sampleClamped(rx - float2(d2, d2), minUV, maxUV);
-
-    half3 gCol = 0.16 * c0 + 0.11 * inSum + 0.05 * outSum;
+    half3 gCol = 0.28 * c0 + 0.18 * ringSum;
     float kG = mix(mix(0.28, 0.92, centerCore), 0.86 + 0.12 * userRimBlur, isClean);
     sr = mix(c0, gCol, half(clamp(kG, 0.0, 1.0)));
   }

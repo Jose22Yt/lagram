@@ -3040,6 +3040,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        if (dialogFlingStoppedHeavyOps) {
+            dialogFlingStoppedHeavyOps = false;
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
+        }
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
         super.onFragmentDestroy();
@@ -4525,6 +4529,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                     } else {
                         scrollingManually = false;
+                    }
+                    if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                        if (!dialogFlingStoppedHeavyOps) {
+                            dialogFlingStoppedHeavyOps = true;
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
+                        }
+                    } else if (dialogFlingStoppedHeavyOps) {
+                        dialogFlingStoppedHeavyOps = false;
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
                     }
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         wasManualScroll = false;
@@ -7444,9 +7457,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return b;
     }
 
+    private boolean dialogFlingStoppedHeavyOps;
+
     @Override
     public void onPause() {
         super.onPause();
+        if (dialogFlingStoppedHeavyOps) {
+            dialogFlingStoppedHeavyOps = false;
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
+        }
         if (delayedEmojiStickersCheckRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(delayedEmojiStickersCheckRunnable);
             delayedEmojiStickersCheckRunnable = null;

@@ -1003,6 +1003,7 @@ final class LagramProfileGiftBubblesRenderer {
 
         final float maxDist = dpf2(64f);
         final float minCenterDist = dpf2(4f);
+        final float minCenterDistSq = minCenterDist * minCenterDist;
 
         for (int pass = 0; pass < 2; pass++) {
             ArrayList<DrawItem> list = (pass == 0) ? reusableBack : reusableFront;
@@ -1010,7 +1011,7 @@ final class LagramProfileGiftBubblesRenderer {
                 DrawItem item = list.get(i);
                 float dx = item.gx - cx;
                 float dy = item.gy - cy;
-                if ((float) Math.hypot(dx, dy) < minCenterDist) continue;
+                if (dx * dx + dy * dy < minCenterDistSq) continue;
 
                 float dist = roundedBoxSdf(item.gx, item.gy, cx, cy, halfW, halfH, cornerR) - item.radius * item.scale;
                 if (dist >= maxDist) continue;

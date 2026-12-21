@@ -52,6 +52,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -1037,6 +1038,79 @@ public class ActionBarPopupWindow extends PopupWindow {
                     }
                 }
             }
+            if (content == null) {
+                return;
+            }
+            final boolean useZeroCostGpu = content.getSwipeBack() == null
+                    && content.onSizeChangedListener == null
+                    && content.topView == null
+                    && content.reactionsEnterProgress == 0f;
+            if (useZeroCostGpu) {
+                // Lagram C+ Zero-Cost 120Hz: rasterize PearlV4/background once at final size (0 invalidate/frame, 0 per-item animators)
+                content.backScaleX = 1.0f;
+                content.backScaleY = 1.0f;
+                content.backAlpha = 255;
+                final int count = content.getItemsCount();
+                for (int a = 0; a < count; a++) {
+                    View child = content.getItemAt(a);
+                    if (child instanceof GapView) {
+                        continue;
+                    }
+                    child.setTranslationY(0f);
+                    child.setAlpha(child.isEnabled() ? 1f : 0.5f);
+                }
+                final float startTy = dp(content.shownFromBottom ? 8 : -8);
+                content.setPivotX(content.getMeasuredWidth() * (org.telegram.messenger.LocaleController.isRTL ? 0.08f : 0.92f));
+                content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0f);
+                content.setScaleX(0.86f);
+                content.setScaleY(0.80f);
+                content.setTranslationY(startTy);
+                content.setAlpha(0f);
+                final ActionBarPopupWindowLayout targetContent = content;
+                final int prevLayerType = targetContent.getLayerType();
+                if (prevLayerType == View.LAYER_TYPE_NONE) {
+                    targetContent.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                }
+                windowAnimatorSet = new AnimatorSet();
+                windowAnimatorSet.playTogether(
+                        ObjectAnimator.ofFloat(targetContent, View.SCALE_X, 0.86f, 1.0f),
+                        ObjectAnimator.ofFloat(targetContent, View.SCALE_Y, 0.80f, 1.0f),
+                        ObjectAnimator.ofFloat(targetContent, View.TRANSLATION_Y, startTy, 0.0f),
+                        ObjectAnimator.ofFloat(targetContent, View.ALPHA, 0.0f, 1.0f)
+                );
+                windowAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+                windowAnimatorSet.setDuration(200);
+                windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
+                    private boolean cancelled;
+
+                    private void releaseLayer() {
+                        windowAnimatorSet = null;
+                        targetContent.startAnimationPending = false;
+                        if (prevLayerType == View.LAYER_TYPE_NONE && targetContent.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                            targetContent.setLayerType(View.LAYER_TYPE_NONE, null);
+                        }
+                    }
+
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        cancelled = true;
+                        releaseLayer();
+                    }
+
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        releaseLayer();
+                        if (!cancelled) {
+                            targetContent.setScaleX(1.0f);
+                            targetContent.setScaleY(1.0f);
+                            targetContent.setTranslationY(0.0f);
+                            targetContent.setAlpha(1.0f);
+                        }
+                    }
+                });
+                windowAnimatorSet.start();
+                return;
+            }
             content.setTranslationY(0);
             content.setAlpha(1.0f);
             content.setPivotX(content.getMeasuredWidth());
@@ -1188,9 +1262,12 @@ public class ActionBarPopupWindow extends PopupWindow {
                 windowAnimatorSet.setDuration(dismissAnimationDuration);
             } else {
                 windowAnimatorSet.playTogether(
-                        ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 5 : -5)),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.92f),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.90f),
+                        ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 6 : -6)),
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
-                windowAnimatorSet.setDuration(dismissAnimationDuration);
+                windowAnimatorSet.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+                windowAnimatorSet.setDuration(Math.min(dismissAnimationDuration, 130));
             }
 
             windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
@@ -1199,6 +1276,10 @@ public class ActionBarPopupWindow extends PopupWindow {
                     windowAnimatorSet = null;
                     isClosingAnimated = false;
                     setFocusable(false);
+                    if (viewGroup != null) {
+                        viewGroup.setScaleX(1.0f);
+                        viewGroup.setScaleY(1.0f);
+                    }
                     try {
                         ActionBarPopupWindow.super.dismiss();
                     } catch (Exception ignore) {

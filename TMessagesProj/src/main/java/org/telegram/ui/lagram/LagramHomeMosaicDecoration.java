@@ -103,17 +103,19 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final float tr = Math.max(0f, Math.min(topRadius, maxR));
         final float br = Math.max(0f, Math.min(bottomRadius, maxR));
 
-        radii[0] = radii[1] = radii[2] = radii[3] = tr;
-        radii[4] = radii[5] = radii[6] = radii[7] = br;
-
         rect.set(left, top, right, bottom);
-        path.rewind();
-        path.addRoundRect(rect, radii, Path.Direction.CW);
-
         paint.setColor(color);
         if (alpha < 1f) {
             paint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(color) * alpha))));
         }
+        if (Math.abs(tr - br) <= 0.01f) {
+            canvas.drawRoundRect(rect, tr, tr, paint);
+            return;
+        }
+        radii[0] = radii[1] = radii[2] = radii[3] = tr;
+        radii[4] = radii[5] = radii[6] = radii[7] = br;
+        path.rewind();
+        path.addRoundRect(rect, radii, Path.Direction.CW);
         canvas.drawPath(path, paint);
     }
 
@@ -199,6 +201,10 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
 
+        int lastPos = RecyclerView.NO_POSITION;
+        TLRPC.Dialog lastCurr = null;
+        TLRPC.Dialog lastNext = null;
+
         for (int i = 0; i < childCount; i++) {
             final View child = parent.getChildAt(i);
             if (child == null || child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f || !isMosaicDialog(child)) {
@@ -211,8 +217,13 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final boolean hasAbove;
             final boolean hasBelow;
             if (isDialogsAdapter && pos != RecyclerView.NO_POSITION) {
-                final TLRPC.Dialog prev = getMosaicDialogAt(adapter, pos - 1);
+                final boolean sequential = lastPos != RecyclerView.NO_POSITION && pos == lastPos + 1;
+                final TLRPC.Dialog prev = sequential ? lastCurr : getMosaicDialogAt(adapter, pos - 1);
+                final TLRPC.Dialog curr = sequential ? lastNext : getMosaicDialogAt(adapter, pos);
                 final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
+                lastPos = pos;
+                lastCurr = curr;
+                lastNext = next;
                 hasAbove = prev != null && prev.pinned == isPinned;
                 hasBelow = next != null && next.pinned == isPinned;
             } else {
