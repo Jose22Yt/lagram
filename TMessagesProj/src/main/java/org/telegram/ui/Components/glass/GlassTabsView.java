@@ -45,7 +45,8 @@ public class GlassTabsView extends FrameLayout {
     private final Paint lensPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     protected void setLensColor(int lensBackgroundColor, int lensForegroundColor) {
-        lensPaint.setColor(lensBackgroundColor);
+        final boolean isDark = Theme.isCurrentThemeDark();
+        lensPaint.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark));
     }
 
     protected void setLensBounds(int l, int t, int r, int b) {

@@ -296,7 +296,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         fillPaint.setShader(null);
-        fillPaint.setColor(m3.primaryContainer(isDark));
+        fillPaint.setColor(m3.m3Accent(isDark));
         fillPaint.setAlpha(Math.round(255f * alpha));
         canvas.drawRoundRect(rect, radius, radius, fillPaint);
         fillPaint.setAlpha(255);
@@ -487,22 +487,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean needUpdateBackupViewColor;
 
     private void applyColors() {
-        int targetSelectedIcon = colorSelected;
-        int targetSelectedText = colorSelectedText;
-        if (lagramCustomStyle) {
-            final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-            if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
-                int ink = lagramPillAccentTint ? Color.WHITE : (Theme.isCurrentThemeDark() ? 0xFF000000 : 0xFFFFFFFF);
-                targetSelectedIcon = ink;
-                targetSelectedText = ink;
-            } else if (!lagramPillAccentTint) {
-                targetSelectedIcon = neutralText;
-                targetSelectedText = neutralText;
-            }
-        }
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        final int idleColor = m3.onSurfaceVariant(isDark);
+        final int activeInk = m3.onM3Accent(isDark);
         final float sel = isSelectedAnimator.getFloatValue();
-        final int color = ColorUtils.blendARGB(colorDefault, targetSelectedIcon, sel);
-        final int colorText = ColorUtils.blendARGB(colorDefault, targetSelectedText, sel);
+        final int color = ColorUtils.blendARGB(idleColor, activeInk, sel);
+        final int colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
 
         if (!hasAppliedIconColor || lastAppliedIconColor != color) {
             lastAppliedIconColor = color;

@@ -510,17 +510,20 @@ public class FilterTabsView extends FrameLayout {
             } else {
                 lagramActiveProgress = currentTab.id == id1 ? 1f : 0f;
             }
-            if (isLagramFilledPill) {
-                ensureLagramColorCache(
-                        Theme.getColor(tabLineColorKey, resourcesProvider),
-                        lagramIndMode,
-                        org.telegram.messenger.LagramConfig.folderTabsCounterHarmony,
-                        Theme.isCurrentThemeDark(),
-                        org.telegram.messenger.LagramConfig.folderTabsIdleCounterAccent,
-                        org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint
-                );
-                textPaint.setColor(ColorUtils.blendARGB(lagramCachedIdleInk, lagramCachedActiveInk, lagramActiveProgress));
+            final boolean isDarkM3 = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            if (lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
+                final float chipPadX = dp(2);
+                final float chipPadY = dp(5);
+                final float chipR = dp(11);
+                rect.set(chipPadX, chipPadY, getMeasuredWidth() - chipPadX, getMeasuredHeight() - chipPadY);
+                counterPaint.setColor(m3.secondaryContainer(isDarkM3));
+                counterPaint.setAlpha(Math.round(255f * (1f - lagramActiveProgress)));
+                canvas.drawRoundRect(rect, chipR, chipR, counterPaint);
+                counterPaint.setAlpha(255);
             }
+            textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDarkM3), m3.onM3Accent(isDarkM3), lagramActiveProgress));
             final int cfColor = textPaint.getColor();
             if (tabEmojiColorFilter == null || lastTabEmojiColorFilterColor != cfColor) {
                 lastTabEmojiColorFilterColor = cfColor;
@@ -2193,7 +2196,7 @@ public class FilterTabsView extends FrameLayout {
                     final float radius = resolveLagramPillRadius(pillH, true);
                     final boolean isDark = Theme.isCurrentThemeDark();
                     final boolean accentTint = org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint;
-                    final int fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryContainer(isDark);
+                    final int fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
                     final int fillAlpha = 255;
                     selectorDrawable.setColor(fillColor);
                     selectorDrawable.setCornerRadius(radius);
