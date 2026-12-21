@@ -289,7 +289,7 @@ public final class PearlV4 {
             for (int px = 0; px < w; px++) {
                 final float x = (px + 0.5f) - halfW;
                 final float dx = Math.max(0f, Math.abs(x) - bx);
-                final float rDist = (float) Math.hypot(dx, dy);
+                final float rDist = (float) Math.sqrt(dx * dx + dy * dy);
                 final float coverage = Math.max(0f, Math.min(1f, 0.5f + (r - rDist)));
                 if (coverage <= 0f) {
                     continue;
@@ -528,7 +528,7 @@ public final class PearlV4 {
             final int iw = Math.max(8, (Math.round(w) + 2) & ~3);
             final int ih = Math.max(8, (Math.round(h) + 2) & ~3);
             final int ir = Math.max(1, Math.min(Math.min(iw, ih) / 2, (Math.round(radius) + 1) & ~1));
-            if (alpha >= 0.999f && w >= 8f && h >= 8f && iw <= 1600 && ih <= 400) {
+            if (alpha >= 0.999f && w >= 8f && h >= 8f && iw <= 1600 && ih <= 1200 && (long) iw * ih <= 700_000L) {
                 final long key = ((night ? 1L : 0L) << 48)
                         | ((iw & 0xFFFFL) << 32)
                         | ((ih & 0xFFFFL) << 16)

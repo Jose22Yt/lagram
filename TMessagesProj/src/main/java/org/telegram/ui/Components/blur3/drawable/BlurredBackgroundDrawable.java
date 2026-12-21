@@ -1526,10 +1526,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 return 1;
             }
             final RectF body = boundProps.body;
-            if (body.width() > 0f && body.height() > 0f && Math.min(body.width(), body.height()) <= dp(76f)) {
-                return 1;
-            }
             final GlassFadeBlurredDrawable.GlassFadeDownsampledSource downsampled = (GlassFadeBlurredDrawable.GlassFadeDownsampledSource) source;
+            if (body.width() > 0f && body.height() > 0f) {
+                if (Math.max(body.width(), body.height()) <= dp(76f)) {
+                    return 1;
+                }
+                if (Math.min(body.width(), body.height()) <= dp(76f)) {
+                    return Math.min(2, Math.max(1, downsampled.getDownsample()));
+                }
+            }
             if (!downsampled.isDownsampledSourceSupported()) {
                 return 1;
             }
