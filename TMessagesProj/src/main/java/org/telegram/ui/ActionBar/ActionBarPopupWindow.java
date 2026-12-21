@@ -1249,17 +1249,21 @@ public class ActionBarPopupWindow extends PopupWindow {
                 }
             }
             windowAnimatorSet = new AnimatorSet();
+            final boolean appliedDismissHwLayer;
             if (outEmptyTime > 0) {
+                appliedDismissHwLayer = false;
                 windowAnimatorSet.playTogether(ValueAnimator.ofFloat(0, 1f));
                 windowAnimatorSet.setDuration(outEmptyTime);
             } else if (scaleOut) {
+                appliedDismissHwLayer = false;
                 windowAnimatorSet.playTogether(
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.8f),
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.8f),
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
                 windowAnimatorSet.setDuration(dismissAnimationDuration);
             } else {
-                if (viewGroup != null && viewGroup.getLayerType() == View.LAYER_TYPE_NONE) {
+                appliedDismissHwLayer = viewGroup != null && viewGroup.getLayerType() == View.LAYER_TYPE_NONE;
+                if (appliedDismissHwLayer) {
                     viewGroup.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 }
                 windowAnimatorSet.playTogether(
@@ -1272,18 +1276,27 @@ public class ActionBarPopupWindow extends PopupWindow {
             }
 
             windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    windowAnimatorSet = null;
-                    isClosingAnimated = false;
-                    setFocusable(false);
+                private void restoreDismissLayer() {
                     if (viewGroup != null) {
-                        if (viewGroup.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                        if (appliedDismissHwLayer && viewGroup.getLayerType() == View.LAYER_TYPE_HARDWARE) {
                             viewGroup.setLayerType(View.LAYER_TYPE_NONE, null);
                         }
                         viewGroup.setScaleX(1.0f);
                         viewGroup.setScaleY(1.0f);
                     }
+                }
+
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    restoreDismissLayer();
+                }
+
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    windowAnimatorSet = null;
+                    isClosingAnimated = false;
+                    setFocusable(false);
+                    restoreDismissLayer();
                     try {
                         ActionBarPopupWindow.super.dismiss();
                     } catch (Exception ignore) {

@@ -176,6 +176,9 @@ public class LagramChatGhostSheet extends BottomSheet {
                 () -> {
                     boolean next = !LagramConfig.shouldHideIncoming(dialogId);
                     chatConfig.hideIncoming = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
+                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
+                        chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
+                    }
                     saveAndRefresh();
                 });
 
@@ -195,10 +198,10 @@ public class LagramChatGhostSheet extends BottomSheet {
                 "Marcar leído al responder",
                 "Desactívalo para que al escribir tampoco marque visto",
                 () -> {
-                    boolean currentlyMark = LagramConfig.isGhostActiveForDialog(dialogId) && LagramConfig.shouldMarkReadOnSend(dialogId);
+                    boolean currentlyMark = LagramConfig.shouldMarkReadOnSend(dialogId);
                     boolean next = !currentlyMark;
                     chatConfig.markReadOnSend = next ? LagramConfig.GHOST_OVERRIDE_ON : LagramConfig.GHOST_OVERRIDE_OFF;
-                    if (next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
+                    if (!next && !LagramConfig.isGhostActiveForDialog(dialogId)) {
                         chatConfig.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
                     }
                     saveAndRefresh();
@@ -307,6 +310,6 @@ public class LagramChatGhostSheet extends BottomSheet {
         contentsCell.setChecked(LagramConfig.shouldSuppressReadContents(dialogId));
         hideIncomingCell.setChecked(LagramConfig.shouldHideIncoming(dialogId));
         sendSilentCell.setChecked(LagramConfig.shouldSendSilent(dialogId));
-        markReadOnSendCell.setChecked(ghostActive && LagramConfig.shouldMarkReadOnSend(dialogId));
+        markReadOnSendCell.setChecked(LagramConfig.shouldMarkReadOnSend(dialogId));
     }
 }

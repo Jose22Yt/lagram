@@ -226,6 +226,9 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 lastNext = next;
                 hasAbove = prev != null && prev.pinned == isPinned;
                 hasBelow = next != null && next.pinned == isPinned;
+            } else if (pos == RecyclerView.NO_POSITION) {
+                hasAbove = false;
+                hasBelow = false;
             } else {
                 hasAbove = hasSameBlockNeighbour(parent, i - 1, pos - 1, isPinned);
                 hasBelow = hasSameBlockNeighbour(parent, i + 1, pos + 1, isPinned);

@@ -102,7 +102,7 @@ public final class QrGlass {
         sheenMatrix.setScale(r.width() / ramp.getWidth(), Math.max(1f, topHeight) / ramp.getHeight());
         sheenMatrix.postTranslate(r.left, r.top);
         glassSheenShader.setLocalMatrix(sheenMatrix);
-        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.56f : 0.88f)));
+        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * 0.88f));
         c.drawRoundRect(r, radius, radius, glassSheenPaint);
 
         // 2) Subtle lower inner reflection (quadratic t^2 falloff over bottom 22%, max 9dp)
@@ -110,7 +110,7 @@ public final class QrGlass {
         sheenMatrix.setScale(r.width() / ramp.getWidth(), -Math.max(1f, bottomHeight) / ramp.getHeight());
         sheenMatrix.postTranslate(r.left, r.bottom);
         glassSheenShader.setLocalMatrix(sheenMatrix);
-        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * (isDark ? 0.26f : 0.38f)));
+        glassSheenPaint.setAlpha((int) (255 * clampedAlpha * 0.38f));
         c.drawRoundRect(r, radius, radius, glassSheenPaint);
     }
 

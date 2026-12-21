@@ -218,24 +218,45 @@ public final class LagramCrashReporter {
         if (context == null) {
             return;
         }
-        try {
-            String lastCrash = readLastCrash(context);
-            StringBuilder sb = new StringBuilder();
-            sb.append(buildReport(context, "DIAGNÓSTICO EN VIVO DE LAGRAM", null));
-            if (!TextUtils.isEmpty(lastCrash)) {
-                sb.append("\n\n================ ÚLTIMO CRASH REGISTRADO ================\n");
-                sb.append(lastCrash);
+        final Context appCtx = context.getApplicationContext();
+        final boolean wasActivity = context instanceof Activity;
+        final java.lang.ref.WeakReference<Context> ctxRef = new java.lang.ref.WeakReference<>(context);
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                final String lastCrash = readLastCrash(appCtx);
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        Context target = ctxRef.get();
+                        if (wasActivity && target == null) {
+                            return;
+                        }
+                        if (target instanceof Activity && (((Activity) target).isFinishing() || ((Activity) target).isDestroyed())) {
+                            return;
+                        }
+                        if (target == null) {
+                            target = appCtx;
+                        }
+                        StringBuilder sb = new StringBuilder();
+                        sb.append(buildReport(target, "DIAGNÓSTICO EN VIVO DE LAGRAM", null));
+                        if (!TextUtils.isEmpty(lastCrash)) {
+                            sb.append("\n\n================ ÚLTIMO CRASH REGISTRADO ================\n");
+                            sb.append(lastCrash);
+                        }
+                        Intent intent = new Intent(target, LagramCrashActivity.class);
+                        if (!(target instanceof Activity)) {
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        }
+                        intent.putExtra(LagramCrashActivity.EXTRA_REPORT, clampForBinder(sb.toString()));
+                        intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, false);
+                        target.startActivity(intent);
+                    } catch (Throwable t) {
+                        FileLog.e(t);
+                    }
+                });
+            } catch (Throwable t) {
+                FileLog.e(t);
             }
-            Intent intent = new Intent(context, LagramCrashActivity.class);
-            if (!(context instanceof Activity)) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            }
-            intent.putExtra(LagramCrashActivity.EXTRA_REPORT, clampForBinder(sb.toString()));
-            intent.putExtra(LagramCrashActivity.EXTRA_IS_CRASH, false);
-            context.startActivity(intent);
-        } catch (Throwable t) {
-            FileLog.e(t);
-        }
+        });
     }
 
     @Nullable
