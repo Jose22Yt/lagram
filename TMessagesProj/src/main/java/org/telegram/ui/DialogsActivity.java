@@ -4527,12 +4527,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         scrollingManually = false;
                     }
                     if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
-                        if (!stoppedAllHeavyOperations) {
-                            stoppedAllHeavyOperations = true;
+                        if (!dialogFlingStoppedHeavyOps) {
+                            dialogFlingStoppedHeavyOps = true;
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
                         }
-                    } else if (stoppedAllHeavyOperations) {
-                        stoppedAllHeavyOperations = false;
+                    } else if (dialogFlingStoppedHeavyOps) {
+                        dialogFlingStoppedHeavyOps = false;
                         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
                     }
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
@@ -7454,8 +7454,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
+    private boolean dialogFlingStoppedHeavyOps;
+
     public void onPause() {
         super.onPause();
+        if (dialogFlingStoppedHeavyOps) {
+            dialogFlingStoppedHeavyOps = false;
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.startAllHeavyOperations, 512);
+        }
         if (delayedEmojiStickersCheckRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(delayedEmojiStickersCheckRunnable);
             delayedEmojiStickersCheckRunnable = null;

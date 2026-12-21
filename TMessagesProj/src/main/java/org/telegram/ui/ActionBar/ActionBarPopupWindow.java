@@ -1271,6 +1271,10 @@ public class ActionBarPopupWindow extends PopupWindow {
                     windowAnimatorSet = null;
                     isClosingAnimated = false;
                     setFocusable(false);
+                    if (viewGroup != null) {
+                        viewGroup.setScaleX(1.0f);
+                        viewGroup.setScaleY(1.0f);
+                    }
                     try {
                         ActionBarPopupWindow.super.dismiss();
                     } catch (Exception ignore) {

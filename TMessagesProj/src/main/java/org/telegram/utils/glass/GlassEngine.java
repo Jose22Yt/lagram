@@ -126,6 +126,9 @@ public class GlassEngine {
             if (rootView != null) {
                 rootView.removeCallbacks(scrollBlurFlushRunnable);
                 ViewOnPostDrawListener.removeListener(rootView, onPostDrawListener);
+                pendingScrollBlurFlush = false;
+                isFlingSettling = false;
+                lastScrollDeltaPx = 0;
             }
             if (root != null) {
                 ViewOnPostDrawListener.addListener(root, onPostDrawListener);
