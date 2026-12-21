@@ -194,6 +194,7 @@ final class LagramProfileGiftBubblesRenderer {
 
     // Interactive touch state
     private long grabbedGiftId;
+    private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private boolean isDragging;
     private float lastTouchX, lastTouchY;
     private float grabOffsetX, grabOffsetY;
@@ -228,9 +229,15 @@ final class LagramProfileGiftBubblesRenderer {
                 phys.targetSwell = 1f;
             }
             grabbedGiftId = 0;
+            activePointerId = MotionEvent.INVALID_POINTER_ID;
             isDragging = false;
             setParentDisallowIntercept(false);
         }
+    }
+
+    void onWindowHidden() {
+        cancelActiveGrab();
+        lastTickMs = 0;
     }
 
     void onGiftRemoved(long giftId) {
@@ -1104,6 +1111,7 @@ final class LagramProfileGiftBubblesRenderer {
             }
             BubblePhysics phys = getOrCreateBubble(hit.id);
             grabbedGiftId = hit.id;
+            activePointerId = event.getPointerId(0);
             lastTouchX = x;
             lastTouchY = y;
             grabOffsetX = phys.lastRadius > 1f ? (phys.lastScreenX - x) : 0f;
@@ -1137,6 +1145,16 @@ final class LagramProfileGiftBubblesRenderer {
         }
 
         if (action == MotionEvent.ACTION_MOVE) {
+            if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                int idx = event.findPointerIndex(activePointerId);
+                if (idx < 0) {
+                    return true;
+                }
+                if (idx != 0) {
+                    x += event.getX(idx) - event.getX(0);
+                    y += event.getY(idx) - event.getY(0);
+                }
+            }
             float dx = x - lastTouchX;
             float dy = y - lastTouchY;
             totalDragPx += (float) Math.hypot(dx, dy);
@@ -1183,14 +1201,18 @@ final class LagramProfileGiftBubblesRenderer {
             return true;
         }
 
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+        final boolean activePointerUp = action == MotionEvent.ACTION_POINTER_UP
+                && activePointerId != MotionEvent.INVALID_POINTER_ID
+                && event.getPointerId(event.getActionIndex()) == activePointerId;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || activePointerUp) {
             setParentDisallowIntercept(false);
             long releasedId = grabbedGiftId;
             BubblePhysics phys = getOrCreateBubble(releasedId);
             phys.targetSwell = 1f;
 
-            boolean isTap = (action == MotionEvent.ACTION_UP) && !isDragging && (now - downTimeMs < 340L);
+            boolean isTap = (action == MotionEvent.ACTION_UP || activePointerUp) && !isDragging && (now - downTimeMs < 340L);
             grabbedGiftId = 0;
+            activePointerId = MotionEvent.INVALID_POINTER_ID;
             isDragging = false;
 
             if (isTap) {

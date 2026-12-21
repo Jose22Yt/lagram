@@ -278,6 +278,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (!bubbles) {
+            return;
+        }
+        if (visibility != VISIBLE) {
+            lagramBubbleRenderer.onWindowHidden();
+        } else if (active && !gifts.isEmpty()) {
+            invalidate();
+        }
+    }
+
+    @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.starUserGiftsLoaded) {
             if ((long) args[0] == dialogId) {

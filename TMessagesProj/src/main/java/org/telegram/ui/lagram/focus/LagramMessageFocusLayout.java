@@ -156,10 +156,7 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             enterSpring = null;
         }
         if (exitSpring != null) {
-            if (exitSpring != null) {
             exitSpring.cancel();
-            exitSpring = null;
-        }
             exitSpring = null;
         }
         if (pendingExitFinish != null) {
@@ -498,7 +495,10 @@ public final class LagramMessageFocusLayout extends FrameLayout {
             enterSpring.cancel();
             enterSpring = null;
         }
-        exitSpring.cancel();
+        if (exitSpring != null) {
+            exitSpring.cancel();
+            exitSpring = null;
+        }
         if (pendingExitFinish != null) {
             final Runnable fin = pendingExitFinish;
             pendingExitFinish = null;
