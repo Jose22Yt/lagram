@@ -465,6 +465,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
             final int gap = enabled ? dp(LagramConfig.homeChatMosaicGapDp) : 0;
             final int groupGap = enabled ? dp(LagramConfig.homeChatMosaicGroupGapDp) : 0;
 
+            boolean layoutChanged = false;
             for (int i = 0; i < PREVIEW_ROW_COUNT; i++) {
                 DialogCell mCell = mosaicCells[i];
                 mCell.setMosaicCardMode(enabled);
@@ -485,12 +486,15 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
                     lp.rightMargin = side;
                     lp.bottomMargin = bottomMargin;
                     mCell.setLayoutParams(lp);
+                    layoutChanged = true;
                 }
                 mCell.invalidate();
             }
 
             mosaicLayer.setSlotPinned(slotPinned);
-            mosaicLayer.requestLayout();
+            if (layoutChanged) {
+                mosaicLayer.requestLayout();
+            }
             mosaicLayer.invalidate();
             viewport.invalidate();
         }

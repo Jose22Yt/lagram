@@ -16,7 +16,9 @@ import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.LagramConfig;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Adapters.DialogsAdapter;
 import org.telegram.ui.Cells.DialogCell;
 
 /**
@@ -25,6 +27,11 @@ import org.telegram.ui.Cells.DialogCell;
  * spacing, outer/inner radii, horizontal inset, and pinned/recent block separation.
  */
 public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoration {
+
+    private static boolean hasCardColorCache;
+    private static int cachedBgColor;
+    private static boolean cachedIsDark;
+    private static int cachedCardColor;
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -45,22 +52,33 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     /**
      * Resolves the mosaic card surface color matching Contacts' segmented sections:
      * #161618 over pure AMOLED #000000, #F2F4F7 over pure light #FFFFFF, and subtle
-     * tonal elevation over any custom theme background.
+     * tonal elevation over any custom theme background. Cached by (bg, isDark) for O(1) hot-path reads.
      */
     public static int resolveCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
         final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final boolean isDark = Theme.isCurrentThemeDark();
+        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
+            return cachedCardColor;
+        }
+        final int resolved;
         if (isDark) {
             if (Color.red(bg) < 16 && Color.green(bg) < 16 && Color.blue(bg) < 16) {
-                return 0xFF161618;
+                resolved = 0xFF161618;
+            } else {
+                resolved = ColorUtils.blendARGB(bg, 0xFFFFFFFF, 0.065f);
             }
-            return ColorUtils.blendARGB(bg, 0xFFFFFFFF, 0.065f);
         } else {
             if (Color.red(bg) > 245 && Color.green(bg) > 245 && Color.blue(bg) > 245) {
-                return 0xFFF2F4F7;
+                resolved = 0xFFF2F4F7;
+            } else {
+                resolved = ColorUtils.blendARGB(bg, 0xFF000000, 0.045f);
             }
-            return ColorUtils.blendARGB(bg, 0xFF000000, 0.045f);
         }
+        cachedBgColor = bg;
+        cachedIsDark = isDark;
+        cachedCardColor = resolved;
+        hasCardColorCache = true;
+        return resolved;
     }
 
     public static void drawCardPath(
@@ -103,6 +121,18 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         return view instanceof DialogCell && !((DialogCell) view).isArchiveFolderCell();
     }
 
+    @Nullable
+    private static TLRPC.Dialog getMosaicDialogAt(@Nullable RecyclerView.Adapter<?> adapter, int pos) {
+        if (pos < 0 || !(adapter instanceof DialogsAdapter)) {
+            return null;
+        }
+        final Object item = ((DialogsAdapter) adapter).getItem(pos);
+        if (item instanceof TLRPC.Dialog && !(item instanceof TLRPC.TL_dialogFolder)) {
+            return (TLRPC.Dialog) item;
+        }
+        return null;
+    }
+
     @Override
     public void getItemOffsets(
             @NonNull Rect outRect,
@@ -128,28 +158,23 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             return;
         }
 
-        final int itemCount = adapter.getItemCount();
         final boolean isPinned = cell.getIsPinned();
+        if (adapter instanceof DialogsAdapter) {
+            final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
+            outRect.bottom = (next != null && isPinned && !next.pinned) ? groupGap : gap;
+            return;
+        }
+
         boolean nextIsDialog = false;
         boolean nextIsPinned = isPinned;
-
-        if (pos + 1 < itemCount) {
+        if (pos + 1 < adapter.getItemCount()) {
             final RecyclerView.ViewHolder nextVh = parent.findViewHolderForAdapterPosition(pos + 1);
             if (nextVh != null && isMosaicDialog(nextVh.itemView)) {
                 nextIsDialog = true;
                 nextIsPinned = ((DialogCell) nextVh.itemView).getIsPinned();
-            } else {
-                // Fallback when next item isn't laid out yet: assume normal dialog if same viewType
-                nextIsDialog = adapter.getItemViewType(pos + 1) == adapter.getItemViewType(pos);
-                nextIsPinned = false;
             }
         }
-
-        if (nextIsDialog) {
-            outRect.bottom = (isPinned && !nextIsPinned) ? groupGap : gap;
-        } else {
-            outRect.bottom = gap;
-        }
+        outRect.bottom = (nextIsDialog && isPinned && !nextIsPinned) ? groupGap : gap;
     }
 
     @Override
@@ -162,6 +187,8 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             return;
         }
 
+        final RecyclerView.Adapter<?> adapter = parent.getAdapter();
+        final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
         final int cardColor = resolveCardColor(resourcesProvider);
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
@@ -175,8 +202,17 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final boolean isPinned = cell.getIsPinned();
             final int pos = parent.getChildAdapterPosition(child);
 
-            final boolean hasAbove = hasSameBlockNeighbour(parent, i - 1, pos - 1, isPinned);
-            final boolean hasBelow = hasSameBlockNeighbour(parent, i + 1, pos + 1, isPinned);
+            final boolean hasAbove;
+            final boolean hasBelow;
+            if (isDialogsAdapter && pos != RecyclerView.NO_POSITION) {
+                final TLRPC.Dialog prev = getMosaicDialogAt(adapter, pos - 1);
+                final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
+                hasAbove = prev != null && prev.pinned == isPinned;
+                hasBelow = next != null && next.pinned == isPinned;
+            } else {
+                hasAbove = hasSameBlockNeighbour(parent, i - 1, pos - 1, isPinned);
+                hasBelow = hasSameBlockNeighbour(parent, i + 1, pos + 1, isPinned);
+            }
 
             final float topR = hasAbove ? innerR : outerR;
             final float bottomR = hasBelow ? innerR : outerR;
