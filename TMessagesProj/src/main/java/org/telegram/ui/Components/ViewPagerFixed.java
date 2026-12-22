@@ -11,6 +11,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -1345,6 +1346,10 @@ public class ViewPagerFixed extends FrameLayout {
             private int tabWidth;
             private int currentPosition;
             private RectF rect = new RectF();
+            private final Paint m3PillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path m3PillPath = new Path();
+            private final float[] m3PillRadii = new float[8];
+            private final RectF m3PillRect = new RectF();
             private CharSequence currentText;
             private Text text;
             private int textOffsetX;
@@ -1360,6 +1365,15 @@ public class ViewPagerFixed extends FrameLayout {
 
             public TabView(Context context) {
                 super(context);
+            }
+
+            @Override
+            public void setPressed(boolean pressed) {
+                boolean wasPressed = isPressed();
+                super.setPressed(pressed);
+                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE && wasPressed != pressed) {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
+                }
             }
 
             public void setTab(Tab tab, int position) {
@@ -1424,7 +1438,39 @@ public class ViewPagerFixed extends FrameLayout {
                     unreadOtherKey = Theme.key_chats_tabUnreadActiveBackground;
                 }
 
-                if (selectorType == 9) {
+                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                    final float activeProgress;
+                    if (animatingIndicator || manualScrollingToId != -1) {
+                        if (currentTab.id == id1) {
+                            activeProgress = animatingIndicatorProgress;
+                        } else if (currentTab.id == id2) {
+                            activeProgress = 1.0f - animatingIndicatorProgress;
+                        } else {
+                            activeProgress = 0.0f;
+                        }
+                    } else {
+                        activeProgress = currentTab.id == id1 ? 1.0f : 0.0f;
+                    }
+                    final boolean isDark = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
+                    final float pillH = Math.min(dp(34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
+                    final float top = (getMeasuredHeight() - pillH) / 2f;
+                    final float gapInset = dp(2);
+                    m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
+                    final boolean isFirst = currentPosition == 0;
+                    final boolean isLast = currentPosition == tabs.size() - 1;
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                            m3PillRadii, pillH, isFirst, isLast, activeProgress, dp(10));
+                    m3PillPath.rewind();
+                    m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
+                    m3PillPaint.setColor(fillColor);
+                    canvas.drawPath(m3PillPath, m3PillPaint);
+                    textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
+                } else if (selectorType == 9) {
                     textPaint.setColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
                 } else if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                     textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), animatingIndicatorProgress));
@@ -1614,8 +1660,18 @@ public class ViewPagerFixed extends FrameLayout {
                 if (dt > 17) {
                     dt = 17;
                 }
-                animationTime += dt / 200.0f;
-                setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
+                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                    final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
+                    if (animScale <= 0.01f) {
+                        animationTime = 1.0f;
+                    } else {
+                        animationTime += dt / (320.0f * animScale);
+                    }
+                    setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(Math.min(1.0f, animationTime)));
+                } else {
+                    animationTime += dt / 200.0f;
+                    setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
+                }
                 if (animationTime > 1.0f) {
                     animationTime = 1.0f;
                 }
@@ -1703,7 +1759,9 @@ public class ViewPagerFixed extends FrameLayout {
 
             if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
                 listView.setSelectorType(9);
-                listView.setSelectorRadius(6);
+                listView.setSelectorRadius(0);
+                listView.setClipChildren(false);
+                setClipChildren(false);
             } else {
                 listView.setSelectorType(tabsSelectorType == 10 ? 9 : tabsSelectorType);
                 if (tabsSelectorType == 3) {
@@ -1712,7 +1770,11 @@ public class ViewPagerFixed extends FrameLayout {
                     listView.setSelectorRadius(6);
                 }
             }
-            ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+            if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                listView.setSelectorDrawableColor(0);
+            } else {
+                ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
+            }
             listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false) {
                 @Override
                 public void smoothScrollToPosition(RecyclerView recyclerView, RecyclerView.State state, int position) {
@@ -1763,6 +1825,9 @@ public class ViewPagerFixed extends FrameLayout {
                 }
                 if (preTabClick != null && preTabClick.run(tabView.currentTab.id, position)) {
                     return;
+                }
+                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(tabView, null);
                 }
                 scrollToTab(tabView.currentTab.id, position);
             });
@@ -2087,15 +2152,7 @@ public class ViewPagerFixed extends FrameLayout {
                             indicatorWidth = (int) AndroidUtilities.lerp(lastDrawnIndicatorW, indicatorWidth, indicatorProgress2);
                         }
                         if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
-                            final float TAB_INTERNAL_PADDING = 12.5f;
-                            final float add = additionalTabWidth / 2f;
-                            final int y = height / 2 - dp(14);
-                            selectorDrawable.setBounds(
-                                (int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y,
-                                (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add),
-                                y + dp(28));
-                            selectorDrawable.setAlpha(31);
-                            selectorDrawable.draw(canvas);
+                            // Drawn directly per-tab as an M3E Connected Button Group morphing pill in TabView.onDraw
                         } else {
                             selectorDrawable.setBounds(indicatorX, (int) (height - AndroidUtilities.dpr(4) + hideProgress * AndroidUtilities.dpr(4)), indicatorX + indicatorWidth, (int) (height + hideProgress * AndroidUtilities.dpr(4)));
                             selectorDrawable.draw(canvas);
