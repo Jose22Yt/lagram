@@ -460,7 +460,15 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 newVal = !LagramConfig.materialExpressiveStyleEnabled;
                 LagramConfig.setMaterialExpressiveStyleEnabled(newVal);
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme);
+                LagramHomeMosaicDecoration.invalidateColorCache();
+                NotificationCenter.getGlobalInstance().postNotificationName(
+                        NotificationCenter.didSetNewTheme,
+                        org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(),
+                        true
+                );
+                if (listView != null) {
+                    listView.invalidate();
+                }
                 checkChanged = true;
                 break;
             case ID_TABS_SHOW_LABELS:

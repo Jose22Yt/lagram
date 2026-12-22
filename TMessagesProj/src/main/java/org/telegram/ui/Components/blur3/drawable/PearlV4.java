@@ -176,7 +176,7 @@ public final class PearlV4 {
 
     @ColorInt
     public int resolveIconColor(boolean dark) {
-        if (LagramConfig.materialExpressiveStyleEnabled) {
+        if (!LagramConfig.isPearlV4DefaultStyle()) {
             return LagramMaterial3Expressive.SHARED.resolveIconColor(dark);
         }
         ensureAdaptivePalette(0, dark);
@@ -372,7 +372,7 @@ public final class PearlV4 {
             return;
         }
         final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
-        if (LagramConfig.materialExpressiveStyleEnabled) {
+        if (!LagramConfig.isPearlV4DefaultStyle()) {
             LagramMaterial3Expressive.SHARED.drawSurface(canvas, body, cap, role, night, alpha);
             return;
         }
@@ -419,7 +419,7 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
-        if (LagramConfig.materialExpressiveStyleEnabled) {
+        if (!LagramConfig.isPearlV4DefaultStyle()) {
             LagramMaterial3Expressive.SHARED.drawLiquidSendBridge(
                     canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
             return;

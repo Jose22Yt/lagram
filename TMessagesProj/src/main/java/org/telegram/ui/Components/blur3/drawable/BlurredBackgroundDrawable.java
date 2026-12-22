@@ -1156,7 +1156,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
 
-        final boolean isM3EStyle = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        final boolean isM3EStyle = !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         if (isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkM3 = labTheme != null
                     ? labTheme.isDark()

@@ -590,17 +590,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (!mosaicCardMode) {
             return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         }
-        final boolean isDark = resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         if (isArchiveFolderCell()) {
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+            return org.telegram.ui.lagram.LagramHomeMosaicDecoration.resolvePinnedCardColor(resourcesProvider);
         }
         if (unreadCount > 0 || markUnread) {
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+            return org.telegram.ui.lagram.LagramHomeMosaicDecoration.resolveUnreadCardColor(resourcesProvider);
         }
         if (drawPin || drawPinBackground) {
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+            return org.telegram.ui.lagram.LagramHomeMosaicDecoration.resolvePinnedCardColor(resourcesProvider);
         }
         return org.telegram.ui.lagram.LagramHomeMosaicDecoration.resolveCardColor(resourcesProvider);
     }

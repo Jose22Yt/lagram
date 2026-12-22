@@ -45,6 +45,32 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         cardPaint.setStyle(Paint.Style.FILL);
     }
 
+    public static void invalidateColorCache() {
+        hasCardColorCache = false;
+    }
+
+    public static int resolvePinnedCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            final int cardColor = resolveCardColor(resourcesProvider);
+            return ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.06f : 0.04f);
+        }
+        return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+    }
+
+    public static int resolveUnreadCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            final int cardColor = resolveCardColor(resourcesProvider);
+            return ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.10f : 0.06f);
+        }
+        return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+    }
+
     public static boolean isActive() {
         LagramConfig.ensureLoaded();
         return LagramConfig.homeChatMosaicEnabled;
@@ -220,12 +246,8 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int cardColor = resolveCardColor(resourcesProvider);
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        final int m3PinnedColor = isPearl
-                ? ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.06f : 0.04f)
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
-        final int m3UnreadColor = isPearl
-                ? ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.10f : 0.06f)
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+        final int m3PinnedColor = resolvePinnedCardColor(resourcesProvider);
+        final int m3UnreadColor = resolveUnreadCardColor(resourcesProvider);
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
 
