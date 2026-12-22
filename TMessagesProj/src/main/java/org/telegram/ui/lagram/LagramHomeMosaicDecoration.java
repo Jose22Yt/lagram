@@ -120,8 +120,14 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         return !cell.isArchiveFolderCell() || includePinnedArchive();
     }
 
-    private static boolean isPinnedSegmentDialog(@Nullable TLRPC.Dialog d) {
-        return d != null && (d.pinned || d instanceof TLRPC.TL_dialogFolder);
+    private static boolean isPinnedSegmentDialog(@Nullable RecyclerView.Adapter<?> adapter, @Nullable TLRPC.Dialog d) {
+        if (d == null) {
+            return false;
+        }
+        if (adapter instanceof DialogsAdapter) {
+            return ((DialogsAdapter) adapter).isDialogPinnedInCurrentList(d);
+        }
+        return d.pinned || d instanceof TLRPC.TL_dialogFolder;
     }
 
     private static boolean isPinnedSegmentCell(@NonNull DialogCell cell) {
@@ -177,7 +183,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final boolean isPinned = isPinnedSegmentCell(cell);
         if (adapter instanceof DialogsAdapter) {
             final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
-            outRect.bottom = (next != null && isPinned && !isPinnedSegmentDialog(next)) ? groupGap : gap;
+            outRect.bottom = (next != null && isPinned && !isPinnedSegmentDialog(adapter, next)) ? groupGap : gap;
             return;
         }
 
@@ -237,8 +243,8 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 lastPos = pos;
                 lastCurr = curr;
                 lastNext = next;
-                hasAbove = prev != null && isPinnedSegmentDialog(prev) == isPinned;
-                hasBelow = next != null && isPinnedSegmentDialog(next) == isPinned;
+                hasAbove = prev != null && isPinnedSegmentDialog(adapter, prev) == isPinned;
+                hasBelow = next != null && isPinnedSegmentDialog(adapter, next) == isPinned;
             } else if (pos == RecyclerView.NO_POSITION) {
                 hasAbove = false;
                 hasBelow = false;

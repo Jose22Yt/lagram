@@ -1043,7 +1043,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     cell.isHiddenInCommunity = communityId != 0 && ChatObject.isHiddenInCommunity(currentAccount, dialog.id);
                     cell.useSeparator = nextDialog != null;
                     cell.fullSeparator = dialog.pinned && nextDialog != null && !nextDialog.pinned;
-                    cell.setMosaicCardMode(dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !(dialog instanceof TLRPC.TL_dialogFolder) && org.telegram.messenger.LagramConfig.homeChatMosaicEnabled);
+                    cell.setMosaicCardMode((dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT || dialogsType == 7 || dialogsType == 8) && (!(dialog instanceof TLRPC.TL_dialogFolder) || !org.telegram.messenger.SharedConfig.archiveHidden) && org.telegram.messenger.LagramConfig.homeChatMosaicEnabled);
                     if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
                         if (AndroidUtilities.isTablet()) {
                             cell.setDialogSelected(dialog.id == openedDialogId);
@@ -1259,6 +1259,20 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     @Override
+    public boolean isDialogPinnedInCurrentList(TLRPC.Dialog dialog) {
+        if (dialog == null) {
+            return false;
+        }
+        if (dialog instanceof TLRPC.TL_dialogFolder) {
+            return true;
+        }
+        if (dialogsType == 7 || dialogsType == 8) {
+            MessagesController.DialogFilter filter = getCurrentFilter();
+            return filter != null && filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
+        }
+        return dialog.pinned;
+    }
+
     public int getItemViewType(int i) {
         return itemInternals.get(i).viewType;
     }
