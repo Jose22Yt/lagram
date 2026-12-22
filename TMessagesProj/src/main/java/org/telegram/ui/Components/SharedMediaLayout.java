@@ -3563,14 +3563,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 setVisibleHeight(lastVisibleHeight);
             });
 
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(scrollSlidingTextTabStrip, glassColors);
-            filterTabsViewBackground.setRadius(dp(22));
-            filterTabsViewBackground.setPadding(dp(6.666f));
-            filterTabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
-            scrollSlidingTextTabStrip.setPadding(dp(4), dp(6), dp(4), dp(6));
+            scrollSlidingTextTabStrip.setPadding(dp(8), dp(4), dp(8), dp(4));
             scrollSlidingTextTabStrip.setClipToPadding(false);
+            scrollSlidingTextTabStrip.setClipChildren(false);
             scrollSlidingTextTabStrip.setBackground(null);
-            scrollSlidingTextTabStrip.setBlurredBackground(filterTabsViewBackground);
+            scrollSlidingTextTabStrip.setBlurredBackground(null);
             scrollSlidingTextTabStrip.setOpen(false);
             // the glass of the tabs (inset by its padding) 6dp from the sides of the screen
             addView(scrollSlidingTextTabStrip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 52, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 6 - TABS_GLASS_INSET_DP, 0, 6 - TABS_GLASS_INSET_DP, 0));

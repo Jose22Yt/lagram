@@ -59,6 +59,9 @@ public class ProfileActionsView extends View {
 
     private final List<Action> actions = new ArrayList<>();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint m3ConnectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path m3ConnectedPath = new android.graphics.Path();
+    private final float[] m3ConnectedRadii = new float[8];
     private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glassRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final LinearGradient glassRimShader = new LinearGradient(
@@ -201,11 +204,13 @@ public class ProfileActionsView extends View {
     }
 
     private void computeActionShape(Action action, RectF out) {
-        if (isCircularButtonsMode()) {
-            org.telegram.ui.lagram.LagramProfileLayout.actionCircle(action.rect, out, AndroidUtilities.density);
+        if (action == null || action.rect.isEmpty()) {
+            out.setEmpty();
             return;
         }
-        org.telegram.ui.lagram.LagramProfileLayout.actionShape(action.rect, action.isPrimaryPill, out, AndroidUtilities.density);
+        final float pillH = Math.min(action.rect.height(), dpf2(48f));
+        final float cy = action.rect.centerY();
+        out.set(action.rect.left, cy - pillH * 0.5f, action.rect.right, cy + pillH * 0.5f);
     }
 
     private void drawGlassRim(Canvas canvas, RectF circleRect, float radius, float alpha) {
@@ -334,25 +339,11 @@ public class ProfileActionsView extends View {
         }
 
         final float availWidth = Math.max(0f, getMeasuredWidth() - xpadding * 2f);
-        final boolean circularMode = isCircularButtonsMode();
-        float left;
-        final float circularSlotW;
-        final float circularGap;
-        if (circularMode) {
-            circularGap = dpf2(activeCount >= 5 ? 4f : 6f);
-            final float maxSlotW = dpf2(78f);
-            final float rawSlotW = (availWidth - circularGap * Math.max(0, activeCount - 1)) / Math.max(1, activeCount);
-            circularSlotW = Math.min(maxSlotW, Math.max(0f, rawSlotW));
-            final float totalW = circularSlotW * activeCount + circularGap * Math.max(0, activeCount - 1);
-            left = xpadding + Math.max(0f, (availWidth - totalW) * 0.5f);
-        } else {
-            org.telegram.ui.lagram.LagramProfileLayout.computeRowMetrics(
-                    availWidth, height, activeCount, AndroidUtilities.density, rowMetrics
-            );
-            left = xpadding + rowMetrics.startOffset;
-            circularSlotW = 0f;
-            circularGap = 0f;
-        }
+        final float connectedGap = dpf2(3f);
+        final float maxRowW = Math.min(availWidth, dpf2(Math.max(1, activeCount) * 96f));
+        final float connectedSlotW = Math.max(0f, (maxRowW - connectedGap * Math.max(0, activeCount - 1)) / Math.max(1, activeCount));
+        final float totalW = connectedSlotW * activeCount + connectedGap * Math.max(0, activeCount - 1);
+        float left = xpadding + Math.max(0f, (availWidth - totalW) * 0.5f);
 
         Action newFirstAction = null, newLastAction = null;
         int c = actions.size();
@@ -362,17 +353,9 @@ public class ProfileActionsView extends View {
             if (action.isDeleted) continue;
 
             if (!action.isDeleting) {
-                if (circularMode) {
-                    action.isPrimaryPill = false;
-                    action.rect.set(left, top, left + circularSlotW, top + height);
-                    left += circularSlotW + circularGap;
-                } else {
-                    final boolean isPrimary = slotIndex == 0;
-                    action.isPrimaryPill = isPrimary;
-                    final float slotW = isPrimary ? rowMetrics.pillWidth : rowMetrics.circleDiameter;
-                    action.rect.set(left, top, left + slotW, top + height);
-                    left += slotW + rowMetrics.gap;
-                }
+                action.isPrimaryPill = false;
+                action.rect.set(left, top, left + connectedSlotW, top + height);
+                left += connectedSlotW + connectedGap;
                 slotIndex++;
 
                 if (newFirstAction == null) {
@@ -393,6 +376,10 @@ public class ProfileActionsView extends View {
             return;
         }
 
+        final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
         for (int i = 0; i < c; i++) {
             Action action = actions.get(i);
             if (action.isDeleted) {
@@ -407,38 +394,26 @@ public class ProfileActionsView extends View {
             if (AndroidUtilities.rectTmp.isEmpty()) {
                 continue;
             }
-            // Full capsule radius for wide primary pill (height / 2) and exact circle radius for circular buttons (diameter / 2)
-            final float shapeRadius = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
             final float drawAlpha = action.getAlpha() * alphaFraction1;
-            if (glassFactory != null) {
-                drawGlass(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
-                // Native Lagram Glass/Blur (BlurredBackgroundDrawable + LiquidGlassEffect on API 33+) renders its own authentic glass & rim.
-                // Never overlay a separate fake glass rim when Blur/Glass is OFF or when the native AGSL pipeline is active.
-                final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                if (gs.isBlurEnabled && gs.isLiquidGlassEnabled && android.os.Build.VERSION.SDK_INT < 33) {
-                    drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
-                }
-                continue;
-            }
-            int wasAlpha = paint.getAlpha();
-            int newAlpha = (int) (drawAlpha * wasAlpha);
-            paint.setAlpha((int) (newAlpha * (radialGradient != null ? 0.1f : 1f)));
-            paint.setShadowLayer(0, 0, 0, 0);
-
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, shapeRadius, shapeRadius, paint);
-            if (radialGradient != null) {
-                int wasAlpha2 = shaderPaint.getAlpha();
-                shaderPaint.setAlpha((int) (drawAlpha * wasAlpha2));
-                matrix.setTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
-                radialGradient.setLocalMatrix(matrix);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, shapeRadius, shapeRadius, shaderPaint);
-                shaderPaint.setAlpha(wasAlpha2);
-            }
-            paint.setAlpha(wasAlpha);
-            final org.telegram.utils.glass.GlassSettings fallbackGs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-            if (fallbackGs != null && fallbackGs.isBlurEnabled && fallbackGs.isLiquidGlassEnabled) {
-                drawGlassRim(canvas, AndroidUtilities.rectTmp, shapeRadius, drawAlpha);
-            }
+            final boolean isFirst = action == firstAction;
+            final boolean isLast = action == lastAction;
+            final float pressMorph = MathUtils.clamp((1f - scale) / 0.08f, 0f, 1f);
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                    m3ConnectedRadii,
+                    AndroidUtilities.rectTmp.height(),
+                    isFirst,
+                    isLast,
+                    pressMorph,
+                    dp(10)
+            );
+            final int baseFill = isFirst ? m3.m3Accent(isDarkM3) : m3.secondaryContainer(isDarkM3);
+            final int photoFill = isFirst ? ColorUtils.setAlphaComponent(m3.m3Accent(true), 230) : 0x5A000000;
+            final int fillColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseFill, photoFill, overPhoto) : baseFill;
+            m3ConnectedPaint.setColor(fillColor);
+            m3ConnectedPaint.setAlpha(Math.round(Color.alpha(fillColor) * drawAlpha));
+            m3ConnectedPath.rewind();
+            m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
+            canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
         }
         hideUnusedGlass();
 
@@ -529,11 +504,15 @@ public class ProfileActionsView extends View {
             return;
         }
 
-        final boolean isButtonColorLight = isButtonColorLight();
-        // over the photo the buttons are the dimmed photo on every Android (see ProfileButtonsGlass): white icons there
-        final float useFilledWhiteIcon = !isButtonColorLight ? 1 : MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0, 1);
-
-        final int textColor = ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
+        final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
+        final boolean isFirst = action == firstAction;
+        final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
+        final int photoIconColor = isFirst ? m3.onM3Accent(true) : Color.WHITE;
+        final int textColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
+        final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
             lastColorFilter = new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN);

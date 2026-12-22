@@ -122,6 +122,9 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     private float indicatorWidthAnimationDx;
 
     public long animationDuration = 200;
+    private View m3AnimatingNewTab;
+    private View m3AnimatingPrevTab;
+    private float m3AnimatingProgress = 1f;
     private View dragging;
 
     private final Runnable animationRunnable = new Runnable() {
@@ -135,8 +138,13 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             if (dt > 17) {
                 dt = 17;
             }
-            animationTime += dt / (float) animationDuration;
-            setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
+            final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
+            if (animScale <= 0.01f) {
+                animationTime = 1.0f;
+            } else {
+                animationTime += dt / (Math.max(160f, (float) animationDuration) * animScale);
+            }
+            setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(Math.min(1.0f, animationTime)));
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
@@ -354,20 +362,20 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         if (newTab == null || prevTab == null) {
             return;
         }
-        int newColor = processColor(Theme.getColor(activeTextColorKey, resourcesProvider));
-        int prevColor = processColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
-
-        int r1 = Color.red(newColor);
-        int g1 = Color.green(newColor);
-        int b1 = Color.blue(newColor);
-        int a1 = Color.alpha(newColor);
-        int r2 = Color.red(prevColor);
-        int g2 = Color.green(prevColor);
-        int b2 = Color.blue(prevColor);
-        int a2 = Color.alpha(prevColor);
-
-        prevTab.setTextColor(Color.argb((int) (a1 + (a2 - a1) * value), (int) (r1 + (r2 - r1) * value), (int) (g1 + (g2 - g1) * value), (int) (b1 + (b2 - b1) * value)));
-        newTab.setTextColor(Color.argb((int) (a2 + (a1 - a2) * value), (int) (r2 + (r1 - r2) * value), (int) (g2 + (g1 - g2) * value), (int) (b2 + (b1 - b2) * value)));
+        m3AnimatingNewTab = newTab;
+        m3AnimatingPrevTab = prevTab;
+        m3AnimatingProgress = value;
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        final int activeColor = m3.onM3Accent(isDark);
+        final int inactiveColor = m3.onSurface(isDark);
+        prevTab.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(activeColor, inactiveColor, value));
+        newTab.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(inactiveColor, activeColor, value));
+        prevTab.invalidate();
+        newTab.invalidate();
 
         indicatorX = (int) (animateIndicatorStartX + (animateIndicatorToX - animateIndicatorStartX) * value);
         indicatorWidth = (int) (animateIndicatorStartWidth + (animateIndicatorToWidth - animateIndicatorStartWidth) * value);
@@ -524,11 +532,54 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
                 private Shaker shaker;
                 private AnimatedFloat reorderingAlpha = new AnimatedFloat(this, 360, CubicBezierInterpolator.EASE_OUT_QUINT);
+                private final Paint m3PillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private final Path m3PillPath = new Path();
+                private final float[] m3PillRadii = new float[8];
+                private final RectF m3PillRect = new RectF();
                 private boolean isReordering() {
                     return delegate != null && reordering && delegate.canReorder(id);
                 }
                 @Override
+                public void setPressed(boolean pressed) {
+                    boolean wasPressed = isPressed();
+                    super.setPressed(pressed);
+                    if (wasPressed != pressed) {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
+                    }
+                }
+                private void drawM3ConnectedPill(Canvas canvas) {
+                    final int idx = tabsContainer.indexOfChild(this);
+                    final int count = tabsContainer.getChildCount();
+                    if (idx < 0 || count <= 0) {
+                        return;
+                    }
+                    final float activeProgress;
+                    if (m3AnimatingProgress < 1f && (this == m3AnimatingNewTab || this == m3AnimatingPrevTab)) {
+                        activeProgress = this == m3AnimatingNewTab ? m3AnimatingProgress : (1f - m3AnimatingProgress);
+                    } else {
+                        activeProgress = idx == currentPosition ? 1f : 0f;
+                    }
+                    final boolean isDark = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final int fillColor = androidx.core.graphics.ColorUtils.blendARGB(
+                            m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
+                    final float pillH = Math.min(dp(34), Math.max(dp(26), getHeight() - dp(4)));
+                    final float top = (getHeight() - pillH) * 0.5f;
+                    final float gapInset = dp(2);
+                    m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getWidth() - gapInset), top + pillH);
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                            m3PillRadii, pillH, idx == 0, idx == count - 1, activeProgress, dp(10));
+                    m3PillPath.rewind();
+                    m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
+                    m3PillPaint.setColor(fillColor);
+                    canvas.drawPath(m3PillPath, m3PillPaint);
+                }
+                @Override
                 protected void onDraw(Canvas canvas) {
+                    drawM3ConnectedPill(canvas);
                     final float reordering = reorderingAlpha.set(ScrollSlidingTextTabStrip.this.reordering);
                     if (delegate != null && delegate.canReorder(id)) {
                         if (reordering > 0) {
@@ -562,6 +613,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             tab.setTypeface(AndroidUtilities.bold());
             tab.setPadding(dp(16), 0, dp(16), 0);
             tab.setOnClickListener(v -> {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(v, null);
                 scrollTo(id, tabsContainer.indexOfChild(v), v);
             });
             tab.setOnLongClickListener(v -> {
@@ -628,7 +680,12 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         for (int a = 0; a < count; a++) {
             TextView tab = (TextView) tabsContainer.getChildAt(a);
             tab.setTag(currentPosition == a ? activeTextColorKey : unactiveTextColorKey);
-            tab.setTextColor(processColor(Theme.getColor(currentPosition == a ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));
+            final boolean isDarkFinish = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Finish =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            tab.setTextColor(currentPosition == a ? m3Finish.onM3Accent(isDarkFinish) : m3Finish.onSurface(isDarkFinish));
             if (useMinimalWidth) {
                 if (
                     prevPositionToWidth.size() != positionToWidth.size() ||
@@ -659,17 +716,17 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     @Override
     public void updateColors() {
+        final boolean isDarkUpd = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Upd =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         int count = tabsContainer.getChildCount();
         for (int a = 0; a < count; a++) {
             TextView tab = (TextView) tabsContainer.getChildAt(a);
-            tab.setTextColor(processColor(Theme.getColor(currentPosition == a ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));
-//            tab.setBackground(Theme.createSelectorDrawable(Theme.multAlpha(processColor(Theme.getColor(activeTextColorKey, resourcesProvider)), .15f), 3));
-            tab.setBackground(
-                new InsetDrawable(
-                    Theme.createSelectorDrawable(Theme.multAlpha(processColor(Theme.getColor(activeTextColorKey, resourcesProvider)), .15f), Theme.RIPPLE_MASK_ROUNDRECT_6DP, dp(14)),
-                    dp(4), dp(4), dp(4), dp(4)
-                )
-            );
+            tab.setTextColor(currentPosition == a ? m3Upd.onM3Accent(isDarkUpd) : m3Upd.onSurface(isDarkUpd));
+            tab.setBackground(null);
+            tab.invalidate();
         }
 //        selectorDrawable.setColor(processColor(Theme.getColor(tabLineColorKey, resourcesProvider)));
         selectorDrawable.setColor(Theme.multAlpha(processColor(Theme.getColor(activeTextColorKey, resourcesProvider)), .15f));
@@ -772,13 +829,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 //                (int) r,
 //                height
 //            );
-            selectorDrawable.setBounds(
-                getPaddingLeft() + (int) l + dp(4),
-                getPaddingTop() + dp(4),
-                getPaddingLeft() + (int) r - dp(4),
-                height - getPaddingBottom() - dp(4)
-            );
-            selectorDrawable.draw(canvas);
+            // M3E Connected Button Group pills are drawn directly per tab in TextView.onDraw
             selectorDrawable.setAlpha(wasAlpha);
 
             return result;
