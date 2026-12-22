@@ -579,18 +579,133 @@ public final class LagramMaterial3Expressive {
         dialogView.setBackground(bg);
     }
 
+    private static volatile long lastAnimScaleCheckMs;
+    private static volatile float cachedAnimScale = 1f;
+
+    /**
+     * Reads Android system Window / Animator animation scale (cached ~1.2s to avoid per-frame IPC).
+     * Respects Developer Options: 0x disables motion cleanly, 0.5x/1x/1.5x/2x scale durations proportionally.
+     */
+    public static float getAnimationScale(@Nullable Context ctx) {
+        final long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastAnimScaleCheckMs < 1200L) {
+            return cachedAnimScale;
+        }
+        lastAnimScaleCheckMs = now;
+        Context c = ctx != null ? ctx : ApplicationLoader.applicationContext;
+        if (c == null) {
+            cachedAnimScale = 1f;
+            return 1f;
+        }
+        try {
+            android.content.ContentResolver cr = c.getContentResolver();
+            float winScale = android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.WINDOW_ANIMATION_SCALE, 1f);
+            float animScale = android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            float effective = (winScale <= 0.01f || animScale <= 0.01f) ? 0f : winScale;
+            cachedAnimScale = Math.max(0f, Math.min(5f, effective));
+        } catch (Throwable ignored) {
+            cachedAnimScale = 1f;
+        }
+        return cachedAnimScale;
+    }
+
+    public static long scaleDuration(long baseMs, @Nullable Context ctx) {
+        final float scale = getAnimationScale(ctx);
+        if (scale <= 0.01f) {
+            return 0L;
+        }
+        return Math.max(16L, Math.round(baseMs * scale));
+    }
+
+    /**
+     * Tactile M3E press squish / spring release for tabs & chips via setPressed() (zero gesture interference).
+     */
+    public static void animateTabPress(@Nullable View view, boolean pressed) {
+        if (view == null) {
+            return;
+        }
+        final float scale = getAnimationScale(view.getContext());
+        view.animate().cancel();
+        if (scale <= 0.01f) {
+            view.setScaleX(1f);
+            view.setScaleY(1f);
+            return;
+        }
+        if (pressed) {
+            view.animate()
+                    .scaleX(0.945f)
+                    .scaleY(0.935f)
+                    .setDuration(scaleDuration(95L, view.getContext()))
+                    .setInterpolator(EMPHASIZED_DECELERATE)
+                    .start();
+        } else {
+            view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(scaleDuration(280L, view.getContext()))
+                    .setInterpolator(RELEASE_INTERPOLATOR)
+                    .start();
+        }
+    }
+
+    /**
+     * Android 16 Material 3 Expressive tab-selection spring pop (pill widen-bounce + subtle icon lift),
+     * scaled strictly by Android Window animation scale.
+     */
+    public static void playTabTapSpring(@Nullable View tabView, @Nullable View iconView) {
+        if (tabView == null) {
+            return;
+        }
+        final float scale = getAnimationScale(tabView.getContext());
+        if (scale <= 0.01f) {
+            tabView.animate().cancel();
+            tabView.setScaleX(1f);
+            tabView.setScaleY(1f);
+            if (iconView != null) {
+                iconView.animate().cancel();
+                iconView.setScaleX(1f);
+                iconView.setScaleY(1f);
+            }
+            return;
+        }
+        tabView.animate().cancel();
+        tabView.setScaleX(0.94f);
+        tabView.setScaleY(0.95f);
+        tabView.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(scaleDuration(310L, tabView.getContext()))
+                .setInterpolator(RELEASE_INTERPOLATOR)
+                .start();
+        if (iconView != null) {
+            iconView.animate().cancel();
+            iconView.setScaleX(0.86f);
+            iconView.setScaleY(0.86f);
+            iconView.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(scaleDuration(340L, tabView.getContext()))
+                    .setInterpolator(EXPRESSIVE_SPATIAL_OVERSHOOT)
+                    .start();
+        }
+    }
+
     public static void attachPressBounce(@Nullable View view) {
         if (view == null) {
             return;
         }
         view.setOnTouchListener((v, event) -> {
+            final float scale = getAnimationScale(v.getContext());
+            if (scale <= 0.01f) {
+                return false;
+            }
             final int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 v.animate().cancel();
-                v.animate().scaleX(0.965f).scaleY(0.965f).setDuration(110L).start();
+                v.animate().scaleX(0.965f).scaleY(0.965f).setDuration(scaleDuration(110L, v.getContext())).start();
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 v.animate().cancel();
-                v.animate().scaleX(1f).scaleY(1f).setDuration(260L).setInterpolator(RELEASE_INTERPOLATOR).start();
+                v.animate().scaleX(1f).scaleY(1f).setDuration(scaleDuration(260L, v.getContext())).setInterpolator(RELEASE_INTERPOLATOR).start();
             }
             return false;
         });

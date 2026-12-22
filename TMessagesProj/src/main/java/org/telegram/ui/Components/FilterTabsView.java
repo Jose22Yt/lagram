@@ -388,6 +388,15 @@ public class FilterTabsView extends FrameLayout {
             super(context);
         }
 
+        @Override
+        public void setPressed(boolean pressed) {
+            final boolean wasPressed = isPressed();
+            super.setPressed(pressed);
+            if (wasPressed != pressed) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
+            }
+        }
+
         public void setTab(Tab tab, int position) {
             currentTab = tab;
             currentPosition = position;
@@ -1186,11 +1195,16 @@ public class FilterTabsView extends FrameLayout {
             if (dt > 17) {
                 dt = 17;
             }
-            animationTime += dt / 320.0f;
-            setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
+            final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
+            if (animScale <= 0.01f) {
+                animationTime = 1.0f;
+            } else {
+                animationTime += dt / (320.0f * animScale);
+            }
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
+            setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(animationTime));
             if (animationTime < 1.0f) {
                 AndroidUtilities.runOnUIThread(animationRunnable);
             } else {
@@ -1434,6 +1448,9 @@ public class FilterTabsView extends FrameLayout {
                 return;
             }
             TabView tabView = (TabView) view;
+            if (!isEditing) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(tabView, null);
+            }
             if (isEditing) {
                 if (position != 0) {
                     int side = dp(6);

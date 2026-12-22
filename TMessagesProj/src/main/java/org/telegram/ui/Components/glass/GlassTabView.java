@@ -520,14 +520,29 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         usePremiumCounter = usePremiumBadge;
     }
 
+    @Override
+    public void setPressed(boolean pressed) {
+        final boolean wasPressed = isPressed();
+        super.setPressed(pressed);
+        if (wasPressed != pressed) {
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
+        }
+    }
+
     public void setSelected(boolean selected, boolean animated) {
-        isSelectedAnimator.setValue(selected, animated);
-        checkPlayAnimation(animated);
+        final boolean wasSelected = isSelectedAnimator.getValue();
+        final boolean allowAnim = animated
+                && org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext()) > 0.01f;
+        isSelectedAnimator.setValue(selected, allowAnim);
+        checkPlayAnimation(allowAnim);
 
         textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());
         if (lagramCustomStyle) {
             applyColors();
             checkVisualWidth();
+        }
+        if (selected && !wasSelected && allowAnim) {
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(this, imageView);
         }
     }
 
