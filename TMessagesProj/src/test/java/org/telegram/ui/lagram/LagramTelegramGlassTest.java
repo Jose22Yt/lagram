@@ -97,13 +97,27 @@ public class LagramTelegramGlassTest {
                 drawable.draw(new Canvas(image));
                 assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                 assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                // Native Material 3 Expressive renders an opaque tonal surface inside bounds with no legacy glass blur/rim leak.
+                // Native PearlV4 Liquid Rim Lite preserves the frosted source fill without a double veil, with zero outside leak.
                 int centerPixel = image.getPixel(350, 110);
                 assertEquals(255, Color.alpha(centerPixel));
-                assertNotEquals(Color.GREEN, centerPixel);
+                assertEquals(Color.GREEN, centerPixel);
                 assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                 image.recycle();
             }
+        }
+        // Verify Material 3 Expressive toggle still renders an opaque tonal surface inside bounds.
+        boolean prevM3e = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        try {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
+            Bitmap m3Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            drawable.draw(new Canvas(m3Image));
+            int m3Center = m3Image.getPixel(350, 110);
+            assertEquals(255, Color.alpha(m3Center));
+            assertNotEquals(Color.GREEN, m3Center);
+            assertEquals(0, Color.alpha(m3Image.getPixel(47, 108)));
+            m3Image.recycle();
+        } finally {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = prevM3e;
         }
     }
 
