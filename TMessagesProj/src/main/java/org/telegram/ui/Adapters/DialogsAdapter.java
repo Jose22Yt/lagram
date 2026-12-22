@@ -1258,7 +1258,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         this.forceUpdatingContacts = forceUpdatingContacts;
     }
 
-    @Override
     public boolean isDialogPinnedInCurrentList(TLRPC.Dialog dialog) {
         if (dialog == null) {
             return false;
@@ -1273,6 +1272,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         return dialog.pinned;
     }
 
+    @Override
     public int getItemViewType(int i) {
         return itemInternals.get(i).viewType;
     }
