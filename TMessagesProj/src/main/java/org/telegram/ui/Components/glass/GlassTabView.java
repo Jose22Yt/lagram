@@ -18,6 +18,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -575,9 +576,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean isM3Connected = lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
         final boolean noFilledPill = lagramCustomStyle
-                && (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_TEXT
-                    || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE
-                    || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_UNDERLINE);
+                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_TEXT;
         final int idleColor = isM3Connected ? m3.onSurface(isDark) : m3.onSurfaceVariant(isDark);
         final int activeInk = noFilledPill ? m3.m3Accent(isDark) : m3.onM3Accent(isDark);
         final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
