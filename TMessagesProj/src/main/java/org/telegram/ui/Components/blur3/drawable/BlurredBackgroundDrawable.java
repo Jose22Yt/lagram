@@ -438,7 +438,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             // Respect explicit theme when provided, otherwise infer from dark surfaces (e.g. PhotoViewer/Stories) or current theme.
             labDark = labTheme != null
                     ? labTheme.isDark()
-                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
             // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
             // When blur is off and staticSource has no color backing, supply a solid no-effects surface.
             backgroundColor = (!getGlassSettings().isBlurEnabled && !(unwrap(staticSource) instanceof GlassSourceColor))
@@ -1159,7 +1159,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (!boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkM3 = labTheme != null
                     ? labTheme.isDark()
-                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : Theme.isCurrentThemeDark());
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
             LagramMaterial3Expressive.SHARED.drawSurfaceRadii(
                     canvas, boundProps.body, boundProps.radii, labRole, isDarkM3, getAlpha());
             return;

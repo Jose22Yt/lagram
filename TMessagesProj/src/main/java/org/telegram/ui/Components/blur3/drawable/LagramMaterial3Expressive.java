@@ -100,9 +100,25 @@ public final class LagramMaterial3Expressive {
      * On Android 12+ (API 31+), reads real wallpaper Monet tokens (`system_accent1_*`, `system_neutral1_*`,
      * `system_neutral2_*`) and enforces WCAG AA >= 4.6:1 contrast on primary/onPrimary pairs.
      */
+    public static boolean isCurrentThemeDarkSafe() {
+        try {
+            return Theme.getCurrentTheme() != null && Theme.isCurrentThemeDark();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static int safeThemeColor(int key, int fallback) {
+        try {
+            return Theme.getCurrentTheme() != null ? Theme.getColor(key) : fallback;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
     private void ensurePalette(boolean dark) {
-        final int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        final int themeAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int bg = safeThemeColor(Theme.key_windowBackgroundWhite, dark ? 0xFF101215 : 0xFFFFFFFF);
+        final int themeAccent = safeThemeColor(Theme.key_featuredStickers_addButton, 0xFF9B5CFF);
         final Context ctx = ApplicationLoader.applicationContext;
         final int uiMode = ctx != null && ctx.getResources() != null
                 ? (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
