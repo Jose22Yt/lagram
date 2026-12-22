@@ -11940,10 +11940,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (scrollSlidingTextTabStrip == null || customTabs()) {
             return;
         }
-        final BlurredBackgroundDrawable background = factory.create(scrollSlidingTextTabStrip, colors);
-        background.setRadius(dp(18));
-        background.setPadding(dp(6.666f));
-        scrollSlidingTextTabStrip.setBlurredBackground(background);
+        scrollSlidingTextTabStrip.setBlurredBackground(null);
         scrollSlidingTextTabStrip.invalidate();
         if (topPanelLayout != null) {
             // the player above the tabs is on the same glass

@@ -458,8 +458,13 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     BlurredBackgroundDrawable backgroundDrawable;
     public void setBlurredBackground(BlurredBackgroundDrawable background) {
+        if (backgroundDrawable != null) {
+            backgroundDrawable.setCallback(null);
+        }
         backgroundDrawable = background;
-        backgroundDrawable.setCallback(this);
+        if (backgroundDrawable != null) {
+            backgroundDrawable.setCallback(this);
+        }
     }
 
     public final Path clipPath = new Path();
@@ -807,7 +812,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     @Override
     protected boolean verifyDrawable(@NonNull Drawable who) {
-        return who == backgroundDrawable || super.verifyDrawable(who);
+        return (backgroundDrawable != null && who == backgroundDrawable) || super.verifyDrawable(who);
     }
 
     @Override

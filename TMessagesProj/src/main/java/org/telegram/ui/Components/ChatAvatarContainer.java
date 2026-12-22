@@ -422,10 +422,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (pressed) {
                 bounce.setPressed(false);
                 pressed = false;
+                AndroidUtilities.cancelRunOnUIThread(this.onLongClick);
                 if (isClickable() && ev.getAction() == MotionEvent.ACTION_UP) {
                     openProfile(false);
                 }
-                AndroidUtilities.cancelRunOnUIThread(this.onLongClick);
             }
         }
         return super.onTouchEvent(ev);
