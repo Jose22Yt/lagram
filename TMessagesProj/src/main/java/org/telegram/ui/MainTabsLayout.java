@@ -565,12 +565,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     }
                     grad = cachedSelectorGrad;
                 }
-                GlassTabView.drawLagramSelectionPill(
-                        canvas, customSelectorRect, r, 1f,
-                        lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
-                        accent, neutralText, isDark,
-                        selectorPaint, customSelectorStrokePaint, grad
-                );
+                if (lagramPillStyle != LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
+                    GlassTabView.drawLagramSelectionPill(
+                            canvas, customSelectorRect, r, 1f,
+                            lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
+                            accent, neutralText, isDark,
+                            selectorPaint, customSelectorStrokePaint, grad
+                    );
+                }
             } else {
                 canvas.drawRoundRect(customSelectorRect, r, r, selectorPaint);
             }

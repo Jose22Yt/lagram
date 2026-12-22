@@ -1394,6 +1394,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
+        if (org.telegram.messenger.LagramConfig.mainTabsPillStyle == org.telegram.messenger.LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
+            if (tabsView.getBackground() != null) {
+                tabsView.setBackground(null);
+            }
+            return;
+        }
         if (org.telegram.messenger.LagramConfig.mainTabsBarGlass && tabsViewBackground != null) {
             if (tabsView.getBackground() != tabsViewBackground) {
                 tabsView.setBackground(tabsViewBackground);

@@ -135,6 +135,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean hasAppliedIconColor;
     private final Paint lagramPillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lagramPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path m3ConnectedPath = new android.graphics.Path();
+    private final float[] m3ConnectedRadii = new float[8];
     private LinearGradient cachedPillGradient;
     private float cachedPillGradHeight = -1f;
     private int cachedPillGradTop;
@@ -347,26 +349,54 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
-            final float clampedSel = Math.max(0f, Math.min(1f, selectedFactor));
-            final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(clampedSel);
-            final boolean isM3NavIndicator = lagramCustomStyle
-                    && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                    && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ALWAYS;
-            canvas.save();
-            if (isM3NavIndicator) {
-                final float cx = lastIconCenterX >= 0f ? lastIconCenterX : viewWidth * 0.5f;
-                final float cy = lastIconCenterY >= 0f ? lastIconCenterY : dpf2(19.5f);
-                final float pillH = dpf2(30f);
-                final float maxW = Math.max(pillH, Math.min(dpf2(62f), viewWidth - dp(8)));
-                final float pillW = Math.max(dpf2(24f), lerp(dpf2(24f), maxW, selectedFactor)) * MathUtils.clamp(attachScale, 0f, 1f);
-                tmpRectF.set(cx - pillW * 0.5f, cy - pillH * 0.5f, cx + pillW * 0.5f, cy + pillH * 0.5f);
-            } else {
-                tmpRectF.set(0, 0, viewWidth, getHeight());
-                final float s = lerp(0.82f, 1f, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
-                canvas.scale(s, s, tmpRectF.centerX(), tmpRectF.centerY());
+        final float clampedSel = Math.max(0f, Math.min(1f, selectedFactor));
+        final boolean isM3Connected = lagramCustomStyle
+                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
+        if (isM3Connected) {
+            boolean isFirst = true;
+            boolean isLast = true;
+            if (getParent() instanceof android.view.ViewGroup) {
+                final android.view.ViewGroup vg = (android.view.ViewGroup) getParent();
+                final int childCount = vg.getChildCount();
+                int firstVis = -1;
+                int lastVis = -1;
+                int myIdx = -1;
+                for (int i = 0; i < childCount; i++) {
+                    final View c = vg.getChildAt(i);
+                    if (c.getVisibility() == VISIBLE && c.getMeasuredWidth() > 0) {
+                        if (firstVis == -1) firstVis = i;
+                        lastVis = i;
+                    }
+                    if (c == this) myIdx = i;
+                }
+                if (myIdx >= 0 && firstVis >= 0) {
+                    isFirst = (myIdx == firstVis);
+                    isLast = (myIdx == lastVis);
+                }
             }
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final float gapX = dpf2(2.2f);
+            final float gapY = dpf2(1.5f);
+            tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                    m3ConnectedRadii, tmpRectF.height(), isFirst, isLast, selectedFactor, dpf2(10f)
+            );
+            m3ConnectedPath.rewind();
+            m3ConnectedPath.addRoundRect(tmpRectF, m3ConnectedRadii, android.graphics.Path.Direction.CW);
+            lagramPillFillPaint.setShader(null);
+            lagramPillFillPaint.setColor(ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), clampedSel));
+            lagramPillFillPaint.setAlpha(Math.round(255f * MathUtils.clamp(attachScale, 0f, 1f)));
+            canvas.drawPath(m3ConnectedPath, lagramPillFillPaint);
+            lagramPillFillPaint.setAlpha(255);
+        } else if (selectedFactor > 0 && !skipDrawSelector) {
+            final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(clampedSel);
+            tmpRectF.set(0, 0, viewWidth, getHeight());
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
+            final float s = lerp(0.82f, 1f, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
+            canvas.save();
+            canvas.scale(s, s, tmpRectF.centerX(), tmpRectF.centerY());
             if (lagramCustomStyle) {
                 final boolean isDark = Theme.isCurrentThemeDark();
                 final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -444,17 +474,27 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                final boolean invertSolidBadge = lagramCustomStyle
-                        && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
-                        && selectedFactor > 0.5f;
-                if (invertSolidBadge) {
-                    int invBg = Theme.isCurrentThemeDark() ? 0xFF0B0E13 : 0xFFFFFFFF;
-                    int invText = lagramPillAccentTint ? colorSelected : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-                    paintCounterBackground.setColor(invBg);
-                    counter.setTextColor(invText);
+                if (isM3Connected) {
+                    final boolean isDarkM3 = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final int idleBg = m3.m3Accent(isDarkM3);
+                    final int activeBg = isDarkM3 ? 0xFFFFFFFF : m3.surface(isDarkM3);
+                    paintCounterBackground.setColor(ColorUtils.blendARGB(idleBg, activeBg, clampedSel));
+                    counter.setTextColor(m3.onM3Accent(isDarkM3));
                 } else {
-                    paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
-                    counter.setTextColor(Color.WHITE);
+                    final boolean invertSolidBadge = lagramCustomStyle
+                            && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
+                            && selectedFactor > 0.5f;
+                    if (invertSolidBadge) {
+                        int invBg = Theme.isCurrentThemeDark() ? 0xFF0B0E13 : 0xFFFFFFFF;
+                        int invText = lagramPillAccentTint ? colorSelected : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                        paintCounterBackground.setColor(invBg);
+                        counter.setTextColor(invText);
+                    } else {
+                        paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                        counter.setTextColor(Color.WHITE);
+                    }
                 }
                 canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
                 counter.setBounds(tmpRectF);
@@ -512,15 +552,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-        final int idleColor = m3.onSurfaceVariant(isDark);
-        final int activeIconInk = m3.onM3Accent(isDark);
-        final boolean isM3NavIndicator = lagramCustomStyle
-                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ALWAYS;
-        final int activeLabelInk = isM3NavIndicator ? m3.onSurface(isDark) : activeIconInk;
+        final boolean isM3Connected = lagramCustomStyle
+                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
+        final int idleColor = isM3Connected ? m3.onSurface(isDark) : m3.onSurfaceVariant(isDark);
+        final int activeInk = m3.onM3Accent(isDark);
         final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
-        final int color = ColorUtils.blendARGB(idleColor, activeIconInk, sel);
-        final int colorText = ColorUtils.blendARGB(idleColor, activeLabelInk, sel);
+        final int color = ColorUtils.blendARGB(idleColor, activeInk, sel);
+        final int colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
 
         if (!hasAppliedIconColor || lastAppliedIconColor != color) {
             lastAppliedIconColor = color;

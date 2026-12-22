@@ -96,6 +96,34 @@ public final class LagramMaterial3Expressive {
     }
 
     /**
+     * Fills an 8-element corner-radius array for Android 16 Material 3 Expressive Connected Button Groups:
+     * outer edges of first/last items stay full stadium pills, inner edges start at innerRadiusPx (e.g. 10dp)
+     * and smoothly morph to full pill (height * 0.5f) as activeProgress animates 0 -> 1.
+     */
+    public static void fillConnectedGroupRadii(
+            float[] out8,
+            float height,
+            boolean isFirst,
+            boolean isLast,
+            float activeProgress,
+            float innerRadiusPx
+    ) {
+        final float fullR = Math.max(0f, height * 0.5f);
+        final float clampedInner = Math.min(fullR, Math.max(0f, innerRadiusPx));
+        final float p = Math.max(0f, Math.min(1f, activeProgress));
+        final float leftR = isFirst ? fullR : Math.max(clampedInner, Math.min(fullR, AndroidUtilities.lerp(clampedInner, fullR, p)));
+        final float rightR = isLast ? fullR : Math.max(clampedInner, Math.min(fullR, AndroidUtilities.lerp(clampedInner, fullR, p)));
+        out8[0] = leftR;
+        out8[1] = leftR;
+        out8[2] = rightR;
+        out8[3] = rightR;
+        out8[4] = rightR;
+        out8[5] = rightR;
+        out8[6] = leftR;
+        out8[7] = leftR;
+    }
+
+    /**
      * Resolves and caches the full Material 3 Expressive tonal palette.
      * On Android 12+ (API 31+), reads real wallpaper Monet tokens (`system_accent1_*`, `system_neutral1_*`,
      * `system_neutral2_*`) and enforces WCAG AA >= 4.6:1 contrast on primary/onPrimary pairs.
