@@ -380,6 +380,18 @@ public class ProfileActionsView extends View {
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
+        int pressedIndex = -1;
+        float pressedMorphMax = 0f;
+        for (int i = 0; i < c; i++) {
+            Action aCheck = actions.get(i);
+            if (!aCheck.isDeleted) {
+                float pm = MathUtils.clamp((1f - aCheck.getScale()) / 0.08f, 0f, 1f);
+                if (pm > pressedMorphMax) {
+                    pressedMorphMax = pm;
+                    pressedIndex = i;
+                }
+            }
+        }
         for (int i = 0; i < c; i++) {
             Action action = actions.get(i);
             if (action.isDeleted) {
@@ -387,17 +399,26 @@ public class ProfileActionsView extends View {
             }
             computeActionShape(action, AndroidUtilities.rectTmp);
             final float scale = action.getScale();
-            AndroidUtilities.rectTmp.inset(
-                AndroidUtilities.rectTmp.width() * 0.5f * (1.0f - scale),
-                AndroidUtilities.rectTmp.height() * 0.5f * (1.0f - scale)
-            );
+            final float pressMorph = MathUtils.clamp((1f - scale) / 0.08f, 0f, 1f);
+            final boolean isFirst = action == firstAction;
+            final boolean isLast = action == lastAction;
+            if (pressMorph > 0.001f) {
+                final float expandX = dp(4.5f) * pressMorph;
+                AndroidUtilities.rectTmp.left -= isFirst ? 0f : expandX;
+                AndroidUtilities.rectTmp.right += isLast ? 0f : expandX;
+                AndroidUtilities.rectTmp.inset(0f, dp(1.2f) * pressMorph);
+            } else if (pressedIndex >= 0 && pressedMorphMax > 0.001f) {
+                final float pushX = dp(3.5f) * pressedMorphMax;
+                if (i == pressedIndex - 1) {
+                    AndroidUtilities.rectTmp.right -= pushX;
+                } else if (i == pressedIndex + 1) {
+                    AndroidUtilities.rectTmp.left += pushX;
+                }
+            }
             if (AndroidUtilities.rectTmp.isEmpty()) {
                 continue;
             }
             final float drawAlpha = action.getAlpha() * alphaFraction1;
-            final boolean isFirst = action == firstAction;
-            final boolean isLast = action == lastAction;
-            final float pressMorph = MathUtils.clamp((1f - scale) / 0.08f, 0f, 1f);
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                     m3ConnectedRadii,
                     AndroidUtilities.rectTmp.height(),

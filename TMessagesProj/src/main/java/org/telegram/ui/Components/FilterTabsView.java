@@ -398,6 +398,10 @@ public class FilterTabsView extends FrameLayout {
         }
 
         public void setTab(Tab tab, int position) {
+            animate().cancel();
+            setTranslationX(0f);
+            setScaleX(1f);
+            setScaleY(1f);
             currentTab = tab;
             currentPosition = position;
             setContentDescription(tab.title);
@@ -531,7 +535,8 @@ public class FilterTabsView extends FrameLayout {
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
                 final float chipPadX = dp(2f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
-                final float chipH = Math.min(dp(compactChip ? 30 : 34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
+                final float baseChipH = Math.min(dp(compactChip ? 30 : 34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
+                final float chipH = Math.min(getMeasuredHeight() - dp(2), baseChipH + dp(2) * lagramActiveProgress);
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
@@ -1449,7 +1454,7 @@ public class FilterTabsView extends FrameLayout {
             }
             TabView tabView = (TabView) view;
             if (!isEditing) {
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(tabView, null);
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, tabView, null);
             }
             if (isEditing) {
                 if (position != 0) {

@@ -1377,6 +1377,10 @@ public class ViewPagerFixed extends FrameLayout {
             }
 
             public void setTab(Tab tab, int position) {
+                animate().cancel();
+                setTranslationX(0f);
+                setScaleX(1f);
+                setScaleY(1f);
                 currentTab = tab;
                 currentPosition = position;
                 setContentDescription(tab.title);
@@ -1457,7 +1461,8 @@ public class ViewPagerFixed extends FrameLayout {
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                     final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
-                    final float pillH = Math.min(dp(34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
+                    final float basePillH = Math.min(dp(34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
+                    final float pillH = Math.min(getMeasuredHeight() - dp(2), basePillH + dp(2) * activeProgress);
                     final float top = (getMeasuredHeight() - pillH) / 2f;
                     final float gapInset = dp(2);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
@@ -1831,7 +1836,7 @@ public class ViewPagerFixed extends FrameLayout {
                     return;
                 }
                 if (isM3EConnectedTabs()) {
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(tabView, null);
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, tabView, null);
                 }
                 scrollToTab(tabView.currentTab.id, position);
             });

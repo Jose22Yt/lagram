@@ -574,7 +574,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                     final int fillColor = androidx.core.graphics.ColorUtils.blendARGB(
                             m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
-                    final float pillH = Math.min(dp(34), Math.max(dp(26), getHeight() - dp(4)));
+                    final float basePillH = Math.min(dp(34), Math.max(dp(26), getHeight() - dp(4)));
+                    final float pillH = Math.min(getHeight() - dp(2), basePillH + dp(2) * activeProgress);
                     final float top = (getHeight() - pillH) * 0.5f;
                     final float gapInset = dp(2);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getWidth() - gapInset), top + pillH);
@@ -621,7 +622,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             tab.setTypeface(AndroidUtilities.bold());
             tab.setPadding(dp(16), 0, dp(16), 0);
             tab.setOnClickListener(v -> {
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(v, null);
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(tabsContainer, v, null);
                 scrollTo(id, tabsContainer.indexOfChild(v), v);
             });
             tab.setOnLongClickListener(v -> {

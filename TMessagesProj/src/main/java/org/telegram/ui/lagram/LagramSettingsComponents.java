@@ -561,6 +561,11 @@ public final class LagramSettingsComponents {
                 animStartMs = android.os.SystemClock.uptimeMillis();
                 animRunning = true;
                 postOnAnimation(animTicker);
+                if (sel && getParent() instanceof android.view.ViewGroup) {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(
+                            (android.view.ViewGroup) getParent(), this, null
+                    );
+                }
             }
 
             @Override
@@ -601,7 +606,7 @@ public final class LagramSettingsComponents {
                     }
                 }
                 float padX = dpf2(1.5f);
-                float padY = dpf2(1f);
+                float padY = dpf2(1.8f) - dpf2(1.4f) * colorP;
                 rect.set(padX, padY, w - padX, h - padY);
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                         pillRadii, rect.height(), isFirst, isLast, progress, dpf2(10f)

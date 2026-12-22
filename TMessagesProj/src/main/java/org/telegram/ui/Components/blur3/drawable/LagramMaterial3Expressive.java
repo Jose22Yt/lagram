@@ -697,6 +697,110 @@ public final class LagramMaterial3Expressive {
         }
     }
 
+    /**
+     * Android 16 Material 3 Expressive Connected Button Group spring pop:
+     * active pill expands with expressive spatial overshoot while its immediate
+     * left & right visible neighbors smoothly nudge apart and settle back.
+     * Safe for both LinearLayout and RecyclerView (zero requestLayout, GPU-only).
+     */
+    public static void playConnectedTabSpring(
+            @Nullable ViewGroup container,
+            @Nullable View activeTab,
+            @Nullable View iconView
+    ) {
+        if (activeTab == null) {
+            return;
+        }
+        final Context ctx = activeTab.getContext();
+        final float scale = getAnimationScale(ctx);
+        if (scale <= 0.01f) {
+            activeTab.animate().cancel();
+            activeTab.setScaleX(1f);
+            activeTab.setScaleY(1f);
+            activeTab.setTranslationX(0f);
+            if (iconView != null) {
+                iconView.animate().cancel();
+                iconView.setScaleX(1f);
+                iconView.setScaleY(1f);
+            }
+            return;
+        }
+        activeTab.animate().cancel();
+        activeTab.setScaleX(0.92f);
+        activeTab.setScaleY(0.95f);
+        activeTab.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(scaleDuration(340L, ctx))
+                .setInterpolator(EXPRESSIVE_SPATIAL_OVERSHOOT)
+                .start();
+        if (iconView != null) {
+            iconView.animate().cancel();
+            iconView.setScaleX(0.84f);
+            iconView.setScaleY(0.84f);
+            iconView.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(scaleDuration(360L, ctx))
+                    .setInterpolator(EXPRESSIVE_SPATIAL_OVERSHOOT)
+                    .start();
+        }
+        if (container == null) {
+            return;
+        }
+        final int activeLeft = activeTab.getLeft();
+        View leftNeighbor = null;
+        int bestLeft = Integer.MIN_VALUE;
+        View rightNeighbor = null;
+        int bestRight = Integer.MAX_VALUE;
+        final int count = container.getChildCount();
+        for (int i = 0; i < count; i++) {
+            final View child = container.getChildAt(i);
+            if (child == null || child == activeTab || child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) {
+                continue;
+            }
+            final int cl = child.getLeft();
+            if (cl < activeLeft && cl > bestLeft) {
+                bestLeft = cl;
+                leftNeighbor = child;
+            } else if (cl > activeLeft && cl < bestRight) {
+                bestRight = cl;
+                rightNeighbor = child;
+            }
+        }
+        final float pushPx = AndroidUtilities.dpf2(4.5f);
+        final long outMs = scaleDuration(90L, ctx);
+        final long backMs = scaleDuration(290L, ctx);
+        if (leftNeighbor != null) {
+            final View ln = leftNeighbor;
+            ln.animate().cancel();
+            ln.animate()
+                    .translationX(-pushPx)
+                    .setDuration(outMs)
+                    .setInterpolator(EMPHASIZED_DECELERATE)
+                    .withEndAction(() -> ln.animate()
+                            .translationX(0f)
+                            .setDuration(backMs)
+                            .setInterpolator(RELEASE_INTERPOLATOR)
+                            .start())
+                    .start();
+        }
+        if (rightNeighbor != null) {
+            final View rn = rightNeighbor;
+            rn.animate().cancel();
+            rn.animate()
+                    .translationX(pushPx)
+                    .setDuration(outMs)
+                    .setInterpolator(EMPHASIZED_DECELERATE)
+                    .withEndAction(() -> rn.animate()
+                            .translationX(0f)
+                            .setDuration(backMs)
+                            .setInterpolator(RELEASE_INTERPOLATOR)
+                            .start())
+                    .start();
+        }
+    }
+
     public static void attachPressBounce(@Nullable View view) {
         if (view == null) {
             return;
