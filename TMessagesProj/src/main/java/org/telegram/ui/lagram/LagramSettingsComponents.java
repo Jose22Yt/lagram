@@ -2540,9 +2540,9 @@ public final class LagramSettingsComponents {
             final int activeFill = m3.m3Accent(isDark);
             final int activeInk = m3.onM3Accent(isDark);
             final int idleFill = m3.surfaceContainerHigh(isDark);
-            final int idleStroke = m3.outlineVariant(isDark);
             final int idleInk = m3.onSurface(isDark);
             final int subInk = m3.onSurfaceVariant(isDark);
+            final float[] radii = new float[8];
 
             final int cardCount = cards.size();
             for (int i = 0; i < cardCount; i++) {
@@ -2550,11 +2550,13 @@ public final class LagramSettingsComponents {
                 final boolean isChip = subtitles.get(i).getVisibility() == GONE;
                 final float fullR = dp(isChip ? 20 : 18);
                 final float innerR = dp(10);
-                final float[] radii = new float[8];
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                         radii, fullR * 2f, i == 0, i == cardCount - 1, active ? 1f : 0f, innerR
                 );
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                final android.graphics.drawable.Drawable curBg = cards.get(i).getBackground();
+                final android.graphics.drawable.GradientDrawable gd = curBg instanceof android.graphics.drawable.GradientDrawable
+                        ? (android.graphics.drawable.GradientDrawable) curBg
+                        : new android.graphics.drawable.GradientDrawable();
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
                 gd.setCornerRadii(radii);
                 gd.setColor(active ? activeFill : idleFill);

@@ -381,7 +381,7 @@ public class Switch extends View implements Theme.Colorable {
         if (getVisibility() != VISIBLE) {
             return;
         }
-        if (overrideColorProgress == 0) {
+        if (overrideColorProgress == 0 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3Switch(
                     this, canvas, getMeasuredWidth(), getMeasuredHeight(), progress, isDark

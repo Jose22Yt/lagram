@@ -9,6 +9,10 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.view.View;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -36,6 +40,7 @@ public final class PearlV4 {
     public static final PearlV4 SHARED = new PearlV4();
 
     private static final int GRAD_CACHE_SIZE = 16;
+    private static final int PALETTE_CACHE_SIZE = 6;
     private static final float[] RIM_STOPS = new float[]{0.0f, 0.28f, 0.58f, 1.0f};
 
     private static final Path CLIP_PATH = buildClipPath();
@@ -51,16 +56,37 @@ public final class PearlV4 {
     private final Path tmpPath = new Path();
     private final float[] tmpRadii = new float[8];
 
-    // Zero-boxing fixed-size LRU cache for 155-deg optical rim LinearGradients (0 GC pressure during scroll)
-    private final long[] gradKeys = new long[GRAD_CACHE_SIZE];
+    // Zero-boxing collision-free true-LRU cache for 155-deg optical rim LinearGradients (0 GC pressure during scroll)
+    private final int[] gradQw = new int[GRAD_CACHE_SIZE];
+    private final int[] gradQh = new int[GRAD_CACHE_SIZE];
+    private final int[] gradC0 = new int[GRAD_CACHE_SIZE];
+    private final int[] gradC1 = new int[GRAD_CACHE_SIZE];
+    private final int[] gradC2 = new int[GRAD_CACHE_SIZE];
+    private final int[] gradC3 = new int[GRAD_CACHE_SIZE];
+    private final int[] gradLastUsed = new int[GRAD_CACHE_SIZE];
     private final LinearGradient[] gradValues = new LinearGradient[GRAD_CACHE_SIZE];
-    private int gradCursor;
+    private int gradTick;
 
-    // Cached adaptive palette keyed by (bgHint, accent, night)
-    private boolean paletteValid;
-    private int cachedBgHint;
-    private int cachedAccent;
-    private boolean cachedNight;
+    // 6-slot primitive adaptive palette cache keyed by (bgHint, accent, night) — prevents same-frame thrashing
+    private final boolean[] palValid = new boolean[PALETTE_CACHE_SIZE];
+    private final int[] palBg = new int[PALETTE_CACHE_SIZE];
+    private final int[] palAccent = new int[PALETTE_CACHE_SIZE];
+    private final boolean[] palNight = new boolean[PALETTE_CACHE_SIZE];
+    private final int[] palLastUsed = new int[PALETTE_CACHE_SIZE];
+    private final int[] palVeil = new int[PALETTE_CACHE_SIZE];
+    private final int[] palPopup = new int[PALETTE_CACHE_SIZE];
+    private final int[] palCard = new int[PALETTE_CACHE_SIZE];
+    private final int[] palRim0 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palRim1 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palRim2 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palRim3 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palCardRim0 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palCardRim1 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palCardRim2 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palCardRim3 = new int[PALETTE_CACHE_SIZE];
+    private final int[] palIcon = new int[PALETTE_CACHE_SIZE];
+    private int palTick;
+
     private int veilColor;
     private int popupFillColor;
     private int cardFillColor;
@@ -74,12 +100,16 @@ public final class PearlV4 {
     }
 
     private void invalidateCache() {
-        paletteValid = false;
-        for (int i = 0; i < GRAD_CACHE_SIZE; i++) {
-            gradKeys[i] = 0L;
-            gradValues[i] = null;
+        for (int i = 0; i < PALETTE_CACHE_SIZE; i++) {
+            palValid[i] = false;
+            palLastUsed[i] = 0;
         }
-        gradCursor = 0;
+        palTick = 0;
+        for (int i = 0; i < GRAD_CACHE_SIZE; i++) {
+            gradValues[i] = null;
+            gradLastUsed[i] = 0;
+        }
+        gradTick = 0;
     }
 
     public PearlV4() {
@@ -99,18 +129,43 @@ public final class PearlV4 {
         }
     }
 
+    private void loadPaletteSlot(int slot) {
+        palLastUsed[slot] = ++palTick;
+        veilColor = palVeil[slot];
+        popupFillColor = palPopup[slot];
+        cardFillColor = palCard[slot];
+        rimC0 = palRim0[slot];
+        rimC1 = palRim1[slot];
+        rimC2 = palRim2[slot];
+        rimC3 = palRim3[slot];
+        cardRimC0 = palCardRim0[slot];
+        cardRimC1 = palCardRim1[slot];
+        cardRimC2 = palCardRim2[slot];
+        cardRimC3 = palCardRim3[slot];
+        iconColor = palIcon[slot];
+    }
+
     private void ensureAdaptivePalette(int bgColorHint, boolean night) {
         final int baseBg = Color.alpha(bgColorHint) >= 24
                 ? (bgColorHint | 0xFF000000)
                 : safeThemeColor(Theme.key_windowBackgroundWhite, night ? 0xFF0E1216 : 0xFFFFFFFF);
         final int accent = safeThemeColor(Theme.key_chats_actionBackground, night ? 0xFF60A5FA : 0xFF2563EB);
-        if (paletteValid && cachedBgHint == baseBg && cachedAccent == accent && cachedNight == night) {
-            return;
+
+        int evictSlot = 0;
+        int oldestTick = Integer.MAX_VALUE;
+        for (int i = 0; i < PALETTE_CACHE_SIZE; i++) {
+            if (palValid[i] && palBg[i] == baseBg && palAccent[i] == accent && palNight[i] == night) {
+                loadPaletteSlot(i);
+                return;
+            }
+            if (!palValid[i]) {
+                evictSlot = i;
+                oldestTick = Integer.MIN_VALUE;
+            } else if (palLastUsed[i] < oldestTick) {
+                oldestTick = palLastUsed[i];
+                evictSlot = i;
+            }
         }
-        cachedBgHint = baseBg;
-        cachedAccent = accent;
-        cachedNight = night;
-        paletteValid = true;
 
         final double lum = ColorUtils.calculateLuminance(baseBg);
         final boolean lightSurface = !night || lum > 0.56;
@@ -120,21 +175,20 @@ public final class PearlV4 {
         final int b = Color.blue(baseBg);
 
         if (lightSurface) {
-            // Auto-adapted for pure white and bright pastel/colored backgrounds:
-            // Cool pearl translucent veil + crisp white top-left crest + subtle dark-slate counter-rim
             final int pr = Math.min(255, Math.round(r * 0.86f + 255f * 0.14f));
             final int pg = Math.min(255, Math.round(g * 0.86f + 255f * 0.14f));
             final int pb = Math.min(255, Math.round(b * 0.84f + 255f * 0.16f));
             veilColor = Color.argb(148, pr, pg, pb);
-            popupFillColor = Color.argb(226, pr, pg, pb);
+            popupFillColor = Color.argb(238, pr, pg, pb);
+            // 100% opaque composited card surface so DialogCell avatar/online cutouts and elevated buttons never bleed
             cardFillColor = lum > 0.90
-                    ? Color.argb(232, 244, 247, 252)
-                    : Color.argb(214, Math.min(255, pr + 4), Math.min(255, pg + 4), Math.min(255, pb + 4));
+                    ? 0xFFF3F6FB
+                    : (ColorUtils.blendARGB(baseBg, Color.rgb(Math.min(255, pr + 6), Math.min(255, pg + 6), Math.min(255, pb + 6)), 0.86f) | 0xFF000000);
 
-            rimC0 = 0xF5FFFFFF; // 96% crisp white top-left specular
-            rimC1 = 0x80FFFFFF; // 50% smooth shoulder
-            rimC2 = 0x100F172A; // 6% side fade
-            rimC3 = 0x240F172A; // 14% subtle cool-slate bottom counter-rim so pill never vanishes on white
+            rimC0 = 0xF5FFFFFF;
+            rimC1 = 0x80FFFFFF;
+            rimC2 = 0x100F172A;
+            rimC3 = 0x240F172A;
 
             cardRimC0 = 0xE6FFFFFF;
             cardRimC1 = 0x66FFFFFF;
@@ -143,8 +197,6 @@ public final class PearlV4 {
 
             iconColor = 0xFF1E293B;
         } else {
-            // Auto-adapted for OLED black, dark graphite, and colored dark wallpapers:
-            // Lifts pure black slightly into luminous graphite, or harmonizes 18% with colored wallpaper hue
             final boolean isPureOled = lum < 0.012;
             final int baseR = isPureOled ? 30 : Math.min(255, r + 18);
             final int baseG = isPureOled ? 34 : Math.min(255, g + 18);
@@ -155,15 +207,16 @@ public final class PearlV4 {
             final int tb = Color.blue(tinted);
 
             veilColor = Color.argb(118, tr, tg, tb);
-            popupFillColor = Color.argb(212, tr, tg, tb);
+            popupFillColor = Color.argb(232, tr, tg, tb);
+            // 100% opaque composited card surface over baseBg (never transparent alpha=112)
             cardFillColor = isPureOled
-                    ? Color.argb(230, 22, 24, 27)
-                    : Color.argb(112, tr, tg, tb);
+                    ? 0xFF16181B
+                    : (ColorUtils.blendARGB(baseBg, tinted, 0.48f) | 0xFF000000);
 
-            rimC0 = 0x5CFFFFFF; // 36% crisp top-left optical specular
-            rimC1 = 0x24FFFFFF; // 14% smooth shoulder
-            rimC2 = 0x08FFFFFF; // 3% side fade (zero flat-border crescent)
-            rimC3 = 0x17FFFFFF; // 9% subtle bottom counter-rim
+            rimC0 = 0x5CFFFFFF;
+            rimC1 = 0x24FFFFFF;
+            rimC2 = 0x08FFFFFF;
+            rimC3 = 0x17FFFFFF;
 
             cardRimC0 = 0x38FFFFFF;
             cardRimC1 = 0x14FFFFFF;
@@ -172,6 +225,24 @@ public final class PearlV4 {
 
             iconColor = 0xFFF1F5F9;
         }
+
+        palValid[evictSlot] = true;
+        palBg[evictSlot] = baseBg;
+        palAccent[evictSlot] = accent;
+        palNight[evictSlot] = night;
+        palLastUsed[evictSlot] = ++palTick;
+        palVeil[evictSlot] = veilColor;
+        palPopup[evictSlot] = popupFillColor;
+        palCard[evictSlot] = cardFillColor;
+        palRim0[evictSlot] = rimC0;
+        palRim1[evictSlot] = rimC1;
+        palRim2[evictSlot] = rimC2;
+        palRim3[evictSlot] = rimC3;
+        palCardRim0[evictSlot] = cardRimC0;
+        palCardRim1[evictSlot] = cardRimC1;
+        palCardRim2[evictSlot] = cardRimC2;
+        palCardRim3[evictSlot] = cardRimC3;
+        palIcon[evictSlot] = iconColor;
     }
 
     @ColorInt
@@ -192,10 +263,23 @@ public final class PearlV4 {
     private LinearGradient getOrCreateRimGradient(float w, float h, int c0, int c1, int c2, int c3) {
         final int qw = Math.max(1, Math.round(w * 0.25f));
         final int qh = Math.max(1, Math.round(h * 0.25f));
-        final long key = (((long) qw) << 44) ^ (((long) qh) << 28) ^ ((c0 & 0xFFFFFFFFL) * 31L) ^ (c3 & 0xFFFFFFFFL);
+        int evictSlot = 0;
+        int oldestTick = Integer.MAX_VALUE;
         for (int i = 0; i < GRAD_CACHE_SIZE; i++) {
-            if (gradKeys[i] == key && gradValues[i] != null) {
-                return gradValues[i];
+            final LinearGradient existing = gradValues[i];
+            if (existing != null
+                    && gradQw[i] == qw && gradQh[i] == qh
+                    && gradC0[i] == c0 && gradC1[i] == c1
+                    && gradC2[i] == c2 && gradC3[i] == c3) {
+                gradLastUsed[i] = ++gradTick;
+                return existing;
+            }
+            if (existing == null) {
+                evictSlot = i;
+                oldestTick = Integer.MIN_VALUE;
+            } else if (gradLastUsed[i] < oldestTick) {
+                oldestTick = gradLastUsed[i];
+                evictSlot = i;
             }
         }
         // 155-degree top-left biased optical gradient (matches PearlV4 specular bias without AGSL)
@@ -205,10 +289,14 @@ public final class PearlV4 {
                 RIM_STOPS,
                 Shader.TileMode.CLAMP
         );
-        final int slot = gradCursor;
-        gradCursor = (gradCursor + 1) % GRAD_CACHE_SIZE;
-        gradKeys[slot] = key;
-        gradValues[slot] = g;
+        gradQw[evictSlot] = qw;
+        gradQh[evictSlot] = qh;
+        gradC0[evictSlot] = c0;
+        gradC1[evictSlot] = c1;
+        gradC2[evictSlot] = c2;
+        gradC3[evictSlot] = c3;
+        gradLastUsed[evictSlot] = ++gradTick;
+        gradValues[evictSlot] = g;
         return g;
     }
 
@@ -278,6 +366,38 @@ public final class PearlV4 {
     }
 
     /**
+     * Draws ONLY the continuous 1px 155-degree optical specular rim over an already-rendered blur surface
+     * (used by {@code BlurredBackgroundDrawable} so no double translucent veil is stacked on top of Telegram's blur).
+     */
+    public void drawRimOnly(Canvas canvas, RectF body, @Nullable float[] radii8,
+                            int bgColorHint, boolean night, int alpha) {
+        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        ensureAdaptivePalette(bgColorHint, night);
+        final float aFrac = Math.max(0f, Math.min(1f, alpha / 255f));
+        final float uniformR = Math.min(body.width(), body.height()) * 0.5f;
+        drawContinuousRim(canvas, body, radii8, uniformR, rimC0, rimC1, rimC2, rimC3, aFrac);
+    }
+
+    /**
+     * Styles an AlertDialog container with PearlV4 Liquid Rim Lite surface and subtle specular border.
+     */
+    public void styleDialog(@Nullable View dialogView, int insetPx, boolean dark) {
+        if (dialogView == null) {
+            return;
+        }
+        ensureAdaptivePalette(0, dark);
+        final GradientDrawable gd = new GradientDrawable();
+        gd.setColor(cardFillColor);
+        gd.setStroke(Math.max(1, Math.round(AndroidUtilities.density)), dark ? 0x30FFFFFF : 0x1E0F172A);
+        gd.setCornerRadius(24f * AndroidUtilities.density);
+        final Drawable bg = insetPx > 0 ? new InsetDrawable(gd, insetPx, insetPx, insetPx, insetPx) : gd;
+        dialogView.setBackground(bg);
+        dialogView.setElevation(8f * AndroidUtilities.density);
+    }
+
+    /**
      * Draws ONLY the hairline 1px PearlV4 optical rim on scrollable cards (Home chats, Profile, Settings).
      * Zero blur, zero allocations — keeps 120 FPS identical or lighter than official Telegram.
      */
@@ -316,11 +436,17 @@ public final class PearlV4 {
         final float aFrac = Math.max(0f, Math.min(1f, alpha / 255f));
         final float radius = Math.min(AndroidUtilities.dpf2(22f), Math.min(popupRect.width(), popupRect.height()) * 0.5f);
 
-        // Soft ambient drop shadow (single translucent fill, zero expensive blur filter)
-        shadowPaint.setColor(night ? 0x52000000 : 0x1F0F172A);
-        shadowPaint.setAlpha(Math.round(Color.alpha(shadowPaint.getColor()) * aFrac));
+        // Soft 2-layer ambient shadow (progressive falloff without hard bottom edge or blur filter cost)
+        final int baseRgb = night ? 0x000000 : 0x0F172A;
+        shadowPaint.setColor((Math.round((night ? 22f : 12f) * aFrac) << 24) | baseRgb);
         strokeRect.set(popupRect);
-        strokeRect.offset(0f, AndroidUtilities.dpf2(3f));
+        strokeRect.inset(-AndroidUtilities.dpf2(2f), -AndroidUtilities.dpf2(1f));
+        strokeRect.offset(0f, AndroidUtilities.dpf2(4f));
+        canvas.drawRoundRect(strokeRect, radius + AndroidUtilities.dpf2(2f), radius + AndroidUtilities.dpf2(2f), shadowPaint);
+
+        shadowPaint.setColor((Math.round((night ? 36f : 18f) * aFrac) << 24) | baseRgb);
+        strokeRect.set(popupRect);
+        strokeRect.offset(0f, AndroidUtilities.dpf2(1.5f));
         canvas.drawRoundRect(strokeRect, radius, radius, shadowPaint);
 
         fillPaint.setColor(popupFillColor);

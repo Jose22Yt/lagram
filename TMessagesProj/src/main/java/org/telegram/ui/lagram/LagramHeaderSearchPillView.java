@@ -81,8 +81,6 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         solidBackground.setShape(GradientDrawable.RECTANGLE);
         applyConnectedRadii(0f);
         setBackground(solidBackground);
-        setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-        setClipToOutline(true);
 
         iconView = new ImageView(context);
         iconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
@@ -125,6 +123,9 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         if (cornerMorphAnimator != null) {
             cornerMorphAnimator.cancel();
             cornerMorphAnimator = null;
+        }
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            return;
         }
         final float animScale = LagramMaterial3Expressive.getAnimationScale(getContext());
         if (animScale <= 0.01f) {

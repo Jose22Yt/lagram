@@ -124,9 +124,8 @@ public final class LagramMaterial3Expressive {
     }
 
     /**
-     * Resolves and caches the full Material 3 Expressive tonal palette.
-     * On Android 12+ (API 31+), reads real wallpaper Monet tokens (`system_accent1_*`, `system_neutral1_*`,
-     * `system_neutral2_*`) and enforces WCAG AA >= 4.6:1 contrast on primary/onPrimary pairs.
+     * Resolves and caches the full Material 3 Expressive tonal palette dynamically derived from the active
+     * Telegram theme background and accent, enforcing WCAG AA >= 4.6:1 contrast on primary/onPrimary pairs.
      */
     public static boolean isCurrentThemeDarkSafe() {
         try {
@@ -150,9 +149,9 @@ public final class LagramMaterial3Expressive {
             c = safeThemeColor(Theme.key_featuredStickers_addButton, 0);
         }
         if ((c & 0x00FFFFFF) == 0) {
-            c = safeThemeColor(Theme.key_windowBackgroundWhiteBlueText4, 0xFF9B5CFF);
+            c = safeThemeColor(Theme.key_windowBackgroundWhiteBlueText4, 0xFF3390EC);
         }
-        return (c & 0x00FFFFFF) != 0 ? (c | 0xFF000000) : 0xFF9B5CFF;
+        return (c & 0x00FFFFFF) != 0 ? (c | 0xFF000000) : 0xFF3390EC;
     }
 
     private void ensurePalette(boolean dark) {
@@ -176,7 +175,7 @@ public final class LagramMaterial3Expressive {
         computeWcagPrimary(seedAccent, dark);
 
         if (dark) {
-            final int darkBase = isAmoledBg ? 0xFF101214 : blend(bg | 0xFF000000, 0xFFFFFFFF, 0.04f);
+            final int darkBase = isAmoledBg ? 0xFF000000 : blend(bg | 0xFF000000, 0xFFFFFFFF, 0.04f);
             surfaceBase = blend(darkBase, seedAccent, 0.06f) | 0xFF000000;
             surfaceContainerLow = blend(darkBase, seedAccent, 0.04f) | 0xFF000000;
             surfaceContainer = blend(blend(darkBase, 0xFFFFFFFF, 0.055f), seedAccent, 0.10f) | 0xFF000000;
@@ -533,34 +532,7 @@ public final class LagramMaterial3Expressive {
     }
 
     /**
-     * Exact Material 3 Expressive Button Group / Tab Pill segment (10dp -> halfHeight corner morph).
-     */
-    public void drawM3Segment(@NonNull Canvas canvas, float left, float top, float right, float bottom,
-                              boolean isFirst, boolean isLast, float selectedProgress, boolean dark) {
-        final float density = AndroidUtilities.density;
-        final float inset = 1.25f * density;
-        if (right - left <= inset * 2f || bottom <= top) {
-            return;
-        }
-        ensurePalette(dark);
-        final float sel = Math.max(0f, Math.min(1f, selectedProgress));
-        final float halfH = (bottom - top) * 0.5f;
-        final float baseR = Math.min(halfH, 10f * density);
-        final float innerR = baseR * (1f - sel) + halfH * sel;
-        final float lR = isFirst ? halfH : innerR;
-        final float rR = isLast ? halfH : innerR;
-
-        setHorizontalRadii(lR, rR);
-        tmpRect.set(left + inset, top, right - inset, bottom);
-        tmpPath.rewind();
-        tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
-        fillPaint.setColor(blend(secondaryContainer, m3Primary, sel));
-        fillPaint.setAlpha(255);
-        canvas.drawPath(tmpPath, fillPaint);
-    }
-
-    /**
-     * Exact Telegyou M3E tactile press bounce (0.965x in 110ms -> 1.0x in 260ms with Overshoot(2.2)).
+     * Styles an AlertDialog container with M3 Expressive 28dp corners and surfaceContainerHigh.
      */
     /** Styles an AlertDialog container with M3 Expressive 28dp corners and surfaceContainerHigh. */
     public void styleDialog(@Nullable View dialogView, int insetPx, boolean dark) {
@@ -599,11 +571,11 @@ public final class LagramMaterial3Expressive {
         }
         try {
             android.content.ContentResolver cr = c.getContentResolver();
-            float winScale = android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.WINDOW_ANIMATION_SCALE, 1f);
-            float animScale = android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            float animScale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ? android.animation.ValueAnimator.getDurationScale()
+                    : android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
             cachedAnimatorDurationScale = Math.max(0f, Math.min(5f, animScale));
-            float effective = (winScale <= 0.01f || animScale <= 0.01f) ? 0f : winScale;
-            cachedAnimScale = Math.max(0f, Math.min(5f, effective));
+            cachedAnimScale = cachedAnimatorDurationScale;
         } catch (Throwable ignored) {
             cachedAnimScale = 1f;
             cachedAnimatorDurationScale = 1f;
@@ -616,12 +588,11 @@ public final class LagramMaterial3Expressive {
      * without double-scaling when Animator duration scale is also modified.
      */
     public static long scaleDuration(long baseMs, @Nullable Context ctx) {
-        final float winScale = getAnimationScale(ctx);
-        if (winScale <= 0.01f || cachedAnimatorDurationScale <= 0.01f) {
+        final float animScale = getAnimationScale(ctx);
+        if (animScale <= 0.01f) {
             return 0L;
         }
-        final float compensated = winScale / cachedAnimatorDurationScale;
-        return Math.max(16L, Math.round(baseMs * compensated));
+        return Math.max(16L, baseMs);
     }
 
     /**

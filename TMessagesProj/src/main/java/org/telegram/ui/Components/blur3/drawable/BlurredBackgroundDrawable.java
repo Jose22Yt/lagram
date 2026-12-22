@@ -1087,7 +1087,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
-        if (!boundProps.hasArrow()) {
+        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && !boundProps.hasArrow()) {
             return true;
         }
         return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
@@ -1095,7 +1095,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     public void updateDisplayList() {
         checkGlassSettings();
-        if (boundProps.hasArrow() && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+        final boolean needsRecord = boundProps.hasArrow() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
         if (linkedDrawables != null) {
@@ -1175,11 +1176,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         impl.draw(canvas, drawn);
         if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
-            final boolean isDarkPearl = labTheme != null
-                    ? labTheme.isDark()
-                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
-            PearlV4.SHARED.drawLiquidRimOverlay(
-                    canvas, boundProps.body, boundProps.radii, backgroundColor, labRole, isDarkPearl, getAlpha());
+            if (Color.alpha(backgroundColor) > 0 || labEnabled()) {
+                final boolean isDarkPearl = labTheme != null
+                        ? labTheme.isDark()
+                        : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
+                // impl.draw() already rendered Telegram's single shared blur + provider tint;
+                // paint ONLY the continuous 1px 155-deg optical specular rim (zero double veil).
+                PearlV4.SHARED.drawRimOnly(
+                        canvas, boundProps.body, boundProps.radii, backgroundColor, isDarkPearl, getAlpha());
+            }
         } else if (labEnabled()) {
             PearlV4.SHARED.draw(null,
                     canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());

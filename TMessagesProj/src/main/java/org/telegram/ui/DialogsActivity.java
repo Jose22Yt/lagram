@@ -14271,6 +14271,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItemCornerMorphAnimator.cancel();
             optionsItemCornerMorphAnimator = null;
         }
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            return;
+        }
         final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(optionsItem.getContext());
         if (animScale <= 0.01f) {
             applyOptionsItemConnectedRadii(target);
@@ -14316,7 +14319,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
                     : m3.onSurface(isDark);
             final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (isPearl ? 0x5A5A : 0xA5A5);
-            final boolean expectedBgAttached = optionsItem.getBackground() == optionsItemSolidCircleBackground;
+            final boolean expectedBgAttached = isPearl ? (optionsItem.getBackground() instanceof android.graphics.drawable.LayerDrawable) : (optionsItem.getBackground() == optionsItemSolidCircleBackground);
             if (optionsStyledOnce
                     && expectedBgAttached
                     && isDark == lastOptionsDark
@@ -14336,12 +14339,29 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             }
             optionsItemSolidCircleBackground.setColor(fillColor);
-            optionsItemSolidCircleBackground.setStroke(
-                    isPearl ? Math.max(1, dp(1)) : 0,
-                    isPearl ? (isDark ? 0x38FFFFFF : 0x200F172A) : 0
-            );
+            optionsItemSolidCircleBackground.setStroke(0, 0);
             applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
-            if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
+            if (isPearl) {
+                final int pearlBgHint = bgColor;
+                final boolean pearlDark = isDark;
+                optionsItem.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        optionsItemSolidCircleBackground,
+                        new android.graphics.drawable.Drawable() {
+                            @Override
+                            public void draw(@NonNull Canvas canvas) {
+                                final android.graphics.Rect b = getBounds();
+                                if (b.isEmpty()) return;
+                                final float r = Math.min(b.width(), b.height()) * 0.5f;
+                                AndroidUtilities.rectTmp.set(b);
+                                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                                        canvas, AndroidUtilities.rectTmp, r, r, pearlBgHint, pearlDark, 1f);
+                            }
+                            @Override public void setAlpha(int alpha) {}
+                            @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {}
+                            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                        }
+                }));
+            } else if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
                 optionsItem.setBackground(optionsItemSolidCircleBackground);
             }
             optionsItem.setIconColor(iconColor);

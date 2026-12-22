@@ -305,16 +305,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         fillPaint.setShader(null);
         fillPaint.setColor(m3.m3Accent(isDark));
         fillPaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, alpha))));
-        if (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE && rect.height() > dp(38)) {
-            final float pillH = dpf2(30f);
-            final float pillW = Math.max(pillH, Math.min(dpf2(62f), rect.width() - dp(8)));
-            final float cx = rect.centerX();
-            final float cy = rect.top + dpf2(19.5f);
-            final float pr = pillH * 0.5f;
-            canvas.drawRoundRect(cx - pillW * 0.5f, cy - pillH * 0.5f, cx + pillW * 0.5f, cy + pillH * 0.5f, pr, pr, fillPaint);
-        } else {
-            canvas.drawRoundRect(rect, radius, radius, fillPaint);
-        }
+        canvas.drawRoundRect(rect, radius, radius, fillPaint);
         fillPaint.setAlpha(255);
     }
 
@@ -357,7 +348,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float clampedSel = Math.max(0f, Math.min(1f, selectedFactor));
         final boolean isM3Connected = lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
-        if (isM3Connected) {
+        if (isM3Connected && !skipDrawSelector) {
             boolean isFirst = true;
             boolean isLast = true;
             if (getParent() instanceof android.view.ViewGroup) {
@@ -569,9 +560,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             applyColors();
             checkVisualWidth();
         }
-        if (selected && !wasSelected && allowAnim) {
-            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(this, imageView);
-        }
+        // Selection bounce is handled cohesively by setPressed() release spring + MainTabsLayout.m3SpringTick
+        // (avoids competing double-shrink animations when tapping a tab).
     }
 
     public boolean isTabSelected() {

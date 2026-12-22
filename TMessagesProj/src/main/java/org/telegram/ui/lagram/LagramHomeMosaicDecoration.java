@@ -30,6 +30,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
     private static boolean hasCardColorCache;
     private static int cachedBgColor;
+    private static int cachedAccentColor;
     private static boolean cachedIsDark;
     private static boolean cachedIsPearl;
     private static int cachedCardColor;
@@ -87,13 +88,15 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
-        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark && cachedIsPearl == isPearl) {
+        final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+        if (hasCardColorCache && cachedBgColor == bg && cachedAccentColor == accent && cachedIsDark == isDark && cachedIsPearl == isPearl) {
             return cachedCardColor;
         }
         final int resolved = isPearl
                 ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bg, isDark)
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         cachedBgColor = bg;
+        cachedAccentColor = accent;
         cachedIsDark = isDark;
         cachedIsPearl = isPearl;
         cachedCardColor = resolved;
