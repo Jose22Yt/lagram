@@ -97,9 +97,11 @@ public class LagramTelegramGlassTest {
                 drawable.draw(new Canvas(image));
                 assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                 assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                assertEquals(Color.GREEN, image.getPixel(350, 110));
-                // Native default blur keeps the standard sculpted rim on non-PearlV4 controls with strokes.
-                assertTrue(Color.alpha(image.getPixel(47, 108)) > 15);
+                // Native Material 3 Expressive renders an opaque tonal surface inside bounds with no legacy glass blur/rim leak.
+                int centerPixel = image.getPixel(350, 110);
+                assertEquals(255, Color.alpha(centerPixel));
+                assertNotEquals(Color.GREEN, centerPixel);
+                assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                 image.recycle();
             }
         }
