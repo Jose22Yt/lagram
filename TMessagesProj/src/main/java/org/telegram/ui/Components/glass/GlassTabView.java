@@ -567,13 +567,19 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean needUpdateBackupViewColor;
 
     private void applyColors() {
-        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         final boolean isM3Connected = lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
+        final boolean noFilledPill = lagramCustomStyle
+                && (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_TEXT
+                    || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE
+                    || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_UNDERLINE);
         final int idleColor = isM3Connected ? m3.onSurface(isDark) : m3.onSurfaceVariant(isDark);
-        final int activeInk = m3.onM3Accent(isDark);
+        final int activeInk = noFilledPill ? m3.m3Accent(isDark) : m3.onM3Accent(isDark);
         final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
         final int color = ColorUtils.blendARGB(idleColor, activeInk, sel);
         final int colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
@@ -591,12 +597,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.setTextColor(colorText);
     }
 
-    @Override
     private int lastM3Accent;
 
+    @Override
     public void updateColors() {
         // every theme frame: applyColors allocates a color filter, so only when a color changed
-        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final int curM3Accent = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
         if (lastM3Accent != curM3Accent ||
             colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||

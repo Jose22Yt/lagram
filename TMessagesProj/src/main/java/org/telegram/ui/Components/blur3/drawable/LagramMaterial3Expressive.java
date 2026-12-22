@@ -44,7 +44,7 @@ public final class LagramMaterial3Expressive {
     public static final float CARD_INNER_RADIUS_DP = 8f;
 
     /** Android 16 Material 3 Expressive motion curves (Opexgram M3EMotion + TelegyouMotion). */
-    public static final PathInterpolator EMPHASIZED_DECELERATE = new PathInterpolator(0.2f, 0.0f, 0.0f, 1.0f);
+    public static final PathInterpolator EMPHASIZED_DECELERATE = new PathInterpolator(0.05f, 0.7f, 0.1f, 1.0f);
     public static final PathInterpolator EMPHASIZED_ACCELERATE = new PathInterpolator(0.3f, 0.0f, 0.8f, 0.15f);
     public static final OvershootInterpolator EXPRESSIVE_SPATIAL_OVERSHOOT = new OvershootInterpolator(1.35f);
     private static final OvershootInterpolator RELEASE_INTERPOLATOR = new OvershootInterpolator(2.2f);
@@ -388,13 +388,9 @@ public final class LagramMaterial3Expressive {
         if (width <= 0 || height <= 0) {
             return;
         }
-        if (view != null && view.getParent() instanceof ViewGroup) {
-            final ViewGroup parent = (ViewGroup) view.getParent();
-            if (parent.getClipChildren()) {
-                parent.setClipChildren(false);
-            }
-        }
         ensurePalette(dark);
+        final boolean enabled = view == null || view.isEnabled();
+        final float alphaScale = enabled ? 1f : 0.38f;
         final float density = AndroidUtilities.density;
         final float p = Math.max(0f, Math.min(1f, progress));
         final float w = 46f * density;
@@ -407,12 +403,12 @@ public final class LagramMaterial3Expressive {
 
         final int offTrack = dark
                 ? blend(surfaceBase, Color.WHITE, 0.08f)
-                : blend(0xFFE7E0EE, m3Primary, 0.10f);
+                : blend(0xFFE6E6EC, m3Primary, 0.10f);
         final int offOutline = dark ? 0xFF938F99 : 0xFF79747E;
 
         tmpRect.set(left, top, right, bottom);
         fillPaint.setColor(blend(offTrack, m3Primary, p));
-        fillPaint.setAlpha(255);
+        fillPaint.setAlpha(Math.round(255f * alphaScale));
         canvas.drawRoundRect(tmpRect, r, r, fillPaint);
 
         if (p < 0.99f) {
@@ -420,19 +416,19 @@ public final class LagramMaterial3Expressive {
             final float inset = strokeW * 0.5f;
             strokeRect.set(left + inset, top + inset, right - inset, bottom - inset);
             strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(ColorUtils.setAlphaComponent(offOutline, Math.max(0, Math.min(255, Math.round(215f * (1f - p))))));
+            strokePaint.setColor(ColorUtils.setAlphaComponent(offOutline, Math.max(0, Math.min(255, Math.round(215f * (1f - p) * alphaScale)))));
             canvas.drawRoundRect(strokeRect, r - inset, r - inset, strokePaint);
         }
 
         final float baseThumbR = 7.5f + 3.2f * p;
-        final float thumbR = (pressed ? Math.max(baseThumbR, 11.5f) : baseThumbR) * density;
+        final float thumbR = (pressed && enabled ? Math.max(baseThumbR, 11.5f) : baseThumbR) * density;
         final float startCx = left + r;
         final float endCx = right - r;
         final float cx = startCx + (endCx - startCx) * p;
         final float cy = top + r;
 
         fillPaint.setColor(blend(offOutline, onM3Primary, p));
-        fillPaint.setAlpha(255);
+        fillPaint.setAlpha(Math.round(255f * alphaScale));
         canvas.drawCircle(cx, cy, thumbR, fillPaint);
 
         if (p > 0.25f) {
@@ -441,7 +437,7 @@ public final class LagramMaterial3Expressive {
             strokePaint.setStrokeCap(Paint.Cap.ROUND);
             strokePaint.setStrokeJoin(Paint.Join.ROUND);
             strokePaint.setStrokeWidth(1.9f * density);
-            strokePaint.setColor(ColorUtils.setAlphaComponent(m3Primary, Math.max(0, Math.min(255, Math.round(255f * t)))));
+            strokePaint.setColor(ColorUtils.setAlphaComponent(m3Primary, Math.max(0, Math.min(255, Math.round(255f * t * alphaScale)))));
             tmpPath.rewind();
             tmpPath.moveTo(cx - 0.95f * s, cy + 0.05f * s);
             tmpPath.lineTo(cx - 0.20f * s, cy + 0.78f * s);
@@ -574,9 +570,11 @@ public final class LagramMaterial3Expressive {
         ensurePalette(dark);
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(surfaceContainerHigh);
+        gd.setStroke(Math.max(1, Math.round(AndroidUtilities.density)), outlineVariant);
         gd.setCornerRadius(DIALOG_RADIUS_DP * AndroidUtilities.density);
         Drawable bg = insetPx > 0 ? new InsetDrawable(gd, insetPx, insetPx, insetPx, insetPx) : gd;
         dialogView.setBackground(bg);
+        dialogView.setElevation(8f * AndroidUtilities.density);
     }
 
     private static volatile long lastAnimScaleCheckMs;

@@ -56,7 +56,9 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
      */
     public static int resolveCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
         final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
             return cachedCardColor;
         }
@@ -235,7 +237,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final float bottom = top + child.getHeight();
 
             int rowCardColor = cardColor;
-            if (currDialog != null && currDialog.unread_count > 0) {
+            if (currDialog != null && (currDialog.unread_count > 0 || currDialog.unread_mark)) {
                 rowCardColor = m3UnreadColor;
             } else if (isPinned) {
                 rowCardColor = m3PinnedColor;
