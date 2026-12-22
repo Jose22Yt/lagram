@@ -495,7 +495,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int pillSize = dp(40);
             final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(6));
             final int visT = visB - compactHeight;
-            final int gap = dp(6);
+            final int gap = dp(org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? 5 : 6);
 
             if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();
@@ -513,7 +513,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     tmpRect.inset(-pad, -pad);
                     leftPillDrawable.setBounds(tmpRect);
                     }
-                    leftPillDrawable.draw(canvas);
+                    motion.draw(canvas, leftPillDrawable);
                 }
 
                 // Center text input pill (40dp compact height, grows upward on multiline)
@@ -536,11 +536,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     final int bgAlpha = Math.round(alpha * (1f - blend));
                     if (bgAlpha > 0) {
                         blurredBackgroundDrawable.setAlpha(bgAlpha);
-                        blurredBackgroundDrawable.draw(canvas);
+                        motion.draw(canvas, blurredBackgroundDrawable);
                         blurredBackgroundDrawable.setAlpha(alpha);
                         if (rightPillDrawable != null) {
                             rightPillDrawable.setAlpha(bgAlpha);
-                            rightPillDrawable.draw(canvas);
+                            motion.draw(canvas, rightPillDrawable);
                             rightPillDrawable.setAlpha(alpha);
                         }
                     } else if (rightPillDrawable != null) {
@@ -578,10 +578,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                             kMeta, night, (alpha / 255f) * blend
                     );
                 } else {
-                    blurredBackgroundDrawable.draw(canvas);
+                    motion.draw(canvas, blurredBackgroundDrawable);
                     if (rightPillDrawable != null) {
                         rightPillDrawable.setAlpha(alpha);
-                        rightPillDrawable.draw(canvas);
+                        motion.draw(canvas, rightPillDrawable);
                     }
                 }
                 if (boundsChanged) {
@@ -593,6 +593,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 if (sendLiquidRunning || sendLiquidBlend > 0.001f) {
                     cancelSendLiquidPulse();
                 }
+                motion.reset();
                 if (centerPillGlassConfigured) {
                     centerPillGlassConfigured = false;
                     lastVisL = -1;
@@ -633,6 +634,21 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        if (child == inputIslandBubbleContainer && motion.moving() && centerPillGlassConfigured) {
+            // The input shares a ViewGroup. Replay just the selected region with the pill matrix.
+            Rect selected = motion.area();
+            int save = canvas.save();
+            if (Build.VERSION.SDK_INT >= 26) canvas.clipOutRect(selected);
+            else canvas.clipRect(selected, android.graphics.Region.Op.DIFFERENCE);
+            boolean more = super.drawChild(canvas,child,drawingTime);
+            canvas.restoreToCount(save);
+            save = canvas.save();
+            motion.transformContent(canvas);
+            canvas.clipRect(selected);
+            more |= super.drawChild(canvas,child,drawingTime);
+            canvas.restoreToCount(save);
+            return more;
+        }
         final boolean needClip = child == inAppKeyboardBubbleContainer;
         if (needClip) {
             canvas.save();
@@ -724,6 +740,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
     }
 
+
+    private final LagramPillMotion motion = new LagramPillMotion(this);
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (splitIntoThreePills && centerPillGlassConfigured && drawInputBackground) {
+            motion.observe(event,leftPillDrawable,blurredBackgroundDrawable,rightPillDrawable);
+        } else motion.reset();
+        return super.dispatchTouchEvent(event);
+    }
 
     private boolean captured;
 

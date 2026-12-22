@@ -85,6 +85,35 @@ public class LagramTelegramGlassTest {
         return drawable;
     }
 
+    @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {
+        GlassSourceColor frost = new GlassSourceColor();
+        frost.setColor(Color.GREEN);
+        boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+        try {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            BlurredBackgroundDrawable field = drawable(frost, frost, frost);
+            field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
+            Canvas canvas = new Canvas(image);
+            field.draw(canvas);
+            int reference = image.getPixel(350, 108);
+            assertNotEquals(Color.GREEN, reference);
+            assertEquals(255, Color.alpha(reference));
+            assertEquals(0, Color.alpha(image.getPixel(350, 170)));
+            image.eraseColor(Color.TRANSPARENT);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
+            field.draw(canvas);
+            assertNotEquals(reference, image.getPixel(350, 108));
+            image.eraseColor(Color.TRANSPARENT);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            field.draw(canvas);
+            assertEquals(reference, image.getPixel(350, 108));
+        } finally {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = original;
+            image.recycle();
+        }
+    }
+
     @Test public void nativeDrawableSelectsStaticFrostedAndLiquidSourcesWithCleanNonGlassStates() {
         AndroidUtilities.density = 3;
         GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();

@@ -47,6 +47,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private ValueAnimator cornerMorphAnimator;
     private float cornerMorphProgress = 0f;
     private boolean pressedDown;
+    private BlurredBackgroundDrawable searchGlass;
     private boolean suppressBackgroundDraw;
 
     public void setSuppressBackgroundDraw(boolean suppress) {
@@ -151,7 +152,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     }
 
     public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
-        // M3E Connected Button Group uses tonal solidBackground synced live with the active Telegram theme.
+        searchGlass = drawable;
+        drawable.setPadding(0);
+        drawable.setRadius(dp(PILL_HEIGHT_DP) * .5f);
+        drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         hasStyledOnce = false;
         updateColors();
     }
@@ -191,8 +195,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         solidBackground.setColor(surfaceColor);
         solidBackground.setStroke(0, 0);
         applyConnectedRadii(cornerMorphProgress);
-        if (getBackground() != solidBackground) {
-            setBackground(solidBackground);
+        android.graphics.drawable.Drawable desired = isPearl && searchGlass != null ? searchGlass : solidBackground;
+        if (getBackground() != desired) {
+            setBackground(desired);
+            setPadding(dp(13), 0, dp(14), 0);
         }
         if (getBackground() != null) {
             getBackground().setAlpha(suppressBackgroundDraw ? 0 : 255);
@@ -203,7 +209,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        if (!suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
+        if (searchGlass == null && !suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
             final float r = getHeight() * 0.5f;
             AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(

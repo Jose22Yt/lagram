@@ -5234,6 +5234,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
         }
         if (useLagramHeaderPills) {
+            if (lagramHeaderSearchPill != null) {
+                lagramHeaderSearchPill.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(
+                        lagramHeaderSearchPill, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+            }
+            if (optionsItem != null) {
+                optionsItemBlurredBackground = iBlur3FactoryLiquidGlass.create(optionsItem, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+                optionsItemBlurredBackground.setPadding(0);
+                optionsItemBlurredBackground.setRadius(dp(24));
+                optionsItemBlurredBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            }
             updateLagramHeaderPillsStyle();
         }
 
@@ -14319,7 +14329,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
                     : m3.onSurface(isDark);
             final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (isPearl ? 0x5A5A : 0xA5A5);
-            final boolean expectedBgAttached = isPearl ? (optionsItem.getBackground() instanceof android.graphics.drawable.LayerDrawable) : (optionsItem.getBackground() == optionsItemSolidCircleBackground);
+            final boolean expectedBgAttached = isPearl ? (optionsItemBlurredBackground != null ? optionsItem.getBackground() == optionsItemBlurredBackground : optionsItem.getBackground() instanceof android.graphics.drawable.LayerDrawable) : (optionsItem.getBackground() == optionsItemSolidCircleBackground);
             if (optionsStyledOnce
                     && expectedBgAttached
                     && isDark == lastOptionsDark
@@ -14341,7 +14351,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItemSolidCircleBackground.setColor(fillColor);
             optionsItemSolidCircleBackground.setStroke(0, 0);
             applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
-            if (isPearl) {
+            if (isPearl && optionsItemBlurredBackground != null) {
+                optionsItem.setBackground(optionsItemBlurredBackground);
+            } else if (isPearl) {
                 final int pearlBgHint = bgColor;
                 final boolean pearlDark = isDark;
                 optionsItem.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{

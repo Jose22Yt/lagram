@@ -16,8 +16,8 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void chatHeaderDefaultsAndStyleBoundsPreserveClassicLayout() throws Exception {
-        assertEquals(0, LagramConfig.chatHeaderStyle);
+    public void separatedChatHeaderByDefaultStillAllowsClassicLayout() throws Exception {
+        assertEquals(1, LagramConfig.chatHeaderStyle);
         assertTrue(LagramConfig.chatHeaderUnreadCounter);
         LagramConfig.setChatHeaderStyle(99);
         assertEquals(1, LagramConfig.chatHeaderStyle);
@@ -31,7 +31,7 @@ public class LagramConfigTest {
         LagramConfig.setChatHeaderStyle(-1);
         assertEquals(0, LagramConfig.chatHeaderStyle);
         LagramConfig.resetToDefaults();
-        assertEquals(0, LagramConfig.chatHeaderStyle);
+        assertEquals(1, LagramConfig.chatHeaderStyle);
         assertTrue(LagramConfig.chatHeaderUnreadCounter);
     }
 

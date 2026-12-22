@@ -980,6 +980,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Liquid glass and the glass settings */
 
+    private LagramReferenceGlass referenceGlass;
+    private boolean headerGlass;
+
+    public void setHeaderGlass(boolean header) {
+        if (headerGlass != header) {
+            headerGlass = header;
+            invalidateSelf();
+        }
+    }
+
     private int labRole;
     private boolean labDark;
     private Theme.ResourcesProvider labTheme;
@@ -1173,6 +1183,28 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             // a capture into a bitmap: the source's own fallback, drawn as such a source is drawn
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
+        }
+        // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
+        if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
+                && (labRole == PearlV4.FIELD || (boundProps.body.height() <= dp(68)
+                && boundProps.radii[0] >= Math.min(boundProps.body.height(), boundProps.body.width()) * .35f))) {
+            if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+            boolean night = labTheme != null ? labTheme.isDark() : labDark;
+            float shadow = shadowAlpha;
+            int originalShadowColor = shadowColor;
+            int layer = referenceGlass.begin(canvas, boundProps.body, night);
+            try {
+                shadowAlpha = 0f;
+                shadowColor = Color.TRANSPARENT;
+                impl.draw(canvas, drawn);
+            } finally {
+                shadowAlpha = shadow;
+                shadowColor = originalShadowColor;
+                if (layer >= 0) canvas.restoreToCount(layer);
+            }
+            referenceGlass.draw(canvas, boundProps.boundsWithPadding, boundProps.radii[0],
+                    dpf2(1), night, headerGlass, getAlpha());
+            return;
         }
         impl.draw(canvas, drawn);
         if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
