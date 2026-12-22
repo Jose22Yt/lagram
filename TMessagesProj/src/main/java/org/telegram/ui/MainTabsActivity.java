@@ -1394,7 +1394,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        if (org.telegram.messenger.LagramConfig.mainTabsPillStyle == org.telegram.messenger.LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
+        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                && org.telegram.messenger.LagramConfig.mainTabsPillStyle == org.telegram.messenger.LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
             if (tabsView.getBackground() != null) {
                 tabsView.setBackground(null);
             }
@@ -1458,7 +1459,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (isDark ? 4096 : 0)
                 | (labelMode << 13)
                 | (widthMode << 16)
-                | (pillStyle << 19);
+                | (pillStyle << 19)
+                | (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled ? (1 << 23) : 0);
         final int configHash = baseConfigHash
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)

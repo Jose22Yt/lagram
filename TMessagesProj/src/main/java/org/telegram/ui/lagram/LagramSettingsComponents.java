@@ -2283,7 +2283,8 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
-            if (LagramConfig.mainTabsPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
+            if (!LagramConfig.isPearlV4DefaultStyle()
+                    && LagramConfig.mainTabsPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
                 if (capsuleRow.getBackground() != null) {
                     capsuleRow.setBackground(null);
                 }
