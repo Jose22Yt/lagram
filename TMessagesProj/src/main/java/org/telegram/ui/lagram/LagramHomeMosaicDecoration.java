@@ -108,8 +108,24 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         canvas.drawPath(path, paint);
     }
 
+    private static boolean includePinnedArchive() {
+        return !org.telegram.messenger.SharedConfig.archiveHidden;
+    }
+
     private static boolean isMosaicDialog(@Nullable View view) {
-        return view instanceof DialogCell && !((DialogCell) view).isArchiveFolderCell();
+        if (!(view instanceof DialogCell)) {
+            return false;
+        }
+        final DialogCell cell = (DialogCell) view;
+        return !cell.isArchiveFolderCell() || includePinnedArchive();
+    }
+
+    private static boolean isPinnedSegmentDialog(@Nullable TLRPC.Dialog d) {
+        return d != null && (d.pinned || d instanceof TLRPC.TL_dialogFolder);
+    }
+
+    private static boolean isPinnedSegmentCell(@NonNull DialogCell cell) {
+        return cell.getIsPinned() || cell.isArchiveFolderCell();
     }
 
     @Nullable
@@ -118,7 +134,10 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             return null;
         }
         final Object item = ((DialogsAdapter) adapter).getItem(pos);
-        if (item instanceof TLRPC.Dialog && !(item instanceof TLRPC.TL_dialogFolder)) {
+        if (item instanceof TLRPC.Dialog) {
+            if (item instanceof TLRPC.TL_dialogFolder && !includePinnedArchive()) {
+                return null;
+            }
             return (TLRPC.Dialog) item;
         }
         return null;
@@ -135,7 +154,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             return;
         }
         final DialogCell cell = (DialogCell) view;
-        final boolean shouldBeMosaic = isActive() && !cell.isArchiveFolderCell();
+        final boolean shouldBeMosaic = isActive() && (!cell.isArchiveFolderCell() || includePinnedArchive());
         if (cell.isMosaicCardMode() != shouldBeMosaic) {
             cell.setMosaicCardMode(shouldBeMosaic);
         }
@@ -155,10 +174,10 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             return;
         }
 
-        final boolean isPinned = cell.getIsPinned();
+        final boolean isPinned = isPinnedSegmentCell(cell);
         if (adapter instanceof DialogsAdapter) {
             final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
-            outRect.bottom = (next != null && isPinned && !next.pinned) ? groupGap : gap;
+            outRect.bottom = (next != null && isPinned && !isPinnedSegmentDialog(next)) ? groupGap : gap;
             return;
         }
 
@@ -168,7 +187,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final RecyclerView.ViewHolder nextVh = parent.findViewHolderForAdapterPosition(pos + 1);
             if (nextVh != null && isMosaicDialog(nextVh.itemView)) {
                 nextIsDialog = true;
-                nextIsPinned = ((DialogCell) nextVh.itemView).getIsPinned();
+                nextIsPinned = isPinnedSegmentCell((DialogCell) nextVh.itemView);
             }
         }
         outRect.bottom = (nextIsDialog && isPinned && !nextIsPinned) ? groupGap : gap;
@@ -203,7 +222,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 continue;
             }
             final DialogCell cell = (DialogCell) child;
-            final boolean isPinned = cell.getIsPinned();
+            final boolean isPinned = isPinnedSegmentCell(cell);
             final int pos = parent.getChildAdapterPosition(child);
 
             final boolean hasAbove;
@@ -218,8 +237,8 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 lastPos = pos;
                 lastCurr = curr;
                 lastNext = next;
-                hasAbove = prev != null && prev.pinned == isPinned;
-                hasBelow = next != null && next.pinned == isPinned;
+                hasAbove = prev != null && isPinnedSegmentDialog(prev) == isPinned;
+                hasBelow = next != null && isPinnedSegmentDialog(next) == isPinned;
             } else if (pos == RecyclerView.NO_POSITION) {
                 hasAbove = false;
                 hasBelow = false;
@@ -237,7 +256,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final float bottom = top + child.getHeight();
 
             int rowCardColor = cardColor;
-            if (currDialog != null && (currDialog.unread_count > 0 || currDialog.unread_mark)) {
+            if (currDialog != null && !(currDialog instanceof TLRPC.TL_dialogFolder) && (currDialog.unread_count > 0 || currDialog.unread_mark)) {
                 rowCardColor = m3UnreadColor;
             } else if (isPinned) {
                 rowCardColor = m3PinnedColor;
@@ -259,7 +278,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             if (neighbour != null && neighbour.getVisibility() == View.VISIBLE && isMosaicDialog(neighbour)) {
                 final int nPos = parent.getChildAdapterPosition(neighbour);
                 if (expectedAdapterPos < 0 || nPos == RecyclerView.NO_POSITION || nPos == expectedAdapterPos) {
-                    return ((DialogCell) neighbour).getIsPinned() == isPinned;
+                    return isPinnedSegmentCell((DialogCell) neighbour) == isPinned;
                 }
             }
         }

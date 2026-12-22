@@ -593,6 +593,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         final boolean isDark = resourcesProvider != null
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        if (isArchiveFolderCell()) {
+            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+        }
         if (unreadCount > 0 || markUnread) {
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
         }
