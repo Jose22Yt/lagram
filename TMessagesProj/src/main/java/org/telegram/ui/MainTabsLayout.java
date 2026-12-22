@@ -88,6 +88,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (layoutChanged) {
             requestLayout();
         }
+        updateM3SpringTargets(false);
         invalidate();
     }
 
@@ -453,7 +454,162 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         checkVisualWidth();
     }
 
+    private org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.M3ESpring[] m3TabSprings;
+    private float[] m3TargetWeights;
+    private boolean m3SpringsInitialized;
+    private boolean m3SpringRunning;
+    private long m3LastFrameNs;
+    private View m3LastHapticTab;
+
+    private final Runnable m3SpringTick = new Runnable() {
+        @Override
+        public void run() {
+            m3SpringRunning = false;
+            if (!isAttachedToWindow() || !isM3ConnectedMorphEnabled()) {
+                return;
+            }
+            final long nowNs = System.nanoTime();
+            float dt = m3LastFrameNs > 0L ? (nowNs - m3LastFrameNs) * 1e-9f : (1f / 60f);
+            m3LastFrameNs = nowNs;
+            dt = Math.max(0.004f, Math.min(0.033f, dt));
+            final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
+            final boolean snap = animScale <= 0.01f;
+            final float scaledDt = snap ? 0f : Math.min(0.08f, dt / animScale);
+
+            final int N = getEntriesCount();
+            ensureM3SpringArrays(N);
+            boolean anyRunning = false;
+            for (int a = 0; a < N; a++) {
+                final float target = m3TargetWeights[a];
+                if (snap) {
+                    m3TabSprings[a].snapTo(target);
+                } else {
+                    m3TabSprings[a].step(target, scaledDt);
+                    if (!m3TabSprings[a].isSettled()) {
+                        anyRunning = true;
+                    }
+                }
+            }
+            applyM3ConnectedWidths();
+            if (anyRunning) {
+                m3SpringRunning = true;
+                postOnAnimation(this);
+            } else {
+                m3LastFrameNs = 0L;
+            }
+        }
+    };
+
+    private boolean isM3ConnectedMorphEnabled() {
+        return lagramCustomLayout
+                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                && lagramLabelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
+                && getEntriesCount() >= 2;
+    }
+
+    private void ensureM3SpringArrays(int count) {
+        if (count <= 0) {
+            return;
+        }
+        if (m3TabSprings == null || m3TabSprings.length < count) {
+            final int newLen = Math.max(count, 6);
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.M3ESpring[] next =
+                    new org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.M3ESpring[newLen];
+            final float[] nextTargets = new float[newLen];
+            for (int i = 0; i < newLen; i++) {
+                if (m3TabSprings != null && i < m3TabSprings.length && m3TabSprings[i] != null) {
+                    next[i] = m3TabSprings[i];
+                    nextTargets[i] = m3TargetWeights[i];
+                } else {
+                    next[i] = new org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.M3ESpring(480f, 0.58f);
+                    next[i].snapTo(1f);
+                    nextTargets[i] = 1f;
+                }
+            }
+            m3TabSprings = next;
+            m3TargetWeights = nextTargets;
+        }
+    }
+
+    private void updateM3SpringTargets(boolean animated) {
+        final int N = getEntriesCount();
+        if (!isM3ConnectedMorphEnabled() || N < 2) {
+            if (m3SpringRunning) {
+                removeCallbacks(m3SpringTick);
+                m3SpringRunning = false;
+            }
+            return;
+        }
+        ensureM3SpringArrays(N);
+        final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
+        final boolean shouldAnimate = animated && m3SpringsInitialized && animScale > 0.01f;
+        final float activeWeight = isInLongPress ? 1.30f : 1.22f;
+        boolean anyChanged = false;
+        for (int a = 0; a < N; a++) {
+            final View v = getEntry(a).item.view;
+            final boolean isSel = (v instanceof GlassTabView) && ((GlassTabView) v).isTabSelected();
+            final float target = isSel ? activeWeight : 1f;
+            m3TargetWeights[a] = target;
+            if (!shouldAnimate) {
+                m3TabSprings[a].snapTo(target);
+            } else if (Math.abs(m3TabSprings[a].getValue() - target) > 0.002f || !m3TabSprings[a].isSettled()) {
+                anyChanged = true;
+            }
+        }
+        m3SpringsInitialized = true;
+        applyM3ConnectedWidths();
+        if (shouldAnimate && anyChanged && !m3SpringRunning) {
+            m3LastFrameNs = System.nanoTime();
+            m3SpringRunning = true;
+            postOnAnimation(m3SpringTick);
+        }
+    }
+
+    private void applyM3ConnectedWidths() {
+        final int N = getEntriesCount();
+        if (N <= 0) {
+            return;
+        }
+        ensureM3SpringArrays(N);
+        float baseTotalW = 0f;
+        float weightedTotal = 0f;
+        float startLeft = Float.MAX_VALUE;
+        for (int a = 0; a < N; a++) {
+            final RectF r = getEntry(a).getRectF();
+            final float w = Math.max(0f, r.width());
+            if (r.left < startLeft) {
+                startLeft = r.left;
+            }
+            baseTotalW += w;
+            weightedTotal += w * Math.max(0.70f, m3TabSprings[a].getValue());
+        }
+        if (baseTotalW <= 0.5f || weightedTotal <= 0.5f) {
+            return;
+        }
+        if (startLeft == Float.MAX_VALUE) {
+            startLeft = 0f;
+        }
+        final float norm = baseTotalW / weightedTotal;
+        float cursor = startLeft;
+        final int padLeft = getPaddingLeft();
+        for (int a = 0; a < N; a++) {
+            final ListAnimator.Entry<Holder> entry = getEntry(a);
+            final View view = entry.item.view;
+            final float baseW = Math.max(0f, entry.getRectF().width());
+            final float visW = baseW * Math.max(0.70f, m3TabSprings[a].getValue()) * norm;
+            view.setTranslationX((padLeft + cursor) - view.getLeft());
+            if (view instanceof GlassTabView) {
+                ((GlassTabView) view).setVisualWidth(visW);
+            }
+            cursor += visW;
+        }
+    }
+
     private void checkVisualWidth() {
+        if (isM3ConnectedMorphEnabled()) {
+            updateM3SpringTargets(false);
+            return;
+        }
         for (int a = 0, N = getEntriesCount(); a < N; a++) {
             final ListAnimator.Entry<Holder> entry = getEntry(a);
             final float width = entry.getRectF().width();
@@ -483,6 +639,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         if (changed && lagramCustomLayout && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             requestLayout();
+        } else if (changed && isM3ConnectedMorphEnabled()) {
+            updateM3SpringTargets(animated);
         }
     }
 
@@ -643,7 +801,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
             if (child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) continue;
 
-            if (x >= child.getLeft() && x <= child.getRight()
+            final float cLeft = child.getX();
+            final float cRight = cLeft + (child instanceof GlassTabView ? ((GlassTabView) child).getVisualWidth() : child.getWidth());
+            if (x >= cLeft && x <= cRight
                     && y >= child.getTop() && y <= child.getBottom()) {
                 return child;
             }
@@ -673,6 +833,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
 
         if (found != null) {
+            if (isM3ConnectedMorphEnabled() && found != m3LastHapticTab) {
+                m3LastHapticTab = found;
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            }
             lastLongSelectedView = found;
             setTabSelected(found, true);
 
@@ -723,9 +887,13 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         public boolean onLongPressRequestedAt(View view, float x, float y) {
             checkPivot(view, x, y);
             isInLongPress = true;
+            m3LastHapticTab = null;
             AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
-            setSkipDrawSelector(true);
+            if (!isM3ConnectedMorphEnabled()) {
+                setSkipDrawSelector(true);
+            }
             checkLongMove(x, y, true, false);
+            updateM3SpringTargets(true);
             invalidate();
             longTouchStart();
             return true;
@@ -748,7 +916,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             checkPivot(view, x, y);
             checkLongMove(x, y, false, true);
             isInLongPress = false;
-            AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+            m3LastHapticTab = null;
+            if (!isM3ConnectedMorphEnabled()) {
+                AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+            } else {
+                updateM3SpringTargets(true);
+            }
             if (lastLongSelectedView != null) {
                 lastLongSelectedView.performClick();
             }
@@ -762,7 +935,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             checkPivot(view, x, y);
             checkLongMove(x, y, false, true);
             isInLongPress = false;
-            AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+            m3LastHapticTab = null;
+            if (!isM3ConnectedMorphEnabled()) {
+                AndroidUtilities.runOnUIThread(restoreDrawSelector, 450);
+            } else {
+                updateM3SpringTargets(true);
+            }
             lastLongSelectedView = null;
             invalidate();
             longTouchEnd();
@@ -865,6 +1043,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+        removeCallbacks(m3SpringTick);
+        m3SpringRunning = false;
+        m3LastFrameNs = 0L;
+        m3LastHapticTab = null;
         selectedTabPositionOffsetX.cancel();
         selectedTabPositionX.cancel();
         scaleX.cancel();
@@ -994,6 +1176,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     private static float getCenterX(View v) {
-        return v.getX() + v.getWidth() * 0.5f;
+        final float w = v instanceof GlassTabView ? ((GlassTabView) v).getVisualWidth() : v.getWidth();
+        return v.getX() + w * 0.5f;
     }
 }

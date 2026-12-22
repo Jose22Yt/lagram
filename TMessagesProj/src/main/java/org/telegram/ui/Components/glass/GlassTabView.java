@@ -118,6 +118,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    public float getVisualWidth() {
+        return hasVisualWidth ? visualWidth : getWidth();
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -379,7 +383,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final float gapX = dpf2(2.2f);
-            final float gapY = dpf2(1.5f);
+            final float gapY = lerp(dpf2(2.4f), dpf2(0.4f), clampedSel);
             tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                     m3ConnectedRadii, tmpRectF.height(), isFirst, isLast, selectedFactor, dpf2(10f)
