@@ -513,6 +513,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private org.telegram.ui.lagram.LagramHeaderSearchPillView lagramHeaderSearchPill;
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
+    private final float[] optionsItemCornerRadii = new float[8];
+    private android.animation.ValueAnimator optionsItemCornerMorphAnimator;
+    private float optionsItemCornerMorphProgress = 0f;
     private boolean useLagramHeaderPills;
     private int lastOptionsBgColor;
     private boolean lastOptionsDark;
@@ -3055,6 +3058,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lagramHeaderSearchPill.cancelPressAnimation();
             lagramHeaderSearchPill = null;
         }
+        if (optionsItemCornerMorphAnimator != null) {
+            optionsItemCornerMorphAnimator.cancel();
+            optionsItemCornerMorphAnimator = null;
+        }
+        optionsItemCornerMorphProgress = 0f;
         optionsItemBlurredBackground = null;
         optionsItemSolidCircleBackground = null;
         optionsStyledOnce = false;
@@ -3209,6 +3217,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         communityPendingRequests = null;
         topPanelLayout = null;
         lagramHeaderSearchPill = null;
+        if (optionsItemCornerMorphAnimator != null) {
+            optionsItemCornerMorphAnimator.cancel();
+            optionsItemCornerMorphAnimator = null;
+        }
+        optionsItemCornerMorphProgress = 0f;
         optionsItemBlurredBackground = null;
         optionsItemSolidCircleBackground = null;
         optionsStyledOnce = false;
@@ -3470,8 +3483,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             if (useLagramHeaderPills) {
-                LinearLayout.LayoutParams optLp = LayoutHelper.createLinear(36, 36, Gravity.CENTER_VERTICAL, 5, 0, 4, 0);
+                LinearLayout.LayoutParams optLp = LayoutHelper.createLinear(38, 36, Gravity.CENTER_VERTICAL, 1, 0, 4, 0);
                 optionsItem.setLayoutParams(optLp);
+                optionsItem.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+                optionsItem.setClipToOutline(true);
+                optionsItem.setOnTouchListener((v, event) -> {
+                    final int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, true);
+                        animateOptionsItemCornerMorph(1f);
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, false);
+                        animateOptionsItemCornerMorph(0f);
+                    }
+                    return false;
+                });
             }
             optionsItem.setOnClickListener(v -> {
                 getContactsController().loadGlobalPrivacySetting();
@@ -5211,14 +5237,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (fragmentSearchField != null) {
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
         }
-        if (lagramHeaderSearchPill != null) {
-            lagramHeaderSearchPill.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(lagramHeaderSearchPill, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
-        }
-        if (useLagramHeaderPills && optionsItem != null) {
-            optionsItemBlurredBackground = iBlur3FactoryLiquidGlass.create(optionsItem, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
-            optionsItemBlurredBackground.setRadius(dp(18));
-            optionsItemBlurredBackground.setPadding(0);
-            optionsItemBlurredBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+        if (useLagramHeaderPills) {
             updateLagramHeaderPillsStyle();
         }
 
@@ -14225,51 +14244,96 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         updateLagramHeaderPillsStyle();
     }
 
+    private void applyOptionsItemConnectedRadii(float morph) {
+        optionsItemCornerMorphProgress = morph;
+        if (optionsItemSolidCircleBackground == null) {
+            return;
+        }
+        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                optionsItemCornerRadii,
+                dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP),
+                false,
+                true,
+                morph,
+                dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.CONNECTED_INNER_RADIUS_DP)
+        );
+        optionsItemSolidCircleBackground.setCornerRadii(optionsItemCornerRadii);
+    }
+
+    private void animateOptionsItemCornerMorph(float target) {
+        if (optionsItem == null || optionsItemSolidCircleBackground == null) {
+            return;
+        }
+        if (optionsItemCornerMorphAnimator != null) {
+            optionsItemCornerMorphAnimator.cancel();
+            optionsItemCornerMorphAnimator = null;
+        }
+        final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(optionsItem.getContext());
+        if (animScale <= 0.01f) {
+            applyOptionsItemConnectedRadii(target);
+            optionsItem.invalidate();
+            return;
+        }
+        final long duration = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.scaleDuration(
+                target > optionsItemCornerMorphProgress ? 110L : 260L,
+                optionsItem.getContext()
+        );
+        optionsItemCornerMorphAnimator = android.animation.ValueAnimator.ofFloat(optionsItemCornerMorphProgress, target);
+        optionsItemCornerMorphAnimator.setDuration(duration);
+        optionsItemCornerMorphAnimator.setInterpolator(
+                target > optionsItemCornerMorphProgress
+                        ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE
+                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT
+        );
+        optionsItemCornerMorphAnimator.addUpdateListener(anim -> {
+            applyOptionsItemConnectedRadii((Float) anim.getAnimatedValue());
+            if (optionsItem != null) {
+                optionsItem.invalidate();
+            }
+        });
+        optionsItemCornerMorphAnimator.start();
+    }
+
     private void updateLagramHeaderPillsStyle() {
         if (lagramHeaderSearchPill != null) {
             lagramHeaderSearchPill.updateColors();
         }
         if (useLagramHeaderPills && optionsItem != null) {
-            final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-            final boolean useGlassOrBlur = optionsItemBlurredBackground != null;
-            final int glassMode = !useGlassOrBlur ? 0 : (gs.isBlurEnabled ? 2 : 1);
-            final boolean isDark = Theme.isCurrentThemeDark();
+            final boolean isDark = resourceProvider != null
+                    ? resourceProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
-            final boolean expectedBgAttached = useGlassOrBlur
-                    ? optionsItem.getBackground() == optionsItemBlurredBackground
-                    : optionsItem.getBackground() == optionsItemSolidCircleBackground;
+            final int fillColor = m3.secondaryContainer(isDark);
+            final int iconColor = m3.onSurface(isDark);
+            final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17);
+            final boolean expectedBgAttached = optionsItem.getBackground() == optionsItemSolidCircleBackground;
             if (optionsStyledOnce
                     && expectedBgAttached
-                    && glassMode == lastOptionsGlassMode
                     && isDark == lastOptionsDark
-                    && bgColor == lastOptionsBgColor) {
+                    && styleKey == lastOptionsBgColor) {
                 return;
             }
             final boolean darkChanged = !optionsStyledOnce || isDark != lastOptionsDark;
             optionsStyledOnce = true;
-            lastOptionsGlassMode = glassMode;
+            lastOptionsGlassMode = 0;
             lastOptionsDark = isDark;
-            lastOptionsBgColor = bgColor;
+            lastOptionsBgColor = styleKey;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (optionsItem.getForeground() == null || darkChanged)) {
-                optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), 1));
+                optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), Theme.RIPPLE_MASK_ALL));
             }
-            if (useGlassOrBlur) {
-                optionsItemBlurredBackground.updateColors();
-                if (optionsItem.getBackground() != optionsItemBlurredBackground) {
-                    optionsItem.setBackground(optionsItemBlurredBackground);
-                }
-            } else {
-                if (optionsItemSolidCircleBackground == null) {
-                    optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
-                    optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                }
-                final int fillColor = BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
-                optionsItemSolidCircleBackground.setColor(fillColor);
-                optionsItemSolidCircleBackground.setStroke(0, 0);
-                if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
-                    optionsItem.setBackground(optionsItemSolidCircleBackground);
-                }
+            if (optionsItemSolidCircleBackground == null) {
+                optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
+                optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             }
+            optionsItemSolidCircleBackground.setColor(fillColor);
+            optionsItemSolidCircleBackground.setStroke(0, 0);
+            applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
+            if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
+                optionsItem.setBackground(optionsItemSolidCircleBackground);
+            }
+            optionsItem.setIconColor(iconColor);
             optionsItem.invalidate();
         }
     }

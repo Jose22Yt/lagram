@@ -1,8 +1,8 @@
 package org.telegram.ui.lagram;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.AndroidUtilities.dpf2;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -11,39 +11,40 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.animation.OvershootInterpolator;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.utils.glass.GlassEngine;
-import org.telegram.utils.glass.GlassSettings;
+import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 
 /**
  * Compact header search pill for Lagram's main screen.
- * Integrates natively with Lagram's Liquid Glass & Blur pipeline (BlurredBackgroundDrawable)
- * and falls back cleanly to a crisp solid elevated pill when Glass & Blur are disabled.
+ * Implements Android 16 Material 3 Expressive Connected Button Group (left piece):
+ * full-pill outer left corners, 10dp inner right corners facing the options button,
+ * live tonal surface synced with the active Telegram theme, and spring morphing
+ * scaled by Android's Window animation scale.
  */
 public class LagramHeaderSearchPillView extends LinearLayout {
 
     public static final int PILL_HEIGHT_DP = 36;
-    private static final CubicBezierInterpolator RELEASE_INTERPOLATOR = CubicBezierInterpolator.EASE_OUT_QUINT;
+    public static final int CONNECTED_INNER_RADIUS_DP = 10;
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final ImageView iconView;
     private final TextView hintView;
     private final GradientDrawable solidBackground;
-    private BlurredBackgroundDrawable blurredBackground;
+    private final float[] cornerRadii = new float[8];
+    private ValueAnimator cornerMorphAnimator;
+    private float cornerMorphProgress = 0f;
     private boolean pressedDown;
     private boolean suppressBackgroundDraw;
 
@@ -58,10 +59,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     }
 
     // Zero-alloc caches for repeated checkUi_searchFieldStyle() calls
-    private int lastIconColor = 0;
+    private int lastSurfaceColor = 0;
+    private int lastContentColor = 0;
     private int lastBgColor = 0;
     private boolean lastIsDark;
-    private int lastGlassMode = -1;
     private boolean hasStyledOnce;
 
     public LagramHeaderSearchPillView(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -70,14 +71,17 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
-        setPadding(dp(12), 0, dp(14), 0);
+        setPadding(dp(13), 0, dp(14), 0);
         setClickable(true);
         setFocusable(true);
         setContentDescription(LocaleController.getString(R.string.Search));
 
         solidBackground = new GradientDrawable();
         solidBackground.setShape(GradientDrawable.RECTANGLE);
-        solidBackground.setCornerRadius(dp(PILL_HEIGHT_DP / 2f));
+        applyConnectedRadii(0f);
+        setBackground(solidBackground);
+        setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+        setClipToOutline(true);
 
         iconView = new ImageView(context);
         iconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
@@ -96,55 +100,81 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         updateColors();
     }
 
-    public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
-        this.blurredBackground = drawable;
-        if (blurredBackground != null) {
-            blurredBackground.setRadius(dp(PILL_HEIGHT_DP / 2f));
-            blurredBackground.setPadding(0);
-            blurredBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
+    private void applyConnectedRadii(float morph) {
+        cornerMorphProgress = morph;
+        LagramMaterial3Expressive.fillConnectedGroupRadii(
+                cornerRadii,
+                dp(PILL_HEIGHT_DP),
+                true,
+                false,
+                morph,
+                dp(CONNECTED_INNER_RADIUS_DP)
+        );
+        solidBackground.setCornerRadii(cornerRadii);
+    }
+
+    private void animateCornerMorph(float target) {
+        if (cornerMorphAnimator != null) {
+            cornerMorphAnimator.cancel();
+            cornerMorphAnimator = null;
         }
+        final float animScale = LagramMaterial3Expressive.getAnimationScale(getContext());
+        if (animScale <= 0.01f) {
+            applyConnectedRadii(target);
+            invalidate();
+            return;
+        }
+        final long duration = LagramMaterial3Expressive.scaleDuration(target > cornerMorphProgress ? 110L : 260L, getContext());
+        cornerMorphAnimator = ValueAnimator.ofFloat(cornerMorphProgress, target);
+        cornerMorphAnimator.setDuration(duration);
+        cornerMorphAnimator.setInterpolator(
+                target > cornerMorphProgress
+                        ? LagramMaterial3Expressive.EMPHASIZED_DECELERATE
+                        : LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT
+        );
+        cornerMorphAnimator.addUpdateListener(anim -> {
+            applyConnectedRadii((Float) anim.getAnimatedValue());
+            invalidate();
+        });
+        cornerMorphAnimator.start();
+    }
+
+    public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
+        // M3E Connected Button Group uses tonal solidBackground synced live with the active Telegram theme.
         hasStyledOnce = false;
         updateColors();
     }
 
     public void updateColors() {
-        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
-        final int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider);
-        final GlassSettings gs = GlassEngine.getCurrentGlassSettings();
-        final boolean useGlassOrBlur = blurredBackground != null;
-        final int glassMode = !useGlassOrBlur ? 0 : (gs.isBlurEnabled ? 2 : 1);
+        final LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
+        final int surfaceColor = m3.surfaceContainerHigh(isDark);
+        final int contentColor = m3.onSurfaceVariant(isDark);
 
         if (hasStyledOnce
-                && iconColor == lastIconColor
+                && surfaceColor == lastSurfaceColor
+                && contentColor == lastContentColor
                 && bgColor == lastBgColor
-                && isDark == lastIsDark
-                && glassMode == lastGlassMode) {
+                && isDark == lastIsDark) {
             return;
         }
         hasStyledOnce = true;
         lastIsDark = isDark;
         lastBgColor = bgColor;
-        lastGlassMode = glassMode;
+        lastSurfaceColor = surfaceColor;
 
-        if (iconColor != lastIconColor) {
-            lastIconColor = iconColor;
-            iconView.setColorFilter(new PorterDuffColorFilter(ColorUtils.setAlphaComponent(iconColor, 215), PorterDuff.Mode.SRC_IN));
+        if (contentColor != lastContentColor) {
+            lastContentColor = contentColor;
+            iconView.setColorFilter(new PorterDuffColorFilter(contentColor, PorterDuff.Mode.SRC_IN));
+            hintView.setTextColor(contentColor);
         }
-        hintView.setTextColor(ColorUtils.setAlphaComponent(iconColor, isDark ? 150 : 140));
 
-        if (useGlassOrBlur) {
-            blurredBackground.updateColors();
-            if (getBackground() != blurredBackground) {
-                setBackground(blurredBackground);
-            }
-        } else {
-            final int fillColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false);
-            solidBackground.setColor(fillColor);
-            solidBackground.setStroke(0, 0);
-            if (getBackground() != solidBackground) {
-                setBackground(solidBackground);
-            }
+        solidBackground.setColor(surfaceColor);
+        solidBackground.setStroke(0, 0);
+        applyConnectedRadii(cornerMorphProgress);
+        if (getBackground() != solidBackground) {
+            setBackground(solidBackground);
         }
         if (getBackground() != null) {
             getBackground().setAlpha(suppressBackgroundDraw ? 0 : 255);
@@ -158,6 +188,11 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     public void cancelPressAnimation() {
         pressedDown = false;
+        if (cornerMorphAnimator != null) {
+            cornerMorphAnimator.cancel();
+            cornerMorphAnimator = null;
+        }
+        applyConnectedRadii(0f);
         animate().cancel();
         setScaleX(1f);
         setScaleY(1f);
@@ -191,7 +226,6 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         );
     }
 
-
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!isEnabled() || !isClickable()) {
@@ -200,22 +234,12 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         final int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             pressedDown = true;
-            animate().cancel();
-            animate()
-                    .scaleX(0.96f)
-                    .scaleY(0.96f)
-                    .setDuration(100)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT)
-                    .start();
+            LagramMaterial3Expressive.animateTabPress(this, true);
+            animateCornerMorph(1f);
         } else if (pressedDown && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
             pressedDown = false;
-            animate().cancel();
-            animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(180)
-                    .setInterpolator(RELEASE_INTERPOLATOR)
-                    .start();
+            LagramMaterial3Expressive.animateTabPress(this, false);
+            animateCornerMorph(0f);
         }
         return super.onTouchEvent(event);
     }
