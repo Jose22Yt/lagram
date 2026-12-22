@@ -1371,7 +1371,7 @@ public class ViewPagerFixed extends FrameLayout {
             public void setPressed(boolean pressed) {
                 boolean wasPressed = isPressed();
                 super.setPressed(pressed);
-                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE && wasPressed != pressed) {
+                if (isM3EConnectedTabs() && wasPressed != pressed) {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
                 }
             }
@@ -1438,7 +1438,7 @@ public class ViewPagerFixed extends FrameLayout {
                     unreadOtherKey = Theme.key_chats_tabUnreadActiveBackground;
                 }
 
-                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                if (isM3EConnectedTabs()) {
                     final float activeProgress;
                     if (animatingIndicator || manualScrollingToId != -1) {
                         if (currentTab.id == id1) {
@@ -1595,6 +1595,10 @@ public class ViewPagerFixed extends FrameLayout {
         private TabsViewDelegate delegate;
 
         private int selectorType;
+
+        private boolean isM3EConnectedTabs() {
+            return selectorType == SELECTOR_TYPE_BUBBLE_STYLE || selectorType == 9 || selectorType == 10;
+        }
         private int currentPosition;
         private int selectedTabId = -1;
         private int allTabsWidth;
@@ -1660,7 +1664,7 @@ public class ViewPagerFixed extends FrameLayout {
                 if (dt > 17) {
                     dt = 17;
                 }
-                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                if (isM3EConnectedTabs()) {
                     final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
                     if (animScale <= 0.01f) {
                         animationTime = 1.0f;
@@ -1757,7 +1761,7 @@ public class ViewPagerFixed extends FrameLayout {
                 ((DefaultItemAnimator) listView.getItemAnimator()).setDelayAnimations(false);
             }
 
-            if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+            if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE || tabsSelectorType == 9 || tabsSelectorType == 10) {
                 listView.setSelectorType(9);
                 listView.setSelectorRadius(0);
                 listView.setClipChildren(false);
@@ -1770,7 +1774,7 @@ public class ViewPagerFixed extends FrameLayout {
                     listView.setSelectorRadius(6);
                 }
             }
-            if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+            if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE || tabsSelectorType == 9 || tabsSelectorType == 10) {
                 listView.setSelectorDrawableColor(0);
             } else {
                 ThemeBind.listSelectorColor(listView, selectorColorKey, resourcesProvider);
@@ -1826,7 +1830,7 @@ public class ViewPagerFixed extends FrameLayout {
                 if (preTabClick != null && preTabClick.run(tabView.currentTab.id, position)) {
                     return;
                 }
-                if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                if (isM3EConnectedTabs()) {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playTabTapSpring(tabView, null);
                 }
                 scrollToTab(tabView.currentTab.id, position);
@@ -2139,11 +2143,8 @@ public class ViewPagerFixed extends FrameLayout {
                 }
                 indicatorX += listView.getX();
                 if (indicatorWidth != 0) {
-                    if (selectorType == 9 || selectorType == 10) {
-                        selectorPaint.setColor(Theme.multAlpha(textPaint.getColor(), .15f));
-                        final float cy = height / 2f, h = dp(26);
-                        AndroidUtilities.rectTmp.set(indicatorX - dp(12), cy - h / 2f, indicatorX + indicatorWidth + dp(12), cy + h / 2f);
-                        canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.rectTmp.height() / 2f, AndroidUtilities.rectTmp.height() / 2f, selectorPaint);
+                    if (isM3EConnectedTabs()) {
+                        // Drawn directly per-tab as an M3E Connected Button Group morphing pill in TabView.onDraw
                     } else {
                         lastDrawnIndicatorX = indicatorX;
                         lastDrawnIndicatorW = indicatorWidth;

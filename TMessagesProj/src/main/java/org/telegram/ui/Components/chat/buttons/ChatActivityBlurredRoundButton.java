@@ -60,6 +60,15 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     }
 
     @Override
+    public void setPressed(boolean pressed) {
+        boolean wasPressed = isPressed();
+        super.setPressed(pressed);
+        if (wasPressed != pressed) {
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
+        }
+    }
+
+    @Override
     public void draw(@NonNull Canvas canvas) {
         backgroundDrawable.draw(canvas);
         super.draw(canvas);
@@ -106,9 +115,11 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         if (imageView == null) {
             return;
         }
-        if (org.telegram.messenger.LagramConfig.ios27BottomBar && backgroundDrawable != null) {
-            boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            color = night ? 0xffd1d1d2 : 0xff303834;
+        if (backgroundDrawable != null) {
+            boolean night = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            color = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurface(night);
         }
         appliedIconColor = color;
 

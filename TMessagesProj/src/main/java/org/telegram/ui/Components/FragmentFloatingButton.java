@@ -69,36 +69,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         setAnimatedVisibility(progressView, 0);
 
-        ScaleStateListAnimator.apply(this);
         if (!isSubButton) {
             setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
             setTranslationZ(dpf2(0.5f));
-        }
-
-        if (isSubButton) {
-            iBlur3ColorProviderTabs = new BlurredBackgroundColorProviderThemed(null, Theme.key_dialogBackground) {
-                @Override
-                public int getStrokeColorTop() {
-                    return isDark() ? 0x46FFFFFF : 0xFFFFFFFF;
-                }
-
-                @Override
-                public int getStrokeColorBottom() {
-                    return isDark() ? 0x32FFFFFF : 0xE6FFFFFF;
-                }
-
-                @Override
-                public int getShadowColor() {
-                    return isDark() ? 0x30000000 : 0x24000000;
-                }
-            };
-            iBlur3SourceColor = new GlassSourceColor();
-            iBlur3Background = new BlurredBackgroundDrawable(iBlur3SourceColor);
-            iBlur3Background.setColorProvider(iBlur3ColorProviderTabs);
-            iBlur3Background.setStrokeWidth(dpf2(0.75f), dpf2(0.65f));
-            iBlur3Background.setRadius(dp(18));
-            iBlur3Background.setPadding(dp(5.66f));
-            iBlur3Background.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
         }
 
         updateColors();
@@ -162,35 +135,42 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         }
         final boolean recolorBackground = themedBackground != null && getBackground() == themedBackground;
         if (isSubButton) {
-            final int iconColor = Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider);
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int iconColor = m3.onSurface(isDark);
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
-            progressView.setProgressColor(Theme.getColor(Theme.key_actionBarDefaultIcon, resourcesProvider));
-
-            if (iBlur3SourceColor != null) {
-                iBlur3SourceColor.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            }
-            if (iBlur3ColorProviderTabs != null) {
-                iBlur3ColorProviderTabs.updateColors();
-            }
-            if (iBlur3Background != null) {
-                iBlur3Background.updateColors();
+            progressView.setProgressColor(iconColor);
+            final int color = m3.secondaryContainer(isDark);
+            final int pressedColor = androidx.core.graphics.ColorUtils.blendARGB(color, isDark ? 0xFFFFFFFF : 0xFF000000, 0.14f);
+            if (!themedM3Active || !recolorBackground) {
+                themedM3Active = true;
+                themedBackgroundColor = color;
+                themedBackgroundPressedColor = pressedColor;
+                final int rad = dp(15);
+                setClipToOutline(true);
+                setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+                    }
+                });
+                setTranslationZ(dp(3));
+                setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
+            } else if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
+                themedBackgroundColor = color;
+                themedBackgroundPressedColor = pressedColor;
+                Theme.setSelectorDrawableColor(themedBackground, color, false);
+                Theme.setSelectorDrawableColor(themedBackground, pressedColor, true);
+                themedBackground.invalidateSelf();
             }
             invalidate();
-
-            int rad = dp(18);
-            int pressedColor = Theme.getColor(Theme.key_listSelector, resourcesProvider);
-            if (recolorBackground) {
-                if (pressedColor != themedBackgroundPressedColor) {
-                    themedBackgroundPressedColor = pressedColor;
-                    Theme.setSelectorDrawableColor(themedBackground, pressedColor, true);
-                }
-            } else {
-                setBackground(themedBackground = Theme.createInsetRoundRectDrawable(themedBackgroundPressedColor = pressedColor, rad, dp(6)));
-            }
         } else {
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final int iconColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
@@ -265,6 +245,15 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         super.onSizeChanged(w, h, oldw, oldh);
         if (iBlur3Background != null) {
             iBlur3Background.setBounds(0, 0, w, h);
+        }
+    }
+
+    @Override
+    public void setPressed(boolean pressed) {
+        boolean wasPressed = isPressed();
+        super.setPressed(pressed);
+        if (wasPressed != pressed) {
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
         }
     }
 

@@ -706,47 +706,66 @@ public class FiltersView extends RecyclerListView implements Theme.Colorable {
 
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            titleView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 36, 0, 14, 0));
             updateColors();
         }
 
         @Override
+        public void setPressed(boolean pressed) {
+            boolean wasPressed = isPressed();
+            super.setPressed(pressed);
+            if (wasPressed != pressed) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
+            }
+        }
+
+        @Override
         public void updateColors() {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int chipBg = m3.secondaryContainer(isDark);
+            final int chipText = m3.onSurface(isDark);
+            final int badgeBg = m3.m3Accent(isDark);
+            final int badgeIcon = m3.onM3Accent(isDark);
             if (getBackground() instanceof ShapeDrawable) {
-                Theme.setDrawableColor(getBackground(), getThemedColor(Theme.key_groupcreate_spanBackground));
+                Theme.setDrawableColor(getBackground(), chipBg);
                 invalidate();
             } else {
-                setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(28), getThemedColor(Theme.key_groupcreate_spanBackground)));
+                setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(28), chipBg));
             }
             if (titleView != null) {
-                titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                titleView.setTextColor(chipText);
             }
             if (thumbDrawable != null && data != null) {
-                if (data.filterType == FILTER_TYPE_ARCHIVE) {
-                    Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_addButton), false);
-                    Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_buttonText), true);
-                } else {
-                    Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_addButton), false);
-                    Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_buttonText), true);
-                }
+                Theme.setCombinedDrawableColor(thumbDrawable, badgeBg, false);
+                Theme.setCombinedDrawableColor(thumbDrawable, badgeIcon, true);
             }
         }
 
         public void setData(MediaFilterData data) {
             this.data = data;
             avatarImageView.getImageReceiver().clearImage();
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             if (data.filterType == FILTER_TYPE_ARCHIVE) {
                 thumbDrawable = Theme.createCircleDrawableWithIcon(AndroidUtilities.dp(32), R.drawable.chats_archive);
                 thumbDrawable.setIconSize(AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-                Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_addButton), false);
-                Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_buttonText), true);
+                Theme.setCombinedDrawableColor(thumbDrawable, m3.m3Accent(isDark), false);
+                Theme.setCombinedDrawableColor(thumbDrawable, m3.onM3Accent(isDark), true);
                 avatarImageView.setImageDrawable(thumbDrawable);
                 titleView.setText(data.title);
                 return;
             }
             thumbDrawable = Theme.createCircleDrawableWithIcon(AndroidUtilities.dp(32), data.iconResFilled);
-            Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_addButton), false);
-            Theme.setCombinedDrawableColor(thumbDrawable, getThemedColor(Theme.key_featuredStickers_buttonText), true);
+            Theme.setCombinedDrawableColor(thumbDrawable, m3.m3Accent(isDark), false);
+            Theme.setCombinedDrawableColor(thumbDrawable, m3.onM3Accent(isDark), true);
             if (data.filterType == FILTER_TYPE_CHAT) {
                 if (data.chat instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) data.chat;

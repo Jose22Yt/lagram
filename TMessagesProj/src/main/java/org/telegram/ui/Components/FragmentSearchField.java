@@ -196,27 +196,19 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         }
         canvas.save();
         if (!suppressBackgroundDraw) {
-            final int fallbackAlpha = blurredBackgroundDrawable == null ? 255 : (255 - blurredBackgroundDrawable.getAlpha());
-            if (fallbackAlpha > 0) {
-                final int l = getPaddingLeft();
-                final int t = getPaddingTop();
-                final int r = getWidth() - getPaddingRight();
-                final int b = getHeight() - getPaddingBottom();
-                if (r > l && b > t) {
-                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                    AndroidUtilities.rectTmp.set(l, t, r, b);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
-                            null, canvas, AndroidUtilities.rectTmp, dp(20),
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, fallbackAlpha);
-                }
-            }
-            if (blurredBackgroundDrawable != null) {
-                blurredBackgroundDrawable.setBounds(
-                        getPaddingLeft() - dp(4),
-                        getPaddingTop() - dp(4),
-                        getWidth() - getPaddingRight() + dp(4),
-                        (getHeight() - getPaddingBottom()) + dp(4));
-                blurredBackgroundDrawable.draw(canvas);
+            final int l = getPaddingLeft();
+            final int t = getPaddingTop();
+            final int r = getWidth() - getPaddingRight();
+            final int b = getHeight() - getPaddingBottom();
+            if (r > l && b > t) {
+                final boolean isDark = resourcesProvider != null
+                        ? resourcesProvider.isDark()
+                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                final float rad = (b - t) / 2f;
+                AndroidUtilities.rectTmp.set(l, t, r, b);
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawSurface(
+                        canvas, AndroidUtilities.rectTmp, rad,
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
             }
         }
         super.dispatchDraw(canvas);
@@ -316,12 +308,17 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             }
             bg.setAlpha(255 - blurredBackgroundDrawable.getAlpha());
         }
-        searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
-        closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        final int m3OnSurface = m3.onSurface(isDark);
+        final int m3OnSurfaceVariant = m3.onSurfaceVariant(isDark);
+        final int m3Accent = m3.m3Accent(isDark);
+        searchIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
+        closeIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
         closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-        editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
-        editText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-        editText.setCursorColor(getThemedColor(Theme.key_groupcreate_cursor));
+        editText.setHintTextColor(m3OnSurfaceVariant);
+        editText.setTextColor(m3OnSurface);
+        editText.setCursorColor(m3Accent);
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
