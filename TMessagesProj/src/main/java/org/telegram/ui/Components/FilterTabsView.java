@@ -785,10 +785,12 @@ public class FilterTabsView extends FrameLayout {
                         counterPaint.setStyle(Paint.Style.FILL);
                         if (isM3ConnectedFolder) {
                             final int idleB = m3.m3Accent(isDarkM3);
-                            final int activeB = isDarkM3 ? 0xFFFFFFFF : m3.surface(isDarkM3);
+                            final int idleT = m3.onM3Accent(isDarkM3);
+                            final int activeB = m3.onM3Accent(isDarkM3);
+                            final int activeT = m3.m3Accent(isDarkM3);
                             counterPaint.setColor(ColorUtils.blendARGB(idleB, activeB, lagramActiveProgress));
                             canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
-                            textCounterPaint.setColor(m3.onM3Accent(isDarkM3));
+                            textCounterPaint.setColor(ColorUtils.blendARGB(idleT, activeT, lagramActiveProgress));
                         } else {
                             counterPaint.setColor(ColorUtils.blendARGB(lagramCachedIdleBadgeBg, lagramCachedActiveBadgeBg, lagramActiveProgress));
                             canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);

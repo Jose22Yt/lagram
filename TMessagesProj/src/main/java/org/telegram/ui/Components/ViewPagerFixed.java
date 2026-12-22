@@ -1523,17 +1523,33 @@ public class ViewPagerFixed extends FrameLayout {
                 }
 
                 if (counterText != null || currentTab.id != Integer.MAX_VALUE && (isEditing || editingStartAnimationProgress != 0)) {
-                    textCounterPaint.setColor(Theme.getColor(backgroundColorKey, resourcesProvider));
-                    if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {
-                        int color1 = Theme.getColor(unreadKey, resourcesProvider);
-                        if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                            int color3 = Theme.getColor(unreadOtherKey, resourcesProvider);
-                            counterPaint.setColor(ColorUtils.blendARGB(color3, color1, animatingIndicatorProgress));
+                    if (isM3EConnectedTabs()) {
+                        final float m3ActP;
+                        if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                            m3ActP = currentTab.id == id1 ? animatingIndicatorProgress : (1.0f - animatingIndicatorProgress);
                         } else {
-                            counterPaint.setColor(color1);
+                            m3ActP = currentTab.id == id1 ? 1.0f : 0.0f;
                         }
+                        final boolean isDarkC = resourcesProvider != null
+                                ? resourcesProvider.isDark()
+                                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3c =
+                                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                        counterPaint.setColor(ColorUtils.blendARGB(m3c.m3Accent(isDarkC), m3c.onM3Accent(isDarkC), m3ActP));
+                        textCounterPaint.setColor(ColorUtils.blendARGB(m3c.onM3Accent(isDarkC), m3c.m3Accent(isDarkC), m3ActP));
                     } else {
-                        counterPaint.setColor(textPaint.getColor());
+                        textCounterPaint.setColor(Theme.getColor(backgroundColorKey, resourcesProvider));
+                        if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {
+                            int color1 = Theme.getColor(unreadKey, resourcesProvider);
+                            if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                                int color3 = Theme.getColor(unreadOtherKey, resourcesProvider);
+                                counterPaint.setColor(ColorUtils.blendARGB(color3, color1, animatingIndicatorProgress));
+                            } else {
+                                counterPaint.setColor(color1);
+                            }
+                        } else {
+                            counterPaint.setColor(textPaint.getColor());
+                        }
                     }
 
                     int x = textX + currentTab.titleWidth + dp(6);

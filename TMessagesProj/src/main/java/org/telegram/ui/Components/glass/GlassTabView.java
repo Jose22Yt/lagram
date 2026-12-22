@@ -484,9 +484,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                     final int idleBg = m3.m3Accent(isDarkM3);
-                    final int activeBg = isDarkM3 ? 0xFFFFFFFF : m3.surface(isDarkM3);
+                    final int idleText = m3.onM3Accent(isDarkM3);
+                    final int activeBg = m3.onM3Accent(isDarkM3);
+                    final int activeText = m3.m3Accent(isDarkM3);
                     paintCounterBackground.setColor(ColorUtils.blendARGB(idleBg, activeBg, clampedSel));
-                    counter.setTextColor(m3.onM3Accent(isDarkM3));
+                    counter.setTextColor(ColorUtils.blendARGB(idleText, activeText, clampedSel));
                 } else {
                     final boolean invertSolidBadge = lagramCustomStyle
                             && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
