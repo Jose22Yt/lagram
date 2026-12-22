@@ -506,7 +506,8 @@ public final class LagramSettingsComponents {
                         return;
                     }
                     final long elapsed = android.os.SystemClock.uptimeMillis() - animStartMs;
-                    final float raw = Math.min(1f, Math.max(0f, elapsed / 260f));
+                    final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
+                    final float raw = animScale <= 0.01f ? 1f : Math.min(1f, Math.max(0f, elapsed / (260f * animScale)));
                     final float eased = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT.getInterpolation(raw);
                     progress = animFrom + (animTo - animFrom) * eased;
                     invalidate();
