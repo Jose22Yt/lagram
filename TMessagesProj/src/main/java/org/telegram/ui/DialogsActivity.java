@@ -14281,7 +14281,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         final long duration = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.scaleDuration(
-                target > optionsItemCornerMorphProgress ? 110L : 260L,
+                target > optionsItemCornerMorphProgress ? 90L : 190L,
                 optionsItem.getContext()
         );
         optionsItemCornerMorphAnimator = android.animation.ValueAnimator.ofFloat(optionsItemCornerMorphProgress, target);
@@ -14289,7 +14289,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         optionsItemCornerMorphAnimator.setInterpolator(
                 target > optionsItemCornerMorphProgress
                         ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE
-                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT
+                        : org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA
         );
         optionsItemCornerMorphAnimator.addUpdateListener(anim -> {
             applyOptionsItemConnectedRadii((Float) anim.getAnimatedValue());

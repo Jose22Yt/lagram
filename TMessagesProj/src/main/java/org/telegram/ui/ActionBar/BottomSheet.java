@@ -55,6 +55,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.math.MathUtils;
 import androidx.core.view.NestedScrollingParent;
 import androidx.core.view.NestedScrollingParentHelper;
 import androidx.core.view.ViewCompat;
@@ -174,7 +175,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         @Override
         public void setAlpha(int alpha) {
-            bgPaint.setAlpha(alpha);
+            bgPaint.setAlpha(MathUtils.clamp(alpha, 0, 255));
             invalidateSelf();
         }
 
@@ -1952,24 +1953,53 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             });
             currentSheetAnimation = new AnimatorSet();
             ArrayList<Animator> animators = new ArrayList<>();
-            animators.add(ObjectAnimator.ofFloat(containerView, View.TRANSLATION_X, 0));
-            animators.add(ObjectAnimator.ofFloat(containerView, View.ALPHA, 1f));
+            final ObjectAnimator txAnim = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_X, 0);
+            final ObjectAnimator alphaAnim = ObjectAnimator.ofFloat(containerView, View.ALPHA, 1f);
             final ObjectAnimator anim = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, 0);
             anim.addUpdateListener(a -> onContainerViewTranslation());
+            final ObjectAnimator dimAnim = ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, dimBehind ? dimBehindAlpha : 0);
+            final ArrayList<Animator> extraAnimators = new ArrayList<>();
+            appendOpenAnimator(true, extraAnimators);
+            animators.add(txAnim);
+            animators.add(alphaAnim);
             animators.add(anim);
-            animators.add(ObjectAnimator.ofInt(backDrawable, AnimationProperties.COLOR_DRAWABLE_ALPHA, dimBehind ? dimBehindAlpha : 0));
+            animators.add(dimAnim);
             animators.add(navigationBarAnimation);
-            appendOpenAnimator(true, animators);
+            animators.addAll(extraAnimators);
             currentSheetAnimation.playTogether(animators);
             if (transitionFromRight) {
-                currentSheetAnimation.setDuration(250);
-                currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
+                for (Animator a : animators) {
+                    if (a != null) {
+                        a.setDuration(250);
+                        a.setInterpolator((a == alphaAnim || a == dimAnim || a == navigationBarAnimation)
+                                ? org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA
+                                : openInterpolator);
+                    }
+                }
             } else {
-                currentSheetAnimation.setDuration(openDuration);
-                currentSheetAnimation.setInterpolator(openInterpolator);
+                for (Animator a : extraAnimators) {
+                    if (a != null) {
+                        a.setDuration(openDuration);
+                        a.setInterpolator(openInterpolator);
+                    }
+                }
+                txAnim.setDuration(openDuration);
+                txAnim.setInterpolator(openInterpolator);
+                if (navigationBarAnimation != null) {
+                    navigationBarAnimation.setDuration(openDuration);
+                    navigationBarAnimation.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                }
+                alphaAnim.setDuration(openDuration);
+                alphaAnim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                dimAnim.setDuration(openDuration);
+                dimAnim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                // Avoid exposing a bottom-edge gap from LagramMotion.PANEL's negative TRANSLATION_Y
+                // overshoot (~-37.8dp at -7.56%), since ContainerView.drawNavigationBar clamps
+                // translation >= 0 and sheet subclasses lack a >=40dp bottom bleed.
+                anim.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.PANEL_DURATION_MS);
+                anim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
             }
             currentSheetAnimation.setStartDelay(waitingKeyboard ? 0 : 20);
-            currentSheetAnimation.setInterpolator(openInterpolator);
             int finalAccount = currentAccount;
             notificationsLocker.lock();
             currentSheetAnimation.addListener(new AnimatorListenerAdapter() {

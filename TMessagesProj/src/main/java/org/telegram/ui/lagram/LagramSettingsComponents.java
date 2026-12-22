@@ -507,8 +507,8 @@ public final class LagramSettingsComponents {
                     }
                     final long elapsed = android.os.SystemClock.uptimeMillis() - animStartMs;
                     final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
-                    final float raw = animScale <= 0.01f ? 1f : Math.min(1f, Math.max(0f, elapsed / (260f * animScale)));
-                    final float eased = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT.getInterpolation(raw);
+                    final float raw = animScale <= 0.01f ? 1f : Math.min(1f, Math.max(0f, elapsed / ((float) org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS * animScale)));
+                    final float eased = org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO.getInterpolation(raw);
                     progress = animFrom + (animTo - animFrom) * eased;
                     invalidate();
                     if (raw >= 1f) {
@@ -637,7 +637,7 @@ public final class LagramSettingsComponents {
                 }
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
-                float iconSpace = drawCheck ? dp(14) * progress : 0f;
+                float iconSpace = drawCheck ? dp(14) * colorP : 0f;
                 float maxTextW = Math.max(dp(16), w - dp(8) - iconSpace);
                 if (cachedEllipsizeWidth != maxTextW) {
                     cachedEllipsizeWidth = maxTextW;
@@ -650,10 +650,11 @@ public final class LagramSettingsComponents {
                 float startX = (w - totalW) / 2f;
 
                 if (drawCheck) {
-                    float cx = startX + dp(5) * progress;
+                    float cx = startX + dp(5) * colorP;
                     float cy = h / 2f;
+                    final float checkScale = Math.max(0f, progress);
                     canvas.save();
-                    canvas.scale(progress, progress, cx, cy);
+                    canvas.scale(checkScale, checkScale, cx, cy);
                     checkPaint.setColor(textColor);
                     checkPath.rewind();
                     checkPath.moveTo(cx - dp(4.0f), cy + dp(0.2f));

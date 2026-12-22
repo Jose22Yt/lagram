@@ -1957,8 +1957,16 @@ public class ViewPagerFixed extends FrameLayout {
                     delegate.onPageScrolled(progress);
                 }
             });
-            tabsAnimator.setDuration(250);
-            tabsAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
+            if (isM3EConnectedTabs()) {
+                tabsAnimator.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.scaleDuration(
+                        org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS,
+                        getContext()
+                ));
+                tabsAnimator.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+            } else {
+                tabsAnimator.setDuration(250);
+                tabsAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
+            }
             tabsAnimator.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {

@@ -521,7 +521,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     next[i] = m3TabSprings[i];
                     nextTargets[i] = m3TargetWeights[i];
                 } else {
-                    next[i] = new org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.M3ESpring(480f, 0.58f);
+                    next[i] = org.telegram.ui.Components.blur3.drawable.LagramMotion.makeSpring(
+                            org.telegram.ui.Components.blur3.drawable.LagramMotion.TIER_MICRO);
                     next[i].snapTo(1f);
                     nextTargets[i] = 1f;
                 }

@@ -25,6 +25,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 
 /**
  * Compact header search pill for Lagram's main screen.
@@ -100,7 +101,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     }
 
     private void applyConnectedRadii(float morph) {
-        cornerMorphProgress = morph;
+        cornerMorphProgress = LagramMotion.clamp01(morph);
         if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             final float fullR = dp(PILL_HEIGHT_DP) * 0.5f;
             for (int i = 0; i < 8; i++) {
@@ -133,13 +134,14 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             invalidate();
             return;
         }
-        final long duration = LagramMaterial3Expressive.scaleDuration(target > cornerMorphProgress ? 110L : 260L, getContext());
+        final long duration = LagramMaterial3Expressive.scaleDuration(
+                target > cornerMorphProgress ? 90L : 190L, getContext());
         cornerMorphAnimator = ValueAnimator.ofFloat(cornerMorphProgress, target);
         cornerMorphAnimator.setDuration(duration);
         cornerMorphAnimator.setInterpolator(
                 target > cornerMorphProgress
                         ? LagramMaterial3Expressive.EMPHASIZED_DECELERATE
-                        : LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT
+                        : LagramMotion.ALPHA
         );
         cornerMorphAnimator.addUpdateListener(anim -> {
             applyConnectedRadii((Float) anim.getAnimatedValue());

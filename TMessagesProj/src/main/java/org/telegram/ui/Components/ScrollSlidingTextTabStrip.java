@@ -134,22 +134,26 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 return;
             }
             long newTime = SystemClock.elapsedRealtime();
-            long dt = (newTime - lastAnimationTime);
-            if (dt > 17) {
-                dt = 17;
+            if (lastAnimationTime == 0) {
+                lastAnimationTime = newTime;
             }
+            long dt = Math.max(0, Math.min(newTime - lastAnimationTime, 50));
+            lastAnimationTime = newTime;
             final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
             if (animScale <= 0.01f) {
                 animationTime = 1.0f;
             } else {
-                animationTime += dt / (Math.max(160f, (float) animationDuration) * animScale);
+                final float baseDurationMs = animationDuration > 0
+                        ? Math.max(160f, (float) animationDuration)
+                        : (float) org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS;
+                animationTime += dt / (baseDurationMs * animScale);
             }
             setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(Math.min(1.0f, animationTime)));
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
             if (animationTime < 1.0f) {
-                AndroidUtilities.runOnUIThread(animationRunnable);
+                postOnAnimation(animationRunnable);
             } else {
                 animatingIndicator = false;
                 setEnabled(true);
@@ -642,7 +646,9 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             tab.setTypeface(AndroidUtilities.bold());
             tab.setPadding(dp(16), 0, dp(16), 0);
             tab.setOnClickListener(v -> {
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(tabsContainer, v, null);
+                if (v != tabsContainer.getChildAt(currentPosition)) {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(tabsContainer, v, null);
+                }
                 scrollTo(id, tabsContainer.indexOfChild(v), v);
             });
             tab.setOnLongClickListener(v -> {
@@ -676,11 +682,12 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         selectedTabId = pageId;
 
         if (animatingIndicator) {
-            AndroidUtilities.cancelRunOnUIThread(animationRunnable);
+            removeCallbacks(animationRunnable);
             animatingIndicator = false;
         }
 
         animationTime = 0;
+        lastAnimationTime = SystemClock.elapsedRealtime();
         animatingIndicator = true;
         animateIndicatorStartX = indicatorX;
         animateIndicatorStartWidth = indicatorWidth;
@@ -692,7 +699,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         }
         setEnabled(false);
 
-        AndroidUtilities.runOnUIThread(animationRunnable, 16);
+        postOnAnimation(animationRunnable);
 
         if (delegate != null) {
             delegate.onPageSelected(pageId, scrollingForward);
@@ -954,7 +961,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             prevLayoutWidth = r - l;
             scrollingToChild = -1;
             if (animatingIndicator) {
-                AndroidUtilities.cancelRunOnUIThread(animationRunnable);
+                removeCallbacks(animationRunnable);
                 animatingIndicator = false;
                 setEnabled(true);
                 if (delegate != null) {
@@ -1092,5 +1099,15 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         if (this.reordering == reordering) return;
         this.reordering = reordering;
         AndroidUtilities.forEachViews(tabsContainer, View::invalidate);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(animationRunnable);
+        if (animatingIndicator) {
+            animatingIndicator = false;
+            setEnabled(true);
+        }
     }
 }

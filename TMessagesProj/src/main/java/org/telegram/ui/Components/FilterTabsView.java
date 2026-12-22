@@ -1239,22 +1239,23 @@ public class FilterTabsView extends FrameLayout {
                 return;
             }
             long newTime = SystemClock.elapsedRealtime();
-            long dt = (newTime - lastAnimationTime);
-            if (dt > 17) {
-                dt = 17;
+            if (lastAnimationTime == 0) {
+                lastAnimationTime = newTime;
             }
+            long dt = Math.max(0, Math.min(newTime - lastAnimationTime, 50));
+            lastAnimationTime = newTime;
             final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
             if (animScale <= 0.01f) {
                 animationTime = 1.0f;
             } else {
-                animationTime += dt / (320.0f * animScale);
+                animationTime += dt / ((float) org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS * animScale);
             }
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
             setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(animationTime));
             if (animationTime < 1.0f) {
-                AndroidUtilities.runOnUIThread(animationRunnable);
+                postOnAnimation(animationRunnable);
             } else {
                 animatingIndicator = false;
                 setEnabled(true);
@@ -1496,9 +1497,6 @@ public class FilterTabsView extends FrameLayout {
                 return;
             }
             TabView tabView = (TabView) view;
-            if (!isEditing) {
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, tabView, null);
-            }
             if (isEditing) {
                 if (position != 0) {
                     int side = dp(6);
@@ -1508,10 +1506,13 @@ public class FilterTabsView extends FrameLayout {
                 }
                 return;
             }
-            if (position == currentPosition && delegate != null) {
-                delegate.onSamePageSelected();
+            if (position == currentPosition) {
+                if (delegate != null) {
+                    delegate.onSamePageSelected();
+                }
                 return;
             }
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, tabView, null);
             scrollToTab(tabView.currentTab, position);
         });
         listView.setOnItemLongClickListener((view, position) -> {
@@ -1751,16 +1752,17 @@ public class FilterTabsView extends FrameLayout {
         selectedTabId = tab.id;
 
         if (animatingIndicator) {
-            AndroidUtilities.cancelRunOnUIThread(animationRunnable);
+            removeCallbacks(animationRunnable);
             animatingIndicator = false;
         }
 
         animationTime = 0;
+        lastAnimationTime = SystemClock.elapsedRealtime();
         animatingIndicatorProgress = 0;
         animatingIndicator = true;
         setEnabled(false);
 
-        AndroidUtilities.runOnUIThread(animationRunnable, 16);
+        postOnAnimation(animationRunnable);
 
         if (delegate != null) {
             delegate.onPageSelected(tab, scrollingForward);
@@ -2618,13 +2620,23 @@ public class FilterTabsView extends FrameLayout {
             prevLayoutWidth = r - l;
             scrollingToChild = -1;
             if (animatingIndicator) {
-                AndroidUtilities.cancelRunOnUIThread(animationRunnable);
+                removeCallbacks(animationRunnable);
                 animatingIndicator = false;
                 setEnabled(true);
                 if (delegate != null) {
                     delegate.onPageScrolled(1.0f);
                 }
             }
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(animationRunnable);
+        if (animatingIndicator) {
+            animatingIndicator = false;
+            setEnabled(true);
         }
     }
 

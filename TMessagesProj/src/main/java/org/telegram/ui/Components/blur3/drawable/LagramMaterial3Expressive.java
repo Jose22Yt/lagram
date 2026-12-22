@@ -47,7 +47,6 @@ public final class LagramMaterial3Expressive {
     public static final PathInterpolator EMPHASIZED_DECELERATE = new PathInterpolator(0.05f, 0.7f, 0.1f, 1.0f);
     public static final PathInterpolator EMPHASIZED_ACCELERATE = new PathInterpolator(0.3f, 0.0f, 0.8f, 0.15f);
     public static final OvershootInterpolator EXPRESSIVE_SPATIAL_OVERSHOOT = new OvershootInterpolator(1.35f);
-    private static final OvershootInterpolator RELEASE_INTERPOLATOR = new OvershootInterpolator(2.2f);
 
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -611,24 +610,24 @@ public final class LagramMaterial3Expressive {
         }
         if (pressed) {
             view.animate()
-                    .scaleX(0.945f)
-                    .scaleY(0.935f)
-                    .setDuration(scaleDuration(95L, view.getContext()))
+                    .scaleX(0.935f)
+                    .scaleY(0.925f)
+                    .setDuration(scaleDuration(90L, view.getContext()))
                     .setInterpolator(EMPHASIZED_DECELERATE)
                     .start();
         } else {
             view.animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(scaleDuration(280L, view.getContext()))
-                    .setInterpolator(RELEASE_INTERPOLATOR)
+                    .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, view.getContext()))
+                    .setInterpolator(LagramMotion.MICRO)
                     .start();
         }
     }
 
     /**
-     * Android 16 Material 3 Expressive tab-selection spring pop (pill widen-bounce + subtle icon lift),
-     * scaled strictly by Android Window animation scale.
+     * Pulse Pop tab-selection spring (pill widen-bounce + lively icon lift),
+     * scaled by Android Animator duration scale.
      */
     public static void playTabTapSpring(@Nullable View tabView, @Nullable View iconView) {
         if (tabView == null) {
@@ -647,30 +646,30 @@ public final class LagramMaterial3Expressive {
             return;
         }
         tabView.animate().cancel();
-        tabView.setScaleX(0.94f);
-        tabView.setScaleY(0.95f);
+        tabView.setScaleX(0.93f);
+        tabView.setScaleY(0.94f);
         tabView.animate()
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(scaleDuration(310L, tabView.getContext()))
-                .setInterpolator(RELEASE_INTERPOLATOR)
+                .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, tabView.getContext()))
+                .setInterpolator(LagramMotion.MICRO)
                 .start();
         if (iconView != null) {
             iconView.animate().cancel();
-            iconView.setScaleX(0.86f);
-            iconView.setScaleY(0.86f);
+            iconView.setScaleX(0.84f);
+            iconView.setScaleY(0.84f);
             iconView.animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(scaleDuration(340L, tabView.getContext()))
-                    .setInterpolator(EXPRESSIVE_SPATIAL_OVERSHOOT)
+                    .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, tabView.getContext()))
+                    .setInterpolator(LagramMotion.MICRO)
                     .start();
         }
     }
 
     /**
-     * Android 16 Material 3 Expressive Connected Button Group spring pop:
-     * active pill expands with expressive spatial overshoot while its immediate
+     * Pulse Pop Connected Button Group spring:
+     * active pill expands with bubbly spring overshoot while its immediate
      * left & right visible neighbors smoothly nudge apart and settle back.
      * Safe for both LinearLayout and RecyclerView (zero requestLayout, GPU-only).
      */
@@ -697,23 +696,27 @@ public final class LagramMaterial3Expressive {
             return;
         }
         activeTab.animate().cancel();
-        activeTab.setScaleX(0.92f);
-        activeTab.setScaleY(0.95f);
+        if (activeTab.getScaleX() >= 0.99f && activeTab.getScaleX() <= 1.005f
+                && activeTab.getScaleY() >= 0.99f && activeTab.getScaleY() <= 1.005f) {
+            activeTab.setScaleX(0.91f);
+            activeTab.setScaleY(0.94f);
+        }
         activeTab.animate()
+                .translationX(0f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(scaleDuration(340L, ctx))
-                .setInterpolator(EXPRESSIVE_SPATIAL_OVERSHOOT)
+                .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, ctx))
+                .setInterpolator(LagramMotion.MICRO)
                 .start();
         if (iconView != null) {
             iconView.animate().cancel();
-            iconView.setScaleX(0.84f);
-            iconView.setScaleY(0.84f);
+            iconView.setScaleX(0.82f);
+            iconView.setScaleY(0.82f);
             iconView.animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(scaleDuration(360L, ctx))
-                    .setInterpolator(EXPRESSIVE_SPATIAL_OVERSHOOT)
+                    .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, ctx))
+                    .setInterpolator(LagramMotion.MICRO)
                     .start();
         }
         if (container == null) {
@@ -740,8 +743,8 @@ public final class LagramMaterial3Expressive {
             }
         }
         final float pushPx = AndroidUtilities.dpf2(4.5f);
-        final long outMs = scaleDuration(90L, ctx);
-        final long backMs = scaleDuration(290L, ctx);
+        final long outMs = scaleDuration(85L, ctx);
+        final long backMs = scaleDuration(LagramMotion.MICRO_DURATION_MS, ctx);
         if (leftNeighbor != null) {
             final View ln = leftNeighbor;
             ln.animate().cancel();
@@ -749,11 +752,17 @@ public final class LagramMaterial3Expressive {
                     .translationX(-pushPx)
                     .setDuration(outMs)
                     .setInterpolator(EMPHASIZED_DECELERATE)
-                    .withEndAction(() -> ln.animate()
-                            .translationX(0f)
-                            .setDuration(backMs)
-                            .setInterpolator(RELEASE_INTERPOLATOR)
-                            .start())
+                    .withEndAction(() -> {
+                        if (!ln.isAttachedToWindow()) {
+                            ln.setTranslationX(0f);
+                            return;
+                        }
+                        ln.animate()
+                                .translationX(0f)
+                                .setDuration(backMs)
+                                .setInterpolator(LagramMotion.MICRO)
+                                .start();
+                    })
                     .start();
         }
         if (rightNeighbor != null) {
@@ -763,11 +772,17 @@ public final class LagramMaterial3Expressive {
                     .translationX(pushPx)
                     .setDuration(outMs)
                     .setInterpolator(EMPHASIZED_DECELERATE)
-                    .withEndAction(() -> rn.animate()
-                            .translationX(0f)
-                            .setDuration(backMs)
-                            .setInterpolator(RELEASE_INTERPOLATOR)
-                            .start())
+                    .withEndAction(() -> {
+                        if (!rn.isAttachedToWindow()) {
+                            rn.setTranslationX(0f);
+                            return;
+                        }
+                        rn.animate()
+                                .translationX(0f)
+                                .setDuration(backMs)
+                                .setInterpolator(LagramMotion.MICRO)
+                                .start();
+                    })
                     .start();
         }
     }
@@ -784,10 +799,10 @@ public final class LagramMaterial3Expressive {
             final int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 v.animate().cancel();
-                v.animate().scaleX(0.965f).scaleY(0.965f).setDuration(scaleDuration(110L, v.getContext())).start();
+                v.animate().scaleX(0.955f).scaleY(0.955f).setDuration(scaleDuration(95L, v.getContext())).setInterpolator(EMPHASIZED_DECELERATE).start();
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 v.animate().cancel();
-                v.animate().scaleX(1f).scaleY(1f).setDuration(scaleDuration(260L, v.getContext())).setInterpolator(RELEASE_INTERPOLATOR).start();
+                v.animate().scaleX(1f).scaleY(1f).setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, v.getContext())).setInterpolator(LagramMotion.MICRO).start();
             }
             return false;
         });

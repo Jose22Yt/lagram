@@ -1048,8 +1048,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                 final float startTy = dp(content.shownFromBottom ? 8 : -8);
                 content.setPivotX(content.getMeasuredWidth() * 0.5f);
                 content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0f);
-                content.setScaleX(0.90f);
-                content.setScaleY(0.84f);
+                content.setScaleX(0.86f);
+                content.setScaleY(0.82f);
                 content.setTranslationY(startTy);
                 content.setAlpha(0f);
                 final ActionBarPopupWindowLayout targetContent = content;
@@ -1058,15 +1058,20 @@ public class ActionBarPopupWindow extends PopupWindow {
                 if (prevLayerType == View.LAYER_TYPE_NONE) {
                     targetContent.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 }
+                final ObjectAnimator sx = ObjectAnimator.ofFloat(targetContent, View.SCALE_X, 0.86f, 1.0f);
+                final ObjectAnimator sy = ObjectAnimator.ofFloat(targetContent, View.SCALE_Y, 0.82f, 1.0f);
+                final ObjectAnimator ty = ObjectAnimator.ofFloat(targetContent, View.TRANSLATION_Y, startTy, 0.0f);
+                final ObjectAnimator al = ObjectAnimator.ofFloat(targetContent, View.ALPHA, 0.0f, 1.0f);
+                sx.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO);
+                sy.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO);
+                ty.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO);
+                sx.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
+                sy.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
+                ty.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
+                al.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                al.setDuration(160L);
                 windowAnimatorSet = new AnimatorSet();
-                windowAnimatorSet.playTogether(
-                        ObjectAnimator.ofFloat(targetContent, View.SCALE_X, 0.90f, 1.0f),
-                        ObjectAnimator.ofFloat(targetContent, View.SCALE_Y, 0.84f, 1.0f),
-                        ObjectAnimator.ofFloat(targetContent, View.TRANSLATION_Y, startTy, 0.0f),
-                        ObjectAnimator.ofFloat(targetContent, View.ALPHA, 0.0f, 1.0f)
-                );
-                windowAnimatorSet.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE);
-                windowAnimatorSet.setDuration(220);
+                windowAnimatorSet.playTogether(sx, sy, ty, al);
                 windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
                     private boolean cancelled;
 

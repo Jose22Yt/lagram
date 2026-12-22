@@ -68,7 +68,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private static final int ANIMATOR_ID_COUNTER_VISIBLE = 1;
     private static final int ANIMATOR_ID_COUNTER_ERROR = 2;
 
-    private final BoolAnimator isSelectedAnimator = new BoolAnimator(ANIMATOR_ID_IS_SELECTED, this, org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EXPRESSIVE_SPATIAL_OVERSHOOT, 340);
+    private final BoolAnimator isSelectedAnimator = new BoolAnimator(ANIMATOR_ID_IS_SELECTED, this, org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO, org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
     private final BoolAnimator isHasCounterAnimator = new BoolAnimator(ANIMATOR_ID_COUNTER_VISIBLE, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
     private final BoolAnimator isHasCounterErrorAnimator = new BoolAnimator(ANIMATOR_ID_COUNTER_ERROR, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
     private int colorSelected;
@@ -468,7 +468,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 canvas.drawPath(m3ConnectedPath, lagramPillFillPaint);
                 lagramPillFillPaint.setAlpha(255);
             }
-        } else if (selectedFactor > 0 && !skipDrawSelector) {
+        } else if (clampedSel > 0f && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(clampedSel);
             tmpRectF.set(0, 0, viewWidth, getHeight());
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
@@ -509,7 +509,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
         final boolean clipExpanding = lagramCustomStyle
                 && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
-                && selectedFactor > 0.01f && selectedFactor < 0.99f;
+                && (isSelectedAnimator.isAnimating() || (clampedSel > 0.01f && clampedSel < 0.99f));
         if (clipExpanding) {
             canvas.save();
             canvas.clipRect(0, 0, viewWidth, getHeight());
@@ -565,7 +565,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 } else {
                     final boolean invertSolidBadge = lagramCustomStyle
                             && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
-                            && selectedFactor > 0.5f;
+                            && clampedSel > 0.5f;
                     if (invertSolidBadge) {
                         int invBg = Theme.isCurrentThemeDark() ? 0xFF0B0E13 : 0xFFFFFFFF;
                         int invText = lagramPillAccentTint ? colorSelected : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -614,7 +614,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean allowAnim = animated
                 && org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext()) > 0.01f;
         if (allowAnim) {
-            isSelectedAnimator.setDuration(Math.max(16L, org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.scaleDuration(340L, getContext())));
+            isSelectedAnimator.setDuration(Math.max(16L, org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.scaleDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS, getContext())));
         }
         isSelectedAnimator.setValue(selected, allowAnim);
         checkPlayAnimation(allowAnim);

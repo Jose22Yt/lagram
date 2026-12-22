@@ -482,13 +482,13 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             inA = k * k * (3f - 2f * k);
         }
 
-        float p2 = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(this.progress);
-        float progressX = CubicBezierInterpolator.EASE_OUT.getInterpolation(p2);
+        float progressX = org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO.getInterpolation(this.progress);
+        final float progressXClamped = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(progressX);
 
         float toX = messageViewX + textX;
         float toY = messageViewY + textY;
 
-        int clipBottom = (int) (container.getMeasuredHeight() * (1f - progressX) + listViewBottom * progressX);
+        int clipBottom = (int) (container.getMeasuredHeight() * (1f - progressXClamped) + listViewBottom * progressXClamped);
         boolean messageViewOverscrolled = messageView.getBottom() - dp(4) > listView.getMeasuredHeight();
         boolean clipBottomWithAlpha = messageViewOverscrolled && (messageViewY + messageView.getMeasuredHeight() - dp(8) > clipBottom) && container.getMeasuredHeight() > 0;
 
@@ -498,12 +498,12 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         canvas.save();
         canvas.clipRect(0, listView.getY() + chatActivity.getChatListViewPadding() - container.getY() - dp(3), container.getMeasuredWidth(), container.getMeasuredHeight());
         canvas.save();
-        float drawableX = messageViewX + messageView.getBackgroundDrawableLeft() + (fromX - (toX - toXOffset)) * (1f - progressX);
+        float drawableX = messageViewX + messageView.getBackgroundDrawableLeft() + (fromX - (toX - toXOffset)) * (1f - progressXClamped);
         float drawableToTop = messageViewY + messageView.getBackgroundDrawableTop();
         float drawableTop = (drawableFromTop - container.getY()) * (1f - progress) + (drawableToTop) * progress;
         float drawableH = messageView.getBackgroundDrawableBottom() - messageView.getBackgroundDrawableTop();
         float drawableBottom = (drawableFromBottom - container.getY()) * (1f - progress) + (drawableToTop + drawableH) * progress;
-        int drawableRight = (int) (messageViewX + messageView.getBackgroundDrawableRight() + dp(4) * (1f - progressX));
+        int drawableRight = (int) (messageViewX + messageView.getBackgroundDrawableRight() + dp(4) * (1f - progressXClamped));
         MessageDrawable drawable = null;
         if (!currentMessageObject.isAnimatedEmojiStickers()) {
             drawable = messageView.getCurrentBackgroundDrawable(true);
@@ -520,7 +520,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             }
 
             if (shadowDrawable != null) {
-                shadowDrawable.setAlpha((int) (255 * progressX));
+                shadowDrawable.setAlpha((int) (255 * progressXClamped));
                 shadowDrawable.setBounds((int) drawableX, (int) drawableTop, drawableRight, (int) drawableBottom);
                 shadowDrawable.draw(canvas);
                 shadowDrawable.setAlpha(255);
@@ -635,7 +635,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             if (messageView.needReplyImage) {
                 fromReplayX -= dp(44);
             }
-            float replyX = lerp(fromReplayX, toReplayX, progressX);
+            float replyX = lerp(fromReplayX, toReplayX, progressXClamped);
             float replyY = lerp(fromReplayY + dp(12) * progress, toReplayY, progress);
 
             if (roundRectRadii == null) {
@@ -655,7 +655,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             lerp(
                 AndroidUtilities.rectTmp,
                 messageReplySelectorRect,
-                progressX,
+                progressXClamped,
                 replySelectorRect
             );
 
@@ -666,10 +666,10 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             if (messageView.needReplyImage) {
                 canvas.save();
                 final float sz = Math.min(replySelectorRect.height() - dp(10), dp(messageView.isReplyQuote ? 3 : 7) + Theme.chat_replyNamePaint.getTextSize() + Theme.chat_replyTextPaint.getTextSize());
-                replyImageSz = lerp(dp(35), sz, progressX);
+                replyImageSz = Math.max(0f, lerp(dp(35), sz, progressXClamped));
                 messageView.replyImageReceiver.setImageCoords(
-                    lerp(replyX, replySelectorRect.left + dp(8), progressX),
-                    lerp(replyY, replySelectorRect.top + dp((messageView.isReplyQuote && messageView.replyTextLayout != null && messageView.replyTextLayout.getLineCount() <= 1 ? 2 : 0) + 5), progressX),
+                    lerp(replyX, replySelectorRect.left + dp(8), progressXClamped),
+                    lerp(replyY, replySelectorRect.top + dp((messageView.isReplyQuote && messageView.replyTextLayout != null && messageView.replyTextLayout.getLineCount() <= 1 ? 2 : 0) + 5), progressXClamped),
                     replyImageSz, replyImageSz
                 );
                 messageView.replyImageReceiver.draw(canvas);
@@ -677,7 +677,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             }
 
             canvas.save();
-            canvas.translate(offset * progressX, 0);
+            canvas.translate(offset * progressXClamped, 0);
 
             final float offsetX = currentMessageObject != null && currentMessageObject.shouldDrawWithoutBackground() ? -dp(6) : -dp(1);
             final float offsetY = currentMessageObject != null && currentMessageObject.shouldDrawWithoutBackground() ? dp(1) : dp(3);
@@ -685,22 +685,29 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             float replyToMessageX = toReplayX - messageView.replyTextOffset + offsetX;
             float replyToNameX = toReplayX - replyNameDx + offsetX;
 
-            float replyMessageX = lerp(fromReplayX - messageView.replyTextOffset, replyToMessageX, progressX);
-            float replyNameX = lerp(fromReplayX, replyToNameX, progressX) + (messageView.needReplyImage ? replyImageSz + dp(3) : 0);
+            float replyMessageX = lerp(fromReplayX - messageView.replyTextOffset, replyToMessageX, progressXClamped);
+            float replyNameX = lerp(fromReplayX, replyToNameX, progressXClamped) + (messageView.needReplyImage ? replyImageSz + dp(3) : 0);
 
             if (messageView.replyNameLayout != null) {
                 canvas.save();
-                canvas.translate(replyNameX, replyY + offsetY * progressX);
+                canvas.translate(replyNameX, replyY + offsetY * progressXClamped);
                 int wasAlpha = Theme.chat_replyNamePaint.getAlpha();
-                Theme.chat_replyNamePaint.setAlpha((int) (wasAlpha * progressX));
+                Theme.chat_replyNamePaint.setAlpha((int) (wasAlpha * progressXClamped));
                 messageView.replyNameLayout.draw(canvas);
                 Theme.chat_replyNamePaint.setAlpha(wasAlpha);
                 final SimpleTextView uiText = chatActivity.getReplyNameTextView();
-                canvas.saveLayerAlpha(0, 0, uiText.getWidth(), uiText.getHeight(), (int) (0xFF * (1f - progressX)), Canvas.ALL_SAVE_FLAG);
-                uiText.setAlpha(1f);
-                uiText.draw(canvas);
-                uiText.setAlpha(0f);
-                canvas.restore();
+                final int uiAlpha = (int) (0xFF * (1f - progressXClamped));
+                if (uiAlpha > 0 && uiText.getWidth() > 0 && uiText.getHeight() > 0) {
+                    if (uiAlpha < 255) {
+                        canvas.saveLayerAlpha(0, 0, uiText.getWidth(), uiText.getHeight(), uiAlpha, Canvas.ALL_SAVE_FLAG);
+                    }
+                    uiText.setAlpha(1f);
+                    uiText.draw(canvas);
+                    uiText.setAlpha(0f);
+                    if (uiAlpha < 255) {
+                        canvas.restore();
+                    }
+                }
                 canvas.restore();
             }
 
@@ -709,19 +716,21 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                     messageView.replyQuoteDrawable.setColorFilter(new PorterDuffColorFilter(messageView.replyQuoteDrawableColor = messageView.replyLine.getColor(), PorterDuff.Mode.SRC_IN));
                 }
                 messageView.replyQuoteDrawable.setBounds(
-                    (int) (replySelectorRect.right - offset * progressX - dp(2 + (!messageView.drawPinnedTop ? 1 : 0)) - messageView.replyQuoteDrawable.getIntrinsicWidth()),
+                    (int) (replySelectorRect.right - offset * progressXClamped - dp(2 + (!messageView.drawPinnedTop ? 1 : 0)) - messageView.replyQuoteDrawable.getIntrinsicWidth()),
                     (int) (replySelectorRect.top + dp(2 + (!messageView.drawPinnedTop ? 1 : 0))),
-                    (int) (replySelectorRect.right - offset * progressX - dp(2 + (!messageView.drawPinnedTop ? 1 : 0))),
+                    (int) (replySelectorRect.right - offset * progressXClamped - dp(2 + (!messageView.drawPinnedTop ? 1 : 0))),
                     (int) (replySelectorRect.top + dp(2 + (!messageView.drawPinnedTop ? 1 : 0)) + messageView.replyQuoteDrawable.getIntrinsicHeight())
                 );
-                messageView.replyQuoteDrawable.setAlpha((int) (0xFF * progressX));
+                final int oldQuoteAlpha = messageView.replyQuoteDrawable.getAlpha();
+                messageView.replyQuoteDrawable.setAlpha((int) (0xFF * progressXClamped));
                 messageView.replyQuoteDrawable.draw(canvas);
+                messageView.replyQuoteDrawable.setAlpha(oldQuoteAlpha);
             }
 
             if (messageView.replyTextLayout != null) {
                 canvas.save();
                 float left = replyToMessageX;
-                final float top = replyY + lerp(dp(19), Theme.chat_replyNamePaint.getTextSize() + dp(4) + offsetY,progressX);
+                final float top = replyY + lerp(dp(19), Theme.chat_replyNamePaint.getTextSize() + dp(4) + offsetY, progressXClamped);
                 if (messageView.isReplyQuote && messageView.needReplyImage) {
                     left -= dp(2);
                 }
@@ -729,7 +738,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                     left += replyImageSz + dp(3);
                 }
                 if (messageView.isReplyTaskOrPollOption && messageView.replyTaskCheckbox != null) {
-                    final float x = lerp(fromReplayX - messageView.replyTextOffset, left, progressX);
+                    final float x = lerp(fromReplayX - messageView.replyTextOffset, left, progressXClamped);
                     final int sz = 12;
                     messageView.replyTaskCheckbox.setBounds((int) x, (int) top + dp(2), dp(sz), dp(sz));
                     Theme.chat_instantViewRectPaint.setColor(getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_outMenu : Theme.key_chat_inMenu));
@@ -742,10 +751,10 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                     left += dp(16);
                 }
                 if (messageView.replyTextRTL && messageView.replyTextOffset > 0) {
-                    left = replySelectorRect.right - dp(8) - messageView.replyTextLayout.getWidth() - offset * progressX;
+                    left = replySelectorRect.right - dp(8) - messageView.replyTextLayout.getWidth() - offset * progressXClamped;
                 }
                 canvas.translate(
-                    lerp(fromReplayX - messageView.replyTextOffset, left, progressX),
+                    lerp(fromReplayX - messageView.replyTextOffset, left, progressXClamped),
                     top
                 );
 
@@ -772,16 +781,16 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             canvas.clipRect(drawableX + dp(4), drawableTop + dp(4), drawableRight - dp(4), drawableBottom - dp(4));
         }
 
-        float scale = progressX + scaleFrom * (1f - progressX);
+        float scale = Math.max(0.01f, progressX + scaleFrom * (1f - progressX));
         float scale2;
         if (drawBitmaps) {
-            scale2 = progressX + scaleY * (1f - progressX);
+            scale2 = Math.max(0.01f, progressX + scaleY * (1f - progressX));
         } else {
             scale2 = 1f;
         }
 
         canvas.save();
-        canvas.translate(fromX * (1f - progressX) + (toX - toXOffset) * progressX, fromY * (1f - progress) + (toY + textLayoutBlock.textYOffset(messageView.getMessageObject().textLayoutBlocks, messageView.transitionParams)) * progress);
+        canvas.translate(fromX * (1f - progressXClamped) + (toX - toXOffset) * progressXClamped, fromY * (1f - progress) + (toY + textLayoutBlock.textYOffset(messageView.getMessageObject().textLayoutBlocks, messageView.transitionParams)) * progress);
         canvas.scale(scale, scale * scale2, 0, 0);
 
         if (drawBitmaps) {
@@ -791,18 +800,34 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             canvas.drawBitmap(textLayoutBitmap, 0, 0, bitmapPaint);
         } else {
             if (crossfade && changeColor) {
-                int oldColor = layout.getPaint().getColor();
-                layout.getPaint().setColor(ColorUtils.blendARGB(fromColor, toColor, alphaProgress));
-                canvas.saveLayerAlpha(0,0,layout.getWidth(),layout.getHeight(),(int) (255 * outA),Canvas.ALL_SAVE_FLAG);
-                layout.draw(canvas);
-                AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, animatedEmojiStack, 0, null, 0, 0, 0, outA);
-                layout.getPaint().setColor(oldColor);
-                canvas.restore();
+                final int outAlpha = (int) (255 * outA);
+                if (outAlpha > 0) {
+                    int oldColor = layout.getPaint().getColor();
+                    layout.getPaint().setColor(ColorUtils.blendARGB(fromColor, toColor, alphaProgress));
+                    final boolean needLayer = outAlpha < 255 && layout.getWidth() > 0 && layout.getHeight() > 0;
+                    if (needLayer) {
+                        canvas.saveLayerAlpha(0, 0, layout.getWidth(), layout.getHeight(), outAlpha, Canvas.ALL_SAVE_FLAG);
+                    }
+                    layout.draw(canvas);
+                    AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, animatedEmojiStack, 0, null, 0, 0, 0, outA);
+                    layout.getPaint().setColor(oldColor);
+                    if (needLayer) {
+                        canvas.restore();
+                    }
+                }
             } else if (crossfade) {
-                canvas.saveLayerAlpha(0,0,layout.getWidth(),layout.getHeight(),(int) (255 * outA),Canvas.ALL_SAVE_FLAG);
-                layout.draw(canvas);
-                AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, animatedEmojiStack, 0, null, 0, 0, 0, outA);
-                canvas.restore();
+                final int outAlpha = (int) (255 * outA);
+                if (outAlpha > 0) {
+                    final boolean needLayer = outAlpha < 255 && layout.getWidth() > 0 && layout.getHeight() > 0;
+                    if (needLayer) {
+                        canvas.saveLayerAlpha(0, 0, layout.getWidth(), layout.getHeight(), outAlpha, Canvas.ALL_SAVE_FLAG);
+                    }
+                    layout.draw(canvas);
+                    AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, animatedEmojiStack, 0, null, 0, 0, 0, outA);
+                    if (needLayer) {
+                        canvas.restore();
+                    }
+                }
             } else {
                 layout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, animatedEmojiStack, 0, null, 0, 0, 0, 1f);
@@ -812,7 +837,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
 
         if (rtlLayout != null) {
             canvas.save();
-            canvas.translate(fromX * (1f - progressX) + (toX - toXOffsetRtl) * progressX, fromY * (1f - progress) + (toY + textLayoutBlock.textYOffset(messageView.getMessageObject().textLayoutBlocks, messageView.transitionParams)) * progress);
+            canvas.translate(fromX * (1f - progressXClamped) + (toX - toXOffsetRtl) * progressXClamped, fromY * (1f - progress) + (toY + textLayoutBlock.textYOffset(messageView.getMessageObject().textLayoutBlocks, messageView.transitionParams)) * progress);
             canvas.scale(scale, scale * scale2, 0, 0);
             if (drawBitmaps) {
                 if (crossfade) {
@@ -840,7 +865,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
 
         if (crossfade) {
             canvas.save();
-            canvas.translate(messageView.getLeft() + listView.getX() - container.getX() + (fromX - toX) * (1f - progressX), messageViewY + (fromY - toY) * (1f - progress));
+            canvas.translate(messageView.getLeft() + listView.getX() - container.getX() + (fromX - toX) * (1f - progressXClamped), messageViewY + (fromY - toY) * (1f - progress));
             canvas.scale(scale, scale * scale2, messageView.getTextX(), messageView.getTextY());
             canvas.translate(0, -crossfadeTextOffset);
 
