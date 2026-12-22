@@ -484,6 +484,8 @@ public final class LagramSettingsComponents {
             private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             private final RectF rect = new RectF();
             private final Path checkPath = new Path();
+            private final Path pillPath = new Path();
+            private final float[] pillRadii = new float[8];
             private String text = "";
             private float rawTextWidth;
             private float cachedEllipsizeWidth = Float.NaN;
@@ -586,12 +588,28 @@ public final class LagramSettingsComponents {
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, colorP);
                 int textColor = ColorUtils.blendARGB(unselectedText, selectedText, colorP);
 
-                float pad = dpf2(1f);
-                rect.set(pad, pad, w - pad, h - pad);
-                float radius = Math.max(dpf2(10f), Math.min(h / 2f, AndroidUtilities.lerp(dpf2(10f), h / 2f, progress)));
+                boolean isFirst = true;
+                boolean isLast = true;
+                if (getParent() instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup vg = (android.view.ViewGroup) getParent();
+                    int idx = vg.indexOfChild(this);
+                    int cnt = vg.getChildCount();
+                    if (idx >= 0 && cnt > 0) {
+                        isFirst = (idx == 0);
+                        isLast = (idx == cnt - 1);
+                    }
+                }
+                float padX = dpf2(1.5f);
+                float padY = dpf2(1f);
+                rect.set(padX, padY, w - padX, h - padY);
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                        pillRadii, rect.height(), isFirst, isLast, progress, dpf2(10f)
+                );
+                pillPath.rewind();
+                pillPath.addRoundRect(rect, pillRadii, Path.Direction.CW);
 
                 bgPaint.setColor(bgColor);
-                canvas.drawRoundRect(rect, radius, radius, bgPaint);
+                canvas.drawPath(pillPath, bgPaint);
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
                 float iconSpace = drawCheck ? dp(14) * progress : 0f;
@@ -2240,6 +2258,12 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
+            if (LagramConfig.mainTabsPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
+                if (capsuleRow.getBackground() != null) {
+                    capsuleRow.setBackground(null);
+                }
+                return;
+            }
             if (LagramConfig.mainTabsBarGlass) {
                 if (capsuleRow.getBackground() != glassBarBackground) {
                     capsuleRow.setBackground(glassBarBackground);
@@ -2495,16 +2519,20 @@ public final class LagramSettingsComponents {
             final int idleInk = m3.onSurface(isDark);
             final int subInk = m3.onSurfaceVariant(isDark);
 
-            for (int i = 0; i < cards.size(); i++) {
+            final int cardCount = cards.size();
+            for (int i = 0; i < cardCount; i++) {
                 boolean active = i == selectedIndex;
                 final boolean isChip = subtitles.get(i).getVisibility() == GONE;
+                final float fullR = dp(isChip ? 20 : 18);
+                final float innerR = dp(10);
+                final float[] radii = new float[8];
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                        radii, fullR * 2f, i == 0, i == cardCount - 1, active ? 1f : 0f, innerR
+                );
                 android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                gd.setCornerRadius(dp(active ? (isChip ? 18 : 16) : (isChip ? 12 : 14)));
+                gd.setCornerRadii(radii);
                 gd.setColor(active ? activeFill : idleFill);
-                if (!active) {
-                    gd.setStroke(dp(1), idleStroke);
-                }
                 cards.get(i).setBackground(gd);
                 cards.get(i).setSelected(active);
                 titles.get(i).setTextColor(active ? activeInk : idleInk);
