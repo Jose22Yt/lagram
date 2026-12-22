@@ -3296,7 +3296,7 @@ public final class LagramConfig {
         mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
         mainTabsPillGlass = false;
         mainTabsPillAccentTint = true;
-        folderTabsIndicator = FOLDER_INDICATOR_PILL;
+        folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
         folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
         folderTabsCounter = FOLDER_COUNTER_ACCENT;
         folderTabsCompact = false;
