@@ -605,17 +605,36 @@ public final class LagramSettingsComponents {
                         isLast = (idx == cnt - 1);
                     }
                 }
-                float padX = dpf2(1.5f);
+                final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+                float padX = isPearl ? dpf2(2.5f) : dpf2(1.5f);
                 float padY = dpf2(1.8f) - dpf2(1.4f) * colorP;
                 rect.set(padX, padY, w - padX, h - padY);
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                        pillRadii, rect.height(), isFirst, isLast, progress, dpf2(10f)
-                );
-                pillPath.rewind();
-                pillPath.addRoundRect(rect, pillRadii, Path.Direction.CW);
+                if (isPearl) {
+                    final float pillR = rect.height() * 0.5f;
+                    if (colorP < 0.99f) {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
+                                canvas, rect, null, 0,
+                                org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
+                                isDark, Math.round(255f * (1f - colorP)));
+                    }
+                    if (colorP > 0.01f) {
+                        bgPaint.setColor(selectedBg);
+                        bgPaint.setAlpha(Math.round(255f * colorP));
+                        canvas.drawRoundRect(rect, pillR, pillR, bgPaint);
+                        bgPaint.setAlpha(255);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                                canvas, rect, pillR, pillR, selectedBg, true, colorP);
+                    }
+                } else {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                            pillRadii, rect.height(), isFirst, isLast, progress, dpf2(10f)
+                    );
+                    pillPath.rewind();
+                    pillPath.addRoundRect(rect, pillRadii, Path.Direction.CW);
 
-                bgPaint.setColor(bgColor);
-                canvas.drawPath(pillPath, bgPaint);
+                    bgPaint.setColor(bgColor);
+                    canvas.drawPath(pillPath, bgPaint);
+                }
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
                 float iconSpace = drawCheck ? dp(14) * progress : 0f;
