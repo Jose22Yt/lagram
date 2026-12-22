@@ -2452,6 +2452,7 @@ public final class LagramSettingsComponents {
                     sub.setVisibility(chipMode ? GONE : VISIBLE);
                     card.addView(sub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.attachPressBounce(card);
                     card.setOnClickListener(v -> {
                         AndroidUtilities.vibrate(v);
                         this.selectedIndex = idx;
@@ -2484,23 +2485,30 @@ public final class LagramSettingsComponents {
         }
 
         private void updateSelectionVisuals() {
-            final int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-            final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-            final int grayText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
-            final boolean isDark = Theme.isCurrentThemeDark();
-            final int baseBg = ColorUtils.setAlphaComponent(grayText, isDark ? 24 : 18);
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int activeFill = m3.m3Accent(isDark);
+            final int activeInk = m3.onM3Accent(isDark);
+            final int idleFill = m3.surfaceContainerHigh(isDark);
+            final int idleStroke = m3.outlineVariant(isDark);
+            final int idleInk = m3.onSurface(isDark);
+            final int subInk = m3.onSurfaceVariant(isDark);
 
             for (int i = 0; i < cards.size(); i++) {
                 boolean active = i == selectedIndex;
                 final boolean isChip = subtitles.get(i).getVisibility() == GONE;
-                LagramGlassSurface.apply(cards.get(i),
-                        Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
-                        active ? ColorUtils.setAlphaComponent(accent, isDark ? 48 : 30) : baseBg,
-                        isChip ? 18 : 14, true, resourcesProvider, active ? ColorUtils.setAlphaComponent(accent, 190) : 0);
-
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                gd.setCornerRadius(dp(active ? (isChip ? 18 : 16) : (isChip ? 12 : 14)));
+                gd.setColor(active ? activeFill : idleFill);
+                if (!active) {
+                    gd.setStroke(dp(1), idleStroke);
+                }
+                cards.get(i).setBackground(gd);
                 cards.get(i).setSelected(active);
-                titles.get(i).setTextColor(active ? accent : textColor);
-                subtitles.get(i).setTextColor(grayText);
+                titles.get(i).setTextColor(active ? activeInk : idleInk);
+                subtitles.get(i).setTextColor(active ? ColorUtils.setAlphaComponent(activeInk, 210) : subInk);
             }
         }
 

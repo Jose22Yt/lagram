@@ -317,7 +317,8 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private boolean isLagramFilledPillIndicator(int indMode) {
-        return indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
+        return indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
+                || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
                 || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS;
     }
 
@@ -513,15 +514,26 @@ public class FilterTabsView extends FrameLayout {
             final boolean isDarkM3 = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            if (lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
-                final float chipPadX = dp(2);
-                final float chipPadY = dp(5);
-                final float chipH = (getMeasuredHeight() - chipPadY * 2f);
+            if (isLagramFilledPill && lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
+                final float chipPadX = dp(3.5f);
+                final float compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact ? 1f : 0f;
+                final float chipH = Math.min(dp(compactChip > 0 ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)));
+                final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 final float chipR = AndroidUtilities.lerp(dp(10), chipH * 0.5f, lagramActiveProgress);
-                rect.set(chipPadX, chipPadY, getMeasuredWidth() - chipPadX, getMeasuredHeight() - chipPadY);
-                counterPaint.setColor(m3.secondaryContainer(isDarkM3));
-                counterPaint.setAlpha(Math.round(255f * (1f - lagramActiveProgress)));
+                final float idleAlpha = 1f - lagramActiveProgress;
+                rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
+                counterPaint.setStyle(Paint.Style.FILL);
+                counterPaint.setColor(m3.surfaceContainerHigh(isDarkM3));
+                counterPaint.setAlpha(Math.round(255f * idleAlpha));
                 canvas.drawRoundRect(rect, chipR, chipR, counterPaint);
+                final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
+                counterPaint.setStyle(Paint.Style.STROKE);
+                counterPaint.setStrokeWidth(strokeW);
+                counterPaint.setColor(m3.outlineVariant(isDarkM3));
+                counterPaint.setAlpha(Math.round(Color.alpha(m3.outlineVariant(isDarkM3)) * idleAlpha));
+                rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                canvas.drawRoundRect(rect, Math.max(0f, chipR - strokeW * 0.5f), Math.max(0f, chipR - strokeW * 0.5f), counterPaint);
+                counterPaint.setStyle(Paint.Style.FILL);
                 counterPaint.setAlpha(255);
             }
             textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDarkM3), m3.onM3Accent(isDarkM3), lagramActiveProgress));
@@ -2002,7 +2014,9 @@ public class FilterTabsView extends FrameLayout {
         final int indModeDraw = org.telegram.messenger.LagramConfig.folderTabsIndicator;
         final boolean drawSelectorBehind = child == listView && (isLagramFilledPillIndicator(indModeDraw) || indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE);
         if (child == listView) {
-            drawLagramInactivePills(canvas);
+            if (!isLagramFilledPillIndicator(indModeDraw)) {
+                drawLagramInactivePills(canvas);
+            }
             if (drawSelectorBehind) {
                 drawSelector(canvas);
             }

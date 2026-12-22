@@ -40,6 +40,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_TAB_LAGRAM = 16;
 
     private static final int[] BAR_PRESET_IDS = new int[]{
+            LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE,
             LagramConfig.MAIN_TABS_PRESET_EXPANDING,
             LagramConfig.MAIN_TABS_PRESET_CLASSIC,
             LagramConfig.MAIN_TABS_PRESET_MINIMAL,
@@ -48,6 +49,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS = new String[]{
+            "Material 3 Expressive (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -56,6 +58,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS_CUSTOM = new String[]{
+            "Material 3 Expressive (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -83,6 +86,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final int[] PILL_STYLE_VALUES = new int[]{
+            LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE,
             LagramConfig.MAIN_TABS_PILL_GLASS,
             LagramConfig.MAIN_TABS_PILL_CHIP,
             LagramConfig.MAIN_TABS_PILL_OUTLINE,
@@ -91,6 +95,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PILL_STYLE_OPTIONS = new String[]{
+            "Material 3 Expressive",
             "Glass",
             "Chip acento",
             "Contorno",

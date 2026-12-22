@@ -47,6 +47,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     private static final int STICKY_PREVIEW_HEIGHT_DP = 155;
 
     private static final int[] PRESET_IDS = new int[]{
+            LagramConfig.FOLDER_PRESET_M3_EXPRESSIVE,
             LagramConfig.FOLDER_PRESET_CHIPS,
             LagramConfig.FOLDER_PRESET_GLASS,
             LagramConfig.FOLDER_PRESET_OUTLINE,
@@ -57,6 +58,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
+            "Material 3 Expressive",
             "Píldoras sólidas",
             "Cristal Glass",
             "Contorno neón",
@@ -103,6 +105,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final int[] INDICATOR_VALUES = new int[]{
+            LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE,
             LagramConfig.FOLDER_INDICATOR_PILL,
             LagramConfig.FOLDER_INDICATOR_GLASS,
             LagramConfig.FOLDER_INDICATOR_OUTLINE,
@@ -112,6 +115,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] INDICATOR_OPTIONS = new String[]{
+            "Material 3 Expressive",
             "Píldora acento",
             "Píldora adaptable",
             "Contorno",
