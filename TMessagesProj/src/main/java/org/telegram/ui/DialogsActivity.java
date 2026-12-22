@@ -14245,14 +14245,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (optionsItemSolidCircleBackground == null) {
             return;
         }
-        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                optionsItemCornerRadii,
-                dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP),
-                false,
-                true,
-                morph,
-                dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.CONNECTED_INNER_RADIUS_DP)
-        );
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final float fullR = dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP) * 0.5f;
+            for (int i = 0; i < 8; i++) {
+                optionsItemCornerRadii[i] = fullR;
+            }
+        } else {
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                    optionsItemCornerRadii,
+                    dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP),
+                    false,
+                    true,
+                    morph,
+                    dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.CONNECTED_INNER_RADIUS_DP)
+            );
+        }
         optionsItemSolidCircleBackground.setCornerRadii(optionsItemCornerRadii);
     }
 
@@ -14300,10 +14307,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
             final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
-            final int fillColor = m3.secondaryContainer(isDark);
-            final int iconColor = m3.onSurface(isDark);
-            final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17);
+            final int fillColor = isPearl
+                    ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
+                    : m3.secondaryContainer(isDark);
+            final int iconColor = isPearl
+                    ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                    : m3.onSurface(isDark);
+            final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (isPearl ? 0x5A5A : 0xA5A5);
             final boolean expectedBgAttached = optionsItem.getBackground() == optionsItemSolidCircleBackground;
             if (optionsStyledOnce
                     && expectedBgAttached
@@ -14324,7 +14336,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             }
             optionsItemSolidCircleBackground.setColor(fillColor);
-            optionsItemSolidCircleBackground.setStroke(0, 0);
+            optionsItemSolidCircleBackground.setStroke(
+                    isPearl ? Math.max(1, dp(1)) : 0,
+                    isPearl ? (isDark ? 0x38FFFFFF : 0x200F172A) : 0
+            );
             applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
             if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
                 optionsItem.setBackground(optionsItemSolidCircleBackground);

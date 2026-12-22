@@ -1460,20 +1460,40 @@ public class ViewPagerFixed extends FrameLayout {
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                    final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
                     final float basePillH = Math.min(dp(34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
                     final float pillH = Math.min(getMeasuredHeight() - dp(2), basePillH + dp(2) * activeProgress);
                     final float top = (getMeasuredHeight() - pillH) / 2f;
-                    final float gapInset = dp(2);
+                    final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+                    final float gapInset = isPearl ? dp(3) : dp(2);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
-                    final boolean isFirst = currentPosition == 0;
-                    final boolean isLast = currentPosition == tabs.size() - 1;
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                            m3PillRadii, pillH, isFirst, isLast, activeProgress, dp(10));
-                    m3PillPath.rewind();
-                    m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
-                    m3PillPaint.setColor(fillColor);
-                    canvas.drawPath(m3PillPath, m3PillPaint);
+                    if (isPearl) {
+                        final float pillR = pillH * 0.5f;
+                        final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                        if (activeProgress < 0.99f) {
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
+                                    canvas, m3PillRect, null, bgHint,
+                                    org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
+                                    isDark, Math.round(255f * (1f - activeProgress)));
+                        }
+                        if (activeProgress > 0.01f) {
+                            m3PillPaint.setColor(m3.m3Accent(isDark));
+                            m3PillPaint.setAlpha(Math.round(255f * activeProgress));
+                            canvas.drawRoundRect(m3PillRect, pillR, pillR, m3PillPaint);
+                            m3PillPaint.setAlpha(255);
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                                    canvas, m3PillRect, pillR, pillR, m3.m3Accent(isDark), true, activeProgress);
+                        }
+                    } else {
+                        final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
+                        final boolean isFirst = currentPosition == 0;
+                        final boolean isLast = currentPosition == tabs.size() - 1;
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                                m3PillRadii, pillH, isFirst, isLast, activeProgress, dp(10));
+                        m3PillPath.rewind();
+                        m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
+                        m3PillPaint.setColor(fillColor);
+                        canvas.drawPath(m3PillPath, m3PillPaint);
+                    }
                     textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
                 } else if (selectorType == 9) {
                     textPaint.setColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));

@@ -63,6 +63,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private int lastContentColor = 0;
     private int lastBgColor = 0;
     private boolean lastIsDark;
+    private boolean lastIsPearl;
     private boolean hasStyledOnce;
 
     public LagramHeaderSearchPillView(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -102,14 +103,21 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     private void applyConnectedRadii(float morph) {
         cornerMorphProgress = morph;
-        LagramMaterial3Expressive.fillConnectedGroupRadii(
-                cornerRadii,
-                dp(PILL_HEIGHT_DP),
-                true,
-                false,
-                morph,
-                dp(CONNECTED_INNER_RADIUS_DP)
-        );
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final float fullR = dp(PILL_HEIGHT_DP) * 0.5f;
+            for (int i = 0; i < 8; i++) {
+                cornerRadii[i] = fullR;
+            }
+        } else {
+            LagramMaterial3Expressive.fillConnectedGroupRadii(
+                    cornerRadii,
+                    dp(PILL_HEIGHT_DP),
+                    true,
+                    false,
+                    morph,
+                    dp(CONNECTED_INNER_RADIUS_DP)
+            );
+        }
         solidBackground.setCornerRadii(cornerRadii);
     }
 
@@ -147,20 +155,27 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
-        final int surfaceColor = m3.surfaceContainerHigh(isDark);
-        final int contentColor = m3.onSurfaceVariant(isDark);
+        final int surfaceColor = isPearl
+                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
+                : m3.surfaceContainerHigh(isDark);
+        final int contentColor = isPearl
+                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                : m3.onSurfaceVariant(isDark);
 
         if (hasStyledOnce
                 && surfaceColor == lastSurfaceColor
                 && contentColor == lastContentColor
                 && bgColor == lastBgColor
-                && isDark == lastIsDark) {
+                && isDark == lastIsDark
+                && isPearl == lastIsPearl) {
             return;
         }
         hasStyledOnce = true;
         lastIsDark = isDark;
+        lastIsPearl = isPearl;
         lastBgColor = bgColor;
         lastSurfaceColor = surfaceColor;
 
@@ -180,6 +195,17 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             getBackground().setAlpha(suppressBackgroundDraw ? 0 : 255);
         }
         invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (!suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
+            final float r = getHeight() * 0.5f;
+            AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                    canvas, AndroidUtilities.rectTmp, r, r, lastBgColor, lastIsDark, 1f);
+        }
     }
 
     public boolean isPressedDown() {
