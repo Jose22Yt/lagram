@@ -447,6 +447,9 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         prevPositionToWidth.clear();
         positionToWidth.clear();
         tabsContainer.removeAllViews();
+        m3AnimatingNewTab = null;
+        m3AnimatingPrevTab = null;
+        m3AnimatingProgress = 1f;
         allTextWidth = 0;
         tabCount = 0;
 
@@ -1026,8 +1029,21 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         if (position >= tabsContainer.getChildCount()) {
             return;
         }
+        m3AnimatingNewTab = null;
+        m3AnimatingPrevTab = null;
+        m3AnimatingProgress = 1f;
+        final boolean isDarkOps = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Ops =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         for (int a = 0; a < tabsContainer.getChildCount(); a++) {
-            tabsContainer.getChildAt(a).setSelected(a == position);
+            View child = tabsContainer.getChildAt(a);
+            child.setSelected(a == position);
+            if (child instanceof TextView) {
+                ((TextView) child).setTextColor(a == position ? m3Ops.onM3Accent(isDarkOps) : m3Ops.onSurface(isDarkOps));
+            }
+            child.invalidate();
         }
         if (first == position && position > 1) {
             scrollToChild(position - 1, true);
