@@ -116,9 +116,20 @@ public final class LagramMaterial3Expressive {
         }
     }
 
+    private static int resolveActiveTelegramAccent() {
+        int c = safeThemeColor(Theme.key_chats_actionBackground, 0);
+        if ((c & 0x00FFFFFF) == 0) {
+            c = safeThemeColor(Theme.key_featuredStickers_addButton, 0);
+        }
+        if ((c & 0x00FFFFFF) == 0) {
+            c = safeThemeColor(Theme.key_windowBackgroundWhiteBlueText4, 0xFF9B5CFF);
+        }
+        return (c & 0x00FFFFFF) != 0 ? (c | 0xFF000000) : 0xFF9B5CFF;
+    }
+
     private void ensurePalette(boolean dark) {
         final int bg = safeThemeColor(Theme.key_windowBackgroundWhite, dark ? 0xFF101215 : 0xFFFFFFFF);
-        final int themeAccent = safeThemeColor(Theme.key_featuredStickers_addButton, 0xFF9B5CFF);
+        final int themeAccent = resolveActiveTelegramAccent();
         final Context ctx = ApplicationLoader.applicationContext;
         final int uiMode = ctx != null && ctx.getResources() != null
                 ? (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
@@ -133,131 +144,68 @@ public final class LagramMaterial3Expressive {
         cachedUiMode = uiMode;
         isAmoledBg = dark && Color.red(bg) < 16 && Color.green(bg) < 16 && Color.blue(bg) < 16;
 
-        int seedAccent = (themeAccent & 0x00FFFFFF) != 0 ? (themeAccent | 0xFF000000) : 0xFF9B5CFF;
-        boolean resolvedMonet = false;
+        final int seedAccent = themeAccent;
+        computeWcagPrimary(seedAccent, dark);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ctx != null) {
-            try {
-                final int sysAccent500 = ContextCompat.getColor(ctx, android.R.color.system_accent1_500);
-                if ((sysAccent500 & 0x00FFFFFF) != 0) {
-                    seedAccent = sysAccent500 | 0xFF000000;
-                }
-                final int n1_900 = ContextCompat.getColor(ctx, android.R.color.system_neutral1_900);
-                final int n1_800 = ContextCompat.getColor(ctx, android.R.color.system_neutral1_800);
-                final int n1_50 = ContextCompat.getColor(ctx, android.R.color.system_neutral1_50);
-                final int n1_100 = ContextCompat.getColor(ctx, android.R.color.system_neutral1_100);
-                final int n2_700 = ContextCompat.getColor(ctx, android.R.color.system_neutral2_700);
-                final int n2_300 = ContextCompat.getColor(ctx, android.R.color.system_neutral2_300);
-                final int n2_200 = ContextCompat.getColor(ctx, android.R.color.system_neutral2_200);
-                final int a1_100 = ContextCompat.getColor(ctx, android.R.color.system_accent1_100);
-                final int a1_200 = ContextCompat.getColor(ctx, android.R.color.system_accent1_200);
-                final int a1_700 = ContextCompat.getColor(ctx, android.R.color.system_accent1_700);
-
-                computeWcagPrimary(seedAccent, dark);
-
-                if (dark) {
-                    final int darkAnchor = isAmoledBg ? 0xFF101215 : (n1_900 | 0xFF000000);
-                    surfaceBase = blend(darkAnchor, m3Primary, 0.06f) | 0xFF000000;
-                    surfaceContainerLow = blend(darkAnchor, m3Primary, 0.03f) | 0xFF000000;
-                    surfaceContainer = blend(n1_900, n1_800, 0.25f) | 0xFF000000;
-                    final int baseHigh = blend(n1_900, n1_800, 0.46f);
-                    final int baseHighest = blend(n1_900, n1_800, 0.70f);
-                    surfaceContainerHigh = blend(baseHigh, a1_200, 0.09f) | 0xFF000000;
-                    surfaceContainerHighest = blend(baseHighest, a1_200, 0.12f) | 0xFF000000;
-                    primaryContainer = blend(a1_700, a1_200, 0.16f) | 0xFF000000;
-                    secondaryContainer = blend(surfaceBase, m3Primary, 0.24f) | 0xFF000000;
-                    onSurface = 0xFFF2EFF7;
-                    onSurfaceVariant = (n2_200 & 0x00FFFFFF) | 0xEB000000;
-                    outlineVariant = ColorUtils.setAlphaComponent(blend(n2_700, a1_200, 0.22f), 76);
-                    cardSurface = blend(surfaceBase, m3Primary, 0.14f) | 0xFF000000;
-                    pinnedSurface = blend(surfaceBase, m3Primary, 0.19f) | 0xFF000000;
-                    unreadSurface = blend(surfaceBase, m3Primary, 0.27f) | 0xFF000000;
-                    inBubbleSurface = blend(0xFF222129, seedAccent, 0.10f) | 0xFF000000;
-                    outBubbleSurface = blend(a1_700, seedAccent, 0.25f) | 0xFF000000;
-                } else {
-                    surfaceBase = blend(0xFFFCFBFF, m3Primary, 0.03f) | 0xFF000000;
-                    surfaceContainerLow = blend(n1_50, a1_100, 0.12f) | 0xFF000000;
-                    surfaceContainer = blend(n1_50, a1_100, 0.18f) | 0xFF000000;
-                    surfaceContainerHigh = blend(n1_50, a1_100, 0.26f) | 0xFF000000;
-                    surfaceContainerHighest = blend(n1_100, a1_100, 0.34f) | 0xFF000000;
-                    primaryContainer = blend(a1_100, a1_200, 0.28f) | 0xFF000000;
-                    secondaryContainer = blend(0xFFF1ECFC, m3Primary, 0.16f) | 0xFF000000;
-                    onSurface = 0xFF1D1B20;
-                    onSurfaceVariant = (n2_700 & 0x00FFFFFF) | 0xF0000000;
-                    outlineVariant = ColorUtils.setAlphaComponent(blend(n2_300, a1_200, 0.24f), 110);
-                    cardSurface = blend(0xFFFCFAFF, m3Primary, 0.055f) | 0xFF000000;
-                    pinnedSurface = blend(0xFFF2EDFC, m3Primary, 0.14f) | 0xFF000000;
-                    unreadSurface = blend(0xFFEEE8FC, m3Primary, 0.21f) | 0xFF000000;
-                    inBubbleSurface = blend(0xFFFFFBFF, seedAccent, 0.035f) | 0xFF000000;
-                    outBubbleSurface = blend(a1_100, seedAccent, 0.18f) | 0xFF000000;
-                }
-                resolvedMonet = true;
-            } catch (Throwable ignored) {
-                resolvedMonet = false;
-            }
-        }
-
-        if (!resolvedMonet) {
-            computeWcagPrimary(seedAccent, dark);
-            if (dark) {
-                final int darkBase = isAmoledBg ? 0xFF111113 : blend(bg | 0xFF000000, 0xFFFFFFFF, 0.05f);
-                surfaceBase = blend(darkBase, m3Primary, 0.08f) | 0xFF000000;
-                surfaceContainerLow = blend(darkBase, m3Primary, 0.03f) | 0xFF000000;
-                surfaceContainer = blend(surfaceBase, m3Primary, 0.14f) | 0xFF000000;
-                surfaceContainerHigh = blend(surfaceBase, m3Primary, 0.21f) | 0xFF000000;
-                surfaceContainerHighest = blend(surfaceBase, m3Primary, 0.27f) | 0xFF000000;
-                primaryContainer = blend(surfaceBase, m3Primary, 0.36f) | 0xFF000000;
-                secondaryContainer = blend(surfaceBase, m3Primary, 0.25f) | 0xFF000000;
-                onSurface = 0xFFF2EFF7;
-                onSurfaceVariant = 0xEBC7C2D0;
-                outlineVariant = ColorUtils.setAlphaComponent(m3Primary, 68);
-                cardSurface = blend(surfaceBase, m3Primary, 0.16f) | 0xFF000000;
-                pinnedSurface = blend(surfaceBase, m3Primary, 0.19f) | 0xFF000000;
-                unreadSurface = blend(surfaceBase, m3Primary, 0.28f) | 0xFF000000;
-                inBubbleSurface = blend(0xFF24212C, seedAccent, 0.10f) | 0xFF000000;
-                outBubbleSurface = blend(0xFF35265D, seedAccent, 0.28f) | 0xFF000000;
-            } else {
-                surfaceBase = blend(0xFFFCFBFF, m3Primary, 0.03f) | 0xFF000000;
-                surfaceContainerLow = blend(0xFFECE6F7, m3Primary, 0.13f) | 0xFF000000;
-                surfaceContainer = blend(0xFFFCFAFF, m3Primary, 0.045f) | 0xFF000000;
-                surfaceContainerHigh = blend(0xFFF3EEFC, m3Primary, 0.13f) | 0xFF000000;
-                surfaceContainerHighest = blend(0xFFEBE4F7, m3Primary, 0.18f) | 0xFF000000;
-                primaryContainer = blend(0xFFEDE6FD, m3Primary, 0.24f) | 0xFF000000;
-                secondaryContainer = blend(0xFFF1ECFC, m3Primary, 0.16f) | 0xFF000000;
-                onSurface = 0xFF1D1B20;
-                onSurfaceVariant = 0xF049454F;
-                outlineVariant = ColorUtils.setAlphaComponent(m3Primary, 52);
-                cardSurface = blend(0xFFFCFAFF, m3Primary, 0.045f) | 0xFF000000;
-                pinnedSurface = blend(0xFFF2EDFC, m3Primary, 0.15f) | 0xFF000000;
-                unreadSurface = blend(0xFFEEE8FC, m3Primary, 0.22f) | 0xFF000000;
-                inBubbleSurface = blend(0xFFFFFBFF, seedAccent, 0.035f) | 0xFF000000;
-                outBubbleSurface = blend(0xFFEADDFF, seedAccent, 0.16f) | 0xFF000000;
-            }
+        if (dark) {
+            final int darkBase = isAmoledBg ? 0xFF101214 : blend(bg | 0xFF000000, 0xFFFFFFFF, 0.04f);
+            surfaceBase = blend(darkBase, seedAccent, 0.06f) | 0xFF000000;
+            surfaceContainerLow = blend(darkBase, seedAccent, 0.04f) | 0xFF000000;
+            surfaceContainer = blend(blend(darkBase, 0xFFFFFFFF, 0.055f), seedAccent, 0.10f) | 0xFF000000;
+            surfaceContainerHigh = blend(blend(darkBase, 0xFFFFFFFF, 0.095f), seedAccent, 0.14f) | 0xFF000000;
+            surfaceContainerHighest = blend(blend(darkBase, 0xFFFFFFFF, 0.145f), seedAccent, 0.18f) | 0xFF000000;
+            primaryContainer = blend(darkBase, seedAccent, 0.34f) | 0xFF000000;
+            secondaryContainer = blend(blend(darkBase, 0xFFFFFFFF, 0.08f), seedAccent, 0.22f) | 0xFF000000;
+            onSurface = blend(0xFFF4F4F6, seedAccent, 0.05f) | 0xFF000000;
+            onSurfaceVariant = ColorUtils.setAlphaComponent(blend(0xFFC8C8CE, seedAccent, 0.10f), 235);
+            outlineVariant = ColorUtils.setAlphaComponent(blend(0xFF90949E, m3Primary, 0.42f), 74);
+            cardSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.06f), seedAccent, 0.09f) | 0xFF000000;
+            pinnedSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.09f), seedAccent, 0.14f) | 0xFF000000;
+            unreadSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.11f), seedAccent, 0.22f) | 0xFF000000;
+            inBubbleSurface = blend(0xFF202124, seedAccent, 0.10f) | 0xFF000000;
+            outBubbleSurface = blend(darkBase, seedAccent, 0.36f) | 0xFF000000;
+        } else {
+            final int lightBase = (bg & 0x00FFFFFF) != 0 ? (bg | 0xFF000000) : 0xFFFCFCFE;
+            surfaceBase = blend(lightBase, seedAccent, 0.025f) | 0xFF000000;
+            surfaceContainerLow = blend(0xFFF6F6F9, seedAccent, 0.06f) | 0xFF000000;
+            surfaceContainer = blend(0xFFF2F2F7, seedAccent, 0.09f) | 0xFF000000;
+            surfaceContainerHigh = blend(0xFFECECF2, seedAccent, 0.13f) | 0xFF000000;
+            surfaceContainerHighest = blend(0xFFE5E5ED, seedAccent, 0.18f) | 0xFF000000;
+            primaryContainer = blend(0xFFFFFFFF, seedAccent, 0.24f) | 0xFF000000;
+            secondaryContainer = blend(0xFFF4F4F8, seedAccent, 0.16f) | 0xFF000000;
+            onSurface = 0xFF1A1B1E;
+            onSurfaceVariant = ColorUtils.setAlphaComponent(blend(0xFF49454F, seedAccent, 0.12f), 240);
+            outlineVariant = ColorUtils.setAlphaComponent(blend(0xFF79747E, m3Primary, 0.36f), 96);
+            cardSurface = blend(0xFFFAFAFC, seedAccent, 0.045f) | 0xFF000000;
+            pinnedSurface = blend(0xFFF4F4F8, seedAccent, 0.12f) | 0xFF000000;
+            unreadSurface = blend(0xFFF0F0F6, seedAccent, 0.19f) | 0xFF000000;
+            inBubbleSurface = blend(0xFFFFFBFF, seedAccent, 0.035f) | 0xFF000000;
+            outBubbleSurface = blend(0xFFFFFFFF, seedAccent, 0.20f) | 0xFF000000;
         }
         paletteValid = true;
     }
 
     /**
-     * Exact Telegyou M3E WCAG AA (>= 4.6:1) contrast loop for primary / onPrimary.
+     * Expressive WCAG AA (>= 4.6:1) contrast loop preserving the active Telegram theme hue.
      */
     private void computeWcagPrimary(@ColorInt int seed, boolean dark) {
         rawAccent = seed;
         int primary = dark
-                ? blend(seed, Color.WHITE, 0.55f)
-                : blend(seed, 0xFF201B28, 0.20f);
+                ? blend(seed, Color.WHITE, 0.30f)
+                : blend(seed, 0xFF141218, 0.14f);
         final int onPrimary = dark
-                ? blend(seed, 0xFF140F1B, 0.82f)
+                ? blend(seed, 0xFF100E14, 0.86f)
                 : Color.WHITE;
-        final int adjustTarget = dark ? Color.WHITE : 0xFF17121F;
+        final int adjustTarget = dark ? Color.WHITE : 0xFF141218;
 
         int guard = 0;
         while (guard < 12 && ColorUtils.calculateContrast(onPrimary, primary) < 4.6) {
-            primary = blend(primary, adjustTarget, 0.12f);
+            primary = blend(primary, adjustTarget, 0.10f);
             guard++;
         }
         m3Primary = primary | 0xFF000000;
         onM3Primary = onPrimary | 0xFF000000;
-        primaryReadable = dark ? blend(m3Primary, Color.WHITE, 0.24f) : blend(m3Primary, Color.BLACK, 0.16f);
+        primaryReadable = dark ? blend(m3Primary, Color.WHITE, 0.20f) : blend(m3Primary, Color.BLACK, 0.14f);
     }
 
     // --- Tonal Token Getters ---
