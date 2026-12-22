@@ -198,7 +198,6 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         int pressedColor = Theme.multAlpha(color, .15f);
         ThemeBind.selectorBackground(button, Theme.createInsetRoundRectDrawable(pressedColor, rad, dp(6)), null, ThemeBind.multAlpha(Theme.key_glass_defaultIcon, .15f), resourcesProvider);
 
-        ScaleStateListAnimator.apply(button, 0.08f, 1.5f);
         return button;
     }
 
@@ -222,7 +221,6 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         int pressedColor = Theme.multAlpha(color, .15f);
         ThemeBind.selectorBackground(button, Theme.createInsetRoundRectDrawable(pressedColor, rad, dp(6)), null, ThemeBind.multAlpha(Theme.key_glass_defaultIcon, .15f), resourcesProvider);
 
-        ScaleStateListAnimator.apply(button, 0.08f, 1.5f);
         return button;
     }
 
@@ -234,8 +232,11 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         }
 
         final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-        final int icon = org.telegram.messenger.LagramConfig.ios27BottomBar && backgroundDrawable != null
-                ? ((resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()) ? 0xffd1d1d2 : 0xff303834)
+        final int icon = backgroundDrawable != null
+                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurface(
+                        resourcesProvider != null
+                                ? resourcesProvider.isDark()
+                                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe())
                 : color;
         if (imageView != null && icon != appliedIconColor) {
             setIconColor(color);

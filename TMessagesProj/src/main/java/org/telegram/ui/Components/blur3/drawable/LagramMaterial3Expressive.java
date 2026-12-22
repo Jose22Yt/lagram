@@ -581,6 +581,7 @@ public final class LagramMaterial3Expressive {
 
     private static volatile long lastAnimScaleCheckMs;
     private static volatile float cachedAnimScale = 1f;
+    private static volatile float cachedAnimatorDurationScale = 1f;
 
     /**
      * Reads Android system Window / Animator animation scale (cached ~1.2s to avoid per-frame IPC).
@@ -595,26 +596,34 @@ public final class LagramMaterial3Expressive {
         Context c = ctx != null ? ctx : ApplicationLoader.applicationContext;
         if (c == null) {
             cachedAnimScale = 1f;
+            cachedAnimatorDurationScale = 1f;
             return 1f;
         }
         try {
             android.content.ContentResolver cr = c.getContentResolver();
             float winScale = android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.WINDOW_ANIMATION_SCALE, 1f);
             float animScale = android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            cachedAnimatorDurationScale = Math.max(0f, Math.min(5f, animScale));
             float effective = (winScale <= 0.01f || animScale <= 0.01f) ? 0f : winScale;
             cachedAnimScale = Math.max(0f, Math.min(5f, effective));
         } catch (Throwable ignored) {
             cachedAnimScale = 1f;
+            cachedAnimatorDurationScale = 1f;
         }
         return cachedAnimScale;
     }
 
+    /**
+     * Scales a ValueAnimator / ViewPropertyAnimator duration to match Android Window animation scale
+     * without double-scaling when Animator duration scale is also modified.
+     */
     public static long scaleDuration(long baseMs, @Nullable Context ctx) {
-        final float scale = getAnimationScale(ctx);
-        if (scale <= 0.01f) {
+        final float winScale = getAnimationScale(ctx);
+        if (winScale <= 0.01f || cachedAnimatorDurationScale <= 0.01f) {
             return 0L;
         }
-        return Math.max(16L, Math.round(baseMs * scale));
+        final float compensated = winScale / cachedAnimatorDurationScale;
+        return Math.max(16L, Math.round(baseMs * compensated));
     }
 
     /**

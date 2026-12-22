@@ -533,6 +533,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean wasSelected = isSelectedAnimator.getValue();
         final boolean allowAnim = animated
                 && org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext()) > 0.01f;
+        if (allowAnim) {
+            isSelectedAnimator.setDuration(Math.max(16L, org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.scaleDuration(340L, getContext())));
+        }
         isSelectedAnimator.setValue(selected, allowAnim);
         checkPlayAnimation(allowAnim);
 
