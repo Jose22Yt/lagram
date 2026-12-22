@@ -302,22 +302,25 @@ public class FileLoadOperation {
         final boolean slowNetwork = ApplicationLoader.isConnectionSlow();
         final boolean thermalHot = LagramThermalController.isHot();
         final boolean thermalWarm = LagramThermalController.isWarm();
-        maxDownloadRequestsAnimation = thermalHot ? 2 : (thermalWarm ? 4 : 6);
-        if (!forceSmallChunk && !thermalHot && (!slowNetwork || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get())) {
+        maxDownloadRequestsAnimation = (slowNetwork || thermalHot) ? 2 : (thermalWarm ? 4 : 6);
+        if (!forceSmallChunk && !thermalHot && !slowNetwork) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = thermalWarm ? 6 : 8;
             downloadConnectionsCount = thermalWarm ? 3 : 4;
             maxDownloadRequestsBig = thermalWarm ? 6 : 8;
         } else {
+            // Keep chunks and socket fan-out conservative on slow/congested links (even during preload)
+            // so TCP congestion never starves chat messages or small thumbnails.
             downloadChunkSizeBig = 1024 * 128;
-            maxDownloadRequests = 4;
+            maxDownloadRequests = slowNetwork ? 3 : 4;
             downloadConnectionsCount = 2;
-            maxDownloadRequestsBig = 4;
+            maxDownloadRequestsBig = slowNetwork ? 3 : 4;
         }
         if (isStory) {
-            // On slow connections the first part of a visible story arrives sooner when parts are small.
+            // On slow connections the first part of a visible story arrives sooner when parts are small
+            // and concurrent requests stay capped so chat traffic stays snappy.
             downloadChunkSizeBig = 1024 * 128;
-            maxDownloadRequestsBig = 8;
+            maxDownloadRequestsBig = (slowNetwork || thermalHot) ? 3 : (thermalWarm ? 5 : 8);
         }
         maxCdnParts = (int) (FileLoader.DEFAULT_MAX_FILE_SIZE / downloadChunkSizeBig);
     }

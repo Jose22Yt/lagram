@@ -481,6 +481,8 @@ public class ConnectionsManager extends BaseController {
         return org.telegram.messenger.LagramConfig.activeChatDialogId;
     }
 
+    private volatile long lagramLastOfflineSendMs;
+
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
         if (object != null && org.telegram.messenger.LagramConfig.hasAnyGhostRuleActive()) {
             if (object instanceof TLRPC.TL_messages_readHistory ||
@@ -491,6 +493,7 @@ public class ConnectionsManager extends BaseController {
                 final long dialogId = extractLagramDialogId(object);
                 final boolean allowReadNow = lagramAllowReadUntilMs > 0L && System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
                 if (!allowReadNow && org.telegram.messenger.LagramConfig.shouldSuppressReadMessages(dialogId)) {
+                    object.freeResources();
                     return;
                 }
             } else if (object instanceof TLRPC.TL_messages_readMessageContents ||
@@ -498,6 +501,7 @@ public class ConnectionsManager extends BaseController {
                 final long dialogId = extractLagramDialogId(object);
                 final boolean allowReadNow = lagramAllowReadUntilMs > 0L && System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
                 if (!allowReadNow && org.telegram.messenger.LagramConfig.shouldSuppressReadContents(dialogId)) {
+                    object.freeResources();
                     return;
                 }
             } else if (object instanceof TLRPC.TL_messages_readReactions ||
@@ -506,23 +510,27 @@ public class ConnectionsManager extends BaseController {
                     final long dialogId = extractLagramDialogId(object);
                     final boolean allowReadNow = lagramAllowReadUntilMs > 0L && System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
                     if (!allowReadNow && org.telegram.messenger.LagramConfig.isGhostActiveForDialog(dialogId)) {
+                        object.freeResources();
                         return;
                     }
                 }
             } else if (object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_readStories ||
                     object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_incrementStoryViews) {
                 if (org.telegram.messenger.LagramConfig.ghostModeEnabled && org.telegram.messenger.LagramConfig.ghostDontReadStories) {
+                    object.freeResources();
                     return;
                 }
             } else if (object instanceof TLRPC.TL_messages_setTyping ||
                     object instanceof TLRPC.TL_messages_setEncryptedTyping) {
                 final long dialogId = extractLagramDialogId(object);
                 if (org.telegram.messenger.LagramConfig.shouldSuppressTyping(dialogId)) {
+                    object.freeResources();
                     return;
                 }
             } else if (object instanceof TLRPC.TL_messages_sendScreenshotNotification) {
                 if (org.telegram.messenger.LagramConfig.ghostDontSendScreenshot &&
                         org.telegram.messenger.LagramConfig.isGhostActiveForDialog(extractLagramDialogId(object))) {
+                    object.freeResources();
                     return;
                 }
             } else if (object instanceof TLRPC.TL_messages_getMessagesViews) {
@@ -559,9 +567,13 @@ public class ConnectionsManager extends BaseController {
                 }
                 if (org.telegram.messenger.LagramConfig.shouldSuppressOnline(dialogId) ||
                         (ghostForDialog && org.telegram.messenger.LagramConfig.ghostSendOfflineAfterSend)) {
-                    org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
-                    offlineReq.offline = true;
-                    sendRequest(offlineReq, null);
+                    final long nowElapsed = android.os.SystemClock.elapsedRealtime();
+                    if (nowElapsed - lagramLastOfflineSendMs >= 5000L) {
+                        lagramLastOfflineSendMs = nowElapsed;
+                        org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
+                        offlineReq.offline = true;
+                        sendRequest(offlineReq, null);
+                    }
                 }
             }
         }
