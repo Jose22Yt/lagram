@@ -419,22 +419,38 @@ public class ProfileActionsView extends View {
                 continue;
             }
             final float drawAlpha = action.getAlpha() * alphaFraction1;
-            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                    m3ConnectedRadii,
-                    AndroidUtilities.rectTmp.height(),
-                    isFirst,
-                    isLast,
-                    pressMorph,
-                    dp(10)
-            );
-            final int baseFill = isFirst ? m3.m3Accent(isDarkM3) : m3.secondaryContainer(isDarkM3);
-            final int photoFill = isFirst ? ColorUtils.setAlphaComponent(m3.m3Accent(true), 230) : 0x5A000000;
-            final int fillColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseFill, photoFill, overPhoto) : baseFill;
-            m3ConnectedPaint.setColor(fillColor);
-            m3ConnectedPaint.setAlpha(Math.round(Color.alpha(fillColor) * drawAlpha));
-            m3ConnectedPath.rewind();
-            m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
-            canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
+            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                final float pillR = AndroidUtilities.rectTmp.height() * 0.5f;
+                final boolean darkSurface = isDarkM3 || overPhoto > 0.35f;
+                if (isFirst) {
+                    final int accentFill = ColorUtils.setAlphaComponent(m3.m3Accent(darkSurface), Math.round((overPhoto > 0.01f ? 226 : 238) * drawAlpha));
+                    m3ConnectedPaint.setColor(accentFill);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, pillR, pillR, m3ConnectedPaint);
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                            canvas, AndroidUtilities.rectTmp, pillR, pillR, accentFill, true, drawAlpha);
+                } else {
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
+                            canvas, AndroidUtilities.rectTmp, null, overPhoto > 0.35f ? 0xFF0E1216 : 0,
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, darkSurface, Math.round(255f * drawAlpha));
+                }
+            } else {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                        m3ConnectedRadii,
+                        AndroidUtilities.rectTmp.height(),
+                        isFirst,
+                        isLast,
+                        pressMorph,
+                        dp(10)
+                );
+                final int baseFill = isFirst ? m3.m3Accent(isDarkM3) : m3.secondaryContainer(isDarkM3);
+                final int photoFill = isFirst ? ColorUtils.setAlphaComponent(m3.m3Accent(true), 230) : 0x5A000000;
+                final int fillColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseFill, photoFill, overPhoto) : baseFill;
+                m3ConnectedPaint.setColor(fillColor);
+                m3ConnectedPaint.setAlpha(Math.round(Color.alpha(fillColor) * drawAlpha));
+                m3ConnectedPath.rewind();
+                m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
+                canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
+            }
         }
         hideUnusedGlass();
 

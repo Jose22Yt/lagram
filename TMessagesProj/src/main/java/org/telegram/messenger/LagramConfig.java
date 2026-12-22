@@ -148,6 +148,7 @@ public final class LagramConfig {
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
     public static boolean homeChatMosaicEnabled = false;
+    public static boolean materialExpressiveStyleEnabled = false;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
     public static int homeChatMosaicInnerRadiusDp = 6;
@@ -461,6 +462,7 @@ public final class LagramConfig {
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
+            materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
             homeChatMosaicInnerRadiusDp = clampInt(prefs.getInt("homeChatMosaicInnerRadiusDp", 6), 0, 22);
@@ -769,6 +771,17 @@ public final class LagramConfig {
         ensureLoaded();
         homeChatMosaicEnabled = value;
         saveBoolean("homeChatMosaicEnabled", homeChatMosaicEnabled);
+    }
+
+    public static boolean isPearlV4DefaultStyle() {
+        ensureLoaded();
+        return !materialExpressiveStyleEnabled;
+    }
+
+    public static void setMaterialExpressiveStyleEnabled(boolean value) {
+        ensureLoaded();
+        materialExpressiveStyleEnabled = value;
+        saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
     }
 
     public static void setHomeChatMosaicGapDp(int value) {
@@ -2689,6 +2702,7 @@ public final class LagramConfig {
             obj.put("ios27BottomBar", ios27BottomBar);
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
+            obj.put("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
             obj.put("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
             obj.put("homeChatMosaicInnerRadiusDp", homeChatMosaicInnerRadiusDp);
@@ -3031,6 +3045,7 @@ public final class LagramConfig {
             if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
+            if (obj.has("materialExpressiveStyleEnabled")) applied += importBool(obj, editor, "materialExpressiveStyleEnabled");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
             if (obj.has("homeChatMosaicOuterRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicOuterRadiusDp", 6, 32);
             if (obj.has("homeChatMosaicInnerRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicInnerRadiusDp", 0, 22);
@@ -3238,6 +3253,7 @@ public final class LagramConfig {
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = false;
+        materialExpressiveStyleEnabled = false;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;
         homeChatMosaicInnerRadiusDp = 6;

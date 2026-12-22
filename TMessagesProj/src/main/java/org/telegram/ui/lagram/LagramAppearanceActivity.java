@@ -29,6 +29,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
+    private static final int ID_M3E_STYLE = 107;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -125,6 +126,15 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
+            items.add(UItem.asHeader("Estilo visual"));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_M3E_STYLE, R.drawable.msg_theme,
+                    "Estilo Material 3 Expressive",
+                    "Desactivado: PearlV4 Liquid Rim (nativo ligero). Activado: Android 16 M3E",
+                    LagramConfig.materialExpressiveStyleEnabled
+            ));
+            items.add(UItem.asShadow(null));
+
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_HOME_MOSAIC, R.drawable.msg_list,
@@ -446,6 +456,13 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
+            case ID_M3E_STYLE:
+                newVal = !LagramConfig.materialExpressiveStyleEnabled;
+                LagramConfig.setMaterialExpressiveStyleEnabled(newVal);
+                org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme);
+                checkChanged = true;
+                break;
             case ID_TABS_SHOW_LABELS:
                 newVal = LagramConfig.toggleMainTabsShowLabels();
                 checkChanged = true;

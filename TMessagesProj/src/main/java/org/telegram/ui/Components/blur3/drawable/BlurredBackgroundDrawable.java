@@ -1156,7 +1156,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
 
-        if (!boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        final boolean isM3EStyle = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        if (isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkM3 = labTheme != null
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
@@ -1173,7 +1174,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         impl.draw(canvas, drawn);
-        if (labEnabled()) {
+        if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+            final boolean isDarkPearl = labTheme != null
+                    ? labTheme.isDark()
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
+            PearlV4.SHARED.drawLiquidRimOverlay(
+                    canvas, boundProps.body, boundProps.radii, backgroundColor, labRole, isDarkPearl, getAlpha());
+        } else if (labEnabled()) {
             PearlV4.SHARED.draw(null,
                     canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
         } else {

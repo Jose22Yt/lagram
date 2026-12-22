@@ -3694,6 +3694,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private static int resolveSectionCardColor(Theme.ResourcesProvider resourcesProvider) {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            return org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bg, isDark);
+        }
         return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
     }
 
@@ -3887,6 +3891,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private void drawSectionsBackgroundsInternal(Canvas canvas) {
         if (segmentedSections) {
+            final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final int bgHint = isPearl ? Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider) : 0;
             int background = sectionBackgroundColorOverride != 0
                 ? sectionBackgroundColorOverride
                 : resolveSectionCardColor(resourcesProvider);
@@ -3897,6 +3904,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
                     sectionBackgroundPaint.setColor(multAlpha(background, child.getAlpha()));
                     canvas.drawPath(clipPath, sectionBackgroundPaint);
+                    if (isPearl) {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                                canvas, AndroidUtilities.rectTmp, radii[0], radii[4], bgHint, isDark, child.getAlpha());
+                    }
                 }
             }
             return;
@@ -4022,11 +4033,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         final float effAlpha = blurActive ? (alpha * (isDark ? 0.84f : 0.90f)) : alpha;
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(baseColor, effAlpha));
+        final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
             canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
-            if (blurActive && alpha > 0.05f) {
+            if (isPearl && alpha > 0.05f) {
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                        canvas, rect, topRadius, bottomRadius, baseColor, isDark, alpha);
+            } else if (blurActive && alpha > 0.05f) {
                 sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
                 sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
                 sectionBackgroundStrokePaint.setColor(multAlpha(isDark ? 0x26FFFFFF : 0x18000000, alpha));
@@ -4038,7 +4053,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
-            if (blurActive && alpha > 0.05f) {
+            if (isPearl && alpha > 0.05f) {
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                        canvas, rect, topRadius, bottomRadius, baseColor, isDark, alpha);
+            } else if (blurActive && alpha > 0.05f) {
                 sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
                 sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
                 sectionBackgroundStrokePaint.setColor(multAlpha(isDark ? 0x26FFFFFF : 0x18000000, alpha));

@@ -206,9 +206,16 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
                 final float rad = (b - t) / 2f;
                 AndroidUtilities.rectTmp.set(l, t, r, b);
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawSurface(
-                        canvas, AndroidUtilities.rectTmp, rad,
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
+                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
+                            canvas, AndroidUtilities.rectTmp, null, bgHint,
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
+                } else {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawSurface(
+                            canvas, AndroidUtilities.rectTmp, rad,
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
+                }
             }
         }
         super.dispatchDraw(canvas);

@@ -533,21 +533,41 @@ public class FilterTabsView extends FrameLayout {
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final boolean isFirstTab = !tabs.isEmpty() && tabs.get(0) == currentTab;
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
-                final float chipPadX = dp(2f);
+                final float chipPadX = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? dp(3f) : dp(2f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
                 final float baseChipH = Math.min(dp(compactChip ? 30 : 34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
                 final float chipH = Math.min(getMeasuredHeight() - dp(2), baseChipH + dp(2) * lagramActiveProgress);
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                        m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(10)
-                );
-                m3ChipPath.rewind();
-                m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
-                counterPaint.setStyle(Paint.Style.FILL);
-                counterPaint.setColor(ColorUtils.blendARGB(m3.secondaryContainer(isDarkM3), m3.m3Accent(isDarkM3), lagramActiveProgress));
-                counterPaint.setAlpha(255);
-                canvas.drawPath(m3ChipPath, counterPaint);
+                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    final float pillR = chipH * 0.5f;
+                    final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                    if (lagramActiveProgress < 0.99f) {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
+                                canvas, rect, null, bgHint,
+                                org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
+                                isDarkM3, Math.round(255f * (1f - lagramActiveProgress)));
+                    }
+                    if (lagramActiveProgress > 0.01f) {
+                        counterPaint.setStyle(Paint.Style.FILL);
+                        counterPaint.setColor(m3.m3Accent(isDarkM3));
+                        counterPaint.setAlpha(Math.round(255f * lagramActiveProgress));
+                        canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
+                        counterPaint.setAlpha(255);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                                canvas, rect, pillR, pillR, m3.m3Accent(isDarkM3), true, lagramActiveProgress);
+                    }
+                } else {
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                            m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(10)
+                    );
+                    m3ChipPath.rewind();
+                    m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
+                    counterPaint.setStyle(Paint.Style.FILL);
+                    counterPaint.setColor(ColorUtils.blendARGB(m3.secondaryContainer(isDarkM3), m3.m3Accent(isDarkM3), lagramActiveProgress));
+                    counterPaint.setAlpha(255);
+                    canvas.drawPath(m3ChipPath, counterPaint);
+                }
             } else if (isLagramFilledPill && lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final float chipPadX = dp(3.5f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;

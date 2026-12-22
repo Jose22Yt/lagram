@@ -31,6 +31,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     private static boolean hasCardColorCache;
     private static int cachedBgColor;
     private static boolean cachedIsDark;
+    private static boolean cachedIsPearl;
     private static int cachedCardColor;
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -59,12 +60,16 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final boolean isDark = resourcesProvider != null
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
+        final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark && cachedIsPearl == isPearl) {
             return cachedCardColor;
         }
-        final int resolved = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
+        final int resolved = isPearl
+                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bg, isDark)
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         cachedBgColor = bg;
         cachedIsDark = isDark;
+        cachedIsPearl = isPearl;
         cachedCardColor = resolved;
         hasCardColorCache = true;
         return resolved;
@@ -211,10 +216,16 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
+        final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+        final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int cardColor = resolveCardColor(resourcesProvider);
-        final boolean isDark = Theme.isCurrentThemeDark();
-        final int m3PinnedColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
-        final int m3UnreadColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        final int m3PinnedColor = isPearl
+                ? ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.06f : 0.04f)
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+        final int m3UnreadColor = isPearl
+                ? ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.10f : 0.06f)
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
 
@@ -270,6 +281,10 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
             drawCardPath(c, left, top, right, bottom, topR, bottomR, rowCardColor, child.getAlpha(),
                     cardPaint, cardPath, cardRect, radii);
+            if (isPearl) {
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                        c, cardRect, topR, bottomR, bgHint, isDark, child.getAlpha());
+            }
         }
     }
 
