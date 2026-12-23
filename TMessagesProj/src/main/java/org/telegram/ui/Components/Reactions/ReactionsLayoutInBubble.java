@@ -32,7 +32,9 @@ import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LiteMode;
+import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
@@ -1069,6 +1071,29 @@ public class ReactionsLayoutInBubble {
                     final int under = isOutOwner() ? Theme.getCompactOutBubbleColor(resourcesProvider) : Theme.getColor(Theme.key_chat_compact_background, resourcesProvider);
                     backgroundColor = ColorUtils.compositeColors(Theme.getColor(Theme.key_chat_compact_reactionBackground, resourcesProvider), under);
                     textColor = Theme.getColor(Theme.key_chat_compact_reactionText, resourcesProvider);
+                }
+                serviceTextColor = textColor;
+                serviceBackgroundColor = backgroundColor;
+            }
+            if (!paid
+                    && !LagramConfig.isPearlV4DefaultStyle()
+                    && !LagramConfig.glassMessages
+                    && !(parentView instanceof ChatActionCell)
+                    && !(parentView instanceof ChatMessageCell && ((ChatMessageCell) parentView).isCompactMode())) {
+                final boolean m3Dark = resourcesProvider != null
+                        ? resourcesProvider.isDark()
+                        : LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                if (choosen) {
+                    if (isOutOwner()) {
+                        backgroundColor = LagramMaterial3Expressive.SHARED.secondaryContainer(m3Dark);
+                        textColor = LagramMaterial3Expressive.SHARED.onSecondaryContainer(m3Dark);
+                    } else {
+                        backgroundColor = LagramMaterial3Expressive.SHARED.primaryContainer(m3Dark);
+                        textColor = LagramMaterial3Expressive.SHARED.onPrimaryContainer(m3Dark);
+                    }
+                } else {
+                    backgroundColor = LagramMaterial3Expressive.SHARED.surfaceContainerHighest(m3Dark);
+                    textColor = LagramMaterial3Expressive.SHARED.onSurfaceVariant(m3Dark);
                 }
                 serviceTextColor = textColor;
                 serviceBackgroundColor = backgroundColor;

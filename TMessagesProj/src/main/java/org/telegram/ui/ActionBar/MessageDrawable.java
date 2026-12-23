@@ -26,6 +26,7 @@ import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LagramBubbleMetrics;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 import org.telegram.ui.lagram.LagramWallpaperBubbleBlur;
@@ -86,6 +87,13 @@ public class MessageDrawable extends Drawable {
     private boolean currentAnimateGradient;
 
     private RectF rect = new RectF();
+    private final RectF m3eRect = new RectF();
+    private final RectF m3eStrokeRect = new RectF();
+    private final Path m3ePath = new Path();
+    private final Path m3eStrokePath = new Path();
+    private final float[] m3eRadii = new float[8];
+    private final float[] m3eStrokeRadii = new float[8];
+    private Paint m3eStrokePaint;
     private Matrix matrix = new Matrix();
     private int currentType;
     public boolean isSelected;
@@ -178,6 +186,84 @@ public class MessageDrawable extends Drawable {
         return Theme.isCompactMode(resourcesProvider) && currentType != TYPE_PREVIEW && overrideColor == null;
     }
 
+    private boolean isM3eBubbleActive() {
+        return !LagramConfig.isPearlV4DefaultStyle()
+                && !LagramConfig.glassMessages
+                && !isCompact()
+                && overrideColor == null
+                && currentType != TYPE_PREVIEW;
+    }
+
+    private boolean isLocalDark() {
+        return resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+    }
+
+    private int resolveM3eBubbleColor(boolean dark) {
+        int base = isOut
+                ? LagramMaterial3Expressive.SHARED.m3OutBubble(dark)
+                : LagramMaterial3Expressive.SHARED.m3InBubble(dark);
+        if (isSelected) {
+            base = ColorUtils.compositeColors(LagramMaterial3Expressive.SHARED.m3BubbleSelected(dark), base);
+        }
+        return base;
+    }
+
+    private float getM3eOuterRadiusPx() {
+        if (overrideRoundRadius != 0) {
+            return overrideRoundRadius;
+        }
+        final int baseDp = Math.max(0, Math.min(20, SharedConfig.bubbleRadius));
+        if (baseDp <= 0) {
+            return 0f;
+        }
+        // Scales proportionally with SharedConfig.bubbleRadius: default 16-17dp -> 20-21dp (M3E 18-22dp range).
+        final float m3eDp = Math.min(22f, Math.max(4f, baseDp * 1.25f));
+        return dp(m3eDp);
+    }
+
+    /**
+     * Populates {@link #m3eRect} and {@link #m3eRadii} for Material 3 Expressive Connected Bubbles
+     * without allocations. Returns {@code true} when all 4 corners share the same radius (fast-path).
+     */
+    private boolean populateM3eGeometry(Rect bounds) {
+        final float density = geometryDensity();
+        final int padding = dp(2);
+        final float topInset = LagramBubbleMetrics.verticalDrawInsetPx(density);
+        final boolean hasTail = currentType != TYPE_MEDIA;
+        final float tailWidth = hasTail ? Math.min(6f * density, Math.max(0f, (bounds.width() - padding * 2f) / 4f)) : 0f;
+        final float left = bounds.left + padding + (!isOut && hasTail ? tailWidth : 0f);
+        final float right = bounds.right - padding - (isOut && hasTail ? tailWidth : 0f);
+        final float top = bounds.top + topInset;
+        final float bottom = bounds.bottom - topInset;
+        m3eRect.set(left, top, right, bottom);
+        if (right <= left || bottom <= top) {
+            Arrays.fill(m3eRadii, 0f);
+            return true;
+        }
+        final float half = Math.max(0f, Math.min(m3eRect.width(), m3eRect.height()) * 0.5f);
+        float outerRad = getM3eOuterRadiusPx();
+        float innerRad = overrideRoundRadius != 0 ? outerRad : Math.min(outerRad, dp(5f));
+        if (overrideRounding > 0f) {
+            outerRad = AndroidUtilities.lerp(outerRad, half, overrideRounding);
+            innerRad = AndroidUtilities.lerp(innerRad, half, overrideRounding);
+        }
+        outerRad = Math.max(0f, Math.min(outerRad, half));
+        innerRad = Math.max(0f, Math.min(innerRad, outerRad));
+
+        final float tl = isOut ? outerRad : (isTopNear ? innerRad : outerRad);
+        final float tr = isOut ? (isTopNear ? innerRad : outerRad) : outerRad;
+        final float br = isOut ? ((isBottomNear || botButtonsBottom) ? innerRad : outerRad) : (botButtonsBottom ? innerRad : outerRad);
+        final float bl = isOut ? (botButtonsBottom ? innerRad : outerRad) : ((isBottomNear || botButtonsBottom) ? innerRad : outerRad);
+
+        m3eRadii[0] = m3eRadii[1] = tl;
+        m3eRadii[2] = m3eRadii[3] = tr;
+        m3eRadii[4] = m3eRadii[5] = br;
+        m3eRadii[6] = m3eRadii[7] = bl;
+        return tl == tr && tr == br && br == bl;
+    }
+
     private int getCompactOutColor() {
         int color = getColor(Theme.key_chat_compact_outBackground);
         if (isSelected) {
@@ -264,6 +350,12 @@ public class MessageDrawable extends Drawable {
             animatedGradient = false;
         } else if (isOut && isCompact()) {
             color = getCompactOutColor();
+            gradientColor1 = 0;
+            gradientColor2 = 0;
+            gradientColor3 = 0;
+            animatedGradient = false;
+        } else if (isM3eBubbleActive()) {
+            color = resolveM3eBubbleColor(isLocalDark());
             gradientColor1 = 0;
             gradientColor2 = 0;
             gradientColor3 = 0;
@@ -531,7 +623,7 @@ public class MessageDrawable extends Drawable {
 
     public Drawable getShadowDrawable() {
         checkBitmapCacheDensity();
-        if (isCrossfadeBackground || isCompact() || LagramConfig.glassMessages) {
+        if (isCrossfadeBackground || isCompact() || LagramConfig.glassMessages || isM3eBubbleActive()) {
             return null;
         }
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
@@ -651,6 +743,68 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
+        if (isM3eBubbleActive() && !renderingBackgroundCache) {
+            if (bounds.isEmpty()) {
+                return;
+            }
+            final boolean dark = isLocalDark();
+            final Paint p = paintToUse == null ? paint : paintToUse;
+            if (paintToUse == null) {
+                if (gradientShader != null) {
+                    gradientShader = null;
+                    paint.setShader(null);
+                }
+                final int m3Color = resolveM3eBubbleColor(dark);
+                currentColor = m3Color;
+                paint.setColor(m3Color);
+                paint.setAlpha(this.alpha);
+            }
+            final boolean uniform = populateM3eGeometry(bounds);
+            if (m3eRect.width() <= 0f || m3eRect.height() <= 0f) {
+                return;
+            }
+            if (uniform) {
+                final float r = m3eRadii[0];
+                canvas.drawRoundRect(m3eRect, r, r, p);
+            } else {
+                m3ePath.rewind();
+                m3ePath.addRoundRect(m3eRect, m3eRadii, Path.Direction.CW);
+                canvas.drawPath(m3ePath, p);
+            }
+            // Subtle 0.85dp outlineVariant rim on light-mode incoming bubbles so they stay distinct over white backgrounds.
+            if (paintToUse == null && !isOut && !dark) {
+                if (m3eStrokePaint == null) {
+                    m3eStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    m3eStrokePaint.setStyle(Paint.Style.STROKE);
+                }
+                final float strokeW = Math.max(1f, AndroidUtilities.dpf2(0.85f));
+                final float halfStroke = strokeW * 0.5f;
+                if (m3eRect.width() > strokeW * 2f && m3eRect.height() > strokeW * 2f) {
+                    m3eStrokeRect.set(
+                            m3eRect.left + halfStroke,
+                            m3eRect.top + halfStroke,
+                            m3eRect.right - halfStroke,
+                            m3eRect.bottom - halfStroke
+                    );
+                    final int strokeColor = LagramMaterial3Expressive.SHARED.outlineVariant(false);
+                    m3eStrokePaint.setStrokeWidth(strokeW);
+                    m3eStrokePaint.setColor(strokeColor);
+                    m3eStrokePaint.setAlpha(Math.round(Color.alpha(strokeColor) * (this.alpha / 255f)));
+                    if (uniform) {
+                        final float sr = Math.max(0f, m3eRadii[0] - halfStroke);
+                        canvas.drawRoundRect(m3eStrokeRect, sr, sr, m3eStrokePaint);
+                    } else {
+                        for (int i = 0; i < 8; i++) {
+                            m3eStrokeRadii[i] = Math.max(0f, m3eRadii[i] - halfStroke);
+                        }
+                        m3eStrokePath.rewind();
+                        m3eStrokePath.addRoundRect(m3eStrokeRect, m3eStrokeRadii, Path.Direction.CW);
+                        canvas.drawPath(m3eStrokePath, m3eStrokePaint);
+                    }
+                }
+            }
+            return;
+        }
         boolean useGlass = LagramConfig.glassMessages && !renderingBackgroundCache;
         // The 40dp nine-patch seed compresses its fixed corners and outer padding
         // below this height. Short bubbles instead reuse their actual cached outline.
@@ -881,6 +1035,15 @@ public class MessageDrawable extends Drawable {
 
     private Path obtainPath(PathDrawParams cache) {
         Rect bounds = getBounds();
+        if (isM3eBubbleActive()) {
+            final Path result = cache == null ? path : cache.path;
+            populateM3eGeometry(bounds);
+            result.rewind();
+            if (m3eRect.width() > 0f && m3eRect.height() > 0f) {
+                result.addRoundRect(m3eRect, m3eRadii, Path.Direction.CW);
+            }
+            return result;
+        }
         int radius;
         int nearRadius;
         if (overrideRoundRadius != 0) {

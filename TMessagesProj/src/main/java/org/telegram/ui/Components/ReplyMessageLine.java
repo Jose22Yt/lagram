@@ -26,7 +26,9 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -475,6 +477,22 @@ public class ReplyMessageLine {
                 nameColor = Theme.getCompactColor(Theme.key_chat_outReplyNameText, resourcesProvider);
             }
         }
+        if (!LagramConfig.isPearlV4DefaultStyle()
+                && !LagramConfig.glassMessages
+                && messageObject != null
+                && !messageObject.shouldDrawWithoutBackground()
+                && !messageObject.isCompactMode()
+                && (type == TYPE_REPLY || type == TYPE_QUOTE)) {
+            final int m3Bar = messageObject.isOutOwner()
+                    ? LagramMaterial3Expressive.SHARED.m3ReplyBarOut(dark)
+                    : LagramMaterial3Expressive.SHARED.m3ReplyBarIn(dark);
+            hasColor2 = false;
+            hasColor3 = false;
+            reversedOut = false;
+            color1 = color2 = color3 = m3Bar;
+            nameColor = m3Bar;
+            backgroundColor = Theme.multAlpha(m3Bar, dark ? 0.14f : 0.11f);
+        }
         if ((type == TYPE_REPLY || type == TYPE_LINK || type == TYPE_CONTACT) && messageObject != null && messageObject.overrideLinkEmoji != -1) {
             emojiDocumentId = messageObject.overrideLinkEmoji;
         }
@@ -614,11 +632,17 @@ public class ReplyMessageLine {
             }
         } else if (color2Alpha <= 0) {
             // single color
-            rectF.set(rect.left, rect.top, lineRight, rect.bottom);
-            canvas.save();
-            canvas.clipRect(rectF.left, rectF.top, rectF.left + dp(3), rectF.bottom);
-            canvas.drawRoundRect(rectF, dp(rad), dp(rad), color1Paint);
-            canvas.restore();
+            if (!LagramConfig.isPearlV4DefaultStyle() && !LagramConfig.glassMessages) {
+                rectF.set(rect.left, rect.top, rect.left + dp(3), rect.bottom);
+                final float capRad = dpf2(1.5f);
+                canvas.drawRoundRect(rectF, capRad, capRad, color1Paint);
+            } else {
+                rectF.set(rect.left, rect.top, lineRight, rect.bottom);
+                canvas.save();
+                canvas.clipRect(rectF.left, rectF.top, rectF.left + dp(3), rectF.bottom);
+                canvas.drawRoundRect(rectF, dp(rad), dp(rad), color1Paint);
+                canvas.restore();
+            }
         } else {
             // multi color: one tile holds every color -> one draw call
             canvas.save();
@@ -651,10 +675,15 @@ public class ReplyMessageLine {
     }
 
     public void drawBackground(Canvas canvas, RectF rect, float leftRad, float rightRad, float bottomRad, float alpha, boolean hasQuote, boolean emojiOnly) {
-        radii[0] = radii[1] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(leftRad));
-        radii[2] = radii[3] = AndroidUtilities.dp(rightRad);
-        radii[4] = radii[5] = AndroidUtilities.dp(bottomRad);
-        radii[6] = radii[7] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(bottomRad));
+        if (!LagramConfig.isPearlV4DefaultStyle() && !LagramConfig.glassMessages) {
+            final float m3Rad = AndroidUtilities.dp(10);
+            radii[0] = radii[1] = radii[2] = radii[3] = radii[4] = radii[5] = radii[6] = radii[7] = m3Rad;
+        } else {
+            radii[0] = radii[1] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(leftRad));
+            radii[2] = radii[3] = AndroidUtilities.dp(rightRad);
+            radii[4] = radii[5] = AndroidUtilities.dp(bottomRad);
+            radii[6] = radii[7] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(bottomRad));
+        }
         drawBackground(canvas, rect, alpha, hasQuote, emojiOnly);
     }
 

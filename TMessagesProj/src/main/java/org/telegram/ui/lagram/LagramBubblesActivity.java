@@ -99,6 +99,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
     @Override
     public void onResume() {
         super.onResume();
+        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.clearCache();
         if (listView != null && listView.adapter != null) listView.adapter.update(true);
         refreshPreview(true);
     }

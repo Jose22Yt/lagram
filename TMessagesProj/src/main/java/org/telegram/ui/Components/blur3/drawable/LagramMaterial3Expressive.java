@@ -101,6 +101,13 @@ public final class LagramMaterial3Expressive {
     private int unreadSurface;
     private int inBubbleSurface;
     private int outBubbleSurface;
+    private int onInBubble;
+    private int onOutBubble;
+    private int inBubbleMeta;
+    private int outBubbleMeta;
+    private int replyBarIn;
+    private int replyBarOut;
+    private int bubbleSelected;
 
     private LagramMaterial3Expressive() {
         fillPaint.setStyle(Paint.Style.FILL);
@@ -359,8 +366,8 @@ public final class LagramMaterial3Expressive {
                 cardSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.06f), seedAccent, 0.09f) | 0xFF000000;
                 pinnedSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.09f), seedAccent, 0.14f) | 0xFF000000;
                 unreadSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.11f), seedAccent, 0.22f) | 0xFF000000;
-                inBubbleSurface = blend(0xFF202124, seedAccent, 0.10f) | 0xFF000000;
-                outBubbleSurface = blend(darkBase, seedAccent, 0.36f) | 0xFF000000;
+                inBubbleSurface = surfaceContainerHigh;
+                outBubbleSurface = primaryContainer;
             } else {
                 final int lightBase = (bg & 0x00FFFFFF) != 0 ? (bg | 0xFF000000) : 0xFFFCFCFE;
                 surfaceBase = blend(lightBase, seedAccent, 0.025f) | 0xFF000000;
@@ -386,8 +393,8 @@ public final class LagramMaterial3Expressive {
                 cardSurface = blend(0xFFFAFAFC, seedAccent, 0.045f) | 0xFF000000;
                 pinnedSurface = blend(0xFFF4F4F8, seedAccent, 0.12f) | 0xFF000000;
                 unreadSurface = blend(0xFFF0F0F6, seedAccent, 0.19f) | 0xFF000000;
-                inBubbleSurface = blend(0xFFFFFBFF, seedAccent, 0.035f) | 0xFF000000;
-                outBubbleSurface = blend(0xFFFFFFFF, seedAccent, 0.20f) | 0xFF000000;
+                inBubbleSurface = surfaceContainerLow;
+                outBubbleSurface = primaryContainer;
             }
         }
 
@@ -403,6 +410,21 @@ public final class LagramMaterial3Expressive {
             errorContainer = 0xFFF9DEDC;
             onErrorContainer = ensureContrast(0xFF410E0B, errorContainer, 0xFF000000, 4.6);
         }
+
+        // Material 3 Expressive chat bubble content, metadata, reply bar, and selection roles (WCAG verified)
+        final int bubbleContrastTarget = dark ? Color.WHITE : 0xFF000000;
+        onInBubble = ensureContrast(onSurface, inBubbleSurface, bubbleContrastTarget, 4.6);
+        onOutBubble = ensureContrast(onPrimaryContainer, outBubbleSurface, bubbleContrastTarget, 4.6);
+        inBubbleMeta = ensureContrast(onSurfaceVariant, inBubbleSurface, bubbleContrastTarget, 4.5);
+        outBubbleMeta = ensureContrast(blend(onOutBubble, outBubbleSurface, 0.24f), outBubbleSurface, bubbleContrastTarget, 4.5);
+        replyBarIn = ensureContrast(m3Primary, inBubbleSurface, bubbleContrastTarget, 3.2);
+        replyBarOut = ensureContrast(
+                dark ? blend(m3Primary, Color.WHITE, 0.22f) : blend(m3Primary, 0xFF141218, 0.16f),
+                outBubbleSurface,
+                bubbleContrastTarget,
+                3.2
+        );
+        bubbleSelected = ColorUtils.setAlphaComponent(m3Primary, dark ? 56 : 44);
         paletteValid = true;
     }
 
@@ -463,6 +485,13 @@ public final class LagramMaterial3Expressive {
     @ColorInt public int unreadColor(boolean dark) { ensurePalette(dark); return unreadSurface; }
     @ColorInt public int m3InBubble(boolean dark) { ensurePalette(dark); return inBubbleSurface; }
     @ColorInt public int m3OutBubble(boolean dark) { ensurePalette(dark); return outBubbleSurface; }
+    @ColorInt public int onM3InBubble(boolean dark) { ensurePalette(dark); return onInBubble; }
+    @ColorInt public int onM3OutBubble(boolean dark) { ensurePalette(dark); return onOutBubble; }
+    @ColorInt public int m3InBubbleMeta(boolean dark) { ensurePalette(dark); return inBubbleMeta; }
+    @ColorInt public int m3OutBubbleMeta(boolean dark) { ensurePalette(dark); return outBubbleMeta; }
+    @ColorInt public int m3ReplyBarIn(boolean dark) { ensurePalette(dark); return replyBarIn; }
+    @ColorInt public int m3ReplyBarOut(boolean dark) { ensurePalette(dark); return replyBarOut; }
+    @ColorInt public int m3BubbleSelected(boolean dark) { ensurePalette(dark); return bubbleSelected; }
 
     public int resolveIconColor(boolean dark) {
         ensurePalette(dark);
