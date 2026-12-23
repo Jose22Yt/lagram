@@ -847,7 +847,17 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 Rect rect = new Rect();
                 shadowDrawable.getPadding(rect);
                 containerView.setPadding(rect.left, rect.top, rect.right, rect.bottom);
-                drawBackground = true;
+                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    final boolean isDarkDlg = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.styleDialog(containerView, dp(8), isDarkDlg);
+                    containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(28)));
+                    containerView.setClipToOutline(true);
+                    drawBackground = false;
+                } else {
+                    drawBackground = true;
+                }
             } else {
                 containerView.setBackground(null);
                 containerView.setPadding(0, 0, 0, 0);
@@ -1303,8 +1313,25 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 textView.setGravity(Gravity.CENTER);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setText(positiveButtonText);
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
-                textView.setPadding(dp(12), 0, dp(12), 0);
+                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    final boolean isDarkBtn = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Btn =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final int fill = m3Btn.m3Accent(isDarkBtn);
+                    final int ink = m3Btn.onM3Accent(isDarkBtn);
+                    final int pressed = androidx.core.graphics.ColorUtils.compositeColors(
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.stateLayerColor(ink, 0.12f),
+                            fill
+                    );
+                    textView.setTextColor(ink);
+                    textView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(20), fill, pressed));
+                    textView.setPadding(dp(18), 0, dp(18), 0);
+                } else {
+                    textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                    textView.setPadding(dp(12), 0, dp(12), 0);
+                }
                 if (verticalButtons) {
                     buttonsLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
                 } else {
@@ -1344,7 +1371,16 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(negativeButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    final boolean isDarkBtn = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    final int ink = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(isDarkBtn);
+                    textView.setTextColor(ink);
+                    textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), ink));
+                } else {
+                    textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                }
                 textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
                     buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));

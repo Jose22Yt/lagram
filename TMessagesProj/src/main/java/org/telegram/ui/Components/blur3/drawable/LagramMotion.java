@@ -23,17 +23,20 @@ public final class LagramMotion {
     public static final int TIER_PANEL = 1;
     public static final int TIER_SCREEN = 2;
 
-    public static final float MICRO_STIFFNESS = 560f;
-    public static final float MICRO_DAMPING = 0.48f;
-    public static final long MICRO_DURATION_MS = 420L;
+    /** Spatial Fast (M3E / Liquid Silk): subtle ~1% overshoot for tabs, chips, switches, popups. */
+    public static final float MICRO_STIFFNESS = 380f;
+    public static final float MICRO_DAMPING = 0.84f;
+    public static final long MICRO_DURATION_MS = 320L;
 
-    public static final float PANEL_STIFFNESS = 520f;
-    public static final float PANEL_DAMPING = 0.64f;
-    public static final long PANEL_DURATION_MS = 320L;
+    /** Spatial Default (M3E / Liquid Silk): smooth ~0.4% overshoot for bottom sheets and dialogs. */
+    public static final float PANEL_STIFFNESS = 340f;
+    public static final float PANEL_DAMPING = 0.88f;
+    public static final long PANEL_DURATION_MS = 340L;
 
-    public static final float SCREEN_STIFFNESS = 480f;
-    public static final float SCREEN_DAMPING = 0.78f;
-    public static final long SCREEN_DURATION_MS = 280L;
+    /** Spatial Slow (M3E / Liquid Silk): firm 0% overshoot for full-screen transitions. */
+    public static final float SCREEN_STIFFNESS = 300f;
+    public static final float SCREEN_DAMPING = 0.94f;
+    public static final long SCREEN_DURATION_MS = 300L;
 
     /** Full Pulse Pop spring for micro-controls, pills, popups, tabs, and message bubbles. */
     public static final Interpolator MICRO = new SpringInterpolator(MICRO_STIFFNESS, MICRO_DAMPING, MICRO_DURATION_MS / 1000f);
@@ -47,8 +50,11 @@ public final class LagramMotion {
     /** Crisp non-overshooting exit curve for closing popups/panels. */
     public static final Interpolator EXIT = LagramMaterial3Expressive.EMPHASIZED_ACCELERATE;
 
-    /** Crisp non-overshooting curve strictly for opacity/alpha fades alongside spatial springs. */
-    public static final Interpolator ALPHA = LagramMaterial3Expressive.EMPHASIZED_DECELERATE;
+    /** Strictly non-overshooting [0, 1] Effects curve for opacity, color blends, and shadows. */
+    public static final Interpolator EFFECTS = LagramMaterial3Expressive.EMPHASIZED_DECELERATE;
+
+    /** Alias for {@link #EFFECTS} strictly for opacity/alpha fades alongside spatial springs. */
+    public static final Interpolator ALPHA = EFFECTS;
 
     private LagramMotion() {
     }

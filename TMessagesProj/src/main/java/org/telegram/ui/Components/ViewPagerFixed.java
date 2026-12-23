@@ -1488,9 +1488,10 @@ public class ViewPagerFixed extends FrameLayout {
                         final boolean isFirst = currentPosition == 0;
                         final boolean isLast = currentPosition == tabs.size() - 1;
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                                m3PillRadii, pillH, isFirst, isLast, activeProgress, dp(10));
+                                m3PillRadii, pillH, isFirst, isLast, activeProgress, dp(8));
                         m3PillPath.rewind();
                         m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
+                        m3PillPaint.setStyle(Paint.Style.FILL);
                         m3PillPaint.setColor(fillColor);
                         canvas.drawPath(m3PillPath, m3PillPaint);
                     }

@@ -189,9 +189,32 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         }
 
         solidBackground.setColor(surfaceColor);
-        solidBackground.setStroke(0, 0);
+        if (!isPearl) {
+            solidBackground.setStroke(Math.max(1, dp(1f)), m3.outlineVariant(isDark));
+        } else {
+            solidBackground.setStroke(0, 0);
+        }
         applyConnectedRadii(cornerMorphProgress);
-        if (getBackground() != solidBackground) {
+        if (isPearl) {
+            final boolean pearlDark = isDark;
+            setBackground(new android.graphics.drawable.Drawable() {
+                private int alpha = 255;
+                @Override
+                public void draw(@androidx.annotation.NonNull android.graphics.Canvas canvas) {
+                    if (alpha <= 0) return;
+                    final android.graphics.Rect b = getBounds();
+                    if (b.isEmpty()) return;
+                    AndroidUtilities.rectTmp.set(b);
+                    final float r = Math.min(b.width(), b.height()) * 0.5f;
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
+                            null, canvas, AndroidUtilities.rectTmp, r,
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, pearlDark, alpha);
+                }
+                @Override public void setAlpha(int alpha) { this.alpha = alpha; invalidateSelf(); }
+                @Override public void setColorFilter(@androidx.annotation.Nullable android.graphics.ColorFilter colorFilter) {}
+                @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+            });
+        } else if (getBackground() != solidBackground) {
             setBackground(solidBackground);
         }
         if (getBackground() != null) {
@@ -203,12 +226,6 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        if (!suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
-            final float r = getHeight() * 0.5f;
-            AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                    canvas, AndroidUtilities.rectTmp, r, r, lastBgColor, lastIsDark, 1f);
-        }
     }
 
     public boolean isPressedDown() {

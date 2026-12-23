@@ -121,6 +121,67 @@ public class LagramTelegramGlassTest {
         }
     }
 
+    @Test public void pearlV4GrafitoPerlaAndM3ERoundTripHaveZeroStaleState() {
+        AndroidUtilities.density = 3;
+        GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();
+        glass.setColor(Color.RED); frost.setColor(Color.GREEN); plain.setColor(Color.BLUE);
+        BlurredBackgroundDrawable darkDrawable = drawable(glass, frost, plain);
+        darkDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, new Theme.ResourcesProvider() {
+            @Override public int getColor(int key) { return Color.BLACK; }
+            @Override public boolean isDark() { return true; }
+        });
+        BlurredBackgroundDrawable lightDrawable = drawable(glass, frost, plain);
+        lightDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, new Theme.ResourcesProvider() {
+            @Override public int getColor(int key) { return Color.WHITE; }
+            @Override public boolean isDark() { return false; }
+        });
+
+        boolean prevM3e = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        try {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+
+            Bitmap darkBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            darkDrawable.draw(new Canvas(darkBmp));
+            int darkCenter = darkBmp.getPixel(350, 110);
+            assertEquals(255, Color.alpha(darkCenter));
+            assertNotEquals(Color.GREEN, darkCenter);
+            assertEquals(0, Color.alpha(darkBmp.getPixel(47, 108)));
+            darkBmp.recycle();
+
+            Bitmap lightBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            lightDrawable.draw(new Canvas(lightBmp));
+            int lightCenter = lightBmp.getPixel(350, 110);
+            assertEquals(255, Color.alpha(lightCenter));
+            assertNotEquals(Color.GREEN, lightCenter);
+            assertTrue(Color.red(lightCenter) > Color.red(darkCenter));
+            assertEquals(0, Color.alpha(lightBmp.getPixel(47, 108)));
+            lightBmp.recycle();
+
+            // Toggle to Material 3 Expressive and verify opaque tonal surface
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
+            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+            Bitmap m3Bmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            darkDrawable.draw(new Canvas(m3Bmp));
+            int m3Center = m3Bmp.getPixel(350, 110);
+            assertEquals(255, Color.alpha(m3Center));
+            assertNotEquals(darkCenter, m3Center);
+            assertEquals(0, Color.alpha(m3Bmp.getPixel(47, 108)));
+            m3Bmp.recycle();
+
+            // Toggle back to PearlV4 Grafito and verify identical pixel restoration (zero stale state)
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+            Bitmap restoredBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            darkDrawable.draw(new Canvas(restoredBmp));
+            assertEquals(darkCenter, restoredBmp.getPixel(350, 110));
+            restoredBmp.recycle();
+        } finally {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = prevM3e;
+            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+        }
+    }
+
     @Test public void capturePipelineRebuildsOnlyOnModeChangesAndSupportsTurningLiquidBackOff() {
         AndroidUtilities.density = 3;
         Preferences.blur = true; Preferences.liquid = false;

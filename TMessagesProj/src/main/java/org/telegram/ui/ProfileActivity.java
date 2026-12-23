@@ -4034,6 +4034,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 BlurredBackgroundDrawable drawable = getBaseSimpleGlass().factory.create(button2, new BlurredBackgroundColorProviderThemed(resourcesProvider, Theme.key_windowBackgroundWhite));
                 drawable.setPadding(dp(8));
                 drawable.setRadius(dp(22));
+                drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
                 button2.setBackground(drawable);
 
                 bottomButtonContainer[a] = new FrameLayout(context);

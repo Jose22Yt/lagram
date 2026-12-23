@@ -29,10 +29,10 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.ui.ActionBar.Theme;
 
 /**
- * Pure Material 3 Expressive + Monet Dynamic Color engine for Lagram, active when PearlV4 is disabled.
- * Adapted in pure Java from Telegyou M3E (WCAG >= 4.6:1 contrast, M3 Switch 46x27dp, M3 Slider 12dp,
- * M3 Popup 24dp, M3 Segment pill, press bounce) and Opexgram M3E (Monet API 31+ tonal resolution,
- * analytical closed-form damped spring). Zero AGSL shaders, zero backdrop blur, zero per-frame allocations.
+ * Official Material 3 Expressive (Android 16/17) + optional Monet Dynamic Color engine for Lagram,
+ * active when {@link org.telegram.messenger.LagramConfig#materialExpressiveStyleEnabled} is enabled.
+ * Provides full M3 tonal roles, WCAG >= 4.6:1 container contrast enforcement, tonal elevation
+ * without universal borders, true AMOLED stepping, and zero-allocation 120Hz rendering.
  */
 public final class LagramMaterial3Expressive {
 
@@ -56,11 +56,15 @@ public final class LagramMaterial3Expressive {
     private final Path tmpPath = new Path();
     private final float[] tmpRadii = new float[8];
 
+    public static final int SCRIM_COLOR = 0x52000000;
+
     private volatile boolean paletteValid;
     private boolean cachedDark;
     private int cachedBg;
     private int cachedAccent;
     private int cachedUiMode;
+    private boolean cachedDynamicWallpaper;
+    private int cachedSysAccent500;
     private boolean isAmoledBg;
 
     // Resolved Monet / WCAG >= 4.6:1 tonal tokens
@@ -68,16 +72,30 @@ public final class LagramMaterial3Expressive {
     private int m3Primary;
     private int onM3Primary;
     private int primaryReadable;
+    private int inversePrimary;
     private int surfaceBase;
     private int surfaceContainerLow;
     private int surfaceContainer;
     private int surfaceContainerHigh;
     private int surfaceContainerHighest;
     private int primaryContainer;
+    private int onPrimaryContainer;
     private int secondaryContainer;
+    private int onSecondaryContainer;
+    private int tertiary;
+    private int onTertiary;
+    private int tertiaryContainer;
+    private int onTertiaryContainer;
+    private int errorColor;
+    private int onErrorColor;
+    private int errorContainer;
+    private int onErrorContainer;
+    private int inverseSurface;
+    private int inverseOnSurface;
     private int onSurface;
     private int onSurfaceVariant;
     private int outlineVariant;
+    private int tonalTopSheen;
     private int cardSurface;
     private int pinnedSurface;
     private int unreadSurface;
@@ -153,6 +171,44 @@ public final class LagramMaterial3Expressive {
         return (c & 0x00FFFFFF) != 0 ? (c | 0xFF000000) : 0xFF3390EC;
     }
 
+    private static int readSystemColorSafe(@Nullable Context ctx, int resId, int fallback) {
+        if (ctx == null) {
+            return fallback;
+        }
+        try {
+            return ContextCompat.getColor(ctx, resId) | 0xFF000000;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    /**
+     * Adjusts foreground color toward {@code adjustTarget} until WCAG contrast against {@code bg}
+     * reaches at least {@code minContrast}.
+     */
+    private static int ensureContrast(@ColorInt int fg, @ColorInt int bg, @ColorInt int adjustTarget, double minContrast) {
+        int out = fg | 0xFF000000;
+        final int opaqueBg = bg | 0xFF000000;
+        int guard = 0;
+        while (guard < 16 && ColorUtils.calculateContrast(out, opaqueBg) < minContrast) {
+            out = blend(out, adjustTarget, 0.14f) | 0xFF000000;
+            guard++;
+        }
+        return out;
+    }
+
+    /**
+     * Computes a harmonious tertiary hue (+60 deg HSL shift) when system Monet accent3 is unavailable.
+     */
+    private static int deriveTertiarySeed(@ColorInt int seed) {
+        final float[] hsl = new float[3];
+        ColorUtils.colorToHSL(seed | 0xFF000000, hsl);
+        hsl[0] = (hsl[0] + 60f) % 360f;
+        hsl[1] = Math.max(0.28f, Math.min(0.75f, hsl[1]));
+        hsl[2] = Math.max(0.35f, Math.min(0.62f, hsl[2]));
+        return ColorUtils.HSLToColor(hsl) | 0xFF000000;
+    }
+
     private void ensurePalette(boolean dark) {
         final int bg = safeThemeColor(Theme.key_windowBackgroundWhite, dark ? 0xFF101215 : 0xFFFFFFFF);
         final int themeAccent = resolveActiveTelegramAccent();
@@ -160,53 +216,192 @@ public final class LagramMaterial3Expressive {
         final int uiMode = ctx != null && ctx.getResources() != null
                 ? (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 : 0;
+        final boolean dynamicWallpaper = org.telegram.messenger.LagramConfig.m3eDynamicWallpaperColor
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && ctx != null;
+        final int sysAccent500 = dynamicWallpaper
+                ? readSystemColorSafe(ctx, android.R.color.system_accent1_500, themeAccent)
+                : 0;
 
-        if (paletteValid && cachedDark == dark && cachedBg == bg && cachedAccent == themeAccent && cachedUiMode == uiMode) {
+        if (paletteValid
+                && cachedDark == dark
+                && cachedBg == bg
+                && cachedAccent == themeAccent
+                && cachedUiMode == uiMode
+                && cachedDynamicWallpaper == dynamicWallpaper
+                && cachedSysAccent500 == sysAccent500) {
             return;
         }
         cachedDark = dark;
         cachedBg = bg;
         cachedAccent = themeAccent;
         cachedUiMode = uiMode;
+        cachedDynamicWallpaper = dynamicWallpaper;
+        cachedSysAccent500 = sysAccent500;
         isAmoledBg = dark && Color.red(bg) < 16 && Color.green(bg) < 16 && Color.blue(bg) < 16;
 
-        final int seedAccent = themeAccent;
-        computeWcagPrimary(seedAccent, dark);
+        final int seedAccent = dynamicWallpaper ? sysAccent500 : themeAccent;
+        final int seedTertiary = dynamicWallpaper
+                ? readSystemColorSafe(ctx, android.R.color.system_accent3_500, deriveTertiarySeed(seedAccent))
+                : deriveTertiarySeed(seedAccent);
 
-        if (dark) {
-            final int darkBase = isAmoledBg ? 0xFF000000 : blend(bg | 0xFF000000, 0xFFFFFFFF, 0.04f);
-            surfaceBase = blend(darkBase, seedAccent, 0.06f) | 0xFF000000;
-            surfaceContainerLow = blend(darkBase, seedAccent, 0.04f) | 0xFF000000;
-            surfaceContainer = blend(blend(darkBase, 0xFFFFFFFF, 0.055f), seedAccent, 0.10f) | 0xFF000000;
-            surfaceContainerHigh = blend(blend(darkBase, 0xFFFFFFFF, 0.095f), seedAccent, 0.14f) | 0xFF000000;
-            surfaceContainerHighest = blend(blend(darkBase, 0xFFFFFFFF, 0.145f), seedAccent, 0.18f) | 0xFF000000;
-            primaryContainer = blend(darkBase, seedAccent, 0.34f) | 0xFF000000;
-            secondaryContainer = blend(blend(darkBase, 0xFFFFFFFF, 0.08f), seedAccent, 0.22f) | 0xFF000000;
-            onSurface = blend(0xFFF4F4F6, seedAccent, 0.05f) | 0xFF000000;
-            onSurfaceVariant = ColorUtils.setAlphaComponent(blend(0xFFC8C8CE, seedAccent, 0.10f), 235);
-            outlineVariant = ColorUtils.setAlphaComponent(blend(0xFF90949E, m3Primary, 0.42f), 74);
-            cardSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.06f), seedAccent, 0.09f) | 0xFF000000;
-            pinnedSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.09f), seedAccent, 0.14f) | 0xFF000000;
-            unreadSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.11f), seedAccent, 0.22f) | 0xFF000000;
-            inBubbleSurface = blend(0xFF202124, seedAccent, 0.10f) | 0xFF000000;
-            outBubbleSurface = blend(darkBase, seedAccent, 0.36f) | 0xFF000000;
+        if (dynamicWallpaper) {
+            final int sysA1_200 = readSystemColorSafe(ctx, android.R.color.system_accent1_200, blend(seedAccent, Color.WHITE, 0.30f));
+            final int sysA1_600 = readSystemColorSafe(ctx, android.R.color.system_accent1_600, blend(seedAccent, 0xFF141218, 0.14f));
+            final int sysA1_800 = readSystemColorSafe(ctx, android.R.color.system_accent1_800, blend(0xFF141218, seedAccent, 0.35f));
+            final int sysA1_100 = readSystemColorSafe(ctx, android.R.color.system_accent1_100, blend(Color.WHITE, seedAccent, 0.24f));
+            final int sysA1_900 = readSystemColorSafe(ctx, android.R.color.system_accent1_900, blend(0xFF100E14, seedAccent, 0.20f));
+            final int sysN1_900 = readSystemColorSafe(ctx, android.R.color.system_neutral1_900, 0xFF141218);
+            final int sysN1_800 = readSystemColorSafe(ctx, android.R.color.system_neutral1_800, 0xFF2B2930);
+            final int sysN1_50 = readSystemColorSafe(ctx, android.R.color.system_neutral1_50, 0xFFF4F3F7);
+            final int sysN1_100 = readSystemColorSafe(ctx, android.R.color.system_neutral1_100, 0xFFEAE8EF);
+            final int sysN2_700 = readSystemColorSafe(ctx, android.R.color.system_neutral2_700, 0xFF49454F);
+            final int sysN2_200 = readSystemColorSafe(ctx, android.R.color.system_neutral2_200, 0xFFCAC4D0);
+            final int sysN2_100 = readSystemColorSafe(ctx, android.R.color.system_neutral2_100, 0xFFE6E0E9);
+            final int sysA3_200 = readSystemColorSafe(ctx, android.R.color.system_accent3_200, blend(seedTertiary, Color.WHITE, 0.30f));
+            final int sysA3_600 = readSystemColorSafe(ctx, android.R.color.system_accent3_600, blend(seedTertiary, 0xFF141218, 0.14f));
+            final int sysA3_700 = readSystemColorSafe(ctx, android.R.color.system_accent3_700, blend(0xFF141218, seedTertiary, 0.38f));
+            final int sysA3_100 = readSystemColorSafe(ctx, android.R.color.system_accent3_100, blend(Color.WHITE, seedTertiary, 0.24f));
+
+            rawAccent = seedAccent;
+            if (dark) {
+                onM3Primary = ensureContrast(sysA1_800, sysA1_200, 0xFF0A0A0D, 4.6);
+                m3Primary = ensureContrast(sysA1_200, onM3Primary, Color.WHITE, 4.6);
+                primaryReadable = blend(m3Primary, Color.WHITE, 0.18f) | 0xFF000000;
+                inversePrimary = sysA1_600;
+                final int darkBase = isAmoledBg ? 0xFF000000 : sysN1_900;
+                surfaceBase = darkBase;
+                surfaceContainerLow = isAmoledBg ? 0xFF0C0C0E : blend(darkBase, sysN1_800, 0.28f) | 0xFF000000;
+                surfaceContainer = isAmoledBg ? 0xFF141518 : blend(darkBase, sysN1_800, 0.48f) | 0xFF000000;
+                surfaceContainerHigh = isAmoledBg ? 0xFF1C1D22 : blend(darkBase, sysN1_800, 0.72f) | 0xFF000000;
+                surfaceContainerHighest = isAmoledBg ? 0xFF25262C : blend(sysN1_800, Color.WHITE, 0.08f) | 0xFF000000;
+                primaryContainer = blend(darkBase, sysA1_800, isAmoledBg ? 0.85f : 1.0f) | 0xFF000000;
+                onPrimaryContainer = ensureContrast(sysA1_100, primaryContainer, Color.WHITE, 4.6);
+                secondaryContainer = blend(surfaceContainerHigh, sysA1_600, 0.26f) | 0xFF000000;
+                onSecondaryContainer = ensureContrast(sysN2_100, secondaryContainer, Color.WHITE, 4.6);
+                tertiary = sysA3_200;
+                onTertiary = ensureContrast(sysA3_700, tertiary, 0xFF0A0A0D, 4.6);
+                tertiaryContainer = sysA3_700;
+                onTertiaryContainer = ensureContrast(sysA3_100, tertiaryContainer, Color.WHITE, 4.6);
+                onSurface = sysN1_100;
+                onSurfaceVariant = ColorUtils.setAlphaComponent(sysN2_200, 235);
+                outlineVariant = ColorUtils.setAlphaComponent(sysN2_700, 150);
+                inverseSurface = sysN1_100;
+                inverseOnSurface = ensureContrast(sysN1_900, inverseSurface, 0xFF000000, 4.6);
+                tonalTopSheen = ColorUtils.setAlphaComponent(blend(Color.WHITE, m3Primary, 0.22f), isAmoledBg ? 22 : 16);
+                cardSurface = surfaceContainer;
+                pinnedSurface = surfaceContainerHigh;
+                unreadSurface = blend(surfaceContainerHigh, m3Primary, 0.16f) | 0xFF000000;
+                inBubbleSurface = surfaceContainerHigh;
+                outBubbleSurface = primaryContainer;
+            } else {
+                onM3Primary = Color.WHITE;
+                m3Primary = ensureContrast(sysA1_600, onM3Primary, 0xFF141218, 4.6);
+                primaryReadable = blend(m3Primary, Color.BLACK, 0.12f) | 0xFF000000;
+                inversePrimary = sysA1_200;
+                surfaceBase = (bg & 0x00FFFFFF) != 0 ? (bg | 0xFF000000) : 0xFFFCFCFE;
+                surfaceContainerLow = blend(Color.WHITE, sysN1_50, 0.65f) | 0xFF000000;
+                surfaceContainer = sysN1_50;
+                surfaceContainerHigh = sysN1_100;
+                surfaceContainerHighest = blend(sysN1_100, sysN2_200, 0.35f) | 0xFF000000;
+                primaryContainer = sysA1_100;
+                onPrimaryContainer = ensureContrast(sysA1_900, primaryContainer, 0xFF000000, 4.6);
+                secondaryContainer = blend(sysN1_100, sysA1_100, 0.55f) | 0xFF000000;
+                onSecondaryContainer = ensureContrast(sysN1_900, secondaryContainer, 0xFF000000, 4.6);
+                tertiary = ensureContrast(sysA3_600, Color.WHITE, 0xFF141218, 4.6);
+                onTertiary = Color.WHITE;
+                tertiaryContainer = sysA3_100;
+                onTertiaryContainer = ensureContrast(sysN1_900, tertiaryContainer, 0xFF000000, 4.6);
+                onSurface = sysN1_900;
+                onSurfaceVariant = ColorUtils.setAlphaComponent(sysN2_700, 240);
+                outlineVariant = ColorUtils.setAlphaComponent(sysN2_200, 210);
+                inverseSurface = sysN1_800;
+                inverseOnSurface = ensureContrast(sysN1_50, inverseSurface, Color.WHITE, 4.6);
+                tonalTopSheen = ColorUtils.setAlphaComponent(Color.WHITE, 120);
+                cardSurface = surfaceContainerLow;
+                pinnedSurface = surfaceContainer;
+                unreadSurface = secondaryContainer;
+                inBubbleSurface = surfaceContainerLow;
+                outBubbleSurface = primaryContainer;
+            }
         } else {
-            final int lightBase = (bg & 0x00FFFFFF) != 0 ? (bg | 0xFF000000) : 0xFFFCFCFE;
-            surfaceBase = blend(lightBase, seedAccent, 0.025f) | 0xFF000000;
-            surfaceContainerLow = blend(0xFFF6F6F9, seedAccent, 0.06f) | 0xFF000000;
-            surfaceContainer = blend(0xFFF2F2F7, seedAccent, 0.09f) | 0xFF000000;
-            surfaceContainerHigh = blend(0xFFECECF2, seedAccent, 0.13f) | 0xFF000000;
-            surfaceContainerHighest = blend(0xFFE5E5ED, seedAccent, 0.18f) | 0xFF000000;
-            primaryContainer = blend(0xFFFFFFFF, seedAccent, 0.24f) | 0xFF000000;
-            secondaryContainer = blend(0xFFF4F4F8, seedAccent, 0.16f) | 0xFF000000;
-            onSurface = 0xFF1A1B1E;
-            onSurfaceVariant = ColorUtils.setAlphaComponent(blend(0xFF49454F, seedAccent, 0.12f), 240);
-            outlineVariant = ColorUtils.setAlphaComponent(blend(0xFF79747E, m3Primary, 0.36f), 96);
-            cardSurface = blend(0xFFFAFAFC, seedAccent, 0.045f) | 0xFF000000;
-            pinnedSurface = blend(0xFFF4F4F8, seedAccent, 0.12f) | 0xFF000000;
-            unreadSurface = blend(0xFFF0F0F6, seedAccent, 0.19f) | 0xFF000000;
-            inBubbleSurface = blend(0xFFFFFBFF, seedAccent, 0.035f) | 0xFF000000;
-            outBubbleSurface = blend(0xFFFFFFFF, seedAccent, 0.20f) | 0xFF000000;
+            computeWcagPrimary(seedAccent, dark);
+            if (dark) {
+                final int darkBase = isAmoledBg ? 0xFF000000 : blend(bg | 0xFF000000, 0xFFFFFFFF, 0.03f);
+                surfaceBase = isAmoledBg ? 0xFF000000 : (blend(darkBase, seedAccent, 0.04f) | 0xFF000000);
+                surfaceContainerLow = isAmoledBg
+                        ? (blend(0xFF0C0D10, seedAccent, 0.04f) | 0xFF000000)
+                        : (blend(darkBase, seedAccent, 0.06f) | 0xFF000000);
+                surfaceContainer = isAmoledBg
+                        ? (blend(0xFF141519, seedAccent, 0.07f) | 0xFF000000)
+                        : (blend(blend(darkBase, 0xFFFFFFFF, 0.055f), seedAccent, 0.10f) | 0xFF000000);
+                surfaceContainerHigh = isAmoledBg
+                        ? (blend(0xFF1D1E24, seedAccent, 0.10f) | 0xFF000000)
+                        : (blend(blend(darkBase, 0xFFFFFFFF, 0.095f), seedAccent, 0.14f) | 0xFF000000);
+                surfaceContainerHighest = isAmoledBg
+                        ? (blend(0xFF272830, seedAccent, 0.13f) | 0xFF000000)
+                        : (blend(blend(darkBase, 0xFFFFFFFF, 0.145f), seedAccent, 0.18f) | 0xFF000000);
+                primaryContainer = blend(darkBase, seedAccent, 0.34f) | 0xFF000000;
+                onPrimaryContainer = ensureContrast(blend(0xFFECECFF, seedAccent, 0.22f), primaryContainer, Color.WHITE, 4.6);
+                secondaryContainer = blend(surfaceContainerHigh, seedAccent, 0.22f) | 0xFF000000;
+                onSecondaryContainer = ensureContrast(blend(0xFFEAEAF0, m3Primary, 0.18f), secondaryContainer, Color.WHITE, 4.6);
+                tertiary = ensureContrast(blend(seedTertiary, Color.WHITE, 0.30f), 0xFF141218, Color.WHITE, 4.6);
+                onTertiary = ensureContrast(blend(seedTertiary, 0xFF100E14, 0.86f), tertiary, 0xFF000000, 4.6);
+                tertiaryContainer = blend(darkBase, seedTertiary, 0.32f) | 0xFF000000;
+                onTertiaryContainer = ensureContrast(blend(0xFFF2ECF8, seedTertiary, 0.20f), tertiaryContainer, Color.WHITE, 4.6);
+                onSurface = blend(0xFFF4F4F6, seedAccent, 0.05f) | 0xFF000000;
+                onSurfaceVariant = ColorUtils.setAlphaComponent(blend(0xFFC8C8CE, seedAccent, 0.10f), 235);
+                outlineVariant = ColorUtils.setAlphaComponent(blend(0xFF90949E, m3Primary, 0.42f), isAmoledBg ? 96 : 78);
+                inverseSurface = blend(0xFFE6E1E5, seedAccent, 0.05f) | 0xFF000000;
+                inverseOnSurface = ensureContrast(0xFF1C1B1F, inverseSurface, 0xFF000000, 4.6);
+                inversePrimary = ensureContrast(blend(seedAccent, 0xFF141218, 0.14f), inverseSurface, 0xFF000000, 4.6);
+                tonalTopSheen = ColorUtils.setAlphaComponent(blend(Color.WHITE, m3Primary, 0.25f), isAmoledBg ? 24 : 16);
+                cardSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.06f), seedAccent, 0.09f) | 0xFF000000;
+                pinnedSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.09f), seedAccent, 0.14f) | 0xFF000000;
+                unreadSurface = blend(blend(darkBase, 0xFFFFFFFF, 0.11f), seedAccent, 0.22f) | 0xFF000000;
+                inBubbleSurface = blend(0xFF202124, seedAccent, 0.10f) | 0xFF000000;
+                outBubbleSurface = blend(darkBase, seedAccent, 0.36f) | 0xFF000000;
+            } else {
+                final int lightBase = (bg & 0x00FFFFFF) != 0 ? (bg | 0xFF000000) : 0xFFFCFCFE;
+                surfaceBase = blend(lightBase, seedAccent, 0.025f) | 0xFF000000;
+                surfaceContainerLow = blend(0xFFF6F6F9, seedAccent, 0.06f) | 0xFF000000;
+                surfaceContainer = blend(0xFFF2F2F7, seedAccent, 0.09f) | 0xFF000000;
+                surfaceContainerHigh = blend(0xFFECECF2, seedAccent, 0.13f) | 0xFF000000;
+                surfaceContainerHighest = blend(0xFFE5E5ED, seedAccent, 0.18f) | 0xFF000000;
+                primaryContainer = blend(0xFFFFFFFF, seedAccent, 0.24f) | 0xFF000000;
+                onPrimaryContainer = ensureContrast(blend(0xFF141218, seedAccent, 0.26f), primaryContainer, 0xFF000000, 4.6);
+                secondaryContainer = blend(0xFFF0F0F6, seedAccent, 0.18f) | 0xFF000000;
+                onSecondaryContainer = ensureContrast(blend(0xFF1D1B20, seedAccent, 0.20f), secondaryContainer, 0xFF000000, 4.6);
+                tertiary = ensureContrast(blend(seedTertiary, 0xFF141218, 0.16f), Color.WHITE, 0xFF000000, 4.6);
+                onTertiary = Color.WHITE;
+                tertiaryContainer = blend(0xFFFFFFFF, seedTertiary, 0.22f) | 0xFF000000;
+                onTertiaryContainer = ensureContrast(blend(0xFF1D192B, seedTertiary, 0.22f), tertiaryContainer, 0xFF000000, 4.6);
+                onSurface = 0xFF1A1B1E;
+                onSurfaceVariant = ColorUtils.setAlphaComponent(blend(0xFF49454F, seedAccent, 0.12f), 240);
+                outlineVariant = ColorUtils.setAlphaComponent(blend(0xFF79747E, m3Primary, 0.36f), 92);
+                inverseSurface = blend(0xFF313033, seedAccent, 0.06f) | 0xFF000000;
+                inverseOnSurface = ensureContrast(0xFFF4EFF4, inverseSurface, Color.WHITE, 4.6);
+                inversePrimary = ensureContrast(blend(seedAccent, Color.WHITE, 0.32f), inverseSurface, Color.WHITE, 4.6);
+                tonalTopSheen = ColorUtils.setAlphaComponent(Color.WHITE, 120);
+                cardSurface = blend(0xFFFAFAFC, seedAccent, 0.045f) | 0xFF000000;
+                pinnedSurface = blend(0xFFF4F4F8, seedAccent, 0.12f) | 0xFF000000;
+                unreadSurface = blend(0xFFF0F0F6, seedAccent, 0.19f) | 0xFF000000;
+                inBubbleSurface = blend(0xFFFFFBFF, seedAccent, 0.035f) | 0xFF000000;
+                outBubbleSurface = blend(0xFFFFFFFF, seedAccent, 0.20f) | 0xFF000000;
+            }
+        }
+
+        // Standard Material 3 semantic error roles (WCAG >= 4.6:1 verified)
+        if (dark) {
+            errorColor = 0xFFF2B8B5;
+            onErrorColor = ensureContrast(0xFF601410, errorColor, 0xFF000000, 4.6);
+            errorContainer = 0xFF8C1D18;
+            onErrorContainer = ensureContrast(0xFFF9DEDC, errorContainer, Color.WHITE, 4.6);
+        } else {
+            errorColor = 0xFFB3261E;
+            onErrorColor = Color.WHITE;
+            errorContainer = 0xFFF9DEDC;
+            onErrorContainer = ensureContrast(0xFF410E0B, errorContainer, 0xFF000000, 4.6);
         }
         paletteValid = true;
     }
@@ -216,39 +411,53 @@ public final class LagramMaterial3Expressive {
      */
     private void computeWcagPrimary(@ColorInt int seed, boolean dark) {
         rawAccent = seed;
-        int primary = dark
+        final int basePrimary = dark
                 ? blend(seed, Color.WHITE, 0.30f)
                 : blend(seed, 0xFF141218, 0.14f);
         final int onPrimary = dark
                 ? blend(seed, 0xFF100E14, 0.86f)
                 : Color.WHITE;
         final int adjustTarget = dark ? Color.WHITE : 0xFF141218;
-
-        int guard = 0;
-        while (guard < 12 && ColorUtils.calculateContrast(onPrimary, primary) < 4.6) {
-            primary = blend(primary, adjustTarget, 0.10f);
-            guard++;
-        }
-        m3Primary = primary | 0xFF000000;
+        m3Primary = ensureContrast(basePrimary, onPrimary, adjustTarget, 4.6);
         onM3Primary = onPrimary | 0xFF000000;
         primaryReadable = dark ? blend(m3Primary, Color.WHITE, 0.20f) : blend(m3Primary, Color.BLACK, 0.14f);
     }
 
-    // --- Tonal Token Getters ---
+    // --- Official M3 Tonal Token Getters ---
 
     @ColorInt public int m3Accent(boolean dark) { ensurePalette(dark); return m3Primary; }
     @ColorInt public int onM3Accent(boolean dark) { ensurePalette(dark); return onM3Primary; }
     @ColorInt public int primaryReadable(boolean dark) { ensurePalette(dark); return primaryReadable; }
+    @ColorInt public int inversePrimary(boolean dark) { ensurePalette(dark); return inversePrimary; }
     @ColorInt public int surface(boolean dark) { ensurePalette(dark); return surfaceBase; }
     @ColorInt public int surfaceContainerLow(boolean dark) { ensurePalette(dark); return surfaceContainerLow; }
     @ColorInt public int surfaceContainer(boolean dark) { ensurePalette(dark); return surfaceContainer; }
     @ColorInt public int surfaceContainerHigh(boolean dark) { ensurePalette(dark); return surfaceContainerHigh; }
     @ColorInt public int surfaceContainerHighest(boolean dark) { ensurePalette(dark); return surfaceContainerHighest; }
     @ColorInt public int primaryContainer(boolean dark) { ensurePalette(dark); return primaryContainer; }
+    @ColorInt public int onPrimaryContainer(boolean dark) { ensurePalette(dark); return onPrimaryContainer; }
     @ColorInt public int secondaryContainer(boolean dark) { ensurePalette(dark); return secondaryContainer; }
+    @ColorInt public int onSecondaryContainer(boolean dark) { ensurePalette(dark); return onSecondaryContainer; }
+    @ColorInt public int tertiary(boolean dark) { ensurePalette(dark); return tertiary; }
+    @ColorInt public int onTertiary(boolean dark) { ensurePalette(dark); return onTertiary; }
+    @ColorInt public int tertiaryContainer(boolean dark) { ensurePalette(dark); return tertiaryContainer; }
+    @ColorInt public int onTertiaryContainer(boolean dark) { ensurePalette(dark); return onTertiaryContainer; }
+    @ColorInt public int error(boolean dark) { ensurePalette(dark); return errorColor; }
+    @ColorInt public int onError(boolean dark) { ensurePalette(dark); return onErrorColor; }
+    @ColorInt public int errorContainer(boolean dark) { ensurePalette(dark); return errorContainer; }
+    @ColorInt public int onErrorContainer(boolean dark) { ensurePalette(dark); return onErrorContainer; }
+    @ColorInt public int inverseSurface(boolean dark) { ensurePalette(dark); return inverseSurface; }
+    @ColorInt public int inverseOnSurface(boolean dark) { ensurePalette(dark); return inverseOnSurface; }
+    @ColorInt public int scrim() { return SCRIM_COLOR; }
     @ColorInt public int onSurface(boolean dark) { ensurePalette(dark); return onSurface; }
     @ColorInt public int onSurfaceVariant(boolean dark) { ensurePalette(dark); return onSurfaceVariant; }
     @ColorInt public int outlineVariant(boolean dark) { ensurePalette(dark); return outlineVariant; }
+    @ColorInt public int disabledContainer(boolean dark) { ensurePalette(dark); return ColorUtils.setAlphaComponent(onSurface, 31); }
+    @ColorInt public int disabledContent(boolean dark) { ensurePalette(dark); return ColorUtils.setAlphaComponent(onSurface, 97); }
+    @ColorInt public static int stateLayerColor(@ColorInt int content, float alpha) {
+        final int a = Math.max(0, Math.min(255, Math.round(255f * Math.max(0f, Math.min(1f, alpha)))));
+        return ColorUtils.setAlphaComponent(content, a);
+    }
     @ColorInt public int cardColor(boolean dark) { ensurePalette(dark); return cardSurface; }
     @ColorInt public int pinnedColor(boolean dark) { ensurePalette(dark); return pinnedSurface; }
     @ColorInt public int unreadColor(boolean dark) { ensurePalette(dark); return unreadSurface; }
@@ -285,24 +494,26 @@ public final class LagramMaterial3Expressive {
         fillPaint.setAlpha(Math.round(255f * clampedAlpha));
         canvas.drawPath(tmpPath, fillPaint);
 
-        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-        final float halfStroke = strokeW * 0.5f;
-        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-            strokeRect.set(
-                    body.left + halfStroke,
-                    body.top + halfStroke,
-                    body.right - halfStroke,
-                    body.bottom - halfStroke
-            );
-            for (int i = 0; i < 8; i++) {
-                tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
+        if (role == PearlV4.FIELD) {
+            final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+            final float halfStroke = strokeW * 0.5f;
+            if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+                strokeRect.set(
+                        body.left + halfStroke,
+                        body.top + halfStroke,
+                        body.right - halfStroke,
+                        body.bottom - halfStroke
+                );
+                for (int i = 0; i < 8; i++) {
+                    tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
+                }
+                tmpPath.rewind();
+                tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
+                strokePaint.setStrokeWidth(strokeW);
+                strokePaint.setColor(outlineVariant);
+                strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+                canvas.drawPath(tmpPath, strokePaint);
             }
-            tmpPath.rewind();
-            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
-            strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(outlineVariant);
-            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
-            canvas.drawPath(tmpPath, strokePaint);
         }
     }
 
@@ -318,21 +529,44 @@ public final class LagramMaterial3Expressive {
         fillPaint.setAlpha(Math.round(255f * clampedAlpha));
         canvas.drawRoundRect(body, radius, radius, fillPaint);
 
-        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-        final float halfStroke = strokeW * 0.5f;
-        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-            strokeRect.set(
-                    body.left + halfStroke,
-                    body.top + halfStroke,
-                    body.right - halfStroke,
-                    body.bottom - halfStroke
-            );
-            final float innerR = Math.max(0f, radius - halfStroke);
-            strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(outlineVariant);
-            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
-            canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
+        if (role == PearlV4.FIELD) {
+            final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+            final float halfStroke = strokeW * 0.5f;
+            if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+                strokeRect.set(
+                        body.left + halfStroke,
+                        body.top + halfStroke,
+                        body.right - halfStroke,
+                        body.bottom - halfStroke
+                );
+                final float innerR = Math.max(0f, radius - halfStroke);
+                strokePaint.setStrokeWidth(strokeW);
+                strokePaint.setColor(outlineVariant);
+                strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+                canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
+            }
         }
+    }
+
+    /**
+     * Draws a crisp Material 3 Expressive active focus ring (1.5dp m3Primary) around a focused search field.
+     */
+    public void drawFocusRing(@NonNull Canvas canvas, @NonNull RectF body, float radius, boolean dark, int alpha) {
+        if (body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        ensurePalette(dark);
+        final float strokeW = Math.max(1.5f, AndroidUtilities.dpf2(1.5f));
+        final float half = strokeW * 0.5f;
+        if (body.width() <= strokeW * 2f || body.height() <= strokeW * 2f) {
+            return;
+        }
+        strokeRect.set(body.left + half, body.top + half, body.right - half, body.bottom - half);
+        strokePaint.setStrokeWidth(strokeW);
+        strokePaint.setColor(m3Primary);
+        strokePaint.setAlpha(Math.round(218f * Math.max(0f, Math.min(1f, alpha / 255f))));
+        final float innerR = Math.max(0f, radius - half);
+        canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
     }
 
     public void drawLiquidSendBridge(Canvas canvas, RectF pillBody, float pillRadius,
@@ -400,13 +634,17 @@ public final class LagramMaterial3Expressive {
         final float r = h * 0.5f;
 
         final int offTrack = dark
-                ? blend(surfaceBase, Color.WHITE, 0.08f)
+                ? surfaceContainerHighest
                 : blend(0xFFE6E6EC, m3Primary, 0.10f);
         final int offOutline = dark ? 0xFF938F99 : 0xFF79747E;
+        final int disContainer = disabledContainer(dark);
+        final int disContent = disabledContent(dark);
 
         tmpRect.set(left, top, right, bottom);
-        fillPaint.setColor(blend(offTrack, m3Primary, p));
-        fillPaint.setAlpha(Math.round(255f * alphaScale));
+        fillPaint.setColor(enabled ? blend(offTrack, m3Primary, p) : disContainer);
+        if (enabled) {
+            fillPaint.setAlpha(255);
+        }
         canvas.drawRoundRect(tmpRect, r, r, fillPaint);
 
         if (p < 0.99f) {
@@ -414,7 +652,9 @@ public final class LagramMaterial3Expressive {
             final float inset = strokeW * 0.5f;
             strokeRect.set(left + inset, top + inset, right - inset, bottom - inset);
             strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(ColorUtils.setAlphaComponent(offOutline, Math.max(0, Math.min(255, Math.round(215f * (1f - p) * alphaScale)))));
+            final int baseStroke = enabled ? offOutline : disContent;
+            final int baseA = enabled ? 215 : Color.alpha(disContent);
+            strokePaint.setColor(ColorUtils.setAlphaComponent(baseStroke, Math.max(0, Math.min(255, Math.round(baseA * (1f - p))))));
             canvas.drawRoundRect(strokeRect, r - inset, r - inset, strokePaint);
         }
 
@@ -425,8 +665,10 @@ public final class LagramMaterial3Expressive {
         final float cx = startCx + (endCx - startCx) * p;
         final float cy = top + r;
 
-        fillPaint.setColor(blend(offOutline, onM3Primary, p));
-        fillPaint.setAlpha(Math.round(255f * alphaScale));
+        fillPaint.setColor(enabled ? blend(offOutline, onM3Primary, p) : disContent);
+        if (enabled) {
+            fillPaint.setAlpha(255);
+        }
         canvas.drawCircle(cx, cy, thumbR, fillPaint);
 
         if (p > 0.25f) {
@@ -435,7 +677,8 @@ public final class LagramMaterial3Expressive {
             strokePaint.setStrokeCap(Paint.Cap.ROUND);
             strokePaint.setStrokeJoin(Paint.Join.ROUND);
             strokePaint.setStrokeWidth(1.9f * density);
-            strokePaint.setColor(ColorUtils.setAlphaComponent(m3Primary, Math.max(0, Math.min(255, Math.round(255f * t * alphaScale)))));
+            final int checkBase = enabled ? m3Primary : surfaceBase;
+            strokePaint.setColor(ColorUtils.setAlphaComponent(checkBase, Math.max(0, Math.min(255, Math.round(255f * t * alphaScale)))));
             tmpPath.rewind();
             tmpPath.moveTo(cx - 0.95f * s, cy + 0.05f * s);
             tmpPath.lineTo(cx - 0.20f * s, cy + 0.78f * s);
@@ -450,6 +693,11 @@ public final class LagramMaterial3Expressive {
      */
     public void drawM3Slider(@NonNull Canvas canvas, float startX, float endX, float centerY,
                              float thumbX, boolean pressed, boolean dark) {
+        drawM3Slider(canvas, startX, endX, centerY, thumbX, pressed, dark, true, false);
+    }
+
+    public void drawM3Slider(@NonNull Canvas canvas, float startX, float endX, float centerY,
+                             float thumbX, boolean pressed, boolean dark, boolean enabled, boolean twoSided) {
         if (endX <= startX) {
             return;
         }
@@ -457,44 +705,209 @@ public final class LagramMaterial3Expressive {
         final float density = AndroidUtilities.density;
         final float halfH = 6f * density;
         final float innerR = 2f * density;
-        final float thumbHalfW = (pressed ? 1.6f : 2.1f) * density;
-        final float thumbHalfH = (pressed ? 16f : 14f) * density;
+        final float thumbHalfW = (pressed && enabled ? 1.6f : 2.1f) * density;
+        final float thumbHalfH = (pressed && enabled ? 16f : 14f) * density;
         final float gap = 6f * density;
         final float clampedX = Math.max(startX, Math.min(endX, thumbX));
 
-        fillPaint.setAlpha(255);
+        final int activeCol = enabled ? m3Primary : disabledContent(dark);
+        final int inactiveCol = enabled ? secondaryContainer : disabledContainer(dark);
 
-        // Active track
-        final float activeEnd = clampedX - gap;
-        if (activeEnd > startX + 2f * density) {
-            tmpRect.set(startX, centerY - halfH, activeEnd, centerY + halfH);
-            setHorizontalRadii(halfH, innerR);
-            tmpPath.rewind();
-            tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
-            fillPaint.setColor(m3Primary);
-            canvas.drawPath(tmpPath, fillPaint);
-        }
+        if (twoSided) {
+            final float midX = (startX + endX) * 0.5f;
+            // Left inactive track
+            final float leftLimit = Math.min(midX, clampedX - gap);
+            if (leftLimit > startX + 2f * density) {
+                tmpRect.set(startX, centerY - halfH, leftLimit, centerY + halfH);
+                setHorizontalRadii(halfH, innerR);
+                tmpPath.rewind();
+                tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
+                fillPaint.setColor(inactiveCol);
+                canvas.drawPath(tmpPath, fillPaint);
+            }
+            // Right inactive track
+            final float rightStart = Math.max(midX, clampedX + gap);
+            if (endX > rightStart + 2f * density) {
+                tmpRect.set(rightStart, centerY - halfH, endX, centerY + halfH);
+                setHorizontalRadii(innerR, halfH);
+                tmpPath.rewind();
+                tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
+                fillPaint.setColor(inactiveCol);
+                canvas.drawPath(tmpPath, fillPaint);
+            }
+            // Active track from center toward thumb
+            if (clampedX > midX + gap) {
+                tmpRect.set(midX, centerY - halfH, clampedX - gap, centerY + halfH);
+                setHorizontalRadii(innerR, innerR);
+                tmpPath.rewind();
+                tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
+                fillPaint.setColor(activeCol);
+                canvas.drawPath(tmpPath, fillPaint);
+            } else if (clampedX < midX - gap) {
+                tmpRect.set(clampedX + gap, centerY - halfH, midX, centerY + halfH);
+                setHorizontalRadii(innerR, innerR);
+                tmpPath.rewind();
+                tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
+                fillPaint.setColor(activeCol);
+                canvas.drawPath(tmpPath, fillPaint);
+            }
+            // Center origin stop dot
+            if (Math.abs(clampedX - midX) > gap + 3f * density) {
+                fillPaint.setColor(activeCol);
+                canvas.drawCircle(midX, centerY, 1.8f * density, fillPaint);
+            }
+        } else {
+            // Active track
+            final float activeEnd = clampedX - gap;
+            if (activeEnd > startX + 2f * density) {
+                tmpRect.set(startX, centerY - halfH, activeEnd, centerY + halfH);
+                setHorizontalRadii(halfH, innerR);
+                tmpPath.rewind();
+                tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
+                fillPaint.setColor(activeCol);
+                canvas.drawPath(tmpPath, fillPaint);
+            }
 
-        // Inactive track + stop dot
-        final float inactiveStart = clampedX + gap;
-        if (endX > inactiveStart + 2f * density) {
-            tmpRect.set(inactiveStart, centerY - halfH, endX, centerY + halfH);
-            setHorizontalRadii(innerR, halfH);
-            tmpPath.rewind();
-            tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
-            fillPaint.setColor(primaryContainer);
-            canvas.drawPath(tmpPath, fillPaint);
+            // Inactive track + stop dot
+            final float inactiveStart = clampedX + gap;
+            if (endX > inactiveStart + 2f * density) {
+                tmpRect.set(inactiveStart, centerY - halfH, endX, centerY + halfH);
+                setHorizontalRadii(innerR, halfH);
+                tmpPath.rewind();
+                tmpPath.addRoundRect(tmpRect, tmpRadii, Path.Direction.CW);
+                fillPaint.setColor(inactiveCol);
+                canvas.drawPath(tmpPath, fillPaint);
 
-            if (endX - inactiveStart > 12f * density) {
-                fillPaint.setColor(m3Primary);
-                canvas.drawCircle(endX - 4.5f * density, centerY, 1.8f * density, fillPaint);
+                if (endX - inactiveStart > 10f * density) {
+                    fillPaint.setColor(activeCol);
+                    canvas.drawCircle(endX - halfH, centerY, 1.8f * density, fillPaint);
+                }
             }
         }
 
-        // Vertical M3E handle
+        // Vertical handle
         tmpRect.set(clampedX - thumbHalfW, centerY - thumbHalfH, clampedX + thumbHalfW, centerY + thumbHalfH);
-        fillPaint.setColor(m3Primary);
+        fillPaint.setColor(activeCol);
         canvas.drawRoundRect(tmpRect, thumbHalfW, thumbHalfW, fillPaint);
+        fillPaint.setAlpha(255);
+    }
+
+    /**
+     * Material 3 Expressive CheckBox (4dp rounded square or circular, 2dp onSurfaceVariant outline
+     * unchecked, m3Accent fill + rounded onM3Accent checkmark checked, disabled roles, zero allocations).
+     */
+    public void drawM3CheckBox(@NonNull Canvas canvas, int width, int height, float progress,
+                               boolean enabled, boolean circular, boolean dark) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        ensurePalette(dark);
+        final float density = AndroidUtilities.density;
+        final float p = Math.max(0f, Math.min(1f, progress));
+        final float boxSize = Math.min(Math.min(width, height) - 2f * density, 18f * density);
+        if (boxSize <= 2f) {
+            return;
+        }
+        final float cx = width * 0.5f;
+        final float cy = height * 0.5f;
+        final float half = boxSize * 0.5f;
+        final float rad = circular ? half : Math.min(half, 4f * density);
+        final float strokeW = 2f * density;
+        final float inset = strokeW * 0.5f;
+
+        tmpRect.set(cx - half, cy - half, cx + half, cy + half);
+        if (p > 0.01f) {
+            fillPaint.setColor(enabled ? m3Primary : disabledContainer(dark));
+            if (enabled) {
+                fillPaint.setAlpha(Math.round(255f * p));
+            }
+            canvas.drawRoundRect(tmpRect, rad, rad, fillPaint);
+            fillPaint.setAlpha(255);
+        }
+        if (p < 0.99f) {
+            strokeRect.set(tmpRect.left + inset, tmpRect.top + inset, tmpRect.right - inset, tmpRect.bottom - inset);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setStrokeCap(Paint.Cap.BUTT);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            final int outBase = enabled ? onSurfaceVariant : disabledContent(dark);
+            final int outAlpha = Math.round(Color.alpha(outBase) * (1f - p));
+            strokePaint.setColor(ColorUtils.setAlphaComponent(outBase, Math.max(0, Math.min(255, outAlpha))));
+            canvas.drawRoundRect(strokeRect, Math.max(0f, rad - inset), Math.max(0f, rad - inset), strokePaint);
+        }
+        if (p > 0.25f) {
+            final float t = Math.max(0f, Math.min(1f, (p - 0.25f) / 0.75f));
+            final float s = 4.6f * density * t;
+            strokePaint.setStrokeCap(Paint.Cap.ROUND);
+            strokePaint.setStrokeJoin(Paint.Join.ROUND);
+            strokePaint.setStrokeWidth(2.0f * density);
+            final int checkCol = enabled ? onM3Primary : disabledContent(dark);
+            strokePaint.setColor(ColorUtils.setAlphaComponent(checkCol, Math.max(0, Math.min(255, Math.round(Color.alpha(checkCol) * t)))));
+            tmpPath.rewind();
+            tmpPath.moveTo(cx - 0.92f * s, cy + 0.04f * s);
+            tmpPath.lineTo(cx - 0.20f * s, cy + 0.76f * s);
+            tmpPath.lineTo(cx + 1.02f * s, cy - 0.68f * s);
+            canvas.drawPath(tmpPath, strokePaint);
+        }
+    }
+
+    /**
+     * Material 3 Expressive RadioButton (2dp outer ring onSurfaceVariant -> m3Accent, smooth inner dot,
+     * zero saveLayer, zero allocations).
+     */
+    public void drawM3RadioButton(@NonNull Canvas canvas, float cx, float cy, float radius,
+                                  float progress, boolean enabled, boolean dark) {
+        if (radius <= 2f) {
+            return;
+        }
+        ensurePalette(dark);
+        final float density = AndroidUtilities.density;
+        final float p = Math.max(0f, Math.min(1f, progress));
+        final float strokeW = 2f * density;
+        final float outerR = Math.max(2f, radius - strokeW * 0.5f);
+        final int ringColor = enabled
+                ? ColorUtils.blendARGB(onSurfaceVariant, m3Primary, p)
+                : disabledContent(dark);
+        strokePaint.setStrokeWidth(strokeW);
+        strokePaint.setStrokeCap(Paint.Cap.BUTT);
+        strokePaint.setColor(ringColor);
+        canvas.drawCircle(cx, cy, outerR, strokePaint);
+
+        if (p > 0.01f) {
+            final float dotR = Math.max(1f, outerR * 0.52f) * p;
+            fillPaint.setColor(enabled ? m3Primary : disabledContent(dark));
+            if (enabled) {
+                fillPaint.setAlpha(Math.round(255f * p));
+            }
+            canvas.drawCircle(cx, cy, dotR, fillPaint);
+            fillPaint.setAlpha(255);
+        }
+    }
+
+    /**
+     * Material 3 Expressive Circular Progress Indicator (3.5dp rounded stroke, secondaryContainer track,
+     * m3Accent active arc with subtle organic sweep modulation, zero saveLayer, zero bitmaps, zero allocations).
+     */
+    public void drawM3RadialProgress(@NonNull Canvas canvas, @NonNull RectF bounds,
+                                     float startAngle, float sweepAngle, boolean dark) {
+        if (bounds.isEmpty()) {
+            return;
+        }
+        ensurePalette(dark);
+        final float density = AndroidUtilities.density;
+        final float strokeW = Math.max(2.5f * density, Math.min(4f * density, bounds.width() * 0.11f));
+        strokePaint.setStrokeWidth(strokeW);
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        strokePaint.setStrokeJoin(Paint.Join.ROUND);
+
+        // Subtle secondaryContainer track ring
+        strokePaint.setColor(ColorUtils.setAlphaComponent(secondaryContainer, dark ? 150 : 185));
+        canvas.drawArc(bounds, 0f, 360f, false, strokePaint);
+
+        // Active m3Accent expressive arc with mild organic breathing sweep
+        final float organicDelta = (float) Math.sin(Math.toRadians(startAngle * 2f)) * 8f;
+        final float adjustedSweep = Math.abs(sweepAngle) >= 355f ? sweepAngle : (sweepAngle + (sweepAngle >= 0f ? organicDelta : -organicDelta));
+        strokePaint.setColor(m3Primary);
+        canvas.drawArc(bounds, startAngle, adjustedSweep, false, strokePaint);
     }
 
     /**
@@ -527,13 +940,19 @@ public final class LagramMaterial3Expressive {
         strokePaint.setColor(outlineVariant);
         strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
         canvas.drawRoundRect(strokeRect, Math.max(0f, rad - half), Math.max(0f, rad - half), strokePaint);
+        if (dark && Color.alpha(tonalTopSheen) > 0 && (r - l) > strokeW * 4f && (b - t) > strokeW * 4f) {
+            strokeRect.inset(strokeW, strokeW);
+            strokePaint.setStrokeWidth(Math.max(1f, AndroidUtilities.dpf2(0.75f)));
+            strokePaint.setColor(tonalTopSheen);
+            strokePaint.setAlpha(Math.round(Color.alpha(tonalTopSheen) * clampedAlpha));
+            canvas.drawRoundRect(strokeRect, Math.max(0f, rad - half - strokeW), Math.max(0f, rad - half - strokeW), strokePaint);
+        }
         return true;
     }
 
     /**
      * Styles an AlertDialog container with M3 Expressive 28dp corners and surfaceContainerHigh.
      */
-    /** Styles an AlertDialog container with M3 Expressive 28dp corners and surfaceContainerHigh. */
     public void styleDialog(@Nullable View dialogView, int insetPx, boolean dark) {
         if (dialogView == null) {
             return;

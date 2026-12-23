@@ -149,6 +149,7 @@ public final class LagramConfig {
     public static boolean amoledSettingsBackdrop = true;
     public static boolean homeChatMosaicEnabled = false;
     public static boolean materialExpressiveStyleEnabled = false;
+    public static boolean m3eDynamicWallpaperColor = false;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
     public static int homeChatMosaicInnerRadiusDp = 6;
@@ -463,6 +464,7 @@ public final class LagramConfig {
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
+            m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
             homeChatMosaicInnerRadiusDp = clampInt(prefs.getInt("homeChatMosaicInnerRadiusDp", 6), 0, 22);
@@ -782,6 +784,17 @@ public final class LagramConfig {
         ensureLoaded();
         materialExpressiveStyleEnabled = value;
         saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+    }
+
+    public static boolean isM3eDynamicWallpaperColorEnabled() {
+        ensureLoaded();
+        return m3eDynamicWallpaperColor;
+    }
+
+    public static void setM3eDynamicWallpaperColor(boolean value) {
+        ensureLoaded();
+        m3eDynamicWallpaperColor = value;
+        saveBoolean("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
     }
 
     public static void setHomeChatMosaicGapDp(int value) {
@@ -2703,6 +2716,7 @@ public final class LagramConfig {
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
             obj.put("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+            obj.put("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
             obj.put("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
             obj.put("homeChatMosaicInnerRadiusDp", homeChatMosaicInnerRadiusDp);
@@ -3046,6 +3060,7 @@ public final class LagramConfig {
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
             if (obj.has("materialExpressiveStyleEnabled")) applied += importBool(obj, editor, "materialExpressiveStyleEnabled");
+            if (obj.has("m3eDynamicWallpaperColor")) applied += importBool(obj, editor, "m3eDynamicWallpaperColor");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
             if (obj.has("homeChatMosaicOuterRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicOuterRadiusDp", 6, 32);
             if (obj.has("homeChatMosaicInnerRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicInnerRadiusDp", 0, 22);
@@ -3254,6 +3269,7 @@ public final class LagramConfig {
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = false;
         materialExpressiveStyleEnabled = false;
+        m3eDynamicWallpaperColor = false;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;
         homeChatMosaicInnerRadiusDp = 6;

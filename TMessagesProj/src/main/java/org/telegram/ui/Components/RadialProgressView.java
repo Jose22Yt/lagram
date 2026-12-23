@@ -270,7 +270,17 @@ public class RadialProgressView extends View implements Theme.Colorable {
         int x = (getMeasuredWidth() - size) / 2;
         int y = (getMeasuredHeight() - size) / 2;
         cicleRect.set(x, y, x + size, y + size);
-        canvas.drawArc(cicleRect, radOffset, drawingCircleLenght = currentCircleLength, false, progressPaint);
+        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            drawingCircleLenght = currentCircleLength;
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3RadialProgress(
+                    canvas, cicleRect, radOffset, currentCircleLength, isDark
+            );
+        } else {
+            canvas.drawArc(cicleRect, radOffset, drawingCircleLenght = currentCircleLength, false, progressPaint);
+        }
         updateAnimation();
     }
 

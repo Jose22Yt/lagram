@@ -19,6 +19,9 @@ import org.telegram.ui.ActionBar.ThemeBind;
 public class CheckBox2 extends View {
 
     private CheckBoxBase checkBoxBase;
+    private final Theme.ResourcesProvider m3ResourcesProvider;
+    private boolean m3CircularStyle;
+    private boolean m3HasNumber;
     Drawable iconDrawable;
     int currentIcon;
 
@@ -28,6 +31,7 @@ public class CheckBox2 extends View {
 
     public CheckBox2(Context context, int sz, Theme.ResourcesProvider resourcesProvider) {
         super(context);
+        this.m3ResourcesProvider = resourcesProvider;
         checkBoxBase = new CheckBoxBase(this, sz, resourcesProvider);
     }
 
@@ -40,6 +44,7 @@ public class CheckBox2 extends View {
     }
 
     public void setChecked(int num, boolean checked, boolean animated) {
+        m3HasNumber = num >= 0;
         checkBoxBase.setChecked(num, checked, animated);
     }
 
@@ -78,6 +83,7 @@ public class CheckBox2 extends View {
     }
 
     public void setDrawBackgroundAsArc(int type) {
+        m3CircularStyle = type != 0;
         checkBoxBase.setBackgroundType(type);
     }
 
@@ -119,6 +125,15 @@ public class CheckBox2 extends View {
             paint.setStrokeWidth(AndroidUtilities.dp(1.2f));
             paint.setColor(Theme.getColor(Theme.key_switch2Track));
             canvas.drawCircle(cx, cy, cx - AndroidUtilities.dp(1.5f), paint);
+        } else if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                && !m3HasNumber && checkBoxBase.getDrawUnchecked()) {
+            final boolean isDark = m3ResourcesProvider != null
+                    ? m3ResourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3CheckBox(
+                    canvas, getMeasuredWidth(), getMeasuredHeight(), checkBoxBase.getProgress(),
+                    isEnabled(), m3CircularStyle, isDark
+            );
         } else {
             checkBoxBase.draw(canvas);
         }

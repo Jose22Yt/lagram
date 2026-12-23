@@ -161,6 +161,14 @@ public class RadioButton extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && icon == null) {
+            final boolean isDark = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3RadioButton(
+                    canvas, getMeasuredWidth() * 0.5f, getMeasuredHeight() * 0.5f,
+                    size * 0.5f, progress, isEnabled(), isDark
+            );
+            return;
+        }
         float circleProgress;
         if (progress <= 0.5f) {
             paint.setColor(color);

@@ -119,7 +119,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
             boolean night = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            color = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurface(night);
+            color = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night);
         }
         appliedIconColor = color;
 
@@ -233,7 +233,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
 
         final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         final int icon = backgroundDrawable != null
-                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurface(
+                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(
                         resourcesProvider != null
                                 ? resourcesProvider.isDark()
                                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe())

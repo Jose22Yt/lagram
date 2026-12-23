@@ -30,6 +30,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
     private static final int ID_M3E_STYLE = 107;
+    private static final int ID_M3E_DYNAMIC_COLOR = 108;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -130,9 +131,17 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
                     "Estilo Material 3 Expressive",
-                    "Desactivado: PearlV4 Liquid Rim (nativo ligero). Activado: Android 16 M3E",
+                    "Desactivado: PearlV4 Grafito / Perla (nativo). Activado: Android 16 M3E",
                     LagramConfig.materialExpressiveStyleEnabled
             ));
+            if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                        ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
+                        "Color dinámico Monet del sistema",
+                        "Usa los tonos del fondo de pantalla (Android 12+) en modo M3E",
+                        LagramConfig.m3eDynamicWallpaperColor
+                ));
+            }
             items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader("Interfaz principal"));
@@ -459,6 +468,24 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             case ID_M3E_STYLE:
                 newVal = !LagramConfig.materialExpressiveStyleEnabled;
                 LagramConfig.setMaterialExpressiveStyleEnabled(newVal);
+                org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+                LagramHomeMosaicDecoration.invalidateColorCache();
+                NotificationCenter.getGlobalInstance().postNotificationName(
+                        NotificationCenter.didSetNewTheme,
+                        org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(),
+                        true
+                );
+                if (listView != null) {
+                    if (listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                    listView.invalidate();
+                }
+                checkChanged = true;
+                break;
+            case ID_M3E_DYNAMIC_COLOR:
+                newVal = !LagramConfig.m3eDynamicWallpaperColor;
+                LagramConfig.setM3eDynamicWallpaperColor(newVal);
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 LagramHomeMosaicDecoration.invalidateColorCache();
                 NotificationCenter.getGlobalInstance().postNotificationName(

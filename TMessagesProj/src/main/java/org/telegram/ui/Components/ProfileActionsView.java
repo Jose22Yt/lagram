@@ -440,11 +440,12 @@ public class ProfileActionsView extends View {
                         isFirst,
                         isLast,
                         pressMorph,
-                        dp(10)
+                        dp(8)
                 );
                 final int baseFill = isFirst ? m3.m3Accent(isDarkM3) : m3.secondaryContainer(isDarkM3);
                 final int photoFill = isFirst ? ColorUtils.setAlphaComponent(m3.m3Accent(true), 230) : 0x5A000000;
                 final int fillColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseFill, photoFill, overPhoto) : baseFill;
+                m3ConnectedPaint.setStyle(Paint.Style.FILL);
                 m3ConnectedPaint.setColor(fillColor);
                 m3ConnectedPaint.setAlpha(Math.round(Color.alpha(fillColor) * drawAlpha));
                 m3ConnectedPath.rewind();

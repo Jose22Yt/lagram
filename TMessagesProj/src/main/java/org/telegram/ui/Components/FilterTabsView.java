@@ -526,7 +526,9 @@ public class FilterTabsView extends FrameLayout {
             } else {
                 lagramActiveProgress = currentTab.id == id1 ? 1f : 0f;
             }
-            final boolean isDarkM3 = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final boolean isDarkM3 = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final boolean isM3ConnectedFolder = lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE;
@@ -558,15 +560,23 @@ public class FilterTabsView extends FrameLayout {
                                 canvas, rect, pillR, pillR, m3.m3Accent(isDarkM3), true, lagramActiveProgress);
                     }
                 } else {
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                            m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(10)
-                    );
-                    m3ChipPath.rewind();
-                    m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
                     counterPaint.setStyle(Paint.Style.FILL);
-                    counterPaint.setColor(ColorUtils.blendARGB(m3.secondaryContainer(isDarkM3), m3.m3Accent(isDarkM3), lagramActiveProgress));
+                    counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.secondaryContainer(isDarkM3), lagramActiveProgress));
                     counterPaint.setAlpha(255);
-                    canvas.drawPath(m3ChipPath, counterPaint);
+                    if (lagramActiveProgress >= 0.999f || (isFirstTab && isLastTab)) {
+                        final float pillR = chipH * 0.5f;
+                        canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
+                    } else if (lagramActiveProgress <= 0.001f && !isFirstTab && !isLastTab) {
+                        final float innerR = dp(8);
+                        canvas.drawRoundRect(rect, innerR, innerR, counterPaint);
+                    } else {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                                m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(8)
+                        );
+                        m3ChipPath.rewind();
+                        m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
+                        canvas.drawPath(m3ChipPath, counterPaint);
+                    }
                 }
             } else if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
                     && lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
@@ -602,7 +612,9 @@ public class FilterTabsView extends FrameLayout {
             final boolean hasOpaqueActivePill = isM3ConnectedFolder
                     || lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
             final int activeTabInk;
-            if (hasOpaqueActivePill) {
+            if (isM3ConnectedFolder && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                activeTabInk = m3.onSecondaryContainer(isDarkM3);
+            } else if (hasOpaqueActivePill) {
                 activeTabInk = m3.onM3Accent(isDarkM3);
             } else if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
                     && !org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint) {
@@ -2355,7 +2367,7 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.setAlpha((int) (fillAlpha * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
 
-                    if (glassOn) {
+                    if (glassOn && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                         if (lagramGlassSheenPaint == null) {
                             lagramGlassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                             lagramGlassSheenPaint.setStyle(Paint.Style.FILL);

@@ -1571,7 +1571,48 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     onContainerTranslationYChanged(translationY);
                 }
             };
-            containerView.setBackgroundDrawable(shadowDrawable);
+            if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                final boolean isDarkSheet = resourcesProvider != null
+                        ? resourcesProvider.isDark()
+                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Sheet =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                final android.graphics.drawable.GradientDrawable m3Bg = new android.graphics.drawable.GradientDrawable();
+                m3Bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                m3Bg.setColor(m3Sheet.surfaceContainerLow(isDarkSheet));
+                final float topR = dp(28);
+                m3Bg.setCornerRadii(new float[]{topR, topR, topR, topR, 0f, 0f, 0f, 0f});
+                containerView.setBackgroundDrawable(m3Bg);
+                dimBehindAlpha = android.graphics.Color.alpha(m3Sheet.scrim());
+                if (canDismissWithSwipe() && !isFullscreen) {
+                    final int handleColor = androidx.core.graphics.ColorUtils.setAlphaComponent(m3Sheet.onSurfaceVariant(isDarkSheet), 102);
+                    final android.graphics.Paint handlePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    handlePaint.setColor(handleColor);
+                    final android.graphics.RectF handleRect = new android.graphics.RectF();
+                    final android.graphics.drawable.Drawable m3WithHandle = new android.graphics.drawable.Drawable() {
+                        @Override
+                        public void draw(@NonNull android.graphics.Canvas canvas) {
+                            m3Bg.setBounds(getBounds());
+                            m3Bg.draw(canvas);
+                            final int w = getBounds().width();
+                            if (w > dp(40)) {
+                                final float hw = dp(32);
+                                final float hh = dp(4);
+                                final float cx = getBounds().left + w * 0.5f;
+                                final float top = getBounds().top + dp(10);
+                                handleRect.set(cx - hw * 0.5f, top, cx + hw * 0.5f, top + hh);
+                                canvas.drawRoundRect(handleRect, hh * 0.5f, hh * 0.5f, handlePaint);
+                            }
+                        }
+                        @Override public void setAlpha(int alpha) { m3Bg.setAlpha(alpha); handlePaint.setAlpha(Math.round(102 * (alpha / 255f))); }
+                        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) { m3Bg.setColorFilter(colorFilter); }
+                        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                    };
+                    containerView.setBackgroundDrawable(m3WithHandle);
+                }
+            } else {
+                containerView.setBackgroundDrawable(shadowDrawable);
+            }
             containerView.setPadding(backgroundPaddingLeft, (applyTopPadding ? dp(8) : 0) + backgroundPaddingTop - 1, backgroundPaddingLeft, (applyBottomPadding ? dp(8) : 0));
         }
         containerView.setVisibility(View.INVISIBLE);

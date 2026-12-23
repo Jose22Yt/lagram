@@ -389,10 +389,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
      * Called at the start of draw: drawables held in fields and drawn manually (not a view background) are not reached by
      * the theme dispatcher, so they refresh their colors themselves once per theme update.
      */
+    private boolean lastPearlV4Style = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+
     private void checkThemeColors() {
         final int generation = org.telegram.ui.ActionBar.ThemeBind.generation();
-        if (themeGeneration != generation) {
+        final boolean curPearlV4 = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final boolean styleChanged = curPearlV4 != lastPearlV4Style;
+        if (themeGeneration != generation || styleChanged) {
             themeGeneration = generation;
+            lastPearlV4Style = curPearlV4;
+            if (styleChanged) {
+                implInvalidated = true;
+                invalidateDisplayList();
+            }
             try {
                 updateColors();
             } catch (Exception e) {
@@ -1176,18 +1185,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         impl.draw(canvas, drawn);
         if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
-            if (Color.alpha(backgroundColor) > 0 || labEnabled()) {
+            if (labEnabled()) {
+                // Native PearlV4 Grafito (dark) / Perla (light) sculpted SDF surface over frosted backdrop blur.
+                PearlV4.SHARED.draw(null,
+                        canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
+            } else if (Color.alpha(backgroundColor) > 0) {
                 final boolean isDarkPearl = labTheme != null
                         ? labTheme.isDark()
-                        : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
-                // impl.draw() already rendered Telegram's single shared blur + provider tint;
-                // paint ONLY the continuous 1px 155-deg optical specular rim (zero double veil).
-                PearlV4.SHARED.drawRimOnly(
-                        canvas, boundProps.body, boundProps.radii, backgroundColor, isDarkPearl, getAlpha());
+                        : isDarkGlassSurface();
+                PearlV4.SHARED.drawLiquidRimOverlay(
+                        canvas, boundProps.body, boundProps.radii, backgroundColor, PearlV4.CONTROL, isDarkPearl, getAlpha());
+            } else {
+                drawRim(canvas, getAlpha() / 255f);
             }
-        } else if (labEnabled()) {
-            PearlV4.SHARED.draw(null,
-                    canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
         } else {
             drawRim(canvas, getAlpha() / 255f);
         }

@@ -2535,6 +2535,8 @@ public final class LagramSettingsComponents {
             updateSelectionVisuals();
         }
 
+        private final float[] selectionRadii = new float[8];
+
         private void updateSelectionVisuals() {
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
@@ -2544,23 +2546,21 @@ public final class LagramSettingsComponents {
             final int idleFill = m3.surfaceContainerHigh(isDark);
             final int idleInk = m3.onSurface(isDark);
             final int subInk = m3.onSurfaceVariant(isDark);
-            final float[] radii = new float[8];
-
             final int cardCount = cards.size();
             for (int i = 0; i < cardCount; i++) {
                 boolean active = i == selectedIndex;
                 final boolean isChip = subtitles.get(i).getVisibility() == GONE;
                 final float fullR = dp(isChip ? 20 : 18);
-                final float innerR = dp(10);
+                final float innerR = dp(8);
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                        radii, fullR * 2f, i == 0, i == cardCount - 1, active ? 1f : 0f, innerR
+                        selectionRadii, fullR * 2f, i == 0, i == cardCount - 1, active ? 1f : 0f, innerR
                 );
                 final android.graphics.drawable.Drawable curBg = cards.get(i).getBackground();
                 final android.graphics.drawable.GradientDrawable gd = curBg instanceof android.graphics.drawable.GradientDrawable
                         ? (android.graphics.drawable.GradientDrawable) curBg
                         : new android.graphics.drawable.GradientDrawable();
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                gd.setCornerRadii(radii);
+                gd.setCornerRadii(selectionRadii);
                 gd.setColor(active ? activeFill : idleFill);
                 cards.get(i).setBackground(gd);
                 cards.get(i).setSelected(active);

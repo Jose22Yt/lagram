@@ -815,7 +815,12 @@ public class Bulletin {
             super(context);
             this.resourcesProvider = resourcesProvider;
             setMinimumHeight(dp(48));
-            setBackground(getThemedColor(Theme.key_undo_background));
+            if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                setBackground(getThemedColor(Theme.key_undo_background), 14);
+                setElevation(dp(6));
+            } else {
+                setBackground(getThemedColor(Theme.key_undo_background));
+            }
             themeBackground = background;
             updateSize();
             setPadding(dp(16), dp(8), dp(16), dp(8));
@@ -1342,6 +1347,20 @@ public class Bulletin {
         }
 
         protected int getThemedColor(int key) {
+            if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                final boolean isDark = resourcesProvider != null
+                        ? resourcesProvider.isDark()
+                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                if (key == Theme.key_undo_background) {
+                    return m3.inverseSurface(isDark);
+                } else if (key == Theme.key_undo_infoColor) {
+                    return m3.inverseOnSurface(isDark);
+                } else if (key == Theme.key_undo_cancelColor) {
+                    return m3.inversePrimary(isDark);
+                }
+            }
             return Theme.getColor(key, resourcesProvider);
         }
         //endregion
