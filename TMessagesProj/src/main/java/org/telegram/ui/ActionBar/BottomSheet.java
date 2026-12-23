@@ -1578,6 +1578,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Sheet =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final android.graphics.drawable.GradientDrawable m3Bg = new android.graphics.drawable.GradientDrawable();
+                m3SheetBg = m3Bg;
                 m3Bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
                 m3Bg.setColor(m3Sheet.surfaceContainerLow(isDarkSheet));
                 final float topR = dp(28);
@@ -1790,6 +1791,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     }
 
     private int internalBackgroundColor;
+    private android.graphics.drawable.GradientDrawable m3SheetBg;
     private int backgroundColorKey = Theme.key_dialogBackground;
     private PorterDuffColorFilter themedBackgroundFilter;
 
@@ -1802,6 +1804,20 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     public void setBackgroundColor(int color) {
         shadowDrawable.setColorFilter(color, PorterDuff.Mode.MULTIPLY);
+        if (m3SheetBg != null && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final int stdBg = getThemedColor(Theme.key_dialogBackground);
+            if (color != stdBg) {
+                m3SheetBg.setColor(color);
+            } else {
+                final boolean isDarkSheet = resourcesProvider != null
+                        ? resourcesProvider.isDark()
+                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                m3SheetBg.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.surfaceContainerLow(isDarkSheet));
+            }
+            if (containerView != null) {
+                containerView.invalidate();
+            }
+        }
         if (internalBackgroundColor != color) {
             internalBackgroundColor = color;
             if (container != null) {
