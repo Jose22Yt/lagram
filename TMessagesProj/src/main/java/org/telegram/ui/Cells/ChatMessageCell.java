@@ -14275,7 +14275,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     Theme.chat_msgGameTextPaint.linkColor =
                     Theme.chat_replyTextPaint.linkColor =
                     Theme.chat_quoteTextPaint.linkColor =
-                    Theme.chat_msgTextPaint.linkColor = currentMessageObject.isOutOwner() ? Theme.getColor(Theme.key_chat_messageLinkOut, resourcesProvider) : quoteLine.getColor();
+                    Theme.chat_msgTextPaint.linkColor = isM3eBubbleSurfaceActive()
+                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(isM3eLocalDark())
+                            : (currentMessageObject.isOutOwner() ? Theme.getColor(Theme.key_chat_messageLinkOut, resourcesProvider) : quoteLine.getColor());
 
                     if (block.quoteCollapse && block.height > block.collapsedHeight) {
                         collapsed = block.collapsed(transitionParams);
@@ -14307,7 +14309,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     Theme.chat_msgGameTextPaint.linkColor =
                     Theme.chat_replyTextPaint.linkColor =
                     Theme.chat_quoteTextPaint.linkColor =
-                    Theme.chat_msgTextPaint.linkColor = getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_messageLinkOut : Theme.key_chat_messageLinkIn);
+                    Theme.chat_msgTextPaint.linkColor = isM3eBubbleSurfaceActive()
+                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(isM3eLocalDark())
+                            : getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_messageLinkOut : Theme.key_chat_messageLinkIn);
 
                     if (block.code && block.compactCode) {
                         canvas.save();
@@ -20403,9 +20407,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         Theme.chat_replyTextPaint.linkColor = Theme.chat_replyTextPaint.getColor();
                     } else {
                         float blendPressed = replyPressedT;
-                        int color = getThemedColor(Theme.key_chat_outReplyMessageText);
+                        final boolean m3eReplyOut = isM3eBubbleSurfaceActive();
+                        final boolean m3eReplyOutDark = m3eReplyOut && isM3eLocalDark();
+                        int color = m3eReplyOut
+                                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3OutBubble(m3eReplyOutDark)
+                                : getThemedColor(Theme.key_chat_outReplyMessageText);
                         if (!currentMessageObject.forceAvatar && !(currentMessageObject.hasValidReplyMessageObject() && (currentMessageObject.replyMessageObject.contentType != 1 && currentMessageObject.replyMessageObject.type == MessageObject.TYPE_TEXT || !TextUtils.isEmpty(currentMessageObject.replyMessageObject.caption)) && !(MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaGame || MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaInvoice || MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaPoll) || hasReplyQuote)) {
-                            color = getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_outReplyMediaMessageSelectedText : Theme.key_chat_outReplyMediaMessageText);
+                            color = m3eReplyOut
+                                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(m3eReplyOutDark)
+                                    : getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_outReplyMediaMessageSelectedText : Theme.key_chat_outReplyMediaMessageText);
                             blendPressed = .6f + (blendPressed * .4f);
                         }
                         Theme.chat_replyTextPaint.setColor(ColorUtils.blendARGB(color, Theme.adaptHue(color, Theme.chat_replyNamePaint.getColor()), blendPressed));
@@ -20417,9 +20427,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         Theme.chat_replyTextPaint.linkColor = Theme.chat_replyTextPaint.getColor();
                     } else {
                         float blendPressed = replyPressedT;
-                        int color = getThemedColor(Theme.key_chat_inReplyMessageText);
+                        final boolean m3eReplyIn = isM3eBubbleSurfaceActive();
+                        final boolean m3eReplyInDark = m3eReplyIn && isM3eLocalDark();
+                        int color = m3eReplyIn
+                                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3InBubble(m3eReplyInDark)
+                                : getThemedColor(Theme.key_chat_inReplyMessageText);
                         if (!currentMessageObject.forceAvatar && !(currentMessageObject.hasValidReplyMessageObject() && (currentMessageObject.replyMessageObject.contentType != 1 && currentMessageObject.replyMessageObject.type == MessageObject.TYPE_TEXT || !TextUtils.isEmpty(currentMessageObject.replyMessageObject.caption)) && !(MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaGame || MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaInvoice) || hasReplyQuote)) {
-                            color = getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_inReplyMediaMessageSelectedText : Theme.key_chat_inReplyMediaMessageText);
+                            color = m3eReplyIn
+                                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3InBubbleMeta(m3eReplyInDark)
+                                    : getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_inReplyMediaMessageSelectedText : Theme.key_chat_inReplyMediaMessageText);
                             blendPressed = .6f + (blendPressed * .4f);
                         }
                         Theme.chat_replyTextPaint.setColor(ColorUtils.blendARGB(color, Theme.adaptHue(color, Theme.chat_replyNamePaint.getColor()), blendPressed));
