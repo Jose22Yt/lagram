@@ -731,7 +731,20 @@ public class FiltersView extends RecyclerListView implements Theme.Colorable {
             final int chipText = m3.onSurface(isDark);
             final int badgeBg = m3.m3Accent(isDark);
             final int badgeIcon = m3.onM3Accent(isDark);
-            if (getBackground() instanceof ShapeDrawable) {
+            if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+                android.graphics.drawable.GradientDrawable gd;
+                if (getBackground() instanceof android.graphics.drawable.GradientDrawable) {
+                    gd = (android.graphics.drawable.GradientDrawable) getBackground();
+                } else {
+                    gd = new android.graphics.drawable.GradientDrawable();
+                    gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                    setBackground(gd);
+                }
+                gd.setCornerRadius(AndroidUtilities.dp(28));
+                gd.setColor(chipBg);
+                gd.setStroke(Math.max(1, AndroidUtilities.dp(1)), m3.outlineVariant(isDark));
+                invalidate();
+            } else if (getBackground() instanceof ShapeDrawable) {
                 Theme.setDrawableColor(getBackground(), chipBg);
                 invalidate();
             } else {

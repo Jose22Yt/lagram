@@ -148,7 +148,7 @@ public final class LagramConfig {
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
     public static boolean homeChatMosaicEnabled = false;
-    public static boolean materialExpressiveStyleEnabled = false;
+    public static boolean materialExpressiveStyleEnabled = true;
     public static boolean m3eDynamicWallpaperColor = false;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
@@ -193,7 +193,7 @@ public final class LagramConfig {
     public static final int BUBBLE_GLASS_STYLE_IOS27_WALLPAPER = 2;
     public static int glassMessagesStyle = BUBBLE_GLASS_STYLE_CLASSIC;
     public static int messageTickStyle = TICK_STYLE_DEFAULT;
-    public static boolean chatEdgeBlur = true;
+    public static boolean chatEdgeBlur = false;
     public static int folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
     public static boolean showFolderCounters = true;
     public static boolean rememberLastFolder = false;
@@ -602,6 +602,22 @@ public final class LagramConfig {
                         .apply();
                 migPrefs.edit().putBoolean("m3e_bars_v1", true).apply();
             }
+            // Lagram Native Material 3 Expressive: lock M3E on and eliminate competing Glass/PearlV4 overrides
+            materialExpressiveStyleEnabled = true;
+            glassMessages = false;
+            glassMessagesBorder = false;
+            chatEdgeBlur = false;
+            mainTabsBarGlass = false;
+            mainTabsPillGlass = false;
+            if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS) {
+                mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
+            }
+            folderTabsGlassEnabled = false;
+            folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+            folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
+            if (folderTabsCounter == FOLDER_COUNTER_GLASS) {
+                folderTabsCounter = FOLDER_COUNTER_ACCENT;
+            }
             folderTabsCounterHarmony = clampInt(prefs.getInt("folderTabsCounterHarmony", FOLDER_HARMONY_DEEP), FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG);
             folderTabsIdleCounterAccent = prefs.getBoolean("folderTabsIdleCounterAccent", true);
 
@@ -777,13 +793,13 @@ public final class LagramConfig {
 
     public static boolean isPearlV4DefaultStyle() {
         ensureLoaded();
-        return !materialExpressiveStyleEnabled;
+        return false;
     }
 
     public static void setMaterialExpressiveStyleEnabled(boolean value) {
         ensureLoaded();
-        materialExpressiveStyleEnabled = value;
-        saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+        materialExpressiveStyleEnabled = true;
+        saveBoolean("materialExpressiveStyleEnabled", true);
     }
 
     public static boolean isM3eDynamicWallpaperColorEnabled() {
@@ -1532,7 +1548,10 @@ public final class LagramConfig {
 
     public static void setMainTabsPillStyle(int style) {
         ensureLoaded();
-        mainTabsPillStyle = clampInt(style, MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
+        if (style == MAIN_TABS_PILL_GLASS) {
+            style = MAIN_TABS_PILL_M3_EXPRESSIVE;
+        }
+        mainTabsPillStyle = clampInt(style, MAIN_TABS_PILL_CHIP, MAIN_TABS_PILL_M3_EXPRESSIVE);
         saveInt("mainTabsPillStyle", mainTabsPillStyle);
     }
 
@@ -1702,6 +1721,12 @@ public final class LagramConfig {
                 folderTabsGlassEnabled = true;
                 break;
         }
+        folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+        folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
+        folderTabsGlassEnabled = false;
+        if (folderTabsCounter == FOLDER_COUNTER_GLASS) {
+            folderTabsCounter = FOLDER_COUNTER_ACCENT;
+        }
         if (ApplicationLoader.applicationContext != null) {
             SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit()
@@ -1784,7 +1809,7 @@ public final class LagramConfig {
                 && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_M3_EXPRESSIVE;
         }
-        if (!mainTabsBarGlass || !mainTabsShowBadge) {
+        if (!mainTabsShowBadge) {
             return MAIN_TABS_PRESET_CUSTOM;
         }
         if (mainTabsLabelMode == MAIN_TABS_LABEL_ACTIVE_ONLY
@@ -1917,6 +1942,11 @@ public final class LagramConfig {
                 mainTabsBarGlass = true;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
                 break;
+        }
+        mainTabsBarGlass = false;
+        mainTabsPillGlass = false;
+        if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS) {
+            mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
         }
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext
@@ -3268,7 +3298,7 @@ public final class LagramConfig {
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = false;
-        materialExpressiveStyleEnabled = false;
+        materialExpressiveStyleEnabled = true;
         m3eDynamicWallpaperColor = false;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;
@@ -3306,7 +3336,7 @@ public final class LagramConfig {
         glassMessagesBorder = true;
         glassMessagesStyle = BUBBLE_GLASS_STYLE_CLASSIC;
         messageTickStyle = TICK_STYLE_DEFAULT;
-        chatEdgeBlur = true;
+        chatEdgeBlur = false;
         folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
         showFolderCounters = true;
         rememberLastFolder = false;

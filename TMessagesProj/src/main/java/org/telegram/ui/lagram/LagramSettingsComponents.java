@@ -1929,6 +1929,7 @@ public final class LagramSettingsComponents {
         private final BlurredBackgroundDrawable glassBarBackground;
         private android.graphics.drawable.Drawable solidBarBackground;
         private int lastSolidBgColor;
+        private int lastSolidStrokeColor;
         private boolean lastSolidDark;
         private final GlassTabView chatsTab;
         private final GlassTabView newsTab;
@@ -2284,10 +2285,26 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
-            if (!LagramConfig.isPearlV4DefaultStyle()
-                    && LagramConfig.mainTabsPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
-                if (capsuleRow.getBackground() != null) {
-                    capsuleRow.setBackground(null);
+            if (!LagramConfig.isPearlV4DefaultStyle()) {
+                final boolean isDarkM3 = Theme.isCurrentThemeDark();
+                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                final int m3Bg = m3.surfaceContainerHigh(isDarkM3);
+                final int m3Stroke = m3.outlineVariant(isDarkM3);
+                if (solidBarBackground == null || lastSolidBgColor != m3Bg || lastSolidStrokeColor != m3Stroke || lastSolidDark != isDarkM3) {
+                    lastSolidBgColor = m3Bg;
+                    lastSolidStrokeColor = m3Stroke;
+                    lastSolidDark = isDarkM3;
+                    GradientDrawable gd = new GradientDrawable();
+                    gd.setShape(GradientDrawable.RECTANGLE);
+                    gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+                    gd.setColor(m3Bg);
+                    gd.setStroke(Math.max(1, dp(1)), m3Stroke);
+                    int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                    solidBarBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
+                }
+                if (capsuleRow.getBackground() != solidBarBackground) {
+                    capsuleRow.setBackground(solidBarBackground);
                 }
                 return;
             }

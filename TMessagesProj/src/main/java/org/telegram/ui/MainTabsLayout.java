@@ -66,7 +66,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private boolean lagramCustomLayout;
     private int lagramLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
     private int lagramWidthMode = LagramConfig.MAIN_TABS_WIDTH_AUTO;
-    private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_GLASS;
+    private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
     private boolean lagramPillGlass = true;
     private boolean lagramPillAccentTint = true;
     private final Paint customSelectorStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -727,14 +727,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     }
                     grad = cachedSelectorGrad;
                 }
-                if (effectiveStyle != LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
-                    GlassTabView.drawLagramSelectionPill(
-                            canvas, customSelectorRect, r, 1f,
-                            effectiveStyle, lagramPillGlass, lagramPillAccentTint,
-                            accent, neutralText, isDark,
-                            selectorPaint, customSelectorStrokePaint, grad
-                    );
-                }
+                GlassTabView.drawLagramSelectionPill(
+                        canvas, customSelectorRect, r, 1f,
+                        effectiveStyle, lagramPillGlass, lagramPillAccentTint,
+                        accent, neutralText, isDark,
+                        selectorPaint, customSelectorStrokePaint, grad
+                );
             } else {
                 canvas.drawRoundRect(customSelectorRect, r, r, selectorPaint);
             }

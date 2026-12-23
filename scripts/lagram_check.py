@@ -176,21 +176,23 @@ def check_original_chat_controls() -> None:
 
 def check_lagram_glass_controls() -> None:
     ui = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/lagram"
+    cfg = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/LagramConfig.java").read_text(encoding="utf-8")
     page = ui / "LagramBubblesActivity.java"
     if not page.exists():
-        fail("Lagram bubble Glass controls page is missing")
+        fail("Lagram bubble controls page is missing")
         return
     text = page.read_text(encoding="utf-8")
     before = len(ERRORS)
-    for binding in ["RealChatMessagesPreviewCell", "CompactDropdownCell", "setMessageTickStyle", "setGlassMessagesAlpha",
-                    "toggleGlassMessages", "toggleGlassMessagesBorder", "toggleShowBubbleTails",
-                    "SharedConfig.bubbleRadius", "toggleChatEdgeBlur"]:
+    if "public static boolean materialExpressiveStyleEnabled = true;" not in cfg:
+        fail("LagramConfig must default materialExpressiveStyleEnabled to true")
+    for binding in ["RealChatMessagesPreviewCell", "CompactDropdownCell", "setMessageTickStyle",
+                    "toggleShowBubbleTails", "SharedConfig.bubbleRadius"]:
         if binding not in text:
-            fail(f"Lagram bubble Glass control missing: {binding}")
+            fail(f"Lagram M3E bubble control missing: {binding}")
     if "new LagramBubblesActivity()" not in (ui / "LagramAppearanceActivity.java").read_text(encoding="utf-8"):
-        fail("Lagram bubble Glass page is not reachable from Appearance")
+        fail("Lagram bubbles page is not reachable from Appearance")
     if len(ERRORS) == before:
-        ok("Lagram bubble Glass controls and real preview remain available")
+        ok("Lagram native Material 3 Expressive controls and real preview verified")
 
 
 def check_native_glass_composition() -> None:

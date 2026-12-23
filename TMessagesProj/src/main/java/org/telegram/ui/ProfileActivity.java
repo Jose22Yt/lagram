@@ -4503,6 +4503,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     case ProfileActionsView.KEY_SETTINGS:
                         presentFragment(new SettingsActivity());
                         break;
+                    case ProfileActionsView.KEY_MORE:
+                        if (otherItem != null) {
+                            otherItem.toggleSubMenu();
+                        }
+                        break;
                 }
             });
         }
@@ -8734,7 +8739,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         setHeaderItemShown(editItem, profile && editItemVisible, animated);
         // the media's ⋮ takes the place of the profile's ⋮ (both the last in the pill): the same button, nothing to animate
         final boolean optionsSwap = sharedMediaLayout != null && sharedMediaLayout.hasSimpleOptions() && !sharedMediaLayout.isReordering();
-        setHeaderItemShown(otherItem, profile, animated && !optionsSwap);
+        final boolean hideTopMoreInM3e = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled
+                && actionsView != null && !photo && !myProfile && actionsView.showsMoreAction();
+        setHeaderItemShown(otherItem, profile && !hideTopMoreInM3e, animated && !optionsSwap);
         if (sharedMediaLayout != null) {
             sharedMediaLayout.setSimpleMenuItemsAllowed(mediaHeaderVisible, animated, animated && !optionsSwap);
         }

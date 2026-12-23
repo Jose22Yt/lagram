@@ -1702,4 +1702,5 @@
     <string name="Studio06Info">Los perfiles incluyen ambos temas y ambas formas. Los chats quedan fuera del archivo.</string>
     <string name="Studio06Active">Activar Estudio 06 y desactivar Material 3 Expressive</string>
     <string name="Studio06Style">Desactivado · Estudio 06. Activado · Android 16 M3E</string>
+    <string name="PremiumMore">Más</string>
 </resources>

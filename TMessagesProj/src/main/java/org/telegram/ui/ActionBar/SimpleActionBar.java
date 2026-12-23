@@ -517,7 +517,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (item.getParent() == menu && getSearchFactor() == 0 && getActionModeFactor() == 0) {
             computeMenuPill(out);
-            return true;
+            if (!out.isEmpty()) {
+                return true;
+            }
+            final float half = dp(23);
+            final float rightEdge = Math.max(half * 2f + dp(8), getMeasuredWidth() - dp(12));
+            final float cy = getRowTop() + getRowHeight() / 2f;
+            out.set(rightEdge - half * 2f, cy - half, rightEdge, cy + half);
+            return false;
         }
         final float half = dp(23);
         final View itemMenu = (View) item.getParent();

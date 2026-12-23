@@ -737,7 +737,31 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             if (type == TYPE_STORY || delegate.drawBackground()) {
                 delegate.drawRoundRect(canvas, rect, radius, getX(), getY(), 255, false);
             } else {
-                if (blurredBackgroundDrawable != null) {
+                if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+                    final boolean isDarkM3 = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final int savedAlpha = bgPaint.getAlpha();
+                    final int savedColor = bgPaint.getColor();
+                    bgPaint.setStyle(Paint.Style.FILL);
+                    bgPaint.setColor(m3.surfaceContainerHigh(isDarkM3));
+                    bgPaint.setAlpha(savedAlpha);
+                    canvas.drawRoundRect(rect, radius, radius, bgPaint);
+                    final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
+                    AndroidUtilities.rectTmp.set(rect);
+                    AndroidUtilities.rectTmp.inset(strokeW * 0.5f, strokeW * 0.5f);
+                    final int strokeCol = m3.outlineVariant(isDarkM3);
+                    bgPaint.setStyle(Paint.Style.STROKE);
+                    bgPaint.setStrokeWidth(strokeW);
+                    bgPaint.setColor(strokeCol);
+                    bgPaint.setAlpha(Math.round(Color.alpha(strokeCol) * (savedAlpha / 255f)));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, Math.max(0f, radius - strokeW * 0.5f), Math.max(0f, radius - strokeW * 0.5f), bgPaint);
+                    bgPaint.setStyle(Paint.Style.FILL);
+                    bgPaint.setColor(savedColor);
+                    bgPaint.setAlpha(savedAlpha);
+                } else if (blurredBackgroundDrawable != null) {
                     rect.round(AndroidUtilities.rectTmp2);
                     AndroidUtilities.rectTmp2.inset(-dp(8), -dp(8));
 

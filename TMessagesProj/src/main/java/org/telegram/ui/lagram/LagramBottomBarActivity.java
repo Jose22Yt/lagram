@@ -24,13 +24,10 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_DROP_BAR_PRESET = 2;
     private static final int ID_DROP_LABEL_MODE = 3;
     private static final int ID_DROP_WIDTH_MODE = 4;
-    private static final int ID_BAR_GLASS = 5;
     private static final int ID_SHOW_BADGE = 6;
     private static final int ID_BOTTOM_FADE = 7;
 
     private static final int ID_DROP_PILL_STYLE = 8;
-    private static final int ID_PILL_GLASS = 9;
-    private static final int ID_PILL_ACCENT_TINT = 10;
 
     private static final int ID_TAB_CONTACTS = 11;
     private static final int ID_TAB_CALLS = 12;
@@ -87,7 +84,6 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
 
     private static final int[] PILL_STYLE_VALUES = new int[]{
             LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE,
-            LagramConfig.MAIN_TABS_PILL_GLASS,
             LagramConfig.MAIN_TABS_PILL_CHIP,
             LagramConfig.MAIN_TABS_PILL_OUTLINE,
             LagramConfig.MAIN_TABS_PILL_SOLID,
@@ -95,12 +91,11 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PILL_STYLE_OPTIONS = new String[]{
-            "Material 3 Expressive",
-            "Glass",
-            "Chip acento",
-            "Contorno",
-            "Sólida",
-            "Solo texto"
+            "Cápsula Tonal (Sec. Container + 1dp)",
+            "Chip tonal M3E",
+            "Contorno expresivo",
+            "Acento sólido",
+            "Minimal (solo texto)"
     };
 
     @Override
@@ -183,6 +178,19 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 }
         ));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_PILL_STYLE,
+                R.drawable.msg_palette,
+                "Estilo de cápsula",
+                PILL_STYLE_OPTIONS,
+                indexOf(PILL_STYLE_VALUES, LagramConfig.mainTabsPillStyle, 0),
+                which -> {
+                    if (which >= 0 && which < PILL_STYLE_VALUES.length) {
+                        LagramConfig.setMainTabsPillStyle(PILL_STYLE_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_LABEL_MODE,
                 R.drawable.msg_edit,
                 "Etiquetas",
@@ -206,28 +214,8 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                     refreshLivePreview();
                 }
         ));
-        items.add(UItem.asCheck(ID_BAR_GLASS, "Efecto Glass en barra").setChecked(LagramConfig.mainTabsBarGlass));
         items.add(UItem.asCheck(ID_SHOW_BADGE, "Contador de no leídos").setChecked(LagramConfig.mainTabsShowBadge));
         items.add(UItem.asCheck(ID_BOTTOM_FADE, "Degradado inferior").setChecked(LagramConfig.mainTabsShowBottomFade));
-        items.add(UItem.asShadow(null));
-
-        // 3. Píldora de selección (sección independiente)
-        items.add(UItem.asHeader("Píldora de selección"));
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_PILL_STYLE,
-                R.drawable.msg_photo_blur,
-                "Estilo de píldora",
-                PILL_STYLE_OPTIONS,
-                indexOf(PILL_STYLE_VALUES, LagramConfig.mainTabsPillStyle, 0),
-                which -> {
-                    if (which >= 0 && which < PILL_STYLE_VALUES.length) {
-                        LagramConfig.setMainTabsPillStyle(PILL_STYLE_VALUES[which]);
-                        refreshLivePreview();
-                    }
-                }
-        ));
-        items.add(UItem.asCheck(ID_PILL_GLASS, "Efecto Glass en píldora").setChecked(LagramConfig.mainTabsPillGlass));
-        items.add(UItem.asCheck(ID_PILL_ACCENT_TINT, "Acento del tema en píldora").setChecked(LagramConfig.mainTabsPillAccentTint));
         items.add(UItem.asShadow(null));
 
         // 4. Pestañas visibles (directo, sin submenú ni BottomSheet)
@@ -244,20 +232,11 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-            case ID_BAR_GLASS:
-                LagramConfig.toggleMainTabsBarGlass();
-                break;
             case ID_SHOW_BADGE:
                 LagramConfig.toggleMainTabsShowBadge();
                 break;
             case ID_BOTTOM_FADE:
                 LagramConfig.toggleMainTabsShowBottomFade();
-                break;
-            case ID_PILL_GLASS:
-                LagramConfig.toggleMainTabsPillGlass();
-                break;
-            case ID_PILL_ACCENT_TINT:
-                LagramConfig.toggleMainTabsPillAccentTint();
                 break;
             case ID_TAB_CONTACTS:
                 LagramConfig.toggleMainTabsShowContacts();

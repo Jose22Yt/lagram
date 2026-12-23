@@ -548,12 +548,24 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.secondaryContainer(isDarkM3), lagramActiveProgress));
                     counterPaint.setAlpha(255);
+                    final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
+                    final int strokeCol = ColorUtils.blendARGB(m3.outlineVariant(isDarkM3), m3.m3Accent(isDarkM3), lagramActiveProgress);
                     if (lagramActiveProgress >= 0.999f || (isFirstTab && isLastTab)) {
                         final float pillR = chipH * 0.5f;
                         canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
+                        rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        counterPaint.setStyle(Paint.Style.STROKE);
+                        counterPaint.setStrokeWidth(strokeW);
+                        counterPaint.setColor(strokeCol);
+                        canvas.drawRoundRect(rect, Math.max(0f, pillR - strokeW * 0.5f), Math.max(0f, pillR - strokeW * 0.5f), counterPaint);
                     } else if (lagramActiveProgress <= 0.001f && !isFirstTab && !isLastTab) {
                         final float innerR = dp(8);
                         canvas.drawRoundRect(rect, innerR, innerR, counterPaint);
+                        rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        counterPaint.setStyle(Paint.Style.STROKE);
+                        counterPaint.setStrokeWidth(strokeW);
+                        counterPaint.setColor(strokeCol);
+                        canvas.drawRoundRect(rect, Math.max(0f, innerR - strokeW * 0.5f), Math.max(0f, innerR - strokeW * 0.5f), counterPaint);
                     } else {
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                                 m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(8)
@@ -561,7 +573,16 @@ public class FilterTabsView extends FrameLayout {
                         m3ChipPath.rewind();
                         m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
                         canvas.drawPath(m3ChipPath, counterPaint);
+                        rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        m3ChipPath.rewind();
+                        m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
+                        counterPaint.setStyle(Paint.Style.STROKE);
+                        counterPaint.setStrokeWidth(strokeW);
+                        counterPaint.setColor(strokeCol);
+                        canvas.drawPath(m3ChipPath, counterPaint);
                     }
+                    counterPaint.setStyle(Paint.Style.FILL);
+                    counterPaint.setAlpha(255);
                 }
             } else if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
                     && lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {

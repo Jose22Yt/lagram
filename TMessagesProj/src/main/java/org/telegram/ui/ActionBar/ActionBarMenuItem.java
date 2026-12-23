@@ -2106,11 +2106,14 @@ public class ActionBarMenuItem extends FrameLayout {
         if (parentMenu != null) {
             View parent = parentMenu.parentActionBar;
             if (subMenuOpenSide == 0) {
+                final int anchorRight = (fromView == this && getVisibility() == GONE && getMeasuredWidth() == 0)
+                        ? parentMenu.getLeft() + parentMenu.getMeasuredWidth()
+                        : fromView.getLeft() + parentMenu.getLeft() + fromView.getMeasuredWidth();
                 if (show) {
-                    popupWindow.showAsDropDown(parent, fromView.getLeft() + parentMenu.getLeft() + fromView.getMeasuredWidth() - popupWindow.getContentView().getMeasuredWidth() + (int) getTranslationX() + xOffset, offsetY);
+                    popupWindow.showAsDropDown(parent, anchorRight - popupWindow.getContentView().getMeasuredWidth() + (int) getTranslationX() + xOffset, offsetY);
                 }
                 if (update) {
-                    popupWindow.update(parent, fromView.getLeft() + parentMenu.getLeft() + fromView.getMeasuredWidth() - popupWindow.getContentView().getMeasuredWidth() + (int) getTranslationX() + xOffset, offsetY, -1, -1);
+                    popupWindow.update(parent, anchorRight - popupWindow.getContentView().getMeasuredWidth() + (int) getTranslationX() + xOffset, offsetY, -1, -1);
                 }
             } else {
                 if (show) {

@@ -127,6 +127,7 @@ public class ProfileActionsView extends View {
     public static final int KEY_EDIT_USERNAME = 15;
     public static final int KEY_EDIT_INFO = 16;
     public static final int KEY_SETTINGS = 17;
+    public static final int KEY_MORE = 18;
 
     private boolean isApplying;
     private boolean isNotificationsEnabled;
@@ -440,6 +441,19 @@ public class ProfileActionsView extends View {
                 m3ConnectedPath.rewind();
                 m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
                 canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
+                if (!isFirst && overPhoto < 0.85f) {
+                    final float strokeW = Math.max(1f, dpf2(1f));
+                    final int strokeColor = m3.outlineVariant(isDarkM3);
+                    m3ConnectedPaint.setStyle(Paint.Style.STROKE);
+                    m3ConnectedPaint.setStrokeWidth(strokeW);
+                    m3ConnectedPaint.setColor(strokeColor);
+                    m3ConnectedPaint.setAlpha(Math.round(Color.alpha(strokeColor) * drawAlpha * (1f - overPhoto)));
+                    AndroidUtilities.rectTmp.inset(strokeW * 0.5f, strokeW * 0.5f);
+                    m3ConnectedPath.rewind();
+                    m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
+                    canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
+                    m3ConnectedPaint.setStyle(Paint.Style.FILL);
+                }
             }
         }
         hideUnusedGlass();
@@ -902,6 +916,17 @@ public class ProfileActionsView extends View {
                 break;
         }
 
+        if (LagramConfig.materialExpressiveStyleEnabled && mode != MODE_MY_PROFILE && find(out, KEY_MORE) == null) {
+            if (out.size() >= 4) {
+                out.set(3, getOrCreate(KEY_MORE));
+                while (out.size() > 4) {
+                    out.remove(out.size() - 1);
+                }
+            } else if (!out.isEmpty()) {
+                out.add(getOrCreate(KEY_MORE));
+            }
+        }
+
         AndroidUtilities.runOnUIThread(() -> {
             int oldCount = activeCount;
             activeCount = out.size();
@@ -1028,6 +1053,9 @@ public class ProfileActionsView extends View {
                 newAction = new Action();
                 updateNotification(newAction, false);
                 break;
+            case KEY_MORE:
+                newAction = new Action(ActionButton.MORE);
+                break;
         }
 
         if (newAction != null) {
@@ -1049,6 +1077,16 @@ public class ProfileActionsView extends View {
             }
         }
         return null;
+    }
+
+    public boolean hasAction(int key) {
+        return find(key) != null;
+    }
+
+    public boolean showsMoreAction() {
+        return LagramConfig.materialExpressiveStyleEnabled
+                && mode != MODE_MY_PROFILE
+                && (!allAvailableActions.isEmpty() || find(KEY_MORE) != null);
     }
 
     public boolean hasCall() {
@@ -1420,7 +1458,8 @@ public class ProfileActionsView extends View {
         SET_PHOTO(R.string.ProfileActionsEditPhoto2, R.drawable.filled_profile_photo, R.drawable.outline_profile_photo),
         EDIT_USERNAME(R.string.ProfileActionsEditUsername, R.drawable.filled_profile_edit_24, R.drawable.outline_profile_edit_24),
         EDIT_INFO(R.string.ProfileActionsEditInfo, R.drawable.filled_profile_edit_24, R.drawable.outline_profile_edit_24),
-        SETTINGS(R.string.Settings, R.drawable.filled_profile_settings, R.drawable.outline_profile_settings),;
+        SETTINGS(R.string.Settings, R.drawable.filled_profile_settings, R.drawable.outline_profile_settings),
+        MORE(R.string.PremiumMore, R.drawable.ic_ab_other, R.drawable.ic_ab_other),;
 
         final @StringRes int title;
         final @DrawableRes int filledIcon;

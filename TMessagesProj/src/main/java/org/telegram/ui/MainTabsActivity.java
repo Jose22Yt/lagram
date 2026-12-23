@@ -1392,6 +1392,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int lastAppliedBottomBarHash = Integer.MIN_VALUE;
     private android.graphics.drawable.Drawable solidTabsBackground;
     private int lastSolidTabsBgColor;
+    private int lastSolidTabsStrokeColor;
     private boolean lastSolidTabsDark;
 
     private boolean useTabsGlass() {
@@ -1404,10 +1405,26 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                && org.telegram.messenger.LagramConfig.mainTabsPillStyle == org.telegram.messenger.LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
-            if (tabsView.getBackground() != null) {
-                tabsView.setBackground(null);
+        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final boolean isDarkM3 = Theme.isCurrentThemeDark();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int m3Bg = m3.surfaceContainerHigh(isDarkM3);
+            final int m3Stroke = m3.outlineVariant(isDarkM3);
+            if (solidTabsBackground == null || lastSolidTabsBgColor != m3Bg || lastSolidTabsStrokeColor != m3Stroke || lastSolidTabsDark != isDarkM3) {
+                lastSolidTabsBgColor = m3Bg;
+                lastSolidTabsStrokeColor = m3Stroke;
+                lastSolidTabsDark = isDarkM3;
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+                gd.setColor(m3Bg);
+                gd.setStroke(Math.max(1, dp(1)), m3Stroke);
+                int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
+            }
+            if (tabsView.getBackground() != solidTabsBackground) {
+                tabsView.setBackground(solidTabsBackground);
             }
             return;
         }
@@ -1419,14 +1436,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         final boolean isDark = Theme.isCurrentThemeDark();
         final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
-        if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsDark != isDark) {
+        final int solidStroke = isDark ? 0x18FFFFFF : 0x160F172A;
+        if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsStrokeColor != solidStroke || lastSolidTabsDark != isDark) {
             lastSolidTabsBgColor = bg;
+            lastSolidTabsStrokeColor = solidStroke;
             lastSolidTabsDark = isDark;
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
             gd.setColor(bg);
-            gd.setStroke(dp(1), isDark ? 0x18FFFFFF : 0x160F172A);
+            gd.setStroke(dp(1), solidStroke);
             int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
             solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
         }

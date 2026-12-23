@@ -73,7 +73,14 @@ public class PinnedLineView extends View {
     }
 
     public void updateColors() {
-        color = getThemedColor(Theme.key_chat_topPanelLine);
+        if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+            final boolean isDarkM3 = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            color = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDarkM3);
+        } else {
+            color = getThemedColor(Theme.key_chat_topPanelLine);
+        }
         paint.setColor(ColorUtils.setAlphaComponent(color, (int) ((Color.alpha(color) / 255f) * 112)));
         selectedPaint.setColor(color);
     }

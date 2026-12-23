@@ -81,7 +81,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return text(R.string.LagramBubbleGlassTitle);
+        return "Burbujas de chat";
     }
 
     @Override
@@ -141,42 +141,8 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                 PREVIEW, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_BUBBLES_AND_GLASS));
         items.add(UItem.asShadow(null));
 
-        // 2. Estilo y acabado (Gemini CompactDropdownCells + Inline Sliders)
-        items.add(UItem.asHeader("Estilo y acabado"));
-        int activePreset = LagramConfig.getBubbleGlassPreset();
-        String[] presetOptions = activePreset >= 0
-                ? new String[]{
-                        "Liquid Glass",
-                        text(R.string.LagramBubbleGlassClear),
-                        text(R.string.LagramBubbleGlassSolid),
-                        text(R.string.LagramBubbleGlassCompact),
-                        text(R.string.LagramBubbleGlassHaloTop),
-                        text(R.string.LagramBubbleGlassIos27)
-                }
-                : new String[]{
-                        "Liquid Glass",
-                        text(R.string.LagramBubbleGlassClear),
-                        text(R.string.LagramBubbleGlassSolid),
-                        text(R.string.LagramBubbleGlassCompact),
-                        text(R.string.LagramBubbleGlassHaloTop),
-                        text(R.string.LagramBubbleGlassIos27),
-                        "Personalizado"
-                };
-        int selectedPresetIdx = activePreset >= 0 ? activePreset : presetOptions.length - 1;
-
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                PRESET_DROP,
-                R.drawable.msg_theme,
-                "Estilo",
-                presetOptions,
-                selectedPresetIdx,
-                which -> {
-                    if (which >= 0 && which <= 5 && LagramConfig.applyBubbleGlassPreset(which)) {
-                        notifyBubbleVisualChanged(true, true);
-                    }
-                }
-        ));
-
+        // 2. Estilo y acabado Material 3 Expressive
+        items.add(UItem.asHeader("Burbujas Material 3 Expressive"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 TICK_DROP,
                 R.drawable.msg_check_s,
@@ -191,28 +157,6 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
         ));
 
         alphaItem = null;
-        if (LagramConfig.glassMessages) {
-            alphaItem = LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    ALPHA,
-                    text(R.string.LagramBubbleGlassOpacity),
-                    20, 100, LagramConfig.glassMessagesAlpha, 75, "%",
-                    value -> {
-                        if (value == LagramConfig.glassMessagesAlpha) return;
-                        int prevPreset = LagramConfig.getBubbleGlassPreset();
-                        LagramConfig.glassMessagesAlpha = Math.max(20, Math.min(100, value));
-                        pendingAlphaSave = true;
-                        bubbleVisualDirty = true;
-                        scheduleSliderPrefsFlush();
-                        refreshPreview(false);
-                        if (LagramConfig.getBubbleGlassPreset() != prevPreset
-                                && listView != null && listView.adapter != null) {
-                            listView.adapter.update(false);
-                        }
-                    }
-            );
-            items.add(alphaItem);
-        }
-
         radiusItem = LagramSettingsComponents.InlineSliderCell.Factory.of(
                 RADIUS,
                 text(R.string.LagramBubbleGlassRadius),
@@ -227,37 +171,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                 }
         );
         items.add(radiusItem);
-        items.add(UItem.asShadow(null));
-
-        // 3. Opciones de burbuja (clean Gemini UItem.asCheck switches)
-        items.add(UItem.asHeader("Opciones de burbuja"));
-        items.add(UItem.asCheck(GLASS, "Efecto Glass en burbujas").setChecked(LagramConfig.glassMessages));
-        if (LagramConfig.glassMessages) {
-            items.add(UItem.asCheck(BORDER, "Borde brillante especular").setChecked(LagramConfig.glassMessagesBorder));
-            int styleIdx = LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER ? 2
-                    : LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_HALO_TOP ? 1 : 0;
-            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                    GLASS_STYLE_DROP,
-                    R.drawable.msg_theme,
-                    text(R.string.LagramBubbleGlassControls),
-                    new String[]{
-                            text(R.string.LagramBubbleGlassBorderClassic),
-                            text(R.string.LagramBubbleGlassHaloTop),
-                            text(R.string.LagramBubbleGlassIos27)
-                    },
-                    styleIdx,
-                    which -> {
-                        int target = which == 2 ? LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER
-                                : which == 1 ? LagramConfig.BUBBLE_GLASS_STYLE_HALO_TOP
-                                : LagramConfig.BUBBLE_GLASS_STYLE_CLASSIC;
-                        if (target == LagramConfig.glassMessagesStyle) return;
-                        LagramConfig.setGlassMessagesStyle(target);
-                        notifyBubbleVisualChanged(false, true);
-                    }
-            ));
-        }
         items.add(UItem.asCheck(TAILS, "Colas de burbuja").setChecked(LagramConfig.showBubbleTails));
-        items.add(UItem.asCheck(EDGE_BLUR, "Glass en barras del chat").setChecked(LagramConfig.chatEdgeBlur));
         items.add(UItem.asShadow(null));
     }
 

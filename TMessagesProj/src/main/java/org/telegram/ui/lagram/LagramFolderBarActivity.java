@@ -48,24 +48,16 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
     private static final int[] PRESET_IDS = new int[]{
             LagramConfig.FOLDER_PRESET_M3_EXPRESSIVE,
-            LagramConfig.FOLDER_PRESET_CHIPS,
-            LagramConfig.FOLDER_PRESET_GLASS,
-            LagramConfig.FOLDER_PRESET_OUTLINE,
             LagramConfig.FOLDER_PRESET_MINIMAL,
             LagramConfig.FOLDER_PRESET_ICON_TEXT,
-            LagramConfig.FOLDER_PRESET_ICONS_ONLY,
-            LagramConfig.FOLDER_PRESET_LINE
+            LagramConfig.FOLDER_PRESET_ICONS_ONLY
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
             "Material 3 Expressive",
-            "Píldoras sólidas",
-            "Cristal Glass",
-            "Contorno neón",
             "Minimalista",
             "Icono + Texto",
-            "Solo iconos",
-            "Línea clásica"
+            "Solo iconos"
     };
 
     private static final int[] LENGTH_VALUES = new int[]{
@@ -104,43 +96,8 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
             "Acento análogo"
     };
 
-    private static final int[] INDICATOR_VALUES = new int[]{
-            LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE,
-            LagramConfig.FOLDER_INDICATOR_PILL,
-            LagramConfig.FOLDER_INDICATOR_GLASS,
-            LagramConfig.FOLDER_INDICATOR_OUTLINE,
-            LagramConfig.FOLDER_INDICATOR_LINE,
-            LagramConfig.FOLDER_INDICATOR_DOT,
-            LagramConfig.FOLDER_INDICATOR_TEXT
-    };
-
-    private static final String[] INDICATOR_OPTIONS = new String[]{
-            "Material 3 Expressive",
-            "Píldora acento",
-            "Píldora adaptable",
-            "Contorno",
-            "Línea",
-            "Punto inferior",
-            "Solo texto"
-    };
-
-    private static final int[] CONTAINER_VALUES = new int[]{
-            LagramConfig.FOLDER_CONTAINER_TRANSPARENT,
-            LagramConfig.FOLDER_CONTAINER_GLASS,
-            LagramConfig.FOLDER_CONTAINER_TINTED,
-            LagramConfig.FOLDER_CONTAINER_FLAT
-    };
-
-    private static final String[] CONTAINER_OPTIONS = new String[]{
-            "Sin fondo",
-            "Cápsula Glass",
-            "Cápsula acento",
-            "Barra plana"
-    };
-
     private static final int[] COUNTER_VALUES = new int[]{
             LagramConfig.FOLDER_COUNTER_ACCENT,
-            LagramConfig.FOLDER_COUNTER_GLASS,
             LagramConfig.FOLDER_COUNTER_OUTLINE,
             LagramConfig.FOLDER_COUNTER_FLOATING,
             LagramConfig.FOLDER_COUNTER_TEXT,
@@ -150,7 +107,6 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
     private static final String[] COUNTER_OPTIONS = new String[]{
             "Doble acento",
-            "Glass",
             "Contorno",
             "Flotante",
             "Texto",
@@ -293,23 +249,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         ));
         items.add(UItem.asShadow(null));
 
-        items.add(UItem.asHeader("Apariencia"));
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_INDICATOR,
-                R.drawable.msg_theme,
-                "Indicador activo",
-                INDICATOR_OPTIONS,
-                indexOf(INDICATOR_VALUES, LagramConfig.folderTabsIndicator, 0),
-                which -> {
-                    if (which >= 0 && which < INDICATOR_VALUES.length) {
-                        LagramConfig.setFolderTabsIndicator(INDICATOR_VALUES[which]);
-                        refreshLivePreview();
-                    }
-                }
-        ));
-        items.add(UItem.asCheck(ID_GLASS_ENABLED, "Efecto Glass en píldoras").setChecked(LagramConfig.folderTabsGlassEnabled));
-        items.add(UItem.asCheck(ID_GLASS_TINT, "Acento del tema en píldora").setChecked(LagramConfig.folderTabsGlassAccentTint));
-        items.add(UItem.asShadow(null));
+
 
         items.add(UItem.asHeader("Forma y barra"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
@@ -338,19 +278,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                     }
                 }
         ));
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_CONTAINER,
-                R.drawable.msg_photo_blur,
-                "Contenedor de barra",
-                CONTAINER_OPTIONS,
-                indexOf(CONTAINER_VALUES, LagramConfig.folderTabsContainer, 0),
-                which -> {
-                    if (which >= 0 && which < CONTAINER_VALUES.length) {
-                        LagramConfig.setFolderTabsContainer(CONTAINER_VALUES[which]);
-                        refreshLivePreview();
-                    }
-                }
-        ));
+
         items.add(UItem.asCheck(ID_COMPACT, "Densidad compacta").setChecked(LagramConfig.folderTabsCompact));
         items.add(UItem.asCheck(ID_CENTERED, "Centrar pestañas").setChecked(LagramConfig.folderTabsCentered));
         items.add(UItem.asShadow(null));

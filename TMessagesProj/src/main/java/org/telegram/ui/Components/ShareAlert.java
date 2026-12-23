@@ -867,6 +867,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
             private boolean lightStatusBar = AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_dialogBackground)) > .721f;
             private final AnimatedFloat pinnedToTop = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
+            private final android.graphics.Paint m3SheetPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path m3SheetPath = new android.graphics.Path();
+            private final android.graphics.RectF m3SheetRect = new android.graphics.RectF();
+            private final float[] m3SheetRadii = new float[8];
 
             @Override
             protected void onDraw(Canvas canvas) {
@@ -884,8 +888,41 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     top = AndroidUtilities.lerp(top + systemInsets.top, -backgroundPaddingTop, pinAlpha = this.pinnedToTop.set(pinnedToTop));
                 }
 
-                shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
-                shadowDrawable.draw(canvas);
+                if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+                    final boolean isDarkM3 = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final float topR = dp(28) * (1f - pinAlpha);
+                    m3SheetRadii[0] = topR; m3SheetRadii[1] = topR;
+                    m3SheetRadii[2] = topR; m3SheetRadii[3] = topR;
+                    m3SheetRadii[4] = 0f;   m3SheetRadii[5] = 0f;
+                    m3SheetRadii[6] = 0f;   m3SheetRadii[7] = 0f;
+                    final float sheetTop = top + backgroundPaddingTop;
+                    m3SheetRect.set(0f, sheetTop, getMeasuredWidth(), height);
+                    m3SheetPath.rewind();
+                    m3SheetPath.addRoundRect(m3SheetRect, m3SheetRadii, android.graphics.Path.Direction.CW);
+                    m3SheetPaint.setStyle(android.graphics.Paint.Style.FILL);
+                    m3SheetPaint.setColor(m3.surfaceContainerLow(isDarkM3));
+                    canvas.drawPath(m3SheetPath, m3SheetPaint);
+                    if (pinAlpha < 0.99f) {
+                        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
+                        m3SheetRect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        m3SheetPath.rewind();
+                        m3SheetPath.addRoundRect(m3SheetRect, m3SheetRadii, android.graphics.Path.Direction.CW);
+                        m3SheetPaint.setStyle(android.graphics.Paint.Style.STROKE);
+                        m3SheetPaint.setStrokeWidth(strokeW);
+                        m3SheetPaint.setColor(m3.outlineVariant(isDarkM3));
+                        m3SheetPaint.setAlpha(Math.round(android.graphics.Color.alpha(m3.outlineVariant(isDarkM3)) * (1f - pinAlpha)));
+                        canvas.drawPath(m3SheetPath, m3SheetPaint);
+                        m3SheetPaint.setStyle(android.graphics.Paint.Style.FILL);
+                        m3SheetPaint.setAlpha(255);
+                    }
+                } else {
+                    shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
+                    shadowDrawable.draw(canvas);
+                }
                 final float newSheetBackgroundTop = top + backgroundPaddingTop + currentPanTranslationY;
                 if (sheetBackgroundTop != newSheetBackgroundTop) {
                     sheetBackgroundTop = newSheetBackgroundTop;
@@ -972,11 +1009,20 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             public void draw(@NonNull Canvas canvas) {
                 // the sheet's rounded top starts above the header: cut the header's corners along the same curve
                 final android.graphics.Rect b = getBounds();
-                final float r = dp(25);
+                final boolean isM3 = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+                final float r = dp(isM3 ? 28 : 25);
                 final float sheetTop = Math.min(b.top, sheetBackgroundTop - frameLayout.getY());
-                paint.setColor(getThemedColor(Theme.key_dialogBackground));
+                if (isM3) {
+                    final boolean isDarkM3 = resourcesProvider != null
+                            ? resourcesProvider.isDark()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                    paint.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.surfaceContainerLow(isDarkM3));
+                } else {
+                    paint.setColor(getThemedColor(Theme.key_dialogBackground));
+                }
+                final float inset = isM3 ? Math.max(1f, AndroidUtilities.dpf2(1f)) : 0f;
                 path.rewind();
-                path.addRoundRect(b.left, sheetTop, b.right, b.bottom + r, r, r, Path.Direction.CW);
+                path.addRoundRect(b.left + inset, sheetTop + inset, b.right - inset, b.bottom + r, Math.max(0f, r - inset), Math.max(0f, r - inset), Path.Direction.CW);
                 canvas.save();
                 canvas.clipRect(b);
                 canvas.drawPath(path, paint);

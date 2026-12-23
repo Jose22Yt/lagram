@@ -128,25 +128,16 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader("Estilo visual"));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_M3E_STYLE, R.drawable.msg_theme,
-                    "Estilo Material 3 Expressive",
-                    LocaleController.getString(R.string.Studio06Style),
-                    LagramConfig.materialExpressiveStyleEnabled
-            ));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_STUDIO, R.drawable.msg_palette, LocaleController.getString(R.string.Studio06Title),
-                    LocaleController.getString(R.string.Studio06Summary), null));
-            if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                items.add(UItem.asHeader("Material 3 Expressive"));
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                         ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
                         "Color dinámico Monet del sistema",
-                        "Usa los tonos del fondo de pantalla (Android 12+) en modo M3E",
+                        "Usa los tonos del fondo de pantalla (Android 12+)",
                         LagramConfig.m3eDynamicWallpaperColor
                 ));
+                items.add(UItem.asShadow(null));
             }
-            items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -164,7 +155,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Vista previa real, estilo Glass, contadores y formato",
+                    "Vista previa real, cápsulas Material 3 Expressive, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));
@@ -187,9 +178,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(UItem.asHeader("Chats y estilo visual"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_BUBBLES, R.drawable.msg_theme,
-                    LocaleController.getString(R.string.LagramBubbleGlassTitle),
-                    LocaleController.getString(R.string.LagramBubbleGlassSummary),
-                    LagramConfig.glassMessages ? LagramConfig.glassMessagesAlpha + "%" : null
+                    "Burbujas de chat",
+                    "Vista previa real, radio, colas e indicador de lectura",
+                    null
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_DETAILS,
