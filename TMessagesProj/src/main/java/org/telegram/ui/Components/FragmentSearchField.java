@@ -186,6 +186,8 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
+    private final android.graphics.Rect matteBounds = new android.graphics.Rect();
+    private org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass matte;
     private int lastGlassGen = -1;
 
     @Override
@@ -207,10 +209,19 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                 final float rad = (b - t) / 2f;
                 AndroidUtilities.rectTmp.set(l, t, r, b);
                 if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                    final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
-                            canvas, AndroidUtilities.rectTmp, null, bgHint,
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
+                    if (blurredBackgroundDrawable != null) {
+                        int pad = dp(4);
+                        blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
+                        if (bg != null && bg.getAlpha() > 0) {
+                            bg.setBounds(l, t, r, b);
+                            bg.draw(canvas);
+                        }
+                        blurredBackgroundDrawable.draw(canvas);
+                    } else {
+                        if (matte == null) matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+                        matteBounds.set(l, t, r, b);
+                        matte.drawMatte(canvas, matteBounds, AndroidUtilities.density, isDark, 255);
+                    }
                 } else {
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Search =
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;

@@ -47,6 +47,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private ValueAnimator cornerMorphAnimator;
     private float cornerMorphProgress = 0f;
     private boolean pressedDown;
+    private BlurredBackgroundDrawable searchGlass;
     private boolean suppressBackgroundDraw;
 
     public void setSuppressBackgroundDraw(boolean suppress) {
@@ -151,7 +152,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     }
 
     public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
-        // M3E Connected Button Group uses tonal solidBackground synced live with the active Telegram theme.
+        searchGlass = drawable;
+        drawable.setPadding(0);
+        drawable.setRadius(dp(PILL_HEIGHT_DP) * .5f);
+        drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         hasStyledOnce = false;
         updateColors();
     }
@@ -188,34 +192,17 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             hintView.setTextColor(contentColor);
         }
 
-        solidBackground.setColor(surfaceColor);
+        solidBackground.setColor(isPearl ? android.graphics.Color.TRANSPARENT : surfaceColor);
         if (!isPearl) {
             solidBackground.setStroke(Math.max(1, dp(1f)), m3.outlineVariant(isDark));
         } else {
             solidBackground.setStroke(0, 0);
         }
         applyConnectedRadii(cornerMorphProgress);
-        if (isPearl) {
-            final boolean pearlDark = isDark;
-            setBackground(new android.graphics.drawable.Drawable() {
-                private int alpha = 255;
-                @Override
-                public void draw(@androidx.annotation.NonNull android.graphics.Canvas canvas) {
-                    if (alpha <= 0) return;
-                    final android.graphics.Rect b = getBounds();
-                    if (b.isEmpty()) return;
-                    AndroidUtilities.rectTmp.set(b);
-                    final float r = Math.min(b.width(), b.height()) * 0.5f;
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
-                            null, canvas, AndroidUtilities.rectTmp, r,
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, pearlDark, alpha);
-                }
-                @Override public void setAlpha(int alpha) { this.alpha = alpha; invalidateSelf(); }
-                @Override public void setColorFilter(@androidx.annotation.Nullable android.graphics.ColorFilter colorFilter) {}
-                @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-            });
-        } else if (getBackground() != solidBackground) {
-            setBackground(solidBackground);
+        android.graphics.drawable.Drawable desired = isPearl && searchGlass != null ? searchGlass : solidBackground;
+        if (getBackground() != desired) {
+            setBackground(desired);
+            setPadding(dp(13), 0, dp(14), 0);
         }
         if (getBackground() != null) {
             getBackground().setAlpha(suppressBackgroundDraw ? 0 : 255);
@@ -225,6 +212,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
+        if (searchGlass == null && !suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, AndroidUtilities.rectTmp, lastIsDark, 1f);
+        }
         super.dispatchDraw(canvas);
     }
 

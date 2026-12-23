@@ -85,6 +85,80 @@ public class LagramTelegramGlassTest {
         return drawable;
     }
 
+    @Test public void pearlMenuKeepsStraightSidesAndNoOutsideShadow() {
+        Bitmap image = Bitmap.createBitmap(280, 580, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        android.graphics.Rect bounds = new android.graphics.Rect(0, 0, 280, 580);
+        android.graphics.Rect padding = new android.graphics.Rect(12, 12, 12, 12);
+        try {
+            for (boolean dark : new boolean[]{true, false}) {
+                image.eraseColor(Color.TRANSPARENT);
+                assertTrue(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
+                        canvas, bounds, padding, 0, dark, 255));
+                assertEquals(0, image.getPixel(12, 12));
+                assertEquals(0, image.getPixel(140, 570));
+                assertEquals(255, Color.alpha(image.getPixel(16, 90)));
+                assertEquals(dark, Color.red(image.getPixel(140, 290)) < 128);
+            }
+        } finally {
+            image.recycle();
+        }
+    }
+
+    @Test public void pinAndPlayerKeepMatteAcrossBothThemes() {
+        org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass material =
+                new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+        Bitmap image = Bitmap.createBitmap(440, 140, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        try {
+            for (boolean dark : new boolean[]{true, false}) {
+                for (int width : new int[]{400, 74}) {
+                    image.eraseColor(Color.TRANSPARENT);
+                    android.graphics.Rect box = new android.graphics.Rect(10, 10, 10 + width, width == 400 ? 110 : 84);
+                    material.drawMatte(canvas, box, 1f, dark, 255);
+                    assertEquals(0, image.getPixel(10, 10));
+                    assertEquals(0, image.getPixel(10, box.bottom));
+                    int center = image.getPixel(box.centerX(), box.centerY());
+                    assertTrue(Color.alpha(center) > 130);
+                    assertEquals(dark, Color.red(center) < 128);
+                    if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 130);
+                    assertNotEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
+                }
+            }
+        } finally {
+            image.recycle();
+        }
+    }
+
+    @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {
+        GlassSourceColor frost = new GlassSourceColor();
+        frost.setColor(Color.GREEN);
+        boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+        try {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            BlurredBackgroundDrawable field = drawable(frost, frost, frost);
+            field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
+            Canvas canvas = new Canvas(image);
+            field.draw(canvas);
+            int reference = image.getPixel(350, 108);
+            assertNotEquals(Color.GREEN, reference);
+            assertEquals(255, Color.alpha(reference));
+            assertEquals(0, Color.alpha(image.getPixel(350, 170)));
+            image.eraseColor(Color.TRANSPARENT);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
+            field.draw(canvas);
+            assertNotEquals(reference, image.getPixel(350, 108));
+            image.eraseColor(Color.TRANSPARENT);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            field.draw(canvas);
+            assertEquals(reference, image.getPixel(350, 108));
+        } finally {
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = original;
+            image.recycle();
+        }
+    }
+
     @Test public void nativeDrawableSelectsStaticFrostedAndLiquidSourcesWithCleanNonGlassStates() {
         AndroidUtilities.density = 3;
         GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();

@@ -25,6 +25,28 @@ import me.vkryl.core.reference.ReferenceList;
 public final class GlassSourceRenderNode implements GlassSource, BlurredBackgroundDrawableViewFactory.DrawableOwner, GlassFadeBlurredDrawable.GlassFadeDownsampledSource {
     private final GlassSource fallbackSource;
     private final RenderNode renderNode;
+    private RenderNode filtered;
+
+    // Only the ordinary rendering path consumes the user-configured source effect.
+    private RenderNode filteredNode() {
+        if (filtered == null) filtered = new RenderNode("Glass source filter");
+        return filtered;
+    }
+
+    private RenderNode ordinaryNode() {
+        if (filtered == null) return renderNode;
+        int w = renderNode.getWidth(), h = renderNode.getHeight();
+        if (!filtered.hasDisplayList() || filtered.getWidth() != w || filtered.getHeight() != h) {
+            filtered.setPosition(0, 0, w, h);
+            Canvas c = filtered.beginRecording(w, h);
+            try {
+                c.drawRenderNode(renderNode);
+            } finally {
+                filtered.endRecording();
+            }
+        }
+        return filtered;
+    }
     private RenderNodeWithHash renderNodeWithHash;
 
     private DownscaleScrollableNoiseSuppressor scrollableNoiseSuppressor;
@@ -155,11 +177,11 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
         lastBlurRadius = safeRadius;
         lastBlurExtraEffect = effect;
         if (safeRadius > 0f && effect != null) {
-            renderNode.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createBlurEffect(safeRadius, safeRadius, Shader.TileMode.CLAMP), effect));
+            filteredNode().setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createBlurEffect(safeRadius, safeRadius, Shader.TileMode.CLAMP), effect));
         } else if (safeRadius > 0f) {
-            renderNode.setRenderEffect(RenderEffect.createBlurEffect(safeRadius, safeRadius, Shader.TileMode.CLAMP));
+            filteredNode().setRenderEffect(RenderEffect.createBlurEffect(safeRadius, safeRadius, Shader.TileMode.CLAMP));
         } else {
-            renderNode.setRenderEffect(effect);
+            filteredNode().setRenderEffect(effect);
         }
     }
 
@@ -234,6 +256,38 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
             glassCaptureSourceCanvas.draw(canvas, left, top, right, bottom);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableNoiseSuppressor != null) {
             scrollableNoiseSuppressor.drawInline(canvas, scrollableNoiseSuppressorIndex);
+        } else {
+            canvas.drawRenderNode(ordinaryNode());
+        }
+
+        canvas.restore();
+    }
+
+    @Override
+    public void drawReference(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
+        if (!canvas.isHardwareAccelerated()) {
+            if (fallbackSource != null) {
+                fallbackSource.drawReference(canvas, left, top, right, bottom);
+            }
+            return;
+        }
+
+        if (inRecording) {
+            throw new IllegalStateException();
+        }
+
+        if (underSource != null) {
+            underSource.drawReference(canvas, left, top, right, bottom);
+        }
+        canvas.save();
+        if (!noClip) {
+            canvas.clipRect(left, top, right, bottom);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glassCaptureSourceCanvas != null) {
+            glassCaptureSourceCanvas.drawReference(canvas, left, top, right, bottom);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableNoiseSuppressor != null) {
+            scrollableNoiseSuppressor.drawReference(canvas);
         } else {
             canvas.drawRenderNode(renderNode);
         }

@@ -1467,22 +1467,8 @@ public class ViewPagerFixed extends FrameLayout {
                     final float gapInset = isPearl ? dp(3) : dp(2);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
                     if (isPearl) {
-                        final float pillR = pillH * 0.5f;
-                        final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
-                        if (activeProgress < 0.99f) {
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
-                                    canvas, m3PillRect, null, bgHint,
-                                    org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
-                                    isDark, Math.round(255f * (1f - activeProgress)));
-                        }
-                        if (activeProgress > 0.01f) {
-                            m3PillPaint.setColor(m3.m3Accent(isDark));
-                            m3PillPaint.setAlpha(Math.round(255f * activeProgress));
-                            canvas.drawRoundRect(m3PillRect, pillR, pillR, m3PillPaint);
-                            m3PillPaint.setAlpha(255);
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                                    canvas, m3PillRect, pillR, pillR, m3.m3Accent(isDark), true, activeProgress);
-                        }
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                                canvas, m3PillRect, isDark, .68f + .32f * activeProgress);
                     } else {
                         final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
                         final boolean isFirst = currentPosition == 0;
@@ -1495,7 +1481,7 @@ public class ViewPagerFixed extends FrameLayout {
                         m3PillPaint.setColor(fillColor);
                         canvas.drawPath(m3PillPath, m3PillPaint);
                     }
-                    textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
+                    textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), isPearl ? m3.m3Accent(isDark) : m3.onM3Accent(isDark), activeProgress));
                 } else if (selectorType == 9) {
                     textPaint.setColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
                 } else if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {

@@ -394,6 +394,20 @@ public class GlassCaptureSourceCanvas {
         }
 
         @Override
+        public void drawReference(Canvas canvas, float left, float top, float right, float bottom) {
+            for (int i = 0; i < positionsCount; i++) {
+                Position p = positions.get(i);
+                if (!p.originalPosition.intersects(left, top, right, bottom) || !p.rawReference.hasDisplayList()) continue;
+                int save = canvas.save();
+                canvas.clipRect(p.originalPosition);
+                canvas.translate(p.normalizedPositionGlassWithOffset.left, p.normalizedPositionGlassWithOffset.top);
+                canvas.scale(p.glassDownsample, p.glassDownsample);
+                canvas.drawRenderNode(p.rawReference);
+                canvas.restoreToCount(save);
+            }
+        }
+
+        @Override
         public void draw(
                 @NonNull Canvas canvas,
                 float left,
@@ -476,6 +490,7 @@ public class GlassCaptureSourceCanvas {
         /** Within the root: nothing is captured past it, and the heavy blur would pull that transparency in. */
         public final RectF normalizedPositionFrostedGlassWithOffset = new RectF();
 
+        final RenderNode rawReference = new RenderNode("Lagram raw content");
         public final RenderNode renderNode;
         public final RenderNode renderNodeGlassFrosted;
         /**
@@ -636,16 +651,18 @@ public class GlassCaptureSourceCanvas {
                 lastNodeGlassH = glassHeight;
                 renderNode.setPosition(0, 0, glassWidth, glassHeight);
             }
-            RecordingCanvas recordingCanvas = renderNode.beginRecording();
+            rawReference.setPosition(0, 0, glassWidth, glassHeight);
+            RecordingCanvas raw = rawReference.beginRecording();
             try {
-                recordingCanvas.save();
-                recordingCanvas.scale(
-                        1f / glassDownsample, 1f / glassDownsample, 0f, 0f);
-                recordingCanvas.translate(
-                        -normalizedPositionGlassWithOffset.left,
-                        -normalizedPositionGlassWithOffset.top);
-                capture.capture(recordingCanvas, normalizedPositionGlassWithOffset);
-                recordingCanvas.restore();
+                raw.scale(1f / glassDownsample, 1f / glassDownsample);
+                raw.translate(-normalizedPositionGlassWithOffset.left, -normalizedPositionGlassWithOffset.top);
+                capture.capture(raw, normalizedPositionGlassWithOffset);
+            } finally {
+                rawReference.endRecording();
+            }
+            RecordingCanvas filtered = renderNode.beginRecording();
+            try {
+                filtered.drawRenderNode(rawReference);
             } finally {
                 renderNode.endRecording();
             }
@@ -749,6 +766,7 @@ public class GlassCaptureSourceCanvas {
 
         public void discardDisplayLists() {
             if (renderNode.hasDisplayList()) {
+                rawReference.discardDisplayList();
                 renderNode.discardDisplayList();
             }
             if (renderNodeGlassFrosted.hasDisplayList()) {

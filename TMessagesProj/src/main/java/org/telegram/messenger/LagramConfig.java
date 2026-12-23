@@ -234,7 +234,7 @@ public final class LagramConfig {
     public static final int CHAT_HEADER_SUBTITLE_FULL = 0;
     public static final int CHAT_HEADER_SUBTITLE_ONLINE_ONLY = 1;
     public static final int CHAT_HEADER_SUBTITLE_HIDDEN = 2;
-    public static int chatHeaderStyle = 0;
+    public static int chatHeaderStyle = 1;
     public static boolean chatHeaderUnreadCounter = true;
     public static int chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
     public static boolean chatHeaderQuickCall = false;
@@ -515,7 +515,7 @@ public final class LagramConfig {
             mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
             mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
             mainTabsOrder = sanitizeMainTabsOrder(prefs.getString("mainTabsOrder", MAIN_TABS_ORDER_DEFAULT));
-            chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 0)));
+            chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 1)));
             chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
             chatHeaderSubtitleMode = Math.max(0, Math.min(2, prefs.getInt("chatHeaderSubtitleMode", CHAT_HEADER_SUBTITLE_FULL)));
             chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
@@ -3260,7 +3260,7 @@ public final class LagramConfig {
     }
 
     private static void resetFieldsToDefaults() {
-        chatHeaderStyle = 0;
+        chatHeaderStyle = 1;
         chatHeaderUnreadCounter = true;
         chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
         chatHeaderQuickCall = false;

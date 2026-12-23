@@ -989,6 +989,29 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Liquid glass and the glass settings */
 
+    private LagramReferenceGlass referenceGlass;
+    private boolean referencePanel;
+    private boolean referenceCard;
+
+    public void setReferenceCard() {
+        referenceCard = true;
+        invalidateSelf();
+    }
+
+    /** The pin and compact player may occupy two rows in one registered capture. */
+    public void setReferencePanel() {
+        referencePanel = true;
+        invalidateSelf();
+    }
+    private boolean headerGlass;
+
+    public void setHeaderGlass(boolean header) {
+        if (headerGlass != header) {
+            headerGlass = header;
+            invalidateSelf();
+        }
+    }
+
     private int labRole;
     private boolean labDark;
     private Theme.ResourcesProvider labTheme;
@@ -1182,6 +1205,34 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             // a capture into a bitmap: the source's own fallback, drawn as such a source is drawn
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
+        }
+        // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
+        if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
+                && (referencePanel || referenceCard || labRole == PearlV4.FIELD
+                || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
+                    && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
+                || (boundProps.body.height() <= dp(68)
+                && boundProps.radii[0] >= Math.min(boundProps.body.height(), boundProps.body.width()) * .35f))) {
+            if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+            referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
+            boolean night = labTheme != null ? labTheme.isDark() : labDark;
+            Rect box = boundProps.boundsWithPadding;
+            boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
+                    && getGlassSettings().isBlurEnabled && glassSource != null;
+            if (live) {
+                try {
+                    referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
+                            getSourceOffsetX(), getSourceOffsetY());
+                } catch (RuntimeException failedCapture) {
+                    referenceGlass.discard();
+                    live = false;
+                }
+            } else {
+                referenceGlass.discard();
+            }
+            referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
+                    getSourceOffsetX(), getSourceOffsetY(), getAlpha());
+            return;
         }
         impl.draw(canvas, drawn);
         if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {

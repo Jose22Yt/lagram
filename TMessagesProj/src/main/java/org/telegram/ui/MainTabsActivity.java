@@ -266,7 +266,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                         if (pageSource != null) {
                             canvas.save();
                             canvas.translate(fragmentPosition.left, fragmentPosition.top);
-                            pageSource.draw(canvas, 0, 0, width, height);
+                            if (!frosted && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                                pageSource.drawReference(canvas, 0, 0, width, height);
+                            } else {
+                                pageSource.draw(canvas, 0, 0, width, height);
+                            }
                             canvas.restore();
                         }
                     }
@@ -517,6 +521,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3FactoryGlass.setLiquidGlassEffectAllowed(true);
 
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
+        tabsViewBackground.setReferencePanel();
         tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
         tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
         tabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
@@ -1389,6 +1394,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int lastSolidTabsBgColor;
     private boolean lastSolidTabsDark;
 
+    private boolean useTabsGlass() {
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                || org.telegram.messenger.LagramConfig.mainTabsBarGlass;
+    }
+
     private void updateTabsBarBackground() {
         if (tabsView == null) {
             return;
@@ -1401,7 +1411,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
             return;
         }
-        if (org.telegram.messenger.LagramConfig.mainTabsBarGlass && tabsViewBackground != null) {
+        if (useTabsGlass() && tabsViewBackground != null) {
             if (tabsView.getBackground() != tabsViewBackground) {
                 tabsView.setBackground(tabsViewBackground);
             }
@@ -1438,7 +1448,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean showLagram = org.telegram.messenger.LagramConfig.mainTabsShowLagram;
         final int labelMode = org.telegram.messenger.LagramConfig.mainTabsLabelMode;
         final int widthMode = org.telegram.messenger.LagramConfig.mainTabsWidthMode;
-        final boolean barGlass = org.telegram.messenger.LagramConfig.mainTabsBarGlass;
+        final boolean barGlass = useTabsGlass();
         final int pillStyle = org.telegram.messenger.LagramConfig.mainTabsPillStyle;
         final boolean pillGlass = org.telegram.messenger.LagramConfig.mainTabsPillGlass;
         final boolean pillAccentTint = org.telegram.messenger.LagramConfig.mainTabsPillAccentTint;
@@ -1711,6 +1721,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (!settings.isBlurEnabled) {
             return null;
         }
+        // The fixed renderer blurs the raw node itself, even when refraction is disabled.
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return iBlur3SourceTabGlass;
         return settings.isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33 ? iBlur3SourceTabGlass : iBlur3SourceTabFrosted;
     }
 
@@ -1719,7 +1731,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private final Runnable onFragmentGlassCaptured = this::blur3_onFragmentGlassCaptured;
 
     private void blur3_onFragmentGlassCaptured() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && org.telegram.messenger.LagramConfig.mainTabsBarGlass) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && useTabsGlass()) {
             final GlassSourceRenderNode activeSource = getActiveTabSource();
             if (activeSource != null) {
                 blur3_invalidateBlur();
@@ -1743,7 +1755,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        final boolean captureEnabled = org.telegram.messenger.LagramConfig.mainTabsBarGlass
+        final boolean captureEnabled = useTabsGlass()
                 && GlassEngine.getCurrentGlassSettings().isBlurEnabled;
         final int updateLayoutHeight = updateLayoutWrapper != null && updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int bottom = contentView.getHeight() - navigationBarHeight - updateLayoutHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
@@ -1779,7 +1791,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (!captureEnabled || top >= view.getHeight()) {
                 fragment.setParentGlass(null, null);
             } else {
-                tabsCapturePosition.set(0, top - dp(1), view.getWidth(), bottom + dp(1));
+                // Include three sigma of content for the 5.3dp reference blur.
+                final int pad = dp(org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? 16 : 1);
+                tabsCapturePosition.set(0, top - pad, view.getWidth(), bottom + pad);
                 fragment.setParentGlass(tabsCapturePosition, onFragmentGlassCaptured);
             }
         }
@@ -1791,7 +1805,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         blur3_updateFragmentsGlass();
-        if (!org.telegram.messenger.LagramConfig.mainTabsBarGlass) {
+        if (!useTabsGlass()) {
             return;
         }
         final int width = fragmentView.getMeasuredWidth();

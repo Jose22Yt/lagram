@@ -259,8 +259,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawableBack.setRadius(dp(22));
             glassDrawableMenu.setRadius(dp(22));
         }
+        glassDrawable.setHeaderGlass(true);
         glassDrawable.setGlassLabRole(lab, resourcesProvider);
+        glassDrawableBack.setHeaderGlass(true);
         glassDrawableBack.setGlassLabRole(lab, resourcesProvider);
+        glassDrawableMenu.setHeaderGlass(true);
         glassDrawableMenu.setGlassLabRole(lab, resourcesProvider);
 
         if (menu != null) {
@@ -548,7 +551,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             canvas.save();
             canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? getStatusBarInset() : 0), getMeasuredWidth(), getMeasuredHeight());
         }
+        int motionSave = pillMotion.begin(canvas, child == backButtonImageView ? glassDrawableBack
+                : child == menu ? glassDrawableMenu : child == chatAvatarContainer || child == titlesContainer ? glassDrawable : null);
         boolean result = super.drawChild(canvas, child, drawingTime);
+        if (motionSave >= 0) canvas.restoreToCount(motionSave);
         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null) {
@@ -2088,6 +2094,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (separatedChatHeader && !isSearchFieldVisible && !actionModeVisible && glassMode) {
+            pillMotion.observe(ev, glassDrawableBack, glassDrawable, glassDrawableMenu);
+        } else pillMotion.reset();
         if (chatAvatarContainer != null && glassMode) {
             if (ev.getAction() == MotionEvent.ACTION_DOWN) {
                 final int x = (int) ev.getX();
@@ -2385,6 +2394,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private final org.telegram.ui.lagram.LagramChatHeaderBadge chatHeaderBadge = new org.telegram.ui.lagram.LagramChatHeaderBadge();
+    private final org.telegram.ui.Components.chat.LagramPillMotion pillMotion =
+            new org.telegram.ui.Components.chat.LagramPillMotion(this);
     private boolean separatedChatHeader;
     private int separatedChatHeaderUnread = -1;
 
@@ -2589,7 +2600,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);
                 if (!doNotDrawCenterGlass) {
-                    glassDrawable.draw(canvas);
+                    pillMotion.draw(canvas, glassDrawable);
                 }
             } else {
                 final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
@@ -2626,20 +2637,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {
-                    glassDrawable.draw(canvas);
+                    pillMotion.draw(canvas, glassDrawable);
                 }
             }
         }
         if (glassDrawableBack != null && hasBackButton) {
             glassDrawableBack.setBounds(0, t, s + p * 2 + chatHeaderBackExtraWidth(), b);
-            glassDrawableBack.draw(canvas);
+            pillMotion.draw(canvas, glassDrawableBack);
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
             final int menuDrawAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
             if (menuDrawAlpha > 0) {
                 glassDrawableMenu.setAlpha(menuDrawAlpha);
-                glassDrawableMenu.draw(canvas);
+                pillMotion.draw(canvas, glassDrawableMenu);
                 glassDrawableMenu.setAlpha(255);
             }
         }
@@ -2661,7 +2672,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         super.dispatchDraw(canvas);
         if (hasBackButton && chatHeaderBackExtraWidth() > 0) {
+            int badgeSave = pillMotion.begin(canvas,glassDrawableBack);
             chatHeaderBadge.draw(canvas, (t + b) / 2f, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(), (1f - searchFactor) * (1f - actionModeFactor));
+            if (badgeSave >= 0) canvas.restoreToCount(badgeSave);
         }
     }
 

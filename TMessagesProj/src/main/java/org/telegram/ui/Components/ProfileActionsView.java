@@ -420,19 +420,8 @@ public class ProfileActionsView extends View {
             }
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                final float pillR = AndroidUtilities.rectTmp.height() * 0.5f;
-                final boolean darkSurface = isDarkM3 || overPhoto > 0.35f;
-                if (isFirst) {
-                    final int accentFill = ColorUtils.setAlphaComponent(m3.m3Accent(darkSurface), Math.round((overPhoto > 0.01f ? 226 : 238) * drawAlpha));
-                    m3ConnectedPaint.setColor(accentFill);
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, pillR, pillR, m3ConnectedPaint);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                            canvas, AndroidUtilities.rectTmp, pillR, pillR, accentFill, true, drawAlpha);
-                } else {
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
-                            canvas, AndroidUtilities.rectTmp, null, overPhoto > 0.35f ? 0xFF0E1216 : 0,
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, darkSurface, Math.round(255f * drawAlpha));
-                }
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                        canvas, AndroidUtilities.rectTmp, isDarkM3 || overPhoto > 0.35f, drawAlpha);
             } else {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                         m3ConnectedRadii,
@@ -549,7 +538,9 @@ public class ProfileActionsView extends View {
         final boolean isFirst = action == firstAction;
         final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
         final int photoIconColor = isFirst ? m3.onM3Accent(true) : Color.WHITE;
-        final int textColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
+        final int textColor = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                ? m3.onSurface(isDarkM3 || overPhoto > 0.35f)
+                : overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
