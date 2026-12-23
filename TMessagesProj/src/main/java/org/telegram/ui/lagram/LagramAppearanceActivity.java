@@ -29,6 +29,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
+    private static final int ID_STUDIO = 109;
     private static final int ID_M3E_STYLE = 107;
     private static final int ID_M3E_DYNAMIC_COLOR = 108;
 
@@ -131,9 +132,12 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
                     "Estilo Material 3 Expressive",
-                    "Desactivado: PearlV4 Grafito / Perla (nativo). Activado: Android 16 M3E",
+                    LocaleController.getString(R.string.Studio06Style),
                     LagramConfig.materialExpressiveStyleEnabled
             ));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_STUDIO, R.drawable.msg_palette, LocaleController.getString(R.string.Studio06Title),
+                    LocaleController.getString(R.string.Studio06Summary), null));
             if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                         ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
@@ -439,6 +443,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_STUDIO:
+                presentFragment(new Studio06Activity());
+                return;
             case ID_NAV_CHAT_HEADER:
                 presentFragment(new LagramChatHeaderActivity());
                 return;

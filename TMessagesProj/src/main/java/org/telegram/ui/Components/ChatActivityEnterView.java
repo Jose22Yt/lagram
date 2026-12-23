@@ -145,6 +145,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.blur3.drawable.PearlV4;
+import org.telegram.ui.Components.blur3.drawable.Studio06;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SharedPrefsHelper;
@@ -19490,6 +19491,13 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (isChat && LagramConfig.ios27BottomBar && messageEditTextContainer!=null
+                && messageEditTextContainer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams margins=(FrameLayout.LayoutParams)messageEditTextContainer.getLayoutParams();
+            int inset=LagramConfig.isPearlV4DefaultStyle()?dp(Studio06.fieldInset(pearlDark(),false)+1):dp(46);
+            margins.leftMargin=margins.rightMargin=inset;
+        }
+
         if (isChat) {
             LagramConfig.ensureLoaded();
             if (linkedThreePillsContainer == null) {
@@ -19705,7 +19713,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void pearlHint() {
         if (isChat && LagramConfig.ios27BottomBar && messageEditText != null) {
-            int hint = pearlDark() ? 0xffa2a2a2 : 0xff69716c;
+            int hint = LagramConfig.isPearlV4DefaultStyle()
+                    ? (Studio06.lightInk(pearlDark(),false,false) ? 0xffbbbcc3 : 0xff565b5d)
+                    : (pearlDark() ? 0xffa2a2a2 : 0xff69716c);
             messageEditText.setHintTextColor(hint);
             messageEditText.setHintColor(hint);
         }

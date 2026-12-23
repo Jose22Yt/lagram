@@ -1,6 +1,7 @@
 package org.telegram.ui.lagram;
 
 import android.graphics.Bitmap;
+import org.telegram.ui.Components.blur3.drawable.Studio06;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.RectF;
@@ -122,12 +123,63 @@ public class LagramTelegramGlassTest {
                     assertTrue(Color.alpha(center) > 130);
                     assertEquals(dark, Color.red(center) < 128);
                     if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 130);
-                    assertNotEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
+                    // Studio 06 has matching upper/lower highlights at the default settings.
+                    int top = image.getPixel(box.centerX(), 11);
+                    assertEquals(top, image.getPixel(box.centerX(), box.bottom - 2));
+                    assertTrue(Color.red(top) > Color.red(center));
                 }
             }
         } finally {
             image.recycle();
         }
+    }
+
+    @Test public void studioProfilesKeepThemesAndShapesIndependent() throws Exception {
+        String original=Studio06.exportJson();
+        try {
+            Studio06.set(true,true,Studio06.BLUR,81);
+            Studio06.set(false,false,Studio06.BLUR,24);
+            Studio06.set(false,true,Studio06.BLUR,6);
+            Studio06.set(true,false,Studio06.BLUR,15);
+            String saved=Studio06.exportJson();
+            Studio06.restore(original);
+            Studio06.restore(saved);
+            assertEquals(81,Studio06.get(true,true,Studio06.BLUR));
+            assertEquals(24,Studio06.get(false,false,Studio06.BLUR));
+            assertEquals(6,Studio06.get(false,true,Studio06.BLUR));
+            assertEquals(15,Studio06.get(true,false,Studio06.BLUR));
+            org.json.JSONObject corrupt=new org.json.JSONObject(saved);
+            corrupt.getJSONArray("data").getJSONObject(3).put("size",999);
+            try {
+                Studio06.restore(corrupt.toString());
+                fail("Invalid diameter accepted");
+            } catch(org.json.JSONException expected) {
+                assertEquals(saved,Studio06.exportJson());
+            }
+        } finally { Studio06.restore(original); }
+    }
+
+    @Test public void studioCachedPillFollowsIndependentBevelChanges() throws Exception {
+        String original=Studio06.exportJson();
+        org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass g=
+                new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+        Bitmap b=Bitmap.createBitmap(380,64,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(b);
+        android.graphics.Rect box=new android.graphics.Rect(1,1,379,63);
+        try {
+            g.drawMatte(canvas,box,1.5f,true,255);
+            int top=b.getPixel(190,1),bottom=b.getPixel(190,62);
+            assertEquals(top,bottom);
+            Studio06.set(true,false,Studio06.LENGTH,0);
+            b.eraseColor(Color.TRANSPARENT);
+            g.drawMatte(canvas,box,1.5f,true,255);
+            assertTrue(Color.red(b.getPixel(190,1))<Color.red(top));
+            assertEquals(bottom,b.getPixel(190,62));
+            g.setOriginal(true);
+            b.eraseColor(Color.TRANSPARENT);
+            g.drawMatte(canvas,box,1.5f,true,255);
+            assertEquals(top,b.getPixel(190,1));
+        } finally { Studio06.restore(original);b.recycle(); }
     }
 
     @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {

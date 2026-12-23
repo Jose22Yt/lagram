@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import org.telegram.ui.Components.blur3.drawable.Studio06;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -97,6 +98,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private BlurredBackgroundDrawable leftPillDrawable;
     private BlurredBackgroundDrawable rightPillDrawable;
     private boolean centerPillGlassConfigured = false;
+    private int lastStudioGap, lastStudioSize, lastFieldBottom;
     private int lastVisL = -1, lastVisT = -1, lastVisR = -1, lastVisB = -1;
     private static final long SEND_LIQUID_DURATION_MS = 620L;
     private float sendLiquidPulse = 0f;
@@ -489,20 +491,28 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int pad = dp(7);
             final boolean narrowScreen = getMeasuredWidth() > 0 && getMeasuredWidth() < dp(365);
             final int extraInset = canSplitThreePills ? dp(narrowScreen ? 10 : 19) : 0;
-            final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
-            final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
-            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
-            final int pillSize = dp(40);
-            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(6));
-            final int visT = visB - compactHeight;
-            final int gap = dp(org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? 5 : 6);
+            final boolean studio = canSplitThreePills && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+            final boolean dark06 = pillResourcesProvider != null ? pillResourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            final int pillSize = studio ? dp(Studio06.get(dark06,true,Studio06.SIZE)/1.5f) : dp(40);
+            final int delta = studio ? (pillSize-dp(40))/2 : 0;
+            final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset - delta;
+            final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset + delta;
+            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2) + delta;
+            final int compactHeight = Math.max(dp(40), inputBubbleHeightRound - dp(6));
+            final int heightDelta = studio ? dp(Studio06.get(dark06,false,Studio06.HEIGHT)/1.5f)-dp(40) : 0;
+            final int fieldBottom=visB-delta+heightDelta/2;
+            final int visT = fieldBottom-compactHeight-heightDelta;
+            final int gap = studio ? dp(Studio06.get(dark06,false,Studio06.GAP)/1.5f) : dp(6);
+            blurredBackgroundDrawable.setStudioComposer(studio);
 
             if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();
                 final float ox = blurredBackgroundDrawable.getSourceOffsetX();
                 final float oy = blurredBackgroundDrawable.getSourceOffsetY();
                 final int alpha = blurredBackgroundDrawable.getAlpha();
-                final boolean boundsChanged = visL != lastVisL || visT != lastVisT || visR != lastVisR || visB != lastVisB;
+                if(leftPillDrawable!=null)leftPillDrawable.setStudioComposer(studio);
+                if(rightPillDrawable!=null)rightPillDrawable.setStudioComposer(studio);
+                final boolean boundsChanged = fieldBottom!=lastFieldBottom || lastStudioGap!=gap || lastStudioSize!=pillSize || visL != lastVisL || visT != lastVisT || visR != lastVisR || visB != lastVisB;
 
                 // Left circular attach pill (40dp compact, independent RenderNode)
                 if (leftPillDrawable != null) {
@@ -518,7 +528,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
                 // Center text input pill (40dp compact height, grows upward on multiline)
                 if (boundsChanged) {
-                    tmpRect.set(visL + pillSize + gap, visT, visR - pillSize - gap, visB);
+                    tmpRect.set(visL + pillSize + gap, visT, visR - pillSize - gap, fieldBottom);
                     tmpRect.inset(-pad, -pad);
                     blurredBackgroundDrawable.setBounds(tmpRect);
                 }
@@ -585,9 +595,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     }
                 }
                 if (boundsChanged) {
-                    lastVisL = visL; lastVisT = visT; lastVisR = visR; lastVisB = visB;
+                    lastFieldBottom=fieldBottom; lastStudioGap=gap; lastStudioSize=pillSize; lastVisL = visL; lastVisT = visT; lastVisR = visR; lastVisB = visB;
                     // Cover all three pills in a single GlassEngine capture rect so outer circular pills never clip
-                    blurredBackgroundDrawable.setReservedBounds(visL, Math.min(visT, visB - pillSize), visR, visB);
+                    blurredBackgroundDrawable.setReservedBounds(visL, Math.min(visT, visB - pillSize), visR, Math.max(visB,fieldBottom));
                 }
             } else {
                 if (sendLiquidRunning || sendLiquidBlend > 0.001f) {

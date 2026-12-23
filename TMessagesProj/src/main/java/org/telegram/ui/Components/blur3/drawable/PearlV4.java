@@ -54,14 +54,17 @@ public final class PearlV4 {
         if (body.isEmpty() || opacity <= 0f) return;
         int width = Math.max(1, Math.round(body.width()));
         int height = Math.max(1, Math.round(body.height()));
+        localBounds.set(0,0,width,height);
+        Studio06.fit(localBounds,AndroidUtilities.density,night,false,0);
+        width=localBounds.width();
+        height=localBounds.height();
         long key = ((long)width << 32) | ((long)height << 1) | (night ? 1L : 0L);
         LagramReferenceGlass chip = chips.get(key);
         boolean missing = chip == null;
         if (missing) chip = new LagramReferenceGlass();
         localBounds.set(0, 0, width, height);
         int save = canvas.save();
-        canvas.translate(body.left, body.top);
-        canvas.scale(body.width() / width, body.height() / height);
+        canvas.translate(body.centerX()-width*.5f, body.centerY()-height*.5f);
         chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night, Math.min(255, Math.round(255 * opacity)));
         canvas.restoreToCount(save);
         if (missing && chip.textureBytes() > 0) chips.put(key, chip);
@@ -456,6 +459,17 @@ public final class PearlV4 {
     }
 
     public void icon(AssetManager assets, Canvas c, int type, boolean dark, int w, int h) {
+        int color = LagramConfig.isPearlV4DefaultStyle()
+                ? (Studio06.lightInk(dark,type!=STICKER,false)?Color.WHITE:0xff17191b)
+                : resolveIconColor(dark);
+        drawIcon(c,type,color,w,h);
+    }
+
+    public void studioIcon(Canvas c,int type,boolean lightInk,int size) {
+        drawIcon(c,type,lightInk?Color.WHITE:0xff17191b,size,size);
+    }
+
+    private void drawIcon(Canvas c,int type,int color,int w,int h) {
         if (type < CLIP || type > STICKER || w <= 0 || h <= 0) {
             return;
         }
@@ -477,7 +491,7 @@ public final class PearlV4 {
             strokeWidth = 5.0f;
         }
 
-        iconPaint.setColor(resolveIconColor(dark));
+        iconPaint.setColor(color);
         iconPaint.setStrokeWidth(strokeWidth);
         c.save();
         c.translate(w * 0.5f - box * 0.5f, h * 0.5f - box * 0.5f);

@@ -1,6 +1,7 @@
 package org.telegram.ui.Components.blur3.drawable;
 
 import android.graphics.*;
+import static org.telegram.ui.Components.blur3.drawable.Studio06.*;
 import android.os.Build;
 import androidx.annotation.RequiresApi;
 import org.telegram.utils.glass.source.GlassSource;
@@ -20,8 +21,9 @@ public final class LagramReferenceGlass {
         canvas.restoreToCount(save);
     }
 
-    private static final int BLUR = 53;
-    private static final int ROUNDNESS = 53;
+    private int[] settings;
+    private boolean original;
+    public void setOriginal(boolean value) { original=value; }
     private final Paint skin = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
@@ -44,100 +46,63 @@ public final class LagramReferenceGlass {
     }
     private Gpu gpu;
 
-    // Style 06 samples pixel centres. PearlV4 is asymmetric on both axes.
-    static int pixel(int x, int y, int width, int height, boolean night, boolean circle) {
-        return pixel(x, y, width, height, night, circle, height * .5);
-    }
-
-    private static double gaussian(double x) {
-        return Math.exp(-x * x);
-    }
-
-    private static int pixel(int x, int y, int width, int height, boolean night, boolean circle, double cap) {
-        double hw = width * .5, hh = height * .5;
-        double rx = Math.min(hw, cap * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016));
-        double ry = Math.min(cap, rx);
-        double px = x + .5 - hw, py = y + .5 - hh;
-        double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx);
-        double dy = Math.max(0, Math.abs(py) - (hh - ry));
-        double distance = Math.sqrt(dx * dx + dy * dy);
-        double coverage = Math.min(1, .5 + (ry - distance));
-        if (coverage <= 0) return 0;
-        double depth = Math.max(0, ry - distance) * (62.5 / ry);
-        double t = (py + hh) / height;
-        double top = py < 0 ? dy / Math.max(distance, .01) : 0;
-        double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
-        double level, alpha;
-        if (night) {
-            level = 76 - 12 * t - 4 * t * t;
-            alpha = .625 + .075 * t;
-            if (depth <= 22) {
-                double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
-                level += 76 * spec - 6 * gaussian(depth / 9) * (1 - top);
-                alpha = .625 + .155 * Math.min(1, spec) + .075 * t;
-            }
-            double out = alpha + .12 * (1 - alpha);
-            double scale = alpha / out;
-            int gray = byteValue(level * scale);
-            return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((level + 1.3) * scale));
-        }
-        level = 246 - 7 * t - 3 * t * t;
-        alpha = .54 + .04 * t;
-        if (depth <= 22) {
-            double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
-            double edge = gaussian(depth / 1.5);
-            level += 20 * spec - 8 * gaussian((depth - 2) / 9.5) * (1 - top)
-                    - 24 * edge * (.62 + .38 * (1 - top));
-            alpha = .54 + .2 * Math.min(1, spec) + .04 * t + .14 * edge;
-        }
-        return Color.argb(byteValue(255 * coverage * alpha), byteValue(level - .8),
-                byteValue(level), byteValue(level + 1.5));
-    }
-
-    private static int byteValue(double v) {
-        return Math.max(0, Math.min(255, (int)Math.round(v)));
-    }
-
     private void prepare(Rect bounds, float scale, boolean night, boolean top) {
-        if (w == bounds.width() && h == bounds.height() && dark == night && density == scale) return;
-        w = bounds.width();
-        h = bounds.height();
-        dark = night;
-        density = scale;
-        boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
-        // Keep space for the text when a pin and the player share a tall panel.
-        float limit = cardRadius > 0 ? cardRadius : 26f * scale;
-        float ry = circle ? h / 2f : Math.min(h / 2f, limit);
-        float rx = Math.min(w / 2f, ry * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016f));
-        rect.set(0, 0, w, h);
-        clip.rewind();
-        clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
-        // Cap the texture size for expanded multiline fields and menus.
-        float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
-        int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
-        double cap = circle ? th * .5 : Math.min(th * .5, (double)limit * ratio);
-        int[] colors = new int[tw * th];
-        int shoulder = Math.min(tw / 2, (int)Math.ceil(cap * 1.048));
-        for (int y = 0; y < th; y++) {
-            // Only the upper reflection has horizontal bias across the straight run.
-            boolean flat = y >= th / 2 || y + .5 > cap * 22 / 62.5;
-            for (int x = 0; x < tw; x++) {
-                int color = pixel(x, y, tw, th, night, circle, cap);
-                colors[y * tw + x] = color;
-                if (flat && x == shoulder && tw > 2 * shoulder + 1) {
-                    java.util.Arrays.fill(colors, y * tw + x, (y + 1) * tw - shoulder, color);
-                    x = tw - shoulder - 1;
-                }
-            }
+        int width=bounds.width(), height=bounds.height();
+        boolean circle=cardRadius==0 && Math.abs(width-height)<=scale*2/1.5f;
+        int[] next=Studio06.read(night,circle,original);
+        if(w==width && h==height && dark==night && density==scale && next==settings) return;
+        w=width; h=height; dark=night; density=scale;
+        boolean sameMatte=matte!=null && next!=settings && settings!=null
+                && matteWidth==w && matteHeight==h && matteDensity==scale && matteDark==night
+                && matteCardRadius==cardRadius;
+        if(sameMatte) for(int i=0;i<next.length;i++) {
+            if(i!=BLUR && i!=SAT && settings[i]!=next[i]) {sameMatte=false;break;}
         }
-        matte = Bitmap.createBitmap(colors, tw, th, Bitmap.Config.ARGB_8888);
+        settings=next;
+        if(sameMatte)return;
+        matteWidth=w; matteHeight=h; matteDensity=scale; matteDark=night; matteCardRadius=cardRadius;
+        double limit=cardRadius>0?cardRadius:26.0*scale;
+        double cap=circle?h*.5:Math.min(h*.5,limit);
+        double rx=Math.min(w*.5,cap*(circle?1:1+(settings[ROUND]-50)*.016));
+        double ry=Math.min(cap,rx);
+        rect.set(0,0,w,h);
+        clip.rewind();
+        if(circle || settings[CURVE]==100) {
+            clip.addRoundRect(rect,(float)rx,(float)ry,Path.Direction.CW);
+        } else {
+            double exp=2/(2+(100-settings[CURVE])*.024);
+            for(int j=0;j<4;j++)for(int i=0;i<=48;i++) {
+                double a=i*Math.PI/96;
+                double cs=Math.pow(Math.cos(a),exp),sn=Math.pow(Math.sin(a),exp);
+                double x=j==0?w-rx+rx*cs:j==1?rx-rx*sn:j==2?rx-rx*cs:w-rx+rx*sn;
+                double y=j==0?h-ry+ry*sn:j==1?h-ry+ry*cs:j==2?ry-ry*sn:ry-ry*cs;
+                if(i==0 && j==0)clip.moveTo((float)x,(float)y);
+                else clip.lineTo((float)x,(float)y);
+            }
+            clip.close();
+        }
+        float ratio=Math.min(1f,Math.min(1536f/w,384f/h));
+        int tw=Math.max(1,Math.round(w*ratio)),th=Math.max(1,Math.round(h*ratio));
+        StudioMatte texture=new StudioMatte(tw,th,rx*tw/w,ry*th/h,night,circle,settings);
+        matte=Bitmap.createBitmap(texture.render(),tw,th,Bitmap.Config.ARGB_8888);
+    }
+    private int matteWidth,matteHeight;
+    private float matteDensity,matteCardRadius;
+    private boolean matteDark;
+
+    /** Preview and production use the same source crop, shader and clipping path. */
+    public void preview(Canvas canvas, Rect box,float scale,boolean night,GlassSource source) {
+        if(box.isEmpty())return;
+        boolean live=Build.VERSION.SDK_INT>=31 && canvas.isHardwareAccelerated();
+        if(live)record(box,scale,night,false,source,0,0);
+        draw(canvas,box,scale,night,false,live?null:source,0,0,255);
     }
 
     @RequiresApi(31)
     void record(Rect b, float scale, boolean night, boolean top, GlassSource source, float dx, float dy) {
         prepare(b,scale,night,top);
         if (gpu == null) gpu = new Gpu();
-        gpu.record(w,h,scale,dark,source,b.left+dx,b.top+dy);
+        gpu.record(w,h,scale,settings[BLUR],settings[SAT],source,b.left+dx,b.top+dy);
     }
 
     boolean ready() {
@@ -182,20 +147,20 @@ public final class LagramReferenceGlass {
         final RenderNode node = new RenderNode("Lagram Chat Blur");
         int pad;
         float last;
-        boolean night;
-        void record(int w,int h,float scale,boolean dark,GlassSource src,float x,float y) {
-            if (scale != last || dark != night) {
+        int blurLevel=-1, saturation=-1;
+        void record(int w,int h,float scale,int level,int sat,GlassSource src,float x,float y) {
+            if (scale != last || blurLevel != level || saturation != sat) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
-                float sigma = BLUR * .15f * scale / 1.5f;
+                float sigma = level * .15f * scale / 1.5f;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
                 pad = (int)Math.ceil(sigma * 3);
                 RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
                 ColorMatrix matrix = new ColorMatrix();
-                matrix.setSaturation(1.30f);
+                matrix.setSaturation(sat/100f);
                 RenderEffect effect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
-                node.setRenderEffect(effect);
+                node.setRenderEffect(level==0 ? RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix)) : effect);
                 last = scale;
-                night = dark;
+                blurLevel=level; saturation=sat;
             }
             x -= pad;
             y -= pad;

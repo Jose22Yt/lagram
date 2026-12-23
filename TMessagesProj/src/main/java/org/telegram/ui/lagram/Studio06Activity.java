@@ -1,0 +1,329 @@
+package org.telegram.ui.lagram;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.InputFilter;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import org.json.JSONException;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.blur3.drawable.PearlV4;
+import org.telegram.ui.Components.blur3.drawable.Studio06;
+import org.telegram.ui.DialogsActivity;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.TreeSet;
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.LocaleController.getString;
+import static org.telegram.ui.Components.blur3.drawable.Studio06.*;
+
+/** The chat and the three tool rows stay outside the parameter ScrollView. */
+public final class Studio06Activity extends BaseFragment {
+    private static final int IMPORT_JSON=906, EXPORT_JSON=907;
+    private final int[] names={
+        R.string.Studio06Blur,R.string.Studio06Tone,R.string.Studio06Opacity,R.string.Studio06Sat,
+        R.string.Studio06Brightness,R.string.Studio06Contrast,R.string.Studio06Gradient,R.string.Studio06Grain,
+        R.string.Studio06Height,R.string.Studio06Size,R.string.Studio06Round,R.string.Studio06Curve,
+        R.string.Studio06Gap,R.string.Studio06Depth,R.string.Studio06Position,R.string.Studio06Length,
+        R.string.Studio06Position,R.string.Studio06Length
+    };
+    private final int[][] groups={{BLUR,TONE,ALPHA,SAT,LUM,CONTRAST,GRAD,GRAIN},
+            {HEIGHT,ROUND,CURVE,GAP,DEPTH},{TOP,LENGTH,BOTTOM,LOW},{}};
+    private final int[] tabs={R.string.Studio06Material,R.string.Studio06Shape,R.string.Studio06Rim,R.string.Studio06Profiles};
+    private final Runnable flush=Studio06::save;
+    private boolean dark,ball,before,changed,dead;
+    private int tab,ink,accent,muted;
+    private long chatId;
+    private LinearLayout root,toolbar,controls;
+    private ScrollView scroll;
+    private FrameLayout stage;
+    private StudioChatPreview chat;
+    private SharedPreferences profiles;
+    private String pendingExport;
+
+    @Override public boolean onFragmentCreate(){
+        if(!super.onFragmentCreate())return false;
+        LagramConfig.ensureLoaded();
+        dark=Theme.isCurrentThemeDark();
+        chatId=getUserConfig().getClientUserId();
+        return true;
+    }
+    @Override public View createView(Context context) {
+        profiles=context.getSharedPreferences("lagram_studio_profiles_"+currentAccount,Context.MODE_PRIVATE);
+        ink=getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        muted=getThemedColor(Theme.key_windowBackgroundWhiteGrayText);
+        accent=getThemedColor(Theme.key_featuredStickers_addButton);
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setTitle(getString(R.string.Studio06Title));
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick(){
+            @Override public void onItemClick(int id){if(id==-1)finishFragment();}
+        });
+        root=new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        fragmentView=root;
+        stage=new FrameLayout(context);
+        root.addView(stage,new LinearLayout.LayoutParams(-1,0,.44f));
+        toolbar=column();
+        toolbar.setPadding(dp(7),dp(4),dp(7),dp(4));
+        root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
+        scroll=new ScrollView(context);
+        scroll.setFillViewport(true);
+        controls=column();
+        controls.setPadding(dp(16),dp(6),dp(16),dp(40));
+        scroll.addView(controls,new ScrollView.LayoutParams(-1,-2));
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,.56f));
+        // Compact landscape uses two independent columns, keeping the preview pinned.
+        if(context.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE){
+            root.setOrientation(LinearLayout.HORIZONTAL);
+            root.removeView(toolbar);
+            root.removeView(scroll);
+            stage.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));
+            LinearLayout right=column();
+            right.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
+            right.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            root.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+        }
+        rebuildChat();
+        rebuild();
+        return root;
+    }
+    private void rebuildChat(){
+        if(chat!=null)chat.dispose();
+        stage.removeAllViews();
+        chat=new StudioChatPreview(root.getContext(),this,chatId,dark,this::choose);
+        stage.addView(chat,new FrameLayout.LayoutParams(-1,-1));
+        chat.refresh(before);
+    }
+    private void choose(){
+        Bundle args=new Bundle();
+        args.putBoolean("onlySelect",true);
+        args.putInt("dialogsType",DialogsActivity.DIALOGS_TYPE_DEFAULT);
+        DialogsActivity picker=new DialogsActivity(args);
+        picker.setDelegate((fragment,dids,message,param,notify,scheduleDate,repeat,topics)->{
+            if(!dids.isEmpty()){
+                chatId=dids.get(0).dialogId;
+                if(!dead && chat!=null)rebuildChat();
+            }
+            fragment.finishFragment();
+            return true;
+        });
+        presentFragment(picker);
+    }
+    private LinearLayout column(){
+        LinearLayout v=new LinearLayout(root.getContext());
+        v.setOrientation(LinearLayout.VERTICAL);
+        return v;
+    }
+    private LinearLayout row(LinearLayout parent) {
+        LinearLayout line=new LinearLayout(root.getContext());
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        parent.addView(line,new LinearLayout.LayoutParams(-1,-2));
+        return line;
+    }
+    private TextView text(String label,int color,int size){
+        TextView t=new TextView(root.getContext());
+        t.setText(label);t.setTextSize(size);t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
+    }
+    private void button(LinearLayout line,String label,boolean selected,Runnable action){
+        TextView v=text(label,selected?accent:ink,13);
+        v.setGravity(Gravity.CENTER);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setMinHeight(dp(40));
+        v.setPadding(dp(2),dp(4),dp(2),dp(4));
+        GradientDrawable bg=new GradientDrawable();
+        bg.setCornerRadius(dp(20));
+        bg.setColor((selected?0x30000000:0x0e000000)|((selected?accent:ink)&0xffffff));
+        v.setBackground(bg);v.setSelected(selected);
+        v.setOnClickListener(view->action.run());
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+        lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+        line.addView(v,lp);
+    }
+    private void tools(){
+        toolbar.removeAllViews();
+        LinearLayout first=row(toolbar);
+        button(first,getString(R.string.Studio06Pick),false,this::choose);
+        button(first,getString(dark?R.string.Studio06Night:R.string.Studio06Day),true,()->{
+            dark=!dark;rebuildChat();rebuild();
+        });
+        button(first,getString(before?R.string.Studio06After:R.string.Studio06Compare),before,()->{
+            before=!before;chat.refresh(before);tools();
+        });
+        LinearLayout shape=row(toolbar);
+        button(shape,getString(R.string.Studio06Pills),!ball,()->{ball=false;rebuild();});
+        button(shape,getString(R.string.Studio06Orbs),ball,()->{ball=true;rebuild();});
+        LinearLayout pages=row(toolbar);
+        for(int i=0;i<tabs.length;i++){
+            int index=i;
+            button(pages,getString(tabs[i]),i==tab,()->{tab=index;rebuild();});
+        }
+    }
+    private void rebuild(){
+        tools();
+        controls.removeAllViews();
+        scroll.scrollTo(0,0);
+        if(LagramConfig.materialExpressiveStyleEnabled){
+            button(row(controls),getString(R.string.Studio06Active),true,()->{
+                LagramConfig.setMaterialExpressiveStyleEnabled(false);
+                changed=true;rebuildChat();rebuild();
+            });
+        }
+        if(tab==3){profileControls();return;}
+        for(int k:tab==1&&ball?new int[]{SIZE,DEPTH}:groups[tab]){
+            if(k==TOP||k==BOTTOM){
+                TextView title=text(getString(k==TOP?R.string.Studio06Upper:R.string.Studio06Lower),accent,15);
+                title.setTypeface(Typeface.DEFAULT_BOLD);
+                controls.addView(title,new LinearLayout.LayoutParams(-1,dp(36)));
+            }
+            slider(k);
+        }
+    }
+    private void slider(int k){
+        LinearLayout line=row(controls);
+        String name=getString(names[k]);
+        line.addView(text(name,ink,15),new LinearLayout.LayoutParams(0,-2,1));
+        String suffix=k==TOP||k==BOTTOM?"°":k==TONE?"":k==HEIGHT||k==SIZE||k==GAP?" px":"%";
+        TextView value=text(get(dark,ball,k)+suffix,accent,14);
+        line.addView(value);
+        SeekBar bar=new SeekBar(root.getContext());
+        bar.setContentDescription(name);
+        bar.setMax(max(k)-min(k));bar.setProgress(get(dark,ball,k)-min(k));
+        bar.setProgressTintList(ColorStateList.valueOf(accent));
+        bar.setThumbTintList(ColorStateList.valueOf(accent));
+        controls.addView(bar,new LinearLayout.LayoutParams(-1,dp(40)));
+        TextView reset=text("↺",muted,24);
+        reset.setGravity(Gravity.CENTER);
+        reset.setContentDescription(getString(R.string.Studio06Reset)+" "+name);
+        line.addView(reset,new LinearLayout.LayoutParams(dp(44),dp(40)));
+        reset.setOnClickListener(v->bar.setProgress(initial(dark,k)-min(k)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar b,int pos,boolean user){
+                int number=pos+min(k);
+                if(number==get(dark,ball,k))return;
+                Studio06.set(dark,ball,k,number);
+                value.setText(number+suffix);
+                modified();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar){}
+            @Override public void onStopTrackingTouch(SeekBar bar){saveNow();}
+        });
+    }
+    private void modified(){
+        if(before){before=false;tools();}
+        changed=true;
+        chat.refresh(false);
+        root.removeCallbacks(flush);
+        root.postDelayed(flush,250);
+    }
+    private void saveNow(){root.removeCallbacks(flush);if(changed)Studio06.save();}
+    @Override public void onPause(){if(root!=null)saveNow();super.onPause();}
+    @Override public void onFragmentDestroy(){
+        dead=true;
+        if(chat!=null)chat.dispose();
+        if(root!=null)saveNow();
+        if(changed){
+            PearlV4.clearCache();
+            LagramHomeMosaicDecoration.invalidateColorCache();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme,Theme.isCurrentThemeDark(),true);
+        }
+        super.onFragmentDestroy();
+    }
+
+    private void toast(int id){Toast.makeText(ApplicationLoader.applicationContext,getString(id),Toast.LENGTH_SHORT).show();}
+    private void profileControls(){
+        controls.addView(text(getString(R.string.Studio06Info),muted,14));
+        button(row(controls),getString(R.string.Studio06Save),true,this::nameProfile);
+        LinearLayout files=row(controls);
+        button(files,getString(R.string.Studio06Export),false,()->document(true));
+        button(files,getString(R.string.Studio06Import),false,()->document(false));
+        for(String name:new TreeSet<>(profiles.getAll().keySet())){
+            LinearLayout line=row(controls);
+            button(line,name,false,()->load(profiles.getString(name,"")));
+            TextView delete=text("×",muted,24);
+            delete.setContentDescription(getString(R.string.Delete)+" "+name);
+            delete.setGravity(Gravity.CENTER);
+            delete.setOnClickListener(v->showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(name).setNegativeButton(getString(R.string.Cancel),null)
+                .setPositiveButton(getString(R.string.Delete),(dialog,id)->{profiles.edit().remove(name).apply();rebuild();}).create()));
+            line.addView(delete,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        }
+    }
+    private void nameProfile(){
+        EditText name=new EditText(root.getContext());
+        name.setSingleLine(true);name.setTextColor(ink);name.setHintTextColor(muted);
+        name.setHint(getString(R.string.Studio06Name));
+        name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(38)});
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(getString(R.string.Studio06Save))
+                .setView(name).setNegativeButton(getString(R.string.Cancel),null)
+                .setPositiveButton(getString(R.string.Save),(dialog,id)->{
+                    String key=name.getText().toString().trim();
+                    if(key.isEmpty()||profiles.contains(key)){toast(R.string.Studio06Exists);return;}
+                    profiles.edit().putString(key,Studio06.exportJson()).apply();
+                    rebuild();toast(R.string.Studio06Done);
+                }).create());
+    }
+    private void load(String json){
+        try {Studio06.restore(json);modified();rebuild();toast(R.string.Studio06Done);}
+        catch(JSONException e){toast(R.string.Studio06Invalid);}
+    }
+    private void document(boolean export){
+        Intent intent=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(export?"application/json":"*/*");
+        if(export){pendingExport=Studio06.exportJson();intent.putExtra(Intent.EXTRA_TITLE,"Lagram-06.json");}
+        try {startActivityForResult(intent,export?EXPORT_JSON:IMPORT_JSON);}
+        catch(Exception e){toast(R.string.Studio06Invalid);}
+    }
+    @Override public void onActivityResultFragment(int code,int result,Intent data){
+        super.onActivityResultFragment(code,result,data);
+        if((code!=EXPORT_JSON&&code!=IMPORT_JSON)||result!=Activity.RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        if(!"content".equals(uri.getScheme())){toast(R.string.Studio06Invalid);return;}
+        String export=pendingExport;
+        Utilities.globalQueue.postRunnable(()->{
+            try {
+                android.content.ContentResolver resolver=ApplicationLoader.applicationContext.getContentResolver();
+                if(code==EXPORT_JSON){
+                    try(OutputStream out=resolver.openOutputStream(uri,"wt")){
+                        out.write(export.getBytes(StandardCharsets.UTF_8));
+                    }
+                    AndroidUtilities.runOnUIThread(()->toast(R.string.Studio06Done));
+                }else{
+                    try(InputStream in=resolver.openInputStream(uri)){
+                        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                        byte[] buf=new byte[4096];int n;
+                        while((n=in.read(buf))!=-1){
+                            if(bytes.size()+n>64000)throw new java.io.IOException();
+                            bytes.write(buf,0,n);
+                        }
+                        String json=bytes.toString("UTF-8");
+                        AndroidUtilities.runOnUIThread(()->{if(!dead)load(json);});
+                    }
+                }
+            }catch(Exception e){AndroidUtilities.runOnUIThread(()->toast(R.string.Studio06Invalid));}
+        });
+    }
+}

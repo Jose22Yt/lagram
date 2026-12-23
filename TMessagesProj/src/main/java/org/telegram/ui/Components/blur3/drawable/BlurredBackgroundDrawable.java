@@ -991,6 +991,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private LagramReferenceGlass referenceGlass;
     private boolean referencePanel;
+    private boolean studioComposer;
+    private final Rect studioBox = new Rect();
+    public void setStudioComposer(boolean value) { studioComposer=value; }
     private boolean referenceCard;
 
     public void setReferenceCard() {
@@ -1189,7 +1192,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
 
-        final boolean isM3EStyle = !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final boolean preview06 = labTheme instanceof Studio06.Preview;
+        final boolean isM3EStyle = !preview06 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         if (isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkM3 = labTheme != null
                     ? labTheme.isDark()
@@ -1208,7 +1212,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
         if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
-                && (referencePanel || referenceCard || labRole == PearlV4.FIELD
+                && (studioComposer || referencePanel || referenceCard || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
                 || (boundProps.body.height() <= dp(68)
@@ -1216,7 +1220,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
             referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
-            Rect box = boundProps.boundsWithPadding;
+            boolean original=preview06 && ((Studio06.Preview)labTheme).original();
+            referenceGlass.setOriginal(original);
+            Rect box = studioBox;
+            box.set(boundProps.boundsWithPadding);
+            if(!referenceCard && !studioComposer) Studio06.fit(box,dpf2(1),night,original,boundProps.padding);
             boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
                     && getGlassSettings().isBlurEnabled && glassSource != null;
             if (live) {

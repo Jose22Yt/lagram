@@ -1,0 +1,107 @@
+package org.telegram.ui.Components.blur3.drawable;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.telegram.messenger.ApplicationLoader;
+
+/** Studio 06 v2. The four slots and units match the browser editor's JSON. */
+public final class Studio06 {
+    private Studio06() {}
+
+    public interface Preview {
+        boolean original();
+    }
+    public static int value(boolean dark,boolean circle,int key,boolean original) {
+        return read(dark,circle,original)[key];
+    }
+    public static boolean lightInk(boolean dark,boolean circle,boolean original) {
+        int[] v=read(dark,circle,original);
+        return v[TONE]+v[LUM]<=148;
+    }
+    public static float fieldInset(boolean dark,boolean original) {
+        return 20 + value(dark,true,SIZE,original)/3f + value(dark,false,GAP,original)/1.5f;
+    }
+    /** Keep touch targets unchanged. A host's padding is the maximum safe expansion. */
+    public static void fit(android.graphics.Rect box,float density,boolean dark,boolean original,int pad) {
+        int h=box.height(), w=box.width();
+        if(h<density*22 || h>density*72 || w<h-density*2)return;
+        boolean ball=Math.abs(w-h)<=density*1.34f;
+        float factor=ball?value(dark,true,SIZE,original)/60f:value(dark,false,HEIGHT,original)/62f;
+        int inset=Math.max(-pad,Math.round(h*(1-factor)*.5f));
+        box.inset(ball?inset:0,inset);
+    }
+    public static final int BLUR=0, TONE=1, ALPHA=2, SAT=3, LUM=4, CONTRAST=5, GRAD=6, GRAIN=7,
+            HEIGHT=8, SIZE=9, ROUND=10, CURVE=11, GAP=12, DEPTH=13, TOP=14, LENGTH=15, BOTTOM=16, LOW=17;
+    private static final String[] KEYS = {"blur","tone","alpha","sat","lum","contrast","grad","grain",
+            "height","size","round","curve","gap","depth","top","len","bottom","low"};
+    private static final int[] MIN={0,30,40,0,-35,50,-100,0,54,50,35,0,4,0,-180,0,-180,0};
+    private static final int[] MAX={100,245,100,200,35,160,100,100,76,74,85,100,20,200,180,100,180,100};
+    private static final int[] NIGHT={53,68,72,57,0,100,0,0,62,60,53,100,7,100,0,50,0,50};
+    private static final int[] DAY={53,237,75,92,0,100,0,0,62,60,53,100,7,100,0,50,0,50};
+    private static volatile int[][] values={NIGHT,NIGHT,DAY,DAY};
+    private static volatile boolean initialized;
+    private static SharedPreferences prefs;
+    public static int min(int k) { return MIN[k]; }
+    public static int max(int k) { return MAX[k]; }
+    public static int initial(boolean dark,int k) { return (dark?NIGHT:DAY)[k]; }
+    private static int index(boolean dark,boolean circle) { return (dark?0:2)+(circle?1:0); }
+    public static int get(boolean dark,boolean circle,int k) { return read(dark,circle,false)[k]; }
+    static int[] read(boolean dark,boolean circle,boolean original) {
+        if (original) return dark?NIGHT:DAY;
+        if (!initialized) init();
+        return values[index(dark,circle)];
+    }
+    private static synchronized void init() {
+        Context ctx=ApplicationLoader.applicationContext;
+        if (initialized || ctx==null) return;
+        prefs=ctx.getSharedPreferences("lagram_studio06", Context.MODE_PRIVATE);
+        try { values=decode(prefs.getString("current","{}")); } catch (JSONException ignored) {}
+        initialized=true;
+    }
+    public static void set(boolean dark,boolean circle,int k,int value) {
+        int[] slot=read(dark,circle,false).clone();
+        slot[k]=Math.max(MIN[k],Math.min(value,MAX[k]));
+        int[][] next=values.clone();
+        next[index(dark,circle)]=slot;
+        values=next;
+    }
+    public static String exportJson() {
+        init();
+        try {
+            JSONArray data=new JSONArray();
+            for(int[] slot:values) {
+                JSONObject obj=new JSONObject();
+                for(int i=0;i<KEYS.length;i++) obj.put(KEYS[i],slot[i]);
+                data.put(obj);
+            }
+            return new JSONObject().put("studio",2).put("data",data).toString();
+        } catch(JSONException impossible) { throw new IllegalStateException(impossible); }
+    }
+    static int[][] decode(String json) throws JSONException {
+        JSONObject root=new JSONObject(json);
+        JSONArray data=root.getJSONArray("data");
+        if (!Integer.valueOf(2).equals(root.get("studio")) || data.length()!=4) throw new JSONException("studio");
+        int[][] next=new int[4][KEYS.length];
+        for(int i=0;i<4;i++) {
+            JSONObject slot=data.getJSONObject(i);
+            for(int k=0;k<KEYS.length;k++) {
+                Object raw=slot.get(KEYS[k]);
+                if (!(raw instanceof Integer) || (int)raw<MIN[k] || (int)raw>MAX[k]) throw new JSONException(KEYS[k]);
+                next[i][k]=(int)raw;
+            }
+        }
+        return next;
+    }
+    public static void restore(String json) throws JSONException {
+        init();
+        values=decode(json);
+        save();
+    }
+    public static void save() {
+        String json=exportJson();
+        if(prefs!=null) prefs.edit().putString("current",json).apply();
+    }
+}

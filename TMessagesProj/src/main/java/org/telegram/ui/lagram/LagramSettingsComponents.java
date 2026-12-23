@@ -978,7 +978,7 @@ public final class LagramSettingsComponents {
             }
         }
 
-        private static MessageObject createMessage(int account, long selfId, int id, int time, String text, boolean outgoing) {
+        static MessageObject createMessage(int account, long selfId, int id, int time, String text, boolean outgoing) {
             return createMessage(account, selfId, id, time, text, outgoing, false);
         }
 
