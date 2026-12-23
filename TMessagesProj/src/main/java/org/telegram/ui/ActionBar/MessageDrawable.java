@@ -187,11 +187,11 @@ public class MessageDrawable extends Drawable {
     }
 
     private boolean isM3eBubbleActive() {
-        return !LagramConfig.isPearlV4DefaultStyle()
-                && !LagramConfig.glassMessages
-                && !isCompact()
+        return currentType != TYPE_PREVIEW
                 && overrideColor == null
-                && currentType != TYPE_PREVIEW;
+                && !LagramConfig.isPearlV4DefaultStyle()
+                && !LagramConfig.glassMessages
+                && !isCompact();
     }
 
     private boolean isLocalDark() {

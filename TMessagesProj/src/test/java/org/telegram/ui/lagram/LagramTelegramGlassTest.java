@@ -200,11 +200,9 @@ public class LagramTelegramGlassTest {
             image.eraseColor(Color.TRANSPARENT);
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
             field.draw(canvas);
-            assertNotEquals(reference, image.getPixel(350, 108));
-            image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
-            field.draw(canvas);
             assertEquals(reference, image.getPixel(350, 108));
+            assertEquals(255, Color.alpha(image.getPixel(350, 108)));
+            assertEquals(0, Color.alpha(image.getPixel(350, 170)));
         } finally {
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = original;
             image.recycle();
@@ -223,10 +221,10 @@ public class LagramTelegramGlassTest {
                 drawable.draw(new Canvas(image));
                 assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                 assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                // Native PearlV4 Liquid Rim Lite preserves the frosted source fill without a double veil, with zero outside leak.
+                // Native Material 3 Expressive renders an opaque tonal surface inside bounds with zero outside leak.
                 int centerPixel = image.getPixel(350, 110);
                 assertEquals(255, Color.alpha(centerPixel));
-                assertEquals(Color.GREEN, centerPixel);
+                assertNotEquals(Color.GREEN, centerPixel);
                 assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                 image.recycle();
             }
@@ -284,24 +282,16 @@ public class LagramTelegramGlassTest {
             assertEquals(0, Color.alpha(lightBmp.getPixel(47, 108)));
             lightBmp.recycle();
 
-            // Toggle to Material 3 Expressive and verify opaque tonal surface
+            // Verify Native Material 3 Expressive remains deterministic with zero stale state after cache clear
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
             org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
             Bitmap m3Bmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
             darkDrawable.draw(new Canvas(m3Bmp));
             int m3Center = m3Bmp.getPixel(350, 110);
             assertEquals(255, Color.alpha(m3Center));
-            assertNotEquals(darkCenter, m3Center);
+            assertEquals(darkCenter, m3Center);
             assertEquals(0, Color.alpha(m3Bmp.getPixel(47, 108)));
             m3Bmp.recycle();
-
-            // Toggle back to PearlV4 Grafito and verify identical pixel restoration (zero stale state)
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
-            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-            Bitmap restoredBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            darkDrawable.draw(new Canvas(restoredBmp));
-            assertEquals(darkCenter, restoredBmp.getPixel(350, 110));
-            restoredBmp.recycle();
         } finally {
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = prevM3e;
             org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();

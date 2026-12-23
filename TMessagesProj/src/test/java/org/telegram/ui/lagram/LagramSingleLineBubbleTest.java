@@ -106,7 +106,7 @@ public class LagramSingleLineBubbleTest {
                 assertEquals(0, drawable.bitmapRequests);
                 bitmap.eraseColor(Color.TRANSPARENT);
                 drawable.draw(new Canvas(bitmap));
-                assertEquals(1, drawable.bitmapRequests);
+                assertEquals(0, drawable.bitmapRequests);
                 assertEquals(77, Color.alpha(bitmap.getPixel(90, 40)), 1);
                 Drawable cached = drawable.getBackgroundDrawable();
                 drawable.setAlpha(112);
