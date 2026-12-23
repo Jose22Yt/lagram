@@ -11,15 +11,25 @@ final class StudioMatte {
     private static final double STEP=Math.PI/256;
     private final double[] arc=new double[129];
     private final float[] profile=new float[2050];
-    private final boolean moveTop,moveBottom;
+    private final boolean moveTop,moveBottom,advancedTop,advancedBottom;
+    private final double unit;
+    private boolean changed(int start) {
+        for(int k=start;k<start+7;k++) if(p[k]!=initial(dark,k))return true;
+        return false;
+    }
 
     StudioMatte(int w,int h,double rx,double ry,boolean dark,boolean circle,int[] p) {
+        this(w,h,rx,ry,dark,circle,p,2);
+    }
+    StudioMatte(int w,int h,double rx,double ry,boolean dark,boolean circle,int[] p,double unit) {
+        this.unit=unit;
         this.w=w; this.h=h; this.rx=rx; this.ry=ry;
         this.dark=dark; this.circle=circle; this.p=p;
         a=w*.5-rx; b=h*.5-ry;
         power=circle?2:2+(100-p[CURVE])*.024;
-        moveTop=p[TOP]!=0||p[LENGTH]!=50;
-        moveBottom=p[BOTTOM]!=0||p[LOW]!=50;
+        advancedTop=changed(UPSTRENGTH); advancedBottom=changed(DOWNSTRENGTH);
+        moveTop=advancedTop||p[TOP]!=0||p[LENGTH]!=50;
+        moveBottom=advancedBottom||p[BOTTOM]!=0||p[LOW]!=50;
         if(!(moveTop||moveBottom)) { q=0;return; }
         for(int i=0;i<128;i++){
             double t=(i+.5)*STEP;
@@ -61,6 +71,22 @@ final class StudioMatte {
         return (profile[k]+(profile[k+2]-profile[k])*f)*narrow
                 +(profile[k+1]+(profile[k+3]-profile[k+1])*f)*wide;
     }
+    private double reflection(int start,double s,double center,int len,double depth) {
+        if(len==0 || p[start]==0)return 0;
+        double z=s-center,t=Math.abs(z-Math.round(z))*200/len;
+        if(t>=1)return 0;
+        double arc=p[start+5]*.085;
+        double shift=p[start+3]+(arc>=0?arc*t*t:-arc*(1-t*t));
+        double dist=Math.abs(depth-shift*unit/ry)*100/p[start+1];
+        double soft=p[start+6]/50.;
+        double core=69*Math.exp(-dist/(.013+.018*soft));
+        double halo=15*soft*Math.exp(-dist/(.08+.065*soft));
+        double u=Math.pow(t,Math.pow(2,(50-p[start+2])/25.));
+        return p[start]*.01*edge(u*.5,0,100,core,halo);
+    }
+    private double tint(int shift,double top,double bottom) {
+        return (1-((p[UPCOLOR]>>shift)&255)/255.)*top+(1-((p[DOWNCOLOR]>>shift)&255)/255.)*bottom;
+    }
     private static int channel(double d) { return (int)Math.max(0,Math.min(255,Math.rint(d))); }
 
     int pixel(int x,int y) {
@@ -69,11 +95,12 @@ final class StudioMatte {
         double d=Math.max(0,1-(power==2?Math.sqrt(nx*nx+u*u):Math.pow(Math.pow(nx,power)+Math.pow(u,power),1/power)));
         double f=fade(w*.5-Math.abs(px)),n=69*Math.exp(-d/.031),wide=15*Math.exp(-d/.145);
         double sky=Math.pow(u,1.25)*(f*n+(.24+.76*f)*wide);
+        double top=0,bottom=0;
         if(moveTop||moveBottom) {
             double s=position(px,py);
             boolean upper=Math.abs(s)<=.25;
-            double top=moveTop?edge(s,p[TOP]/360.,p[LENGTH],n,wide):(upper?sky:0);
-            double bottom=moveBottom?edge(s,.5+p[BOTTOM]/360.,p[LOW],n,wide):(upper?0:sky);
+            top=advancedTop?reflection(UPSTRENGTH,s,p[TOP]/360.,p[LENGTH],(float)d):moveTop?edge(s,p[TOP]/360.,p[LENGTH],n,wide):(upper?sky:0);
+            bottom=advancedBottom?reflection(DOWNSTRENGTH,s,.5+p[BOTTOM]/360.,p[LOW],(float)d):moveBottom?edge(s,.5+p[BOTTOM]/360.,p[LOW],n,wide):(upper?0:sky);
             double hi=Math.max(top,bottom),lo=Math.min(top,bottom);
             sky=hi-lo*.06*Math.pow(lo/(hi+.00001),7);
         }
@@ -87,6 +114,16 @@ final class StudioMatte {
         int zero=dark?68:237;
         double tone=raw+(raw-zero)*(p[CONTRAST]-100)/100+(p[TONE]-zero)+p[LUM]
                 +(.5-y/(double)Math.max(1,h-1))*p[GRAD]*.45+grain+(base-zero)*(p[DEPTH]-100)/100;
+        if(p[INNER]!=0) {
+            double t=((float)d-.21)/.145;
+            tone+=p[INNER]*.48*Math.exp(-t*t);
+        }
+        if(p[UPCOLOR]!=0xffffff || p[DOWNCOLOR]!=0xffffff) {
+            double mix=(dark?1.12:1.44)*Math.min(1,110/Math.max(1,top+bottom));
+            return channel(alpha)<<24|channel(tone-mix*tint(16,top,bottom))<<16
+                    |channel(tone+(dark?0:1)-mix*tint(8,top,bottom))<<8
+                    |channel(tone+(dark?2:-1)-mix*tint(0,top,bottom));
+        }
         return channel(alpha)<<24|channel(tone)<<16|channel(tone+(dark?0:1))<<8|channel(tone+(dark?2:-1));
     }
 

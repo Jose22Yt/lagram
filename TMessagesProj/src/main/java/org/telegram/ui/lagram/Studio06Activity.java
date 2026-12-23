@@ -45,13 +45,18 @@ public final class Studio06Activity extends BaseFragment {
         R.string.Studio06Brightness,R.string.Studio06Contrast,R.string.Studio06Gradient,R.string.Studio06Grain,
         R.string.Studio06Height,R.string.Studio06Size,R.string.Studio06Round,R.string.Studio06Curve,
         R.string.Studio06Gap,R.string.Studio06Depth,R.string.Studio06Position,R.string.Studio06Length,
-        R.string.Studio06Position,R.string.Studio06Length
+        R.string.Studio06Position,R.string.Studio06Length,
+        R.string.Studio06Strength,R.string.Studio06Width,R.string.Studio06Fade,R.string.Studio06Inset,R.string.Studio06Color,R.string.Studio06Arc,R.string.Studio06Soft,
+        R.string.Studio06Strength,R.string.Studio06Width,R.string.Studio06Fade,R.string.Studio06Inset,R.string.Studio06Color,R.string.Studio06Arc,R.string.Studio06Soft,
+        R.string.Studio06Bend,R.string.Studio06Zoom,R.string.Studio06Warp,R.string.Studio06Inner,R.string.Studio06Lateral,R.string.Studio06Adapt
     };
     private final int[][] groups={{BLUR,TONE,ALPHA,SAT,LUM,CONTRAST,GRAD,GRAIN},
-            {HEIGHT,ROUND,CURVE,GAP,DEPTH},{TOP,LENGTH,BOTTOM,LOW},{}};
-    private final int[] tabs={R.string.Studio06Material,R.string.Studio06Shape,R.string.Studio06Rim,R.string.Studio06Profiles};
+            {HEIGHT,ROUND,CURVE,GAP,DEPTH},{TOP,LENGTH,UPSTRENGTH,UPWIDTH,UPFADE,UPINSET,UPCOLOR,UPARC,UPSOFT},
+            {BEND,ZOOM,WARP,INNER,LATERAL,ADAPT},
+            {BOTTOM,LOW,DOWNSTRENGTH,DOWNWIDTH,DOWNFADE,DOWNINSET,DOWNCOLOR,DOWNARC,DOWNSOFT}};
+    private final int[] tabs={R.string.Studio06Material,R.string.Studio06Shape,R.string.Studio06Rim,R.string.Studio06Optics};
     private final Runnable flush=Studio06::save;
-    private boolean dark,ball,before,changed,dead;
+    private boolean lower,dark,ball,before,changed,dead;
     private int tab,ink,accent,muted;
     private long chatId;
     private LinearLayout root,toolbar,controls;
@@ -173,8 +178,9 @@ public final class Studio06Activity extends BaseFragment {
             before=!before;chat.refresh(before);tools();
         });
         LinearLayout shape=row(toolbar);
-        button(shape,getString(R.string.Studio06Pills),!ball,()->{ball=false;rebuild();});
-        button(shape,getString(R.string.Studio06Orbs),ball,()->{ball=true;rebuild();});
+        button(shape,getString(R.string.Studio06Pills),!ball && tab!=4,()->{ball=false;if(tab==4)tab=2;rebuild();});
+        button(shape,getString(R.string.Studio06Orbs),ball && tab!=4,()->{ball=true;if(tab==4)tab=2;rebuild();});
+        button(shape,getString(R.string.Studio06Profiles),tab==4,()->{tab=4;rebuild();});
         LinearLayout pages=row(toolbar);
         for(int i=0;i<tabs.length;i++){
             int index=i;
@@ -191,21 +197,70 @@ public final class Studio06Activity extends BaseFragment {
                 changed=true;rebuildChat();rebuild();
             });
         }
-        if(tab==3){profileControls();return;}
-        for(int k:tab==1&&ball?new int[]{SIZE,DEPTH}:groups[tab]){
-            if(k==TOP||k==BOTTOM){
-                TextView title=text(getString(k==TOP?R.string.Studio06Upper:R.string.Studio06Lower),accent,15);
-                title.setTypeface(Typeface.DEFAULT_BOLD);
-                controls.addView(title,new LinearLayout.LayoutParams(-1,dp(36)));
-            }
-            slider(k);
+        if(tab==4){profileControls();return;}
+        if(tab==2){
+            LinearLayout sides=row(controls);
+            button(sides,getString(R.string.Studio06Upper),!lower,()->{lower=false;rebuild();});
+            button(sides,getString(R.string.Studio06Lower),lower,()->{lower=true;rebuild();});
         }
+        if(tab==3) controls.addView(text(getString(R.string.Studio06Gpu),muted,13));
+        int[] keys=tab==1&&ball?new int[]{SIZE,DEPTH}:groups[tab==2&&lower?4:tab];
+        for(int k:keys){
+            if(k==UPCOLOR || k==DOWNCOLOR) reflectionColor(k);
+            else slider(k);
+        }
+    }
+    private void reflectionColor(int key){
+        LinearLayout line=row(controls);
+        TextView label=text(getString(names[key]),ink,15);
+        line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+        TextView sample=text("",ink,14);
+        sample.setGravity(Gravity.CENTER);
+        line.addView(sample,new LinearLayout.LayoutParams(dp(88),dp(32)));
+        Runnable show=()->{
+            int rgb=get(dark,ball,key);
+            sample.setText(String.format(java.util.Locale.ROOT,"#%06X",rgb));
+            sample.setBackgroundColor(0xff000000|rgb);
+            int luma=(rgb>>16)*299+((rgb>>8)&255)*587+(rgb&255)*114;
+            sample.setTextColor(luma>145000?0xff000000:0xffffffff);
+        };
+        show.run();
+        int[] labels={R.string.Studio06Red,R.string.Studio06Green,R.string.Studio06Blue};
+        SeekBar[] bars=new SeekBar[3];
+        for(int i=0;i<3;i++){
+            int shift=16-8*i;
+            LinearLayout channel=row(controls);
+            String name=getString(labels[i]);
+            channel.addView(text(name,muted,14),new LinearLayout.LayoutParams(dp(65),-2));
+            SeekBar bar=bars[i]=new SeekBar(root.getContext());
+            bar.setContentDescription(name);
+            bar.setMax(255);
+            bar.setProgress((get(dark,ball,key)>>shift)&255);
+            bar.setProgressTintList(ColorStateList.valueOf(accent));
+            bar.setThumbTintList(ColorStateList.valueOf(accent));
+            channel.addView(bar,new LinearLayout.LayoutParams(0,dp(40),1));
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(SeekBar b,int pos,boolean user){
+                    int color=(get(dark,ball,key)&~(255<<shift))|(pos<<shift);
+                    Studio06.set(dark,ball,key,color);
+                    show.run();
+                    modified();
+                }
+                public void onStartTrackingTouch(SeekBar b){}
+                public void onStopTrackingTouch(SeekBar b){saveNow();}
+            });
+        }
+        TextView reset=text("↺",muted,24);
+        reset.setGravity(Gravity.CENTER);
+        reset.setContentDescription(getString(R.string.Studio06Reset)+" "+label.getText());
+        line.addView(reset,new LinearLayout.LayoutParams(dp(44),dp(40)));
+        reset.setOnClickListener(v->{for(SeekBar bar:bars)bar.setProgress(255);});
     }
     private void slider(int k){
         LinearLayout line=row(controls);
         String name=getString(names[k]);
         line.addView(text(name,ink,15),new LinearLayout.LayoutParams(0,-2,1));
-        String suffix=k==TOP||k==BOTTOM?"°":k==TONE?"":k==HEIGHT||k==SIZE||k==GAP?" px":"%";
+        String suffix=k==TOP||k==BOTTOM?"°":k==TONE?"":k==HEIGHT||k==SIZE||k==GAP||k==UPINSET||k==DOWNINSET?" px":"%";
         TextView value=text(get(dark,ball,k)+suffix,accent,14);
         line.addView(value);
         SeekBar bar=new SeekBar(root.getContext());

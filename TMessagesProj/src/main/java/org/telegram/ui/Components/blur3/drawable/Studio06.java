@@ -34,13 +34,21 @@ public final class Studio06 {
         box.inset(ball?inset:0,inset);
     }
     public static final int BLUR=0, TONE=1, ALPHA=2, SAT=3, LUM=4, CONTRAST=5, GRAD=6, GRAIN=7,
-            HEIGHT=8, SIZE=9, ROUND=10, CURVE=11, GAP=12, DEPTH=13, TOP=14, LENGTH=15, BOTTOM=16, LOW=17;
+            HEIGHT=8, SIZE=9, ROUND=10, CURVE=11, GAP=12, DEPTH=13, TOP=14, LENGTH=15, BOTTOM=16, LOW=17,
+            UPSTRENGTH=18, UPWIDTH=19, UPFADE=20, UPINSET=21, UPCOLOR=22, UPARC=23, UPSOFT=24,
+            DOWNSTRENGTH=25, DOWNWIDTH=26, DOWNFADE=27, DOWNINSET=28, DOWNCOLOR=29, DOWNARC=30, DOWNSOFT=31,
+            BEND=32, ZOOM=33, WARP=34, INNER=35, LATERAL=36, ADAPT=37;
     private static final String[] KEYS = {"blur","tone","alpha","sat","lum","contrast","grad","grain",
-            "height","size","round","curve","gap","depth","top","len","bottom","low"};
-    private static final int[] MIN={0,30,40,0,-35,50,-100,0,54,50,35,0,4,0,-180,0,-180,0};
-    private static final int[] MAX={100,245,100,200,35,160,100,100,76,74,85,100,20,200,180,100,180,100};
-    private static final int[] NIGHT={53,68,72,57,0,100,0,0,62,60,53,100,7,100,0,50,0,50};
-    private static final int[] DAY={53,237,75,92,0,100,0,0,62,60,53,100,7,100,0,50,0,50};
+            "height","size","round","curve","gap","depth","top","len","bottom","low",
+            "upstrength","upwidth","upfade","upinset","upcolor","uparc","upsoft","downstrength","downwidth","downfade","downinset","downcolor","downarc","downsoft","bend","zoom","warp","inner","lateral","adapt"};
+    private static final int[] MIN={0,30,40,0,-35,50,-100,0,54,50,35,0,4,0,-180,0,-180,0,
+            0,15,0,0,0,-100,0,0,15,0,0,0,-100,0,0,100,0,0,0,0};
+    private static final int[] MAX={100,245,100,200,35,160,100,100,76,74,85,100,20,200,180,100,180,100,
+            200,350,100,12,16777215,100,100,200,350,100,12,16777215,100,100,100,190,100,100,100,100};
+    private static final int[] NIGHT={53,68,72,57,0,100,0,0,62,60,53,100,7,100,0,50,0,50,
+            100,100,50,0,16777215,0,50,100,100,50,0,16777215,0,50,0,100,0,0,0,0};
+    private static final int[] DAY={53,237,75,92,0,100,0,0,62,60,53,100,7,100,0,50,0,50,
+            100,100,50,0,16777215,0,50,100,100,50,0,16777215,0,50,0,100,0,0,0,0};
     private static volatile int[][] values={NIGHT,NIGHT,DAY,DAY};
     private static volatile boolean initialized;
     private static SharedPreferences prefs;
@@ -88,6 +96,11 @@ public final class Studio06 {
         for(int i=0;i<4;i++) {
             JSONObject slot=data.getJSONObject(i);
             for(int k=0;k<KEYS.length;k++) {
+                // The first generation of version 2 ends at LOW.
+                if (k>LOW && !slot.has(KEYS[k])) {
+                    next[i][k]=initial(i<2,k);
+                    continue;
+                }
                 Object raw=slot.get(KEYS[k]);
                 if (!(raw instanceof Integer) || (int)raw<MIN[k] || (int)raw>MAX[k]) throw new JSONException(KEYS[k]);
                 next[i][k]=(int)raw;

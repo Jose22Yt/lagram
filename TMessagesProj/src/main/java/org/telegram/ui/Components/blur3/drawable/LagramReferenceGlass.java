@@ -33,7 +33,7 @@ public final class LagramReferenceGlass {
         return matte == null ? 0 : matte.getByteCount();
     }
     private int w, h;
-    private float density;
+    private float density, radiusX, radiusY, exponent;
     private boolean dark;
     private float cardRadius;
 
@@ -56,7 +56,7 @@ public final class LagramReferenceGlass {
                 && matteWidth==w && matteHeight==h && matteDensity==scale && matteDark==night
                 && matteCardRadius==cardRadius;
         if(sameMatte) for(int i=0;i<next.length;i++) {
-            if(i!=BLUR && i!=SAT && settings[i]!=next[i]) {sameMatte=false;break;}
+            if(i!=BLUR && i!=SAT && (i<BEND || i==INNER) && settings[i]!=next[i]) {sameMatte=false;break;}
         }
         settings=next;
         if(sameMatte)return;
@@ -65,6 +65,9 @@ public final class LagramReferenceGlass {
         double cap=circle?h*.5:Math.min(h*.5,limit);
         double rx=Math.min(w*.5,cap*(circle?1:1+(settings[ROUND]-50)*.016));
         double ry=Math.min(cap,rx);
+        radiusX=(float)rx;
+        radiusY=(float)ry;
+        exponent=circle?2:2+(100-settings[CURVE])*.024f;
         rect.set(0,0,w,h);
         clip.rewind();
         if(circle || settings[CURVE]==100) {
@@ -83,7 +86,7 @@ public final class LagramReferenceGlass {
         }
         float ratio=Math.min(1f,Math.min(1536f/w,384f/h));
         int tw=Math.max(1,Math.round(w*ratio)),th=Math.max(1,Math.round(h*ratio));
-        StudioMatte texture=new StudioMatte(tw,th,rx*tw/w,ry*th/h,night,circle,settings);
+        StudioMatte texture=new StudioMatte(tw,th,rx*tw/w,ry*th/h,night,circle,settings,scale/1.5*th/h);
         matte=Bitmap.createBitmap(texture.render(),tw,th,Bitmap.Config.ARGB_8888);
     }
     private int matteWidth,matteHeight;
@@ -102,7 +105,7 @@ public final class LagramReferenceGlass {
     void record(Rect b, float scale, boolean night, boolean top, GlassSource source, float dx, float dy) {
         prepare(b,scale,night,top);
         if (gpu == null) gpu = new Gpu();
-        gpu.record(w,h,scale,settings[BLUR],settings[SAT],source,b.left+dx,b.top+dy);
+        gpu.record(w,h,scale,settings,source,b.left+dx,b.top+dy,matte,radiusX,radiusY,exponent);
     }
 
     boolean ready() {
@@ -136,7 +139,9 @@ public final class LagramReferenceGlass {
                 c.drawRenderNode(gpu.node);
                 c.translate(gpu.pad,gpu.pad);
             }
-            c.drawBitmap(matte, null, rect, skin);
+            if (fallback!=null || !ready() || !gpu.composite) {
+                c.drawBitmap(matte, null, rect, skin);
+            }
         } finally {
             c.restoreToCount(save);
         }
@@ -146,9 +151,15 @@ public final class LagramReferenceGlass {
     private static final class Gpu {
         final RenderNode node = new RenderNode("Lagram Chat Blur");
         int pad;
+        boolean composite;
+        private int[] previous;
+        private Bitmap texture;
+        private RenderEffect baseEffect;
         float last;
         int blurLevel=-1, saturation=-1;
-        void record(int w,int h,float scale,int level,int sat,GlassSource src,float x,float y) {
+        void record(int w,int h,float scale,int[] values,GlassSource src,float x,float y,
+                    Bitmap matte,float rx,float ry,float power) {
+            int level=values[BLUR],sat=values[SAT];
             if (scale != last || blurLevel != level || saturation != sat) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
                 float sigma = level * .15f * scale / 1.5f;
@@ -158,9 +169,25 @@ public final class LagramReferenceGlass {
                 ColorMatrix matrix = new ColorMatrix();
                 matrix.setSaturation(sat/100f);
                 RenderEffect effect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
-                node.setRenderEffect(level==0 ? RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix)) : effect);
+                baseEffect=level==0 ? RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix)) : effect;
                 last = scale;
                 blurLevel=level; saturation=sat;
+            }
+            if(previous!=values || texture!=matte){
+                previous=values;
+                texture=matte;
+                composite=false;
+                RenderEffect result=baseEffect;
+                if(Build.VERSION.SDK_INT>=33 && (values[BEND]!=0 || values[ZOOM]!=100 ||
+                        values[WARP]!=0 || values[LATERAL]!=0 || values[ADAPT]!=0)) {
+                    try {
+                        result=Lens.compose(baseEffect,values,w,h,pad,scale,rx,ry,power,matte);
+                        composite=values[ADAPT]!=0;
+                    } catch (IllegalArgumentException unsupportedShader) {
+                        android.util.Log.w("Studio06","Using standard blur",unsupportedShader);
+                    }
+                }
+                node.setRenderEffect(result);
             }
             x -= pad;
             y -= pad;
@@ -172,6 +199,50 @@ public final class LagramReferenceGlass {
             } finally {
                 node.endRecording();
             }
+        }
+    }
+
+    // Sample only the captured background. The view draws text and icons after the surface.
+    @RequiresApi(33)
+    static final class Lens {
+        private static final String SOURCE =
+                "uniform shader scene; uniform shader coating;"+
+                "uniform float4 geometry; uniform float4 optics; uniform float4 lighting;"+
+                "uniform float2 texScale;"+
+                "half4 main(float2 xy) {"+
+                " float2 r=geometry.xy, cap=geometry.zw;"+
+                " float2 c=r+lighting.x, a=xy-c;"+
+                " float2 n=sign(a)*max(abs(a)-r+cap,float2(0.0))/cap;"+
+                " float2 u=pow(abs(n),float2(lighting.y));"+
+                " float q=min(1.0,pow(u.x+u.y,1.0/lighting.y));"+
+                " float edge=max(0.0,1.0-(1.0-q)/0.32);"+
+                " float2 pos=c+a*optics.y-n*(optics.x*(0.42+0.58*q)+optics.z*edge*edge);"+
+                " pos.x-=a.x*lighting.z;"+
+                " half4 bg=scene.eval(pos);"+
+                " if(optics.w>0.0){"+
+                "   float v=min(1.0,abs(a.x)/r.x);"+
+                "   float2 dx=float2(optics.w,0.0), dy=dx.yx;"+
+                "   half4 soft=bg*0.25+(scene.eval(pos+dx)+scene.eval(pos-dx)+scene.eval(pos+dy)+scene.eval(pos-dy))*0.125;"+
+                "   soft+=(scene.eval(pos+dx+dy)+scene.eval(pos-dx-dy)+scene.eval(pos+dx-dy)+scene.eval(pos-dx+dy))*0.0625;"+
+                "   bg=mix(bg,soft,v*v);"+
+                " }"+
+                " if(lighting.w<=0.0) return bg;"+
+                " half4 mat=coating.eval((xy-lighting.x)*texScale);"+
+                " float luma=dot(bg.rgb,half3(0.213,0.715,0.072));"+
+                " mat*=1.0-lighting.w*(1.0-abs(luma-tone));"+
+                " return mat+(1.0-mat.a)*bg;"+
+                "}";
+        static RenderEffect compose(RenderEffect base,int[] p,int w,int h,int pad,float density,
+                                    float rx,float ry,float power,Bitmap matte) {
+            RuntimeShader shader=new RuntimeShader("uniform float tone;"+SOURCE);
+            float unit=density/1.5f;
+            shader.setFloatUniform("geometry",w*.5f,h*.5f,rx,ry);
+            shader.setFloatUniform("optics",p[BEND]*.105f*unit,100f/p[ZOOM],p[WARP]*.145f*unit,p[LATERAL]*.12f*unit);
+            shader.setFloatUniform("lighting",pad,power,p[BEND]*.00065f,p[ADAPT]*.006f);
+            shader.setFloatUniform("tone",Math.max(0,Math.min(255,p[TONE]+p[LUM]))/255f);
+            shader.setFloatUniform("texScale",matte.getWidth()/(float)w,matte.getHeight()/(float)h);
+            shader.setInputShader("coating",new BitmapShader(matte,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
+            return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader,"scene"),base);
         }
     }
 }
