@@ -32,7 +32,7 @@ import org.telegram.ui.ActionBar.Theme;
  * Official Material 3 Expressive (Android 16/17) + optional Monet Dynamic Color engine for Lagram,
  * active when {@link org.telegram.messenger.LagramConfig#materialExpressiveStyleEnabled} is enabled.
  * Provides full M3 tonal roles, WCAG >= 4.6:1 container contrast enforcement, tonal elevation
- * without universal borders, true AMOLED stepping, and zero-allocation 120Hz rendering.
+ * with crisp 1dp outlineVariant perimeter definition, true AMOLED stepping, and zero-allocation 120Hz rendering.
  */
 public final class LagramMaterial3Expressive {
 
@@ -523,26 +523,26 @@ public final class LagramMaterial3Expressive {
         fillPaint.setAlpha(Math.round(255f * clampedAlpha));
         canvas.drawPath(tmpPath, fillPaint);
 
-        if (role == PearlV4.FIELD) {
-            final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-            final float halfStroke = strokeW * 0.5f;
-            if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-                strokeRect.set(
-                        body.left + halfStroke,
-                        body.top + halfStroke,
-                        body.right - halfStroke,
-                        body.bottom - halfStroke
-                );
-                for (int i = 0; i < 8; i++) {
-                    tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
-                }
-                tmpPath.rewind();
-                tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
-                strokePaint.setStrokeWidth(strokeW);
-                strokePaint.setColor(outlineVariant);
-                strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
-                canvas.drawPath(tmpPath, strokePaint);
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float halfStroke = strokeW * 0.5f;
+        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+            strokeRect.set(
+                    body.left + halfStroke,
+                    body.top + halfStroke,
+                    body.right - halfStroke,
+                    body.bottom - halfStroke
+            );
+            for (int i = 0; i < 8; i++) {
+                tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
             }
+            tmpPath.rewind();
+            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
+            strokePaint.setStrokeCap(Paint.Cap.BUTT);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setColor(outlineVariant);
+            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            canvas.drawPath(tmpPath, strokePaint);
         }
     }
 
@@ -558,22 +558,22 @@ public final class LagramMaterial3Expressive {
         fillPaint.setAlpha(Math.round(255f * clampedAlpha));
         canvas.drawRoundRect(body, radius, radius, fillPaint);
 
-        if (role == PearlV4.FIELD) {
-            final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-            final float halfStroke = strokeW * 0.5f;
-            if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-                strokeRect.set(
-                        body.left + halfStroke,
-                        body.top + halfStroke,
-                        body.right - halfStroke,
-                        body.bottom - halfStroke
-                );
-                final float innerR = Math.max(0f, radius - halfStroke);
-                strokePaint.setStrokeWidth(strokeW);
-                strokePaint.setColor(outlineVariant);
-                strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
-                canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
-            }
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float halfStroke = strokeW * 0.5f;
+        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+            strokeRect.set(
+                    body.left + halfStroke,
+                    body.top + halfStroke,
+                    body.right - halfStroke,
+                    body.bottom - halfStroke
+            );
+            final float innerR = Math.max(0f, radius - halfStroke);
+            strokePaint.setStrokeCap(Paint.Cap.BUTT);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setColor(outlineVariant);
+            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
         }
     }
 
