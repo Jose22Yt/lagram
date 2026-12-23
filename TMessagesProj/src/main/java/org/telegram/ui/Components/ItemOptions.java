@@ -1386,6 +1386,7 @@ public class ItemOptions {
             BlurredBackgroundDrawable bg = factory.create(linearLayout, multiwindow)
                 .setColorProvider(colorProvider);
             bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            bg.setReferenceCard();
             linearLayout.setBackground(bg);
         }
         return this;
@@ -1399,6 +1400,7 @@ public class ItemOptions {
                 .setHasPadding(true)
                 .setRadius(dp(12));
             bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            bg.setReferenceCard();
             layout.setBackground(bg);
         }
         return this;
@@ -1856,6 +1858,7 @@ public class ItemOptions {
                 .setHasPadding(true)
                 .setRadius(glassRadius);
             bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            bg.setReferenceCard();
             if (menuGlassShadowAlpha >= 0) bg.setShadowAlpha(menuGlassShadowAlpha);
             menuGlassBg = bg;
 
@@ -1874,6 +1877,7 @@ public class ItemOptions {
                         .setHasPadding(true)
                         .setRadius(glassRadius);
                     ib.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+                    ib.setReferenceCard();
                     if (menuGlassShadowAlpha >= 0) ib.setShadowAlpha(menuGlassShadowAlpha);
                     ib.setSourceOffset(ox + island.getLeft(), oy + island.getTop());
                     island.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, obm) -> ib.setSourceOffset(ox + l, oy + t));
@@ -2899,6 +2903,7 @@ public class ItemOptions {
                 .setHasPadding(true)
                 .setRadius(dp(11));
             scrimGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            scrimGlass.setReferenceCard();
         }
         GiftSheet.GiftCell.getCardRect(scrimGlassRect, w, h);
         scrimGlass.setBounds(

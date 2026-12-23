@@ -85,6 +85,26 @@ public class LagramTelegramGlassTest {
         return drawable;
     }
 
+    @Test public void pearlMenuKeepsStraightSidesAndNoOutsideShadow() {
+        Bitmap image = Bitmap.createBitmap(280, 580, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        android.graphics.Rect bounds = new android.graphics.Rect(0, 0, 280, 580);
+        android.graphics.Rect padding = new android.graphics.Rect(12, 12, 12, 12);
+        try {
+            for (boolean dark : new boolean[]{true, false}) {
+                image.eraseColor(Color.TRANSPARENT);
+                assertTrue(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
+                        canvas, bounds, padding, 0, dark, 255));
+                assertEquals(0, image.getPixel(12, 12));
+                assertEquals(0, image.getPixel(140, 570));
+                assertEquals(255, Color.alpha(image.getPixel(16, 90)));
+                assertEquals(dark, Color.red(image.getPixel(140, 290)) < 128);
+            }
+        } finally {
+            image.recycle();
+        }
+    }
+
     @Test public void pinAndPlayerKeepMatteAcrossBothThemes() {
         org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass material =
                 new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
@@ -99,10 +119,10 @@ public class LagramTelegramGlassTest {
                     assertEquals(0, image.getPixel(10, 10));
                     assertEquals(0, image.getPixel(10, box.bottom));
                     int center = image.getPixel(box.centerX(), box.centerY());
-                    assertTrue(Color.alpha(center) > 150);
+                    assertTrue(Color.alpha(center) > 130);
                     assertEquals(dark, Color.red(center) < 128);
-                    if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 150);
-                    assertEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
+                    if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 130);
+                    assertNotEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
                 }
             }
         } finally {

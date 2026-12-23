@@ -303,6 +303,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float a = Math.max(0f, Math.min(1f, alpha));
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        if (LagramConfig.isPearlV4DefaultStyle() && pillStyle != LagramConfig.MAIN_TABS_PILL_OUTLINE) {
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, rect, isDark, a);
+            return;
+        }
         final int resolvedAccent = accentColor != 0 ? accentColor : m3.m3Accent(isDark);
         if (pillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
             fillPaint.setShader(null);
@@ -432,26 +436,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     final float gapX = dpf2(3f);
                     final float gapY = dpf2(3f);
                     tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
-                    final float pillR = tmpRectF.height() * 0.5f;
-                    final float lensAlpha = clampedSel * MathUtils.clamp(attachScale, 0f, 1f);
-                    lagramPillFillPaint.setShader(null);
-                    final int lensBase = lagramPillAccentTint
-                            ? m3.m3Accent(isDark)
-                            : (isDark ? Color.WHITE : m3.m3Accent(false));
-                    final float lensBaseAlpha = lagramPillAccentTint
-                            ? (isDark ? 56f : 44f)
-                            : (isDark ? 44f : 34f);
-                    lagramPillFillPaint.setColor(ColorUtils.setAlphaComponent(
-                            lensBase,
-                            Math.round(lensBaseAlpha * lensAlpha)
-                    ));
-                    canvas.drawRoundRect(tmpRectF, pillR, pillR, lagramPillFillPaint);
-                    if (lagramPillGlass) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                                canvas, tmpRectF, pillR, pillR,
-                                lagramPillAccentTint ? m3.m3Accent(isDark) : 0,
-                                isDark, lensAlpha * 0.88f);
-                    }
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                            canvas, tmpRectF, isDark, clampedSel * MathUtils.clamp(attachScale, 0f, 1f));
                 }
             } else {
                 final float gapX = dpf2(2.2f);
@@ -654,7 +640,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean isM3Connected = lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
                 && !LagramConfig.isPearlV4DefaultStyle();
-        final boolean hasOpaqueFilledPill = lagramCustomStyle && (
+        final boolean hasOpaqueFilledPill = lagramCustomStyle && !LagramConfig.isPearlV4DefaultStyle() && (
                 lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
                         || isM3Connected
         );

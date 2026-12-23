@@ -192,7 +192,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             hintView.setTextColor(contentColor);
         }
 
-        solidBackground.setColor(surfaceColor);
+        solidBackground.setColor(isPearl ? android.graphics.Color.TRANSPARENT : surfaceColor);
         solidBackground.setStroke(0, 0);
         applyConnectedRadii(cornerMorphProgress);
         android.graphics.drawable.Drawable desired = isPearl && searchGlass != null ? searchGlass : solidBackground;
@@ -208,13 +208,11 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     @Override
     protected void dispatchDraw(android.graphics.Canvas canvas) {
-        super.dispatchDraw(canvas);
-        if (searchGlass == null && !suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
-            final float r = getHeight() * 0.5f;
+        if (searchGlass == null && !suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                    canvas, AndroidUtilities.rectTmp, r, r, lastBgColor, lastIsDark, 1f);
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, AndroidUtilities.rectTmp, lastIsDark, 1f);
         }
+        super.dispatchDraw(canvas);
     }
 
     public boolean isPressedDown() {

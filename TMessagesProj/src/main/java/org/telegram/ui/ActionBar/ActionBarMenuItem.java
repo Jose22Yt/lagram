@@ -503,6 +503,7 @@ public class ActionBarMenuItem extends FrameLayout {
                     .setRadius(dp(12))
                     .setPadding(dp(8));
             bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            bg.setReferenceCard();
             popupLayout.setBackground(bg);
         }
 
@@ -845,6 +846,7 @@ public class ActionBarMenuItem extends FrameLayout {
                     .setRadius(dp(12))
                     .setPadding(dp(8));
             bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            bg.setReferenceCard();
             popupLayout.setBackground(bg);
         }
     }
@@ -997,6 +999,7 @@ public class ActionBarMenuItem extends FrameLayout {
                         .setPadding(dp(8))
                         .setHasPadding(true);
                     bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+                    bg.setReferenceCard();
                     frameLayout.setBackground(bg);
                 } else {
                     Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert2).mutate();

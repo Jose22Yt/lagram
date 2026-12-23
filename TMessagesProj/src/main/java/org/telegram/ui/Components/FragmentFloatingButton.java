@@ -167,7 +167,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
                     }
                 });
-                setTranslationZ(dp(3));
+                setTranslationZ(isPearl ? 0 : dp(3));
                 setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
             } else if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                 themedBackgroundColor = color;
@@ -179,7 +179,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             invalidate();
         } else {
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            final int iconColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
+            final int iconColor = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurface(isDark)
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
@@ -187,7 +189,8 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             }
             progressView.setProgressColor(iconColor);
             final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-            final int color = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
+            final int color = isPearl ? Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
             final int pressedColor = androidx.core.graphics.ColorUtils.blendARGB(color, isDark ? 0xFFFFFFFF : 0xFF000000, 0.14f);
             final boolean styleChanged = themedM3Active != !isPearl;
             if ((!themedM3Active && !isPearl) || styleChanged || !recolorBackground) {
@@ -203,7 +206,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
                     }
                 });
-                setTranslationZ(dp(4));
+                setTranslationZ(isPearl ? 0 : dp(4));
                 setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
             } else if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                 themedBackgroundColor = color;
@@ -217,15 +220,12 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
     @Override
     protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
-        super.dispatchDraw(canvas);
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
-            final float r = Math.min(getWidth(), getHeight()) * 0.5f;
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, r, r, themedBackgroundColor,
-                    isSubButton ? isDark : true, 1f);
+            boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
         }
+        super.dispatchDraw(canvas);
     }
 
     public static final int SIZE = 48;

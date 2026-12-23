@@ -5,7 +5,7 @@ import android.os.Build;
 import androidx.annotation.RequiresApi;
 import org.telegram.utils.glass.source.GlassSource;
 
-/** Cached material for separated chat surfaces only. Dimensions are physical pixels. */
+/** Cached material for Lagram pills, round buttons and menu cards. Dimensions are physical pixels. */
 public final class LagramReferenceGlass {
     /** For surfaces with a flat local background, e.g. queue rows without a capture host. */
     public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha) {
@@ -26,36 +26,76 @@ public final class LagramReferenceGlass {
     private final RectF rect = new RectF();
     private final Path clip = new Path();
     private Bitmap matte;
+
+    int textureBytes() {
+        return matte == null ? 0 : matte.getByteCount();
+    }
     private int w, h;
     private float density;
     private boolean dark;
+    private float cardRadius;
+
+    // Tall menus may be narrower than their height. Never turn a menu into an oval.
+    void setCardRadius(float radius) {
+        if (cardRadius != radius) {
+            cardRadius = radius;
+            w = -1;
+        }
+    }
     private Gpu gpu;
 
-    // Same normalized pixel centres and smoothstep as the 588x1280 canvas.
+    // Style 06 samples pixel centres. PearlV4 is asymmetric on both axes.
     static int pixel(int x, int y, int width, int height, boolean night, boolean circle) {
-        double r = height * .5;
-        double rx = Math.min(width * .5, circle ? r : r * (1 + (ROUNDNESS - 50) * .016));
-        double ry = Math.min(r, rx);
-        double ny = -Math.max(0, Math.abs(y + .5 - r) - (r - ry)) / ry;
-        double nx = Math.max(0, Math.abs(x + .5 - width * .5) - (width * .5 - rx)) / rx;
-        double d = Math.max(0, 1 - Math.hypot(nx, ny)), u = -ny;
-        double t = Math.min(1, Math.min(x + .5, width - x - .5) / Math.min(width * .5, 2.65 * r));
-        double fade = circle ? 1 : t * t * (3 - 2 * t);
-        double sky = Math.pow(u, 1.25) * (69 * fade * Math.exp(-d / .031)
-                + 15 * (.24 + .76 * fade) * Math.exp(-d / .145));
-        if (!night) {
-            double shine = Math.min(1, sky / 57);
-            double tone = 237 + 5 * u + 14 * shine - 10 * (1 - u) * Math.exp(-d / .13);
-            return Color.argb(byteValue(191 + 60 * shine), byteValue(tone), byteValue(tone + 1), byteValue(tone - 1));
+        return pixel(x, y, width, height, night, circle, height * .5);
+    }
+
+    private static double gaussian(double x) {
+        return Math.exp(-x * x);
+    }
+
+    private static int pixel(int x, int y, int width, int height, boolean night, boolean circle, double cap) {
+        double hw = width * .5, hh = height * .5;
+        double rx = Math.min(hw, cap * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016));
+        double ry = Math.min(cap, rx);
+        double px = x + .5 - hw, py = y + .5 - hh;
+        double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx);
+        double dy = Math.max(0, Math.abs(py) - (hh - ry));
+        double distance = Math.sqrt(dx * dx + dy * dy);
+        double coverage = Math.min(1, .5 + (ry - distance));
+        if (coverage <= 0) return 0;
+        double depth = Math.max(0, ry - distance) * (62.5 / ry);
+        double t = (py + hh) / height;
+        double top = py < 0 ? dy / Math.max(distance, .01) : 0;
+        double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
+        double level, alpha;
+        if (night) {
+            level = 76 - 12 * t - 4 * t * t;
+            alpha = .625 + .075 * t;
+            if (depth <= 22) {
+                double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
+                level += 76 * spec - 6 * gaussian(depth / 9) * (1 - top);
+                alpha = .625 + .155 * Math.min(1, spec) + .075 * t;
+            }
+            double out = alpha + .12 * (1 - alpha);
+            double scale = alpha / out;
+            int gray = byteValue(level * scale);
+            return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((level + 1.3) * scale));
         }
-        double base = 68.4 - 6.9 * ny - 7.2 * Math.exp(-d / .18) * (1 - u);
-        double opacity = .72 + .22 * Math.min(1, sky / 55);
-        int tone = (int)Math.round((base + sky - 25 * (1 - opacity)) / opacity);
-        return Color.argb((int)Math.round(opacity * 255), tone, tone, tone + 2);
+        level = 246 - 7 * t - 3 * t * t;
+        alpha = .54 + .04 * t;
+        if (depth <= 22) {
+            double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
+            double edge = gaussian(depth / 1.5);
+            level += 20 * spec - 8 * gaussian((depth - 2) / 9.5) * (1 - top)
+                    - 24 * edge * (.62 + .38 * (1 - top));
+            alpha = .54 + .2 * Math.min(1, spec) + .04 * t + .14 * edge;
+        }
+        return Color.argb(byteValue(255 * coverage * alpha), byteValue(level - .8),
+                byteValue(level), byteValue(level + 1.5));
     }
 
     private static int byteValue(double v) {
-        return Math.max(0, Math.min(255, (int)Math.rint(v)));
+        return Math.max(0, Math.min(255, (int)Math.round(v)));
     }
 
     private void prepare(Rect bounds, float scale, boolean night, boolean top) {
@@ -64,27 +104,31 @@ public final class LagramReferenceGlass {
         h = bounds.height();
         dark = night;
         density = scale;
-        boolean circle = w <= h + scale * 2 / 1.5f;
+        boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
         // Keep space for the text when a pin and the player share a tall panel.
-        float ry = circle ? h / 2f : Math.min(h / 2f, 26f * scale);
+        float limit = cardRadius > 0 ? cardRadius : 26f * scale;
+        float ry = circle ? h / 2f : Math.min(h / 2f, limit);
         float rx = Math.min(w / 2f, ry * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016f));
         rect.set(0, 0, w, h);
         clip.rewind();
         clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
-        // Cap the texture size for expanded multiline fields. Mirror both axes.
+        // Cap the texture size for expanded multiline fields and menus.
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
         int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
-        int profile = Math.min(th, Math.max(2, Math.round(ry * 2 * ratio)));
+        double cap = circle ? th * .5 : Math.min(th * .5, (double)limit * ratio);
         int[] colors = new int[tw * th];
-        for (int y = 0; y < (th + 1) / 2; y++) {
-            // The straight section has constant coverage beyond both shoulders.
-            int limit = Math.min((tw + 1) / 2, (int)Math.ceil(1.325 * profile) + 1);
-            for (int x = 0; x < limit; x++) {
-                int argb = pixel(x, Math.min(y, (profile - 1) / 2), tw, profile, night, circle);
-                colors[y * tw + x] = colors[y * tw + tw - 1 - x] = argb;
+        int shoulder = Math.min(tw / 2, (int)Math.ceil(cap * 1.048));
+        for (int y = 0; y < th; y++) {
+            // Only the upper reflection has horizontal bias across the straight run.
+            boolean flat = y >= th / 2 || y + .5 > cap * 22 / 62.5;
+            for (int x = 0; x < tw; x++) {
+                int color = pixel(x, y, tw, th, night, circle, cap);
+                colors[y * tw + x] = color;
+                if (flat && x == shoulder && tw > 2 * shoulder + 1) {
+                    java.util.Arrays.fill(colors, y * tw + x, (y + 1) * tw - shoulder, color);
+                    x = tw - shoulder - 1;
+                }
             }
-            if (tw > 2 * limit) java.util.Arrays.fill(colors, y * tw + limit, (y + 1) * tw - limit, colors[y * tw + limit - 1]);
-            System.arraycopy(colors, y * tw, colors, (th - 1 - y) * tw, tw);
         }
         matte = Bitmap.createBitmap(colors, tw, th, Bitmap.Config.ARGB_8888);
     }
@@ -114,7 +158,8 @@ public final class LagramReferenceGlass {
             c.translate(b.left,b.top);
             if (alpha < 255) c.saveLayerAlpha(0,0,w,h,alpha);
             c.clipPath(clip);
-            c.drawColor(dark ? 0xff100f18 : 0xffbbcfaa);
+            c.drawColor(cardRadius > 0 ? (dark ? 0xff16161a : 0xfffafafa)
+                    : (dark ? 0xff100f18 : 0xffbbcfaa));
             if (fallback != null) {
                 int inner = c.save();
                 float x = b.left+dx, y = b.top+dy;
@@ -146,7 +191,7 @@ public final class LagramReferenceGlass {
                 pad = (int)Math.ceil(sigma * 3);
                 RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
                 ColorMatrix matrix = new ColorMatrix();
-                matrix.setSaturation(dark ? .57f : .92f);
+                matrix.setSaturation(1.30f);
                 RenderEffect effect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
                 node.setRenderEffect(effect);
                 last = scale;

@@ -23,17 +23,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.ui.ActionBar.Theme;
 
-/**
- * Ultra-lightweight, auto-adaptive PearlV4 Liquid Rim Lite engine for Lagram's native default UI.
- * <p>
- * Performance contract (120 FPS, lighter than official Telegram):
- * - Zero AGSL / RuntimeShader compilation or per-frame GPU shader passes.
- * - Zero procedural bitmap allocations and zero per-frame Paint/Path/Shader allocations.
- * - Reuses Telegram's single shared downscaled blur pass on floating pills/orbs/popups and paints
- *   only a cached 1px continuous 155-degree optical specular rim + adaptive background-tinted veil.
- * - Zero blur on scrollable cards (Home chats, Profile info, Settings): draws only adaptive card
- *   surface + hairline 1px continuous optical rim.
- */
+/** Fixed PearlV4 material on floating controls, lightweight rims on scrolling list cards. */
 public final class PearlV4 {
     public static final int CONTROL = 1, FIELD = 2, CLIP = 3, MIC = 4, STICKER = 5;
 
@@ -50,7 +40,32 @@ public final class PearlV4 {
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect localBounds = new Rect();
+    private final LagramReferenceGlass menu = new LagramReferenceGlass();
+    // Shared UI-thread cache for tab and profile chips. Limit by byte count, not view count.
+    private final android.util.LruCache<Long, LagramReferenceGlass> chips =
+            new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
+                @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
+                    return value.textureBytes();
+                }
+            };
+
+    public void drawChip(Canvas canvas, RectF body, boolean night, float opacity) {
+        if (body.isEmpty() || opacity <= 0f) return;
+        int width = Math.max(1, Math.round(body.width()));
+        int height = Math.max(1, Math.round(body.height()));
+        long key = ((long)width << 32) | ((long)height << 1) | (night ? 1L : 0L);
+        LagramReferenceGlass chip = chips.get(key);
+        boolean missing = chip == null;
+        if (missing) chip = new LagramReferenceGlass();
+        localBounds.set(0, 0, width, height);
+        int save = canvas.save();
+        canvas.translate(body.left, body.top);
+        canvas.scale(body.width() / width, body.height() / height);
+        chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night, Math.min(255, Math.round(255 * opacity)));
+        canvas.restoreToCount(save);
+        if (missing && chip.textureBytes() > 0) chips.put(key, chip);
+    }
     private final RectF strokeRect = new RectF();
     private final RectF popupRect = new RectF();
     private final Path tmpPath = new Path();
@@ -95,6 +110,7 @@ public final class PearlV4 {
     private int iconColor;
 
     public static void clearCache() {
+        SHARED.chips.evictAll();
         SHARED.invalidateCache();
         LagramMaterial3Expressive.clearCache();
     }
@@ -118,7 +134,7 @@ public final class PearlV4 {
         iconPaint.setStrokeJoin(Paint.Join.ROUND);
         fillPaint.setStyle(Paint.Style.FILL);
         rimPaint.setStyle(Paint.Style.STROKE);
-        shadowPaint.setStyle(Paint.Style.FILL);
+
     }
 
     private static int safeThemeColor(int key, int fallback) {
@@ -433,27 +449,9 @@ public final class PearlV4 {
         if (popupRect.width() < 4f || popupRect.height() < 4f) {
             return false;
         }
-        final float aFrac = Math.max(0f, Math.min(1f, alpha / 255f));
-        final float radius = Math.min(AndroidUtilities.dpf2(22f), Math.min(popupRect.width(), popupRect.height()) * 0.5f);
-
-        // Soft 2-layer ambient shadow (progressive falloff without hard bottom edge or blur filter cost)
-        final int baseRgb = night ? 0x000000 : 0x0F172A;
-        shadowPaint.setColor((Math.round((night ? 22f : 12f) * aFrac) << 24) | baseRgb);
-        strokeRect.set(popupRect);
-        strokeRect.inset(-AndroidUtilities.dpf2(2f), -AndroidUtilities.dpf2(1f));
-        strokeRect.offset(0f, AndroidUtilities.dpf2(4f));
-        canvas.drawRoundRect(strokeRect, radius + AndroidUtilities.dpf2(2f), radius + AndroidUtilities.dpf2(2f), shadowPaint);
-
-        shadowPaint.setColor((Math.round((night ? 36f : 18f) * aFrac) << 24) | baseRgb);
-        strokeRect.set(popupRect);
-        strokeRect.offset(0f, AndroidUtilities.dpf2(1.5f));
-        canvas.drawRoundRect(strokeRect, radius, radius, shadowPaint);
-
-        fillPaint.setColor(popupFillColor);
-        fillPaint.setAlpha(Math.round(Color.alpha(popupFillColor) * aFrac));
-        canvas.drawRoundRect(popupRect, radius, radius, fillPaint);
-
-        drawContinuousRim(canvas, popupRect, null, radius, rimC0, rimC1, rimC2, rimC3, aFrac);
+        popupRect.round(localBounds);
+        menu.setCardRadius(AndroidUtilities.dpf2(22f));
+        menu.draw(canvas, localBounds, AndroidUtilities.density, night, false, null, 0f, 0f, alpha);
         return true;
     }
 

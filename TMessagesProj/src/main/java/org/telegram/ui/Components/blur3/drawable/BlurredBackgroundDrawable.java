@@ -982,6 +982,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private LagramReferenceGlass referenceGlass;
     private boolean referencePanel;
+    private boolean referenceCard;
+
+    public void setReferenceCard() {
+        referenceCard = true;
+        invalidateSelf();
+    }
 
     /** The pin and compact player may occupy two rows in one registered capture. */
     public void setReferencePanel() {
@@ -1193,12 +1199,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
         if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
-                && (referencePanel || labRole == PearlV4.FIELD
+                && (referencePanel || referenceCard || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
                 || (boundProps.body.height() <= dp(68)
                 && boundProps.radii[0] >= Math.min(boundProps.body.height(), boundProps.body.width()) * .35f))) {
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+            referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
             Rect box = boundProps.boundsWithPadding;
             boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
