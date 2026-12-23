@@ -144,7 +144,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean m3CachedIsFirst = true;
     private boolean m3CachedIsLast = true;
     private int m3CachedParentCount = -1;
-    private int m3CachedWidth = -1;
+    private float m3CachedWidth = -1f;
     private final float[] m3ConnectedRadii = new float[8];
     private LinearGradient cachedPillGradient;
     private float cachedPillGradHeight = -1f;
