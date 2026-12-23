@@ -9326,6 +9326,7 @@ public class ChatActivity extends BaseFragment implements
             .setRadius(dp(18))
             .setPadding(dp(7));
         chatTopPanelGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, themeDelegate);
+        chatTopPanelGlass.setReferencePanel();
         topPanelLayout.setBlurredBackground(chatTopPanelGlass);
 
         if (chatMode == MODE_SEARCH) {

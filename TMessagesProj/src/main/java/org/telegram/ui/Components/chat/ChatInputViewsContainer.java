@@ -112,7 +112,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private final Runnable sendLiquidTick = this::stepSendLiquidPulse;
 
     public void triggerSendLiquidPulse(View rightButton, View emojiButton) {
-        if (!splitIntoThreePills || !drawInputBackground || blurredBackgroundDrawable == null
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() || !splitIntoThreePills || !drawInputBackground || blurredBackgroundDrawable == null
                 || !isAttachedToWindow()) {
             return;
         }

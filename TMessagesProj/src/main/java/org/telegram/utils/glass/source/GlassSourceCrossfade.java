@@ -69,6 +69,22 @@ public final class GlassSourceCrossfade implements GlassSource, BlurredBackgroun
         }
     }
 
+    @Override
+    public void drawReference(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
+        if (progress < 1f) {
+            from.drawReference(canvas, left, top, right, bottom);
+        }
+        if (progress > 0f) {
+            if (progress < 1f) {
+                canvas.saveLayerAlpha(left, top, right, bottom, (int) (0xFF * progress));
+            }
+            to.drawReference(canvas, left, top, right, bottom);
+            if (progress < 1f) {
+                canvas.restore();
+            }
+        }
+    }
+
     /* Downsampled, for the lens: the finer of the two, the other one is on its grid */
 
     @Nullable

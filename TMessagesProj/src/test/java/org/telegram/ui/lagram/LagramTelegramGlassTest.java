@@ -85,6 +85,31 @@ public class LagramTelegramGlassTest {
         return drawable;
     }
 
+    @Test public void pinAndPlayerKeepMatteAcrossBothThemes() {
+        org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass material =
+                new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+        Bitmap image = Bitmap.createBitmap(440, 140, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        try {
+            for (boolean dark : new boolean[]{true, false}) {
+                for (int width : new int[]{400, 74}) {
+                    image.eraseColor(Color.TRANSPARENT);
+                    android.graphics.Rect box = new android.graphics.Rect(10, 10, 10 + width, width == 400 ? 110 : 84);
+                    material.drawMatte(canvas, box, 1f, dark, 255);
+                    assertEquals(0, image.getPixel(10, 10));
+                    assertEquals(0, image.getPixel(10, box.bottom));
+                    int center = image.getPixel(box.centerX(), box.centerY());
+                    assertTrue(Color.alpha(center) > 150);
+                    assertEquals(dark, Color.red(center) < 128);
+                    if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 150);
+                    assertEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
+                }
+            }
+        } finally {
+            image.recycle();
+        }
+    }
+
     @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {
         GlassSourceColor frost = new GlassSourceColor();
         frost.setColor(Color.GREEN);

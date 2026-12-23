@@ -211,6 +211,18 @@ public class DownscaleScrollableNoiseSuppressor {
     }
 
     public boolean hasLostDisplayLists;
+    public void drawReference(Canvas canvas) {
+        for (int i = 0; i < rectRenderNodesCount; i++) {
+            SourcePart part = rectRenderNodes.get(i);
+            if (!part.renderNode.hasDisplayList()) continue;
+            int mark = canvas.save();
+            canvas.translate(part.position.left, part.position.top);
+            canvas.scale(k, k);
+            canvas.drawRenderNode(part.renderNode);
+            canvas.restoreToCount(mark);
+        }
+    }
+
     public void drawInline(Canvas canvas, int index) {
         final int a;
         if (!isLiquidGlassEnabled && simpleMode) {

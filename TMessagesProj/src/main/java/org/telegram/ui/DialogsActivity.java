@@ -4867,6 +4867,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             topPanelLayoutBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
 
             topPanelLayout.setPadding(dp(11), dp(21), dp(11), dp(21));
+            topPanelLayoutBackground.setReferencePanel();
             topPanelLayout.setBlurredBackground(topPanelLayoutBackground);
             topPanelLayout.setDefaultRadiusDp(communityId != 0 ? 18 : 24);
 

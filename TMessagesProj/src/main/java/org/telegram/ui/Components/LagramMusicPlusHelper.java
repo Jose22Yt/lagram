@@ -66,6 +66,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.PearlV4;
+import org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
@@ -158,6 +159,7 @@ public final class LagramMusicPlusHelper {
         private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final RectF edgeRect = new RectF();
+        private final LagramReferenceGlass matte = new LagramReferenceGlass();
         private final boolean isCircle;
         private final float radiusPx;
         private int drawAlpha = 255;
@@ -226,6 +228,10 @@ public final class LagramMusicPlusHelper {
             updateSurfaceColor();
             Rect b = getBounds();
             if (b.isEmpty() || drawAlpha <= 0) return;
+            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                matte.drawMatte(canvas, b, AndroidUtilities.density, isDarkSurface, drawAlpha);
+                return;
+            }
             rect.set(b);
             final float r = isCircle ? Math.min(rect.width(), rect.height()) / 2f
                     : Math.min(radiusPx, Math.min(rect.width(), rect.height()) / 2f);
@@ -1694,6 +1700,7 @@ public final class LagramMusicPlusHelper {
 
         private final class QueuePillDrawable extends Drawable {
             private final RectF body = new RectF();
+            private final LagramReferenceGlass matte = new LagramReferenceGlass();
             private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private boolean dark;
             private boolean active;
@@ -1713,7 +1720,11 @@ public final class LagramMusicPlusHelper {
                 if (b.isEmpty()) return;
                 body.set(b);
                 float radius = body.height() * 0.5f;
-                PearlV4.SHARED.draw(null, canvas, body, radius, PearlV4.CONTROL, dark, alpha);
+                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    matte.drawMatte(canvas, b, AndroidUtilities.density, dark, alpha);
+                } else {
+                    PearlV4.SHARED.draw(null, canvas, body, radius, PearlV4.CONTROL, dark, alpha);
+                }
                 if (active) {
                     activePaint.setColor(dark ? 0x28FFFFFF : 0x18000000);
                     if (alpha < 255) {

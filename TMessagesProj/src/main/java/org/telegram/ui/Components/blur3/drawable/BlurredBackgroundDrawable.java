@@ -981,6 +981,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     /* Liquid glass and the glass settings */
 
     private LagramReferenceGlass referenceGlass;
+    private boolean referencePanel;
+
+    /** The pin and compact player may occupy two rows in one registered capture. */
+    public void setReferencePanel() {
+        referencePanel = true;
+        invalidateSelf();
+    }
     private boolean headerGlass;
 
     public void setHeaderGlass(boolean header) {
@@ -1186,24 +1193,29 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
         // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
         if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
-                && (labRole == PearlV4.FIELD || (boundProps.body.height() <= dp(68)
+                && (referencePanel || labRole == PearlV4.FIELD
+                || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
+                    && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
+                || (boundProps.body.height() <= dp(68)
                 && boundProps.radii[0] >= Math.min(boundProps.body.height(), boundProps.body.width()) * .35f))) {
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
-            float shadow = shadowAlpha;
-            int originalShadowColor = shadowColor;
-            int layer = referenceGlass.begin(canvas, boundProps.body, night);
-            try {
-                shadowAlpha = 0f;
-                shadowColor = Color.TRANSPARENT;
-                impl.draw(canvas, drawn);
-            } finally {
-                shadowAlpha = shadow;
-                shadowColor = originalShadowColor;
-                if (layer >= 0) canvas.restoreToCount(layer);
+            Rect box = boundProps.boundsWithPadding;
+            boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
+                    && getGlassSettings().isBlurEnabled && glassSource != null;
+            if (live) {
+                try {
+                    referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
+                            getSourceOffsetX(), getSourceOffsetY());
+                } catch (RuntimeException failedCapture) {
+                    referenceGlass.discard();
+                    live = false;
+                }
+            } else {
+                referenceGlass.discard();
             }
-            referenceGlass.draw(canvas, boundProps.boundsWithPadding, boundProps.radii[0],
-                    dpf2(1), night, headerGlass, getAlpha());
+            referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
+                    getSourceOffsetX(), getSourceOffsetY(), getAlpha());
             return;
         }
         impl.draw(canvas, drawn);
