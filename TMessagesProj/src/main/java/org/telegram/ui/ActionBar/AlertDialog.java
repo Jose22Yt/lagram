@@ -1302,6 +1302,25 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
                     @Override
                     public void setTextColor(int color) {
+                        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                            final boolean isDarkBtn = resourcesProvider != null
+                                    ? resourcesProvider.isDark()
+                                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+                            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Btn =
+                                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                            final boolean isDestructive = android.graphics.Color.red(color) > 180
+                                    && android.graphics.Color.green(color) < 110
+                                    && android.graphics.Color.blue(color) < 110;
+                            final int fill = isDestructive ? m3Btn.error(isDarkBtn) : m3Btn.m3Accent(isDarkBtn);
+                            final int ink = isDestructive ? m3Btn.onError(isDarkBtn) : m3Btn.onM3Accent(isDarkBtn);
+                            final int pressed = androidx.core.graphics.ColorUtils.compositeColors(
+                                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.stateLayerColor(ink, 0.12f),
+                                    fill
+                            );
+                            super.setTextColor(ink);
+                            setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(20), fill, pressed));
+                            return;
+                        }
                         super.setTextColor(color);
                         setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
                     }

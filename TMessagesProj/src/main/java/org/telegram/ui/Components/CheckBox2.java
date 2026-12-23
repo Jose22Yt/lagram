@@ -57,6 +57,7 @@ public class CheckBox2 extends View {
     }
 
     public void setNum(int num) {
+        m3HasNumber = num >= 0;
         checkBoxBase.setNum(num);
     }
 

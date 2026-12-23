@@ -1582,34 +1582,39 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 m3Bg.setColor(m3Sheet.surfaceContainerLow(isDarkSheet));
                 final float topR = dp(28);
                 m3Bg.setCornerRadii(new float[]{topR, topR, topR, topR, 0f, 0f, 0f, 0f});
-                containerView.setBackgroundDrawable(m3Bg);
                 dimBehindAlpha = android.graphics.Color.alpha(m3Sheet.scrim());
-                if (canDismissWithSwipe() && !isFullscreen) {
-                    final int handleColor = androidx.core.graphics.ColorUtils.setAlphaComponent(m3Sheet.onSurfaceVariant(isDarkSheet), 102);
-                    final android.graphics.Paint handlePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                    handlePaint.setColor(handleColor);
-                    final android.graphics.RectF handleRect = new android.graphics.RectF();
-                    final android.graphics.drawable.Drawable m3WithHandle = new android.graphics.drawable.Drawable() {
-                        @Override
-                        public void draw(@NonNull android.graphics.Canvas canvas) {
-                            m3Bg.setBounds(getBounds());
-                            m3Bg.draw(canvas);
-                            final int w = getBounds().width();
-                            if (w > dp(40)) {
-                                final float hw = dp(32);
-                                final float hh = dp(4);
-                                final float cx = getBounds().left + w * 0.5f;
-                                final float top = getBounds().top + dp(10);
-                                handleRect.set(cx - hw * 0.5f, top, cx + hw * 0.5f, top + hh);
-                                canvas.drawRoundRect(handleRect, hh * 0.5f, hh * 0.5f, handlePaint);
-                            }
+                final boolean showHandle = canDismissWithSwipe() && !isFullscreen;
+                final int handleColor = androidx.core.graphics.ColorUtils.setAlphaComponent(m3Sheet.onSurfaceVariant(isDarkSheet), 102);
+                final android.graphics.Paint handlePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                handlePaint.setColor(handleColor);
+                final android.graphics.RectF handleRect = new android.graphics.RectF();
+                final android.graphics.drawable.Drawable m3SheetDrawable = new android.graphics.drawable.Drawable() {
+                    @Override
+                    public void draw(@NonNull android.graphics.Canvas canvas) {
+                        final android.graphics.Rect b = getBounds();
+                        final int l = b.left + backgroundPaddingLeft;
+                        final int t = b.top + backgroundPaddingTop;
+                        final int r = b.right - backgroundPaddingLeft;
+                        final int bt = b.bottom;
+                        if (r <= l || bt <= t) {
+                            return;
                         }
-                        @Override public void setAlpha(int alpha) { m3Bg.setAlpha(alpha); handlePaint.setAlpha(Math.round(102 * (alpha / 255f))); }
-                        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) { m3Bg.setColorFilter(colorFilter); }
-                        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-                    };
-                    containerView.setBackgroundDrawable(m3WithHandle);
-                }
+                        m3Bg.setBounds(l, t, r, bt);
+                        m3Bg.draw(canvas);
+                        if (showHandle && (r - l) > dp(40)) {
+                            final float hw = dp(32);
+                            final float hh = dp(4);
+                            final float cx = (l + r) * 0.5f;
+                            final float top = t + dp(8);
+                            handleRect.set(cx - hw * 0.5f, top, cx + hw * 0.5f, top + hh);
+                            canvas.drawRoundRect(handleRect, hh * 0.5f, hh * 0.5f, handlePaint);
+                        }
+                    }
+                    @Override public void setAlpha(int alpha) { m3Bg.setAlpha(alpha); handlePaint.setAlpha(Math.round(102 * (alpha / 255f))); }
+                    @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) { m3Bg.setColorFilter(colorFilter); }
+                    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                };
+                containerView.setBackgroundDrawable(m3SheetDrawable);
             } else {
                 containerView.setBackgroundDrawable(shadowDrawable);
             }

@@ -562,6 +562,8 @@ public final class LagramMaterial3Expressive {
             return;
         }
         strokeRect.set(body.left + half, body.top + half, body.right - half, body.bottom - half);
+        strokePaint.setStrokeCap(Paint.Cap.BUTT);
+        strokePaint.setStrokeJoin(Paint.Join.MITER);
         strokePaint.setStrokeWidth(strokeW);
         strokePaint.setColor(m3Primary);
         strokePaint.setAlpha(Math.round(218f * Math.max(0f, Math.min(1f, alpha / 255f))));
@@ -936,6 +938,8 @@ public final class LagramMaterial3Expressive {
         final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
         final float half = strokeW * 0.5f;
         strokeRect.set(l + half, t + half, r - half, b - half);
+        strokePaint.setStrokeCap(Paint.Cap.BUTT);
+        strokePaint.setStrokeJoin(Paint.Join.MITER);
         strokePaint.setStrokeWidth(strokeW);
         strokePaint.setColor(outlineVariant);
         strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
