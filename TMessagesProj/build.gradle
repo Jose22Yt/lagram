@@ -32,7 +32,10 @@ idea {
 }
 
 repositories {
-    mavenCentral()
+    // Resolve AndroidX from Google Maven without first probing Maven Central.
+    mavenCentral {
+        content { excludeGroupByRegex 'androidx[.].*' }
+    }
     google()
 }
 
