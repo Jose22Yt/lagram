@@ -1247,7 +1247,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 PearlV4.SHARED.drawLiquidRimOverlay(
                         canvas, boundProps.body, boundProps.radii, backgroundColor, PearlV4.CONTROL, isDarkPearl, getAlpha());
             } else {
+                // A centered stroke on an untinted surface must not bleed into the padding.
+                final int rimSave = canvas.save();
+                canvas.clipRect(boundProps.boundsWithPadding);
                 drawRim(canvas, getAlpha() / 255f);
+                canvas.restoreToCount(rimSave);
             }
         } else {
             drawRim(canvas, getAlpha() / 255f);
