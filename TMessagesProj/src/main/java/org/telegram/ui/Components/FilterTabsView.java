@@ -392,7 +392,7 @@ public class FilterTabsView extends FrameLayout {
         public void setPressed(boolean pressed) {
             final boolean wasPressed = isPressed();
             super.setPressed(pressed);
-            if (wasPressed != pressed) {
+            if (wasPressed != pressed && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
             }
         }
@@ -531,7 +531,8 @@ public class FilterTabsView extends FrameLayout {
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final boolean isM3ConnectedFolder = lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE;
+            final boolean isM3Active = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+            final boolean isM3ConnectedFolder = isM3Active && lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE;
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final boolean isFirstTab = !tabs.isEmpty() && tabs.get(0) == currentTab;
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
@@ -635,19 +636,25 @@ public class FilterTabsView extends FrameLayout {
             final boolean hasOpaqueActivePill = isM3ConnectedFolder
                     || lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
             final int activeTabInk;
-            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && isLagramFilledPill) {
-                activeTabInk = m3.m3Accent(isDarkM3);
-            } else if (isM3ConnectedFolder && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                activeTabInk = m3.onSecondaryContainer(isDarkM3);
-            } else if (hasOpaqueActivePill) {
-                activeTabInk = m3.onM3Accent(isDarkM3);
-            } else if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
-                    && !org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint) {
-                activeTabInk = m3.onSurface(isDarkM3);
+            final int idleTabInk;
+            if (!isM3Active && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                activeTabInk = Theme.getColor(activeTextColorKey, resourcesProvider);
+                idleTabInk = Theme.getColor(unactiveTextColorKey, resourcesProvider);
             } else {
-                activeTabInk = m3.m3Accent(isDarkM3);
+                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && isLagramFilledPill) {
+                    activeTabInk = m3.m3Accent(isDarkM3);
+                } else if (isM3ConnectedFolder && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    activeTabInk = m3.onSecondaryContainer(isDarkM3);
+                } else if (hasOpaqueActivePill) {
+                    activeTabInk = m3.onM3Accent(isDarkM3);
+                } else if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
+                        && !org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint) {
+                    activeTabInk = m3.onSurface(isDarkM3);
+                } else {
+                    activeTabInk = m3.m3Accent(isDarkM3);
+                }
+                idleTabInk = isM3ConnectedFolder ? m3.onSurface(isDarkM3) : m3.onSurfaceVariant(isDarkM3);
             }
-            final int idleTabInk = isM3ConnectedFolder ? m3.onSurface(isDarkM3) : m3.onSurfaceVariant(isDarkM3);
             textPaint.setColor(ColorUtils.blendARGB(idleTabInk, activeTabInk, lagramActiveProgress));
             final int cfColor = textPaint.getColor();
             if (tabEmojiColorFilter == null || lastTabEmojiColorFilterColor != cfColor) {
@@ -1549,7 +1556,9 @@ public class FilterTabsView extends FrameLayout {
                 }
                 return;
             }
-            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, tabView, null);
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, tabView, null);
+            }
             scrollToTab(tabView.currentTab, position);
         });
         listView.setOnItemLongClickListener((view, position) -> {
@@ -2286,7 +2295,11 @@ public class FilterTabsView extends FrameLayout {
         }
         if (indicatorWidth != 0 || hasExactPillBounds) {
             org.telegram.messenger.LagramConfig.ensureLoaded();
-            final int indMode = org.telegram.messenger.LagramConfig.folderTabsIndicator;
+            final int rawIndMode = org.telegram.messenger.LagramConfig.folderTabsIndicator;
+            final int indMode = (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    && rawIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE)
+                    ? org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_LINE
+                    : rawIndMode;
             if (indMode != org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_TEXT
                     && indMode != org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE) {
                 canvas.save();
@@ -2393,7 +2406,9 @@ public class FilterTabsView extends FrameLayout {
                     final float radius = resolveLagramPillRadius(pillH, true);
                     final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                     final boolean accentTint = org.telegram.messenger.LagramConfig.folderTabsGlassAccentTint;
-                    final int fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
+                    final int fillColor = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark)
+                            : accentColor;
                     final int fillAlpha = 255;
                     selectorDrawable.setColor(fillColor);
                     selectorDrawable.setCornerRadius(radius);

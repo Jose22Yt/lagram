@@ -815,7 +815,7 @@ public class Bulletin {
             super(context);
             this.resourcesProvider = resourcesProvider;
             setMinimumHeight(dp(48));
-            if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                 setBackground(getThemedColor(Theme.key_undo_background), 14);
                 setElevation(dp(6));
             } else {
@@ -1347,7 +1347,7 @@ public class Bulletin {
         }
 
         protected int getThemedColor(int key) {
-            if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                 final boolean isDark = resourcesProvider != null
                         ? resourcesProvider.isDark()
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

@@ -126,7 +126,7 @@ public class CheckBox2 extends View {
             paint.setStrokeWidth(AndroidUtilities.dp(1.2f));
             paint.setColor(Theme.getColor(Theme.key_switch2Track));
             canvas.drawCircle(cx, cy, cx - AndroidUtilities.dp(1.5f), paint);
-        } else if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+        } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                 && !m3HasNumber && checkBoxBase.getDrawUnchecked()) {
             final boolean isDark = m3ResourcesProvider != null
                     ? m3ResourcesProvider.isDark()

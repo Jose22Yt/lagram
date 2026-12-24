@@ -1571,7 +1571,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     onContainerTranslationYChanged(translationY);
                 }
             };
-            if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                 final boolean isDarkSheet = resourcesProvider != null
                         ? resourcesProvider.isDark()
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -1804,7 +1804,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     public void setBackgroundColor(int color) {
         shadowDrawable.setColorFilter(color, PorterDuff.Mode.MULTIPLY);
-        if (m3SheetBg != null && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (m3SheetBg != null && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final int stdBg = getThemedColor(Theme.key_dialogBackground);
             if (color != stdBg) {
                 m3SheetBg.setColor(color);

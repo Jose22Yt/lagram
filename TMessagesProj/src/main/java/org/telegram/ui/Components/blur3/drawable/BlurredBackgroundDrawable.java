@@ -390,14 +390,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
      * the theme dispatcher, so they refresh their colors themselves once per theme update.
      */
     private boolean lastPearlV4Style = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+    private boolean lastM3EStyle = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
 
     private void checkThemeColors() {
         final int generation = org.telegram.ui.ActionBar.ThemeBind.generation();
         final boolean curPearlV4 = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-        final boolean styleChanged = curPearlV4 != lastPearlV4Style;
+        final boolean curM3E = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        final boolean styleChanged = curPearlV4 != lastPearlV4Style || curM3E != lastM3EStyle;
         if (themeGeneration != generation || styleChanged) {
             themeGeneration = generation;
             lastPearlV4Style = curPearlV4;
+            lastM3EStyle = curM3E;
             if (styleChanged) {
                 implInvalidated = true;
                 invalidateDisplayList();
@@ -1036,7 +1039,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean labEnabled() {
-        return labRole != 0
+        return (labTheme instanceof Studio06.Preview || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
+                && labRole != 0
                 && colorProvider != null
                 && !boundProps.hasArrow()
                 && boundProps.radiiAreSame
@@ -1113,7 +1117,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     @Override
     public boolean shouldHaveDisplayList() {
         final boolean preview06 = labTheme instanceof Studio06.Preview;
-        if (!preview06 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && !boundProps.hasArrow()) {
+        if (!preview06 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return false;
         }
         return resolveImpl() == renderNodeImpl && renderNodeImpl != null;
@@ -1126,7 +1130,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && !boundProps.hasArrow()) {
+        final boolean preview06 = labTheme instanceof Studio06.Preview;
+        if (!preview06 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return true;
         }
         return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
@@ -1134,7 +1139,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     public void updateDisplayList() {
         checkGlassSettings();
-        final boolean needsRecord = boundProps.hasArrow() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final boolean preview06 = labTheme instanceof Studio06.Preview;
+        final boolean needsRecord = boundProps.hasArrow() || preview06 || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
@@ -1197,7 +1203,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
 
         final boolean preview06 = labTheme instanceof Studio06.Preview;
-        final boolean isM3EStyle = !preview06 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final boolean isM3EStyle = !preview06 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         if (isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkM3 = labTheme != null
                     ? labTheme.isDark()
@@ -1248,7 +1254,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
         impl.draw(canvas, drawn);
-        if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        final boolean isPearlV4Style = preview06 || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        if (!isM3EStyle && isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             if (labEnabled()) {
                 // Native PearlV4 Grafito (dark) / Perla (light) sculpted SDF surface over frosted backdrop blur.
                 PearlV4.SHARED.draw(null,

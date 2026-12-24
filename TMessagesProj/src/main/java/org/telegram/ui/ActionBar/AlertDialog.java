@@ -847,7 +847,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 Rect rect = new Rect();
                 shadowDrawable.getPadding(rect);
                 containerView.setPadding(rect.left, rect.top, rect.right, rect.bottom);
-                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final boolean isDarkDlg = resourcesProvider != null
                             ? resourcesProvider.isDark()
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -859,19 +859,25 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     drawBackground = true;
                 }
             } else {
-                containerView.setBackground(null);
-                containerView.setPadding(0, 0, 0, 0);
                 final boolean isDarkDlg = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    containerView.setBackground(null);
+                    containerView.setPadding(0, 0, 0, 0);
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.styleDialog(containerView, dp(8), isDarkDlg);
-                } else {
+                    containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(28)));
+                    containerView.setClipToOutline(true);
+                    drawBackground = false;
+                } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                    containerView.setBackground(null);
+                    containerView.setPadding(0, 0, 0, 0);
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.styleDialog(containerView, dp(8), isDarkDlg);
+                    containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(28)));
+                    containerView.setClipToOutline(true);
+                    drawBackground = false;
+                } else {
+                    containerView.setBackground(shadowDrawable);
+                    drawBackground = false;
                 }
-
-                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(28)));
-                containerView.setClipToOutline(true);
-
-                drawBackground = false;
             }
         }
         View rootView = containerView;
@@ -1302,7 +1308,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
                     @Override
                     public void setTextColor(int color) {
-                        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                             final boolean isDarkBtn = resourcesProvider != null
                                     ? resourcesProvider.isDark()
                                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -1332,7 +1338,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 textView.setGravity(Gravity.CENTER);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setText(positiveButtonText);
-                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final boolean isDarkBtn = resourcesProvider != null
                             ? resourcesProvider.isDark()
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -1390,7 +1396,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(negativeButtonText.toString());
-                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final boolean isDarkBtn = resourcesProvider != null
                             ? resourcesProvider.isDark()
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -1440,7 +1446,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(neutralButtonText.toString());
-                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final boolean isDarkBtn = resourcesProvider != null
                             ? resourcesProvider.isDark()
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

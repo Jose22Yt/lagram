@@ -3698,7 +3698,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             return org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bg, isDark);
         }
-        return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
+            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
+        }
+        return resolveSectionCardColorLegacy(resourcesProvider);
     }
 
     @SuppressWarnings("unused")

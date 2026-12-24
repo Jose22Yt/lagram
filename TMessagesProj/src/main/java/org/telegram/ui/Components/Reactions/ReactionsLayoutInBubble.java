@@ -1076,7 +1076,7 @@ public class ReactionsLayoutInBubble {
                 serviceBackgroundColor = backgroundColor;
             }
             if (!paid
-                    && !LagramConfig.isPearlV4DefaultStyle()
+                    && LagramConfig.isMaterialExpressiveEnabled()
                     && !LagramConfig.glassMessages
                     && !(parentView instanceof ChatActionCell)
                     && !(parentView instanceof ChatMessageCell && ((ChatMessageCell) parentView).isCompactMode())) {

@@ -700,7 +700,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     x + sWidth / 2f, (getHeight() + sHeight) / 2f
             );
             final float r = sHeight / 2f;
-            if (lagramCustomLayout) {
+            if (lagramCustomLayout && (LagramConfig.isMaterialExpressiveEnabled() || lagramPillStyle != LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE)) {
                 final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
                 final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);

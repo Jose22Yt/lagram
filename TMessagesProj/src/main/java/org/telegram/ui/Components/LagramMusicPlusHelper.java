@@ -1722,8 +1722,14 @@ public final class LagramMusicPlusHelper {
                 float radius = body.height() * 0.5f;
                 if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                     matte.drawMatte(canvas, b, AndroidUtilities.density, dark, alpha);
-                } else {
+                } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     PearlV4.SHARED.draw(null, canvas, body, radius, PearlV4.CONTROL, dark, alpha);
+                } else {
+                    activePaint.setColor(dark ? 0x1EFFFFFF : 0x12000000);
+                    if (alpha < 255) {
+                        activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
+                    }
+                    canvas.drawRoundRect(body, radius, radius, activePaint);
                 }
                 if (active) {
                     activePaint.setColor(dark ? 0x28FFFFFF : 0x18000000);

@@ -63,7 +63,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     public void setPressed(boolean pressed) {
         boolean wasPressed = isPressed();
         super.setPressed(pressed);
-        if (wasPressed != pressed) {
+        if (wasPressed != pressed && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
         }
     }
@@ -115,7 +115,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         if (imageView == null) {
             return;
         }
-        if (backgroundDrawable != null) {
+        if (backgroundDrawable != null && (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())) {
             boolean night = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -233,6 +233,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
 
         final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         final int icon = backgroundDrawable != null
+                && (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
                 ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(
                         resourcesProvider != null
                                 ? resourcesProvider.isDark()

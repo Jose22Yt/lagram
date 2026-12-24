@@ -189,7 +189,7 @@ public class MessageDrawable extends Drawable {
     private boolean isM3eBubbleActive() {
         return currentType != TYPE_PREVIEW
                 && overrideColor == null
-                && !LagramConfig.isPearlV4DefaultStyle()
+                && LagramConfig.isMaterialExpressiveEnabled()
                 && !LagramConfig.glassMessages
                 && !isCompact();
     }

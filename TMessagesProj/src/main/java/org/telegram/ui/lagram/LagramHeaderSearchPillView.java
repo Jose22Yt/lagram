@@ -103,7 +103,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     private void applyConnectedRadii(float morph) {
         cornerMorphProgress = LagramMotion.clamp01(morph);
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final float fullR = dp(PILL_HEIGHT_DP) * 0.5f;
             for (int i = 0; i < 8; i++) {
                 cornerRadii[i] = fullR;
@@ -126,7 +126,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             cornerMorphAnimator.cancel();
             cornerMorphAnimator = null;
         }
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             return;
         }
         final float animScale = LagramMaterial3Expressive.getAnimationScale(getContext());
@@ -162,27 +162,33 @@ public class LagramHeaderSearchPillView extends LinearLayout {
 
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
-        final int surfaceColor = isPearl
-                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
-                : m3.surfaceContainerHigh(isDark);
-        final int contentColor = isPearl
-                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
-                : m3.onSurfaceVariant(isDark);
+        final int surfaceColor = isM3
+                ? m3.surfaceContainerHigh(isDark)
+                : (isPearl
+                        ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
+                        : androidx.core.graphics.ColorUtils.blendARGB(bgColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.08f : 0.05f));
+        final int contentColor = isM3
+                ? m3.onSurfaceVariant(isDark)
+                : (isPearl
+                        ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                        : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
 
+        final boolean styleFlag = isM3;
         if (hasStyledOnce
                 && surfaceColor == lastSurfaceColor
                 && contentColor == lastContentColor
                 && bgColor == lastBgColor
                 && isDark == lastIsDark
-                && isPearl == lastIsPearl) {
+                && styleFlag == lastIsPearl) {
             return;
         }
         hasStyledOnce = true;
         lastIsDark = isDark;
-        lastIsPearl = isPearl;
+        lastIsPearl = styleFlag;
         lastBgColor = bgColor;
         lastSurfaceColor = surfaceColor;
 
@@ -193,7 +199,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         }
 
         solidBackground.setColor(isPearl ? android.graphics.Color.TRANSPARENT : surfaceColor);
-        if (!isPearl) {
+        if (isM3) {
             solidBackground.setStroke(Math.max(1, dp(1f)), m3.outlineVariant(isDark));
         } else {
             solidBackground.setStroke(0, 0);
@@ -269,14 +275,16 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             return super.onTouchEvent(event);
         }
         final int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            pressedDown = true;
-            LagramMaterial3Expressive.animateTabPress(this, true);
-            animateCornerMorph(1f);
-        } else if (pressedDown && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
-            pressedDown = false;
-            LagramMaterial3Expressive.animateTabPress(this, false);
-            animateCornerMorph(0f);
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                pressedDown = true;
+                LagramMaterial3Expressive.animateTabPress(this, true);
+                animateCornerMorph(1f);
+            } else if (pressedDown && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+                pressedDown = false;
+                LagramMaterial3Expressive.animateTabPress(this, false);
+                animateCornerMorph(0f);
+            }
         }
         return super.onTouchEvent(event);
     }

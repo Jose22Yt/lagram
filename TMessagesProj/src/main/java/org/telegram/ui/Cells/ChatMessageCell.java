@@ -7542,7 +7542,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 int minRad = dp(4);
                 int rad;
                 int nearRad;
-                if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                         && !org.telegram.messenger.LagramConfig.glassMessages
                         && !isCompactLayout()) {
                     if (SharedConfig.bubbleRadius <= 0) {
@@ -17511,7 +17511,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int m3eCheckFilterColor;
 
     private boolean isM3eBubbleSurfaceActive() {
-        return !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                 && !org.telegram.messenger.LagramConfig.glassMessages
                 && !isCompactMode()
                 && currentMessageObject != null
@@ -18522,7 +18522,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             return false;
         }
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             return false;
         }
         if (canDrawBackgroundInParent && currentMessageObject != null && currentMessageObject.isOutOwner()) {

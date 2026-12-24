@@ -1625,7 +1625,8 @@ public class ViewPagerFixed extends FrameLayout {
         private int selectorType;
 
         private boolean isM3EConnectedTabs() {
-            return selectorType == SELECTOR_TYPE_BUBBLE_STYLE || selectorType == 9 || selectorType == 10;
+            return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    && (selectorType == SELECTOR_TYPE_BUBBLE_STYLE || selectorType == 9 || selectorType == 10);
         }
         private int currentPosition;
         private int selectedTabId = -1;

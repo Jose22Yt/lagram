@@ -722,16 +722,17 @@ public class FiltersView extends RecyclerListView implements Theme.Colorable {
 
         @Override
         public void updateColors() {
+            final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final int chipBg = m3.secondaryContainer(isDark);
-            final int chipText = m3.onSurface(isDark);
-            final int badgeBg = m3.m3Accent(isDark);
-            final int badgeIcon = m3.onM3Accent(isDark);
-            if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+            final int chipBg = isM3 ? m3.secondaryContainer(isDark) : getThemedColor(Theme.key_groupcreate_spanBackground);
+            final int chipText = isM3 ? m3.onSurface(isDark) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+            final int badgeBg = isM3 ? m3.m3Accent(isDark) : getThemedColor(Theme.key_avatar_backgroundBlue);
+            final int badgeIcon = isM3 ? m3.onM3Accent(isDark) : android.graphics.Color.WHITE;
+            if (isM3) {
                 android.graphics.drawable.GradientDrawable gd;
                 if (getBackground() instanceof android.graphics.drawable.GradientDrawable) {
                     gd = (android.graphics.drawable.GradientDrawable) getBackground();
@@ -762,23 +763,26 @@ public class FiltersView extends RecyclerListView implements Theme.Colorable {
         public void setData(MediaFilterData data) {
             this.data = data;
             avatarImageView.getImageReceiver().clearImage();
+            final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int iconBg = isM3 ? m3.m3Accent(isDark) : getThemedColor(Theme.key_avatar_backgroundBlue);
+            final int iconFg = isM3 ? m3.onM3Accent(isDark) : android.graphics.Color.WHITE;
             if (data.filterType == FILTER_TYPE_ARCHIVE) {
                 thumbDrawable = Theme.createCircleDrawableWithIcon(AndroidUtilities.dp(32), R.drawable.chats_archive);
                 thumbDrawable.setIconSize(AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-                Theme.setCombinedDrawableColor(thumbDrawable, m3.m3Accent(isDark), false);
-                Theme.setCombinedDrawableColor(thumbDrawable, m3.onM3Accent(isDark), true);
+                Theme.setCombinedDrawableColor(thumbDrawable, iconBg, false);
+                Theme.setCombinedDrawableColor(thumbDrawable, iconFg, true);
                 avatarImageView.setImageDrawable(thumbDrawable);
                 titleView.setText(data.title);
                 return;
             }
             thumbDrawable = Theme.createCircleDrawableWithIcon(AndroidUtilities.dp(32), data.iconResFilled);
-            Theme.setCombinedDrawableColor(thumbDrawable, m3.m3Accent(isDark), false);
-            Theme.setCombinedDrawableColor(thumbDrawable, m3.onM3Accent(isDark), true);
+            Theme.setCombinedDrawableColor(thumbDrawable, iconBg, false);
+            Theme.setCombinedDrawableColor(thumbDrawable, iconFg, true);
             if (data.filterType == FILTER_TYPE_CHAT) {
                 if (data.chat instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) data.chat;

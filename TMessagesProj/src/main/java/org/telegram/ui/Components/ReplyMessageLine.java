@@ -477,7 +477,7 @@ public class ReplyMessageLine {
                 nameColor = Theme.getCompactColor(Theme.key_chat_outReplyNameText, resourcesProvider);
             }
         }
-        if (!LagramConfig.isPearlV4DefaultStyle()
+        if (LagramConfig.isMaterialExpressiveEnabled()
                 && !LagramConfig.glassMessages
                 && messageObject != null
                 && !messageObject.shouldDrawWithoutBackground()
@@ -632,7 +632,7 @@ public class ReplyMessageLine {
             }
         } else if (color2Alpha <= 0) {
             // single color
-            if (!LagramConfig.isPearlV4DefaultStyle() && !LagramConfig.glassMessages) {
+            if (LagramConfig.isMaterialExpressiveEnabled() && !LagramConfig.glassMessages) {
                 rectF.set(rect.left, rect.top, rect.left + dp(3), rect.bottom);
                 final float capRad = dpf2(1.5f);
                 canvas.drawRoundRect(rectF, capRad, capRad, color1Paint);
@@ -675,7 +675,7 @@ public class ReplyMessageLine {
     }
 
     public void drawBackground(Canvas canvas, RectF rect, float leftRad, float rightRad, float bottomRad, float alpha, boolean hasQuote, boolean emojiOnly) {
-        if (!LagramConfig.isPearlV4DefaultStyle() && !LagramConfig.glassMessages) {
+        if (LagramConfig.isMaterialExpressiveEnabled() && !LagramConfig.glassMessages) {
             final float m3Rad = AndroidUtilities.dp(10);
             radii[0] = radii[1] = radii[2] = radii[3] = radii[4] = radii[5] = radii[6] = radii[7] = m3Rad;
         } else {
@@ -795,7 +795,7 @@ public class ReplyMessageLine {
     }
 
     public void drawLoadingBackground(Canvas canvas, RectF rect, float leftRad, float rightRad, float bottomRad, float alpha) {
-        if (!LagramConfig.isPearlV4DefaultStyle() && !LagramConfig.glassMessages) {
+        if (LagramConfig.isMaterialExpressiveEnabled() && !LagramConfig.glassMessages) {
             final float m3Rad = AndroidUtilities.dp(10);
             radii[0] = radii[1] = radii[2] = radii[3] = radii[4] = radii[5] = radii[6] = radii[7] = m3Rad;
         } else {

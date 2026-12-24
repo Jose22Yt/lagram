@@ -128,16 +128,22 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                items.add(UItem.asHeader("Material 3 Expressive"));
+            items.add(UItem.asHeader("Material 3 Expressive"));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_M3E_STYLE, R.drawable.msg_theme,
+                    "Estilo Material 3 Expressive",
+                    "Desactívalo para aplicar el estilo por defecto de Telegram",
+                    LagramConfig.materialExpressiveStyleEnabled
+            ));
+            if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                         ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
                         "Color dinámico Monet del sistema",
                         "Usa los tonos del fondo de pantalla (Android 12+)",
                         LagramConfig.m3eDynamicWallpaperColor
                 ));
-                items.add(UItem.asShadow(null));
             }
+            items.add(UItem.asShadow(null));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -466,6 +472,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             case ID_M3E_STYLE:
                 newVal = !LagramConfig.materialExpressiveStyleEnabled;
                 LagramConfig.setMaterialExpressiveStyleEnabled(newVal);
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.clearCache();
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 LagramHomeMosaicDecoration.invalidateColorCache();
                 NotificationCenter.getGlobalInstance().postNotificationName(
@@ -479,6 +486,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     }
                     listView.invalidate();
                 }
+                refreshLivePreviews();
                 checkChanged = true;
                 break;
             case ID_M3E_DYNAMIC_COLOR:

@@ -270,7 +270,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
         int x = (getMeasuredWidth() - size) / 2;
         int y = (getMeasuredHeight() - size) / 2;
         cicleRect.set(x, y, x + size, y + size);
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -286,7 +286,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
 
     public void draw(Canvas canvas, float cx, float cy) {
         cicleRect.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy +  size / 2f);
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

@@ -333,6 +333,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 strokePaint.setColor(Theme.multAlpha(resolvedAccent, 0.88f * a));
                 canvas.drawRoundRect(rect, radius, radius, strokePaint);
             }
+        } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE && !LagramConfig.isMaterialExpressiveEnabled()) {
+            fillPaint.setShader(null);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(Theme.multAlpha(resolvedAccent, 0.09f * a));
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
         } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {
             final float insetXY = dpf2(2.5f);
             final float l = rect.left + insetXY;
@@ -437,7 +442,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
         final float clampedSel = Math.max(0f, Math.min(1f, selectedFactor));
         final boolean isM3Connected = lagramCustomStyle
-                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
+                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                && LagramConfig.isMaterialExpressiveEnabled();
         if (isM3Connected && !skipDrawSelector) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
@@ -563,13 +569,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Badge =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                final boolean invertSolidBadge = lagramCustomStyle
+                final boolean m3BadgeActive = lagramCustomStyle && LagramConfig.isMaterialExpressiveEnabled();
+                final boolean invertSolidBadge = m3BadgeActive
                         && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
                         && clampedSel > 0.5f;
                 if (invertSolidBadge) {
                     paintCounterBackground.setColor(m3Badge.onM3Accent(isDarkM3));
                     counter.setTextColor(m3Badge.m3Accent(isDarkM3));
-                } else if (lagramCustomStyle) {
+                } else if (m3BadgeActive) {
                     final int normalBg = m3Badge.m3Accent(isDarkM3);
                     final int errBg = Theme.getColor(Theme.key_fill_RedNormal);
                     final float errT = isHasCounterErrorAnimator.getFloatValue();
@@ -607,7 +614,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setPressed(boolean pressed) {
         final boolean wasPressed = isPressed();
         super.setPressed(pressed);
-        if (wasPressed != pressed) {
+        if (wasPressed != pressed && LagramConfig.isMaterialExpressiveEnabled()) {
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
         }
     }
@@ -649,25 +656,32 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean needUpdateBackupViewColor;
 
     private void applyColors() {
-        final boolean isDark = resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-        final boolean isM3Connected = lagramCustomStyle
-                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && !LagramConfig.isPearlV4DefaultStyle();
-        final boolean hasOpaqueFilledPill = lagramCustomStyle && !LagramConfig.isPearlV4DefaultStyle() && (
-                lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
-                        || isM3Connected
-        );
-        final int idleColor = m3.onSurfaceVariant(isDark);
-        final int activeInk = isM3Connected
-                ? m3.onSecondaryContainer(isDark)
-                : (hasOpaqueFilledPill ? m3.onM3Accent(isDark) : m3.m3Accent(isDark));
+        final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
         final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
-        final int color = ColorUtils.blendARGB(idleColor, activeInk, sel);
-        final int colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
+        final int color;
+        final int colorText;
+        if (isM3) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final boolean isM3Connected = lagramCustomStyle
+                    && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
+            final boolean hasOpaqueFilledPill = lagramCustomStyle && (
+                    lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
+                            || isM3Connected
+            );
+            final int idleColor = m3.onSurfaceVariant(isDark);
+            final int activeInk = isM3Connected
+                    ? m3.onSecondaryContainer(isDark)
+                    : (hasOpaqueFilledPill ? m3.onM3Accent(isDark) : m3.m3Accent(isDark));
+            color = ColorUtils.blendARGB(idleColor, activeInk, sel);
+            colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
+        } else {
+            color = ColorUtils.blendARGB(colorDefault, colorSelected, sel);
+            colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, sel);
+        }
 
         if (!hasAppliedIconColor || lastAppliedIconColor != color) {
             lastAppliedIconColor = color;
@@ -692,7 +706,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final int curM3Accent = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark);
-        final int curUiStyleMode = LagramConfig.isPearlV4DefaultStyle() ? 1 : 2;
+        final int curUiStyleMode = LagramConfig.isPearlV4DefaultStyle() ? 1 : (LagramConfig.isMaterialExpressiveEnabled() ? 2 : 0);
         if (lastUiStyleMode != curUiStyleMode ||
             lastM3Accent != curM3Accent ||
             colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||

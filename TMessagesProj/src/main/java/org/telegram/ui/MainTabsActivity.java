@@ -1396,7 +1396,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean lastSolidTabsDark;
 
     private boolean useTabsGlass() {
-        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+        return !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                 || org.telegram.messenger.LagramConfig.mainTabsBarGlass;
     }
 
@@ -1405,7 +1406,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDarkM3 = Theme.isCurrentThemeDark();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
@@ -1428,7 +1429,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
             return;
         }
-        if (useTabsGlass() && tabsViewBackground != null) {
+        if ((useTabsGlass() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) && tabsViewBackground != null) {
             if (tabsView.getBackground() != tabsViewBackground) {
                 tabsView.setBackground(tabsViewBackground);
             }

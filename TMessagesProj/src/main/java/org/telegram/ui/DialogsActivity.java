@@ -3489,12 +3489,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 optionsItem.setClipToOutline(true);
                 optionsItem.setOnTouchListener((v, event) -> {
                     final int action = event.getActionMasked();
-                    if (action == MotionEvent.ACTION_DOWN) {
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, true);
-                        animateOptionsItemCornerMorph(1f);
-                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, false);
-                        animateOptionsItemCornerMorph(0f);
+                    if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                        if (action == MotionEvent.ACTION_DOWN) {
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, true);
+                            animateOptionsItemCornerMorph(1f);
+                        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, false);
+                            animateOptionsItemCornerMorph(0f);
+                        }
                     }
                     return false;
                 });
@@ -14256,7 +14258,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (optionsItemSolidCircleBackground == null) {
             return;
         }
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final float fullR = dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP) * 0.5f;
             for (int i = 0; i < 8; i++) {
                 optionsItemCornerRadii[i] = fullR;
@@ -14282,7 +14284,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItemCornerMorphAnimator.cancel();
             optionsItemCornerMorphAnimator = null;
         }
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             return;
         }
         final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(optionsItem.getContext());
@@ -14321,15 +14323,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
             final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
             final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
-            final int fillColor = isPearl
-                    ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
-                    : m3.secondaryContainer(isDark);
-            final int iconColor = isPearl
-                    ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
-                    : m3.onSurface(isDark);
-            final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (isPearl ? 0x5A5A : 0xA5A5);
+            final int fillColor = isM3
+                    ? m3.secondaryContainer(isDark)
+                    : (isPearl
+                            ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
+                            : ColorUtils.blendARGB(bgColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.08f : 0.05f));
+            final int iconColor = isM3
+                    ? m3.onSurface(isDark)
+                    : (isPearl
+                            ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                            : Theme.getColor(Theme.key_actionBarDefaultIcon, resourceProvider));
+            final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (isM3 ? 0xA5A5 : (isPearl ? 0x5A5A : 0x3C3C));
             final boolean expectedBgAttached = isPearl ? (optionsItemBlurredBackground != null ? optionsItem.getBackground() == optionsItemBlurredBackground : (optionsItem.getBackground() != null && optionsItem.getBackground() != optionsItemSolidCircleBackground)) : (optionsItem.getBackground() == optionsItemSolidCircleBackground);
             if (optionsStyledOnce
                     && expectedBgAttached
@@ -14350,7 +14357,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             }
             optionsItemSolidCircleBackground.setColor(fillColor);
-            if (!isPearl) {
+            if (isM3) {
                 optionsItemSolidCircleBackground.setStroke(Math.max(1, dp(1f)), m3.outlineVariant(isDark));
             } else {
                 optionsItemSolidCircleBackground.setStroke(0, 0);

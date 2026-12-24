@@ -161,7 +161,7 @@ public class RadioButton extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && icon == null) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && icon == null) {
             final boolean isDark = color != 0
                     ? AndroidUtilities.computePerceivedBrightness(color) > 0.65f
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

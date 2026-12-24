@@ -257,7 +257,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         int rtlLinesCount = 0;
 
         final int resolvedOutTextColor;
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                 && !org.telegram.messenger.LagramConfig.glassMessages
                 && !messageView.isCompactMode()) {
             final boolean m3eDark = resourcesProvider != null

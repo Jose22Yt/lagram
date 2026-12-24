@@ -468,7 +468,7 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
         float centerY = getMeasuredHeight() / 2f;
         float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;
-        if (minProgress < 0 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (minProgress < 0 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

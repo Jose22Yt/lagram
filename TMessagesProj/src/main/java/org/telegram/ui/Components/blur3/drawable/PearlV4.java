@@ -266,8 +266,11 @@ public final class PearlV4 {
 
     @ColorInt
     public int resolveIconColor(boolean dark) {
-        if (!LagramConfig.isPearlV4DefaultStyle()) {
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
             return LagramMaterial3Expressive.SHARED.resolveIconColor(dark);
+        }
+        if (!LagramConfig.isPearlV4DefaultStyle()) {
+            return org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_messagePanelIcons);
         }
         ensureAdaptivePalette(0, dark);
         return iconColor;
@@ -510,8 +513,11 @@ public final class PearlV4 {
             return;
         }
         final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
-        if (!LagramConfig.isPearlV4DefaultStyle()) {
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
             LagramMaterial3Expressive.SHARED.drawSurface(canvas, body, cap, role, night, alpha);
+            return;
+        }
+        if (!LagramConfig.isPearlV4DefaultStyle()) {
             return;
         }
         tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = cap;
@@ -557,9 +563,12 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
-        if (!LagramConfig.isPearlV4DefaultStyle()) {
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
             LagramMaterial3Expressive.SHARED.drawLiquidSendBridge(
                     canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
+            return;
+        }
+        if (!LagramConfig.isPearlV4DefaultStyle()) {
             return;
         }
         ensureAdaptivePalette(0, night);

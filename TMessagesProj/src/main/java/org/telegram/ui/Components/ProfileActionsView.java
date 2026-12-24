@@ -420,7 +420,18 @@ public class ProfileActionsView extends View {
                 continue;
             }
             final float drawAlpha = action.getAlpha() * alphaFraction1;
-            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                final float r = getRoundRadius();
+                if (shaderPaint.getShader() != null) {
+                    shaderPaint.setAlpha(Math.round(255 * drawAlpha));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, shaderPaint);
+                } else {
+                    final int prevAlpha = paint.getAlpha();
+                    paint.setAlpha(Math.round(prevAlpha * drawAlpha));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                    paint.setAlpha(prevAlpha);
+                }
+            } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
                         canvas, AndroidUtilities.rectTmp, isDarkM3 || overPhoto > 0.35f, drawAlpha);
             } else {
@@ -552,9 +563,9 @@ public class ProfileActionsView extends View {
         final boolean isFirst = action == firstAction;
         final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
         final int photoIconColor = isFirst ? m3.onM3Accent(true) : Color.WHITE;
-        final int textColor = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                ? m3.onSurface(isDarkM3 || overPhoto > 0.35f)
-                : overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
+        final int textColor = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                ? (overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor)
+                : Color.WHITE;
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;

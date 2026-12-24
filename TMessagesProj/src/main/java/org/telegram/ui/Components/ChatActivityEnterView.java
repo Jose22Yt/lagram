@@ -19712,7 +19712,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void pearlHint() {
-        if (isChat && LagramConfig.ios27BottomBar && messageEditText != null) {
+        if (isChat && LagramConfig.ios27BottomBar && messageEditText != null
+                && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled())) {
             int hint = LagramConfig.isPearlV4DefaultStyle()
                     ? (Studio06.lightInk(pearlDark(),false,false) ? 0xffbbbcc3 : 0xff565b5d)
                     : (pearlDark() ? 0xffa2a2a2 : 0xff69716c);

@@ -2285,7 +2285,7 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
-            if (!LagramConfig.isPearlV4DefaultStyle()) {
+            if (LagramConfig.isMaterialExpressiveEnabled()) {
                 final boolean isDarkM3 = Theme.isCurrentThemeDark();
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;

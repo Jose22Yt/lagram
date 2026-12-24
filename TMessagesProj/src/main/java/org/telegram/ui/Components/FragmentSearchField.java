@@ -208,21 +208,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
                 final float rad = (b - t) / 2f;
                 AndroidUtilities.rectTmp.set(l, t, r, b);
-                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                    if (blurredBackgroundDrawable != null) {
-                        int pad = dp(4);
-                        blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
-                        if (bg != null && bg.getAlpha() > 0) {
-                            bg.setBounds(l, t, r, b);
-                            bg.draw(canvas);
-                        }
-                        blurredBackgroundDrawable.draw(canvas);
-                    } else {
-                        if (matte == null) matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
-                        matteBounds.set(l, t, r, b);
-                        matte.drawMatte(canvas, matteBounds, AndroidUtilities.density, isDark, 255);
-                    }
-                } else {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Search =
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                     m3Search.drawSurface(
@@ -231,6 +217,17 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     if (editText != null && editText.hasFocus()) {
                         m3Search.drawFocusRing(canvas, AndroidUtilities.rectTmp, rad, isDark, 255);
                     }
+                } else if (blurredBackgroundDrawable != null) {
+                    int pad = dp(4);
+                    blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
+                    if (bg != null && bg.getAlpha() > 0) {
+                        bg.setBounds(l, t, r, b);
+                        bg.draw(canvas);
+                    }
+                    blurredBackgroundDrawable.draw(canvas);
+                } else if (bg != null) {
+                    bg.setBounds(l, t, r, b);
+                    bg.draw(canvas);
                 }
             }
         }
@@ -243,7 +240,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             return;
         }
         blurredBackgroundDrawable = drawable;
-        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             return;
         }
         drawable.setRadius(dp(20));
@@ -337,17 +334,28 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             }
             bg.setAlpha(255 - blurredBackgroundDrawable.getAlpha());
         }
-        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-        final int m3OnSurface = m3.onSurface(isDark);
-        final int m3OnSurfaceVariant = m3.onSurfaceVariant(isDark);
-        final int m3Accent = m3.m3Accent(isDark);
-        searchIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
-        closeIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
-        closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-        editText.setHintTextColor(m3OnSurfaceVariant);
-        editText.setTextColor(m3OnSurface);
-        editText.setCursorColor(m3Accent);
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int m3OnSurface = m3.onSurface(isDark);
+            final int m3OnSurfaceVariant = m3.onSurfaceVariant(isDark);
+            final int m3Accent = m3.m3Accent(isDark);
+            searchIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
+            closeIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
+            closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
+            editText.setHintTextColor(m3OnSurfaceVariant);
+            editText.setTextColor(m3OnSurface);
+            editText.setCursorColor(m3Accent);
+        } else {
+            final int nativeText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+            final int nativeHint = getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.55f);
+            searchIcon.setColorFilter(nativeHint, PorterDuff.Mode.SRC_IN);
+            closeIcon.setColorFilter(nativeHint, PorterDuff.Mode.SRC_IN);
+            closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
+            editText.setHintTextColor(nativeHint);
+            editText.setTextColor(nativeText);
+            editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
