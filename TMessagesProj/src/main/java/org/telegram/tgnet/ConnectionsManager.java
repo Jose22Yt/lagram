@@ -423,6 +423,21 @@ public class ConnectionsManager extends BaseController {
     private volatile long lagramAllowReadUntilMs = 0L;
     private volatile long lagramAllowReadDialogId = 0L;
 
+    public void allowReadOnceForDialog(long dialogId, long durationMs) {
+        lagramAllowReadDialogId = dialogId;
+        lagramAllowReadUntilMs = System.currentTimeMillis() + Math.max(1000L, Math.min(15000L, durationMs));
+    }
+
+    private void triggerLagramOfflineAfterSend() {
+        final long nowElapsed = android.os.SystemClock.elapsedRealtime();
+        if (nowElapsed - lagramLastOfflineSendMs >= 2500L) {
+            lagramLastOfflineSendMs = nowElapsed;
+            org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
+            offlineReq.offline = true;
+            sendRequest(offlineReq, null);
+        }
+    }
+
     private long extractLagramDialogId(TLObject object) {
         if (object == null) {
             return 0L;
@@ -464,6 +479,22 @@ public class ConnectionsManager extends BaseController {
             peer = ((TLRPC.TL_messages_sendMultiMedia) object).peer;
         } else if (object instanceof TLRPC.TL_messages_forwardMessages) {
             peer = ((TLRPC.TL_messages_forwardMessages) object).to_peer;
+        } else if (object instanceof TLRPC.TL_messages_sendInlineBotResult) {
+            peer = ((TLRPC.TL_messages_sendInlineBotResult) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendReaction) {
+            peer = ((TLRPC.TL_messages_sendReaction) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendVote) {
+            peer = ((TLRPC.TL_messages_sendVote) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendEncrypted) {
+            TLRPC.TL_inputEncryptedChat enc = ((TLRPC.TL_messages_sendEncrypted) object).peer;
+            return enc != null ? org.telegram.messenger.DialogObject.makeEncryptedDialogId(enc.chat_id) : 0L;
+        } else if (object instanceof TLRPC.TL_messages_sendEncryptedFile) {
+            TLRPC.TL_inputEncryptedChat enc = ((TLRPC.TL_messages_sendEncryptedFile) object).peer;
+            return enc != null ? org.telegram.messenger.DialogObject.makeEncryptedDialogId(enc.chat_id) : 0L;
+        } else if (object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_readStories) {
+            peer = ((org.telegram.tgnet.tl.TL_stories.TL_stories_readStories) object).peer;
+        } else if (object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_incrementStoryViews) {
+            peer = ((org.telegram.tgnet.tl.TL_stories.TL_stories_incrementStoryViews) object).peer;
         }
         if (peer != null) {
             if (peer instanceof TLRPC.TL_inputPeerUser) {
@@ -484,6 +515,7 @@ public class ConnectionsManager extends BaseController {
     private volatile long lagramLastOfflineSendMs;
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        boolean lagramSendOfflineOnComplete = false;
         if (object != null && org.telegram.messenger.LagramConfig.hasAnyGhostRuleActive()) {
             if (object instanceof TLRPC.TL_messages_readHistory ||
                     object instanceof TLRPC.TL_channels_readHistory ||
@@ -516,7 +548,8 @@ public class ConnectionsManager extends BaseController {
                 }
             } else if (object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_readStories ||
                     object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_incrementStoryViews) {
-                if (org.telegram.messenger.LagramConfig.ghostModeEnabled && org.telegram.messenger.LagramConfig.ghostDontReadStories) {
+                final long dialogId = extractLagramDialogId(object);
+                if (org.telegram.messenger.LagramConfig.shouldSuppressReadStories(dialogId)) {
                     object.freeResources();
                     return;
                 }
@@ -547,7 +580,12 @@ public class ConnectionsManager extends BaseController {
             } else if (object instanceof TLRPC.TL_messages_sendMessage ||
                     object instanceof TLRPC.TL_messages_sendMedia ||
                     object instanceof TLRPC.TL_messages_sendMultiMedia ||
-                    object instanceof TLRPC.TL_messages_forwardMessages) {
+                    object instanceof TLRPC.TL_messages_forwardMessages ||
+                    object instanceof TLRPC.TL_messages_sendInlineBotResult ||
+                    object instanceof TLRPC.TL_messages_sendReaction ||
+                    object instanceof TLRPC.TL_messages_sendVote ||
+                    object instanceof TLRPC.TL_messages_sendEncrypted ||
+                    object instanceof TLRPC.TL_messages_sendEncryptedFile) {
                 final long dialogId = extractLagramDialogId(object);
                 final boolean ghostForDialog = org.telegram.messenger.LagramConfig.isGhostActiveForDialog(dialogId);
                 if (org.telegram.messenger.LagramConfig.shouldSendSilent(dialogId)) {
@@ -559,21 +597,27 @@ public class ConnectionsManager extends BaseController {
                         ((TLRPC.TL_messages_sendMultiMedia) object).silent = true;
                     } else if (object instanceof TLRPC.TL_messages_forwardMessages) {
                         ((TLRPC.TL_messages_forwardMessages) object).silent = true;
+                    } else if (object instanceof TLRPC.TL_messages_sendInlineBotResult) {
+                        ((TLRPC.TL_messages_sendInlineBotResult) object).silent = true;
+                    } else if (object instanceof TLRPC.TL_messages_sendEncrypted) {
+                        ((TLRPC.TL_messages_sendEncrypted) object).silent = true;
+                    } else if (object instanceof TLRPC.TL_messages_sendEncryptedFile) {
+                        ((TLRPC.TL_messages_sendEncryptedFile) object).silent = true;
                     }
                 }
-                if (ghostForDialog && org.telegram.messenger.LagramConfig.shouldMarkReadOnSend(dialogId)) {
-                    lagramAllowReadDialogId = dialogId;
-                    lagramAllowReadUntilMs = System.currentTimeMillis() + (org.telegram.messenger.LagramConfig.ghostReadOnSendDelaySec * 1000L);
+                final boolean isMessageSend = object instanceof TLRPC.TL_messages_sendMessage
+                        || object instanceof TLRPC.TL_messages_sendMedia
+                        || object instanceof TLRPC.TL_messages_sendMultiMedia
+                        || object instanceof TLRPC.TL_messages_forwardMessages
+                        || object instanceof TLRPC.TL_messages_sendInlineBotResult
+                        || object instanceof TLRPC.TL_messages_sendEncrypted
+                        || object instanceof TLRPC.TL_messages_sendEncryptedFile;
+                if (isMessageSend && ghostForDialog && org.telegram.messenger.LagramConfig.shouldMarkReadOnSend(dialogId)) {
+                    allowReadOnceForDialog(dialogId, org.telegram.messenger.LagramConfig.ghostReadOnSendDelaySec * 1000L);
                 }
                 if (org.telegram.messenger.LagramConfig.shouldSuppressOnline(dialogId) ||
                         (ghostForDialog && org.telegram.messenger.LagramConfig.ghostSendOfflineAfterSend)) {
-                    final long nowElapsed = android.os.SystemClock.elapsedRealtime();
-                    if (nowElapsed - lagramLastOfflineSendMs >= 5000L) {
-                        lagramLastOfflineSendMs = nowElapsed;
-                        org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
-                        offlineReq.offline = true;
-                        sendRequest(offlineReq, null);
-                    }
+                    lagramSendOfflineOnComplete = true;
                 }
             }
         }
@@ -589,7 +633,8 @@ public class ConnectionsManager extends BaseController {
             if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED || (connectionType & ConnectionTypeDownload) != 0) {
                 startRequestTime = System.currentTimeMillis();
             }
-            long finalStartRequestTime = startRequestTime;
+            final long finalStartRequestTime = startRequestTime;
+            final boolean finalSendOfflineOnComplete = lagramSendOfflineOnComplete;
             listen(requestToken, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
                 try {
                     TLObject resp = null;
@@ -642,6 +687,9 @@ public class ConnectionsManager extends BaseController {
                     final TLObject finalResponse = resp;
                     final TLRPC.TL_error finalError = error;
                     Utilities.stageQueue.postRunnable(() -> {
+                        if (finalSendOfflineOnComplete && finalError == null) {
+                            triggerLagramOfflineAfterSend();
+                        }
                         if (onComplete != null) {
                             onComplete.run(finalResponse, finalError);
                         } else if (onCompleteTimestamp != null) {

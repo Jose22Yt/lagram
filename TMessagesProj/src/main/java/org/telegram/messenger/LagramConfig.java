@@ -70,6 +70,11 @@ public final class LagramConfig {
     public static final int GHOST_OVERRIDE_OFF = 0;
     public static final int GHOST_OVERRIDE_ON = 1;
 
+    // Ghost Mode quick profiles
+    public static final int GHOST_PROFILE_TOTAL_STEALTH = 0;
+    public static final int GHOST_PROFILE_READ_ONLY = 1;
+    public static final int GHOST_PROFILE_SILENT_NINJA = 2;
+
     // Deleted message bubble styles
     public static final int DELETED_BUBBLE_LABEL_ONLY = 0;
     public static final int DELETED_BUBBLE_TINTED = 1;
@@ -424,7 +429,7 @@ public final class LagramConfig {
     // Local History & Anti-Restrictions
     public static boolean saveDeletedMessages = false;
     public static boolean saveEditedMessages = false;
-    public static boolean keepDisappearingMedia = false;
+    public static boolean keepDisappearingMedia = true;
     public static boolean allowScreenshots = false;
     public static boolean bypassNoForwards = false;
 
@@ -709,26 +714,17 @@ public final class LagramConfig {
             // Enforce native always-on Lagram default for iOS 27 bottom bar
             ios27BottomBar = true;
 
+            // Restore per-chat Ghost overrides map
+            parseChatGhostOverridesLocked(ghostChatOverrides);
+
             // History & Anti-Restrictions
             saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
             saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
-            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", false);
+            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
             allowScreenshots = prefs.getBoolean("allowScreenshots", false);
             bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-            // Clean-showcase build: temporarily disable all Ghost Mode & privacy/anti-restriction tricks in memory
-            // (preferences remain preserved for future re-enable via single commit revert).
-            ghostModeEnabled = false;
-            ghostShowChatShortcut = false;
-            ghostHideIncomingPreview = false;
-            chatGhostOverridesMap.clear();
-            saveDeletedMessages = false;
-            saveEditedMessages = false;
-            keepDisappearingMedia = false;
-            allowScreenshots = false;
-            bypassNoForwards = false;
-
-            needHistoryCache = false;
+            needHistoryCache = saveDeletedMessages || saveEditedMessages;
             loaded = true;
         }
         if (needHistoryCache) {
@@ -1744,45 +1740,23 @@ public final class LagramConfig {
 
     public static int getCurrentFolderTabsPreset() {
         ensureLoaded();
-        if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT
-                && folderTabsCounter == FOLDER_COUNTER_ACCENT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
-                && !folderTabsCompact && !folderTabsCentered && !folderTabsGlassEnabled) {
-            return FOLDER_PRESET_M3_EXPRESSIVE;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_GLASS && folderTabsContainer == FOLDER_CONTAINER_GLASS
-                && folderTabsCounter == FOLDER_COUNTER_PILL && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                && !folderTabsCompact && !folderTabsCentered) {
-            return FOLDER_PRESET_GLASS;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_PILL && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT
-                && folderTabsCounter == FOLDER_COUNTER_ACCENT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
-                && !folderTabsCompact && !folderTabsCentered && !folderTabsGlassEnabled) {
-            return FOLDER_PRESET_CHIPS;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_GLASS && folderTabsContainer == FOLDER_CONTAINER_GLASS
-                && folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                && folderTabsCompact && !folderTabsCentered) {
-            return FOLDER_PRESET_MINIMAL;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_PILL && folderTabsContainer == FOLDER_CONTAINER_GLASS
-                && folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
-                && !folderTabsCompact && !folderTabsCentered) {
-            return FOLDER_PRESET_ICON_TEXT;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_GLASS && folderTabsContainer == FOLDER_CONTAINER_GLASS
-                && folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_ICON_ONLY
-                && folderTabsCompact && folderTabsCentered) {
-            return FOLDER_PRESET_ICONS_ONLY;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_OUTLINE && folderTabsContainer == FOLDER_CONTAINER_GLASS
-                && folderTabsCounter == FOLDER_COUNTER_OUTLINE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                && !folderTabsCompact && !folderTabsCentered) {
-            return FOLDER_PRESET_OUTLINE;
-        }
-        if (folderTabsIndicator == FOLDER_INDICATOR_LINE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT
-                && folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                && !folderTabsCompact && !folderTabsCentered) {
-            return FOLDER_PRESET_LINE;
+        if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT && !folderTabsGlassEnabled) {
+            if (folderTabsCounter == FOLDER_COUNTER_ACCENT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
+                    && !folderTabsCompact && !folderTabsCentered) {
+                return FOLDER_PRESET_M3_EXPRESSIVE;
+            }
+            if (folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
+                    && folderTabsCompact && !folderTabsCentered) {
+                return FOLDER_PRESET_MINIMAL;
+            }
+            if (folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
+                    && !folderTabsCompact && !folderTabsCentered) {
+                return FOLDER_PRESET_ICON_TEXT;
+            }
+            if (folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_ICON_ONLY
+                    && folderTabsCompact && folderTabsCentered) {
+                return FOLDER_PRESET_ICONS_ONLY;
+            }
         }
         return 0;
     }
@@ -1819,7 +1793,8 @@ public final class LagramConfig {
                 && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_EXPANDING;
         }
-        if (mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
+        if (mainTabsPillStyle != MAIN_TABS_PILL_M3_EXPRESSIVE
+                && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
                 && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
@@ -1939,7 +1914,11 @@ public final class LagramConfig {
                 mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
-                mainTabsBarGlass = true;
+                mainTabsBarGlass = false;
+                if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE) {
+                    mainTabsPillStyle = MAIN_TABS_PILL_CHIP;
+                }
+                mainTabsPillGlass = false;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
                 break;
         }
@@ -2379,19 +2358,96 @@ public final class LagramConfig {
     }
 
     public static boolean isGhostReadMessagesActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontReadMessages;
     }
 
     public static boolean isGhostReadStoriesActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontReadStories;
     }
 
     public static boolean isGhostTypingActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontSendTyping;
     }
 
     public static boolean isGhostOnlineActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled && ghostDontSendOnline;
+    }
+
+    public static void applyGhostProfile(int profile) {
+        ensureLoaded();
+        ghostModeEnabled = true;
+        switch (profile) {
+            case GHOST_PROFILE_READ_ONLY:
+                ghostDontReadMessages = true;
+                ghostDontReadContents = true;
+                ghostDontReadStories = true;
+                ghostDontReadReactions = true;
+                ghostDontSendTyping = false;
+                ghostDontSendOnline = false;
+                ghostDontSendScreenshot = true;
+                ghostDontSendChannelViews = true;
+                ghostSendSilentByDefault = false;
+                ghostSendOfflineAfterSend = false;
+                ghostMarkReadOnSend = false;
+                ghostStrictOfflineLock = false;
+                ghostHideIncomingPreview = false;
+                break;
+            case GHOST_PROFILE_SILENT_NINJA:
+                ghostDontReadMessages = true;
+                ghostDontReadContents = true;
+                ghostDontReadStories = true;
+                ghostDontReadReactions = true;
+                ghostDontSendTyping = true;
+                ghostDontSendOnline = true;
+                ghostDontSendScreenshot = true;
+                ghostDontSendChannelViews = true;
+                ghostSendSilentByDefault = true;
+                ghostSendOfflineAfterSend = true;
+                ghostMarkReadOnSend = false;
+                ghostStrictOfflineLock = true;
+                ghostHideIncomingPreview = true;
+                break;
+            case GHOST_PROFILE_TOTAL_STEALTH:
+            default:
+                ghostDontReadMessages = true;
+                ghostDontReadContents = true;
+                ghostDontReadStories = true;
+                ghostDontReadReactions = true;
+                ghostDontSendTyping = true;
+                ghostDontSendOnline = true;
+                ghostDontSendScreenshot = true;
+                ghostDontSendChannelViews = true;
+                ghostSendSilentByDefault = false;
+                ghostSendOfflineAfterSend = true;
+                ghostMarkReadOnSend = false;
+                ghostStrictOfflineLock = true;
+                ghostHideIncomingPreview = false;
+                break;
+        }
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("ghostModeEnabled", ghostModeEnabled)
+                    .putBoolean("ghostDontReadMessages", ghostDontReadMessages)
+                    .putBoolean("ghostDontReadContents", ghostDontReadContents)
+                    .putBoolean("ghostDontReadStories", ghostDontReadStories)
+                    .putBoolean("ghostDontReadReactions", ghostDontReadReactions)
+                    .putBoolean("ghostDontSendTyping", ghostDontSendTyping)
+                    .putBoolean("ghostDontSendOnline", ghostDontSendOnline)
+                    .putBoolean("ghostDontSendScreenshot", ghostDontSendScreenshot)
+                    .putBoolean("ghostDontSendChannelViews", ghostDontSendChannelViews)
+                    .putBoolean("ghostSendSilentByDefault", ghostSendSilentByDefault)
+                    .putBoolean("ghostSendOfflineAfterSend", ghostSendOfflineAfterSend)
+                    .putBoolean("ghostMarkReadOnSend", ghostMarkReadOnSend)
+                    .putBoolean("ghostStrictOfflineLock", ghostStrictOfflineLock)
+                    .putBoolean("ghostHideIncomingPreview", ghostHideIncomingPreview)
+                    .apply();
+        }
     }
 
     public static boolean toggleGhostStrictOfflineLock() {
@@ -2505,7 +2561,8 @@ public final class LagramConfig {
     }
 
     public static boolean hasAnyGhostRuleActive() {
-        return false;
+        ensureLoaded();
+        return ghostModeEnabled || !chatGhostOverridesMap.isEmpty();
     }
 
     public static void setActiveChatDialogId(long dialogId) {
@@ -2519,7 +2576,19 @@ public final class LagramConfig {
     }
 
     public static boolean isGhostActiveForDialog(long dialogId) {
-        return false;
+        ensureLoaded();
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null && cfg.ghostEnabled != GHOST_OVERRIDE_INHERIT) {
+                return cfg.ghostEnabled == GHOST_OVERRIDE_ON;
+            }
+        }
+        return ghostModeEnabled;
+    }
+
+    public static boolean shouldSuppressReadStories(long dialogId) {
+        if (!isGhostActiveForDialog(dialogId)) return false;
+        return ghostDontReadStories;
     }
 
     public static boolean shouldSuppressReadMessages(long dialogId) {
@@ -2561,7 +2630,14 @@ public final class LagramConfig {
     }
 
     public static boolean shouldHideIncoming(long dialogId) {
-        return false;
+        ensureLoaded();
+        if (dialogId != 0L) {
+            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
+            if (cfg != null && cfg.hideIncoming != GHOST_OVERRIDE_INHERIT) {
+                return cfg.hideIncoming == GHOST_OVERRIDE_ON;
+            }
+        }
+        return ghostModeEnabled && ghostHideIncomingPreview;
     }
 
     public static boolean shouldSendSilent(long dialogId) {
@@ -3333,7 +3409,7 @@ public final class LagramConfig {
         glassPreset = 0;
         harmonyLightInBlurMode = false;
         liquidGlassTuningVersion++;
-        glassMessagesBorder = true;
+        glassMessagesBorder = false;
         glassMessagesStyle = BUBBLE_GLASS_STYLE_CLASSIC;
         messageTickStyle = TICK_STYLE_DEFAULT;
         chatEdgeBlur = false;
@@ -3446,7 +3522,7 @@ public final class LagramConfig {
         fastTranslateCacheEnabled = true;
         saveDeletedMessages = false;
         saveEditedMessages = false;
-        keepDisappearingMedia = false;
+        keepDisappearingMedia = true;
         allowScreenshots = false;
         bypassNoForwards = false;
         profileV2Enabled = true;

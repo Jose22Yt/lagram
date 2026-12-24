@@ -99,8 +99,14 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_deleted_at ON deleted_messages(deleted_at)");
                     db.execSQL("CREATE INDEX IF NOT EXISTS idx_edited_date ON edited_messages(edit_date)");
                     String cutoff = String.valueOf(computeRetentionCutoffSeconds(System.currentTimeMillis() / 1000L));
-                    db.delete("deleted_messages", "deleted_at < ?", new String[]{cutoff});
-                    db.delete("edited_messages", "edit_date < ?", new String[]{cutoff});
+                    final int prunedDeleted = db.delete("deleted_messages", "deleted_at < ?", new String[]{cutoff});
+                    final int prunedEdited = db.delete("edited_messages", "edit_date < ?", new String[]{cutoff});
+                    if (prunedDeleted > 0 || prunedEdited > 0) {
+                        try (Cursor wal = db.rawQuery("PRAGMA wal_checkpoint(PASSIVE)", null)) {
+                            wal.moveToFirst();
+                        } catch (Throwable ignore) {
+                        }
+                    }
                     ArrayList<Long> loadedDeleted = new ArrayList<>();
                     int deletedAccountsMask = 0;
                     try (Cursor c = db.rawQuery(

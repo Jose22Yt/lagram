@@ -157,6 +157,7 @@ public final class LagramReferenceGlass {
         private RenderEffect baseEffect;
         float last;
         int blurLevel=-1, saturation=-1;
+        int lastNodeW=-1, lastNodeH=-1;
         void record(int w,int h,float scale,int[] values,GlassSource src,float x,float y,
                     Bitmap matte,float rx,float ry,float power) {
             int level=values[BLUR],sat=values[SAT];
@@ -191,7 +192,13 @@ public final class LagramReferenceGlass {
             }
             x -= pad;
             y -= pad;
-            node.setPosition(0,0,w+2*pad,h+2*pad);
+            final int nw = w + 2 * pad;
+            final int nh = h + 2 * pad;
+            if (nw != lastNodeW || nh != lastNodeH) {
+                lastNodeW = nw;
+                lastNodeH = nh;
+                node.setPosition(0, 0, nw, nh);
+            }
             Canvas c = node.beginRecording();
             try {
                 c.translate(-x,-y);
@@ -232,9 +239,14 @@ public final class LagramReferenceGlass {
                 " mat*=1.0-lighting.w*(1.0-abs(luma-tone));"+
                 " return mat+(1.0-mat.a)*bg;"+
                 "}";
+        private static final String FULL_SOURCE = "uniform float tone;" + SOURCE;
+        private static RuntimeShader sharedShader;
         static RenderEffect compose(RenderEffect base,int[] p,int w,int h,int pad,float density,
                                     float rx,float ry,float power,Bitmap matte) {
-            RuntimeShader shader=new RuntimeShader("uniform float tone;"+SOURCE);
+            RuntimeShader shader = sharedShader;
+            if (shader == null) {
+                shader = sharedShader = new RuntimeShader(FULL_SOURCE);
+            }
             float unit=density/1.5f;
             shader.setFloatUniform("geometry",w*.5f,h*.5f,rx,ry);
             shader.setFloatUniform("optics",p[BEND]*.105f*unit,100f/p[ZOOM],p[WARP]*.145f*unit,p[LATERAL]*.12f*unit);

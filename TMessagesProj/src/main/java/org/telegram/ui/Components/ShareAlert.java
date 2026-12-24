@@ -904,7 +904,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     m3SheetPath.rewind();
                     m3SheetPath.addRoundRect(m3SheetRect, m3SheetRadii, android.graphics.Path.Direction.CW);
                     m3SheetPaint.setStyle(android.graphics.Paint.Style.FILL);
-                    m3SheetPaint.setColor(m3.surfaceContainerLow(isDarkM3));
+                    m3SheetPaint.setColor(getThemedColor(Theme.key_dialogBackground));
                     canvas.drawPath(m3SheetPath, m3SheetPaint);
                     if (pinAlpha < 0.99f) {
                         final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
@@ -1012,14 +1012,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 final boolean isM3 = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
                 final float r = dp(isM3 ? 28 : 25);
                 final float sheetTop = Math.min(b.top, sheetBackgroundTop - frameLayout.getY());
-                if (isM3) {
-                    final boolean isDarkM3 = resourcesProvider != null
-                            ? resourcesProvider.isDark()
-                            : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-                    paint.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.surfaceContainerLow(isDarkM3));
-                } else {
-                    paint.setColor(getThemedColor(Theme.key_dialogBackground));
-                }
+                paint.setColor(getThemedColor(Theme.key_dialogBackground));
                 final float inset = isM3 ? Math.max(1f, AndroidUtilities.dpf2(1f)) : 0f;
                 path.rewind();
                 path.addRoundRect(b.left + inset, sheetTop + inset, b.right - inset, b.bottom + r, Math.max(0f, r - inset), Math.max(0f, r - inset), Path.Direction.CW);

@@ -29,8 +29,8 @@ public class LiquidGlassEffect {
     }
 
     private final RenderNode node;
-    // the arrow costs the shader a lot: a shape without it keeps the plain one
-    private final RuntimeShader plainShader;
+    // the arrow costs the shader a lot: a shape without it keeps the plain one (lazily compiled on first update)
+    private RuntimeShader plainShader;
     private RuntimeShader arrowShader;
     private RuntimeShader shader;
     private RenderEffect effect;
@@ -42,9 +42,6 @@ public class LiquidGlassEffect {
 
     public LiquidGlassEffect(RenderNode node) {
         this.node = node;
-        final String code = cachedPlainCode != null ? cachedPlainCode : (cachedPlainCode = AndroidUtilities.readRes(R.raw.liquid_glass_shader));
-        shader = plainShader = new RuntimeShader(code);
-        node.setRenderEffect(effect = RenderEffect.createRuntimeShaderEffect(shader, "img"));
     }
 
     private int downsample;
@@ -162,6 +159,9 @@ public class LiquidGlassEffect {
                 }
                 shader = arrowShader;
             } else {
+                if (plainShader == null) {
+                    plainShader = new RuntimeShader(cachedPlainCode != null ? cachedPlainCode : (cachedPlainCode = AndroidUtilities.readRes(R.raw.liquid_glass_shader)));
+                }
                 shader = plainShader;
             }
             this.foregroundColor = foregroundColor;

@@ -501,10 +501,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     };
 
     private boolean isM3ConnectedMorphEnabled() {
-        return lagramCustomLayout
-                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && lagramLabelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
-                && getEntriesCount() >= 2;
+        // Floating capsule container keeps balanced tab geometry without shifting neighboring icons
+        return false;
     }
 
     private void ensureM3SpringArrays(int count) {
@@ -614,6 +612,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         for (int a = 0, N = getEntriesCount(); a < N; a++) {
             final ListAnimator.Entry<Holder> entry = getEntry(a);
             final float width = entry.getRectF().width();
+            if (entry.item.view.getTranslationX() != 0f) {
+                entry.item.view.setTranslationX(0f);
+            }
             ((GlassTabView) entry.item.view).setVisualWidth(width);
         }
     }

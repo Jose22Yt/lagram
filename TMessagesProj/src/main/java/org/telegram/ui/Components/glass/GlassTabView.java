@@ -475,7 +475,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             }
         } else if (clampedSel > 0f && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(clampedSel);
-            tmpRectF.set(0, 0, viewWidth, getHeight());
+            final float pillInset = lagramCustomStyle ? dpf2(2.5f) : 0f;
+            tmpRectF.set(pillInset, pillInset, Math.max(pillInset + 1f, viewWidth - pillInset), Math.max(pillInset + 1f, getHeight() - pillInset));
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             final float s = lerp(0.82f, 1f, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
             canvas.save();

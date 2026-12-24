@@ -916,16 +916,7 @@ public class ProfileActionsView extends View {
                 break;
         }
 
-        if (LagramConfig.materialExpressiveStyleEnabled && mode != MODE_MY_PROFILE && find(out, KEY_MORE) == null) {
-            if (out.size() >= 4) {
-                out.set(3, getOrCreate(KEY_MORE));
-                while (out.size() > 4) {
-                    out.remove(out.size() - 1);
-                }
-            } else if (!out.isEmpty()) {
-                out.add(getOrCreate(KEY_MORE));
-            }
-        }
+        // Keep all real profile actions intact; top-right overflow menu remains anchored in the action bar
 
         AndroidUtilities.runOnUIThread(() -> {
             int oldCount = activeCount;
@@ -1084,9 +1075,7 @@ public class ProfileActionsView extends View {
     }
 
     public boolean showsMoreAction() {
-        return LagramConfig.materialExpressiveStyleEnabled
-                && mode != MODE_MY_PROFILE
-                && (!allAvailableActions.isEmpty() || find(KEY_MORE) != null);
+        return false;
     }
 
     public boolean hasCall() {

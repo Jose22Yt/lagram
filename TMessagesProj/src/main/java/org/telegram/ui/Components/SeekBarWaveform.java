@@ -436,25 +436,13 @@ public class SeekBarWaveform {
         final float strokeWidth = AndroidUtilities.dpf2(2);
 
         isUnread = messageObject != null && messageObject.isContentUnread() && !messageObject.isOut() && this.progress <= 0;
-        int resolvedInner = innerColor;
-        int resolvedOuter = outerColor;
-        if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
-            final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final int m3WaveAccent = (messageObject != null && messageObject.isOutOwner())
-                    ? m3.onM3OutBubble(isDarkM3)
-                    : m3.m3Accent(isDarkM3);
-            resolvedOuter = m3WaveAccent;
-            resolvedInner = ColorUtils.setAlphaComponent(m3WaveAccent, isDarkM3 ? 96 : 84);
-        }
-        paintInner.setColor(isUnread ? resolvedOuter : (selected ? selectedColor : resolvedInner));
-        paintOuter.setColor(resolvedOuter);
+        paintInner.setColor(isUnread ? outerColor : (selected ? selectedColor : innerColor));
+        paintOuter.setColor(outerColor);
 
         loadingFloat.setParent(parentView);
         boolean isPlaying = MediaController.getInstance().isPlayingMessage(messageObject);
         float loadingT = loadingFloat.set(loading && !isPlaying ? 1f : 0f);
-        paintInner.setColor(ColorUtils.blendARGB(paintInner.getColor(), resolvedInner, loadingT));
+        paintInner.setColor(ColorUtils.blendARGB(paintInner.getColor(), innerColor, loadingT));
         paintOuter.setAlpha((int) (paintOuter.getAlpha() * (1f - loadingT) * alpha));
         paintInner.setAlpha((int) (paintInner.getAlpha() * alpha));
 
@@ -464,12 +452,12 @@ public class SeekBarWaveform {
         }
 
         if (loadingT > 0f) {
-            if (loadingPaint == null || Math.abs(loadingPaintWidth - width) > dp(8) || loadingPaintColor1 != resolvedInner || loadingPaintColor2 != resolvedOuter) {
+            if (loadingPaint == null || Math.abs(loadingPaintWidth - width) > dp(8) || loadingPaintColor1 != innerColor || loadingPaintColor2 != outerColor) {
                 if (loadingPaint == null) {
                     loadingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 }
-                loadingPaintColor1 = resolvedInner;
-                loadingPaintColor2 = resolvedOuter;
+                loadingPaintColor1 = innerColor;
+                loadingPaintColor2 = outerColor;
                 loadingPaint.setShader(new LinearGradient(0, 0, loadingPaintWidth = width, 0, new int[]{ loadingPaintColor1, loadingPaintColor2, loadingPaintColor1 }, new float[]{0, 0.2f, 0.4f}, Shader.TileMode.CLAMP));
             }
             loadingPaint.setAlpha((int) (255 * loadingT * alpha));

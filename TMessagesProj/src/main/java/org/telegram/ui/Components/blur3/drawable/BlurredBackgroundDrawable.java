@@ -1112,6 +1112,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean shouldHaveDisplayList() {
+        final boolean preview06 = labTheme instanceof Studio06.Preview;
+        if (!preview06 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && !boundProps.hasArrow()) {
+            return false;
+        }
         return resolveImpl() == renderNodeImpl && renderNodeImpl != null;
     }
 
@@ -1226,7 +1230,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             box.set(boundProps.boundsWithPadding);
             if(!referenceCard && !studioComposer) Studio06.fit(box,dpf2(1),night,original,boundProps.padding);
             boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
-                    && getGlassSettings().isBlurEnabled && glassSource != null;
+                    && getGlassSettings().isBlurEnabled && glassSource != null
+                    && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
             if (live) {
                 try {
                     referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
@@ -1617,7 +1622,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         private boolean clipToOutline = true;
         private final RectF sourceBounds = new RectF();
 
-        /** How much the lens is downsampled: native 1x HD for floating pills/circles (<= 76dp), downsampled for large sheets. */
+        /** How much the lens is downsampled: 2x crisp downsample for floating pills/circles (<= 76dp) to save 75% VRAM/fill-rate, full source downsample for larger bars/sheets. */
         private int getLensDownsample() {
             if (liquidGlassEffect == null || Build.VERSION.SDK_INT < 33 || !(source instanceof GlassFadeBlurredDrawable.GlassFadeDownsampledSource)) {
                 return 1;
@@ -1626,16 +1631,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (!downsampled.isDownsampledSourceSupported()) {
                 return 1;
             }
+            final int sourceDownsample = Math.max(downsampled.getDownsample(), 1);
             final RectF body = boundProps.body;
             if (body.width() > 0f && body.height() > 0f) {
                 if (Math.max(body.width(), body.height()) <= dp(76f)) {
-                    return 1;
-                }
-                if (Math.min(body.width(), body.height()) <= dp(76f)) {
-                    return Math.min(2, Math.max(1, downsampled.getDownsample()));
+                    return Math.min(2, sourceDownsample);
                 }
             }
-            return Math.max(downsampled.getDownsample(), 1);
+            return sourceDownsample;
         }
 
         ImplRenderNode() {

@@ -549,23 +549,41 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.secondaryContainer(isDarkM3), lagramActiveProgress));
                     counterPaint.setAlpha(255);
                     final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
+                    final float halfStroke = strokeW * 0.5f;
                     final int strokeCol = ColorUtils.blendARGB(m3.outlineVariant(isDarkM3), m3.m3Accent(isDarkM3), lagramActiveProgress);
-                    if (lagramActiveProgress >= 0.999f || (isFirstTab && isLastTab)) {
+                    final int pillShape = org.telegram.messenger.LagramConfig.folderTabsPillShape;
+                    if (pillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE) {
                         final float pillR = chipH * 0.5f;
                         canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
-                        rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        rect.inset(halfStroke, halfStroke);
                         counterPaint.setStyle(Paint.Style.STROKE);
                         counterPaint.setStrokeWidth(strokeW);
                         counterPaint.setColor(strokeCol);
-                        canvas.drawRoundRect(rect, Math.max(0f, pillR - strokeW * 0.5f), Math.max(0f, pillR - strokeW * 0.5f), counterPaint);
+                        canvas.drawRoundRect(rect, Math.max(0f, pillR - halfStroke), Math.max(0f, pillR - halfStroke), counterPaint);
+                    } else if (pillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_SQUIRCLE) {
+                        final float sqR = AndroidUtilities.lerp(dp(8), dp(12), lagramActiveProgress);
+                        canvas.drawRoundRect(rect, sqR, sqR, counterPaint);
+                        rect.inset(halfStroke, halfStroke);
+                        counterPaint.setStyle(Paint.Style.STROKE);
+                        counterPaint.setStrokeWidth(strokeW);
+                        counterPaint.setColor(strokeCol);
+                        canvas.drawRoundRect(rect, Math.max(0f, sqR - halfStroke), Math.max(0f, sqR - halfStroke), counterPaint);
+                    } else if (lagramActiveProgress >= 0.999f || (isFirstTab && isLastTab)) {
+                        final float pillR = chipH * 0.5f;
+                        canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
+                        rect.inset(halfStroke, halfStroke);
+                        counterPaint.setStyle(Paint.Style.STROKE);
+                        counterPaint.setStrokeWidth(strokeW);
+                        counterPaint.setColor(strokeCol);
+                        canvas.drawRoundRect(rect, Math.max(0f, pillR - halfStroke), Math.max(0f, pillR - halfStroke), counterPaint);
                     } else if (lagramActiveProgress <= 0.001f && !isFirstTab && !isLastTab) {
                         final float innerR = dp(8);
                         canvas.drawRoundRect(rect, innerR, innerR, counterPaint);
-                        rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        rect.inset(halfStroke, halfStroke);
                         counterPaint.setStyle(Paint.Style.STROKE);
                         counterPaint.setStrokeWidth(strokeW);
                         counterPaint.setColor(strokeCol);
-                        canvas.drawRoundRect(rect, Math.max(0f, innerR - strokeW * 0.5f), Math.max(0f, innerR - strokeW * 0.5f), counterPaint);
+                        canvas.drawRoundRect(rect, Math.max(0f, innerR - halfStroke), Math.max(0f, innerR - halfStroke), counterPaint);
                     } else {
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                                 m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(8)
@@ -573,7 +591,10 @@ public class FilterTabsView extends FrameLayout {
                         m3ChipPath.rewind();
                         m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
                         canvas.drawPath(m3ChipPath, counterPaint);
-                        rect.inset(strokeW * 0.5f, strokeW * 0.5f);
+                        rect.inset(halfStroke, halfStroke);
+                        for (int ri = 0; ri < 8; ri++) {
+                            m3ChipRadii[ri] = Math.max(0f, m3ChipRadii[ri] - halfStroke);
+                        }
                         m3ChipPath.rewind();
                         m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
                         counterPaint.setStyle(Paint.Style.STROKE);

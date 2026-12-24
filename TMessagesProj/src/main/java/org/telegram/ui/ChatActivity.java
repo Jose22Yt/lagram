@@ -4510,6 +4510,9 @@ public class ChatActivity extends BaseFragment implements
                 lagramQuickCallItem.setContentDescription(LocaleController.getString(R.string.Call));
                 lagramQuickCallItem.setVisibility(org.telegram.messenger.LagramConfig.chatHeaderQuickCall ? View.VISIBLE : View.GONE);
             }
+            ghostShortcutItem = menu.addItem(lagram_ghost_menu, R.drawable.msg_secret);
+            ghostShortcutItem.setContentDescription("Modo Fantasma");
+            updateGhostShortcutVisual();
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4639,6 +4642,7 @@ public class ChatActivity extends BaseFragment implements
             }
             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
             updateTranslateItemVisibility();
+            headerItem.lazilyAddSubItem(lagram_ghost_menu, R.drawable.msg_secret, "Modo Fantasma");
             if (currentChat != null && !currentChat.creator && !ChatObject.hasAdminRights(currentChat)) {
                 headerItem.lazilyAddSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportChat));
             }
@@ -12151,6 +12155,11 @@ public class ChatActivity extends BaseFragment implements
         if (ghostShortcutItem == null) {
             return;
         }
+        final boolean show = org.telegram.messenger.LagramConfig.ghostShowChatShortcut && !inPreviewMode;
+        ghostShortcutItem.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) {
+            return;
+        }
         final long did = getDialogId();
         final boolean active = org.telegram.messenger.LagramConfig.isGhostActiveForDialog(did);
         final boolean custom = org.telegram.messenger.LagramConfig.hasChatGhostOverride(did);
@@ -12167,17 +12176,24 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void openLagramChatGhostSheet() {
-        if (true || getParentActivity() == null) {
+        if (getParentActivity() == null) {
             return;
         }
         CharSequence title = avatarContainer != null && avatarContainer.getTitleTextView() != null
                 ? avatarContainer.getTitleTextView().getText()
                 : "";
+        final long did = getDialogId();
         showDialog(new org.telegram.ui.lagram.LagramChatGhostSheet(
                 ChatActivity.this,
-                getDialogId(),
+                did,
                 title,
-                this::updateGhostShortcutVisual
+                this::updateGhostShortcutVisual,
+                () -> {
+                    TLRPC.Dialog dialog = getMessagesController().getDialog(did);
+                    if (dialog != null && dialog.top_message > 0) {
+                        getMessagesController().markDialogAsRead(did, dialog.top_message, dialog.top_message, dialog.last_message_date, false, threadMessageId, 0, true, 0);
+                    }
+                }
         ));
     }
 

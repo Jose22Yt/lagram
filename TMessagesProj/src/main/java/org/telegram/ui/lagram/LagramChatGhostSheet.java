@@ -27,7 +27,9 @@ public class LagramChatGhostSheet extends BottomSheet {
     private final BaseFragment parentFragment;
     private final long dialogId;
     private final Runnable onChangedCallback;
+    private final Runnable onMarkReadNowCallback;
     private LagramConfig.ChatGhostConfig chatConfig;
+    private TextView markReadNowBtn;
 
     private TextView statusBadgeView;
     private TextView[] masterModeButtons;
@@ -40,10 +42,15 @@ public class LagramChatGhostSheet extends BottomSheet {
     private TextCheckCell markReadOnSendCell;
 
     public LagramChatGhostSheet(BaseFragment fragment, long dialogId, CharSequence chatTitle, Runnable onChanged) {
+        this(fragment, dialogId, chatTitle, onChanged, null);
+    }
+
+    public LagramChatGhostSheet(BaseFragment fragment, long dialogId, CharSequence chatTitle, Runnable onChanged, Runnable onMarkReadNow) {
         super(fragment.getParentActivity(), false, fragment.getResourceProvider());
         this.parentFragment = fragment;
         this.dialogId = dialogId;
         this.onChangedCallback = onChanged;
+        this.onMarkReadNowCallback = onMarkReadNow;
         this.chatConfig = LagramConfig.getChatGhostConfig(dialogId);
 
         Context context = fragment.getParentActivity();
@@ -210,6 +217,33 @@ public class LagramChatGhostSheet extends BottomSheet {
         scrollView.addView(list);
         root.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
 
+        // One-shot "Marcar este chat como leído ahora" action button
+        if (onMarkReadNowCallback != null) {
+            markReadNowBtn = new TextView(context);
+            markReadNowBtn.setText("Marcar este chat como leído ahora");
+            markReadNowBtn.setGravity(Gravity.CENTER);
+            markReadNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            markReadNowBtn.setTypeface(AndroidUtilities.bold());
+            markReadNowBtn.setTextColor(getThemedColor(Theme.key_featuredStickers_addButton));
+            LagramGlassSurface.apply(markReadNowBtn, getThemedColor(Theme.key_dialogBackground),
+                    Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.14f), 12, true, resourcesProvider);
+            markReadNowBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
+            markReadNowBtn.setOnClickListener(v -> {
+                if (parentFragment != null) {
+                    org.telegram.tgnet.ConnectionsManager.getInstance(parentFragment.getCurrentAccount())
+                            .allowReadOnceForDialog(dialogId, 4000L);
+                }
+                onMarkReadNowCallback.run();
+                dismiss();
+                if (parentFragment != null) {
+                    BulletinFactory.of(parentFragment)
+                            .createSimpleBulletin(R.raw.contact_check, "Chat marcado como leído (Modo Fantasma sigue activo)")
+                            .show();
+                }
+            });
+            root.addView(markReadNowBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 10, 16, 0));
+        }
+
         // Footer action buttons
         LinearLayout footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.HORIZONTAL);
@@ -311,5 +345,8 @@ public class LagramChatGhostSheet extends BottomSheet {
         hideIncomingCell.setChecked(LagramConfig.shouldHideIncoming(dialogId));
         sendSilentCell.setChecked(LagramConfig.shouldSendSilent(dialogId));
         markReadOnSendCell.setChecked(LagramConfig.shouldMarkReadOnSend(dialogId));
+        if (markReadNowBtn != null) {
+            markReadNowBtn.setVisibility(LagramConfig.shouldSuppressReadMessages(dialogId) ? View.VISIBLE : View.GONE);
+        }
     }
 }

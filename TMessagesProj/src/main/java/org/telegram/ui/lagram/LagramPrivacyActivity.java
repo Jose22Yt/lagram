@@ -83,6 +83,7 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
     private static final int ID_GHOST_STRICT_OFFLINE = 18;
     private static final int ID_GHOST_HIDE_INCOMING_PREVIEW = 22;
     private static final int ID_GHOST_CLEAR_CHAT_OVERRIDES = 23;
+    private static final int ID_GHOST_QUICK_PROFILES = 24;
 
     private static final int ID_DELETED_BUBBLE_STYLE = 30;
     private static final int ID_DELETED_TINT_COLOR = 31;
@@ -151,6 +152,34 @@ public class LagramPrivacyActivity extends LagramUniversalSettingsFragment {
                     LocaleController.getString(R.string.LagramGhostModeMaster),
                     "Interruptor maestro que activa las reglas invisibles seleccionadas abajo",
                     LagramConfig.ghostModeEnabled
+            ));
+            int activeProfileIdx = -1;
+            if (LagramConfig.ghostModeEnabled) {
+                if (LagramConfig.ghostSendSilentByDefault && LagramConfig.ghostHideIncomingPreview && LagramConfig.ghostStrictOfflineLock) {
+                    activeProfileIdx = LagramConfig.GHOST_PROFILE_SILENT_NINJA;
+                } else if (LagramConfig.ghostDontSendOnline && LagramConfig.ghostDontSendTyping && LagramConfig.ghostStrictOfflineLock && !LagramConfig.ghostSendSilentByDefault) {
+                    activeProfileIdx = LagramConfig.GHOST_PROFILE_TOTAL_STEALTH;
+                } else if (!LagramConfig.ghostDontSendOnline && !LagramConfig.ghostDontSendTyping && LagramConfig.ghostDontReadMessages) {
+                    activeProfileIdx = LagramConfig.GHOST_PROFILE_READ_ONLY;
+                }
+            }
+            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    ID_GHOST_QUICK_PROFILES,
+                    "Perfiles rápidos",
+                    new String[]{"Sigilo total", "Solo sin visto", "Silencioso"},
+                    activeProfileIdx,
+                    val -> {
+                        LagramConfig.applyGhostProfile(val);
+                        if (listView != null && listView.adapter != null) {
+                            listView.adapter.update(true);
+                        }
+                        String label = val == LagramConfig.GHOST_PROFILE_READ_ONLY
+                                ? "Perfil aplicado: Solo sin visto"
+                                : (val == LagramConfig.GHOST_PROFILE_SILENT_NINJA
+                                ? "Perfil aplicado: Invisible + Silencioso"
+                                : "Perfil aplicado: Sigilo total");
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_ban, label).show();
+                    }
             ));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_GHOST_DONT_READ_MSG,

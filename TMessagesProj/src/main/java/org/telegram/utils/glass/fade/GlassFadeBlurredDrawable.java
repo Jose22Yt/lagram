@@ -625,8 +625,11 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
                         "    return top + base * (1.0 - top.a);\n" +
                         "}";
 
+        private static RuntimeShader sharedRuntimeShader;
+
         private final RenderNode contentNode = new RenderNode("glass-fade-content");
-        private final RuntimeShader runtimeShader = new RuntimeShader(AGSL_SOURCE);
+        private Shader cachedAlphaMask;
+        private Shader cachedOverlay;
         private int shaderWidth = -1, shaderHeight = -1, shaderDownsample;
         private RenderEffect[] effectPool;
         private float[] effectPoolOffsetX;
@@ -673,19 +676,14 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
                     || shaderWidth != bounds.width()
                     || shaderHeight != bounds.height()
                     || shaderDownsample != downsample;
-            if (shaderChanged) {
+            if (shaderChanged || cachedAlphaMask == null || cachedOverlay == null) {
                 final float axisLength = direction == GlassFadeDirection.TOP || direction == GlassFadeDirection.BOTTOM
                         ? bounds.height() : bounds.width();
-                runtimeShader.setInputShader("alphaMask", createGradient(maskRange, axisLength,
+                cachedAlphaMask = createGradient(maskRange, axisLength,
                         maskRange.marginEnd,
-                        Color.WHITE, downsample));
-                runtimeShader.setInputShader("overlay", createGradient(overlayRange, axisLength,
-                        overlayRange.marginEnd, overlayColor, downsample));
-                runtimeShader.setFloatUniform("background_color_premultiplied",
-                        Color.red(overlayColor) / 255f,
-                        Color.green(overlayColor) / 255f,
-                        Color.blue(overlayColor) / 255f,
-                        1f);
+                        Color.WHITE, downsample);
+                cachedOverlay = createGradient(overlayRange, axisLength,
+                        overlayRange.marginEnd, overlayColor, downsample);
                 shaderWidth = bounds.width();
                 shaderHeight = bounds.height();
                 shaderDownsample = downsample;
@@ -710,8 +708,18 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             if (effect == null
                     || effectPoolOffsetX[effectIndex] != shaderOffsetX
                     || effectPoolOffsetY[effectIndex] != shaderOffsetY) {
-                runtimeShader.setFloatUniform("shader_offset", shaderOffsetX, shaderOffsetY);
-                effect = RenderEffect.createRuntimeShaderEffect(runtimeShader, "content");
+                if (sharedRuntimeShader == null) {
+                    sharedRuntimeShader = new RuntimeShader(AGSL_SOURCE);
+                }
+                sharedRuntimeShader.setInputShader("alphaMask", cachedAlphaMask);
+                sharedRuntimeShader.setInputShader("overlay", cachedOverlay);
+                sharedRuntimeShader.setFloatUniform("background_color_premultiplied",
+                        Color.red(overlayColor) / 255f,
+                        Color.green(overlayColor) / 255f,
+                        Color.blue(overlayColor) / 255f,
+                        1f);
+                sharedRuntimeShader.setFloatUniform("shader_offset", shaderOffsetX, shaderOffsetY);
+                effect = RenderEffect.createRuntimeShaderEffect(sharedRuntimeShader, "content");
                 effectPool[effectIndex] = effect;
                 effectPoolOffsetX[effectIndex] = shaderOffsetX;
                 effectPoolOffsetY[effectIndex] = shaderOffsetY;
