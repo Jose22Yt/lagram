@@ -491,7 +491,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int pad = dp(7);
             final boolean narrowScreen = getMeasuredWidth() > 0 && getMeasuredWidth() < dp(365);
             final int extraInset = canSplitThreePills ? dp(narrowScreen ? 10 : 19) : 0;
-            final boolean studio = canSplitThreePills && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+            final boolean studio = false;
             final boolean dark06 = pillResourcesProvider != null ? pillResourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final int pillSize = studio ? dp(Studio06.get(dark06,true,Studio06.SIZE)/1.5f) : dp(40);
             final int delta = studio ? (pillSize-dp(40))/2 : 0;

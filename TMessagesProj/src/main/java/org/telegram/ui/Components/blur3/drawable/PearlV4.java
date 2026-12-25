@@ -1,7 +1,11 @@
 package org.telegram.ui.Components.blur3.drawable;
 
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import java.io.IOException;
+import java.io.InputStream;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -37,12 +41,19 @@ public final class PearlV4 {
     private static final Path MIC_PATH = buildMicPath();
     private static final Path STICKER_PATH = buildStickerPath();
 
+    private static final String[] NAMES = {"circle", "pill", "header", "clip", "mic", "sticker"};
+    private static final Bitmap[] CACHE = new Bitmap[12];
+    private final Paint texPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Rect texSrc = new Rect();
+    private final RectF texDst = new RectF();
+    private final int[] texX = new int[4], texY = new int[4], texSx = new int[4], texSy = new int[4];
+
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect localBounds = new Rect();
     private final LagramReferenceGlass menu = new LagramReferenceGlass();
-    // Shared UI-thread cache for tab and profile chips. Limit by byte count, not view count.
+    // Shared UI-thread cache retained for API compatibility.
     private final android.util.LruCache<Long, LagramReferenceGlass> chips =
             new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
                 @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
@@ -50,24 +61,78 @@ public final class PearlV4 {
                 }
             };
 
+    @Nullable
+    private static AssetManager resolveAssets(@Nullable AssetManager assets) {
+        if (assets != null) return assets;
+        try {
+            return org.telegram.messenger.ApplicationLoader.applicationContext != null
+                    ? org.telegram.messenger.ApplicationLoader.applicationContext.getAssets()
+                    : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static synchronized Bitmap textureOrNull(@Nullable AssetManager assets, int index, boolean night) {
+        final int key = index + (night ? 6 : 0);
+        if (CACHE[key] != null && !CACHE[key].isRecycled()) {
+            return CACHE[key];
+        }
+        final AssetManager am = resolveAssets(assets);
+        if (am == null) {
+            return null;
+        }
+        final String path = "lagram_v4/" + (night ? "night_" : "day_") + NAMES[index] + ".png";
+        try (InputStream stream = am.open(path)) {
+            final Bitmap bmp = BitmapFactory.decodeStream(stream);
+            if (bmp != null) {
+                CACHE[key] = bmp;
+            }
+            return bmp;
+        } catch (IOException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    // Preserve the two curved ends. Stretch only the flat runs on wider screens
+    // and the middle band when the editor grows to accommodate several lines.
+    void drawTexture(Canvas canvas, Bitmap bitmap, RectF body, float radius, boolean night, int alpha) {
+        final int w = bitmap.getWidth(), h = bitmap.getHeight();
+        final int l = Math.round(body.left), t = Math.round(body.top);
+        final int r = Math.round(body.right), b = Math.round(body.bottom);
+        final int small = Math.min(r - l, b - t);
+        if (small < 1 || alpha <= 0) return;
+        final int cap = Math.min(small / 2, Math.round(radius > 0 ? radius : small * 0.5f));
+        if (night) {
+            texPaint.setColor(0xff000000);
+            texPaint.setAlpha(Math.round(alpha * 0.12f));
+            canvas.drawRoundRect(body, cap, cap, texPaint);
+        }
+        texPaint.setAlpha(alpha);
+        if (w == h || cap < 1 || (Math.abs((r - l) * h - (b - t) * w) <= h && Math.abs(2 * cap - (b - t)) <= 1)) {
+            canvas.drawBitmap(bitmap, null, body, texPaint);
+            return;
+        }
+        texX[0] = l; texX[1] = l + cap; texX[2] = r - cap; texX[3] = r;
+        texY[0] = t; texY[1] = t + cap; texY[2] = b - cap; texY[3] = b;
+        texSx[0] = 0; texSx[1] = h / 2; texSx[2] = w - h / 2; texSx[3] = w;
+        texSy[0] = 0; texSy[1] = h / 2 - 1; texSy[2] = h / 2 + 1; texSy[3] = h;
+        for (int j = 0; j < 3; j++) {
+            for (int i = 0; i < 3; i++) {
+                if (texX[i] >= texX[i + 1] || texY[j] >= texY[j + 1]) continue;
+                texSrc.set(texSx[i], texSy[j], texSx[i + 1], texSy[j + 1]);
+                texDst.set(texX[i], texY[j], texX[i + 1], texY[j + 1]);
+                canvas.drawBitmap(bitmap, texSrc, texDst, texPaint);
+            }
+        }
+    }
+
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity) {
-        if (body.isEmpty() || opacity <= 0f) return;
-        int width = Math.max(1, Math.round(body.width()));
-        int height = Math.max(1, Math.round(body.height()));
-        localBounds.set(0,0,width,height);
-        Studio06.fit(localBounds,AndroidUtilities.density,night,false,0);
-        width=localBounds.width();
-        height=localBounds.height();
-        long key = ((long)width << 32) | ((long)height << 1) | (night ? 1L : 0L);
-        LagramReferenceGlass chip = chips.get(key);
-        boolean missing = chip == null;
-        if (missing) chip = new LagramReferenceGlass();
-        localBounds.set(0, 0, width, height);
-        int save = canvas.save();
-        canvas.translate(body.centerX()-width*.5f, body.centerY()-height*.5f);
-        chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night, Math.min(255, Math.round(255 * opacity)));
-        canvas.restoreToCount(save);
-        if (missing && chip.textureBytes() > 0) chips.put(key, chip);
+        if (canvas == null || body == null || body.isEmpty() || opacity <= 0f) return;
+        final int alpha = Math.max(0, Math.min(255, Math.round(255f * opacity)));
+        final float radius = Math.min(body.width(), body.height()) * 0.5f;
+        draw(null, canvas, body, radius, CONTROL, night, alpha);
     }
     private final RectF strokeRect = new RectF();
     private final RectF popupRect = new RectF();
@@ -425,17 +490,7 @@ public final class PearlV4 {
      */
     public void drawCardRim(Canvas canvas, RectF body, float topRadius, float bottomRadius,
                             int bgColorHint, boolean night, float alphaFrac) {
-        if (canvas == null || body == null || body.isEmpty() || alphaFrac <= 0.01f) {
-            return;
-        }
-        ensureAdaptivePalette(bgColorHint, night);
-        if (Math.abs(topRadius - bottomRadius) <= 0.05f) {
-            drawContinuousRim(canvas, body, null, topRadius, cardRimC0, cardRimC1, cardRimC2, cardRimC3, alphaFrac);
-        } else {
-            tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = topRadius;
-            tmpRadii[4] = tmpRadii[5] = tmpRadii[6] = tmpRadii[7] = bottomRadius;
-            drawContinuousRim(canvas, body, tmpRadii, topRadius, cardRimC0, cardRimC1, cardRimC2, cardRimC3, alphaFrac);
-        }
+        // Scrollable chat/settings list cards must never carry glass or marked borders.
     }
 
     /**
@@ -462,10 +517,18 @@ public final class PearlV4 {
     }
 
     public void icon(AssetManager assets, Canvas c, int type, boolean dark, int w, int h) {
-        int color = LagramConfig.isPearlV4DefaultStyle()
-                ? (Studio06.lightInk(dark,type!=STICKER,false)?Color.WHITE:0xff17191b)
-                : resolveIconColor(dark);
-        drawIcon(c,type,color,w,h);
+        if (type >= CLIP && type <= STICKER && LagramConfig.isPearlV4DefaultStyle()) {
+            final Bitmap bmp = textureOrNull(assets, type, dark);
+            if (bmp != null) {
+                final float half = Math.min(w, h) * 0.5f * (type == STICKER ? 65f / 125f : 1f);
+                texDst.set(w * 0.5f - half, h * 0.5f - half, w * 0.5f + half, h * 0.5f + half);
+                texPaint.setAlpha(255);
+                c.drawBitmap(bmp, null, texDst, texPaint);
+                return;
+            }
+        }
+        int color = resolveIconColor(dark);
+        drawIcon(c, type, color, w, h);
     }
 
     public void studioIcon(Canvas c,int type,boolean lightInk,int size) {
@@ -518,6 +581,12 @@ public final class PearlV4 {
             return;
         }
         if (!LagramConfig.isPearlV4DefaultStyle()) {
+            return;
+        }
+        final int id = role == FIELD ? 1 : (body.width() <= body.height() * 1.05f ? 0 : 2);
+        final Bitmap bmp = textureOrNull(assets, id, night);
+        if (bmp != null) {
+            drawTexture(canvas, bmp, body, cap, night, alpha);
             return;
         }
         tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = cap;

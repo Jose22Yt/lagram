@@ -1220,8 +1220,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
-        if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
+        // Studio06 preview only; real PearlV4 pills/orbs draw directly via PearlV4 below.
+        if (!isM3EStyle && preview06 && !boundProps.body.isEmpty()
                 && (studioComposer || referencePanel || referenceCard || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
@@ -1254,18 +1254,24 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
         impl.draw(canvas, drawn);
-        final boolean isPearlV4Style = preview06 || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final boolean isPearlV4Style = !preview06 && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         if (!isM3EStyle && isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+            final android.content.res.AssetManager pearlAssets =
+                    org.telegram.messenger.ApplicationLoader.applicationContext != null
+                            ? org.telegram.messenger.ApplicationLoader.applicationContext.getAssets()
+                            : null;
             if (labEnabled()) {
-                // Native PearlV4 Grafito (dark) / Perla (light) sculpted SDF surface over frosted backdrop blur.
-                PearlV4.SHARED.draw(null,
+                // Original PearlV4 Grafito Esculpido (dark) / Perla (light) 9-slice over frosted backdrop blur.
+                PearlV4.SHARED.draw(pearlAssets,
                         canvas, boundProps.body, boundProps.radii[0], labRole, labDark, getAlpha());
-            } else if (Color.alpha(backgroundColor) > 0) {
+            } else if (boundProps.radiiAreSame
+                    && boundProps.body.height() <= dp(72)
+                    && boundProps.radii[0] >= Math.min(boundProps.body.width(), boundProps.body.height()) * 0.35f) {
                 final boolean isDarkPearl = labTheme != null
                         ? labTheme.isDark()
                         : isDarkGlassSurface();
-                PearlV4.SHARED.drawLiquidRimOverlay(
-                        canvas, boundProps.body, boundProps.radii, backgroundColor, PearlV4.CONTROL, isDarkPearl, getAlpha());
+                PearlV4.SHARED.draw(pearlAssets,
+                        canvas, boundProps.body, boundProps.radii[0], PearlV4.CONTROL, isDarkPearl, getAlpha());
             } else {
                 // A centered stroke on an untinted surface must not bleed into the padding.
                 final int rimSave = canvas.save();

@@ -19494,7 +19494,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (isChat && LagramConfig.ios27BottomBar && messageEditTextContainer!=null
                 && messageEditTextContainer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams margins=(FrameLayout.LayoutParams)messageEditTextContainer.getLayoutParams();
-            int inset=LagramConfig.isPearlV4DefaultStyle()?dp(Studio06.fieldInset(pearlDark(),false)+1):dp(46);
+            int inset=dp(46);
             margins.leftMargin=margins.rightMargin=inset;
         }
 

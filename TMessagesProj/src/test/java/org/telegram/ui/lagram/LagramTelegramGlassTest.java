@@ -193,9 +193,9 @@ public class LagramTelegramGlassTest {
             field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
             Canvas canvas = new Canvas(image);
             field.draw(canvas);
-            int nativeDefault = image.getPixel(350, 108);
-            assertEquals(Color.GREEN, nativeDefault);
-            assertEquals(255, Color.alpha(nativeDefault));
+            int pearlDefault = image.getPixel(350, 108);
+            assertNotEquals(Color.GREEN, pearlDefault);
+            assertEquals(255, Color.alpha(pearlDefault));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
 
             image.eraseColor(Color.TRANSPARENT);
@@ -209,7 +209,7 @@ public class LagramTelegramGlassTest {
             image.eraseColor(Color.TRANSPARENT);
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
             field.draw(canvas);
-            assertEquals(nativeDefault, image.getPixel(350, 108));
+            assertEquals(pearlDefault, image.getPixel(350, 108));
             assertEquals(255, Color.alpha(image.getPixel(350, 108)));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
         } finally {
@@ -241,15 +241,15 @@ public class LagramTelegramGlassTest {
                     image.recycle();
                 }
             }
-            // Disabling Material 3 Expressive restores native Telegram frosted source cleanly.
+            // Disabling Material 3 Expressive activates original PearlV4 cleanly with zero outside leak.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
-            Bitmap nativeImage = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            drawable.draw(new Canvas(nativeImage));
-            int nativeCenter = nativeImage.getPixel(350, 110);
-            assertEquals(255, Color.alpha(nativeCenter));
-            assertEquals(Color.GREEN, nativeCenter);
-            assertEquals(0, Color.alpha(nativeImage.getPixel(47, 108)));
-            nativeImage.recycle();
+            Bitmap pearlImage = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            drawable.draw(new Canvas(pearlImage));
+            int pearlCenter = pearlImage.getPixel(350, 110);
+            assertEquals(255, Color.alpha(pearlCenter));
+            assertNotEquals(Color.GREEN, pearlCenter);
+            assertEquals(0, Color.alpha(pearlImage.getPixel(47, 108)));
+            pearlImage.recycle();
         } finally {
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(prevM3e);
         }
@@ -272,17 +272,26 @@ public class LagramTelegramGlassTest {
 
         boolean prevM3e = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         try {
-            // M3E disabled -> clean native Telegram default style with zero PearlV4 or M3E override.
+            // M3E disabled -> original PearlV4 Grafito (dark) / Perla (light) with zero outside leak.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
             org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
 
-            Bitmap nativeDarkBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            darkDrawable.draw(new Canvas(nativeDarkBmp));
-            int nativeDarkCenter = nativeDarkBmp.getPixel(350, 110);
-            assertEquals(255, Color.alpha(nativeDarkCenter));
-            assertEquals(Color.GREEN, nativeDarkCenter);
-            assertEquals(0, Color.alpha(nativeDarkBmp.getPixel(47, 108)));
-            nativeDarkBmp.recycle();
+            Bitmap pearlDarkBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            darkDrawable.draw(new Canvas(pearlDarkBmp));
+            int pearlDarkCenter = pearlDarkBmp.getPixel(350, 110);
+            assertEquals(255, Color.alpha(pearlDarkCenter));
+            assertNotEquals(Color.GREEN, pearlDarkCenter);
+            assertEquals(0, Color.alpha(pearlDarkBmp.getPixel(47, 108)));
+            pearlDarkBmp.recycle();
+
+            Bitmap pearlLightBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            lightDrawable.draw(new Canvas(pearlLightBmp));
+            int pearlLightCenter = pearlLightBmp.getPixel(350, 110);
+            assertEquals(255, Color.alpha(pearlLightCenter));
+            assertNotEquals(Color.GREEN, pearlLightCenter);
+            assertTrue(Color.red(pearlLightCenter) > Color.red(pearlDarkCenter));
+            assertEquals(0, Color.alpha(pearlLightBmp.getPixel(47, 108)));
+            pearlLightBmp.recycle();
 
             // M3E enabled -> deterministic dark/light tonal surfaces with zero outside leak.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(true);
@@ -305,14 +314,14 @@ public class LagramTelegramGlassTest {
             assertEquals(0, Color.alpha(lightBmp.getPixel(47, 108)));
             lightBmp.recycle();
 
-            // Round-trip back to M3E disabled -> restores native Telegram default with zero stale state.
+            // Round-trip back to M3E disabled -> restores exact original PearlV4 surface with zero stale state.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
             org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
             Bitmap roundTripBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
             darkDrawable.draw(new Canvas(roundTripBmp));
             int roundTripCenter = roundTripBmp.getPixel(350, 110);
             assertEquals(255, Color.alpha(roundTripCenter));
-            assertEquals(Color.GREEN, roundTripCenter);
+            assertEquals(pearlDarkCenter, roundTripCenter);
             assertEquals(0, Color.alpha(roundTripBmp.getPixel(47, 108)));
             roundTripBmp.recycle();
         } finally {
