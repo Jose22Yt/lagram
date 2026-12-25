@@ -145,19 +145,21 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             final int iconColor = isM3
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
-                            ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                            ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
                             : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
+            final float iconScale = isPearl ? org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, true, false) : 1f;
+            imageView.setScaleX(iconScale);
+            imageView.setScaleY(iconScale);
             progressView.setProgressColor(iconColor);
-            final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
             final int color = isM3
                     ? m3.secondaryContainer(isDark)
                     : (isPearl
-                            ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgHint, isDark)
+                            ? android.graphics.Color.TRANSPARENT
                             : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider));
             final int pressedColor = isM3
                     ? androidx.core.graphics.ColorUtils.compositeColors(
@@ -196,17 +198,22 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final int iconColor = isM3
                     ? m3.onPrimaryContainer(isDark)
-                    : (isPearl ? m3.onSurface(isDark) : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
+                    : (isPearl
+                            ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
+                            : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
+            final float iconScale = isPearl ? org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, true, false) : 1f;
+            imageView.setScaleX(iconScale);
+            imageView.setScaleY(iconScale);
             progressView.setProgressColor(iconColor);
             final int color = isM3
                     ? m3.primaryContainer(isDark)
                     : (isPearl
-                            ? Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)
+                            ? android.graphics.Color.TRANSPARENT
                             : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider));
             final int pressedColor = isM3
                     ? androidx.core.graphics.ColorUtils.compositeColors(
@@ -243,8 +250,17 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
     @Override
     protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        if (isPearl && getWidth() > 0 && getHeight() > 0) {
+            org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
+            final boolean dark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
+        }
         super.dispatchDraw(canvas);
-        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && getWidth() > 0 && getHeight() > 0) {
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !isPearl && getWidth() > 0 && getHeight() > 0) {
             org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
             final boolean dark = resourcesProvider != null
                     ? resourcesProvider.isDark()
