@@ -454,11 +454,25 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 if (clampedSel > 0.01f && !skipDrawSelector) {
-                    final float gapX = dpf2(3f);
-                    final float gapY = dpf2(3f);
+                    final float gapX = dpf2(4f);
+                    final float gapY = dpf2(4f);
                     tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                            canvas, tmpRectF, isDark, clampedSel * MathUtils.clamp(attachScale, 0f, 1f));
+                    final float tabAlpha = clampedSel * MathUtils.clamp(attachScale, 0f, 1f);
+                    final float pillR = tmpRectF.height() * 0.5f;
+                    lagramPillFillPaint.setShader(null);
+                    lagramPillFillPaint.setStyle(Paint.Style.FILL);
+                    lagramPillFillPaint.setColor(isDark ? 0x24FFFFFF : 0x16000000);
+                    lagramPillFillPaint.setAlpha(Math.round((isDark ? 36f : 22f) * tabAlpha));
+                    canvas.drawRoundRect(tmpRectF, pillR, pillR, lagramPillFillPaint);
+                    final float strokeW = Math.max(1f, dpf2(0.75f));
+                    tmpRectF.inset(strokeW * 0.5f, strokeW * 0.5f);
+                    lagramPillFillPaint.setStyle(Paint.Style.STROKE);
+                    lagramPillFillPaint.setStrokeWidth(strokeW);
+                    lagramPillFillPaint.setColor(isDark ? 0x33FFFFFF : 0x1A000000);
+                    lagramPillFillPaint.setAlpha(Math.round((isDark ? 52f : 26f) * tabAlpha));
+                    canvas.drawRoundRect(tmpRectF, Math.max(0f, pillR - strokeW * 0.5f), Math.max(0f, pillR - strokeW * 0.5f), lagramPillFillPaint);
+                    lagramPillFillPaint.setStyle(Paint.Style.FILL);
+                    lagramPillFillPaint.setAlpha(255);
                 }
             } else if (clampedSel > 0.01f) {
                 final float gapX = dpf2(2.5f);

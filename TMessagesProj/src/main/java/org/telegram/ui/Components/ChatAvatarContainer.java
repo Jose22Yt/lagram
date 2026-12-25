@@ -725,8 +725,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextView.measure(MeasureSpec.makeMeasureSpec(titleAvailableWidth, separatedAvatar ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24 + 8), MeasureSpec.AT_MOST));
         if (subtitleTextView != null) {
             if (glassMode) {
-                final boolean overflow = subtitleTextView.getExactWidth() > subtitleAvailableWidth + 1;
-                subtitleTextView.setGravity(overflow ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
+                final boolean hasLeftDrawable = subtitleTextView.getLeftDrawable() != null || currentTypingDrawable != null;
+                final float subNeedWidth = getSubtitleExactWidth();
+                final boolean overflow = subNeedWidth > subtitleAvailableWidth + 1;
+                // SimpleTextView only reserves leftDrawable width when Gravity.LEFT is active.
+                subtitleTextView.setGravity((overflow || hasLeftDrawable) ? Gravity.LEFT : Gravity.CENTER_HORIZONTAL);
                 subtitleTextView.setEllipsizeByGradient(overflow);
             }
             subtitleTextView.measure(MeasureSpec.makeMeasureSpec(subtitleAvailableWidth, separatedAvatar ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.AT_MOST));
@@ -1184,6 +1187,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     statusDrawables[a].stop();
                 }
             }
+        }
+        if (glassMode) {
+            requestLayout();
+            checkActionBar(true);
         }
     }
 
@@ -2044,6 +2051,21 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 && (titleTextView.getRightDrawable() != null || titleTextView.getRightDrawable2() != null);
     }
 
+    private float getSubtitleExactWidth() {
+        if (subtitleTextView != null) {
+            float w = subtitleTextView.getExactWidth();
+            if (subtitleTextView.getLeftDrawable() != null || currentTypingDrawable != null) {
+                w += dp(8);
+            }
+            return w;
+        } else if (animatedSubtitleTextView != null) {
+            return Math.max(
+                    animatedSubtitleTextView.getDrawable().getWidth(),
+                    animatedSubtitleTextView.getDrawable().getCurrentWidth());
+        }
+        return 0f;
+    }
+
     public int getVisualWidth() {
         final boolean hasTitle = titleTextView.getVisibility() == VISIBLE;
         float titleWidth = hasTitle ? titleTextView.getExactWidth() : 0;
@@ -2054,7 +2076,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             }
             float glassContentWidth = titleWidth;
             if (subtitleTextView != null && subtitleTextView.getVisibility() == VISIBLE) {
-                glassContentWidth = Math.max(glassContentWidth, subtitleTextView.getExactWidth());
+                glassContentWidth = Math.max(glassContentWidth, getSubtitleExactWidth());
             } else if (animatedSubtitleTextView != null && animatedSubtitleTextView.getVisibility() == VISIBLE) {
                 glassContentWidth = Math.max(glassContentWidth, Math.max(
                         animatedSubtitleTextView.getDrawable().getWidth(),

@@ -47,7 +47,7 @@ public final class LagramChatHeaderBadge {
         float pillW = Math.max(AndroidUtilities.dpf2(27), cachedTextWidth + AndroidUtilities.dpf2(10));
         float left = AndroidUtilities.dpf2(32);
         rect.set(left, centerY - height / 2f, left + pillW, centerY + height / 2f);
-        paint.setColor(dark ? 0xFFFFFFFF : 0xFF040404);
+        paint.setColor(dark ? 0xFFFFFFFF : resolveLightBadgeColor());
         paint.setAlpha((int) (255 * alpha));
         canvas.drawRoundRect(rect, height / 2f, height / 2f, paint);
         paint.setColor(dark ? 0xFF08080A : 0xFFFFFFFF);
@@ -55,5 +55,18 @@ public final class LagramChatHeaderBadge {
         paint.setTextAlign(Paint.Align.CENTER);
         canvas.drawText(text, rect.centerX(), centerY - (paint.ascent() + paint.descent()) / 2f, paint);
         paint.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private static int resolveLightBadgeColor() {
+        try {
+            if (org.telegram.ui.ActionBar.Theme.getCurrentTheme() != null) {
+                int c = org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chats_unreadCounter);
+                if ((c & 0x00FFFFFF) != 0) {
+                    return c | 0xFF000000;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0xFF2481CC;
     }
 }

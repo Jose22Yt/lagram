@@ -340,8 +340,12 @@ public class ProfileActionsView extends View {
         }
 
         final float availWidth = Math.max(0f, getMeasuredWidth() - xpadding * 2f);
-        final float connectedGap = dpf2(3f);
-        final float maxRowW = Math.min(availWidth, dpf2(Math.max(1, activeCount) * 96f));
+        final boolean pearlCircular = LagramConfig.isPearlV4DefaultStyle() && isCircularButtonsMode();
+        final float connectedGap = LagramConfig.isMaterialExpressiveEnabled()
+                ? dpf2(3f)
+                : (pearlCircular ? dpf2(14f) : dpf2(8f));
+        final float maxSlotDp = pearlCircular ? 48f : 96f;
+        final float maxRowW = Math.min(availWidth, dpf2(Math.max(1, activeCount) * maxSlotDp) + connectedGap * Math.max(0, activeCount - 1));
         final float connectedSlotW = Math.max(0f, (maxRowW - connectedGap * Math.max(0, activeCount - 1)) / Math.max(1, activeCount));
         final float totalW = connectedSlotW * activeCount + connectedGap * Math.max(0, activeCount - 1);
         float left = xpadding + Math.max(0f, (availWidth - totalW) * 0.5f);

@@ -70,26 +70,27 @@ public final class LagramReferenceGlass {
         double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
         double level, alpha;
         if (night) {
-            level = 76 - 12 * t - 4 * t * t;
-            alpha = .625 + .075 * t;
+            level = 86 - 12 * t - 3 * t * t;
+            alpha = .66 + .075 * t;
             if (depth <= 22) {
                 double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
-                level += 76 * spec - 6 * gaussian(depth / 9) * (1 - top);
-                alpha = .625 + .155 * Math.min(1, spec) + .075 * t;
+                double rim = gaussian(depth / 1.8) * (1 - top);
+                level += 76 * spec + 11 * rim - 5 * gaussian(depth / 9) * (1 - top);
+                alpha = .66 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
             }
             double out = alpha + .12 * (1 - alpha);
             double scale = alpha / out;
             int gray = byteValue(level * scale);
             return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((level + 1.3) * scale));
         }
-        level = 246 - 7 * t - 3 * t * t;
-        alpha = .54 + .04 * t;
+        level = 248 - 6 * t - 2 * t * t;
+        alpha = .72 + .05 * t;
         if (depth <= 22) {
             double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
             double edge = gaussian(depth / 1.5);
-            level += 20 * spec - 8 * gaussian((depth - 2) / 9.5) * (1 - top)
-                    - 24 * edge * (.62 + .38 * (1 - top));
-            alpha = .54 + .2 * Math.min(1, spec) + .04 * t + .14 * edge;
+            level += 18 * spec - 6 * gaussian((depth - 2) / 9.5) * (1 - top)
+                    - 20 * edge * (.62 + .38 * (1 - top));
+            alpha = .72 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
         }
         return Color.argb(byteValue(255 * coverage * alpha), byteValue(level - .8),
                 byteValue(level), byteValue(level + 1.5));
@@ -161,7 +162,7 @@ public final class LagramReferenceGlass {
             if (alpha < 255) c.saveLayerAlpha(0,0,w,h,alpha);
             c.clipPath(clip);
             c.drawColor(cardRadius > 0 ? (dark ? 0xff16161a : 0xfffafafa)
-                    : (dark ? 0xff100f18 : 0xffbbcfaa));
+                    : (dark ? 0xff14151a : 0xfff2f4f7));
             if (fallback != null) {
                 int inner = c.save();
                 float x = b.left+dx, y = b.top+dy;
@@ -193,7 +194,7 @@ public final class LagramReferenceGlass {
                 pad = (int)Math.ceil(sigma * 3);
                 RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
                 ColorMatrix matrix = new ColorMatrix();
-                matrix.setSaturation(1.30f);
+                matrix.setSaturation(dark ? 1.30f : 1.08f);
                 RenderEffect effect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
                 node.setRenderEffect(effect);
                 last = scale;

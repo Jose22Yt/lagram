@@ -2450,7 +2450,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int leftDefault = (hasAvatar ? (hasBackButton ? s + p : 0) : (s + p)) + chatHeaderBackExtraWidth();
         final int rightDefault = getMeasuredWidth() - rightOffset;
         final int widthDefault = separatedChatHeader && !isSearchFieldVisible && !actionModeVisible
-                ? org.telegram.ui.lagram.LagramChatHeaderLayout.maxCenteredPillWidth(getMeasuredWidth(), leftDefault, rightOffset)
+                ? org.telegram.ui.lagram.LagramChatHeaderLayout.maxAvailablePillWidth(getMeasuredWidth(), leftDefault, rightOffset)
                 : (rightDefault - leftDefault);
         return Math.max(separatedChatHeader ? 0 : dp(72), widthDefault - p * 2);
     }
@@ -2614,8 +2614,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (chatAvatarContainer != null) {
                     final float expandFactor = headerExpandFactor;
                     if (separatedChatHeader) {
-                        final int maxCenteredWidth = org.telegram.ui.lagram.LagramChatHeaderLayout.maxCenteredPillWidth(getWidth(), leftDefault, rightOffset);
-                        final int collapsedWidth = Math.min(maxCenteredWidth, (int) animatorAvatarContainerWidth.getFactor() + p * 2);
+                        final int maxAvailableWidth = org.telegram.ui.lagram.LagramChatHeaderLayout.maxAvailablePillWidth(getWidth(), leftDefault, rightOffset);
+                        final int collapsedWidth = Math.min(maxAvailableWidth, (int) animatorAvatarContainerWidth.getFactor() + p * 2);
                         final int width = lerp(collapsedWidth, widthDefault, expandFactor);
                         left = org.telegram.ui.lagram.LagramChatHeaderLayout.centeredPillLeft(getWidth(), leftDefault, rightOffset, width, expandFactor);
                         right = left + width;

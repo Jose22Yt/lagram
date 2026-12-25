@@ -118,6 +118,19 @@ public class LagramChatHeaderTest {
         assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, search.getImportantForAccessibility());
     }
 
+    @Test public void separatedHeaderTitlePillExpandsIntoOpenRightSpaceWhenUnreadBadgeIsWide() {
+        final int barWidth = 1080;
+        final int leftWithWideBadge = 312; // back pill + 377 badge
+        final int rightInset = 156;
+        final int available = LagramChatHeaderLayout.maxAvailablePillWidth(barWidth, leftWithWideBadge, rightInset);
+        assertEquals(barWidth - leftWithWideBadge - rightInset, available);
+        assertTrue(available > LagramChatHeaderLayout.maxCenteredPillWidth(barWidth, leftWithWideBadge, rightInset));
+        final int wideStatusPill = Math.min(available, 560);
+        final int left = LagramChatHeaderLayout.centeredPillLeft(barWidth, leftWithWideBadge, rightInset, wideStatusPill, 0f);
+        assertTrue("Must not overlap left back pill", left >= leftWithWideBadge);
+        assertTrue("Must not overlap right avatar", left + wideStatusPill <= barWidth - rightInset);
+    }
+
     @Test public void separatedHeaderTitlePillStaysFixedCenteredWhenUnreadCounterAppears() {
         final int barWidth = 1080;
         final int rightInset = 156; // 52dp @ 3x

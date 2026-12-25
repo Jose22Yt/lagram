@@ -147,6 +147,15 @@ public final class LagramChatHeaderLayout {
     }
 
     /**
+     * Full horizontal space between the left back pill (including unread badge) and the right
+     * avatar/menu, so long contact names or typing/sending status labels can expand into open
+     * right-side space without colliding with either side.
+     */
+    public static int maxAvailablePillWidth(int barWidth, int leftInset, int rightInset) {
+        return Math.max(0, barWidth - leftInset - rightInset);
+    }
+
+    /**
      * Computes the left coordinate of the separated chat header center pill so it stays anchored
      * to the horizontal midpoint of the bar regardless of unread badge expansion, while smoothly
      * blending to full available width during search/action mode and never overlapping side buttons.
