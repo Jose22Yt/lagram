@@ -1367,6 +1367,9 @@ public class ActionBarPopupWindow extends PopupWindow {
                         }
                         viewGroup.setScaleX(1.0f);
                         viewGroup.setScaleY(1.0f);
+                        if (cancelled) {
+                            viewGroup.setTranslationY(startTy);
+                        }
                         if (!cancelled) {
                             try {
                                 ActionBarPopupWindow.super.dismiss();
