@@ -33,6 +33,7 @@ public class LagramTelegramGlassTest {
 
     @Before public void bootstrapAndroidContext() {
         ApplicationLoader.applicationContext = RuntimeEnvironment.getApplication();
+        org.telegram.messenger.LagramConfig.ensureLoaded();
         AndroidUtilities.density = 3;
         Preferences.blur = false;
         Preferences.liquid = false;
