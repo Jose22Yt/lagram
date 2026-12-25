@@ -24,6 +24,11 @@ public final class Studio06 {
     public static float fieldInset(boolean dark,boolean original) {
         return 20 + value(dark,true,SIZE,original)/3f + value(dark,false,GAP,original)/1.5f;
     }
+    /** Proportional icon scale when orbs (SIZE) or pills (HEIGHT) are resized so icons never clip or overflow. */
+    public static float iconScale(boolean dark,boolean circle,boolean original) {
+        float ratio=circle?value(dark,true,SIZE,original)/60f:value(dark,false,HEIGHT,original)/62f;
+        return Math.max(0.75f,Math.min(1.12f,ratio));
+    }
     /** Keep touch targets unchanged. A host's padding is the maximum safe expansion. */
     public static void fit(android.graphics.Rect box,float density,boolean dark,boolean original,int pad) {
         int h=box.height(), w=box.width();

@@ -4098,6 +4098,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (ios27BottomBar && getCurrentState() != State.KEYBOARD && !isFormatMode() && dictEmojiTint == 0) {
                     PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.STICKER, pearlDark(), getWidth(), getHeight());
+                } else if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle()) {
+                    float s = Studio06.iconScale(pearlDark(), false, false);
+                    if (Math.abs(s - 1f) > 0.005f) {
+                        int save = canvas.save();
+                        canvas.scale(s, s, getWidth() * 0.5f, getHeight() * 0.5f);
+                        super.onDraw(canvas);
+                        canvas.restoreToCount(save);
+                    } else {
+                        super.onDraw(canvas);
+                    }
                 } else {
                     super.onDraw(canvas);
                 }
@@ -4937,7 +4947,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                     tmpRectF.inset(dp(7.5f), dp(7.5f));
                     Drawable d = getCurrentState() == State.VIDEO ? cameraOutline : micOutline;
                     d.setBounds(tmpRectF);
-                    d.draw(canvas);
+                    float s = (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle())
+                            ? Studio06.iconScale(pearlDark(), true, false) : 1f;
+                    if (Math.abs(s - 1f) > 0.005f) {
+                        int save = canvas.save();
+                        canvas.scale(s, s, getMeasuredWidth() * 0.5f, getMeasuredHeight() * 0.5f);
+                        d.draw(canvas);
+                        canvas.restoreToCount(save);
+                    } else {
+                        d.draw(canvas);
+                    }
                 } else {
                     super.draw(canvas);
                 }
@@ -4977,6 +4996,20 @@ public class ChatActivityEnterView extends FrameLayout implements
         });
 
         sendButton = new SendButton(context, isInScheduleMode() ? R.drawable.input_schedule : R.drawable.send_plane_24, resourcesProvider, true) {
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle()) {
+                    float s = Studio06.iconScale(pearlDark(), true, false);
+                    if (Math.abs(s - 1f) > 0.005f) {
+                        int save = canvas.save();
+                        canvas.scale(s, s, getWidth() - dp(20), getHeight() * 0.5f);
+                        super.draw(canvas);
+                        canvas.restoreToCount(save);
+                        return;
+                    }
+                }
+                super.draw(canvas);
+            }
             @Override
             public void setBlurredBackgroundDrawable(BlurredBackgroundDrawable drawable) {
                 super.setBlurredBackgroundDrawable(drawable);

@@ -66,6 +66,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private int lastBgColor = 0;
     private boolean lastIsDark;
     private int lastStyleMode = -1;
+    private int lastScaleKey = -1;
     private boolean hasStyledOnce;
 
     public LagramHeaderSearchPillView(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -177,18 +178,24 @@ public class LagramHeaderSearchPillView extends LinearLayout {
                         ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false) ? 0xFFF1F5F9 : 0xFF1E293B)
                         : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
 
+        final float contentScale = isPearl
+                ? Math.min(1f, org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, false, false))
+                : 1f;
+        final int scaleKey = Math.round(contentScale * 1000f);
         final int styleMode = isM3 ? 2 : (isPearl ? 1 : 0);
         if (hasStyledOnce
                 && surfaceColor == lastSurfaceColor
                 && contentColor == lastContentColor
                 && bgColor == lastBgColor
                 && isDark == lastIsDark
-                && styleMode == lastStyleMode) {
+                && styleMode == lastStyleMode
+                && scaleKey == lastScaleKey) {
             return;
         }
         hasStyledOnce = true;
         lastIsDark = isDark;
         lastStyleMode = styleMode;
+        lastScaleKey = scaleKey;
         lastBgColor = bgColor;
         lastSurfaceColor = surfaceColor;
 
@@ -206,6 +213,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
             setBackground(desired);
             setPadding(dp(13), 0, dp(14), 0);
         }
+        iconView.setScaleX(contentScale);
+        iconView.setScaleY(contentScale);
+        hintView.setScaleX(contentScale);
+        hintView.setScaleY(contentScale);
         if (searchGlass != null) {
             searchGlass.updateColors();
         }

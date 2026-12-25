@@ -272,7 +272,7 @@ final class StudioChatPreview extends FrameLayout {
             canvas.save();
             canvas.clipRect(bounds);
             if(i==1){
-                hint.setTextSize(dp(17));
+                hint.setTextSize(dp(17)*Math.min(1f,Studio06.iconScale(dark,false,before)));
                 hint.setColor(ink?0xffbbbcc3:0xff565b5d);
                 String text=LocaleController.getString(R.string.TypeMessage);
                 int n=hint.breakText(text,true,Math.max(0,bounds.width()-dp(54)),null);

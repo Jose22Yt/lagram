@@ -551,9 +551,28 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             canvas.save();
             canvas.clipRect(0, -getTranslationY() + (occupyStatusBar ? getStatusBarInset() : 0), getMeasuredWidth(), getMeasuredHeight());
         }
-        int motionSave = pillMotion.begin(canvas, child == backButtonImageView ? glassDrawableBack
-                : child == menu ? glassDrawableMenu : child == chatAvatarContainer || child == titlesContainer ? glassDrawable : null);
+        final BlurredBackgroundDrawable childGlass = child == backButtonImageView ? glassDrawableBack
+                : child == menu ? glassDrawableMenu : child == chatAvatarContainer || child == titlesContainer ? glassDrawable : null;
+        int motionSave = pillMotion.begin(canvas, childGlass);
+        int iconScaleSave = -1;
+        if (childGlass != null && (child == backButtonImageView || child == menu)
+                && (resourcesProvider instanceof org.telegram.ui.Components.blur3.drawable.Studio06.Preview
+                        || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())) {
+            final android.graphics.Rect gb = childGlass.getBounds();
+            if (!gb.isEmpty()) {
+                final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                final boolean isOriginal = resourcesProvider instanceof org.telegram.ui.Components.blur3.drawable.Studio06.Preview
+                        && ((org.telegram.ui.Components.blur3.drawable.Studio06.Preview) resourcesProvider).original();
+                final boolean isOrb = Math.abs(gb.width() - gb.height()) <= dp(4);
+                final float s = org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, isOrb, isOriginal);
+                if (Math.abs(s - 1f) > 0.005f) {
+                    iconScaleSave = canvas.save();
+                    canvas.scale(s, s, child.getLeft() + child.getWidth() * 0.5f, child.getTop() + child.getHeight() * 0.5f);
+                }
+            }
+        }
         boolean result = super.drawChild(canvas, child, drawingTime);
+        if (iconScaleSave >= 0) canvas.restoreToCount(iconScaleSave);
         if (motionSave >= 0) canvas.restoreToCount(motionSave);
         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
             Drawable drawable = Theme.getCurrentHolidayDrawable();

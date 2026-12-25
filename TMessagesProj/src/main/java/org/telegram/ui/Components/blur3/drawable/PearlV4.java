@@ -452,22 +452,24 @@ public final class PearlV4 {
     }
 
     public void icon(AssetManager assets, Canvas c, int type, boolean dark, int w, int h) {
-        int color = LagramConfig.isPearlV4DefaultStyle()
+        final boolean studio = LagramConfig.isPearlV4DefaultStyle();
+        int color = studio
                 ? (Studio06.lightInk(dark, type != STICKER, false) ? Color.WHITE : 0xff17191b)
                 : resolveIconColor(dark);
-        drawIcon(c, type, color, w, h);
+        float fit = studio ? Studio06.iconScale(dark, type != STICKER, false) : 1f;
+        drawIcon(c, type, color, w, h, fit);
     }
 
     public void studioIcon(Canvas c,int type,boolean lightInk,int size) {
-        drawIcon(c,type,lightInk?Color.WHITE:0xff17191b,size,size);
+        drawIcon(c,type,lightInk?Color.WHITE:0xff17191b,size,size,1f);
     }
 
-    private void drawIcon(Canvas c,int type,int color,int w,int h) {
+    private void drawIcon(Canvas c,int type,int color,int w,int h,float fitScale) {
         if (type < CLIP || type > STICKER || w <= 0 || h <= 0) {
             return;
         }
         final float minDim = Math.min(w, h);
-        final float box = minDim * (type == STICKER ? (65f / 125f) : 1f);
+        final float box = minDim * (type == STICKER ? (65f / 125f) : 1f) * fitScale;
         final float viewSize = (type == STICKER) ? 65f : 125f;
         final float scale = box / viewSize;
 

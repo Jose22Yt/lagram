@@ -378,6 +378,13 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             editText.setTextColor(nativeText);
             editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
         }
+        final float searchIconScale = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                ? Math.min(1f, org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, false, false))
+                : 1f;
+        searchIcon.setScaleX(searchIconScale);
+        searchIcon.setScaleY(searchIconScale);
+        closeIcon.setScaleX(searchIconScale);
+        closeIcon.setScaleY(searchIconScale);
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
