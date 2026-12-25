@@ -26,6 +26,7 @@ public final class LagramReferenceGlass {
     private final RectF rect = new RectF();
     private final Path clip = new Path();
     private Bitmap matte;
+    private int[] pixelBuf;
 
     int textureBytes() {
         return matte == null ? 0 : matte.getByteCount();
@@ -119,7 +120,11 @@ public final class LagramReferenceGlass {
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
         int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
         double cap = circle ? th * .5 : Math.min(th * .5, (double)limit * ratio);
-        int[] colors = new int[tw * th];
+        int total = tw * th;
+        int[] colors = pixelBuf;
+        if (colors == null || colors.length < total) {
+            colors = pixelBuf = new int[total];
+        }
         int shoulder = Math.min(tw / 2, (int)Math.ceil(cap * 1.048));
         for (int y = 0; y < th; y++) {
             // Only the upper reflection has horizontal bias across the straight run.
@@ -133,7 +138,12 @@ public final class LagramReferenceGlass {
                 }
             }
         }
-        matte = Bitmap.createBitmap(colors, tw, th, Bitmap.Config.ARGB_8888);
+        if (matte != null && !matte.isRecycled() && matte.isMutable() && matte.getWidth() == tw && matte.getHeight() == th) {
+            matte.setPixels(colors, 0, tw, 0, 0, tw, th);
+        } else {
+            matte = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
+            matte.setPixels(colors, 0, tw, 0, 0, tw, th);
+        }
     }
 
     @RequiresApi(31)
