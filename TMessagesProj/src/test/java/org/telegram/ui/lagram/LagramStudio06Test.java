@@ -103,6 +103,16 @@ public class LagramStudio06Test {
             int slateCenter=b.getPixel(193,35);
             assertNotEquals(neutralCenter, slateCenter);
             assertTrue(lightInk(true,false,false));
+
+            // iconScale stays 1.0 at defaults and scales down proportionally when orbs/pills shrink
+            assertEquals(1f, iconScale(true, true, true), 0.001f);
+            assertEquals(1f, iconScale(true, false, true), 0.001f);
+            set(true, true, SIZE, 50);
+            set(true, false, HEIGHT, 54);
+            assertEquals(50f / 60f, iconScale(true, true, false), 0.001f);
+            assertEquals(54f / 62f, iconScale(true, false, false), 0.001f);
+            set(true, true, SIZE, 74);
+            assertEquals(1.12f, iconScale(true, true, false), 0.001f);
         } finally {restore(backup);}
     }
 }

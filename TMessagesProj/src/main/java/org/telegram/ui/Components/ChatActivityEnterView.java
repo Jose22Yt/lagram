@@ -4998,7 +4998,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         sendButton = new SendButton(context, isInScheduleMode() ? R.drawable.input_schedule : R.drawable.send_plane_24, resourcesProvider, true) {
             @Override
             public void draw(@NonNull Canvas canvas) {
-                if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle() && starsPrice <= 0) {
+                if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle() && !super.isOpen()) {
                     float s = Studio06.iconScale(pearlDark(), true, false);
                     if (Math.abs(s - 1f) > 0.005f) {
                         float px = restValid ? restCx : (getWidth() - getHeight() * 0.5f);
