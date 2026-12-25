@@ -2074,6 +2074,7 @@ public final class LagramMusicPlusHelper {
             miniControls.setPadding(dp(18), dp(8), dp(18), dp(8));
             BlurredBackgroundDrawable miniControlsGlass = lyricsGlassFactory.create(miniControls, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(33));
             miniControlsGlass.setGlassLabRole(PearlV4.CONTROL, resourcesProvider);
+            miniControlsGlass.setReferencePanel();
             miniControls.setBackground(miniControlsGlass);
 
             TransportGlyphView miniPrev = new TransportGlyphView(context, TransportGlyphView.TYPE_PREV);

@@ -512,9 +512,7 @@ public final class PearlV4 {
         if (!LagramConfig.isPearlV4DefaultStyle()) {
             return;
         }
-        tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = cap;
-        tmpRadii[4] = tmpRadii[5] = tmpRadii[6] = tmpRadii[7] = cap;
-        drawLiquidRimOverlay(canvas, body, tmpRadii, 0, role, night, alpha);
+        drawChip(canvas, body, night, alpha / 255f, cap);
     }
 
     public static float liquidCrossfade(float progress) {
