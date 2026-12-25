@@ -179,7 +179,9 @@ public class ProfileActionsView extends View {
     private void drawGlass(Canvas canvas, RectF rect, float radius, float alpha) {
         final int idx = glassUsed++;
         if (idx == glass.size()) {
-            glass.add(glassFactory.create(this, ProfileButtonsGlass.NO_COLORS).setRadius(radius));
+            BlurredBackgroundDrawable bg = glassFactory.create(this, ProfileButtonsGlass.NO_COLORS).setRadius(radius);
+            bg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, null);
+            glass.add(bg);
             glassRadii.add(radius);
         }
         final BlurredBackgroundDrawable drawable = glass.get(idx);
@@ -438,8 +440,13 @@ public class ProfileActionsView extends View {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
                         canvas, AndroidUtilities.rectTmp, r, isDarkM3 || overPhoto > 0.35f, Math.round(255 * drawAlpha));
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                        canvas, AndroidUtilities.rectTmp, isDarkM3 || overPhoto > 0.35f, drawAlpha);
+                if (glassFactory != null) {
+                    final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
+                    drawGlass(canvas, AndroidUtilities.rectTmp, r, drawAlpha);
+                } else {
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                            canvas, AndroidUtilities.rectTmp, isDarkM3 || overPhoto > 0.35f, drawAlpha);
+                }
             } else {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                         m3ConnectedRadii,

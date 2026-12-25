@@ -70,13 +70,13 @@ public final class LagramReferenceGlass {
         double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
         double level, alpha;
         if (night) {
-            level = 86 - 12 * t - 3 * t * t;
-            alpha = .66 + .075 * t;
+            level = 82 - 12 * t - 3 * t * t;
+            alpha = .625 + .075 * t;
             if (depth <= 22) {
                 double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
                 double rim = gaussian(depth / 1.8) * (1 - top);
                 level += 76 * spec + 11 * rim - 5 * gaussian(depth / 9) * (1 - top);
-                alpha = .66 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
+                alpha = .625 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
             }
             double out = alpha + .12 * (1 - alpha);
             double scale = alpha / out;
@@ -84,13 +84,13 @@ public final class LagramReferenceGlass {
             return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((level + 1.3) * scale));
         }
         level = 248 - 6 * t - 2 * t * t;
-        alpha = .72 + .05 * t;
+        alpha = .66 + .05 * t;
         if (depth <= 22) {
             double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
             double edge = gaussian(depth / 1.5);
             level += 18 * spec - 6 * gaussian((depth - 2) / 9.5) * (1 - top)
                     - 20 * edge * (.62 + .38 * (1 - top));
-            alpha = .72 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
+            alpha = .66 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
         }
         return Color.argb(byteValue(255 * coverage * alpha), byteValue(level - .8),
                 byteValue(level), byteValue(level + 1.5));

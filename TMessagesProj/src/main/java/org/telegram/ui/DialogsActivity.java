@@ -5244,6 +5244,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             searchTabsBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
             searchTabsAndFiltersLayout.setBlurredBackground(searchTabsBg);
         }
+        if (floatingButton3 != null) {
+            floatingButton3.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(
+                    floatingButton3, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+        }
+        if (floatingButtonStories != null) {
+            floatingButtonStories.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(
+                    floatingButtonStories, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+        }
         if (useLagramHeaderPills) {
             if (lagramHeaderSearchPill != null) {
                 lagramHeaderSearchPill.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(

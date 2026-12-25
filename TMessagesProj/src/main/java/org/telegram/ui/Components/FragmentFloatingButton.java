@@ -302,6 +302,19 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         }
     }
 
+    public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
+        iBlur3Background = drawable;
+        if (drawable != null) {
+            drawable.setPadding(0);
+            drawable.setRadius(dp(28));
+            drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            if (getWidth() > 0 && getHeight() > 0) {
+                drawable.setBounds(0, 0, getWidth(), getHeight());
+            }
+        }
+        invalidate();
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -321,7 +334,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        if (iBlur3Background != null) {
+        if (iBlur3Background != null && !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             iBlur3Background.draw(canvas);
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
             org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());

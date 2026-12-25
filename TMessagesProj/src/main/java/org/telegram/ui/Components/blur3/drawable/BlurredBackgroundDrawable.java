@@ -981,6 +981,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     /* Liquid glass and the glass settings */
 
     private LagramReferenceGlass referenceGlass;
+    private boolean referenceGlassRecordedByEngine;
     private boolean referencePanel;
     private boolean referenceCard;
 
@@ -1120,9 +1121,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean shouldHaveDisplayList() {
-        if ((org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow())
-                || usesReferenceGlass()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return false;
+        }
+        if (usesReferenceGlass()) {
+            return Build.VERSION.SDK_INT >= 31 && getGlassSettings().isBlurEnabled && glassSource != null;
         }
         return resolveImpl() == renderNodeImpl && renderNodeImpl != null;
     }
@@ -1134,25 +1137,48 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
-        if ((org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow())
-                || usesReferenceGlass()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return true;
+        }
+        if (usesReferenceGlass()) {
+            if (Build.VERSION.SDK_INT < 31 || !getGlassSettings().isBlurEnabled || glassSource == null) {
+                return true;
+            }
+            return referenceGlass != null && referenceGlass.ready();
         }
         return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
     }
 
     public void updateDisplayList() {
         checkGlassSettings();
-        final boolean needsRecord = (boundProps.hasArrow() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled())
-                && !usesReferenceGlass();
-        if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
-            final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
-            if (restoreLabBg) {
-                backgroundColor = labFallbackBackgroundColor;
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && usesReferenceGlass()) {
+            if (Build.VERSION.SDK_INT >= 31 && getGlassSettings().isBlurEnabled && glassSource != null
+                    && !boundProps.boundsWithPadding.isEmpty()
+                    && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur()) {
+                if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+                referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
+                boolean night = labTheme != null ? labTheme.isDark() : labDark;
+                try {
+                    referenceGlass.record(boundProps.boundsWithPadding, dpf2(1), night, headerGlass, glassSource,
+                            getSourceOffsetX(), getSourceOffsetY());
+                    referenceGlassRecordedByEngine = true;
+                } catch (RuntimeException failedCapture) {
+                    referenceGlass.discard();
+                    referenceGlassRecordedByEngine = false;
+                }
+                invalidateSelf();
             }
-            renderNodeImpl.record();
-            if (restoreLabBg) {
-                backgroundColor = Color.TRANSPARENT;
+        } else {
+            final boolean needsRecord = boundProps.hasArrow() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+            if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+                final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
+                if (restoreLabBg) {
+                    backgroundColor = labFallbackBackgroundColor;
+                }
+                renderNodeImpl.record();
+                if (restoreLabBg) {
+                    backgroundColor = Color.TRANSPARENT;
+                }
             }
         }
         if (linkedDrawables != null) {
@@ -1166,6 +1192,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /** Records the glass again on its next draw, e.g. when what is behind it changed without a scroll. */
     public void invalidateDisplayList() {
+        referenceGlassRecordedByEngine = false;
         if (renderNodeImpl != null) {
             renderNodeImpl.invalidate();
         }
@@ -1183,6 +1210,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (renderNodeImpl != null) {
             renderNodeImpl.discard();
         }
+        referenceGlassRecordedByEngine = false;
         if (referenceGlass != null) {
             referenceGlass.discard();
         }
@@ -1243,16 +1271,19 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     && getGlassSettings().isBlurEnabled && glassSource != null
                     && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
             if (live) {
-                try {
-                    referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
-                            getSourceOffsetX(), getSourceOffsetY());
-                } catch (RuntimeException failedCapture) {
-                    referenceGlass.discard();
-                    live = false;
+                if (!referenceGlassRecordedByEngine || !referenceGlass.ready()) {
+                    try {
+                        referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
+                                getSourceOffsetX(), getSourceOffsetY());
+                    } catch (RuntimeException failedCapture) {
+                        referenceGlass.discard();
+                        live = false;
+                    }
                 }
             } else {
                 referenceGlass.discard();
             }
+            referenceGlassRecordedByEngine = false;
             referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
                     getSourceOffsetX(), getSourceOffsetY(), getAlpha());
             return;
