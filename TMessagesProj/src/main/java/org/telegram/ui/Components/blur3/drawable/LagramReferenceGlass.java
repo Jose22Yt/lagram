@@ -154,6 +154,7 @@ public final class LagramReferenceGlass {
         boolean composite;
         private int[] previous;
         private Bitmap texture;
+        private BitmapShader cachedCoating;
         private RenderEffect baseEffect;
         float last;
         int blurLevel=-1, saturation=-1;
@@ -175,6 +176,9 @@ public final class LagramReferenceGlass {
                 blurLevel=level; saturation=sat;
             }
             if(previous!=values || texture!=matte){
+                if (texture != matte) {
+                    cachedCoating = matte != null ? new BitmapShader(matte, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) : null;
+                }
                 previous=values;
                 texture=matte;
                 composite=false;
@@ -182,7 +186,7 @@ public final class LagramReferenceGlass {
                 if(Build.VERSION.SDK_INT>=33 && (values[BEND]!=0 || values[ZOOM]!=100 ||
                         values[WARP]!=0 || values[LATERAL]!=0 || values[ADAPT]!=0)) {
                     try {
-                        result=Lens.compose(baseEffect,values,w,h,pad,scale,rx,ry,power,matte);
+                        result=Lens.compose(baseEffect,values,w,h,pad,scale,rx,ry,power,matte,cachedCoating);
                         composite=values[ADAPT]!=0;
                     } catch (IllegalArgumentException unsupportedShader) {
                         android.util.Log.w("Studio06","Using standard blur",unsupportedShader);
@@ -240,21 +244,29 @@ public final class LagramReferenceGlass {
                 " return mat+(1.0-mat.a)*bg;"+
                 "}";
         private static final String FULL_SOURCE = "uniform float tone;" + SOURCE;
+        private static final Object SHADER_LOCK = new Object();
         private static RuntimeShader sharedShader;
         static RenderEffect compose(RenderEffect base,int[] p,int w,int h,int pad,float density,
-                                    float rx,float ry,float power,Bitmap matte) {
-            RuntimeShader shader = sharedShader;
-            if (shader == null) {
-                shader = sharedShader = new RuntimeShader(FULL_SOURCE);
+                                    float rx,float ry,float power,Bitmap matte,BitmapShader coating) {
+            final BitmapShader shaderCoating = coating != null
+                    ? coating
+                    : new BitmapShader(matte, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            final float unit=density/1.5f;
+            final RenderEffect runtimeEffect;
+            synchronized (SHADER_LOCK) {
+                RuntimeShader shader = sharedShader;
+                if (shader == null) {
+                    shader = sharedShader = new RuntimeShader(FULL_SOURCE);
+                }
+                shader.setFloatUniform("geometry",w*.5f,h*.5f,rx,ry);
+                shader.setFloatUniform("optics",p[BEND]*.105f*unit,100f/p[ZOOM],p[WARP]*.145f*unit,p[LATERAL]*.12f*unit);
+                shader.setFloatUniform("lighting",pad,power,p[BEND]*.00065f,p[ADAPT]*.006f);
+                shader.setFloatUniform("tone",Math.max(0,Math.min(255,p[TONE]+p[LUM]))/255f);
+                shader.setFloatUniform("texScale",matte.getWidth()/(float)w,matte.getHeight()/(float)h);
+                shader.setInputShader("coating", shaderCoating);
+                runtimeEffect = RenderEffect.createRuntimeShaderEffect(shader,"scene");
             }
-            float unit=density/1.5f;
-            shader.setFloatUniform("geometry",w*.5f,h*.5f,rx,ry);
-            shader.setFloatUniform("optics",p[BEND]*.105f*unit,100f/p[ZOOM],p[WARP]*.145f*unit,p[LATERAL]*.12f*unit);
-            shader.setFloatUniform("lighting",pad,power,p[BEND]*.00065f,p[ADAPT]*.006f);
-            shader.setFloatUniform("tone",Math.max(0,Math.min(255,p[TONE]+p[LUM]))/255f);
-            shader.setFloatUniform("texScale",matte.getWidth()/(float)w,matte.getHeight()/(float)h);
-            shader.setInputShader("coating",new BitmapShader(matte,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
-            return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader,"scene"),base);
+            return RenderEffect.createChainEffect(runtimeEffect,base);
         }
     }
 }
