@@ -625,6 +625,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
                         "    return top + base * (1.0 - top.a);\n" +
                         "}";
 
+        private static final Object SHARED_SHADER_LOCK = new Object();
         private static RuntimeShader sharedRuntimeShader;
 
         private final RenderNode contentNode = new RenderNode("glass-fade-content");
@@ -708,18 +709,20 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
             if (effect == null
                     || effectPoolOffsetX[effectIndex] != shaderOffsetX
                     || effectPoolOffsetY[effectIndex] != shaderOffsetY) {
-                if (sharedRuntimeShader == null) {
-                    sharedRuntimeShader = new RuntimeShader(AGSL_SOURCE);
+                synchronized (SHARED_SHADER_LOCK) {
+                    if (sharedRuntimeShader == null) {
+                        sharedRuntimeShader = new RuntimeShader(AGSL_SOURCE);
+                    }
+                    sharedRuntimeShader.setInputShader("alphaMask", cachedAlphaMask);
+                    sharedRuntimeShader.setInputShader("overlay", cachedOverlay);
+                    sharedRuntimeShader.setFloatUniform("background_color_premultiplied",
+                            Color.red(overlayColor) / 255f,
+                            Color.green(overlayColor) / 255f,
+                            Color.blue(overlayColor) / 255f,
+                            1f);
+                    sharedRuntimeShader.setFloatUniform("shader_offset", shaderOffsetX, shaderOffsetY);
+                    effect = RenderEffect.createRuntimeShaderEffect(sharedRuntimeShader, "content");
                 }
-                sharedRuntimeShader.setInputShader("alphaMask", cachedAlphaMask);
-                sharedRuntimeShader.setInputShader("overlay", cachedOverlay);
-                sharedRuntimeShader.setFloatUniform("background_color_premultiplied",
-                        Color.red(overlayColor) / 255f,
-                        Color.green(overlayColor) / 255f,
-                        Color.blue(overlayColor) / 255f,
-                        1f);
-                sharedRuntimeShader.setFloatUniform("shader_offset", shaderOffsetX, shaderOffsetY);
-                effect = RenderEffect.createRuntimeShaderEffect(sharedRuntimeShader, "content");
                 effectPool[effectIndex] = effect;
                 effectPoolOffsetX[effectIndex] = shaderOffsetX;
                 effectPoolOffsetY[effectIndex] = shaderOffsetY;

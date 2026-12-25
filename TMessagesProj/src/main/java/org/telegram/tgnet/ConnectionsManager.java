@@ -420,17 +420,58 @@ public class ConnectionsManager extends BaseController {
         return requestToken;
     }
 
-    private volatile long lagramAllowReadUntilMs = 0L;
-    private volatile long lagramAllowReadDialogId = 0L;
+    private final Object lagramAllowReadLock = new Object();
+    private final java.util.HashMap<Long, Long> lagramAllowReadUntilByDialog = new java.util.HashMap<>();
 
     public void allowReadOnceForDialog(long dialogId, long durationMs) {
-        lagramAllowReadDialogId = dialogId;
-        lagramAllowReadUntilMs = System.currentTimeMillis() + Math.max(1000L, Math.min(15000L, durationMs));
+        final long nowElapsed = android.os.SystemClock.elapsedRealtime();
+        final long untilElapsed = nowElapsed + Math.max(1000L, Math.min(15000L, durationMs));
+        synchronized (lagramAllowReadLock) {
+            if (!lagramAllowReadUntilByDialog.isEmpty()) {
+                java.util.Iterator<java.util.Map.Entry<Long, Long>> it = lagramAllowReadUntilByDialog.entrySet().iterator();
+                while (it.hasNext()) {
+                    Long expiry = it.next().getValue();
+                    if (expiry == null || expiry <= nowElapsed) {
+                        it.remove();
+                    }
+                }
+            }
+            if (lagramAllowReadUntilByDialog.size() >= 64) {
+                lagramAllowReadUntilByDialog.clear();
+            }
+            lagramAllowReadUntilByDialog.put(dialogId, untilElapsed);
+        }
+    }
+
+    private boolean isLagramReadAllowedForDialog(long dialogId) {
+        final long nowElapsed = android.os.SystemClock.elapsedRealtime();
+        synchronized (lagramAllowReadLock) {
+            if (lagramAllowReadUntilByDialog.isEmpty()) {
+                return false;
+            }
+            Long specific = lagramAllowReadUntilByDialog.get(dialogId);
+            if (specific != null) {
+                if (nowElapsed <= specific) {
+                    return true;
+                }
+                lagramAllowReadUntilByDialog.remove(dialogId);
+            }
+            if (dialogId != 0L) {
+                Long wildcard = lagramAllowReadUntilByDialog.get(0L);
+                if (wildcard != null) {
+                    if (nowElapsed <= wildcard) {
+                        return true;
+                    }
+                    lagramAllowReadUntilByDialog.remove(0L);
+                }
+            }
+            return false;
+        }
     }
 
     private void triggerLagramOfflineAfterSend() {
         final long nowElapsed = android.os.SystemClock.elapsedRealtime();
-        if (nowElapsed - lagramLastOfflineSendMs >= 2500L) {
+        if (nowElapsed - lagramLastOfflineSendMs >= 5000L) {
             lagramLastOfflineSendMs = nowElapsed;
             org.telegram.tgnet.tl.TL_account.updateStatus offlineReq = new org.telegram.tgnet.tl.TL_account.updateStatus();
             offlineReq.offline = true;
@@ -523,7 +564,7 @@ public class ConnectionsManager extends BaseController {
                     object instanceof TLRPC.TL_messages_readDiscussion ||
                     object instanceof TLRPC.TL_messages_readSavedHistory) {
                 final long dialogId = extractLagramDialogId(object);
-                final boolean allowReadNow = lagramAllowReadUntilMs > 0L && System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
+                final boolean allowReadNow = isLagramReadAllowedForDialog(dialogId);
                 if (!allowReadNow && org.telegram.messenger.LagramConfig.shouldSuppressReadMessages(dialogId)) {
                     object.freeResources();
                     return;
@@ -531,7 +572,7 @@ public class ConnectionsManager extends BaseController {
             } else if (object instanceof TLRPC.TL_messages_readMessageContents ||
                     object instanceof TLRPC.TL_channels_readMessageContents) {
                 final long dialogId = extractLagramDialogId(object);
-                final boolean allowReadNow = lagramAllowReadUntilMs > 0L && System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
+                final boolean allowReadNow = isLagramReadAllowedForDialog(dialogId);
                 if (!allowReadNow && org.telegram.messenger.LagramConfig.shouldSuppressReadContents(dialogId)) {
                     object.freeResources();
                     return;
@@ -540,7 +581,7 @@ public class ConnectionsManager extends BaseController {
                     object instanceof TLRPC.TL_messages_readMentions) {
                 if (org.telegram.messenger.LagramConfig.ghostDontReadReactions) {
                     final long dialogId = extractLagramDialogId(object);
-                    final boolean allowReadNow = lagramAllowReadUntilMs > 0L && System.currentTimeMillis() <= lagramAllowReadUntilMs && (lagramAllowReadDialogId == 0L || lagramAllowReadDialogId == dialogId);
+                    final boolean allowReadNow = isLagramReadAllowedForDialog(dialogId);
                     if (!allowReadNow && org.telegram.messenger.LagramConfig.isGhostActiveForDialog(dialogId)) {
                         object.freeResources();
                         return;

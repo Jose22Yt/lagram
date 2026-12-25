@@ -34,9 +34,11 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
@@ -68,9 +70,35 @@ public class ActionBarPopupWindow extends PopupWindow {
     private static final Field superListenerField;
     private static DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
     private AnimatorSet windowAnimatorSet;
+    private LagramMotion.FrameClock lagramMorphClock;
     private boolean animationEnabled = true;
     private int dismissAnimationDuration = 150;
     private boolean isClosingAnimated;
+
+    private static final class DropletOutlineProvider extends ViewOutlineProvider {
+        int left;
+        int top;
+        int right;
+        int bottom;
+        float radius;
+
+        boolean set(int l, int t, int r, int b, float rad) {
+            if (left == l && top == t && right == r && bottom == b && Math.abs(radius - rad) < 0.25f) {
+                return false;
+            }
+            left = l;
+            top = t;
+            right = r;
+            bottom = b;
+            radius = rad;
+            return true;
+        }
+
+        @Override
+        public void getOutline(View view, Outline outline) {
+            outline.setRoundRect(left, top, right, bottom, radius);
+        }
+    }
 
     public interface DismissCallback {
         void animateDismiss(Runnable onFinished);
@@ -1022,7 +1050,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     public void startAnimation() {
         if (animationEnabled) {
-            if (windowAnimatorSet != null) {
+            if (windowAnimatorSet != null || lagramMorphClock != null) {
                 return;
             }
 
@@ -1047,64 +1075,82 @@ public class ActionBarPopupWindow extends PopupWindow {
                     && content.topView == null
                     && content.reactionsEnterProgress == 0f;
             if (useZeroCostGpu) {
-                // Lagram C+ Zero-Cost 120Hz: rasterize PearlV4/background once at final size (0 invalidate/frame, 0 per-item animators)
+                // Lagram 01 Morph Gota Real (Choreographer VSync, 0 blur, 0 requestLayout, immune to Android animation scales)
                 content.backScaleX = 1.0f;
                 content.backScaleY = 1.0f;
                 content.backAlpha = 255;
-                final float startTy = dp(content.shownFromBottom ? 8 : -8);
-                content.setPivotX(content.getMeasuredWidth() * 0.5f);
-                content.setPivotY(content.shownFromBottom ? content.getMeasuredHeight() : 0f);
-                content.setScaleX(0.86f);
-                content.setScaleY(0.82f);
-                content.setTranslationY(startTy);
-                content.setAlpha(0f);
                 final ActionBarPopupWindowLayout targetContent = content;
                 final View rootContainer = getContentView();
+                final int fullW = targetContent.getMeasuredWidth();
+                final int fullH = targetContent.getMeasuredHeight();
+                final boolean fromBottom = targetContent.shownFromBottom;
+                final float startTy = dp(fromBottom ? 8 : -8);
+                final int fromSize = (fullW > 0 && fullH > 0) ? Math.min(dp(32), Math.min(fullW, fullH)) : 0;
+                final int finalRadius = dp(22);
                 final int prevLayerType = targetContent.getLayerType();
-                if (prevLayerType == View.LAYER_TYPE_NONE) {
+                final boolean appliedHwLayer = prevLayerType == View.LAYER_TYPE_NONE;
+                if (appliedHwLayer) {
                     targetContent.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 }
-                final ObjectAnimator sx = ObjectAnimator.ofFloat(targetContent, View.SCALE_X, 0.86f, 1.0f);
-                final ObjectAnimator sy = ObjectAnimator.ofFloat(targetContent, View.SCALE_Y, 0.82f, 1.0f);
-                final ObjectAnimator ty = ObjectAnimator.ofFloat(targetContent, View.TRANSLATION_Y, startTy, 0.0f);
-                final ObjectAnimator al = ObjectAnimator.ofFloat(targetContent, View.ALPHA, 0.0f, 1.0f);
-                sx.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO);
-                sy.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO);
-                ty.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO);
-                sx.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
-                sy.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
-                ty.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
-                al.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
-                al.setDuration(160L);
-                windowAnimatorSet = new AnimatorSet();
-                windowAnimatorSet.playTogether(sx, sy, ty, al);
-                windowAnimatorSet.addListener(new AnimatorListenerAdapter() {
-                    private boolean cancelled;
+                final boolean useOutlineMorph = fullW > fromSize && fullH > fromSize && fromSize > 0;
+                final ViewOutlineProvider prevOutline = targetContent.getOutlineProvider();
+                final boolean prevClipToOutline = targetContent.getClipToOutline();
+                final DropletOutlineProvider morphOutline = useOutlineMorph ? new DropletOutlineProvider() : null;
+                if (useOutlineMorph) {
+                    final int top0 = fromBottom ? (fullH - fromSize) : 0;
+                    morphOutline.set(fullW - fromSize, top0, fullW, top0 + fromSize, fromSize * 0.5f);
+                    targetContent.setOutlineProvider(morphOutline);
+                    targetContent.setClipToOutline(true);
+                }
+                targetContent.setPivotX(fullW > 0 ? fullW : 0f);
+                targetContent.setPivotY(fromBottom ? fullH : 0f);
+                targetContent.setScaleX(useOutlineMorph ? 1f : 0.72f);
+                targetContent.setScaleY(useOutlineMorph ? 1f : 0.42f);
+                targetContent.setTranslationY(startTy);
+                targetContent.setAlpha(0f);
 
-                    private void releaseLayer() {
-                        windowAnimatorSet = null;
+                lagramMorphClock = new LagramMotion.FrameClock(LagramMotion.DROPLET_OPEN_MS, new LagramMotion.FrameClock.Listener() {
+                    @Override
+                    public void onUpdate(float t) {
+                        final float pw = LagramMotion.dropletWidthProgress(t);
+                        final float ph = LagramMotion.dropletHeightProgress(t);
+                        final float py = LagramMotion.dropletYProgress(t);
+                        final float pr = LagramMotion.dropletRadiusProgress(t);
+                        if (useOutlineMorph) {
+                            final int w = Math.max(fromSize, Math.min(fullW, Math.round(fromSize + (fullW - fromSize) * pw)));
+                            final int h = Math.max(fromSize, Math.min(fullH, Math.round(fromSize + (fullH - fromSize) * ph)));
+                            final int left = fullW - w;
+                            final int top = fromBottom ? (fullH - h) : 0;
+                            final float maxR = Math.min(w, h) * 0.5f;
+                            final float endR = Math.min(maxR, finalRadius);
+                            final float radius = maxR + (endR - maxR) * pr;
+                            if (morphOutline.set(left, top, fullW, top + h, radius)) {
+                                targetContent.invalidateOutline();
+                            }
+                            final float sxOver = pw > 1f ? 1f + (pw - 1f) * 0.45f : 1f;
+                            final float syOver = ph > 1f ? 1f + (ph - 1f) * 0.45f : 1f;
+                            targetContent.setScaleX(sxOver);
+                            targetContent.setScaleY(syOver);
+                        } else {
+                            targetContent.setScaleX(0.72f + 0.28f * pw);
+                            targetContent.setScaleY(0.42f + 0.58f * ph);
+                        }
+                        targetContent.setTranslationY(startTy * (1f - py));
+                        targetContent.setAlpha(LagramMotion.clamp01(t / 0.24f));
+                    }
+
+                    @Override
+                    public void onEnd(boolean cancelled) {
+                        lagramMorphClock = null;
                         targetContent.startAnimationPending = false;
-                        if (prevLayerType == View.LAYER_TYPE_NONE && targetContent.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                        if (useOutlineMorph) {
+                            targetContent.setOutlineProvider(prevOutline);
+                            targetContent.setClipToOutline(prevClipToOutline);
+                        }
+                        if (appliedHwLayer && targetContent.getLayerType() == View.LAYER_TYPE_HARDWARE) {
                             targetContent.setLayerType(View.LAYER_TYPE_NONE, null);
                         }
-                    }
-
-                    @Override
-                    public void onAnimationCancel(Animator animation) {
-                        cancelled = true;
-                        releaseLayer();
-                        if (rootContainer != targetContent) {
-                            targetContent.setScaleX(1.0f);
-                            targetContent.setScaleY(1.0f);
-                            targetContent.setTranslationY(0.0f);
-                            targetContent.setAlpha(1.0f);
-                        }
-                    }
-
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        releaseLayer();
-                        if (!cancelled) {
+                        if (!cancelled || rootContainer != targetContent) {
                             targetContent.setScaleX(1.0f);
                             targetContent.setScaleY(1.0f);
                             targetContent.setTranslationY(0.0f);
@@ -1112,7 +1158,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         }
                     }
                 });
-                windowAnimatorSet.start();
+                lagramMorphClock.start();
                 return;
             }
             content.setTranslationY(0);
@@ -1207,6 +1253,13 @@ public class ActionBarPopupWindow extends PopupWindow {
     public void dismiss(boolean animated) {
         setFocusable(false);
         dismissDim();
+        if (lagramMorphClock != null) {
+            if (animated && isClosingAnimated) {
+                return;
+            }
+            lagramMorphClock.cancel();
+            lagramMorphClock = null;
+        }
         if (windowAnimatorSet != null) {
             if (animated && isClosingAnimated) {
                 return;
@@ -1254,31 +1307,102 @@ public class ActionBarPopupWindow extends PopupWindow {
                     content.itemAnimators.clear();
                 }
             }
+            if (outEmptyTime <= 0 && !scaleOut && viewGroup != null) {
+                final int fullW = viewGroup.getMeasuredWidth();
+                final int fullH = viewGroup.getMeasuredHeight();
+                final boolean fromBottom = content != null && content.shownFromBottom;
+                final float startTy = viewGroup.getTranslationY();
+                final float deltaTy = dp(fromBottom ? 6 : -6);
+                final float startAlpha = viewGroup.getAlpha();
+                final int fromSize = (fullW > 0 && fullH > 0) ? Math.min(dp(32), Math.min(fullW, fullH)) : 0;
+                final int startRadius = dp(22);
+                final boolean appliedDismissHwLayer = viewGroup.getLayerType() == View.LAYER_TYPE_NONE;
+                if (appliedDismissHwLayer) {
+                    viewGroup.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                }
+                final boolean useOutlineMorph = fullW > fromSize && fullH > fromSize && fromSize > 0;
+                final ViewOutlineProvider prevOutline = viewGroup.getOutlineProvider();
+                final boolean prevClipToOutline = viewGroup.getClipToOutline();
+                final DropletOutlineProvider morphOutline = useOutlineMorph ? new DropletOutlineProvider() : null;
+                if (useOutlineMorph) {
+                    morphOutline.set(0, 0, fullW, fullH, Math.min(startRadius, Math.min(fullW, fullH) * 0.5f));
+                    viewGroup.setOutlineProvider(morphOutline);
+                    viewGroup.setClipToOutline(true);
+                }
+                if (pauseNotifications) {
+                    notificationsLocker.lock();
+                }
+                lagramMorphClock = new LagramMotion.FrameClock(LagramMotion.DROPLET_CLOSE_MS, new LagramMotion.FrameClock.Listener() {
+                    @Override
+                    public void onUpdate(float t) {
+                        final float e = LagramMotion.smoothStep(t);
+                        final float inv = 1f - e;
+                        if (useOutlineMorph) {
+                            final int w = Math.max(fromSize, Math.round(fromSize + (fullW - fromSize) * inv));
+                            final int h = Math.max(fromSize, Math.round(fromSize + (fullH - fromSize) * inv));
+                            final int left = fullW - w;
+                            final int top = fromBottom ? (fullH - h) : 0;
+                            final float maxR = Math.min(w, h) * 0.5f;
+                            final float beginR = Math.min(maxR, startRadius);
+                            final float radius = beginR + (maxR - beginR) * e;
+                            if (morphOutline.set(left, top, fullW, top + h, radius)) {
+                                viewGroup.invalidateOutline();
+                            }
+                        } else {
+                            viewGroup.setScaleX(0.92f + 0.08f * inv);
+                            viewGroup.setScaleY(0.90f + 0.10f * inv);
+                        }
+                        viewGroup.setTranslationY(startTy + deltaTy * e);
+                        viewGroup.setAlpha(startAlpha * Math.max(0f, 1f - e * 1.15f));
+                    }
+
+                    @Override
+                    public void onEnd(boolean cancelled) {
+                        lagramMorphClock = null;
+                        isClosingAnimated = false;
+                        setFocusable(false);
+                        if (useOutlineMorph) {
+                            viewGroup.setOutlineProvider(prevOutline);
+                            viewGroup.setClipToOutline(prevClipToOutline);
+                        }
+                        if (appliedDismissHwLayer && viewGroup.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                            viewGroup.setLayerType(View.LAYER_TYPE_NONE, null);
+                        }
+                        viewGroup.setScaleX(1.0f);
+                        viewGroup.setScaleY(1.0f);
+                        if (cancelled) {
+                            viewGroup.setTranslationY(startTy);
+                        }
+                        if (!cancelled) {
+                            try {
+                                ActionBarPopupWindow.super.dismiss();
+                            } catch (Exception ignore) {
+                            }
+                            unregisterListener();
+                            if (pauseNotifications) {
+                                notificationsLocker.unlock();
+                            }
+                        } else if (pauseNotifications) {
+                            notificationsLocker.unlock();
+                        }
+                    }
+                });
+                lagramMorphClock.start();
+                return;
+            }
             windowAnimatorSet = new AnimatorSet();
             final boolean appliedDismissHwLayer;
             if (outEmptyTime > 0) {
                 appliedDismissHwLayer = false;
                 windowAnimatorSet.playTogether(ValueAnimator.ofFloat(0, 1f));
                 windowAnimatorSet.setDuration(outEmptyTime);
-            } else if (scaleOut) {
+            } else {
                 appliedDismissHwLayer = false;
                 windowAnimatorSet.playTogether(
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.8f),
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.8f),
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
                 windowAnimatorSet.setDuration(dismissAnimationDuration);
-            } else {
-                appliedDismissHwLayer = viewGroup != null && viewGroup.getLayerType() == View.LAYER_TYPE_NONE;
-                if (appliedDismissHwLayer) {
-                    viewGroup.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                }
-                windowAnimatorSet.playTogether(
-                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.92f),
-                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.90f),
-                        ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 6 : -6)),
-                        ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
-                windowAnimatorSet.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_ACCELERATE);
-                windowAnimatorSet.setDuration(Math.min(dismissAnimationDuration, 130));
             }
 
             windowAnimatorSet.addListener(new AnimatorListenerAdapter() {

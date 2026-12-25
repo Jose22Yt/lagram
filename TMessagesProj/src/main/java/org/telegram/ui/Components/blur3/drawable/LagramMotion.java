@@ -1,12 +1,13 @@
 package org.telegram.ui.Components.blur3.drawable;
 
 import android.content.Context;
+import android.view.Choreographer;
 import android.view.animation.Interpolator;
 
 import androidx.annotation.Nullable;
 
 /**
- * Centralized Pulse Pop physics engine for Lagram.
+ * Centralized Pulse Pop & Droplet Morph physics engine for Lagram.
  *
  * Calibrated analytical damped-spring family inspired by style 08 (Pulse Pop):
  * - MICRO  (560, 0.48, 420ms, +18% overshoot): tabs, folders, popups, FAB, chips, send bubbles.
@@ -134,6 +135,135 @@ public final class LagramMotion {
                 return 1f;
             }
             return (float) (evalRaw(input * durationSec) / endNorm);
+        }
+    }
+
+    /**
+     * Lagram-owned animation scale. Deliberately independent of Android Developer Options
+     * (Window animation scale / Transition animation scale / Animator duration scale).
+     */
+    public static final float LAGRAM_ANIMATION_SCALE = 1.0f;
+
+    /** Style 01 "Morph Gota Real" calibrated constants (0 blur, GPU outline clip). */
+    public static final long DROPLET_OPEN_MS = 420L;
+    public static final long DROPLET_CLOSE_MS = 220L;
+    public static final long DROPLET_SEND_MS = 320L;
+    public static final float DROPLET_HEIGHT_STIFFNESS = 360f;
+    public static final float DROPLET_HEIGHT_DAMPING = 0.61f;
+    public static final float DROPLET_WIDTH_STIFFNESS = 400f;
+    public static final float DROPLET_WIDTH_DAMPING = 0.64f;
+    public static final float DROPLET_Y_STIFFNESS = 380f;
+    public static final float DROPLET_Y_DAMPING = 0.64f;
+
+    public static final Interpolator DROPLET_HEIGHT = new SpringInterpolator(
+            DROPLET_HEIGHT_STIFFNESS, DROPLET_HEIGHT_DAMPING, DROPLET_OPEN_MS / 1000f);
+    public static final Interpolator DROPLET_WIDTH = new SpringInterpolator(
+            DROPLET_WIDTH_STIFFNESS, DROPLET_WIDTH_DAMPING, (DROPLET_OPEN_MS * 0.90f) / 1000f);
+    public static final Interpolator DROPLET_Y = new SpringInterpolator(
+            DROPLET_Y_STIFFNESS, DROPLET_Y_DAMPING, DROPLET_OPEN_MS / 1000f);
+
+    public static float easeOutCubic(float t) {
+        final float c = clamp01(t);
+        final float inv = 1f - c;
+        return 1f - inv * inv * inv;
+    }
+
+    public static float smoothStep(float t) {
+        final float c = clamp01(t);
+        return c * c * (3f - 2f * c);
+    }
+
+    public static float dropletHeightProgress(float t) {
+        return DROPLET_HEIGHT.getInterpolation(clamp01(t));
+    }
+
+    public static float dropletWidthProgress(float t) {
+        return DROPLET_WIDTH.getInterpolation(clamp01((t - 0.10f) / 0.90f));
+    }
+
+    public static float dropletYProgress(float t) {
+        return DROPLET_Y.getInterpolation(clamp01(t));
+    }
+
+    public static float dropletRadiusProgress(float t) {
+        return easeOutCubic(clamp01((t - 0.08f) / 0.72f));
+    }
+
+    /**
+     * VSync-locked Choreographer driver using monotonic {@code frameTimeNanos}.
+     * Completely immune to Android's Window/Transition/Animator duration scales.
+     * Zero per-frame allocations.
+     */
+    public static final class FrameClock implements Choreographer.FrameCallback {
+        public interface Listener {
+            void onUpdate(float progress);
+            void onEnd(boolean cancelled);
+        }
+
+        private final long durationNanos;
+        private final Listener listener;
+        private long startTimeNanos;
+        private boolean started;
+        private boolean running;
+        private boolean finished;
+
+        public FrameClock(long baseDurationMs, Listener listener) {
+            final long scaledMs = Math.max(16L, Math.round(baseDurationMs * LAGRAM_ANIMATION_SCALE));
+            this.durationNanos = scaledMs * 1_000_000L;
+            this.listener = listener;
+        }
+
+        public boolean isRunning() {
+            return running;
+        }
+
+        public void start() {
+            if (running || finished) {
+                return;
+            }
+            running = true;
+            started = false;
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+
+        public void cancel() {
+            if (!running && finished) {
+                return;
+            }
+            running = false;
+            finished = true;
+            Choreographer.getInstance().removeFrameCallback(this);
+            if (listener != null) {
+                listener.onEnd(true);
+            }
+        }
+
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            if (!running) {
+                return;
+            }
+            if (!started) {
+                started = true;
+                startTimeNanos = frameTimeNanos;
+            }
+            final long elapsed = frameTimeNanos - startTimeNanos;
+            final float progress = elapsed >= durationNanos ? 1f : (elapsed <= 0L ? 0f : (elapsed / (float) durationNanos));
+            if (listener != null) {
+                listener.onUpdate(progress);
+            }
+            if (!running) {
+                return;
+            }
+            if (progress >= 1f) {
+                running = false;
+                finished = true;
+                if (listener != null) {
+                    listener.onEnd(false);
+                }
+            } else {
+                Choreographer.getInstance().postFrameCallback(this);
+            }
         }
     }
 }

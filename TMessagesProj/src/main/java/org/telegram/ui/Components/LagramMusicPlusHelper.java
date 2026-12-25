@@ -1723,6 +1723,8 @@ public final class LagramMusicPlusHelper {
                         activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
                     }
                     canvas.drawRoundRect(body, radius, radius, activePaint);
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                            canvas, body, radius, dark, alpha);
                 }
                 if (active) {
                     activePaint.setColor(dark ? 0x28FFFFFF : 0x18000000);
