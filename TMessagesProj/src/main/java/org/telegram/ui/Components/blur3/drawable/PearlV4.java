@@ -564,8 +564,9 @@ public final class PearlV4 {
             return;
         }
         ensureAdaptivePalette(0, night);
-        fillPaint.setColor(veilColor);
-        fillPaint.setAlpha(Math.round(Math.min(230, Color.alpha(veilColor) + 32) * clampedAlpha));
+        final int studioBody = Studio06.bodyColor(night, false);
+        fillPaint.setColor(studioBody);
+        fillPaint.setAlpha(Math.round(Math.min(235, Color.alpha(studioBody)) * clampedAlpha));
 
         tmpPath.rewind();
         tmpPath.addRoundRect(pillBody, cap, cap, Path.Direction.CW);

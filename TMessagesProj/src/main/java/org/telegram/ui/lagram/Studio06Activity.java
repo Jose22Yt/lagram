@@ -342,6 +342,10 @@ public final class Studio06Activity extends BaseFragment {
         line.addView(reset,new LinearLayout.LayoutParams(dp(44),dp(40)));
         reset.setOnClickListener(v->{
             int init=initial(dark,key);
+            if(tab==0 && applyBoth && get(dark,!ball,key)!=init){
+                Studio06.set(dark,!ball,key,init);
+                modified();
+            }
             for(int i=0;i<3;i++) bars[i].setProgress((init>>(16-8*i))&255);
         });
     }
@@ -363,7 +367,14 @@ public final class Studio06Activity extends BaseFragment {
         reset.setGravity(Gravity.CENTER);
         reset.setContentDescription(getString(R.string.Studio06Reset)+" "+name);
         line.addView(reset,new LinearLayout.LayoutParams(dp(44),dp(40)));
-        reset.setOnClickListener(v->bar.setProgress(initial(dark,k)-min(k)));
+        reset.setOnClickListener(v->{
+            int init=initial(dark,k);
+            if(tab==0 && applyBoth && get(dark,!ball,k)!=init){
+                Studio06.set(dark,!ball,k,init);
+                modified();
+            }
+            bar.setProgress(init-min(k));
+        });
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             @Override public void onProgressChanged(SeekBar b,int pos,boolean user){
                 int number=pos+min(k);

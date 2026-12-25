@@ -19,7 +19,38 @@ public final class Studio06 {
     }
     public static boolean lightInk(boolean dark,boolean circle,boolean original) {
         int[] v=read(dark,circle,original);
-        return v[TONE]+v[LUM]+v[BODY_DEPTH]<=148;
+        double eff=v[TONE]+v[LUM]+v[BODY_DEPTH]*1.15;
+        int mix=v[TINT_MIX];
+        if(mix>0) {
+            int tc=v[TINT_COLOR];
+            double tintLuma=(((tc>>16)&255)*299+((tc>>8)&255)*587+(tc&255)*114)/1000.0;
+            double mw=mix/100.0;
+            eff=eff*(1-mw)+tintLuma*mw;
+        }
+        return eff<=148;
+    }
+    /** Representative ARGB body color for the active graphite slot (used for seamless liquid transitions). */
+    public static int bodyColor(boolean dark,boolean circle) {
+        int[] v=read(dark,circle,false);
+        double tone=v[TONE]+v[LUM]+v[BODY_DEPTH]*1.15;
+        double r=tone, g=tone+(dark?0:1), b=tone+(dark?2:-1);
+        int gTemp=v[GRAPHITE_TEMP];
+        if(gTemp!=0) {
+            r+=gTemp*.38; g+=gTemp*.08; b-=gTemp*.44;
+        }
+        int mix=v[TINT_MIX];
+        if(mix>0) {
+            int tc=v[TINT_COLOR];
+            double mw=mix/100.0;
+            r=r*(1-mw)+((tc>>16)&255)*mw;
+            g=g*(1-mw)+((tc>>8)&255)*mw;
+            b=b*(1-mw)+(tc&255)*mw;
+        }
+        int a=Math.max(0,Math.min(255,(int)Math.rint(v[ALPHA]*2.55)));
+        int cr=Math.max(0,Math.min(255,(int)Math.rint(r)));
+        int cg=Math.max(0,Math.min(255,(int)Math.rint(g)));
+        int cb=Math.max(0,Math.min(255,(int)Math.rint(b)));
+        return (a<<24)|(cr<<16)|(cg<<8)|cb;
     }
     public static float fieldInset(boolean dark,boolean original) {
         return 20 + value(dark,true,SIZE,original)/3f + value(dark,false,GAP,original)/1.5f;

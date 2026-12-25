@@ -113,6 +113,19 @@ public class LagramStudio06Test {
             assertEquals(54f / 62f, iconScale(true, false, false), 0.001f);
             set(true, true, SIZE, 74);
             assertEquals(1.12f, iconScale(true, true, false), 0.001f);
+
+            // lightInk adapts when heavy dark/light TINT_MIX shifts effective luminance
+            set(false, false, TONE, 180);
+            set(false, false, BODY_DEPTH, 0);
+            set(false, false, TINT_MIX, 65);
+            set(false, false, TINT_COLOR, 0x000000);
+            assertTrue(lightInk(false, false, false));
+
+            set(true, false, TONE, 100);
+            set(true, false, BODY_DEPTH, 0);
+            set(true, false, TINT_MIX, 65);
+            set(true, false, TINT_COLOR, 0xffffff);
+            assertFalse(lightInk(true, false, false));
         } finally {restore(backup);}
     }
 }
