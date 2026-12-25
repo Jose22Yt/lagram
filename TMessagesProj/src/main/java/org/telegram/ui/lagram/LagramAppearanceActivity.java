@@ -468,14 +468,13 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             case ID_M3E_STYLE:
                 newVal = !LagramConfig.materialExpressiveStyleEnabled;
                 LagramConfig.setMaterialExpressiveStyleEnabled(newVal);
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.clearCache();
-                org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 LagramHomeMosaicDecoration.invalidateColorCache();
                 NotificationCenter.getGlobalInstance().postNotificationName(
                         NotificationCenter.didSetNewTheme,
                         org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(),
                         true
                 );
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
                 if (listView != null) {
                     if (listView.adapter != null) {
                         listView.adapter.update(true);
@@ -488,16 +487,20 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             case ID_M3E_DYNAMIC_COLOR:
                 newVal = !LagramConfig.m3eDynamicWallpaperColor;
                 LagramConfig.setM3eDynamicWallpaperColor(newVal);
-                org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
                 LagramHomeMosaicDecoration.invalidateColorCache();
                 NotificationCenter.getGlobalInstance().postNotificationName(
                         NotificationCenter.didSetNewTheme,
                         org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(),
                         true
                 );
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
                 if (listView != null) {
+                    if (listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
                     listView.invalidate();
                 }
+                refreshLivePreviews();
                 checkChanged = true;
                 break;
             case ID_TABS_SHOW_LABELS:

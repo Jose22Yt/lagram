@@ -31692,7 +31692,9 @@ public class ChatActivity extends BaseFragment implements
         } else if (wasPaused && lastResumeTuningVer != curTuningVer) {
             lastResumeTuningVer = curTuningVer;
             getGlassEngine().invalidate();
+            selectedBackgroundDelegateThemeColors();
             if (actionBar != null) {
+                actionBar.updateColors();
                 actionBar.invalidate();
             }
             if (contentView != null) {

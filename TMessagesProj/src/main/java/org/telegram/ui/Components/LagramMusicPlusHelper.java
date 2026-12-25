@@ -1360,6 +1360,9 @@ public final class LagramMusicPlusHelper {
             if (orderButton != null) {
                 updateQueueOrderButton();
             }
+            if (queueAdapter != null && queuePanel != null && queuePanel.getVisibility() == VISIBLE) {
+                queueAdapter.notifyDataSetChanged();
+            }
             updateRepeatIcon();
             updateTimerLabel();
         }
@@ -1425,7 +1428,7 @@ public final class LagramMusicPlusHelper {
                 lastCoverBitmap = bitmap;
                 applyLiquidGlassTheme(extractAmbientColor(bitmap));
                 if (queuePanel != null) {
-                    queuePanel.setBackground(createAmbientScreenBackground(ambientColor, Theme.isCurrentThemeDark()));
+                    queuePanel.setBackground(createAmbientScreenBackground(ambientColor, isDarkTheme()));
                 }
             }
             coverPlaceholder.setVisibility(bitmap == null ? VISIBLE : INVISIBLE);
@@ -1649,7 +1652,7 @@ public final class LagramMusicPlusHelper {
             orderButton.setSelected(SharedConfig.playOrderReversed);
             orderButton.setTextColor(SharedConfig.playOrderReversed
                     ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider)
-                    : Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
+                    : isDarkTheme() ? Color.WHITE : 0xFF121418);
         }
 
         public void refreshQueue() {
@@ -1817,7 +1820,7 @@ public final class LagramMusicPlusHelper {
 
             void bind(MessageObject message, boolean active) {
                 boundMessage = message;
-                boolean dark = Theme.isCurrentThemeDark();
+                boolean dark = isDarkTheme();
                 int ink = dark ? Color.WHITE : 0xFF121418;
                 title.setText(trackTitle(message));
                 title.setTextColor(ink);
@@ -1840,7 +1843,7 @@ public final class LagramMusicPlusHelper {
         }
 
         public void updateRepeatIcon() {
-            boolean isDark = Theme.isCurrentThemeDark();
+            boolean isDark = isDarkTheme();
             int baseInk = isDark ? Color.WHITE : 0xFF121418;
             int mode = SharedConfig.repeatMode;
             int color = mode == 1 || mode == 2
@@ -1861,7 +1864,7 @@ public final class LagramMusicPlusHelper {
                 timerPill.setText(label);
             }
             timerPill.setTextColor(remaining != null ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider)
-                    : Theme.isCurrentThemeDark() ? Color.WHITE : 0xFF121418);
+                    : isDarkTheme() ? Color.WHITE : 0xFF121418);
             if (remaining != null && isAttachedToWindow()) {
                 postDelayed(timerTicker, 1000);
             }

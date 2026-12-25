@@ -1547,8 +1547,13 @@ public class ViewPagerFixed extends FrameLayout {
                                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
                         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3c =
                                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                        counterPaint.setColor(ColorUtils.blendARGB(m3c.m3Accent(isDarkC), m3c.onM3Accent(isDarkC), m3ActP));
-                        textCounterPaint.setColor(ColorUtils.blendARGB(m3c.onM3Accent(isDarkC), m3c.m3Accent(isDarkC), m3ActP));
+                        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                            counterPaint.setColor(m3c.m3Accent(isDarkC));
+                            textCounterPaint.setColor(m3c.onM3Accent(isDarkC));
+                        } else {
+                            counterPaint.setColor(ColorUtils.blendARGB(m3c.m3Accent(isDarkC), m3c.onM3Accent(isDarkC), m3ActP));
+                            textCounterPaint.setColor(ColorUtils.blendARGB(m3c.onM3Accent(isDarkC), m3c.m3Accent(isDarkC), m3ActP));
+                        }
                     } else {
                         textCounterPaint.setColor(Theme.getColor(backgroundColorKey, resourcesProvider));
                         if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {

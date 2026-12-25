@@ -189,11 +189,14 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private final android.graphics.Rect matteBounds = new android.graphics.Rect();
     private org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass matte;
     private int lastGlassGen = -1;
+    private boolean lastIsM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final int glassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
-        if (lastGlassGen != glassGen) {
+        final boolean curIsM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        if (lastGlassGen != glassGen || lastIsM3 != curIsM3) {
+            lastIsM3 = curIsM3;
             updateColors();
         }
         canvas.save();
@@ -253,9 +256,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         }
         blurredBackgroundDrawable = drawable;
         drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            return;
-        }
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
         setBlurredBackgroundVisibility(1f);
@@ -398,6 +398,10 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                 if (item.getIconView() != null) {
                     if (isStudioSearch) {
                         item.getIconView().setColorFilter(extraStudioTint, PorterDuff.Mode.SRC_IN);
+                    } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                        item.getIconView().setColorFilter(
+                                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurfaceVariant(isDark),
+                                PorterDuff.Mode.SRC_IN);
                     } else {
                         item.getIconView().setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
                     }

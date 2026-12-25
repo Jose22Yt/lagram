@@ -15118,7 +15118,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private static final float ICON_GLYPH_A = .70f, ICON_HINT_A = .54f, ICON_TINT_K = .20f;
 
     private void checkIosIconVibrant() {
-        final boolean on = Build.VERSION.SDK_INT >= 29 && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+        final boolean managedInk = LagramConfig.isMaterialExpressiveEnabled() || LagramConfig.isPearlV4DefaultStyle();
+        final boolean on = !managedInk && Build.VERSION.SDK_INT >= 29 && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
         if (on) {
             if (iosIconLayerPaint == null) iosIconLayerPaint = new Paint();
             if (iosHintLayerPaint == null) iosHintLayerPaint = new Paint();
@@ -15240,6 +15241,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                 deleteRichDraftButton.setBackground(Theme.createInsetRoundRectDrawable(selectorColor, dp(19), dp(1), dp(3)));
             }
         }
+        if (emojiButton != null) {
+            emojiButton.invalidate();
+        }
+        if (attachButton != null) {
+            attachButton.invalidate();
+        }
+        if (audioVideoSendButton != null) {
+            audioVideoSendButton.invalidate();
+        }
     }
 
     private int lastDoneCheckColor, lastAudioVideoColor, lastEmojiSelectorColor;
@@ -15261,7 +15271,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (messageEditText != null) {
                 if (!(isChat && LagramConfig.ios27BottomBar
                         && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled()))) {
+                    ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
                     ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+                    ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
                 }
                 pearlHint();
                 if (isChat && LagramConfig.ios27BottomBar) {

@@ -758,12 +758,6 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     @Override
     public void updateColors() {
-        final boolean isM3Upd = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
-        final boolean isDarkUpd = resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Upd =
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         int count = tabsContainer.getChildCount();
         for (int a = 0; a < count; a++) {
             TextView tab = (TextView) tabsContainer.getChildAt(a);

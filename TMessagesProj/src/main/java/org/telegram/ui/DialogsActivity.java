@@ -7208,7 +7208,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     | ((LagramConfig.folderTabsPillLength & 0x3) << 18)
                     | ((LagramConfig.folderTabsPillShape & 0x3) << 20)
                     | ((LagramConfig.folderTabsCounterHarmony & 0x3) << 22)
-                    | (LagramConfig.folderTabsIdleCounterAccent ? (1 << 24) : 0);
+                    | (LagramConfig.folderTabsIdleCounterAccent ? (1 << 24) : 0)
+                    | (LagramConfig.isMaterialExpressiveEnabled() ? (1 << 25) : 0);
             if (lastLagramFolderConfigHash != Integer.MIN_VALUE && lastLagramFolderConfigHash != fHash) {
                 updateFilterTabs(true, false);
             } else {

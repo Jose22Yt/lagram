@@ -804,6 +804,8 @@ public final class LagramConfig {
         ensureLoaded();
         materialExpressiveStyleEnabled = value;
         saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+        liquidGlassTuningVersion++;
+        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
     }
 
     public static boolean isM3eDynamicWallpaperColorEnabled() {
@@ -815,6 +817,8 @@ public final class LagramConfig {
         ensureLoaded();
         m3eDynamicWallpaperColor = value;
         saveBoolean("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
+        liquidGlassTuningVersion++;
+        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
     }
 
     public static void setHomeChatMosaicGapDp(int value) {

@@ -651,8 +651,19 @@ public class ProfileActionsView extends View {
         if (action.isLoading) {
             final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
-            final boolean chipDark = !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() || isDarkM3 || overPhoto > 0.35f;
-            final int loadInk = chipDark ? Color.WHITE : 0xFF1E293B;
+            final int loadInk;
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                final boolean isFirst = action == firstAction;
+                final int baseInk = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
+                final int photoInk = isFirst ? m3.onM3Accent(true) : Color.WHITE;
+                loadInk = overPhoto > 0.01f ? ColorUtils.blendARGB(baseInk, photoInk, overPhoto) : baseInk;
+            } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                loadInk = (isDarkM3 || overPhoto > 0.35f) ? Color.WHITE : 0xFF1E293B;
+            } else {
+                loadInk = Color.WHITE;
+            }
             if (action.loadingDrawable == null) {
                 action.loadingDrawable = new LoadingDrawable();
                 action.loadingDrawable.setCallback(this);

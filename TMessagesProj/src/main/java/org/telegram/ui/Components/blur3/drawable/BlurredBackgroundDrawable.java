@@ -402,6 +402,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             lastPearlV4Style = curPearlV4;
             lastM3EStyle = curM3E;
             if (styleChanged) {
+                if (curM3E && referenceGlass != null) {
+                    referenceGlass.discard();
+                    referenceGlass = null;
+                }
                 implInvalidated = true;
                 invalidateDisplayList();
             }
@@ -469,6 +473,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 final float maxDy = Math.min(dpf2(labDark ? 3.2f : 1.8f), pad * 0.30f);
                 setShadowParams(maxR, 0f, maxDy);
             }
+        } else {
+            labFallbackBackgroundColor = 0;
         }
         rimFromColors = null;
         if (renderNodeImpl != null) {
@@ -1140,7 +1146,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         final boolean needsRecord = (boundProps.hasArrow() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled())
                 && !usesReferenceGlass();
         if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+            final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
+            if (restoreLabBg) {
+                backgroundColor = labFallbackBackgroundColor;
+            }
             renderNodeImpl.record();
+            if (restoreLabBg) {
+                backgroundColor = Color.TRANSPARENT;
+            }
         }
         if (linkedDrawables != null) {
             for (BlurredBackgroundDrawable linked : linkedDrawables) {

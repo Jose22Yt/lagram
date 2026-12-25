@@ -129,6 +129,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (!sendLiquidRunning) {
             return;
         }
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            cancelSendLiquidPulse();
+            return;
+        }
         final long elapsed = SystemClock.uptimeMillis() - sendLiquidStartMs;
         if (elapsed >= SEND_LIQUID_DURATION_MS || !isAttachedToWindow()) {
             sendLiquidRunning = false;
@@ -602,6 +606,12 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     lastVisL = -1;
                     blurredBackgroundDrawable.clearReservedBounds();
                     blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
+                    if (leftPillDrawable != null) {
+                        leftPillDrawable.discardDisplayList();
+                    }
+                    if (rightPillDrawable != null) {
+                        rightPillDrawable.discardDisplayList();
+                    }
                     blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
                 }
                 blurredBackgroundDrawable.setGlassLabRole(PearlV4.FIELD, pillResourcesProvider);

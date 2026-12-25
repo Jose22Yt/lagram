@@ -358,6 +358,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private int computeResumeThemeSig() {
         return (Theme.isCurrentThemeDark() ? 1 : 0)
+                ^ (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() ? 0x10000 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
                 ^ (Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider) * 131);
     }
@@ -1396,8 +1397,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean lastSolidTabsDark;
 
     private boolean useTabsGlass() {
-        return !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            return false;
+        }
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                 || org.telegram.messenger.LagramConfig.mainTabsBarGlass;
     }
 
@@ -1768,6 +1771,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int lastCaptureWidth = Integer.MIN_VALUE;
     private int lastCaptureFragHash = Integer.MIN_VALUE;
     private boolean lastCaptureEnabled;
+    private boolean lastCapturePearl;
 
     /** The tabs go to the capture of the page under them: the full width, the place of the shown tabs whatever they do. */
     private void blur3_updateFragmentsGlass() {
@@ -1792,12 +1796,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
 
+        final boolean isPearlCapture = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         if (captureEnabled == lastCaptureEnabled
+                && isPearlCapture == lastCapturePearl
                 && (!captureEnabled || (top == lastCaptureTop && bottom == lastCaptureBottom && cw == lastCaptureWidth))
                 && readyHash == lastCaptureFragHash) {
             return;
         }
         lastCaptureEnabled = captureEnabled;
+        lastCapturePearl = isPearlCapture;
         lastCaptureTop = top;
         lastCaptureBottom = bottom;
         lastCaptureWidth = cw;

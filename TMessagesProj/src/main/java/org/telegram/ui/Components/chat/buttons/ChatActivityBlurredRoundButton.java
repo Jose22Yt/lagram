@@ -243,7 +243,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
             setIconColor(color);
         }
         int rad = dp(22);
-        int pressedColor = Theme.multAlpha(color, .15f);
+        int pressedColor = Theme.multAlpha(icon, .15f);
         if (getBackground() instanceof RippleDrawable) {
             Theme.setSelectorDrawableColor(getBackground(), pressedColor, true);
         } else {
