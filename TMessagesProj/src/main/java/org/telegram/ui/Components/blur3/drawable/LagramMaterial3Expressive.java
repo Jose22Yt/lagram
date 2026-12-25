@@ -584,7 +584,7 @@ public final class LagramMaterial3Expressive {
      */
     @ColorInt
     public int hairlineColor(boolean dark) {
-        if (LagramConfig.isMaterialExpressiveEnabled()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             ensurePalette(dark);
             return outlineVariant;
         }
