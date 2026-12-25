@@ -227,6 +227,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                             matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
                         }
                         matteBounds.set(l, t, r, b);
+                        org.telegram.ui.Components.blur3.drawable.Studio06.fit(matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, false, 0);
                         matte.drawMatte(canvas, matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, 255);
                     }
                 } else if (blurredBackgroundDrawable != null) {

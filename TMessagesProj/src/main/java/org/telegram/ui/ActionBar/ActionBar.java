@@ -555,7 +555,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 : child == menu ? glassDrawableMenu : child == chatAvatarContainer || child == titlesContainer ? glassDrawable : null;
         int motionSave = pillMotion.begin(canvas, childGlass);
         int iconScaleSave = -1;
-        if (childGlass != null && (child == backButtonImageView || child == menu)
+        if (childGlass != null && (child == backButtonImageView || (child == menu && !doNotDrawGlassMenu))
+                && searchFactor == 0 && getActionModeFactor() == 0
                 && (resourcesProvider instanceof org.telegram.ui.Components.blur3.drawable.Studio06.Preview
                         || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())) {
             final android.graphics.Rect gb = childGlass.getBounds();
@@ -567,7 +568,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final float s = org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, isOrb, isOriginal);
                 if (Math.abs(s - 1f) > 0.005f) {
                     iconScaleSave = canvas.save();
-                    canvas.scale(s, s, child.getLeft() + child.getWidth() * 0.5f, child.getTop() + child.getHeight() * 0.5f);
+                    canvas.scale(s, s, child.getX() + child.getWidth() * 0.5f, child.getY() + child.getHeight() * 0.5f);
                 }
             }
         }

@@ -215,8 +215,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         }
         iconView.setScaleX(contentScale);
         iconView.setScaleY(contentScale);
-        hintView.setScaleX(contentScale);
-        hintView.setScaleY(contentScale);
+        hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f * contentScale);
         if (searchGlass != null) {
             searchGlass.updateColors();
         }
