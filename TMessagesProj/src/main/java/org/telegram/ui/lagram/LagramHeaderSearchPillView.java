@@ -220,7 +220,9 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     protected void dispatchDraw(android.graphics.Canvas canvas) {
         if (searchGlass == null && !suppressBackgroundDraw && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, AndroidUtilities.rectTmp, lastIsDark, 1f);
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
+                    null, canvas, AndroidUtilities.rectTmp, getHeight() * 0.5f,
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, lastIsDark, 255);
         }
         super.dispatchDraw(canvas);
     }

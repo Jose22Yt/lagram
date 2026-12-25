@@ -612,10 +612,8 @@ public final class LagramSettingsComponents {
                 if (isPearl) {
                     final float pillR = rect.height() * 0.5f;
                     if (colorP < 0.99f) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
-                                canvas, rect, null, 0,
-                                org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL,
-                                isDark, Math.round(255f * (1f - colorP)));
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                                canvas, rect, isDark, 1f - colorP);
                     }
                     if (colorP > 0.01f) {
                         bgPaint.setColor(selectedBg);
