@@ -264,7 +264,7 @@ public final class LagramSettingsComponents {
             textCol.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             addView(textCol, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                     Gravity.CENTER_VERTICAL,
-                    LocaleController.isRTL ? 68 : 60, 8, LocaleController.isRTL ? 60 : 68, 8));
+                    LocaleController.isRTL ? 76 : 60, 8, LocaleController.isRTL ? 60 : 76, 8));
 
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
@@ -282,9 +282,9 @@ public final class LagramSettingsComponents {
             checkBox.setClickable(false);
             checkBox.setFocusable(false);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-            addView(checkBox, LayoutHelper.createFrame(37, 20,
+            addView(checkBox, LayoutHelper.createFrame(48, 28,
                     (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
-                    18, 0, 18, 0));
+                    16, 0, 16, 0));
         }
 
         @Override

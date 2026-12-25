@@ -771,8 +771,11 @@ public final class LagramMaterial3Expressive {
         final float alphaScale = enabled ? 1f : 0.38f;
         final float density = AndroidUtilities.density;
         final float p = Math.max(0f, Math.min(1f, progress));
-        final float w = 46f * density;
-        final float h = 27f * density;
+        final float targetW = 46f * density;
+        final float targetH = 27f * density;
+        final float scale = Math.min(1f, Math.min(width / targetW, height / targetH));
+        final float w = targetW * scale;
+        final float h = targetH * scale;
         final float left = (width - w) * 0.5f;
         final float top = (height - h) * 0.5f;
         final float right = left + w;
@@ -794,7 +797,7 @@ public final class LagramMaterial3Expressive {
         canvas.drawRoundRect(tmpRect, r, r, fillPaint);
 
         if (p < 0.99f) {
-            final float strokeW = 1.8f * density;
+            final float strokeW = Math.max(1f, 1.8f * density * scale);
             final float inset = strokeW * 0.5f;
             strokeRect.set(left + inset, top + inset, right - inset, bottom - inset);
             strokePaint.setStrokeWidth(strokeW);
@@ -805,7 +808,7 @@ public final class LagramMaterial3Expressive {
         }
 
         final float baseThumbR = 7.5f + 3.2f * p;
-        final float thumbR = (pressed && enabled ? Math.max(baseThumbR, 11.5f) : baseThumbR) * density;
+        final float thumbR = (pressed && enabled ? Math.max(baseThumbR, 11.5f) : baseThumbR) * density * scale;
         final float startCx = left + r;
         final float endCx = right - r;
         final float cx = startCx + (endCx - startCx) * p;
@@ -819,10 +822,10 @@ public final class LagramMaterial3Expressive {
 
         if (p > 0.25f) {
             final float t = Math.max(0f, Math.min(1f, (p - 0.25f) / 0.75f));
-            final float s = 4.2f * density * t;
+            final float s = 4.2f * density * scale * t;
             strokePaint.setStrokeCap(Paint.Cap.ROUND);
             strokePaint.setStrokeJoin(Paint.Join.ROUND);
-            strokePaint.setStrokeWidth(1.9f * density);
+            strokePaint.setStrokeWidth(Math.max(1f, 1.9f * density * scale));
             final int checkBase = enabled ? m3Primary : surfaceBase;
             strokePaint.setColor(ColorUtils.setAlphaComponent(checkBase, Math.max(0, Math.min(255, Math.round(255f * t * alphaScale)))));
             tmpPath.rewind();
