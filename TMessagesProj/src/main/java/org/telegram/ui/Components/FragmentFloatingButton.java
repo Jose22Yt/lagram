@@ -166,7 +166,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.stateLayerColor(iconColor, 0.12f),
                             color
                     )
-                    : Theme.getColor(Theme.key_chats_actionPressedBackground, resourcesProvider);
+                    : (isPearl
+                            ? (isDark ? 0x24FFFFFF : 0x1E000000)
+                            : Theme.getColor(Theme.key_chats_actionPressedBackground, resourcesProvider));
             final boolean styleChanged = themedM3Active != isM3;
             if (themedBackground == null || styleChanged || !recolorBackground || color != themedBackgroundColor) {
                 themedM3Active = isM3;
@@ -249,9 +251,8 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     }
 
     @Override
-    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
-        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-        if (isPearl && getWidth() > 0 && getHeight() > 0) {
+    public void draw(@NonNull android.graphics.Canvas canvas) {
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
             org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
             final boolean dark = resourcesProvider != null
                     ? resourcesProvider.isDark()
@@ -259,7 +260,13 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
                     canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
         }
+        super.draw(canvas);
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
+        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !isPearl && getWidth() > 0 && getHeight() > 0) {
             org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
             final boolean dark = resourcesProvider != null

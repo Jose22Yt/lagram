@@ -15289,6 +15289,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (messageEditText != null) {
                 ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
                 pearlHint();
+                if (isChat && LagramConfig.ios27BottomBar) {
+                    requestLayout();
+                }
                 ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
                 ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
             }
@@ -19757,6 +19760,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             messageEditText.setHintColor(hint);
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 messageEditText.setTextColor(lightInk ? 0xfff1f5f9 : 0xff1e293b);
+            } else {
+                messageEditText.setTextColor(getThemedColor(Theme.key_chat_messagePanelText));
             }
         }
     }
