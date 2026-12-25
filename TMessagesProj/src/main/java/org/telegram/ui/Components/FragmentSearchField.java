@@ -390,12 +390,22 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             blurredBackgroundDrawable.updateColors();
         }
 
+        final boolean isStudioSearch = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final int extraStudioTint = isStudioSearch
+                ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false) ? 0xFFBBBCC3 : 0xFF565B5D)
+                : 0;
         for (int i = 0, N = additionalIconsLayout.getChildCount(); i < N; i++) {
             final View view = additionalIconsLayout.getChildAt(i);
             if (view instanceof ActionBarMenuItem) {
                 final ActionBarMenuItem item = (ActionBarMenuItem) view;
                 if (item.getIconView() != null) {
-                    item.getIconView().setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
+                    if (isStudioSearch) {
+                        item.getIconView().setColorFilter(extraStudioTint, PorterDuff.Mode.SRC_IN);
+                    } else {
+                        item.getIconView().setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
+                    }
+                    item.getIconView().setScaleX(searchIconScale);
+                    item.getIconView().setScaleY(searchIconScale);
                 }
                 view.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
             }
