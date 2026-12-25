@@ -64,7 +64,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     private static final int ID_CAT_BOTTOM_BAR = 7;
     private static final int ID_CAT_FOLDER_BAR = 8;
     private static final int ID_CAT_CHAT_HEADER = 9;
-    private static final int ID_STUDIO_06 = 12;
     private static final int ID_CAT_BUBBLES = 11;
 
     private static final int ID_GHOST_MASTER = 10;

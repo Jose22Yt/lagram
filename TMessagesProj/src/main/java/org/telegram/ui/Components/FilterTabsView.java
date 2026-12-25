@@ -846,7 +846,7 @@ public class FilterTabsView extends FrameLayout {
                 if (counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_DOT && !editingCounter) {
                     if (isLagramFilledPill && lagramActiveProgress > 0f) {
                         final int savedDotColor = counterPaint.getColor();
-                        counterPaint.setColor(ColorUtils.blendARGB(savedDotColor, lagramCachedActiveInk, lagramActiveProgress));
+                        counterPaint.setColor(ColorUtils.blendARGB(savedDotColor, activeTabInk, lagramActiveProgress));
                         canvas.drawCircle(rect.centerX(), rect.centerY(), dp(2.8f), counterPaint);
                         counterPaint.setColor(savedDotColor);
                     } else {
@@ -901,7 +901,7 @@ public class FilterTabsView extends FrameLayout {
                         || counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_FLOATING) && !editingCounter) {
                     final int savedColor = counterPaint.getColor();
                     final int savedAlpha = counterPaint.getAlpha();
-                    final boolean isDark = Theme.isCurrentThemeDark();
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                     final float badgeRadius = counterHeightPx / 2f;
                     if (hasOpaqueActivePill && lagramActiveProgress > 0f) {
                         counterPaint.setColor(ColorUtils.blendARGB(savedColor, activeTabInk, lagramActiveProgress));
@@ -2136,7 +2136,7 @@ public class FilterTabsView extends FrameLayout {
             return;
         }
         final boolean compact = org.telegram.messenger.LagramConfig.folderTabsCompact;
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(4));
         final int pillH = Math.min(dp(compact ? 28 : 32), maxPillH);
         final int y = listView.getTop() + (listView.getMeasuredHeight() - pillH) / 2;
@@ -2375,7 +2375,9 @@ public class FilterTabsView extends FrameLayout {
                     glassPillRimPaint.setColor(ColorUtils.setAlphaComponent(accentColor, (int) (220 * listView.getAlpha())));
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, glassPillRimPaint);
-                } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && isLagramFilledPillIndicator(indMode)) {
+                } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                        && (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
+                                || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE)) {
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     final float pearlSelRad = org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE
                             ? 0f : resolveLagramPillRadius(pillH, true);

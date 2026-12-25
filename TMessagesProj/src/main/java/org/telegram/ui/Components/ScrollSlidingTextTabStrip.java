@@ -369,20 +369,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         m3AnimatingNewTab = newTab;
         m3AnimatingPrevTab = prevTab;
         m3AnimatingProgress = value;
-        final int activeColor;
-        final int inactiveColor;
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            final boolean isDark = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            activeColor = m3.onSecondaryContainer(isDark);
-            inactiveColor = m3.onSurface(isDark);
-        } else {
-            activeColor = processColor(Theme.getColor(activeTextColorKey, resourcesProvider));
-            inactiveColor = processColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
-        }
+        final int activeColor = resolveTabTextColor(true);
+        final int inactiveColor = resolveTabTextColor(false);
         prevTab.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(activeColor, inactiveColor, value));
         newTab.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(inactiveColor, activeColor, value));
         prevTab.invalidate();
@@ -719,21 +707,27 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         scrollTo(pageId, idToPosition.get(pageId), null);
     }
 
+    private int resolveTabTextColor(boolean active) {
+        final boolean isDark = resourcesProvider != null
+                ? resourcesProvider.isDark()
+                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            return active ? m3.onSecondaryContainer(isDark) : m3.onSurface(isDark);
+        }
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            return active ? m3.m3Accent(isDark) : (isDark ? 0xFFE6EAF0 : 0xFF1A1E24);
+        }
+        return processColor(Theme.getColor(active ? activeTextColorKey : unactiveTextColorKey, resourcesProvider));
+    }
+
     public void finishAddingTabs() {
         int count = tabsContainer.getChildCount();
         for (int a = 0; a < count; a++) {
             TextView tab = (TextView) tabsContainer.getChildAt(a);
             tab.setTag(currentPosition == a ? activeTextColorKey : unactiveTextColorKey);
-            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-                final boolean isDarkFinish = resourcesProvider != null
-                        ? resourcesProvider.isDark()
-                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Finish =
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                tab.setTextColor(currentPosition == a ? m3Finish.onSecondaryContainer(isDarkFinish) : m3Finish.onSurface(isDarkFinish));
-            } else {
-                tab.setTextColor(processColor(Theme.getColor(currentPosition == a ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));
-            }
+            tab.setTextColor(resolveTabTextColor(currentPosition == a));
             if (useMinimalWidth) {
                 if (
                     prevPositionToWidth.size() != positionToWidth.size() ||
@@ -773,14 +767,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         int count = tabsContainer.getChildCount();
         for (int a = 0; a < count; a++) {
             TextView tab = (TextView) tabsContainer.getChildAt(a);
-            if (isM3Upd) {
-                tab.setTextColor(currentPosition == a ? m3Upd.onSecondaryContainer(isDarkUpd) : m3Upd.onSurface(isDarkUpd));
-            } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                final boolean pearlLightInk = isDarkUpd;
-                tab.setTextColor(currentPosition == a ? m3Upd.m3Accent(pearlLightInk) : (pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24));
-            } else {
-                tab.setTextColor(processColor(Theme.getColor(currentPosition == a ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));
-            }
+            tab.setTextColor(resolveTabTextColor(currentPosition == a));
             tab.setBackground(null);
             tab.invalidate();
         }
@@ -1089,21 +1076,11 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         m3AnimatingNewTab = null;
         m3AnimatingPrevTab = null;
         m3AnimatingProgress = 1f;
-        final boolean isM3Ops = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
-        final boolean isDarkOps = resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Ops =
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         for (int a = 0; a < tabsContainer.getChildCount(); a++) {
             View child = tabsContainer.getChildAt(a);
             child.setSelected(a == position);
             if (child instanceof TextView) {
-                if (isM3Ops) {
-                    ((TextView) child).setTextColor(a == position ? m3Ops.onSecondaryContainer(isDarkOps) : m3Ops.onSurface(isDarkOps));
-                } else {
-                    ((TextView) child).setTextColor(processColor(Theme.getColor(a == position ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));
-                }
+                ((TextView) child).setTextColor(resolveTabTextColor(a == position));
             }
             child.invalidate();
         }

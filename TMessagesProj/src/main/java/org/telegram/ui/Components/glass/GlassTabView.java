@@ -321,7 +321,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             fillPaint.setAlpha(255);
             if (pillGlass) {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                        canvas, rect, radius, radius, m3.m3Accent(isDark), true, a * 0.9f);
+                        canvas, rect, radius, radius, m3.m3Accent(isDark), isDark, a * 0.9f);
             }
         } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE) {
             fillPaint.setShader(null);
@@ -954,6 +954,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public static GlassTabView createAvatar(Context context, Theme.ResourcesProvider resourcesProvider, int currentAccount, @StringRes int stringRes) {
         GlassTabView tab = new GlassTabView(context);
+        tab.resourcesProvider = resourcesProvider;
         tab.textView.setText(LocaleController.getString(stringRes));
         tab.imageView.setVisibility(GONE);
 

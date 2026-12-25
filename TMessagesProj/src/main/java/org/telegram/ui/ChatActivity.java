@@ -10812,9 +10812,11 @@ public class ChatActivity extends BaseFragment implements
 
         BlurredBackgroundDrawable topicsSideBg = glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate));
         topicsSideBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, themeDelegate);
+        topicsSideBg.setReferencePanel();
         topicsTabs.setSideMenuBackgroundDrawable(topicsSideBg);
         BlurredBackgroundDrawable topicsTopBg = glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate));
         topicsTopBg.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, themeDelegate);
+        topicsTopBg.setReferencePanel();
         topicsTabs.setTopMenuBackgroundDrawable(topicsTopBg);
 
         int index = 8;
@@ -33552,7 +33554,6 @@ public class ChatActivity extends BaseFragment implements
             Rect backgroundPaddings = new Rect();
             Drawable shadowDrawable = getParentActivity().getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
             shadowDrawable.getPadding(backgroundPaddings);
-            ThemeBind.backgroundColor(popupLayout, Theme.key_actionBarDefaultSubmenuBackground, getResourceProvider());
             MessageSeenView messageSeenView = null;
 
             updateScrimSourceBitmap();

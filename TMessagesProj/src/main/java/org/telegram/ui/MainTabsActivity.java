@@ -761,7 +761,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     Theme.key_featuredStickers_addButton :
                     Theme.key_chats_tabUnreadUnactiveBackground
             ));
-            textPaint.setColor(getThemedColor(Theme.key_actionBarDefault));
+            textPaint.setColor(hasUnmutedUnreadDialogs ? android.graphics.Color.WHITE : getThemedColor(Theme.key_chats_tabUnreadActiveText));
             AndroidUtilities.rectTmp.set(left, centerY - halfHeight, left + counterWidth, centerY + halfHeight);
             canvas.drawRoundRect(AndroidUtilities.rectTmp, halfHeight, halfHeight, backgroundPaint);
             final Paint.FontMetrics fontMetrics = textPaint.getFontMetrics();
@@ -1490,7 +1490,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (labelMode << 13)
                 | (widthMode << 16)
                 | (pillStyle << 19)
-                | (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled ? (1 << 23) : 0);
+                | (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled ? (1 << 23) : 0)
+                | (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? (1 << 24) : 0);
         final int configHash = baseConfigHash
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)

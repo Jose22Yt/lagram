@@ -649,21 +649,25 @@ public class ProfileActionsView extends View {
         }
 
         if (action.isLoading) {
+            final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
+            final boolean chipDark = !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() || isDarkM3 || overPhoto > 0.35f;
+            final int loadInk = chipDark ? Color.WHITE : 0xFF1E293B;
             if (action.loadingDrawable == null) {
                 action.loadingDrawable = new LoadingDrawable();
                 action.loadingDrawable.setCallback(this);
-                action.loadingDrawable.setColors(
-                        Theme.multAlpha(Color.WHITE, .1f),
-                        Theme.multAlpha(Color.WHITE, .3f),
-                        Theme.multAlpha(Color.WHITE, .35f),
-                        Theme.multAlpha(Color.WHITE, .8f)
-                );
                 action.loadingDrawable.setAppearByGradient(true);
                 action.loadingDrawable.strokePaint.setStrokeWidth(dpf2(1.25f));
             } else if (action.loadingDrawable.isDisappeared() || action.loadingDrawable.isDisappearing()) {
                 action.loadingDrawable.reset();
                 action.loadingDrawable.resetDisappear();
             }
+            action.loadingDrawable.setColors(
+                    Theme.multAlpha(loadInk, .12f),
+                    Theme.multAlpha(loadInk, .32f),
+                    Theme.multAlpha(loadInk, .38f),
+                    Theme.multAlpha(loadInk, .82f)
+            );
         } else if (action.loadingDrawable != null && !action.loadingDrawable.isDisappearing() && !action.loadingDrawable.isDisappeared()) {
             action.loadingDrawable.disappear();
         }

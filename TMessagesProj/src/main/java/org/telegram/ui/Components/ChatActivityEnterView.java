@@ -8550,11 +8550,15 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setCursorSize(dp(17));
         messageEditText.setPadding(0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 9), 0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 10));
         messageEditText.setBackgroundDrawable(null);
-        ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
+        final boolean lagramManagedComposerColors = isChat && LagramConfig.ios27BottomBar
+                && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled());
+        if (!lagramManagedComposerColors) {
+            ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
+            ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+            ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+        }
         ThemeBind.linkTextColor(messageEditText, Theme.key_chat_messageLinkOut, resourcesProvider);
         ThemeBind.highlightColor(messageEditText, Theme.key_chat_inTextSelectionHighlight, resourcesProvider);
-        ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
-        ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         pearlHint();
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
@@ -15255,7 +15259,10 @@ public class ChatActivityEnterView extends FrameLayout implements
     private void updateColorsExtra() {
         try {
             if (messageEditText != null) {
-                ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+                if (!(isChat && LagramConfig.ios27BottomBar
+                        && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled()))) {
+                    ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
+                }
                 pearlHint();
                 if (isChat && LagramConfig.ios27BottomBar) {
                     requestLayout();

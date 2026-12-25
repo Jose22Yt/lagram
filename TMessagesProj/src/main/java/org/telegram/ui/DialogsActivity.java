@@ -14361,6 +14361,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             optionsItemSolidCircleBackground.setStroke(Math.max(1, dp(1f)), m3.hairlineColor(isDark));
             applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
             if (isPearl && optionsItemBlurredBackground != null) {
+                optionsItemBlurredBackground.updateColors();
                 optionsItem.setBackground(optionsItemBlurredBackground);
             } else if (isPearl) {
                 final boolean pearlDark = isDark;

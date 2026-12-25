@@ -34,6 +34,7 @@ public final class LagramReferenceGlass {
     private float density;
     private boolean dark;
     private float cardRadius;
+    private float preparedCardRadius = -1f;
 
     // Tall menus may be narrower than their height. Never turn a menu into an oval.
     void setCardRadius(float radius) {
@@ -99,11 +100,12 @@ public final class LagramReferenceGlass {
     }
 
     private void prepare(Rect bounds, float scale, boolean night, boolean top) {
-        if (w == bounds.width() && h == bounds.height() && dark == night && density == scale) return;
+        if (w == bounds.width() && h == bounds.height() && dark == night && density == scale && preparedCardRadius == cardRadius) return;
         w = bounds.width();
         h = bounds.height();
         dark = night;
         density = scale;
+        preparedCardRadius = cardRadius;
         boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
         // Keep space for the text when a pin and the player share a tall panel.
         float limit = cardRadius > 0 ? cardRadius : 26f * scale;

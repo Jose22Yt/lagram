@@ -192,7 +192,7 @@ public final class PearlV4 {
         }
 
         final double lum = ColorUtils.calculateLuminance(baseBg);
-        final boolean lightSurface = !night || lum > 0.56;
+        final boolean lightSurface = Color.alpha(bgColorHint) >= 24 ? (!night || lum > 0.56) : !night;
 
         final int r = Color.red(baseBg);
         final int g = Color.green(baseBg);
@@ -441,7 +441,6 @@ public final class PearlV4 {
         if (canvas == null || bounds == null || bounds.isEmpty() || alpha <= 0) {
             return false;
         }
-        ensureAdaptivePalette(bgColorHint, night);
         final float padL = paddings != null ? paddings.left : 0f;
         final float padT = paddings != null ? paddings.top : 0f;
         final float padR = paddings != null ? paddings.right : 0f;

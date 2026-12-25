@@ -127,6 +127,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private boolean themedIconColorSet;
     private int themedBackgroundColor, themedBackgroundPressedColor;
     private boolean themedM3Active;
+    private boolean themedPearlActive;
 
     @Override
     public void updateColors() {
@@ -169,9 +170,10 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     : (isPearl
                             ? (isDark ? 0x24FFFFFF : 0x1E000000)
                             : Theme.getColor(Theme.key_chats_actionPressedBackground, resourcesProvider));
-            final boolean styleChanged = themedM3Active != isM3;
+            final boolean styleChanged = themedM3Active != isM3 || themedPearlActive != isPearl;
             if (themedBackground == null || styleChanged || !recolorBackground || color != themedBackgroundColor) {
                 themedM3Active = isM3;
+                themedPearlActive = isPearl;
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
                 final int rad = isM3 ? dp(15) : dp(28);
@@ -225,9 +227,10 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     : (isPearl
                             ? androidx.core.graphics.ColorUtils.blendARGB(color, isDark ? 0xFFFFFFFF : 0xFF000000, 0.14f)
                             : Theme.getColor(Theme.key_chats_actionPressedBackground, resourcesProvider));
-            final boolean styleChanged = themedM3Active != isM3;
+            final boolean styleChanged = themedM3Active != isM3 || themedPearlActive != isPearl;
             if (themedBackground == null || styleChanged || !recolorBackground || color != themedBackgroundColor) {
                 themedM3Active = isM3;
+                themedPearlActive = isPearl;
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
                 final int rad = isM3 ? dp(16) : dp(28);
@@ -248,19 +251,6 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 themedBackground.invalidateSelf();
             }
         }
-    }
-
-    @Override
-    public void draw(@NonNull android.graphics.Canvas canvas) {
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
-            org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            final boolean dark = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
-        }
-        super.draw(canvas);
     }
 
     @Override
@@ -333,6 +323,13 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     public void draw(@NonNull Canvas canvas) {
         if (iBlur3Background != null) {
             iBlur3Background.draw(canvas);
+        } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
+            org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
+            final boolean dark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
         }
         super.draw(canvas);
     }

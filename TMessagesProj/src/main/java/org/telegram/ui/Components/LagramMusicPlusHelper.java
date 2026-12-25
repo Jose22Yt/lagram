@@ -887,6 +887,9 @@ public final class LagramMusicPlusHelper {
         private final ImageView coverPlaceholder;
         private final ScrollView scroller;
         private FrameLayout queuePanel;
+        private ImageView queueBackBtn;
+        private TextView queueTitleTv;
+        private TextView queueShuffleBtn;
         private RecyclerView queueList;
         private EditText queueSearch;
         private QueueAdapter queueAdapter;
@@ -1299,9 +1302,13 @@ public final class LagramMusicPlusHelper {
             playerGlassDrawables.add(d);
         }
 
+        private boolean isDarkTheme() {
+            return resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        }
+
         public void applyLiquidGlassTheme(int newAmbientColor) {
             ambientColor = newAmbientColor;
-            boolean isDark = Theme.isCurrentThemeDark();
+            boolean isDark = isDarkTheme();
             int primaryInk = isDark ? Color.WHITE : 0xFF121418;
             int secondaryInk = ColorUtils.setAlphaComponent(primaryInk, 168);
             ambientBackgroundDrawable = createAmbientScreenBackground(ambientColor, isDark);
@@ -1333,6 +1340,26 @@ public final class LagramMusicPlusHelper {
                     ? ColorUtils.blendARGB(ambientColor, primaryInk, isDark ? 0.55f : 0.25f)
                     : primaryInk;
             seekBar.setColors(trackColor, fillColor);
+            if (queuePanel != null) {
+                queuePanel.setBackground(createAmbientScreenBackground(ambientColor, isDark));
+            }
+            if (queueBackBtn != null) {
+                queueBackBtn.setColorFilter(primaryInk);
+            }
+            if (queueTitleTv != null) {
+                queueTitleTv.setTextColor(primaryInk);
+            }
+            if (queueShuffleBtn != null) {
+                queueShuffleBtn.setTextColor(SharedConfig.shuffleMusic
+                        ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : primaryInk);
+            }
+            if (queueSearch != null) {
+                queueSearch.setTextColor(primaryInk);
+                queueSearch.setHintTextColor(secondaryInk);
+            }
+            if (orderButton != null) {
+                updateQueueOrderButton();
+            }
             updateRepeatIcon();
             updateTimerLabel();
         }
@@ -1508,7 +1535,7 @@ public final class LagramMusicPlusHelper {
 
         private void createQueue() {
             Context context = getContext();
-            boolean dark = Theme.isCurrentThemeDark();
+            boolean dark = isDarkTheme();
             int ink = dark ? Color.WHITE : 0xFF121418;
             queuePanel = new FrameLayout(context);
             queuePanel.setFocusableInTouchMode(true);
@@ -1526,34 +1553,34 @@ public final class LagramMusicPlusHelper {
             header.setGravity(Gravity.CENTER_VERTICAL);
             header.setClipChildren(false);
             header.setClipToPadding(false);
-            ImageView back = new ImageView(context);
-            back.setScaleType(ImageView.ScaleType.CENTER);
-            back.setImageResource(R.drawable.ic_ab_back);
-            back.setColorFilter(ink);
-            bindNativeGlass(back, 22f);
-            ScaleStateListAnimator.apply(back, 0.08f, 1.5f);
-            back.setContentDescription(LocaleController.getString(R.string.Back));
-            back.setOnClickListener(v -> closeQueue());
-            header.addView(back, LayoutHelper.createLinear(44, 44));
+            queueBackBtn = new ImageView(context);
+            queueBackBtn.setScaleType(ImageView.ScaleType.CENTER);
+            queueBackBtn.setImageResource(R.drawable.ic_ab_back);
+            queueBackBtn.setColorFilter(ink);
+            bindNativeGlass(queueBackBtn, 22f);
+            ScaleStateListAnimator.apply(queueBackBtn, 0.08f, 1.5f);
+            queueBackBtn.setContentDescription(LocaleController.getString(R.string.Back));
+            queueBackBtn.setOnClickListener(v -> closeQueue());
+            header.addView(queueBackBtn, LayoutHelper.createLinear(44, 44));
 
-            TextView title = new TextView(context);
-            title.setText(LocaleController.getString(R.string.LagramMusicQueue));
-            title.setTextColor(ink);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-            title.setTypeface(AndroidUtilities.bold());
-            header.addView(title, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 10, 0));
+            queueTitleTv = new TextView(context);
+            queueTitleTv.setText(LocaleController.getString(R.string.LagramMusicQueue));
+            queueTitleTv.setTextColor(ink);
+            queueTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+            queueTitleTv.setTypeface(AndroidUtilities.bold());
+            header.addView(queueTitleTv, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 10, 0));
 
-            TextView shuffle = new TextView(context);
-            shuffle.setText(LocaleController.getString(R.string.LagramMusicShuffle));
-            shuffle.setTextColor(SharedConfig.shuffleMusic
+            queueShuffleBtn = new TextView(context);
+            queueShuffleBtn.setText(LocaleController.getString(R.string.LagramMusicShuffle));
+            queueShuffleBtn.setTextColor(SharedConfig.shuffleMusic
                     ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
-            shuffle.setGravity(Gravity.CENTER);
-            shuffle.setSingleLine(true);
-            shuffle.setPadding(dp(16), 0, dp(16), 0);
-            shuffle.setSelected(SharedConfig.shuffleMusic);
-            bindNativeGlass(shuffle, 22f);
-            ScaleStateListAnimator.apply(shuffle, 0.06f, 1.4f);
-            shuffle.setOnClickListener(v -> {
+            queueShuffleBtn.setGravity(Gravity.CENTER);
+            queueShuffleBtn.setSingleLine(true);
+            queueShuffleBtn.setPadding(dp(16), 0, dp(16), 0);
+            queueShuffleBtn.setSelected(SharedConfig.shuffleMusic);
+            bindNativeGlass(queueShuffleBtn, 22f);
+            ScaleStateListAnimator.apply(queueShuffleBtn, 0.06f, 1.4f);
+            queueShuffleBtn.setOnClickListener(v -> {
                 MediaController media = MediaController.getInstance();
                 if (SharedConfig.shuffleMusic) {
                     media.setPlaybackOrderType(previousPlaybackOrder);
@@ -1561,12 +1588,13 @@ public final class LagramMusicPlusHelper {
                     previousPlaybackOrder = SharedConfig.playOrderReversed ? 1 : 0;
                     media.setPlaybackOrderType(2);
                 }
-                shuffle.setSelected(SharedConfig.shuffleMusic);
-                shuffle.setTextColor(SharedConfig.shuffleMusic
-                        ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : ink);
+                final int activeInk = isDarkTheme() ? Color.WHITE : 0xFF121418;
+                queueShuffleBtn.setSelected(SharedConfig.shuffleMusic);
+                queueShuffleBtn.setTextColor(SharedConfig.shuffleMusic
+                        ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider) : activeInk);
                 refreshQueue();
             });
-            header.addView(shuffle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44));
+            header.addView(queueShuffleBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44));
             content.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
             orderButton = new TextView(context);
@@ -1994,8 +2022,9 @@ public final class LagramMusicPlusHelper {
                 miniCover.setImageResource(R.drawable.music_empty);
                 miniCover.setScaleType(ImageView.ScaleType.CENTER);
                 BlurredBackgroundDrawable miniCoverGlass = lyricsGlassFactory.create(miniCover, BlurredBackgroundProviderImpl.topPanel(resourcesProvider)).setRadius(dp(10));
-            miniCoverGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
-            miniCover.setBackground(miniCoverGlass);
+                miniCoverGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+                miniCoverGlass.setReferenceCard();
+                miniCover.setBackground(miniCoverGlass);
             }
             headerRow.addView(miniCover, LayoutHelper.createLinear(44, 44, 0, 0, 12, 0));
 

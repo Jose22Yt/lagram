@@ -29,7 +29,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
-    private static final int ID_STUDIO = 109;
     private static final int ID_M3E_STYLE = 107;
     private static final int ID_M3E_DYNAMIC_COLOR = 108;
 
@@ -132,7 +131,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
                     "Estilo Material 3 Expressive",
-                    "Desactivado: aplica PearlV4 Grafito y Perla en píldoras, bolitas, barras, tarjetas y reproductor",
+                    LocaleController.getString(R.string.LagramPearlV4StyleSummary),
                     LagramConfig.materialExpressiveStyleEnabled
             ));
             if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {

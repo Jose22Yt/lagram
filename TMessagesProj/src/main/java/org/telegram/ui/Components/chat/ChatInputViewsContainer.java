@@ -604,7 +604,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     blurredBackgroundDrawable.setLinkedDrawables((BlurredBackgroundDrawable[]) null);
                     blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
                 }
-                blurredBackgroundDrawable.setGlassLabRole(PearlV4.CONTROL, pillResourcesProvider);
+                blurredBackgroundDrawable.setGlassLabRole(PearlV4.FIELD, pillResourcesProvider);
                 tmpRect.set(
                     Math.round(inputBubbleOffsetLeft),
                     0,
