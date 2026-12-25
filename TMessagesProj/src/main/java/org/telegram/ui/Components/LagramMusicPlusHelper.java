@@ -247,15 +247,8 @@ public final class LagramMusicPlusHelper {
 
             canvas.drawRoundRect(rect, r, r, fillPaint);
             canvas.drawRoundRect(rect, r, r, domePaint);
-            final float rimAlpha = drawAlpha / 255f;
-            final boolean drawnSculpted = isDarkSurface
-                    ? org.telegram.ui.QrShare.QrGlass.drawDarkRim(canvas, rect, r, rimAlpha)
-                    : org.telegram.ui.QrShare.QrGlass.drawRim(canvas, rect, r, org.telegram.ui.QrShare.QrGlass.RIM_BIG, rimAlpha);
-            if (!drawnSculpted) {
-                final float halfStroke = edgePaint.getStrokeWidth() * 0.5f;
-                edgeRect.set(rect.left + halfStroke, rect.top + halfStroke, rect.right - halfStroke, rect.bottom - halfStroke);
-                canvas.drawRoundRect(edgeRect, Math.max(0f, r - halfStroke), Math.max(0f, r - halfStroke), edgePaint);
-            }
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                    canvas, rect, r, isDarkSurface, drawAlpha);
 
             fillPaint.setAlpha(prevFillAlpha);
             edgePaint.setAlpha(prevEdgeAlpha);

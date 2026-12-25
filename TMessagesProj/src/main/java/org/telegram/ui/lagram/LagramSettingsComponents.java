@@ -632,6 +632,8 @@ public final class LagramSettingsComponents {
 
                     bgPaint.setColor(bgColor);
                     canvas.drawPath(pillPath, bgPaint);
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorderRadii(
+                            canvas, rect, pillRadii, isDark, 255);
                 }
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);

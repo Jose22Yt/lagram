@@ -578,6 +578,107 @@ public final class LagramMaterial3Expressive {
     }
 
     /**
+     * Draws ONLY the crisp uniform 1.0dp outlineVariant hairline perimeter border (strictly inset inside body)
+     * for official Telegram surfaces when Material 3 Expressive is disabled.
+     */
+    public void drawHairlineBorderRadii(Canvas canvas, RectF body, float[] radii8, boolean dark, int alpha) {
+        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        if (radii8 == null || radii8.length < 8) {
+            drawHairlineBorder(canvas, body, Math.min(body.width(), body.height()) * 0.5f, dark, alpha);
+            return;
+        }
+        final float r0 = radii8[0];
+        if (r0 == radii8[2] && r0 == radii8[4] && r0 == radii8[6]) {
+            drawHairlineBorder(canvas, body, r0, dark, alpha);
+            return;
+        }
+        ensurePalette(dark);
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float halfStroke = strokeW * 0.5f;
+        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+            strokeRect.set(
+                    body.left + halfStroke,
+                    body.top + halfStroke,
+                    body.right - halfStroke,
+                    body.bottom - halfStroke
+            );
+            for (int i = 0; i < 8; i++) {
+                tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
+            }
+            tmpPath.rewind();
+            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
+            strokePaint.setStrokeCap(Paint.Cap.BUTT);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setColor(outlineVariant);
+            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            canvas.drawPath(tmpPath, strokePaint);
+        }
+    }
+
+    public void drawHairlineBorder(Canvas canvas, RectF body, float radius, boolean dark, int alpha) {
+        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        ensurePalette(dark);
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float halfStroke = strokeW * 0.5f;
+        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+            strokeRect.set(
+                    body.left + halfStroke,
+                    body.top + halfStroke,
+                    body.right - halfStroke,
+                    body.bottom - halfStroke
+            );
+            final float innerR = Math.max(0f, radius - halfStroke);
+            strokePaint.setStrokeCap(Paint.Cap.BUTT);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setColor(outlineVariant);
+            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
+        }
+    }
+
+    public void drawHairlineBorder(Canvas canvas, RectF body, float topRadius, float bottomRadius, boolean dark, float alphaFrac) {
+        if (canvas == null || body == null || body.isEmpty() || alphaFrac <= 0.004f) {
+            return;
+        }
+        if (topRadius == bottomRadius) {
+            drawHairlineBorder(canvas, body, topRadius, dark, Math.round(255f * Math.max(0f, Math.min(1f, alphaFrac))));
+            return;
+        }
+        ensurePalette(dark);
+        final float clampedAlpha = Math.max(0f, Math.min(1f, alphaFrac));
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float halfStroke = strokeW * 0.5f;
+        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
+            strokeRect.set(
+                    body.left + halfStroke,
+                    body.top + halfStroke,
+                    body.right - halfStroke,
+                    body.bottom - halfStroke
+            );
+            final float innerTop = Math.max(0f, topRadius - halfStroke);
+            final float innerBot = Math.max(0f, bottomRadius - halfStroke);
+            tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = innerTop;
+            tmpRadii[4] = tmpRadii[5] = tmpRadii[6] = tmpRadii[7] = innerBot;
+            tmpPath.rewind();
+            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
+            strokePaint.setStrokeCap(Paint.Cap.BUTT);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            strokePaint.setStrokeWidth(strokeW);
+            strokePaint.setColor(outlineVariant);
+            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            canvas.drawPath(tmpPath, strokePaint);
+        }
+    }
+
+    /**
      * Draws a crisp Material 3 Expressive active focus ring (1.5dp m3Primary) around a focused search field.
      */
     public void drawFocusRing(@NonNull Canvas canvas, @NonNull RectF body, float radius, boolean dark, int alpha) {

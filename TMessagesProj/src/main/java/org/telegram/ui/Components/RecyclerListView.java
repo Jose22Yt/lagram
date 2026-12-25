@@ -3903,9 +3903,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
                     sectionBackgroundPaint.setColor(multAlpha(background, child.getAlpha()));
                     canvas.drawPath(clipPath, sectionBackgroundPaint);
-                    if (isPearl) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                                canvas, AndroidUtilities.rectTmp, radii[0], radii[4], bgHint, isDark, child.getAlpha());
+                    if (child.getAlpha() > 0.05f) {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                                canvas, AndroidUtilities.rectTmp, radii[0], radii[4], isDark, child.getAlpha());
                     }
                 }
             }
@@ -4037,14 +4037,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
             canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
-            if (isPearl && alpha > 0.05f) {
-                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                        canvas, rect, topRadius, bottomRadius, baseColor, isDark, alpha);
-            } else if (blurActive && alpha > 0.05f) {
-                sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
-                sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
-                sectionBackgroundStrokePaint.setColor(multAlpha(isDark ? 0x26FFFFFF : 0x18000000, alpha));
-                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundStrokePaint);
+            if (alpha > 0.05f) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                        canvas, rect, topRadius, bottomRadius, isDark, alpha);
             }
         } else {
             sectionBackgroundPath.rewind();
@@ -4052,14 +4047,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
-            if (isPearl && alpha > 0.05f) {
-                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                        canvas, rect, topRadius, bottomRadius, baseColor, isDark, alpha);
-            } else if (blurActive && alpha > 0.05f) {
-                sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
-                sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.75f));
-                sectionBackgroundStrokePaint.setColor(multAlpha(isDark ? 0x26FFFFFF : 0x18000000, alpha));
-                canvas.drawPath(sectionBackgroundPath, sectionBackgroundStrokePaint);
+            if (alpha > 0.05f) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                        canvas, rect, topRadius, bottomRadius, isDark, alpha);
             }
         }
     }

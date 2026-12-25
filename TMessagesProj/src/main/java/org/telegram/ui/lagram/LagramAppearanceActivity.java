@@ -132,14 +132,8 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
                     "Estilo Material 3 Expressive",
-                    LocaleController.getString(R.string.Studio06Style),
+                    "Al desactivar se aplica el estilo oficial de Telegram con borde fino",
                     LagramConfig.materialExpressiveStyleEnabled
-            ));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_STUDIO, R.drawable.msg_palette,
-                    LocaleController.getString(R.string.Studio06Title),
-                    LocaleController.getString(R.string.Studio06Summary),
-                    null
             ));
             if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(

@@ -209,8 +209,8 @@ def check_native_glass_composition() -> None:
         if binding not in engine:
             fail(f"Telegram effect integration missing: {binding}")
     drawable = (java / "org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java").read_text(encoding="utf-8")
-    if "QrGlass.drawRim" not in drawable or "QrGlass.drawSheenRound" in drawable:
-        fail("Shared surfaces must keep the native rim without the QR sheen")
+    if "drawHairlineBorderRadii" not in drawable or "QrGlass.drawSheenRound" in drawable:
+        fail("Shared surfaces must keep the uniform hairline border without the QR sheen")
     provider = (java / "org/telegram/ui/Components/blur3/drawable/color/impl/BlurredBackgroundProviderImpl.java").read_text(encoding="utf-8")
     if "QrGlass.controlFill" in provider or "SharedConfig.chatBlurEnabled()" not in provider:
         fail("Surface fill must follow Telegram blur and theme rules")

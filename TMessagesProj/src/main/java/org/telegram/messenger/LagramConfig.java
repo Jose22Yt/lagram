@@ -791,8 +791,7 @@ public final class LagramConfig {
     }
 
     public static boolean isPearlV4DefaultStyle() {
-        ensureLoaded();
-        return !materialExpressiveStyleEnabled;
+        return false;
     }
 
     public static boolean isMaterialExpressiveEnabled() {

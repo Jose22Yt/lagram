@@ -567,6 +567,14 @@ public class ActionBarPopupWindow extends PopupWindow {
                                                 canvas, AndroidUtilities.rectTmp2, bgPaddings, backgroundColor, isDarkPopup, applyAlpha ? backAlpha : 255));
                         if (!drawnLagramPopup) {
                             backgroundDrawable.draw(canvas);
+                            AndroidUtilities.rectTmp.set(
+                                    AndroidUtilities.rectTmp2.left + bgPaddings.left,
+                                    AndroidUtilities.rectTmp2.top + bgPaddings.top,
+                                    AndroidUtilities.rectTmp2.right - bgPaddings.right,
+                                    AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom
+                            );
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                                    canvas, AndroidUtilities.rectTmp, dp(12), isDarkPopup, applyAlpha ? backAlpha : 255);
                         }
                     } else {
                         backgroundDrawable.draw(canvas);
