@@ -127,7 +127,7 @@ public final class LagramReferenceGlass {
             if (alpha < 255) c.saveLayerAlpha(0,0,w,h,alpha);
             c.clipPath(clip);
             c.drawColor(cardRadius > 0 ? (dark ? 0xff16161a : 0xfffafafa)
-                    : (dark ? 0xff100f18 : 0xffbbcfaa));
+                    : (dark ? 0xff100f18 : 0xfff2f4f7));
             if (fallback != null) {
                 int inner = c.save();
                 float x = b.left+dx, y = b.top+dy;

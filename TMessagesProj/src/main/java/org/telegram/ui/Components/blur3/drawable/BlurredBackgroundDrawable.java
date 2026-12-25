@@ -463,7 +463,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 shadowColor = Color.TRANSPARENT;
                 setShadowParams(0f, 0f, 0f);
             } else {
-                shadowColor = labDark ? 0x80000000 : 0x1a233728;
+                shadowColor = labDark ? 0x80000000 : 0x1a0f172a;
                 final float maxR = Math.min(dpf2(labDark ? 6f : 5.4f), pad * 0.65f);
                 final float maxDy = Math.min(dpf2(labDark ? 3.2f : 1.8f), pad * 0.30f);
                 setShadowParams(maxR, 0f, maxDy);
@@ -1021,6 +1021,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private boolean labEnabled() {
         return (labTheme instanceof Studio06.Preview || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
+                && !referenceCard
                 && labRole != 0
                 && colorProvider != null
                 && !boundProps.hasArrow()

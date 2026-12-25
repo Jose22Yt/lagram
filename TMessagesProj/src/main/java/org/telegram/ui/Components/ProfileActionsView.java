@@ -565,9 +565,18 @@ public class ProfileActionsView extends View {
         final boolean isFirst = action == firstAction;
         final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
         final int photoIconColor = isFirst ? m3.onM3Accent(true) : Color.WHITE;
-        final int textColor = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                ? (overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor)
-                : Color.WHITE;
+        final int textColor;
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            textColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
+        } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
+            final boolean isOrb = isCircularButtonsMode() || !action.isPrimaryPill;
+            textColor = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(chipDark, isOrb, false)
+                    ? Color.WHITE
+                    : 0xFF1E293B;
+        } else {
+            textColor = Color.WHITE;
+        }
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
