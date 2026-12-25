@@ -508,8 +508,16 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                         lagramPillFillPaint, lagramPillStrokePaint, grad
                 );
             } else {
-                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
-                canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+                final boolean isDarkTab = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                if (LagramConfig.isMaterialExpressiveEnabled()) {
+                    paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                    canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+                } else {
+                    paintCounterBackground.setColor(Theme.multAlpha(isDarkTab ? 0xFFFFFFFF : 0xFF000000, (isDarkTab ? 0.10f : 0.07f) * alpha));
+                    canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
+                            canvas, tmpRectF, r, isDarkTab, Math.round(255f * alpha));
+                }
             }
             canvas.restore();
         }

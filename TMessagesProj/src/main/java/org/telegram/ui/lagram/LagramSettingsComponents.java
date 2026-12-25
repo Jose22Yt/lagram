@@ -2559,11 +2559,12 @@ public final class LagramSettingsComponents {
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final int activeFill = m3.m3Accent(isDark);
-            final int activeInk = m3.onM3Accent(isDark);
-            final int idleFill = m3.surfaceContainerHigh(isDark);
-            final int idleInk = m3.onSurface(isDark);
-            final int subInk = m3.onSurfaceVariant(isDark);
+            final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
+            final int activeFill = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
+            final int activeInk = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
+            final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (isDark ? 0xFF1F2227 : 0xFFEFF1F5);
+            final int idleInk = isM3 ? m3.onSurface(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E);
+            final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77);
             final int cardCount = cards.size();
             for (int i = 0; i < cardCount; i++) {
                 boolean active = i == selectedIndex;
@@ -2580,6 +2581,7 @@ public final class LagramSettingsComponents {
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
                 gd.setCornerRadii(selectionRadii);
                 gd.setColor(active ? activeFill : idleFill);
+                gd.setStroke(Math.max(1, dp(1f)), m3.hairlineColor(isDark));
                 cards.get(i).setBackground(gd);
                 cards.get(i).setSelected(active);
                 titles.get(i).setTextColor(active ? activeInk : idleInk);
