@@ -838,6 +838,14 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     public void setAnimationEnabled(boolean value) {
         animationEnabled = value;
+        if (value) {
+            super.setAnimationStyle(0);
+        }
+    }
+
+    @Override
+    public void setAnimationStyle(int animationStyle) {
+        super.setAnimationStyle(animationEnabled ? 0 : animationStyle);
     }
 
     // [NEWS-PREVIEW] kept, so another interceptor can run before it (PopupWindow has no getter)
@@ -867,6 +875,9 @@ public class ActionBarPopupWindow extends PopupWindow {
     }
 
     private void init() {
+        if (animationEnabled) {
+            super.setAnimationStyle(0);
+        }
         View contentView = getContentView();
         if (contentView instanceof ActionBarPopupWindowLayout && ((ActionBarPopupWindowLayout) contentView).getSwipeBack() != null) {
             setTouchInterceptor((v, e) -> {
@@ -1074,11 +1085,19 @@ public class ActionBarPopupWindow extends PopupWindow {
             if (content == null) {
                 return;
             }
-            final boolean useZeroCostGpu = content.getSwipeBack() == null
-                    && content.onSizeChangedListener == null
-                    && content.topView == null
-                    && content.reactionsEnterProgress == 0f;
+            final boolean useZeroCostGpu = content.reactionsEnterProgress == 0f;
             if (useZeroCostGpu) {
+                if (content.getSwipeBack() != null) {
+                    content.getSwipeBack().invalidateTransforms();
+                }
+                // Ensure item alphas are visible (some callers pre-hide items expecting legacy fade)
+                final int itemCount = content.getItemsCount();
+                for (int a = 0; a < itemCount; a++) {
+                    View child = content.getItemAt(a);
+                    if (child != null && !(child instanceof GapView) && child.getAlpha() == 0f && child.getVisibility() == View.VISIBLE) {
+                        child.setAlpha(child.isEnabled() ? 1f : 0.5f);
+                    }
+                }
                 // Lagram 01 Morph Gota Real (Choreographer VSync, 0 blur, 0 requestLayout, immune to Android animation scales)
                 content.backScaleX = 1.0f;
                 content.backScaleY = 1.0f;

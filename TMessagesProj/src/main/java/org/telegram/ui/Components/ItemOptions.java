@@ -1900,6 +1900,8 @@ public class ItemOptions {
         if (menuFollowsMovingScrim && allowMoveScrim) {
             actionBarPopupWindow.setAnimationEnabled(true);
             actionBarPopupWindow.setDismissAnimationDuration(120);
+        } else {
+            actionBarPopupWindow.startAnimation();
         }
 
         if (longPressSelectionEnabled) {
