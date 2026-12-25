@@ -860,14 +860,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 }
             } else {
                 final boolean isDarkDlg = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                    containerView.setBackground(null);
-                    containerView.setPadding(0, 0, 0, 0);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.styleDialog(containerView, dp(8), isDarkDlg);
-                    containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(28)));
-                    containerView.setClipToOutline(true);
-                    drawBackground = false;
-                } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     containerView.setBackground(null);
                     containerView.setPadding(0, 0, 0, 0);
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.styleDialog(containerView, dp(8), isDarkDlg);

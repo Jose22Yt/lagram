@@ -177,7 +177,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
                         ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
                         : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
 
-        final boolean styleFlag = isM3;
+        final boolean styleFlag = isM3 || !isPearl;
         if (hasStyledOnce
                 && surfaceColor == lastSurfaceColor
                 && contentColor == lastContentColor
@@ -199,7 +199,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         }
 
         solidBackground.setColor(isPearl ? android.graphics.Color.TRANSPARENT : surfaceColor);
-        solidBackground.setStroke(Math.max(1, dp(1f)), m3.hairlineColor(isDark));
+        solidBackground.setStroke(isPearl ? 0 : Math.max(1, dp(1f)), m3.hairlineColor(isDark));
         applyConnectedRadii(cornerMorphProgress);
         android.graphics.drawable.Drawable desired = isPearl && searchGlass != null ? searchGlass : solidBackground;
         if (getBackground() != desired) {

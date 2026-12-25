@@ -48,15 +48,16 @@ public final class Studio06Activity extends BaseFragment {
         R.string.Studio06Position,R.string.Studio06Length,
         R.string.Studio06Strength,R.string.Studio06Width,R.string.Studio06Fade,R.string.Studio06Inset,R.string.Studio06Color,R.string.Studio06Arc,R.string.Studio06Soft,
         R.string.Studio06Strength,R.string.Studio06Width,R.string.Studio06Fade,R.string.Studio06Inset,R.string.Studio06Color,R.string.Studio06Arc,R.string.Studio06Soft,
-        R.string.Studio06Bend,R.string.Studio06Zoom,R.string.Studio06Warp,R.string.Studio06Inner,R.string.Studio06Lateral,R.string.Studio06Adapt
+        R.string.Studio06Bend,R.string.Studio06Zoom,R.string.Studio06Warp,R.string.Studio06Inner,R.string.Studio06Lateral,R.string.Studio06Adapt,
+        R.string.Studio06GraphiteTemp,R.string.Studio06BodyDepth,R.string.Studio06EdgeTone,R.string.Studio06TintMix,R.string.Studio06TintColor
     };
-    private final int[][] groups={{BLUR,TONE,ALPHA,SAT,LUM,CONTRAST,GRAD,GRAIN},
+    private final int[][] groups={{TONE,GRAPHITE_TEMP,BODY_DEPTH,EDGE_TONE,TINT_MIX,TINT_COLOR,ALPHA,BLUR,SAT,LUM,CONTRAST,GRAD,GRAIN},
             {HEIGHT,ROUND,CURVE,GAP,DEPTH},{TOP,LENGTH,UPSTRENGTH,UPWIDTH,UPFADE,UPINSET,UPCOLOR,UPARC,UPSOFT},
             {BEND,ZOOM,WARP,INNER,LATERAL,ADAPT},
             {BOTTOM,LOW,DOWNSTRENGTH,DOWNWIDTH,DOWNFADE,DOWNINSET,DOWNCOLOR,DOWNARC,DOWNSOFT}};
     private final int[] tabs={R.string.Studio06Material,R.string.Studio06Shape,R.string.Studio06Rim,R.string.Studio06Optics};
     private final Runnable flush=Studio06::save;
-    private boolean lower,dark,ball,before,changed,dead;
+    private boolean lower,dark,ball,before,changed,dead,applyBoth;
     private int tab,ink,accent,muted;
     private long chatId;
     private LinearLayout root,toolbar,controls;
@@ -198,6 +199,7 @@ public final class Studio06Activity extends BaseFragment {
             });
         }
         if(tab==4){profileControls();return;}
+        if(tab==0) graphitePalette();
         if(tab==2){
             LinearLayout sides=row(controls);
             button(sides,getString(R.string.Studio06Upper),!lower,()->{lower=false;rebuild();});
@@ -206,10 +208,79 @@ public final class Studio06Activity extends BaseFragment {
         if(tab==3) controls.addView(text(getString(R.string.Studio06Gpu),muted,13));
         int[] keys=tab==1&&ball?new int[]{SIZE,DEPTH}:groups[tab==2&&lower?4:tab];
         for(int k:keys){
-            if(k==UPCOLOR || k==DOWNCOLOR) reflectionColor(k);
+            if(k==UPCOLOR || k==DOWNCOLOR || k==TINT_COLOR) reflectionColor(k);
             else slider(k);
         }
     }
+    private static final int[][] GRAPHITE_PRESETS_NIGHT = {
+        {R.string.Studio06PresetOriginal,  68, 72, 100,   0,   0,   0,  0, 0x6b7280},
+        {R.string.Studio06PresetObsidian,  24, 82, 112,  -8, -16, -10,  8, 0x1f242d},
+        {R.string.Studio06PresetAnthracite,44, 76, 106,  -4,  -8,  -6,  6, 0x373c44},
+        {R.string.Studio06PresetCarbon,    56, 74, 104,   8,  -6,  -2, 10, 0x4a4744},
+        {R.string.Studio06PresetSlate,     62, 72, 106, -30,  -2,   4, 22, 0x475569},
+        {R.string.Studio06PresetTitanium,  86, 68, 108, -10,   4,  10, 14, 0x717985},
+        {R.string.Studio06PresetMineral,   82, 70, 102,  24,   2,   4, 18, 0x78716c},
+        {R.string.Studio06PresetAsh,      114, 58,  98,  -6,  10,  12, 10, 0x9ca3af}
+    };
+    private static final int[][] GRAPHITE_PRESETS_DAY = {
+        {R.string.Studio06PresetOriginal, 237, 75, 100,   0,   0,   0,  0, 0x9ca3af},
+        {R.string.Studio06PresetObsidian, 176, 78, 108,  -8, -14,  -8, 10, 0x4b5563},
+        {R.string.Studio06PresetAnthracite,204,76, 104,  -4,  -8,  -4,  8, 0x6b7280},
+        {R.string.Studio06PresetCarbon,   214, 75, 103,   8,  -4,   0, 10, 0x78716c},
+        {R.string.Studio06PresetSlate,    216, 74, 104, -26,  -2,   4, 18, 0x64748b},
+        {R.string.Studio06PresetTitanium, 224, 72, 106, -10,   2,   8, 12, 0x94a3b8},
+        {R.string.Studio06PresetMineral,  228, 74, 102,  20,   0,   2, 14, 0xa8a29e},
+        {R.string.Studio06PresetAsh,      242, 64,  98,  -4,   6,   8,  8, 0xd1d5db}
+    };
+
+    private void applyGraphitePreset(int[] p) {
+        boolean[] targets = applyBoth ? new boolean[]{false, true} : new boolean[]{ball};
+        for (boolean isOrb : targets) {
+            Studio06.set(dark, isOrb, TONE, p[1]);
+            Studio06.set(dark, isOrb, ALPHA, p[2]);
+            Studio06.set(dark, isOrb, CONTRAST, p[3]);
+            Studio06.set(dark, isOrb, GRAPHITE_TEMP, p[4]);
+            Studio06.set(dark, isOrb, BODY_DEPTH, p[5]);
+            Studio06.set(dark, isOrb, EDGE_TONE, p[6]);
+            Studio06.set(dark, isOrb, TINT_MIX, p[7]);
+            Studio06.set(dark, isOrb, TINT_COLOR, p[8]);
+        }
+        modified();
+        saveNow();
+        rebuild();
+    }
+
+    private void graphitePalette() {
+        TextView hdr = text(getString(R.string.Studio06GraphitePalette), muted, 13);
+        hdr.setTypeface(Typeface.DEFAULT_BOLD);
+        hdr.setPadding(0, dp(4), 0, dp(4));
+        controls.addView(hdr);
+        LinearLayout scopeRow = row(controls);
+        button(scopeRow, getString(R.string.Studio06ScopeSlot), !applyBoth, () -> { applyBoth = false; rebuild(); });
+        button(scopeRow, getString(R.string.Studio06ScopeBoth), applyBoth, () -> { applyBoth = true; rebuild(); });
+        button(scopeRow, getString(R.string.Studio06NeutralGraphite), false, () -> {
+            Studio06.set(dark, ball, GRAPHITE_TEMP, 0);
+            Studio06.set(dark, ball, BODY_DEPTH, 0);
+            Studio06.set(dark, ball, EDGE_TONE, 0);
+            Studio06.set(dark, ball, TINT_MIX, 0);
+            modified();
+            saveNow();
+            rebuild();
+        });
+        int[][] presets = dark ? GRAPHITE_PRESETS_NIGHT : GRAPHITE_PRESETS_DAY;
+        for (int r = 0; r < presets.length; r += 2) {
+            LinearLayout line = row(controls);
+            for (int c = 0; c < 2 && r + c < presets.length; c++) {
+                int[] preset = presets[r + c];
+                boolean active = get(dark, ball, TONE) == preset[1]
+                        && get(dark, ball, GRAPHITE_TEMP) == preset[4]
+                        && get(dark, ball, BODY_DEPTH) == preset[5]
+                        && get(dark, ball, TINT_MIX) == preset[7];
+                button(line, getString(preset[0]), active, () -> applyGraphitePreset(preset));
+            }
+        }
+    }
+
     private void reflectionColor(int key){
         LinearLayout line=row(controls);
         TextView label=text(getString(names[key]),ink,15);
@@ -348,7 +419,7 @@ public final class Studio06Activity extends BaseFragment {
         Intent intent=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(export?"application/json":"*/*");
-        if(export){pendingExport=Studio06.exportJson();intent.putExtra(Intent.EXTRA_TITLE,"Lagram-06.json");}
+        if(export){pendingExport=Studio06.exportJson();intent.putExtra(Intent.EXTRA_TITLE,"Lagram-06-v3.json");}
         try {startActivityForResult(intent,export?EXPORT_JSON:IMPORT_JSON);}
         catch(Exception e){toast(R.string.Studio06Invalid);}
     }

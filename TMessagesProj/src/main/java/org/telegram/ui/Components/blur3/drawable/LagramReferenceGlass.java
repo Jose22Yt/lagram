@@ -56,7 +56,7 @@ public final class LagramReferenceGlass {
                 && matteWidth==w && matteHeight==h && matteDensity==scale && matteDark==night
                 && matteCardRadius==cardRadius;
         if(sameMatte) for(int i=0;i<next.length;i++) {
-            if(i!=BLUR && i!=SAT && (i<BEND || i==INNER) && settings[i]!=next[i]) {sameMatte=false;break;}
+            if(i!=BLUR && i!=SAT && (i<BEND || i==INNER || i>ADAPT) && settings[i]!=next[i]) {sameMatte=false;break;}
         }
         settings=next;
         if(sameMatte)return;

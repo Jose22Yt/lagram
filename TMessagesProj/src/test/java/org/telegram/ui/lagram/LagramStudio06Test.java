@@ -67,4 +67,42 @@ public class LagramStudio06Test {
             assertEquals(0,b.getPixel(193,66));
         } finally {restore(backup);}
     }
+
+    @Test public void studio06V3GraphiteTonesAndLegacyV2Import() throws Exception {
+        String backup=exportJson();
+        try {
+            // V2 JSON without the 5 new graphite keys must still import cleanly with neutral defaults
+            JSONObject v2=new JSONObject(backup);
+            v2.put("studio", 2);
+            JSONObject pill=v2.getJSONArray("data").getJSONObject(0);
+            pill.remove("graphitetemp");
+            pill.remove("bodydepth");
+            pill.remove("edgetone");
+            pill.remove("tintmix");
+            pill.remove("tintcolor");
+            restore(v2.toString());
+            assertEquals(0, get(true,false,GRAPHITE_TEMP));
+            assertEquals(0, get(true,false,BODY_DEPTH));
+            assertEquals(0, get(true,false,TINT_MIX));
+
+            // Changing graphite tone parameters must invalidate LagramReferenceGlass matte cache and change center pixel
+            LagramReferenceGlass glass=new LagramReferenceGlass();
+            Rect bounds=new Rect(4,4,382,66);
+            Bitmap b=Bitmap.createBitmap(386,70,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(b);
+            glass.drawMatte(canvas,bounds,1.5f,true,255);
+            int neutralCenter=b.getPixel(193,35);
+
+            set(true,false,TONE,24);
+            set(true,false,GRAPHITE_TEMP,-30);
+            set(true,false,BODY_DEPTH,-16);
+            set(true,false,TINT_MIX,22);
+            set(true,false,TINT_COLOR,0x475569);
+            b.eraseColor(0);
+            glass.drawMatte(canvas,bounds,1.5f,true,255);
+            int slateCenter=b.getPixel(193,35);
+            assertNotEquals(neutralCenter, slateCenter);
+            assertTrue(lightInk(true,false,false));
+        } finally {restore(backup);}
+    }
 }

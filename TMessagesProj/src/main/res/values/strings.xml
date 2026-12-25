@@ -12501,8 +12501,8 @@
     <string name="LagramHomeMosaicSideMargin">Side margin</string>
     <string name="LagramHomeMosaicGroupGap">Pinned / Recent gap</string>
     <string name="LagramHomeMosaicReset">Defaults restored</string>
-    <string name="Studio06Title">Studio 06</string>
-    <string name="Studio06Summary">Pills, round buttons, bevels and blur with live preview</string>
+    <string name="Studio06Title">Studio 06 V3</string>
+    <string name="Studio06Summary">Pills, orbs, graphite tones, bevels and blur with live preview</string>
     <string name="Studio06Preview">Sample messages</string>
     <string name="Studio06Pick">Choose chat</string>
     <string name="Studio06Day">Light</string>
@@ -12560,6 +12560,23 @@
     <string name="Studio06Invalid">Could not read or write the settings file</string>
     <string name="Studio06Exists">Choose another profile name</string>
     <string name="Studio06Info">Profiles include both themes and both shapes. Chats are never exported.</string>
-    <string name="Studio06Active">Activate Studio 06 and turn off Material 3 Expressive</string>
-    <string name="Studio06Style">Off · Studio 06. On · Android 16 M3E</string>
+    <string name="Studio06Active">Activate Studio 06 V3 and turn off Material 3 Expressive</string>
+    <string name="Studio06Style">Off · Studio 06 V3. On · Android 16 M3E</string>
+    <string name="Studio06GraphiteTemp">Graphite temperature (Cool ↔ Warm)</string>
+    <string name="Studio06BodyDepth">Graphite core density</string>
+    <string name="Studio06EdgeTone">Edge contour tone</string>
+    <string name="Studio06TintMix">Tint strength (%)</string>
+    <string name="Studio06TintColor">Graphite body tint</string>
+    <string name="Studio06GraphitePalette">Graphite &amp; Gray Tones</string>
+    <string name="Studio06ScopeSlot">Active slot only</string>
+    <string name="Studio06ScopeBoth">Pills + Circles</string>
+    <string name="Studio06NeutralGraphite">Neutral graphite</string>
+    <string name="Studio06PresetOriginal">06 V3 Original</string>
+    <string name="Studio06PresetObsidian">Obsidian</string>
+    <string name="Studio06PresetAnthracite">Matte Anthracite</string>
+    <string name="Studio06PresetCarbon">Carbon Graphite</string>
+    <string name="Studio06PresetSlate">Cool Slate</string>
+    <string name="Studio06PresetTitanium">Smoked Titanium</string>
+    <string name="Studio06PresetMineral">Mineral Gray</string>
+    <string name="Studio06PresetAsh">Translucent Ash</string>
 </resources>

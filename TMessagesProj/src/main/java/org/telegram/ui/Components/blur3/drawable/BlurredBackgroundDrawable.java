@@ -1020,7 +1020,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean labEnabled() {
-        return (labTheme instanceof Studio06.Preview)
+        return (labTheme instanceof Studio06.Preview || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
                 && labRole != 0
                 && colorProvider != null
                 && !boundProps.hasArrow()
@@ -1202,8 +1202,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             impl = directImpl(drawn);
         }
         // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
-        if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
-                && (studioComposer || referencePanel || referenceCard || labRole == PearlV4.FIELD
+        if (!isM3EStyle && !referenceCard && labEnabled() && !boundProps.body.isEmpty()
+                && (studioComposer || referencePanel || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
                 || (boundProps.body.height() <= dp(68)

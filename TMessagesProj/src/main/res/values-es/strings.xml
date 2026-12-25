@@ -1641,8 +1641,8 @@
     <string name="LagramHomeMosaicSideMargin">Margen</string>
     <string name="LagramHomeMosaicGroupGap">Fijados / Recientes</string>
     <string name="LagramHomeMosaicReset">Valores restaurados</string>
-    <string name="Studio06Title">Estudio 06</string>
-    <string name="Studio06Summary">Píldoras, bolitas, biseles y blur con vista previa en vivo</string>
+    <string name="Studio06Title">Estudio 06 V3</string>
+    <string name="Studio06Summary">Píldoras, bolitas, tonos grafito, biseles y blur en vivo</string>
     <string name="Studio06Preview">Mensajes de ejemplo</string>
     <string name="Studio06Pick">Elegir chat</string>
     <string name="Studio06Day">Claro</string>
@@ -1700,7 +1700,24 @@
     <string name="Studio06Invalid">No se pudo leer o escribir el archivo de ajustes</string>
     <string name="Studio06Exists">Elige otro nombre de perfil</string>
     <string name="Studio06Info">Los perfiles incluyen ambos temas y ambas formas. Los chats quedan fuera del archivo.</string>
-    <string name="Studio06Active">Activar Estudio 06 y desactivar Material 3 Expressive</string>
-    <string name="Studio06Style">Desactivado · Estudio 06. Activado · Android 16 M3E</string>
+    <string name="Studio06Active">Activar Estudio 06 V3 y desactivar Material 3 Expressive</string>
+    <string name="Studio06Style">Desactivado · Estudio 06 V3. Activado · Android 16 M3E</string>
+    <string name="Studio06GraphiteTemp">Temperatura grafito (Frío ↔ Cálido)</string>
+    <string name="Studio06BodyDepth">Densidad del núcleo grafito</string>
+    <string name="Studio06EdgeTone">Tono del contorno / borde</string>
+    <string name="Studio06TintMix">Fuerza de matiz (%)</string>
+    <string name="Studio06TintColor">Matiz del tono grafito</string>
+    <string name="Studio06GraphitePalette">Tonos Grafito y Grises</string>
+    <string name="Studio06ScopeSlot">Solo slot activo</string>
+    <string name="Studio06ScopeBoth">Píldoras + Bolitas</string>
+    <string name="Studio06NeutralGraphite">Grafito neutro</string>
+    <string name="Studio06PresetOriginal">06 V3 Original</string>
+    <string name="Studio06PresetObsidian">Obsidiana</string>
+    <string name="Studio06PresetAnthracite">Antracita Mate</string>
+    <string name="Studio06PresetCarbon">Grafito Carbón</string>
+    <string name="Studio06PresetSlate">Pizarra Fría</string>
+    <string name="Studio06PresetTitanium">Titanio Ahumado</string>
+    <string name="Studio06PresetMineral">Gris Mineral</string>
+    <string name="Studio06PresetAsh">Ceniza Translúcida</string>
     <string name="PremiumMore">Más</string>
 </resources>

@@ -241,14 +241,14 @@ public class LagramTelegramGlassTest {
                     image.recycle();
                 }
             }
-            // Disabling Material 3 Expressive activates official Telegram surface + 1dp hairline border with zero outside leak.
+            // Disabling Material 3 Expressive activates Studio 06 V3 on pills with zero outside leak.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
-            Bitmap officialImage = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            drawable.draw(new Canvas(officialImage));
-            assertEquals(Color.GREEN, officialImage.getPixel(350, 110));
-            assertNotEquals(Color.GREEN, officialImage.getPixel(350, 49));
-            assertEquals(0, Color.alpha(officialImage.getPixel(47, 108)));
-            officialImage.recycle();
+            Bitmap studio06Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            drawable.draw(new Canvas(studio06Image));
+            assertNotEquals(Color.GREEN, studio06Image.getPixel(350, 110));
+            assertNotEquals(Color.GREEN, studio06Image.getPixel(350, 49));
+            assertEquals(0, Color.alpha(studio06Image.getPixel(47, 108)));
+            studio06Image.recycle();
         } finally {
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(prevM3e);
         }
@@ -271,25 +271,40 @@ public class LagramTelegramGlassTest {
 
         boolean prevM3e = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         try {
-            // M3E disabled -> official Telegram surface + 1dp outlineVariant hairline border (dark/light) with zero outside leak.
+            // M3E disabled -> Studio 06 V3 matte (dark/light) on pills, while option/menu cards (setReferenceCard) stay native Telegram.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
             org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
 
             Bitmap officialDarkBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
             darkDrawable.draw(new Canvas(officialDarkBmp));
-            assertEquals(Color.GREEN, officialDarkBmp.getPixel(350, 110));
+            int darkCenter06 = officialDarkBmp.getPixel(350, 110);
             int darkEdge = officialDarkBmp.getPixel(350, 49);
+            assertNotEquals(Color.GREEN, darkCenter06);
             assertNotEquals(Color.GREEN, darkEdge);
             assertEquals(0, Color.alpha(officialDarkBmp.getPixel(47, 108)));
             officialDarkBmp.recycle();
 
             Bitmap officialLightBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
             lightDrawable.draw(new Canvas(officialLightBmp));
-            assertEquals(Color.GREEN, officialLightBmp.getPixel(350, 110));
+            int lightCenter06 = officialLightBmp.getPixel(350, 110);
             int lightEdge = officialLightBmp.getPixel(350, 49);
+            assertNotEquals(Color.GREEN, lightCenter06);
+            assertTrue(Color.red(lightCenter06) > Color.red(darkCenter06));
             assertNotEquals(Color.GREEN, lightEdge);
             assertEquals(0, Color.alpha(officialLightBmp.getPixel(47, 108)));
             officialLightBmp.recycle();
+
+            // Option/menu card (referenceCard) must remain EXCLUDED from Studio 06 V3
+            BlurredBackgroundDrawable optionCard = drawable(glass, frost, plain);
+            optionCard.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, new Theme.ResourcesProvider() {
+                @Override public int getColor(int key) { return Color.BLACK; }
+                @Override public boolean isDark() { return true; }
+            });
+            optionCard.setReferenceCard();
+            Bitmap cardBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            optionCard.draw(new Canvas(cardBmp));
+            assertEquals(Color.GREEN, cardBmp.getPixel(350, 110));
+            cardBmp.recycle();
 
             // M3E enabled -> deterministic dark/light tonal surfaces with zero outside leak.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(true);
@@ -312,12 +327,12 @@ public class LagramTelegramGlassTest {
             assertEquals(0, Color.alpha(lightBmp.getPixel(47, 108)));
             lightBmp.recycle();
 
-            // Round-trip back to M3E disabled -> restores exact official Telegram surface + 1dp hairline border with zero stale state.
+            // Round-trip back to M3E disabled -> restores exact Studio 06 V3 matte with zero stale state.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
             org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
             Bitmap roundTripBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
             darkDrawable.draw(new Canvas(roundTripBmp));
-            assertEquals(Color.GREEN, roundTripBmp.getPixel(350, 110));
+            assertEquals(darkCenter06, roundTripBmp.getPixel(350, 110));
             assertEquals(darkEdge, roundTripBmp.getPixel(350, 49));
             assertEquals(0, Color.alpha(roundTripBmp.getPixel(47, 108)));
             roundTripBmp.recycle();

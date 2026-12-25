@@ -217,6 +217,18 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     if (editText != null && editText.hasFocus()) {
                         m3Search.drawFocusRing(canvas, AndroidUtilities.rectTmp, rad, isDark, 255);
                     }
+                } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    if (blurredBackgroundDrawable != null) {
+                        int pad = dp(4);
+                        blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
+                        blurredBackgroundDrawable.draw(canvas);
+                    } else {
+                        if (matte == null) {
+                            matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+                        }
+                        matteBounds.set(l, t, r, b);
+                        matte.drawMatte(canvas, matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, 255);
+                    }
                 } else if (blurredBackgroundDrawable != null) {
                     int pad = dp(4);
                     blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
@@ -240,6 +252,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             return;
         }
         blurredBackgroundDrawable = drawable;
+        drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             return;
         }

@@ -2,7 +2,7 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import static org.telegram.ui.Components.blur3.drawable.Studio06.*;
 
-/** Perimeter and lighting from Estudio 06, in texture pixels. The clip supplies edge coverage. */
+/** Perimeter and lighting from Estudio 06 v3, in texture pixels. The clip supplies edge coverage. */
 final class StudioMatte {
     final int w,h;
     final int[] p;
@@ -118,20 +118,44 @@ final class StudioMatte {
             double t=((float)d-.21)/.145;
             tone+=p[INNER]*.48*Math.exp(-t*t);
         }
+        int bDepth=p.length>BODY_DEPTH?p[BODY_DEPTH]:0;
+        int eTone=p.length>EDGE_TONE?p[EDGE_TONE]:0;
+        int gTemp=p.length>GRAPHITE_TEMP?p[GRAPHITE_TEMP]:0;
+        int tMixPct=p.length>TINT_MIX?p[TINT_MIX]:0;
+        if(bDepth!=0) {
+            tone+=bDepth*1.15*(1-shine*.85);
+        }
+        if(eTone!=0) {
+            tone+=eTone*1.05*Math.exp(-d/.22)*(1-shine*.65);
+        }
+        double r=tone, g=tone+(dark?0:1), bl=tone+(dark?2:-1);
+        if(gTemp!=0) {
+            double tw=1-shine*.55;
+            r+=gTemp*.38*tw;
+            g+=gTemp*.08*tw;
+            bl-=gTemp*.44*tw;
+        }
+        if(tMixPct>0 && p.length>TINT_COLOR) {
+            int tc=p[TINT_COLOR];
+            double mw=(tMixPct/100.)*(1-shine*.65);
+            r=r*(1-mw)+((tc>>16)&255)*mw;
+            g=g*(1-mw)+((tc>>8)&255)*mw;
+            bl=bl*(1-mw)+(tc&255)*mw;
+        }
         if(p[UPCOLOR]!=0xffffff || p[DOWNCOLOR]!=0xffffff) {
             double mix=(dark?1.12:1.44)*Math.min(1,110/Math.max(1,top+bottom));
-            return channel(alpha)<<24|channel(tone-mix*tint(16,top,bottom))<<16
-                    |channel(tone+(dark?0:1)-mix*tint(8,top,bottom))<<8
-                    |channel(tone+(dark?2:-1)-mix*tint(0,top,bottom));
+            return channel(alpha)<<24|channel(r-mix*tint(16,top,bottom))<<16
+                    |channel(g-mix*tint(8,top,bottom))<<8
+                    |channel(bl-mix*tint(0,top,bottom));
         }
-        return channel(alpha)<<24|channel(tone)<<16|channel(tone+(dark?0:1))<<8|channel(tone+(dark?2:-1));
+        return channel(alpha)<<24|channel(r)<<16|channel(g)<<8|channel(bl);
     }
 
     int[] render() {
         int[] pixels=new int[w*h];
         // Only the straight run with unshifted lights is constant across a row.
         int margin=(int)Math.ceil(Math.max(rx,1.325*h));
-        boolean flat=!moveTop&&!moveBottom&&p[GRAIN]==0&&2*margin+1<w;
+        boolean flat=!moveTop&&!moveBottom&&p[GRAIN]==0&&(p.length<=EDGE_TONE||p[EDGE_TONE]==0)&&2*margin+1<w;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int color=pixel(x,y);
             pixels[y*w+x]=color;

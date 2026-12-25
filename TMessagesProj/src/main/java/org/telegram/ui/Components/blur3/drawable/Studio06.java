@@ -7,7 +7,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.ApplicationLoader;
 
-/** Studio 06 v2. The four slots and units match the browser editor's JSON. */
+/** Studio 06 v3. Exact Studio 06 v2 engine plus per-slot graphite & gray tone customization. */
 public final class Studio06 {
     private Studio06() {}
 
@@ -19,7 +19,7 @@ public final class Studio06 {
     }
     public static boolean lightInk(boolean dark,boolean circle,boolean original) {
         int[] v=read(dark,circle,original);
-        return v[TONE]+v[LUM]<=148;
+        return v[TONE]+v[LUM]+v[BODY_DEPTH]<=148;
     }
     public static float fieldInset(boolean dark,boolean original) {
         return 20 + value(dark,true,SIZE,original)/3f + value(dark,false,GAP,original)/1.5f;
@@ -37,18 +37,26 @@ public final class Studio06 {
             HEIGHT=8, SIZE=9, ROUND=10, CURVE=11, GAP=12, DEPTH=13, TOP=14, LENGTH=15, BOTTOM=16, LOW=17,
             UPSTRENGTH=18, UPWIDTH=19, UPFADE=20, UPINSET=21, UPCOLOR=22, UPARC=23, UPSOFT=24,
             DOWNSTRENGTH=25, DOWNWIDTH=26, DOWNFADE=27, DOWNINSET=28, DOWNCOLOR=29, DOWNARC=30, DOWNSOFT=31,
-            BEND=32, ZOOM=33, WARP=34, INNER=35, LATERAL=36, ADAPT=37;
+            BEND=32, ZOOM=33, WARP=34, INNER=35, LATERAL=36, ADAPT=37,
+            GRAPHITE_TEMP=38, BODY_DEPTH=39, EDGE_TONE=40, TINT_MIX=41, TINT_COLOR=42;
     private static final String[] KEYS = {"blur","tone","alpha","sat","lum","contrast","grad","grain",
             "height","size","round","curve","gap","depth","top","len","bottom","low",
-            "upstrength","upwidth","upfade","upinset","upcolor","uparc","upsoft","downstrength","downwidth","downfade","downinset","downcolor","downarc","downsoft","bend","zoom","warp","inner","lateral","adapt"};
-    private static final int[] MIN={0,30,40,0,-35,50,-100,0,54,50,35,0,4,0,-180,0,-180,0,
-            0,15,0,0,0,-100,0,0,15,0,0,0,-100,0,0,100,0,0,0,0};
-    private static final int[] MAX={100,245,100,200,35,160,100,100,76,74,85,100,20,200,180,100,180,100,
-            200,350,100,12,16777215,100,100,200,350,100,12,16777215,100,100,100,190,100,100,100,100};
+            "upstrength","upwidth","upfade","upinset","upcolor","uparc","upsoft",
+            "downstrength","downwidth","downfade","downinset","downcolor","downarc","downsoft",
+            "bend","zoom","warp","inner","lateral","adapt",
+            "graphitetemp","bodydepth","edgetone","tintmix","tintcolor"};
+    private static final int[] MIN={0,12,35,0,-35,50,-100,0,54,50,35,0,4,0,-180,0,-180,0,
+            0,15,0,0,0,-100,0,0,15,0,0,0,-100,0,0,100,0,0,0,0,
+            -50,-40,-40,0,0};
+    private static final int[] MAX={100,250,100,200,35,160,100,100,76,74,85,100,20,200,180,100,180,100,
+            200,350,100,12,16777215,100,100,200,350,100,12,16777215,100,100,100,190,100,100,100,100,
+            50,40,40,65,16777215};
     private static final int[] NIGHT={53,68,72,57,0,100,0,0,62,60,53,100,7,100,0,50,0,50,
-            100,100,50,0,16777215,0,50,100,100,50,0,16777215,0,50,0,100,0,0,0,0};
+            100,100,50,0,16777215,0,50,100,100,50,0,16777215,0,50,0,100,0,0,0,0,
+            0,0,0,0,0x6b7280};
     private static final int[] DAY={53,237,75,92,0,100,0,0,62,60,53,100,7,100,0,50,0,50,
-            100,100,50,0,16777215,0,50,100,100,50,0,16777215,0,50,0,100,0,0,0,0};
+            100,100,50,0,16777215,0,50,100,100,50,0,16777215,0,50,0,100,0,0,0,0,
+            0,0,0,0,0x9ca3af};
     private static volatile int[][] values={NIGHT,NIGHT,DAY,DAY};
     private static volatile boolean initialized;
     private static SharedPreferences prefs;
@@ -85,18 +93,19 @@ public final class Studio06 {
                 for(int i=0;i<KEYS.length;i++) obj.put(KEYS[i],slot[i]);
                 data.put(obj);
             }
-            return new JSONObject().put("studio",2).put("data",data).toString();
+            return new JSONObject().put("studio",3).put("data",data).toString();
         } catch(JSONException impossible) { throw new IllegalStateException(impossible); }
     }
     static int[][] decode(String json) throws JSONException {
         JSONObject root=new JSONObject(json);
         JSONArray data=root.getJSONArray("data");
-        if (!Integer.valueOf(2).equals(root.get("studio")) || data.length()!=4) throw new JSONException("studio");
+        Object ver=root.get("studio");
+        if ((!Integer.valueOf(2).equals(ver) && !Integer.valueOf(3).equals(ver)) || data.length()!=4) throw new JSONException("studio");
         int[][] next=new int[4][KEYS.length];
         for(int i=0;i<4;i++) {
             JSONObject slot=data.getJSONObject(i);
             for(int k=0;k<KEYS.length;k++) {
-                // The first generation of version 2 ends at LOW.
+                // Backward-compatible with Studio 06 v2 profiles (which end at LOW or ADAPT).
                 if (k>LOW && !slot.has(KEYS[k])) {
                     next[i][k]=initial(i<2,k);
                     continue;
