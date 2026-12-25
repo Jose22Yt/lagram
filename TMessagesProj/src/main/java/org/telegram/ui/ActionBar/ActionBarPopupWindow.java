@@ -82,12 +82,16 @@ public class ActionBarPopupWindow extends PopupWindow {
         int bottom;
         float radius;
 
-        void set(int l, int t, int r, int b, float rad) {
+        boolean set(int l, int t, int r, int b, float rad) {
+            if (left == l && top == t && right == r && bottom == b && Math.abs(radius - rad) < 0.25f) {
+                return false;
+            }
             left = l;
             top = t;
             right = r;
             bottom = b;
             radius = rad;
+            return true;
         }
 
         @Override
@@ -1123,8 +1127,9 @@ public class ActionBarPopupWindow extends PopupWindow {
                             final float maxR = Math.min(w, h) * 0.5f;
                             final float endR = Math.min(maxR, finalRadius);
                             final float radius = maxR + (endR - maxR) * pr;
-                            morphOutline.set(left, top, fullW, top + h, radius);
-                            targetContent.invalidateOutline();
+                            if (morphOutline.set(left, top, fullW, top + h, radius)) {
+                                targetContent.invalidateOutline();
+                            }
                             final float sxOver = pw > 1f ? 1f + (pw - 1f) * 0.45f : 1f;
                             final float syOver = ph > 1f ? 1f + (ph - 1f) * 0.45f : 1f;
                             targetContent.setScaleX(sxOver);
@@ -1343,8 +1348,9 @@ public class ActionBarPopupWindow extends PopupWindow {
                             final float maxR = Math.min(w, h) * 0.5f;
                             final float beginR = Math.min(maxR, startRadius);
                             final float radius = beginR + (maxR - beginR) * e;
-                            morphOutline.set(left, top, fullW, top + h, radius);
-                            viewGroup.invalidateOutline();
+                            if (morphOutline.set(left, top, fullW, top + h, radius)) {
+                                viewGroup.invalidateOutline();
+                            }
                         } else {
                             viewGroup.setScaleX(0.92f + 0.08f * inv);
                             viewGroup.setScaleY(0.90f + 0.10f * inv);
