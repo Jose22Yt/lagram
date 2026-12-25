@@ -585,11 +585,11 @@ public final class LagramSettingsComponents {
                 final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                final int accent = m3.m3Accent(isDark);
-                final int unselectedBg = m3.secondaryContainer(isDark);
-                final int selectedBg = accent;
-                final int unselectedText = m3.onSurfaceVariant(isDark);
-                final int selectedText = m3.onM3Accent(isDark);
+                final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
+                final int unselectedBg = isM3 ? m3.secondaryContainer(isDark) : (isDark ? 0xFF1F2227 : 0xFFEFF1F5);
+                final int selectedBg = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
+                final int unselectedText = isM3 ? m3.onSurfaceVariant(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B);
+                final int selectedText = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
                 final float colorP = Math.max(0f, Math.min(1f, progress));
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, colorP);
                 int textColor = ColorUtils.blendARGB(unselectedText, selectedText, colorP);

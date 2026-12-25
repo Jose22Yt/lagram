@@ -336,7 +336,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE && !LagramConfig.isMaterialExpressiveEnabled()) {
             fillPaint.setShader(null);
             fillPaint.setStyle(Paint.Style.FILL);
-            fillPaint.setColor(Theme.multAlpha(resolvedAccent, 0.09f * a));
+            fillPaint.setColor(Theme.multAlpha(isDark ? 0xFFFFFFFF : 0xFF000000, (isDark ? 0.10f : 0.07f) * a));
             canvas.drawRoundRect(rect, radius, radius, fillPaint);
             m3.drawHairlineBorder(canvas, rect, radius, isDark, Math.round(255f * a));
         } else if (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE) {

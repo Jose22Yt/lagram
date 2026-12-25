@@ -199,7 +199,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         }
 
         solidBackground.setColor(isPearl ? android.graphics.Color.TRANSPARENT : surfaceColor);
-        solidBackground.setStroke(Math.max(1, dp(1f)), m3.outlineVariant(isDark));
+        solidBackground.setStroke(Math.max(1, dp(1f)), m3.hairlineColor(isDark));
         applyConnectedRadii(cornerMorphProgress);
         android.graphics.drawable.Drawable desired = isPearl && searchGlass != null ? searchGlass : solidBackground;
         if (getBackground() != desired) {

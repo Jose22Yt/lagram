@@ -578,8 +578,22 @@ public final class LagramMaterial3Expressive {
     }
 
     /**
-     * Draws ONLY the crisp uniform 1.0dp outlineVariant hairline perimeter border (strictly inset inside body)
-     * for official Telegram surfaces when Material 3 Expressive is disabled.
+     * Resolves the crisp 1.0dp hairline border color:
+     * - When Material 3 Expressive is ON: uses tonal outlineVariant.
+     * - When Material 3 Expressive is OFF: strictly neutral achromatic hairline (zero theme/accent/Monet tint).
+     */
+    @ColorInt
+    public int hairlineColor(boolean dark) {
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
+            ensurePalette(dark);
+            return outlineVariant;
+        }
+        return dark ? 0x30FFFFFF : 0x20000000;
+    }
+
+    /**
+     * Draws ONLY the crisp uniform 1.0dp hairline perimeter border (strictly inset inside body).
+     * Uses a 100% neutral achromatic hairline when Material 3 Expressive is disabled (no theme tint).
      */
     public void drawHairlineBorderRadii(Canvas canvas, RectF body, float[] radii8, boolean dark, int alpha) {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
@@ -594,7 +608,7 @@ public final class LagramMaterial3Expressive {
             drawHairlineBorder(canvas, body, r0, dark, alpha);
             return;
         }
-        ensurePalette(dark);
+        final int borderCol = hairlineColor(dark);
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
         final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
         final float halfStroke = strokeW * 0.5f;
@@ -613,8 +627,8 @@ public final class LagramMaterial3Expressive {
             strokePaint.setStrokeCap(Paint.Cap.BUTT);
             strokePaint.setStrokeJoin(Paint.Join.MITER);
             strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(outlineVariant);
-            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            strokePaint.setColor(borderCol);
+            strokePaint.setAlpha(Math.round(Color.alpha(borderCol) * clampedAlpha));
             canvas.drawPath(tmpPath, strokePaint);
         }
     }
@@ -623,7 +637,7 @@ public final class LagramMaterial3Expressive {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
             return;
         }
-        ensurePalette(dark);
+        final int borderCol = hairlineColor(dark);
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
         final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
         final float halfStroke = strokeW * 0.5f;
@@ -638,8 +652,8 @@ public final class LagramMaterial3Expressive {
             strokePaint.setStrokeCap(Paint.Cap.BUTT);
             strokePaint.setStrokeJoin(Paint.Join.MITER);
             strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(outlineVariant);
-            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            strokePaint.setColor(borderCol);
+            strokePaint.setAlpha(Math.round(Color.alpha(borderCol) * clampedAlpha));
             canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
         }
     }
@@ -652,7 +666,7 @@ public final class LagramMaterial3Expressive {
             drawHairlineBorder(canvas, body, topRadius, dark, Math.round(255f * Math.max(0f, Math.min(1f, alphaFrac))));
             return;
         }
-        ensurePalette(dark);
+        final int borderCol = hairlineColor(dark);
         final float clampedAlpha = Math.max(0f, Math.min(1f, alphaFrac));
         final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
         final float halfStroke = strokeW * 0.5f;
@@ -672,8 +686,8 @@ public final class LagramMaterial3Expressive {
             strokePaint.setStrokeCap(Paint.Cap.BUTT);
             strokePaint.setStrokeJoin(Paint.Join.MITER);
             strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(outlineVariant);
-            strokePaint.setAlpha(Math.round(Color.alpha(outlineVariant) * clampedAlpha));
+            strokePaint.setColor(borderCol);
+            strokePaint.setAlpha(Math.round(Color.alpha(borderCol) * clampedAlpha));
             canvas.drawPath(tmpPath, strokePaint);
         }
     }

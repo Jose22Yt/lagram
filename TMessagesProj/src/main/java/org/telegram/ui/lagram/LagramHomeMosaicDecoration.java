@@ -56,7 +56,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         if (!LagramConfig.isMaterialExpressiveEnabled()) {
             final int cardColor = resolveCardColor(resourcesProvider);
-            return ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.06f : 0.04f);
+            return ColorUtils.blendARGB(cardColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.035f : 0.025f);
         }
         return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
     }
@@ -67,7 +67,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         if (!LagramConfig.isMaterialExpressiveEnabled()) {
             final int cardColor = resolveCardColor(resourcesProvider);
-            return ColorUtils.blendARGB(cardColor, Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider), isDark ? 0.10f : 0.06f);
+            return ColorUtils.blendARGB(cardColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.055f : 0.04f);
         }
         return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
     }
