@@ -251,19 +251,6 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     }
 
     @Override
-    public void draw(@NonNull android.graphics.Canvas canvas) {
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
-            org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            final boolean dark = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
-        }
-        super.draw(canvas);
-    }
-
-    @Override
     protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
         final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
@@ -333,6 +320,14 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     public void draw(@NonNull Canvas canvas) {
         if (iBlur3Background != null) {
             iBlur3Background.draw(canvas);
+        }
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && getWidth() > 0 && getHeight() > 0) {
+            org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
+            final boolean dark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
         }
         super.draw(canvas);
     }
