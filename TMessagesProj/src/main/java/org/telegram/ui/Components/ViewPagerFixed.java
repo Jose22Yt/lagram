@@ -1481,7 +1481,12 @@ public class ViewPagerFixed extends FrameLayout {
                         m3PillPaint.setColor(fillColor);
                         canvas.drawPath(m3PillPath, m3PillPaint);
                     }
-                    textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), isPearl ? m3.m3Accent(isDark) : m3.onM3Accent(isDark), activeProgress));
+                    if (isPearl) {
+                        final boolean pearlLightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false);
+                        textPaint.setColor(ColorUtils.blendARGB(pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24, m3.m3Accent(pearlLightInk), activeProgress));
+                    } else {
+                        textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
+                    }
                 } else if (selectorType == 9) {
                     textPaint.setColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
                 } else if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
@@ -1625,7 +1630,8 @@ public class ViewPagerFixed extends FrameLayout {
         private int selectorType;
 
         private boolean isM3EConnectedTabs() {
-            return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+            return (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
                     && (selectorType == SELECTOR_TYPE_BUBBLE_STYLE || selectorType == 9 || selectorType == 10);
         }
         private int currentPosition;

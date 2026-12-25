@@ -97,9 +97,13 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             resolved = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         } else {
             final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
-            resolved = (bg == grayBg && android.graphics.Color.red(bg) < 16 && android.graphics.Color.green(bg) < 16 && android.graphics.Color.blue(bg) < 16)
-                    ? 0xFF161618
-                    : bg;
+            if (bg == grayBg && android.graphics.Color.red(bg) < 16 && android.graphics.Color.green(bg) < 16 && android.graphics.Color.blue(bg) < 16) {
+                resolved = 0xFF161618;
+            } else if (!isDark && android.graphics.Color.red(bg) > 248 && android.graphics.Color.green(bg) > 248 && android.graphics.Color.blue(bg) > 248) {
+                resolved = 0xFFF2F4F7;
+            } else {
+                resolved = bg;
+            }
         }
         cachedBgColor = bg;
         cachedAccentColor = accent;

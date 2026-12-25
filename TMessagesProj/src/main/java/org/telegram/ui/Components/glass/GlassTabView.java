@@ -307,7 +307,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float a = Math.max(0f, Math.min(1f, alpha));
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-        if (LagramConfig.isPearlV4DefaultStyle() && pillStyle != LagramConfig.MAIN_TABS_PILL_OUTLINE) {
+        if (LagramConfig.isPearlV4DefaultStyle()
+                && (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS)) {
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, rect, isDark, a);
             return;
         }
@@ -444,7 +445,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float clampedSel = Math.max(0f, Math.min(1f, selectedFactor));
         final boolean isM3Connected = lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && LagramConfig.isMaterialExpressiveEnabled();
+                && (LagramConfig.isMaterialExpressiveEnabled() || LagramConfig.isPearlV4DefaultStyle());
         if (isM3Connected && !skipDrawSelector) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
@@ -579,7 +580,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Badge =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final boolean m3BadgeActive = lagramCustomStyle && LagramConfig.isMaterialExpressiveEnabled();
-                final boolean invertSolidBadge = m3BadgeActive
+                final boolean invertSolidBadge = lagramCustomStyle
                         && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
                         && clampedSel > 0.5f;
                 if (invertSolidBadge) {
@@ -687,6 +688,22 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     : (hasOpaqueFilledPill ? m3.onM3Accent(isDark) : m3.m3Accent(isDark));
             color = ColorUtils.blendARGB(idleColor, activeInk, sel);
             colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
+        } else if (lagramCustomStyle && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
+            color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
+            colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
+        } else if (lagramCustomStyle && LagramConfig.isPearlV4DefaultStyle()
+                && (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS)) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final boolean pearlLightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false);
+            final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(pearlLightInk);
+            color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
+            colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
         } else {
             color = ColorUtils.blendARGB(colorDefault, colorSelected, sel);
             colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, sel);
