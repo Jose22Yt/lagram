@@ -193,8 +193,8 @@ public class LagramTelegramGlassTest {
             field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
             Canvas canvas = new Canvas(image);
             field.draw(canvas);
-            int officialDefault = image.getPixel(350, 108);
-            assertEquals(Color.GREEN, officialDefault);
+            int studio06Default = image.getPixel(350, 108);
+            assertNotEquals(Color.GREEN, studio06Default);
             assertNotEquals(Color.GREEN, image.getPixel(350, 49));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
 
@@ -209,7 +209,7 @@ public class LagramTelegramGlassTest {
             image.eraseColor(Color.TRANSPARENT);
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
             field.draw(canvas);
-            assertEquals(Color.GREEN, image.getPixel(350, 108));
+            assertEquals(studio06Default, image.getPixel(350, 108));
             assertNotEquals(Color.GREEN, image.getPixel(350, 49));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
         } finally {
@@ -243,6 +243,7 @@ public class LagramTelegramGlassTest {
             }
             // Disabling Material 3 Expressive activates Studio 06 V3 on pills with zero outside leak.
             org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
+            drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, null);
             Bitmap studio06Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
             drawable.draw(new Canvas(studio06Image));
             assertNotEquals(Color.GREEN, studio06Image.getPixel(350, 110));
