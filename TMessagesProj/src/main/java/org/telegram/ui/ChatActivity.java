@@ -33562,6 +33562,7 @@ public class ChatActivity extends BaseFragment implements
                 .setRadius(dp(12))
                 .setPadding(dp(8));
             messageMenuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            messageMenuGlass.setReferenceCard();
             popupLayout.setBackground(messageMenuGlass);
 
             boolean addGap = false;
@@ -47762,6 +47763,7 @@ public class ChatActivity extends BaseFragment implements
                 .setPadding(dp(8))
                 .setHasPadding(true);
             scrimPopupGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+            scrimPopupGlass.setReferenceCard();
             scrimPopupContainerLayout.setBackground(scrimPopupGlass);
 
             float bottom = reactionsLayoutInBubble.y + button.y + AndroidUtilities.dp(28);

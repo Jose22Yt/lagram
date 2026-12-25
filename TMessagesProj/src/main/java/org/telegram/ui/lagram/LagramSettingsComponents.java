@@ -1460,6 +1460,7 @@ public final class LagramSettingsComponents {
             menuGlass = liveGlassFactory.create(menuPreview, BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider));
             menuGlass.setPadding(dp(4));
             menuGlass.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            menuGlass.setReferenceCard();
             menuPreview.setBackground(menuGlass);
             // Set radius AFTER setBackground() because ActionBarPopupWindowLayout.setBackgroundDrawable resets it to dp(20)
             menuGlass.setRadius(dp(style == LagramConfig.FOCUS_STYLE_CAPSULE ? 22 : 18));
