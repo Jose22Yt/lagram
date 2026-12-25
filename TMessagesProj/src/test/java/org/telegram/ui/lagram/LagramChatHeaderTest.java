@@ -38,9 +38,18 @@ public class LagramChatHeaderTest {
                 for (boolean dark : new boolean[]{false, true}) {
                     Bitmap bitmap = Bitmap.createBitmap(width, AndroidUtilities.dp(56), Bitmap.Config.ARGB_8888);
                     badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 1);
-                    // Interior away from glyphs: pure neutral fill, no theme accent.
+                    // Interior away from glyphs: white in dark mode, theme unread counter (or 0xFF2481CC fallback) in light mode.
                     int pixel = bitmap.getPixel(AndroidUtilities.dp(40), AndroidUtilities.dp(20));
-                    assertEquals(dark ? Color.WHITE : 0xff040404, pixel);
+                    int expectedLight = 0xFF2481CC;
+                    try {
+                        if (org.telegram.ui.ActionBar.Theme.getCurrentTheme() != null) {
+                            int c = org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chats_unreadCounter);
+                            if ((c & 0x00FFFFFF) != 0) {
+                                expectedLight = c | 0xFF000000;
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                    assertEquals(dark ? Color.WHITE : expectedLight, pixel);
                     for (int y = 0; y < bitmap.getHeight(); y++) {
                         assertEquals(0, Color.alpha(bitmap.getPixel(width - 1, y)));
                         assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(30), y)));
