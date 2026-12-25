@@ -981,8 +981,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     private boolean referenceCard;
 
     public void setReferenceCard() {
-        referenceCard = true;
-        invalidateSelf();
+        if (!referenceCard) {
+            referenceCard = true;
+            implInvalidated = true;
+            updateColors();
+            invalidateDisplayList();
+            invalidateSelf();
+        }
     }
 
     /** The pin and compact player may occupy two rows in one registered capture. */
