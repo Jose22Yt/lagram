@@ -1273,6 +1273,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 drawRim(canvas, getAlpha() / 255f);
                 canvas.restoreToCount(rimSave);
             }
+        } else if (!boundProps.hasArrow() && Color.alpha(backgroundColor) == 0) {
+            final int rimSave = canvas.save();
+            canvas.clipRect(boundProps.boundsWithPadding);
+            drawRim(canvas, getAlpha() / 255f);
+            canvas.restoreToCount(rimSave);
         } else {
             drawRim(canvas, getAlpha() / 255f);
         }
