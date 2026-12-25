@@ -19494,7 +19494,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (isChat && LagramConfig.ios27BottomBar && messageEditTextContainer!=null
                 && messageEditTextContainer.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams margins=(FrameLayout.LayoutParams)messageEditTextContainer.getLayoutParams();
-            int inset=dp(46);
+            int inset=LagramConfig.isPearlV4DefaultStyle()?dp(Studio06.fieldInset(pearlDark(),false)+1):dp(46);
             margins.leftMargin=margins.rightMargin=inset;
         }
 
@@ -19715,7 +19715,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (isChat && LagramConfig.ios27BottomBar && messageEditText != null
                 && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled())) {
             int hint = LagramConfig.isPearlV4DefaultStyle()
-                    ? (pearlDark() ? 0xffbbbcc3 : 0xff565b5d)
+                    ? (Studio06.lightInk(pearlDark(), false, false) ? 0xffbbbcc3 : 0xff565b5d)
                     : (pearlDark() ? 0xffa2a2a2 : 0xff69716c);
             messageEditText.setHintTextColor(hint);
             messageEditText.setHintColor(hint);

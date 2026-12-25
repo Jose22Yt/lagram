@@ -64,6 +64,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     private static final int ID_CAT_BOTTOM_BAR = 7;
     private static final int ID_CAT_FOLDER_BAR = 8;
     private static final int ID_CAT_CHAT_HEADER = 9;
+    private static final int ID_STUDIO_06 = 12;
     private static final int ID_CAT_BUBBLES = 11;
 
     private static final int ID_GHOST_MASTER = 10;
@@ -131,6 +132,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(208, R.string.LagramFolderTabsStyle, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
         list.add(new SearchEntry(209, R.string.LagramShowFolderCounters, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
         list.add(new SearchEntry(210, R.string.LagramRememberLastFolder, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
+        list.add(new SearchEntry(217, R.string.Studio06Title, R.string.Studio06Summary, catAppearance, R.drawable.msg_palette, ID_STUDIO_06));
         list.add(new SearchEntry(211, R.string.LagramChatHeaderTitle, R.string.LagramChatHeaderSummary, catAppearance, R.drawable.msg_discussion, ID_CAT_CHAT_HEADER));
         list.add(new SearchEntry(212, R.string.LagramHideStories, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(213, R.string.LagramHideAllChats, 0, catAppearance, R.drawable.msg_folders, ID_CAT_FOLDER_BAR));
@@ -328,6 +330,9 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_CAT_FOLDER_BAR:
                 presentFragment(new LagramFolderBarActivity());
+                break;
+            case ID_STUDIO_06:
+                presentFragment(new org.telegram.ui.lagram.Studio06Activity());
                 break;
             case ID_CAT_CHAT_HEADER:
                 presentFragment(new LagramChatHeaderActivity());

@@ -1220,8 +1220,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // Studio06 preview only; real PearlV4 pills/orbs draw directly via PearlV4 below.
-        if (!isM3EStyle && preview06 && !boundProps.body.isEmpty()
+        // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
+        if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
                 && (studioComposer || referencePanel || referenceCard || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
@@ -1270,8 +1270,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 final boolean isDarkPearl = labTheme != null
                         ? labTheme.isDark()
                         : isDarkGlassSurface();
-                PearlV4.SHARED.draw(pearlAssets,
-                        canvas, boundProps.body, boundProps.radii[0], PearlV4.CONTROL, isDarkPearl, getAlpha());
+                PearlV4.SHARED.drawChip(canvas, boundProps.body, isDarkPearl, getAlpha() / 255f);
             } else {
                 // A centered stroke on an untinted surface must not bleed into the padding.
                 final int rimSave = canvas.save();
