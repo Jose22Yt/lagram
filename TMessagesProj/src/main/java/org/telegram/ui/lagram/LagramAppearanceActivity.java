@@ -132,14 +132,8 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
                     "Estilo Material 3 Expressive",
-                    LocaleController.getString(R.string.Studio06Style),
+                    "Desactivado: aplica PearlV4 Grafito y Perla en píldoras, bolitas, barras, tarjetas y reproductor",
                     LagramConfig.materialExpressiveStyleEnabled
-            ));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_STUDIO, R.drawable.msg_palette,
-                    LocaleController.getString(R.string.Studio06Title),
-                    LocaleController.getString(R.string.Studio06Summary),
-                    null
             ));
             if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
@@ -446,9 +440,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-            case ID_STUDIO:
-                presentFragment(new Studio06Activity());
-                return;
             case ID_NAV_CHAT_HEADER:
                 presentFragment(new LagramChatHeaderActivity());
                 return;

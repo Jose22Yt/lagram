@@ -4,7 +4,6 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import org.telegram.ui.Components.blur3.drawable.Studio06;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -491,27 +490,21 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int pad = dp(7);
             final boolean narrowScreen = getMeasuredWidth() > 0 && getMeasuredWidth() < dp(365);
             final int extraInset = canSplitThreePills ? dp(narrowScreen ? 10 : 19) : 0;
-            final boolean studio = canSplitThreePills && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-            final boolean dark06 = pillResourcesProvider != null ? pillResourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            final int pillSize = studio ? dp(Studio06.get(dark06,true,Studio06.SIZE)/1.5f) : dp(40);
-            final int delta = studio ? (pillSize-dp(40))/2 : 0;
-            final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset - delta;
-            final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset + delta;
-            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2) + delta;
+            final int pillSize = dp(40);
+            final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
+            final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
+            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
             final int compactHeight = Math.max(dp(40), inputBubbleHeightRound - dp(6));
-            final int heightDelta = studio ? dp(Studio06.get(dark06,false,Studio06.HEIGHT)/1.5f)-dp(40) : 0;
-            final int fieldBottom=visB-delta+heightDelta/2;
-            final int visT = fieldBottom-compactHeight-heightDelta;
-            final int gap = studio ? dp(Studio06.get(dark06,false,Studio06.GAP)/1.5f) : dp(6);
-            blurredBackgroundDrawable.setStudioComposer(studio);
+            final int fieldBottom = visB;
+            final int visT = fieldBottom - compactHeight;
+            final int gap = dp(6);
 
             if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();
                 final float ox = blurredBackgroundDrawable.getSourceOffsetX();
                 final float oy = blurredBackgroundDrawable.getSourceOffsetY();
                 final int alpha = blurredBackgroundDrawable.getAlpha();
-                if(leftPillDrawable!=null)leftPillDrawable.setStudioComposer(studio);
-                if(rightPillDrawable!=null)rightPillDrawable.setStudioComposer(studio);
+
                 final boolean boundsChanged = fieldBottom!=lastFieldBottom || lastStudioGap!=gap || lastStudioSize!=pillSize || visL != lastVisL || visT != lastVisT || visR != lastVisR || visB != lastVisB;
 
                 // Left circular attach pill (40dp compact, independent RenderNode)

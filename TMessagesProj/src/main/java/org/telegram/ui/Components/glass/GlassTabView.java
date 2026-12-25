@@ -700,7 +700,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final boolean pearlLightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false);
+            final boolean pearlLightInk = isDark;
             final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(pearlLightInk);
             color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
             colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);

@@ -175,12 +175,10 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         final int contentColor = isM3
                 ? m3.onSurfaceVariant(isDark)
                 : (isPearl
-                        ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false) ? 0xFFF1F5F9 : 0xFF1E293B)
+                        ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
                         : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
 
-        final float contentScale = isPearl
-                ? Math.min(1f, org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, false, false))
-                : 1f;
+        final float contentScale = 1f;
         final int scaleKey = Math.round(contentScale * 1000f);
         final int styleMode = isM3 ? 2 : (isPearl ? 1 : 0);
         if (hasStyledOnce

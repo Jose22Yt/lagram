@@ -570,10 +570,7 @@ public class ProfileActionsView extends View {
             textColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
-            final boolean isOrb = isCircularButtonsMode() || !action.isPrimaryPill;
-            textColor = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(chipDark, isOrb, false)
-                    ? Color.WHITE
-                    : 0xFF1E293B;
+            textColor = chipDark ? Color.WHITE : 0xFF1E293B;
         } else {
             textColor = Color.WHITE;
         }

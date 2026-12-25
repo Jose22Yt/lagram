@@ -587,9 +587,13 @@ public class ActionBarPopupWindow extends PopupWindow {
                         final boolean isDarkPopup = (backgroundColor != 0 && backgroundColor != Color.WHITE)
                                 ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
                                 : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
+                        final int popupAlpha = applyAlpha ? backAlpha : 255;
                         final boolean drawnLagramPopup = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                                && org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawPopupBackground(
-                                        canvas, AndroidUtilities.rectTmp2, bgPaddings, isDarkPopup, applyAlpha ? backAlpha : 255);
+                                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawPopupBackground(
+                                        canvas, AndroidUtilities.rectTmp2, bgPaddings, isDarkPopup, popupAlpha)
+                                : (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                                        && org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
+                                                canvas, AndroidUtilities.rectTmp2, bgPaddings, backgroundColor, isDarkPopup, popupAlpha));
                         if (!drawnLagramPopup) {
                             backgroundDrawable.draw(canvas);
                             AndroidUtilities.rectTmp.set(

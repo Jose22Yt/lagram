@@ -1482,7 +1482,7 @@ public class ViewPagerFixed extends FrameLayout {
                         canvas.drawPath(m3PillPath, m3PillPaint);
                     }
                     if (isPearl) {
-                        final boolean pearlLightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false);
+                        final boolean pearlLightInk = isDark;
                         textPaint.setColor(ColorUtils.blendARGB(pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24, m3.m3Accent(pearlLightInk), activeProgress));
                     } else {
                         textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));

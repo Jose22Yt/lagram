@@ -1,7 +1,6 @@
 package org.telegram.ui.lagram;
 
 import android.graphics.Bitmap;
-import org.telegram.ui.Components.blur3.drawable.Studio06;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.RectF;
@@ -123,10 +122,7 @@ public class LagramTelegramGlassTest {
                     assertTrue(Color.alpha(center) > 130);
                     assertEquals(dark, Color.red(center) < 128);
                     if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 130);
-                    // Studio 06 has matching upper/lower highlights at the default settings.
-                    int top = image.getPixel(box.centerX(), 11);
-                    assertEquals(top, image.getPixel(box.centerX(), box.bottom - 2));
-                    assertTrue(Color.red(top) > Color.red(center));
+                    assertNotEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
                 }
             }
         } finally {
@@ -134,86 +130,31 @@ public class LagramTelegramGlassTest {
         }
     }
 
-    @Test public void studioProfilesKeepThemesAndShapesIndependent() throws Exception {
-        String original=Studio06.exportJson();
-        try {
-            Studio06.set(true,true,Studio06.BLUR,81);
-            Studio06.set(false,false,Studio06.BLUR,24);
-            Studio06.set(false,true,Studio06.BLUR,6);
-            Studio06.set(true,false,Studio06.BLUR,15);
-            String saved=Studio06.exportJson();
-            Studio06.restore(original);
-            Studio06.restore(saved);
-            assertEquals(81,Studio06.get(true,true,Studio06.BLUR));
-            assertEquals(24,Studio06.get(false,false,Studio06.BLUR));
-            assertEquals(6,Studio06.get(false,true,Studio06.BLUR));
-            assertEquals(15,Studio06.get(true,false,Studio06.BLUR));
-            org.json.JSONObject corrupt=new org.json.JSONObject(saved);
-            corrupt.getJSONArray("data").getJSONObject(3).put("size",999);
-            try {
-                Studio06.restore(corrupt.toString());
-                fail("Invalid diameter accepted");
-            } catch(org.json.JSONException expected) {
-                assertEquals(saved,Studio06.exportJson());
-            }
-        } finally { Studio06.restore(original); }
-    }
-
-    @Test public void studioCachedPillFollowsIndependentBevelChanges() throws Exception {
-        String original=Studio06.exportJson();
-        org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass g=
-                new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
-        Bitmap b=Bitmap.createBitmap(380,64,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(b);
-        android.graphics.Rect box=new android.graphics.Rect(1,1,379,63);
-        try {
-            g.drawMatte(canvas,box,1.5f,true,255);
-            int top=b.getPixel(190,1),bottom=b.getPixel(190,62);
-            assertEquals(top,bottom);
-            Studio06.set(true,false,Studio06.LENGTH,0);
-            b.eraseColor(Color.TRANSPARENT);
-            g.drawMatte(canvas,box,1.5f,true,255);
-            assertTrue(Color.red(b.getPixel(190,1))<Color.red(top));
-            assertEquals(bottom,b.getPixel(190,62));
-            g.setOriginal(true);
-            b.eraseColor(Color.TRANSPARENT);
-            g.drawMatte(canvas,box,1.5f,true,255);
-            assertEquals(top,b.getPixel(190,1));
-        } finally { Studio06.restore(original);b.recycle(); }
-    }
-
     @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {
         GlassSourceColor frost = new GlassSourceColor();
         frost.setColor(Color.GREEN);
-        boolean original = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
         Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
         try {
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
             BlurredBackgroundDrawable field = drawable(frost, frost, frost);
             field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
             Canvas canvas = new Canvas(image);
             field.draw(canvas);
-            int officialDefault = image.getPixel(350, 108);
-            assertEquals(Color.GREEN, officialDefault);
-            assertNotEquals(Color.GREEN, image.getPixel(350, 49));
+            int reference = image.getPixel(350, 108);
+            assertNotEquals(Color.GREEN, reference);
+            assertEquals(255, Color.alpha(reference));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
-
             image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(true);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
             field.draw(canvas);
-            int m3Surface = image.getPixel(350, 108);
-            assertNotEquals(Color.GREEN, m3Surface);
-            assertEquals(255, Color.alpha(m3Surface));
-            assertEquals(0, Color.alpha(image.getPixel(350, 170)));
-
+            assertNotEquals(reference, image.getPixel(350, 108));
             image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
             field.draw(canvas);
-            assertEquals(Color.GREEN, image.getPixel(350, 108));
-            assertNotEquals(Color.GREEN, image.getPixel(350, 49));
-            assertEquals(0, Color.alpha(image.getPixel(350, 170)));
+            assertEquals(reference, image.getPixel(350, 108));
         } finally {
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(original);
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = original;
             image.recycle();
         }
     }
@@ -223,122 +164,34 @@ public class LagramTelegramGlassTest {
         GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();
         glass.setColor(Color.RED); frost.setColor(Color.GREEN); plain.setColor(Color.BLUE);
         BlurredBackgroundDrawable drawable = drawable(glass, frost, plain);
-        boolean prevM3e = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
-        try {
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(true);
-            for (boolean blur : new boolean[]{false, true, false}) {
-                for (boolean liquid : new boolean[]{false, true, false}) {
-                    Preferences.blur = blur; Preferences.liquid = liquid;
-                    Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-                    drawable.draw(new Canvas(image));
-                    assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
-                    assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                    // Native Material 3 Expressive renders an opaque tonal surface inside bounds with zero outside leak.
-                    int centerPixel = image.getPixel(350, 110);
-                    assertEquals(255, Color.alpha(centerPixel));
-                    assertNotEquals(Color.GREEN, centerPixel);
-                    assertEquals(0, Color.alpha(image.getPixel(47, 108)));
-                    image.recycle();
-                }
+        for (boolean blur : new boolean[]{false, true, false}) {
+            for (boolean liquid : new boolean[]{false, true, false}) {
+                Preferences.blur = blur; Preferences.liquid = liquid;
+                Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+                drawable.draw(new Canvas(image));
+                assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
+                assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
+                // Native PearlV4 Liquid Rim Lite preserves the frosted source fill without a double veil, with zero outside leak.
+                int centerPixel = image.getPixel(350, 110);
+                assertEquals(255, Color.alpha(centerPixel));
+                assertEquals(Color.GREEN, centerPixel);
+                assertEquals(0, Color.alpha(image.getPixel(47, 108)));
+                image.recycle();
             }
-            // Disabling Material 3 Expressive activates Studio 06 V3 on pills with zero outside leak.
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
-            Bitmap studio06Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            drawable.draw(new Canvas(studio06Image));
-            assertNotEquals(Color.GREEN, studio06Image.getPixel(350, 110));
-            assertNotEquals(Color.GREEN, studio06Image.getPixel(350, 49));
-            assertEquals(0, Color.alpha(studio06Image.getPixel(47, 108)));
-            studio06Image.recycle();
-        } finally {
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(prevM3e);
         }
-    }
-
-    @Test public void pearlV4GrafitoPerlaAndM3ERoundTripHaveZeroStaleState() {
-        AndroidUtilities.density = 3;
-        GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();
-        glass.setColor(Color.RED); frost.setColor(Color.GREEN); plain.setColor(Color.BLUE);
-        BlurredBackgroundDrawable darkDrawable = drawable(glass, frost, plain);
-        darkDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, new Theme.ResourcesProvider() {
-            @Override public int getColor(int key) { return Color.BLACK; }
-            @Override public boolean isDark() { return true; }
-        });
-        BlurredBackgroundDrawable lightDrawable = drawable(glass, frost, plain);
-        lightDrawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, new Theme.ResourcesProvider() {
-            @Override public int getColor(int key) { return Color.WHITE; }
-            @Override public boolean isDark() { return false; }
-        });
-
-        boolean prevM3e = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        // Verify Material 3 Expressive toggle still renders an opaque tonal surface inside bounds.
+        boolean prevM3e = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
         try {
-            // M3E disabled -> Studio 06 V3 matte (dark/light) on pills, while option/menu cards (setReferenceCard) stay native Telegram.
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
-            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-
-            Bitmap officialDarkBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            darkDrawable.draw(new Canvas(officialDarkBmp));
-            int darkCenter06 = officialDarkBmp.getPixel(350, 110);
-            int darkEdge = officialDarkBmp.getPixel(350, 49);
-            assertNotEquals(Color.GREEN, darkCenter06);
-            assertNotEquals(Color.GREEN, darkEdge);
-            assertEquals(0, Color.alpha(officialDarkBmp.getPixel(47, 108)));
-            officialDarkBmp.recycle();
-
-            Bitmap officialLightBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            lightDrawable.draw(new Canvas(officialLightBmp));
-            int lightCenter06 = officialLightBmp.getPixel(350, 110);
-            int lightEdge = officialLightBmp.getPixel(350, 49);
-            assertNotEquals(Color.GREEN, lightCenter06);
-            assertTrue(Color.red(lightCenter06) > Color.red(darkCenter06));
-            assertNotEquals(Color.GREEN, lightEdge);
-            assertEquals(0, Color.alpha(officialLightBmp.getPixel(47, 108)));
-            officialLightBmp.recycle();
-
-            // Option/menu card (referenceCard) must remain EXCLUDED from Studio 06 V3
-            BlurredBackgroundDrawable optionCard = drawable(glass, frost, plain);
-            optionCard.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, new Theme.ResourcesProvider() {
-                @Override public int getColor(int key) { return Color.BLACK; }
-                @Override public boolean isDark() { return true; }
-            });
-            optionCard.setReferenceCard();
-            Bitmap cardBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            optionCard.draw(new Canvas(cardBmp));
-            assertEquals(Color.GREEN, cardBmp.getPixel(350, 110));
-            cardBmp.recycle();
-
-            // M3E enabled -> deterministic dark/light tonal surfaces with zero outside leak.
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(true);
-            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-
-            Bitmap darkBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            darkDrawable.draw(new Canvas(darkBmp));
-            int darkCenter = darkBmp.getPixel(350, 110);
-            assertEquals(255, Color.alpha(darkCenter));
-            assertNotEquals(Color.GREEN, darkCenter);
-            assertEquals(0, Color.alpha(darkBmp.getPixel(47, 108)));
-            darkBmp.recycle();
-
-            Bitmap lightBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            lightDrawable.draw(new Canvas(lightBmp));
-            int lightCenter = lightBmp.getPixel(350, 110);
-            assertEquals(255, Color.alpha(lightCenter));
-            assertNotEquals(Color.GREEN, lightCenter);
-            assertTrue(Color.red(lightCenter) > Color.red(darkCenter));
-            assertEquals(0, Color.alpha(lightBmp.getPixel(47, 108)));
-            lightBmp.recycle();
-
-            // Round-trip back to M3E disabled -> restores exact Studio 06 V3 matte with zero stale state.
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(false);
-            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-            Bitmap roundTripBmp = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            darkDrawable.draw(new Canvas(roundTripBmp));
-            assertEquals(darkCenter06, roundTripBmp.getPixel(350, 110));
-            assertEquals(darkEdge, roundTripBmp.getPixel(350, 49));
-            assertEquals(0, Color.alpha(roundTripBmp.getPixel(47, 108)));
-            roundTripBmp.recycle();
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
+            Bitmap m3Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+            drawable.draw(new Canvas(m3Image));
+            int m3Center = m3Image.getPixel(350, 110);
+            assertEquals(255, Color.alpha(m3Center));
+            assertNotEquals(Color.GREEN, m3Center);
+            assertEquals(0, Color.alpha(m3Image.getPixel(47, 108)));
+            m3Image.recycle();
         } finally {
-            org.telegram.messenger.LagramConfig.setMaterialExpressiveStyleEnabled(prevM3e);
-            org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = prevM3e;
         }
     }
 

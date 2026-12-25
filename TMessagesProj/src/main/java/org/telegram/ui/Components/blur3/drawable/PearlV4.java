@@ -58,10 +58,6 @@ public final class PearlV4 {
         if (body == null || body.isEmpty() || opacity <= 0f) return;
         int width = Math.max(1, Math.round(body.width()));
         int height = Math.max(1, Math.round(body.height()));
-        localBounds.set(0, 0, width, height);
-        Studio06.fit(localBounds, AndroidUtilities.density, night, false, 0);
-        width = localBounds.width();
-        height = localBounds.height();
         int radPx = customRadius > 0f ? Math.max(2, Math.min(254, (Math.round(customRadius) + 1) & ~1)) : 0;
         long key = ((long) (width & 0xFFFF) << 40) | ((long) (height & 0xFFFF) << 24) | ((long) (radPx & 0xFFFF) << 1) | (night ? 1L : 0L);
         LagramReferenceGlass chip = chips.get(key);
@@ -72,7 +68,8 @@ public final class PearlV4 {
         }
         localBounds.set(0, 0, width, height);
         int save = canvas.save();
-        canvas.translate(body.centerX() - width * 0.5f, body.centerY() - height * 0.5f);
+        canvas.translate(body.left, body.top);
+        canvas.scale(body.width() / width, body.height() / height);
         chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night, Math.min(255, Math.round(255 * opacity)));
         canvas.restoreToCount(save);
         if (missing && chip.textureBytes() > 0) chips.put(key, chip);
@@ -460,12 +457,7 @@ public final class PearlV4 {
     }
 
     public void icon(AssetManager assets, Canvas c, int type, boolean dark, int w, int h) {
-        final boolean studio = LagramConfig.isPearlV4DefaultStyle();
-        int color = studio
-                ? (Studio06.lightInk(dark, type != STICKER, false) ? Color.WHITE : 0xff17191b)
-                : resolveIconColor(dark);
-        float fit = studio ? Studio06.iconScale(dark, type != STICKER, false) : 1f;
-        drawIcon(c, type, color, w, h, fit);
+        drawIcon(c, type, resolveIconColor(dark), w, h, 1f);
     }
 
     public void studioIcon(Canvas c,int type,boolean lightInk,int size) {
@@ -572,9 +564,8 @@ public final class PearlV4 {
             return;
         }
         ensureAdaptivePalette(0, night);
-        final int studioBody = Studio06.bodyColor(night, false);
-        fillPaint.setColor(studioBody);
-        fillPaint.setAlpha(Math.round(Math.min(235, Color.alpha(studioBody)) * clampedAlpha));
+        fillPaint.setColor(veilColor);
+        fillPaint.setAlpha(Math.round(Math.min(230, Color.alpha(veilColor) + 32) * clampedAlpha));
 
         tmpPath.rewind();
         tmpPath.addRoundRect(pillBody, cap, cap, Path.Direction.CW);

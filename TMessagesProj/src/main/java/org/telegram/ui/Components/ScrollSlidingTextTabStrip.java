@@ -776,7 +776,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             if (isM3Upd) {
                 tab.setTextColor(currentPosition == a ? m3Upd.onSecondaryContainer(isDarkUpd) : m3Upd.onSurface(isDarkUpd));
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                final boolean pearlLightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDarkUpd, false, false);
+                final boolean pearlLightInk = isDarkUpd;
                 tab.setTextColor(currentPosition == a ? m3Upd.m3Accent(pearlLightInk) : (pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24));
             } else {
                 tab.setTextColor(processColor(Theme.getColor(currentPosition == a ? activeTextColorKey : unactiveTextColorKey, resourcesProvider)));

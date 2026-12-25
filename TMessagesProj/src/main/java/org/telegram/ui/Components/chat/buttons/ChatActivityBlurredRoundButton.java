@@ -71,19 +71,6 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     @Override
     public void draw(@NonNull Canvas canvas) {
         backgroundDrawable.draw(canvas);
-        if (backgroundDrawable != null && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            boolean night = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            float s = org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(night, true, false);
-            if (Math.abs(s - 1f) > 0.005f) {
-                int save = canvas.save();
-                canvas.scale(s, s, getWidth() * 0.5f, getHeight() * 0.5f);
-                super.draw(canvas);
-                canvas.restoreToCount(save);
-                return;
-            }
-        }
         super.draw(canvas);
     }
 
@@ -132,9 +119,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
             boolean night = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            color = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                    ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(night, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
-                    : org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night);
+            color = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night);
         }
         appliedIconColor = color;
 
@@ -252,9 +237,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final int icon = backgroundDrawable != null
                 && (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
-                ? (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                        ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(night, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
-                        : org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night))
+                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night)
                 : color;
         if (imageView != null && icon != appliedIconColor) {
             setIconColor(color);

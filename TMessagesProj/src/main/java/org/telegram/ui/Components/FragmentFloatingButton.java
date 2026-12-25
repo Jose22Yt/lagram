@@ -145,14 +145,14 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             final int iconColor = isM3
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
-                            ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
+                            ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
                             : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
-            final float iconScale = isPearl ? org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, true, false) : 1f;
+            final float iconScale = 1f;
             imageView.setScaleX(iconScale);
             imageView.setScaleY(iconScale);
             progressView.setProgressColor(iconColor);
@@ -201,14 +201,14 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             final int iconColor = isM3
                     ? m3.onPrimaryContainer(isDark)
                     : (isPearl
-                            ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
+                            ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
                             : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
-            final float iconScale = isPearl ? org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, true, false) : 1f;
+            final float iconScale = 1f;
             imageView.setScaleX(iconScale);
             imageView.setScaleY(iconScale);
             progressView.setProgressColor(iconColor);

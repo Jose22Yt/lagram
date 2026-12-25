@@ -975,9 +975,6 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private LagramReferenceGlass referenceGlass;
     private boolean referencePanel;
-    private boolean studioComposer;
-    private final Rect studioBox = new Rect();
-    public void setStudioComposer(boolean value) { studioComposer=value; }
     private boolean referenceCard;
 
     public void setReferenceCard() {
@@ -1025,8 +1022,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean labEnabled() {
-        return (labTheme instanceof Studio06.Preview || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
-                && !referenceCard
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                 && labRole != 0
                 && colorProvider != null
                 && !boundProps.hasArrow()
@@ -1103,8 +1099,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean shouldHaveDisplayList() {
-        final boolean preview06 = labTheme instanceof Studio06.Preview;
-        if (!preview06 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return false;
         }
         return resolveImpl() == renderNodeImpl && renderNodeImpl != null;
@@ -1117,8 +1112,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
-        final boolean preview06 = labTheme instanceof Studio06.Preview;
-        if (!preview06 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return true;
         }
         return resolveImpl() != renderNodeImpl || renderNodeImpl == null || renderNodeImpl.hasDisplayList();
@@ -1126,8 +1120,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     public void updateDisplayList() {
         checkGlassSettings();
-        final boolean preview06 = labTheme instanceof Studio06.Preview;
-        final boolean needsRecord = boundProps.hasArrow() || preview06 || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        final boolean needsRecord = boundProps.hasArrow() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             renderNodeImpl.record();
         }
@@ -1189,8 +1182,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
 
-        final boolean preview06 = labTheme instanceof Studio06.Preview;
-        final boolean isM3EStyle = !preview06 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        final boolean isM3EStyle = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         if (isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkM3 = labTheme != null
                     ? labTheme.isDark()
@@ -1207,9 +1199,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // M3E returns above. Keep large panels, asymmetric shapes and arrows on their own path.
-        if (!isM3EStyle && !referenceCard && labEnabled() && !boundProps.body.isEmpty()
-                && (studioComposer || referencePanel || labRole == PearlV4.FIELD
+        // M3E returns above. PearlV4 (7235c08) applies across pills, orbs, panels, and option cards.
+        if (!isM3EStyle && labEnabled() && !boundProps.body.isEmpty()
+                && (referencePanel || referenceCard || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
                 || (boundProps.body.height() <= dp(68)
@@ -1217,11 +1209,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
             referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
-            boolean original=preview06 && ((Studio06.Preview)labTheme).original();
-            referenceGlass.setOriginal(original);
-            Rect box = studioBox;
-            box.set(boundProps.boundsWithPadding);
-            if(!referenceCard && !studioComposer) Studio06.fit(box,dpf2(1),night,original,boundProps.padding);
+            Rect box = boundProps.boundsWithPadding;
             boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
                     && getGlassSettings().isBlurEnabled && glassSource != null
                     && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
@@ -1241,7 +1229,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
         impl.draw(canvas, drawn);
-        if (!isM3EStyle && !preview06 && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkBorder = labTheme != null
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());

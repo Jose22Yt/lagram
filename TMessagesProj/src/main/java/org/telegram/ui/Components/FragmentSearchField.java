@@ -227,7 +227,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                             matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
                         }
                         matteBounds.set(l, t, r, b);
-                        org.telegram.ui.Components.blur3.drawable.Studio06.fit(matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, false, 0);
                         matte.drawMatte(canvas, matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, 255);
                     }
                 } else if (blurredBackgroundDrawable != null) {
@@ -360,7 +359,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             editText.setTextColor(m3OnSurface);
             editText.setCursorColor(m3Accent);
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            final boolean lightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false);
+            final boolean lightInk = isDark;
             final int studioText = lightInk ? 0xFFF1F5F9 : 0xFF1E293B;
             final int studioHint = lightInk ? 0xFFBBBCC3 : 0xFF565B5D;
             searchIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
@@ -379,9 +378,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             editText.setTextColor(nativeText);
             editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
         }
-        final float searchIconScale = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                ? Math.min(1f, org.telegram.ui.Components.blur3.drawable.Studio06.iconScale(isDark, false, false))
-                : 1f;
+        final float searchIconScale = 1f;
         searchIcon.setScaleX(searchIconScale);
         searchIcon.setScaleY(searchIconScale);
         closeIcon.setScaleX(searchIconScale);
@@ -392,7 +389,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
 
         final boolean isStudioSearch = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         final int extraStudioTint = isStudioSearch
-                ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false) ? 0xFFBBBCC3 : 0xFF565B5D)
+                ? (isDark ? 0xFFBBBCC3 : 0xFF565B5D)
                 : 0;
         for (int i = 0, N = additionalIconsLayout.getChildCount(); i < N; i++) {
             final View view = additionalIconsLayout.getChildAt(i);

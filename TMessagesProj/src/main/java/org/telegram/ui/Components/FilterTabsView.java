@@ -656,7 +656,7 @@ public class FilterTabsView extends FrameLayout {
                 activeTabInk = Theme.getColor(activeTextColorKey, resourcesProvider);
                 idleTabInk = Theme.getColor(unactiveTextColorKey, resourcesProvider);
             } else if (isPearlFolder && isLagramFilledPill) {
-                final boolean pearlLightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDarkM3, false, false);
+                final boolean pearlLightInk = isDarkM3;
                 activeTabInk = m3.m3Accent(pearlLightInk);
                 idleTabInk = pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24;
             } else {
