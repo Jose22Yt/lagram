@@ -14334,7 +14334,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final int iconColor = isM3
                     ? m3.onSurface(isDark)
                     : (isPearl
-                            ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                            ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, true, false) ? 0xFFF1F5F9 : 0xFF1E293B)
                             : Theme.getColor(Theme.key_actionBarDefaultIcon, resourceProvider));
             final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (isM3 ? 0xA5A5 : (isPearl ? 0x5A5A : 0x3C3C));
             final boolean expectedBgAttached = isPearl ? (optionsItemBlurredBackground != null ? optionsItem.getBackground() == optionsItemBlurredBackground : (optionsItem.getBackground() != null && optionsItem.getBackground() != optionsItemSolidCircleBackground)) : (optionsItem.getBackground() == optionsItemSolidCircleBackground);

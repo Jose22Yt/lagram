@@ -65,7 +65,7 @@ public class LagramHeaderSearchPillView extends LinearLayout {
     private int lastContentColor = 0;
     private int lastBgColor = 0;
     private boolean lastIsDark;
-    private boolean lastIsPearl;
+    private int lastStyleMode = -1;
     private boolean hasStyledOnce;
 
     public LagramHeaderSearchPillView(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -174,21 +174,21 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         final int contentColor = isM3
                 ? m3.onSurfaceVariant(isDark)
                 : (isPearl
-                        ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                        ? (org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false) ? 0xFFF1F5F9 : 0xFF1E293B)
                         : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
 
-        final boolean styleFlag = isM3 || !isPearl;
+        final int styleMode = isM3 ? 2 : (isPearl ? 1 : 0);
         if (hasStyledOnce
                 && surfaceColor == lastSurfaceColor
                 && contentColor == lastContentColor
                 && bgColor == lastBgColor
                 && isDark == lastIsDark
-                && styleFlag == lastIsPearl) {
+                && styleMode == lastStyleMode) {
             return;
         }
         hasStyledOnce = true;
         lastIsDark = isDark;
-        lastIsPearl = styleFlag;
+        lastStyleMode = styleMode;
         lastBgColor = bgColor;
         lastSurfaceColor = surfaceColor;
 
@@ -205,6 +205,9 @@ public class LagramHeaderSearchPillView extends LinearLayout {
         if (getBackground() != desired) {
             setBackground(desired);
             setPadding(dp(13), 0, dp(14), 0);
+        }
+        if (searchGlass != null) {
+            searchGlass.updateColors();
         }
         if (getBackground() != null) {
             getBackground().setAlpha(suppressBackgroundDraw ? 0 : 255);

@@ -258,7 +258,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         }
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
-        drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         setBlurredBackgroundVisibility(1f);
     }
 
@@ -359,6 +358,16 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             editText.setHintTextColor(m3OnSurfaceVariant);
             editText.setTextColor(m3OnSurface);
             editText.setCursorColor(m3Accent);
+        } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final boolean lightInk = org.telegram.ui.Components.blur3.drawable.Studio06.lightInk(isDark, false, false);
+            final int studioText = lightInk ? 0xFFF1F5F9 : 0xFF1E293B;
+            final int studioHint = lightInk ? 0xFFBBBCC3 : 0xFF565B5D;
+            searchIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
+            closeIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
+            closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
+            editText.setHintTextColor(studioHint);
+            editText.setTextColor(studioText);
+            editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
         } else {
             final int nativeText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
             final int nativeHint = getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.55f);

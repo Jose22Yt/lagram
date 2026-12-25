@@ -66,6 +66,7 @@ public final class Studio06Activity extends BaseFragment {
     private StudioChatPreview chat;
     private SharedPreferences profiles;
     private String pendingExport;
+    private SeekBar tintMixBar;
 
     @Override public boolean onFragmentCreate(){
         if(!super.onFragmentCreate())return false;
@@ -191,6 +192,7 @@ public final class Studio06Activity extends BaseFragment {
     private void rebuild(){
         tools();
         controls.removeAllViews();
+        tintMixBar=null;
         scroll.scrollTo(0,0);
         if(LagramConfig.materialExpressiveStyleEnabled){
             button(row(controls),getString(R.string.Studio06Active),true,()->{
@@ -259,10 +261,14 @@ public final class Studio06Activity extends BaseFragment {
         button(scopeRow, getString(R.string.Studio06ScopeSlot), !applyBoth, () -> { applyBoth = false; rebuild(); });
         button(scopeRow, getString(R.string.Studio06ScopeBoth), applyBoth, () -> { applyBoth = true; rebuild(); });
         button(scopeRow, getString(R.string.Studio06NeutralGraphite), false, () -> {
-            Studio06.set(dark, ball, GRAPHITE_TEMP, 0);
-            Studio06.set(dark, ball, BODY_DEPTH, 0);
-            Studio06.set(dark, ball, EDGE_TONE, 0);
-            Studio06.set(dark, ball, TINT_MIX, 0);
+            boolean[] targets = applyBoth ? new boolean[]{false, true} : new boolean[]{ball};
+            for (boolean isOrb : targets) {
+                Studio06.set(dark, isOrb, GRAPHITE_TEMP, 0);
+                Studio06.set(dark, isOrb, BODY_DEPTH, 0);
+                Studio06.set(dark, isOrb, EDGE_TONE, 0);
+                Studio06.set(dark, isOrb, TINT_MIX, 0);
+                Studio06.set(dark, isOrb, TINT_COLOR, initial(dark, TINT_COLOR));
+            }
             modified();
             saveNow();
             rebuild();
@@ -275,6 +281,7 @@ public final class Studio06Activity extends BaseFragment {
                 boolean active = get(dark, ball, TONE) == preset[1]
                         && get(dark, ball, GRAPHITE_TEMP) == preset[4]
                         && get(dark, ball, BODY_DEPTH) == preset[5]
+                        && get(dark, ball, EDGE_TONE) == preset[6]
                         && get(dark, ball, TINT_MIX) == preset[7];
                 button(line, getString(preset[0]), active, () -> applyGraphitePreset(preset));
             }
@@ -314,6 +321,14 @@ public final class Studio06Activity extends BaseFragment {
                 public void onProgressChanged(SeekBar b,int pos,boolean user){
                     int color=(get(dark,ball,key)&~(255<<shift))|(pos<<shift);
                     Studio06.set(dark,ball,key,color);
+                    if(tab==0 && applyBoth) Studio06.set(dark,!ball,key,color);
+                    if(user && key==TINT_COLOR && get(dark,ball,TINT_MIX)==0){
+                        if(tintMixBar!=null) tintMixBar.setProgress(20-min(TINT_MIX));
+                        else {
+                            Studio06.set(dark,ball,TINT_MIX,20);
+                            if(applyBoth) Studio06.set(dark,!ball,TINT_MIX,20);
+                        }
+                    }
                     show.run();
                     modified();
                 }
@@ -325,16 +340,20 @@ public final class Studio06Activity extends BaseFragment {
         reset.setGravity(Gravity.CENTER);
         reset.setContentDescription(getString(R.string.Studio06Reset)+" "+label.getText());
         line.addView(reset,new LinearLayout.LayoutParams(dp(44),dp(40)));
-        reset.setOnClickListener(v->{for(SeekBar bar:bars)bar.setProgress(255);});
+        reset.setOnClickListener(v->{
+            int init=initial(dark,key);
+            for(int i=0;i<3;i++) bars[i].setProgress((init>>(16-8*i))&255);
+        });
     }
     private void slider(int k){
         LinearLayout line=row(controls);
         String name=getString(names[k]);
         line.addView(text(name,ink,15),new LinearLayout.LayoutParams(0,-2,1));
-        String suffix=k==TOP||k==BOTTOM?"°":k==TONE?"":k==HEIGHT||k==SIZE||k==GAP||k==UPINSET||k==DOWNINSET?" px":"%";
+        String suffix=k==TOP||k==BOTTOM?"°":k==TONE||k==GRAPHITE_TEMP||k==BODY_DEPTH||k==EDGE_TONE?"":k==HEIGHT||k==SIZE||k==GAP||k==UPINSET||k==DOWNINSET?" px":"%";
         TextView value=text(get(dark,ball,k)+suffix,accent,14);
         line.addView(value);
         SeekBar bar=new SeekBar(root.getContext());
+        if(k==TINT_MIX) tintMixBar=bar;
         bar.setContentDescription(name);
         bar.setMax(max(k)-min(k));bar.setProgress(get(dark,ball,k)-min(k));
         bar.setProgressTintList(ColorStateList.valueOf(accent));
@@ -348,8 +367,9 @@ public final class Studio06Activity extends BaseFragment {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             @Override public void onProgressChanged(SeekBar b,int pos,boolean user){
                 int number=pos+min(k);
-                if(number==get(dark,ball,k))return;
+                if(number==get(dark,ball,k) && !(tab==0 && applyBoth && number!=get(dark,!ball,k)))return;
                 Studio06.set(dark,ball,k,number);
+                if(tab==0 && applyBoth) Studio06.set(dark,!ball,k,number);
                 value.setText(number+suffix);
                 modified();
             }
