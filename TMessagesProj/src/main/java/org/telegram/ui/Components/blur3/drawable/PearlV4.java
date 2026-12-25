@@ -51,6 +51,10 @@ public final class PearlV4 {
             };
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity) {
+        drawChip(canvas, body, night, opacity, 0f);
+    }
+
+    public void drawChip(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
         if (body == null || body.isEmpty() || opacity <= 0f) return;
         int width = Math.max(1, Math.round(body.width()));
         int height = Math.max(1, Math.round(body.height()));
@@ -58,10 +62,14 @@ public final class PearlV4 {
         Studio06.fit(localBounds, AndroidUtilities.density, night, false, 0);
         width = localBounds.width();
         height = localBounds.height();
-        long key = ((long) width << 32) | ((long) height << 1) | (night ? 1L : 0L);
+        int radPx = customRadius > 0f ? Math.max(2, Math.min(254, (Math.round(customRadius) + 1) & ~1)) : 0;
+        long key = ((long) (width & 0xFFFF) << 40) | ((long) (height & 0xFFFF) << 24) | ((long) (radPx & 0xFFFF) << 1) | (night ? 1L : 0L);
         LagramReferenceGlass chip = chips.get(key);
         boolean missing = chip == null;
-        if (missing) chip = new LagramReferenceGlass();
+        if (missing) {
+            chip = new LagramReferenceGlass();
+            if (radPx > 0) chip.setCardRadius(radPx);
+        }
         localBounds.set(0, 0, width, height);
         int save = canvas.save();
         canvas.translate(body.centerX() - width * 0.5f, body.centerY() - height * 0.5f);
