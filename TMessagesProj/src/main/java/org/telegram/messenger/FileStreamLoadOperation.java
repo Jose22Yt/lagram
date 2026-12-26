@@ -48,9 +48,9 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
     private long bytesRemaining;
     private long bytesTransferred;
     private long requestedLength;
-    private boolean opened;
+    private volatile boolean opened;
     private long currentOffset;
-    private CountDownLatch countDownLatch;
+    private volatile CountDownLatch countDownLatch;
     private RandomAccessFile file;
     private TLRPC.Document document;
     private Object parentObject;
@@ -179,7 +179,8 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                 while ((availableLength == 0 && opened) || file == null) {
                     availableLength = (int) loadOperation.getDownloadedLengthFromOffset(currentOffset, readLength)[0];
                     if (availableLength == 0) {
-                        countDownLatch = new CountDownLatch(1);
+                        final CountDownLatch latch = new CountDownLatch(1);
+                        countDownLatch = latch;
                         FileLoadOperation loadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, null, parentObject, currentOffset, false, getCurrentPriority());
                         if (this.loadOperation != loadOperation) {
 //                            FileLog.e("FileStreamLoadOperation " + document.id + " read: changed operation!");
@@ -187,8 +188,12 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                             this.loadOperation = loadOperation;
                         }
 //                        FileLog.e("FileStreamLoadOperation " + document.id + " read sleeping.... Zzz");
-                        if (countDownLatch != null) {
-                            countDownLatch.await();
+                        if (opened && countDownLatch == latch) {
+                            latch.await();
+                            if (countDownLatch == latch) {
+                                countDownLatch = null;
+                            }
+                        } else if (countDownLatch == latch) {
                             countDownLatch = null;
                         }
                     }
@@ -220,6 +225,13 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                                     }
                                 }
                             } catch (Throwable e) {
+                                if (file != null) {
+                                    try {
+                                        file.close();
+                                    } catch (Throwable ignore) {
+                                    }
+                                    file = null;
+                                }
                                 if (loadOperation.isFinished() && !currentFile.exists()) {
                                     FileLoader.getInstance(currentAccount).cancelLoadFile(loadOperation.getFileName());
                                     FileLoadOperation newLoadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, null, parentObject, currentOffset, false, getCurrentPriority());
@@ -263,7 +275,9 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
 
     @Override
     public void close() {
-        FileLog.e("FileStreamLoadOperation " + document.id + " close me=" + this);
+        if (BuildVars.LOGS_ENABLED) {
+            FileLog.e("FileStreamLoadOperation " + document.id + " close me=" + this);
+        }
         if (loadOperation != null) {
             loadOperation.removeStreamListener(this);
         }
@@ -281,10 +295,11 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
             opened = false;
             transferEnded();
         }
-        if (countDownLatch != null) {
+        CountDownLatch latch = countDownLatch;
+        countDownLatch = null;
+        if (latch != null) {
          //   FileLog.d("FileStreamLoadOperation count down");
-            countDownLatch.countDown();
-            countDownLatch = null;
+            latch.countDown();
         }
     }
 

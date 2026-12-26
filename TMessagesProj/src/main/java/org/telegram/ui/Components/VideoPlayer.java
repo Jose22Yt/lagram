@@ -278,7 +278,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
             player = builder.build();
             player.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .setContentType(audioContentType)
                 .build(), false);
 
             player.addAnalyticsListener(this);
@@ -1643,6 +1643,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
 
+    private int audioContentType = C.AUDIO_CONTENT_TYPE_MOVIE;
     private boolean handleAudioFocus = false;
     public void handleAudioFocus(boolean handleAudioFocus) {
         this.handleAudioFocus = handleAudioFocus;
@@ -1651,11 +1652,26 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         }
     }
 
+    public void setAudioContentType(int contentType) {
+        if (this.audioContentType == contentType) {
+            return;
+        }
+        this.audioContentType = contentType;
+        if (player != null) {
+            AudioAttributes current = player.getAudioAttributes();
+            int usage = current != null ? current.usage : C.USAGE_MEDIA;
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(usage)
+                .setContentType(usage == C.USAGE_VOICE_COMMUNICATION ? C.AUDIO_CONTENT_TYPE_SPEECH : contentType)
+                .build(), handleAudioFocus);
+        }
+    }
+
     public void setStreamType(int type) {
         if (player != null) {
             player.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(type == AudioManager.STREAM_VOICE_CALL ? C.USAGE_VOICE_COMMUNICATION : C.USAGE_MEDIA)
-                .setContentType(type == AudioManager.STREAM_VOICE_CALL ? C.AUDIO_CONTENT_TYPE_SPEECH : C.AUDIO_CONTENT_TYPE_MOVIE)
+                .setContentType(type == AudioManager.STREAM_VOICE_CALL ? C.AUDIO_CONTENT_TYPE_SPEECH : audioContentType)
                 .build(), handleAudioFocus);
         }
         if (audioPlayer != null) {

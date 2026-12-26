@@ -40,7 +40,9 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
@@ -1119,6 +1121,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     private int hasAudioFocus;
     private boolean hasRecordAudioFocus;
+    private Object audioFocusRequest;
+    private Object recordAudioFocusRequest;
     private boolean callInProgress;
     private int audioFocus = AUDIO_NO_FOCUS_NO_DUCK;
     private boolean resumeAudioOnFocusGain;
@@ -1244,8 +1248,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private SendMessageChatArguments recordSendMessageChatArguments;
     public short[] recordSamples = new short[1024];
     public long samplesCount;
-
-    private final Object sync = new Object();
 
     private ArrayList<ByteBuffer> recordBuffers = new ArrayList<>();
     private ByteBuffer fileBuffer;
@@ -1640,56 +1642,54 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             progressTimer.schedule(new TimerTask() {
                 @Override
                 public void run() {
-                    synchronized (sync) {
-                        AndroidUtilities.runOnUIThread(() -> {
-                            if ((audioPlayer != null || videoPlayer != null) && !isPaused) {
-                                try {
-                                    long duration;
-                                    long progress;
-                                    float value;
-                                    float bufferedValue;
-                                    if (videoPlayer != null) {
-                                        duration = videoPlayer.getDuration();
-                                        progress = videoPlayer.getCurrentPosition();
-                                        if (progress < 0 || duration <= 0) {
-                                            return;
-                                        }
-                                        bufferedValue = videoPlayer.getBufferedPosition() / (float) duration;
-                                        value = progress / (float) duration;
-                                        if (value >= 1) {
-                                            return;
-                                        }
-                                    } else {
-                                        duration = audioPlayer.getDuration();
-                                        progress = audioPlayer.getCurrentPosition();
-                                        value = duration >= 0 ? (progress / (float) duration) : 0.0f;
-                                        bufferedValue = audioPlayer.getBufferedPosition() / (float) duration;
-                                        if (duration == C.TIME_UNSET || progress < 0 || seekToProgressPending != 0) {
-                                            return;
-                                        }
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if ((audioPlayer != null || videoPlayer != null) && !isPaused) {
+                            try {
+                                long duration;
+                                long progress;
+                                float value;
+                                float bufferedValue;
+                                if (videoPlayer != null) {
+                                    duration = videoPlayer.getDuration();
+                                    progress = videoPlayer.getCurrentPosition();
+                                    if (progress < 0 || duration <= 0) {
+                                        return;
                                     }
-                                    lastProgress = progress;
-                                    currentPlayingMessageObject.audioPlayerDuration = (int) (duration / 1000);
-                                    currentPlayingMessageObject.audioProgress = value;
-                                    currentPlayingMessageObject.audioProgressSec = (int) (lastProgress / 1000);
-                                    currentPlayingMessageObject.audioPositionMs = lastProgress;
-                                    currentPlayingMessageObject.audioDurationMs = duration;
-                                    currentPlayingMessageObject.bufferedProgress = bufferedValue;
-                                    if (value >= 0 && shouldSavePositionForCurrentAudio != null && SystemClock.elapsedRealtime() - lastSaveTime >= 1000) {
-                                        final String saveFor = shouldSavePositionForCurrentAudio;
-                                        lastSaveTime = SystemClock.elapsedRealtime();
-                                        Utilities.globalQueue.postRunnable(() -> {
-                                            SharedPreferences.Editor editor = ApplicationLoader.applicationContext.getSharedPreferences("media_saved_pos", Activity.MODE_PRIVATE).edit();
-                                            editor.putFloat(saveFor, value).apply();
-                                        });
+                                    bufferedValue = videoPlayer.getBufferedPosition() / (float) duration;
+                                    value = progress / (float) duration;
+                                    if (value >= 1) {
+                                        return;
                                     }
-                                    NotificationCenter.getInstance(currentPlayingMessageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, currentPlayingMessageObject.getId(), value);
-                                } catch (Exception e) {
-                                    FileLog.e(e);
+                                } else {
+                                    duration = audioPlayer.getDuration();
+                                    progress = audioPlayer.getCurrentPosition();
+                                    value = duration >= 0 ? (progress / (float) duration) : 0.0f;
+                                    bufferedValue = audioPlayer.getBufferedPosition() / (float) duration;
+                                    if (duration == C.TIME_UNSET || progress < 0 || seekToProgressPending != 0) {
+                                        return;
+                                    }
                                 }
+                                lastProgress = progress;
+                                currentPlayingMessageObject.audioPlayerDuration = (int) (duration / 1000);
+                                currentPlayingMessageObject.audioProgress = value;
+                                currentPlayingMessageObject.audioProgressSec = (int) (lastProgress / 1000);
+                                currentPlayingMessageObject.audioPositionMs = lastProgress;
+                                currentPlayingMessageObject.audioDurationMs = duration;
+                                currentPlayingMessageObject.bufferedProgress = bufferedValue;
+                                if (value >= 0 && shouldSavePositionForCurrentAudio != null && SystemClock.elapsedRealtime() - lastSaveTime >= 1000) {
+                                    final String saveFor = shouldSavePositionForCurrentAudio;
+                                    lastSaveTime = SystemClock.elapsedRealtime();
+                                    Utilities.globalQueue.postRunnable(() -> {
+                                        SharedPreferences.Editor editor = ApplicationLoader.applicationContext.getSharedPreferences("media_saved_pos", Activity.MODE_PRIVATE).edit();
+                                        editor.putFloat(saveFor, value).apply();
+                                    });
+                                }
+                                NotificationCenter.getInstance(currentPlayingMessageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, currentPlayingMessageObject.getId(), value);
+                            } catch (Exception e) {
+                                FileLog.e(e);
                             }
-                        });
-                    }
+                        }
+                    });
                 }
             }, 0, 17);
         }
@@ -2601,7 +2601,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             playingMessageObject = null;
             downloadingCurrentMessage = false;
             if (notify) {
-                NotificationsController.audioManager.abandonAudioFocus(this);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                    NotificationsController.audioManager.abandonAudioFocusRequest((AudioFocusRequest) audioFocusRequest);
+                    audioFocusRequest = null;
+                } else {
+                    NotificationsController.audioManager.abandonAudioFocus(this);
+                }
                 hasAudioFocus = 0;
                 int index = -1;
                 if (voiceMessagesPlaylist != null) {
@@ -3226,10 +3231,30 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (hasAudioFocus != neededAudioFocus) {
             hasAudioFocus = neededAudioFocus;
             int result;
-            if (neededAudioFocus == 3) {
-                result = NotificationsController.audioManager.requestAudioFocus(this, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest != null) {
+                    NotificationsController.audioManager.abandonAudioFocusRequest((AudioFocusRequest) audioFocusRequest);
+                }
+                int gain = neededAudioFocus == 2 && !SharedConfig.pauseMusicOnMedia
+                        ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                        : AudioManager.AUDIOFOCUS_GAIN;
+                int usage = neededAudioFocus == 3 ? AudioAttributes.USAGE_VOICE_COMMUNICATION : AudioAttributes.USAGE_MEDIA;
+                int contentType = neededAudioFocus == 1 ? AudioAttributes.CONTENT_TYPE_MUSIC : AudioAttributes.CONTENT_TYPE_SPEECH;
+                AudioFocusRequest request = new AudioFocusRequest.Builder(gain)
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(usage)
+                                .setContentType(contentType)
+                                .build())
+                        .setOnAudioFocusChangeListener(this)
+                        .build();
+                audioFocusRequest = request;
+                result = NotificationsController.audioManager.requestAudioFocus(request);
             } else {
-                result = NotificationsController.audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, neededAudioFocus == 2 && !SharedConfig.pauseMusicOnMedia ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK : AudioManager.AUDIOFOCUS_GAIN);
+                if (neededAudioFocus == 3) {
+                    result = NotificationsController.audioManager.requestAudioFocus(this, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN);
+                } else {
+                    result = NotificationsController.audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, neededAudioFocus == 2 && !SharedConfig.pauseMusicOnMedia ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK : AudioManager.AUDIOFOCUS_GAIN);
+                }
             }
             if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 audioFocus = AUDIO_FOCUSED;
@@ -3928,6 +3953,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             closeRoundPip();
             try {
                 audioPlayer = new VideoPlayer();
+                audioPlayer.setAudioContentType(messageObject.isVoice() ? C.AUDIO_CONTENT_TYPE_SPEECH : C.AUDIO_CONTENT_TYPE_MUSIC);
                 int tag = ++playerNum;
                 audioPlayer.setDelegate(new VideoPlayer.VideoPlayerDelegate() {
                     @Override
@@ -4541,14 +4567,32 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     public void requestRecordAudioFocus(boolean request) {
         if (request) {
             if (!hasRecordAudioFocus && SharedConfig.pauseMusicOnRecord) {
-                int result = NotificationsController.audioManager.requestAudioFocus(audioRecordFocusChangedListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                int result;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AudioFocusRequest focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build())
+                            .setOnAudioFocusChangeListener(audioRecordFocusChangedListener)
+                            .build();
+                    recordAudioFocusRequest = focusRequest;
+                    result = NotificationsController.audioManager.requestAudioFocus(focusRequest);
+                } else {
+                    result = NotificationsController.audioManager.requestAudioFocus(audioRecordFocusChangedListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                }
                 if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                     hasRecordAudioFocus = true;
                 }
             }
         } else {
             if (hasRecordAudioFocus) {
-                NotificationsController.audioManager.abandonAudioFocus(audioRecordFocusChangedListener);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && recordAudioFocusRequest != null) {
+                    NotificationsController.audioManager.abandonAudioFocusRequest((AudioFocusRequest) recordAudioFocusRequest);
+                    recordAudioFocusRequest = null;
+                } else {
+                    NotificationsController.audioManager.abandonAudioFocus(audioRecordFocusChangedListener);
+                }
                 hasRecordAudioFocus = false;
             }
         }

@@ -785,6 +785,9 @@ public class FileLoadOperation {
     }
 
     protected long[] getDownloadedLengthFromOffset(final long offset, final long length) {
+        if (state == stateFinished) {
+            return new long[]{length, 1};
+        }
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         final long[] result = new long[2];
         Utilities.stageQueue.postRunnable(() -> {
@@ -820,7 +823,9 @@ public class FileLoadOperation {
             if (streamListeners == null) {
                 return;
             }
-            FileLog.e("FileLoadOperation " + getFileName() + " removing stream listener " + operation);
+            if (BuildVars.LOGS_ENABLED) {
+                FileLog.e("FileLoadOperation " + getFileName() + " removing stream listener " + operation);
+            }
             streamListeners.remove(operation);
 //            if (!isStory && streamListeners.isEmpty()) {
 //                Utilities.stageQueue.cancelRunnable(cancelAfterNoStreamListeners);
@@ -952,7 +957,9 @@ public class FileLoadOperation {
                 }
                 if (!streamListeners.contains(stream)) {
                     streamListeners.add(stream);
-                    FileLog.e("FileLoadOperation " + getFileName() + " start, adding stream " + stream);
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.e("FileLoadOperation " + getFileName() + " start, adding stream " + stream);
+                    }
                 }
                 if (!streamListeners.isEmpty()) {
                     Utilities.stageQueue.cancelRunnable(cancelAfterNoStreamListeners);

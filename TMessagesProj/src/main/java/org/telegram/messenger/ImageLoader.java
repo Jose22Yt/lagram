@@ -836,12 +836,8 @@ public class ImageLoader {
                         originalBitmap = scaledBitmap;
                     }
                 }
-                FileOutputStream stream = new FileOutputStream(thumbFile);
-                originalBitmap.compress(Bitmap.CompressFormat.JPEG, info.big ? 83 : 60, stream);
-                try {
-                    stream.close();
-                } catch (Exception e) {
-                    FileLog.e(e);
+                try (FileOutputStream stream = new FileOutputStream(thumbFile)) {
+                    originalBitmap.compress(Bitmap.CompressFormat.JPEG, info.big ? 83 : 60, stream);
                 }
                 final BitmapDrawable bitmapDrawable = new BitmapDrawable(originalBitmap);
                 final ArrayList<ImageReceiver> finalImageReceiverArray = new ArrayList<>(info.imageReceiverArray);
@@ -1312,14 +1308,11 @@ public class ImageLoader {
                                         BitmapFactory.decodeByteArray(data, offset, len, opts);
                                     }
                                 } else {
-                                    FileInputStream is;
-                                    if (inEncryptedFile) {
-                                        is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
-                                    } else {
-                                        is = new FileInputStream(cacheFileFinal);
+                                    try (FileInputStream is = inEncryptedFile
+                                            ? new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath)
+                                            : new FileInputStream(cacheFileFinal)) {
+                                        BitmapFactory.decodeStream(is, null, opts);
                                     }
-                                    BitmapFactory.decodeStream(is, null, opts);
-                                    is.close();
                                 }
                             }
 
@@ -1348,9 +1341,9 @@ public class ImageLoader {
                     } else if (mediaThumbPath != null) {
                         opts.inJustDecodeBounds = true;
                         opts.inPreferredConfig = force8888 ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565;
-                        FileInputStream is = new FileInputStream(cacheFileFinal);
-                        image = BitmapFactory.decodeStream(is, null, opts);
-                        is.close();
+                        try (FileInputStream is = new FileInputStream(cacheFileFinal)) {
+                            image = BitmapFactory.decodeStream(is, null, opts);
+                        }
                         int photoW2 = opts.outWidth;
                         int photoH2 = opts.outHeight;
                         opts.inJustDecodeBounds = false;
@@ -1416,14 +1409,11 @@ public class ImageLoader {
                                 image = BitmapFactory.decodeByteArray(data, offset, len, opts);
                             }
                         } else {
-                            FileInputStream is;
-                            if (inEncryptedFile) {
-                                is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
-                            } else {
-                                is = new FileInputStream(cacheFileFinal);
+                            try (FileInputStream is = inEncryptedFile
+                                    ? new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath)
+                                    : new FileInputStream(cacheFileFinal)) {
+                                image = BitmapFactory.decodeStream(is, null, opts);
                             }
-                            image = BitmapFactory.decodeStream(is, null, opts);
-                            is.close();
                         }
 
                         if (image == null) {
@@ -1515,31 +1505,40 @@ public class ImageLoader {
                         }
                         if (image == null) {
                             if (image == null) {
-                                FileInputStream is;
-                                if (secureDocumentKey != null) {
-                                    is = new EncryptedFileInputStream(cacheFileFinal, secureDocumentKey);
-                                } else if (inEncryptedFile) {
-                                    is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
-                                } else {
-                                    is = new FileInputStream(cacheFileFinal);
-                                }
-                                if (cacheImage.imageLocation.document instanceof TLRPC.TL_document || cacheImage.filter != null && cacheImage.filter.contains("exif")) {
-                                    Pair<Integer, Integer> orientationValues = AndroidUtilities.getImageOrientation(is);
-                                    orientation = orientationValues.first;
-                                    invert = orientationValues.second;
-                                    if (secureDocumentKey != null || cacheImage.encryptionKeyPath != null) {
-                                        is.close();
-                                        if (secureDocumentKey != null) {
-                                            is = new EncryptedFileInputStream(cacheFileFinal, secureDocumentKey);
-                                        } else if (inEncryptedFile) {
-                                            is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
-                                        }
+                                FileInputStream is = null;
+                                try {
+                                    if (secureDocumentKey != null) {
+                                        is = new EncryptedFileInputStream(cacheFileFinal, secureDocumentKey);
+                                    } else if (inEncryptedFile) {
+                                        is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
                                     } else {
-                                        is.getChannel().position(0);
+                                        is = new FileInputStream(cacheFileFinal);
+                                    }
+                                    if (cacheImage.imageLocation.document instanceof TLRPC.TL_document || cacheImage.filter != null && cacheImage.filter.contains("exif")) {
+                                        Pair<Integer, Integer> orientationValues = AndroidUtilities.getImageOrientation(is);
+                                        orientation = orientationValues.first;
+                                        invert = orientationValues.second;
+                                        if (secureDocumentKey != null || inEncryptedFile) {
+                                            is.close();
+                                            is = null;
+                                            if (secureDocumentKey != null) {
+                                                is = new EncryptedFileInputStream(cacheFileFinal, secureDocumentKey);
+                                            } else {
+                                                is = new EncryptedFileInputStream(cacheFileFinal, cacheImage.encryptionKeyPath);
+                                            }
+                                        } else {
+                                            is.getChannel().position(0);
+                                        }
+                                    }
+                                    image = BitmapFactory.decodeStream(is, null, opts);
+                                } finally {
+                                    if (is != null) {
+                                        try {
+                                            is.close();
+                                        } catch (Throwable ignore) {
+                                        }
                                     }
                                 }
-                                image = BitmapFactory.decodeStream(is, null, opts);
-                                is.close();
                             }
 
                             if (image == null && (secureDocumentKey != null || inEncryptedFile)) {
@@ -1793,7 +1792,12 @@ public class ImageLoader {
                 }
                 final Drawable toSetFinal = toSet;
                 final String decrementKetFinal = decrementKey;
-                imageLoadQueue.postRunnable(() -> cacheImage.setImageAndClear(toSetFinal, decrementKetFinal), cacheImage.priority);
+                final Runnable finishRunnable = () -> cacheImage.setImageAndClear(toSetFinal, decrementKetFinal);
+                if (cacheImage.priority > 0) {
+                    imageLoadQueue.postToFrontRunnable(finishRunnable);
+                } else {
+                    imageLoadQueue.postRunnable(finishRunnable);
+                }
             });
         }
 
@@ -3408,7 +3412,11 @@ public class ImageLoader {
                 }
             }
         };
-        imageLoadQueue.postRunnable(loadOperationRunnable, imageReceiver.getFileLoadingPriority() == FileLoader.PRIORITY_LOW ? 0 : 1);
+        if (imageReceiver.getFileLoadingPriority() == FileLoader.PRIORITY_LOW) {
+            imageLoadQueue.postRunnable(loadOperationRunnable);
+        } else {
+            imageLoadQueue.postToFrontRunnable(loadOperationRunnable);
+        }
         imageReceiver.addLoadingImageRunnable(loadOperationRunnable);
     }
 
@@ -4364,12 +4372,12 @@ public class ImageLoader {
 //        if (compressFormat == Bitmap.CompressFormat.JPEG && progressive && BuildVars.DEBUG_VERSION) {
 //            photoSize.size = Utilities.saveProgressiveJpeg(scaledBitmap, scaledBitmap.getWidth(), scaledBitmap.getHeight(), scaledBitmap.getRowBytes(), quality, cacheFile.getAbsolutePath());
 //        } else {
-        FileOutputStream stream = new FileOutputStream(cacheFile);
-        scaledBitmap.compress(compressFormat, quality, stream);
-        if (!cache) {
-            photoSize.size = (int) stream.getChannel().size();
+        try (FileOutputStream stream = new FileOutputStream(cacheFile)) {
+            scaledBitmap.compress(compressFormat, quality, stream);
+            if (!cache) {
+                photoSize.size = (int) stream.getChannel().size();
+            }
         }
-        stream.close();
         // }
         if (cache) {
             ByteArrayOutputStream stream2 = new ByteArrayOutputStream();

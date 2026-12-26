@@ -646,7 +646,8 @@ public class GlassCaptureSourceCanvas {
             frostedGlassWidth = Math.max(1, Math.round(normalizedPositionFrostedGlassWithOffset.width() / frostedGlassDownsample));
             frostedGlassHeight = Math.max(1, Math.round(normalizedPositionFrostedGlassWithOffset.height() / frostedGlassDownsample));
 
-            if (glassWidth != lastNodeGlassW || glassHeight != lastNodeGlassH) {
+            final boolean glassGeomChanged = glassWidth != lastNodeGlassW || glassHeight != lastNodeGlassH;
+            if (glassGeomChanged) {
                 lastNodeGlassW = glassWidth;
                 lastNodeGlassH = glassHeight;
                 renderNode.setPosition(0, 0, glassWidth, glassHeight);
@@ -660,11 +661,13 @@ public class GlassCaptureSourceCanvas {
             } finally {
                 rawReference.endRecording();
             }
-            RecordingCanvas filtered = renderNode.beginRecording();
-            try {
-                filtered.drawRenderNode(rawReference);
-            } finally {
-                renderNode.endRecording();
+            if (glassGeomChanged || !renderNode.hasDisplayList()) {
+                RecordingCanvas filtered = renderNode.beginRecording();
+                try {
+                    filtered.drawRenderNode(rawReference);
+                } finally {
+                    renderNode.endRecording();
+                }
             }
 
             // Frosted wrapper RenderNodes only reference renderNode via drawRenderNode(); HWUI automatically

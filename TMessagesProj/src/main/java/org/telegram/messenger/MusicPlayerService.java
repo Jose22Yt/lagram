@@ -115,7 +115,12 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             if (mediaSession == null) {
-                mediaSession = new MediaSessionCompat(getApplicationContext(), "telegramAudioPlayer");
+                ComponentName mediaButtonReceiver = new ComponentName(getApplicationContext(), MusicPlayerReceiver.class);
+                Intent mediaButtonIntent = new Intent(Intent.ACTION_MEDIA_BUTTON);
+                mediaButtonIntent.setComponent(mediaButtonReceiver);
+                PendingIntent mbrIntent = PendingIntent.getBroadcast(
+                        getApplicationContext(), 0, mediaButtonIntent, fixIntentFlags(PendingIntent.FLAG_MUTABLE));
+                mediaSession = new MediaSessionCompat(getApplicationContext(), "telegramAudioPlayer", mediaButtonReceiver, mbrIntent);
             }
             playbackState = new PlaybackStateCompat.Builder();
             albumArtPlaceholder = Bitmap.createBitmap(AndroidUtilities.dp(102), AndroidUtilities.dp(102), Bitmap.Config.ARGB_8888);
@@ -382,6 +387,9 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             }
         }
         PendingIntent contentIntent = PendingIntent.getActivity(ApplicationLoader.applicationContext, 0, intent, fixIntentFlags(PendingIntent.FLAG_MUTABLE));
+        if (mediaSession != null) {
+            mediaSession.setSessionActivity(contentIntent);
+        }
 
         Notification notification;
         Bitmap albumArt = null;
@@ -497,8 +505,12 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                             NOTIFY_SHUFFLE, LocaleController.getString(R.string.ShuffleList), shuffleIcon).build());
                 }
+                long currentPosition = MediaController.getInstance().getCurrentPosition();
+                if (currentPosition < 0) {
+                    currentPosition = messageObject.audioProgressSec * 1000L;
+                }
                 playbackState.setState(isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
-                                MediaController.getInstance().getPlayingMessageObject().audioProgressSec * 1000L,
+                                currentPosition,
                                 getPlaybackSpeed(isPlaying, messageObject))
                         .setActions(actions);
                 if (messageObject.isMusic()) {

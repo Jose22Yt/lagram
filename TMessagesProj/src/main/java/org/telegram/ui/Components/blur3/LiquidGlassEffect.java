@@ -28,11 +28,13 @@ public class LiquidGlassEffect {
         }
     }
 
+    private static final Object SHARED_SHADER_LOCK = new Object();
+    private static RuntimeShader sharedPlainShader;
+    private static RuntimeShader sharedArrowShader;
+
     private final RenderNode node;
     // the arrow costs the shader a lot: a shape without it keeps the plain one (lazily compiled on first update)
-    private RuntimeShader plainShader;
-    private RuntimeShader arrowShader;
-    private RuntimeShader shader;
+    private boolean useArrowShader;
     private RenderEffect effect;
 
     /** The effects by the phase of the node on the grid of the downsample, they keep the uniforms they were made with. */
@@ -153,25 +155,8 @@ public class LiquidGlassEffect {
             arrowChanged
         ) {
             arrowChanged = false;
-            if (arrowHeight > 0) {
-                if (arrowShader == null) {
-                    arrowShader = new RuntimeShader(cachedArrowCode != null ? cachedArrowCode : (cachedArrowCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader)));
-                }
-                shader = arrowShader;
-            } else {
-                if (plainShader == null) {
-                    plainShader = new RuntimeShader(cachedPlainCode != null ? cachedPlainCode : (cachedPlainCode = AndroidUtilities.readRes(R.raw.liquid_glass_shader)));
-                }
-                shader = plainShader;
-            }
+            useArrowShader = arrowHeight > 0;
             this.foregroundColor = foregroundColor;
-
-            final float a = Color.alpha(foregroundColor) / 255f;
-            final float r = Color.red(foregroundColor) / 255f * a;
-            final float g = Color.green(foregroundColor) / 255f * a;
-            final float b = Color.blue(foregroundColor) / 255f * a;
-            final float scale = 1f / downsample;
-
             this.downsample = downsample;
             this.width = width;
             this.height = height;
@@ -180,39 +165,10 @@ public class LiquidGlassEffect {
             this.radiusLeftBottom = radiusLeftBottom;
             this.radiusLeftTop = radiusLeftTop;
             this.thickness = thickness;
-
-            shader.setFloatUniform("size", width / 2 * scale, height / 2 * scale);
-            shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
-            shader.setFloatUniform("thickness", thickness * scale);
-            shader.setFloatUniform("refract_intensity", this.intensity = intensity);
-            shader.setFloatUniform("refract_index", this.index = index);
-            shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
+            this.intensity = intensity;
+            this.index = index;
             this.isDark = isDark;
             this.lastTuningVersion = LagramConfig.liquidGlassTuningVersion;
-            if (shader == plainShader) {
-                shader.setFloatUniform(
-                    "optical_a",
-                    isDark ? 1f : 0f,
-                    Math.max(0f, Math.min(1f, LagramConfig.glassEdgeBend / 100f)),
-                    Math.max(0f, Math.min(1f, LagramConfig.glassRimSoftness / 100f)),
-                    Math.max(0f, Math.min(2f, LagramConfig.glassSpatialCoreWarp / 100f))
-                );
-                shader.setFloatUniform(
-                    "optical_b",
-                    Math.max(0f, Math.min(2f, LagramConfig.glassSpatialTwist / 100f)),
-                    Math.max(0f, Math.min(2f, LagramConfig.glassInteriorFill / 50f)),
-                    Math.max(0f, Math.min(2f, LagramConfig.glassLightHighlight / 100f)),
-                    Math.max(0f, Math.min(2f, LagramConfig.glassDarkHighlight / 100f))
-                );
-                shader.setFloatUniform(
-                    "optical_c",
-                    LagramConfig.glassCircularCurve ? 2.0f : 2.14f,
-                    LagramConfig.glassCleanCorners ? 1.0f : 0.0f
-                );
-            } else if (shader == arrowShader) {
-                shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
-                shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
-            }
 
             // and the last one for a node off the grid of the screen, e.g. a view on its way
             final int poolSize = downsample * downsample + 1;
@@ -233,8 +189,58 @@ public class LiquidGlassEffect {
             : effectPool.length - 1;
         RenderEffect phaseEffect = effectPool[effectIndex];
         if (phaseEffect == null || effectPoolCenterX[effectIndex] != centerX || effectPoolCenterY[effectIndex] != centerY) {
-            shader.setFloatUniform("center", centerX, centerY);
-            phaseEffect = RenderEffect.createRuntimeShaderEffect(shader, "img");
+            final float a = Color.alpha(this.foregroundColor) / 255f;
+            final float r = Color.red(this.foregroundColor) / 255f * a;
+            final float g = Color.green(this.foregroundColor) / 255f * a;
+            final float b = Color.blue(this.foregroundColor) / 255f * a;
+            final float scale = 1f / this.downsample;
+
+            synchronized (SHARED_SHADER_LOCK) {
+                final RuntimeShader shader;
+                if (useArrowShader) {
+                    if (sharedArrowShader == null) {
+                        sharedArrowShader = new RuntimeShader(cachedArrowCode != null ? cachedArrowCode : (cachedArrowCode = AndroidUtilities.readRes(R.raw.liquid_glass_arrow_shader)));
+                    }
+                    shader = sharedArrowShader;
+                } else {
+                    if (sharedPlainShader == null) {
+                        sharedPlainShader = new RuntimeShader(cachedPlainCode != null ? cachedPlainCode : (cachedPlainCode = AndroidUtilities.readRes(R.raw.liquid_glass_shader)));
+                    }
+                    shader = sharedPlainShader;
+                }
+                shader.setFloatUniform("size", this.width / 2 * scale, this.height / 2 * scale);
+                shader.setFloatUniform("radius", this.radiusRightBottom * scale, this.radiusRightTop * scale, this.radiusLeftBottom * scale, this.radiusLeftTop * scale);
+                shader.setFloatUniform("thickness", this.thickness * scale);
+                shader.setFloatUniform("refract_intensity", this.intensity);
+                shader.setFloatUniform("refract_index", this.index);
+                shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
+                if (!useArrowShader) {
+                    shader.setFloatUniform(
+                        "optical_a",
+                        this.isDark ? 1f : 0f,
+                        Math.max(0f, Math.min(1f, LagramConfig.glassEdgeBend / 100f)),
+                        Math.max(0f, Math.min(1f, LagramConfig.glassRimSoftness / 100f)),
+                        Math.max(0f, Math.min(2f, LagramConfig.glassSpatialCoreWarp / 100f))
+                    );
+                    shader.setFloatUniform(
+                        "optical_b",
+                        Math.max(0f, Math.min(2f, LagramConfig.glassSpatialTwist / 100f)),
+                        Math.max(0f, Math.min(2f, LagramConfig.glassInteriorFill / 50f)),
+                        Math.max(0f, Math.min(2f, LagramConfig.glassLightHighlight / 100f)),
+                        Math.max(0f, Math.min(2f, LagramConfig.glassDarkHighlight / 100f))
+                    );
+                    shader.setFloatUniform(
+                        "optical_c",
+                        LagramConfig.glassCircularCurve ? 2.0f : 2.14f,
+                        LagramConfig.glassCleanCorners ? 1.0f : 0.0f
+                    );
+                } else {
+                    shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);
+                    shader.setFloatUniform("arrow_axis", arrowAxisX * scale, arrowAxisY * scale, arrowDirX, arrowDirY);
+                }
+                shader.setFloatUniform("center", centerX, centerY);
+                phaseEffect = RenderEffect.createRuntimeShaderEffect(shader, "img");
+            }
             effectPool[effectIndex] = phaseEffect;
             effectPoolCenterX[effectIndex] = centerX;
             effectPoolCenterY[effectIndex] = centerY;
