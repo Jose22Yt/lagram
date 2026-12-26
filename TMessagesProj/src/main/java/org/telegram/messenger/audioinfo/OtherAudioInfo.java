@@ -46,17 +46,17 @@ public class OtherAudioInfo extends AudioInfo {
                 }
             }
 
-        } catch (Exception e) {
+        } catch (Throwable e) {
             failed = true;
             FileLog.e(e);
-        }
-
-        try {
-            if (r != null) {
-                r.close();
+        } finally {
+            try {
+                if (r != null) {
+                    r.release();
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
             }
-        } catch (Exception e) {
-            FileLog.e(e);
         }
     }
 

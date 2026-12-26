@@ -22,10 +22,13 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaMetadataRetriever;
 import android.media.RemoteControlClient;
+import android.support.v4.media.MediaDescriptionCompat;
 import android.support.v4.media.MediaMetadataCompat;
+import android.util.LruCache;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 import android.net.Uri;
@@ -78,6 +81,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
     private boolean foregroundServiceIsStarted;
 
     private String loadingFilePath;
+    private String lastQueueSignature;
+    private final LruCache<String, Bitmap> artworkCache = new LruCache<>(6);
 
     private BroadcastReceiver headsetPlugReceiver = new BroadcastReceiver() {
         @Override
@@ -121,6 +126,18 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 PendingIntent mbrIntent = PendingIntent.getBroadcast(
                         getApplicationContext(), 0, mediaButtonIntent, fixIntentFlags(PendingIntent.FLAG_MUTABLE));
                 mediaSession = new MediaSessionCompat(getApplicationContext(), "telegramAudioPlayer", mediaButtonReceiver, mbrIntent);
+            }
+            try {
+                Object nativeSession = mediaSession.getMediaSession();
+                if (nativeSession instanceof android.media.session.MediaSession) {
+                    ((android.media.session.MediaSession) nativeSession).setPlaybackToLocal(
+                            new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build()
+                    );
+                }
+            } catch (Throwable ignored) {
             }
             playbackState = new PlaybackStateCompat.Builder();
             albumArtPlaceholder = Bitmap.createBitmap(AndroidUtilities.dp(102), AndroidUtilities.dp(102), Bitmap.Config.ARGB_8888);
@@ -284,7 +301,16 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
     private Bitmap loadArtworkFromUrl(String artworkUrl, boolean big, boolean tryLoad) {
         File path = ImageLoader.getHttpFilePath(artworkUrl, "jpg");
         if (path.exists()) {
-            return ImageLoader.loadBitmap(path.getAbsolutePath(), null, big ? 600 : 100, big ? 600 : 100, false);
+            String cacheKey = (big ? "b:" : "s:") + path.getAbsolutePath();
+            Bitmap cached = artworkCache.get(cacheKey);
+            if (cached != null && !cached.isRecycled()) {
+                return cached;
+            }
+            Bitmap decoded = ImageLoader.loadBitmap(path.getAbsolutePath(), null, big ? 600 : 100, big ? 600 : 100, false);
+            if (decoded != null) {
+                artworkCache.put(cacheKey, decoded);
+            }
+            return decoded;
         }
         if (tryLoad) {
             loadingFilePath = path.getAbsolutePath();
@@ -505,13 +531,13 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                             NOTIFY_SHUFFLE, LocaleController.getString(R.string.ShuffleList), shuffleIcon).build());
                 }
-                long currentPosition = MediaController.getInstance().getCurrentPosition();
-                if (currentPosition < 0) {
-                    currentPosition = messageObject.audioProgressSec * 1000L;
-                }
+                long posMs = messageObject.audioPositionMs > 0 ? messageObject.audioPositionMs : (messageObject.audioProgressSec * 1000L);
+                long bufferedMs = computeBufferedPositionMs(messageObject, duration, posMs);
                 playbackState.setState(isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
-                                currentPosition,
+                                posMs,
                                 getPlaybackSpeed(isPlaying, messageObject))
+                        .setBufferedPosition(bufferedMs)
+                        .setActiveQueueItemId(messageObject.getId())
                         .setActions(actions);
                 if (messageObject.isMusic()) {
                     int repeatIcon;
@@ -545,17 +571,21 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             mediaSession.setPlaybackState(playbackState.build());
             updateRepeatMode();
             updateShuffleMode();
+            String safeTitle = sanitizeMetadataText(contentTitle, LocaleController.getString(R.string.AudioUnknownTitle));
+            String safeArtist = sanitizeMetadataText(contentText, LocaleController.getString(R.string.AudioUnknownArtist));
+            String safeAlbum = sanitizeMetadataText(audioInfo != null && messageObject.isMusic() ? audioInfo.getAlbum() : null, null);
             MediaMetadataCompat.Builder meta = new MediaMetadataCompat.Builder()
-                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, contentText)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, contentText)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST, safeArtist)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, safeArtist)
                     .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
-                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, contentTitle)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, audioInfo != null && messageObject.isMusic() ? audioInfo.getAlbum() : null);
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, safeTitle)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, safeAlbum);
             if (fullAlbumArt != null && !fullAlbumArt.isRecycled()) {
                 meta.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, fullAlbumArt);
             }
 
             mediaSession.setMetadata(meta.build());
+            updateSessionQueue(messageObject);
 
             bldr.setVisibility(Notification.VISIBILITY_PUBLIC);
 
@@ -750,9 +780,13 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 playbackState.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                         NOTIFY_SHUFFLE, LocaleController.getString(R.string.ShuffleList), shuffleIcon).build());
             }
+            long durMs = messageObject != null ? (long) (messageObject.getDuration() * 1000) : 0L;
+            long bufferedMs = computeBufferedPositionMs(messageObject, durMs, seekTo);
             playbackState.setState(isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
                             seekTo,
                             getPlaybackSpeed(isPlaying, messageObject))
+                    .setBufferedPosition(bufferedMs)
+                    .setActiveQueueItemId(messageObject != null ? messageObject.getId() : MediaSessionCompat.QueueItem.UNKNOWN_ID)
                     .setActions(actions);
             if (messageObject != null && messageObject.isMusic()) {
                 int repeatIcon;
@@ -766,6 +800,70 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             }
         }
         mediaSession.setPlaybackState(playbackState.build());
+    }
+
+    private static String sanitizeMetadataText(String value, String fallback) {
+        if (value == null) return fallback;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || "<unknown>".equalsIgnoreCase(trimmed)) {
+            return fallback;
+        }
+        return trimmed;
+    }
+
+    private static long computeBufferedPositionMs(MessageObject messageObject, long durationMs, long posMs) {
+        if (messageObject == null || durationMs <= 0) {
+            return Math.max(0L, posMs);
+        }
+        float bp = messageObject.bufferedProgress;
+        if (bp > 0f) {
+            return Math.max(posMs, Math.min(durationMs, (long) (durationMs * Math.min(1f, bp))));
+        }
+        try {
+            if (messageObject.getDocument() != null) {
+                File f = FileLoader.getInstance(messageObject.currentAccount).getPathToMessage(messageObject.messageOwner);
+                if (f != null && f.exists() && f.length() > 0) {
+                    return durationMs;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return Math.max(0L, posMs);
+    }
+
+    private void updateSessionQueue(MessageObject current) {
+        if (mediaSession == null || current == null || !current.isMusic()) {
+            return;
+        }
+        try {
+            java.util.ArrayList<MessageObject> playlist = MediaController.getInstance().getPlaylist();
+            if (playlist == null || playlist.isEmpty()) {
+                return;
+            }
+            int size = playlist.size();
+            int curIdx = playlist.indexOf(current);
+            int start = Math.max(0, curIdx >= 0 ? curIdx - 12 : 0);
+            int end = Math.min(size, start + 25);
+            String sig = size + ":" + start + ":" + end + ":" + current.getId();
+            if (sig.equals(lastQueueSignature)) {
+                return;
+            }
+            lastQueueSignature = sig;
+            java.util.ArrayList<MediaSessionCompat.QueueItem> items = new java.util.ArrayList<>(end - start);
+            for (int i = start; i < end; i++) {
+                MessageObject mo = playlist.get(i);
+                if (mo == null) continue;
+                MediaDescriptionCompat desc = new MediaDescriptionCompat.Builder()
+                        .setMediaId(String.valueOf(mo.getId()))
+                        .setTitle(sanitizeMetadataText(mo.getMusicTitle(), LocaleController.getString(R.string.AudioUnknownTitle)))
+                        .setSubtitle(sanitizeMetadataText(mo.getMusicAuthor(), LocaleController.getString(R.string.AudioUnknownArtist)))
+                        .build();
+                items.add(new MediaSessionCompat.QueueItem(desc, mo.getId()));
+            }
+            mediaSession.setQueueTitle(LocaleController.getString(R.string.AttachMusic));
+            mediaSession.setQueue(items);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void updateRepeatMode() {
@@ -840,7 +938,10 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             // the session is reused, so don't leave the last PLAYING state behind for system media controls
             mediaSession.setPlaybackState(new PlaybackStateCompat.Builder().setState(PlaybackStateCompat.STATE_STOPPED, 0, 0).build());
             mediaSession.setMetadata(null);
+            mediaSession.setQueue(null);
             mediaSession.setActive(false);
+            lastQueueSignature = null;
+            artworkCache.evictAll();
         }
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             NotificationCenter.getInstance(a).removeObserver(this, NotificationCenter.messagePlayingDidSeek);

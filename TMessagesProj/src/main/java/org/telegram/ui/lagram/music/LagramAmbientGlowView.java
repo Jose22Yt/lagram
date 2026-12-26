@@ -1,0 +1,290 @@
+package org.telegram.ui.lagram.music;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.View;
+
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.LagramThermalController;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Fondo ambiental dinámico nativo de Lagram Music:
+ * - Extrae 4 focos cromáticos en un hilo daemon dedicado reutilizando búferes (cero GC).
+ * - Respeta `LagramConfig.isMusicAmbientLightEnabled()` y `LagramThermalController.isHot()`.
+ * - Anima a ritmo suave (~24 fps cuando está activo) y se detiene al salir de ventana.
+ */
+public final class LagramAmbientGlowView extends View {
+
+    private static final int GRID = 64;
+    private static final long FRAME_INTERVAL_MS = 42L;
+
+    private static final ExecutorService GLOW_EXEC = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "LagramAmbientGlow");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+
+    // Búferes reutilizados exclusivamente dentro del hilo único GLOW_EXEC
+    private static final int[] PIXEL_BUF = new int[GRID * GRID];
+
+    private final Paint basePaint = new Paint(Paint.DITHER_FLAG);
+    private final Paint[] orbPaints = new Paint[4];
+    private final Matrix[] orbMatrices = new Matrix[4];
+    private final int[] targetColors = new int[]{0xFF334155, 0xFF1E293B, 0xFF0F172A, 0xFF1E1B4B};
+    private final int[] currentColors = new int[]{0xFF334155, 0xFF1E293B, 0xFF0F172A, 0xFF1E1B4B};
+
+    private final AtomicInteger extractGen = new AtomicInteger(0);
+    private int lastBitmapIdentity = 0;
+    private int lastBitmapGenId = -1;
+
+    private boolean dark = true;
+    private boolean playing = false;
+    private boolean attached = false;
+    private float phase = 0f;
+    private long lastTickMs = 0L;
+
+    private final Runnable tickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!attached || getVisibility() != VISIBLE) return;
+            if (!LagramConfig.isMusicAmbientLightEnabled() || LagramThermalController.isHot()) {
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            float dt = lastTickMs == 0 ? 0.04f : Math.min(0.1f, (now - lastTickMs) / 1000f);
+            lastTickMs = now;
+            phase += dt * (playing ? 0.42f : 0.14f);
+
+            boolean colorChanged = false;
+            for (int i = 0; i < 4; i++) {
+                if (currentColors[i] != targetColors[i]) {
+                    currentColors[i] = ColorUtils.blendARGB(currentColors[i], targetColors[i], 0.14f);
+                    colorChanged = true;
+                }
+            }
+            if (colorChanged) {
+                rebuildOrbShaders();
+            }
+            invalidate();
+            if (playing || colorChanged) {
+                postDelayed(this, FRAME_INTERVAL_MS);
+            }
+        }
+    };
+
+    public LagramAmbientGlowView(Context context) {
+        super(context);
+        for (int i = 0; i < 4; i++) {
+            orbPaints[i] = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+            orbMatrices[i] = new Matrix();
+        }
+        rebuildOrbShaders();
+    }
+
+    public void setDark(boolean dark) {
+        if (this.dark == dark) return;
+        this.dark = dark;
+        rebuildBaseShader();
+        rebuildOrbShaders();
+        invalidate();
+    }
+
+    public void setPlaying(boolean playing) {
+        if (this.playing == playing) return;
+        this.playing = playing;
+        scheduleTickIfNeeded();
+    }
+
+    public void setFallbackAccent(int accent) {
+        targetColors[0] = accent;
+        targetColors[1] = ColorUtils.blendARGB(accent, dark ? 0xFF1E293B : 0xFFE2E8F0, 0.45f);
+        targetColors[2] = ColorUtils.blendARGB(accent, dark ? 0xFF0F172A : 0xFFF1F5F9, 0.65f);
+        targetColors[3] = ColorUtils.blendARGB(accent, dark ? 0xFF312E81 : 0xFFCBD5E1, 0.50f);
+        scheduleTickIfNeeded();
+        invalidate();
+    }
+
+    public void updateFromBitmap(Bitmap source) {
+        if (source == null || source.isRecycled()) return;
+        int identity = System.identityHashCode(source);
+        int genId = source.getGenerationId();
+        if (identity == lastBitmapIdentity && genId == lastBitmapGenId) {
+            return;
+        }
+        lastBitmapIdentity = identity;
+        lastBitmapGenId = genId;
+
+        final Bitmap sample = createSmallSoftwareCopy(source);
+        if (sample == null) return;
+        final int gen = extractGen.incrementAndGet();
+
+        GLOW_EXEC.execute(() -> {
+            int[] extracted = new int[4];
+            try {
+                sample.getPixels(PIXEL_BUF, 0, GRID, 0, 0, GRID, GRID);
+                extracted[0] = sampleQuadrant(0, 0, GRID / 2, GRID / 2);
+                extracted[1] = sampleQuadrant(GRID / 2, 0, GRID, GRID / 2);
+                extracted[2] = sampleQuadrant(0, GRID / 2, GRID / 2, GRID);
+                extracted[3] = sampleQuadrant(GRID / 2, GRID / 2, GRID, GRID);
+            } catch (Throwable ignored) {
+                return;
+            } finally {
+                if (!sample.isRecycled()) sample.recycle();
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (extractGen.get() != gen) return;
+                System.arraycopy(extracted, 0, targetColors, 0, 4);
+                scheduleTickIfNeeded();
+                invalidate();
+            });
+        });
+    }
+
+    public void refreshAmbientSetting() {
+        scheduleTickIfNeeded();
+        invalidate();
+    }
+
+    private static Bitmap createSmallSoftwareCopy(Bitmap source) {
+        try {
+            Bitmap readable = source;
+            boolean recycleReadable = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.getConfig() == Bitmap.Config.HARDWARE) {
+                readable = source.copy(Bitmap.Config.ARGB_8888, false);
+                recycleReadable = true;
+            }
+            if (readable == null || readable.isRecycled()) return null;
+            Bitmap small = Bitmap.createBitmap(GRID, GRID, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(small);
+            c.drawBitmap(readable, null, new android.graphics.Rect(0, 0, GRID, GRID), null);
+            if (recycleReadable && !readable.isRecycled()) readable.recycle();
+            return small;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static int sampleQuadrant(int x0, int y0, int x1, int y1) {
+        double r = 0, g = 0, b = 0, wSum = 0;
+        float[] hsl = new float[3];
+        for (int y = y0; y < y1; y++) {
+            int row = y * GRID;
+            for (int x = x0; x < x1; x++) {
+                int p = PIXEL_BUF[row + x];
+                ColorUtils.colorToHSL(p, hsl);
+                float weight = 0.35f + hsl[1] * 1.4f;
+                r += Color.red(p) * weight;
+                g += Color.green(p) * weight;
+                b += Color.blue(p) * weight;
+                wSum += weight;
+            }
+        }
+        if (wSum <= 0) return 0xFF334155;
+        return Color.rgb(
+                Math.min(255, Math.max(0, (int) (r / wSum))),
+                Math.min(255, Math.max(0, (int) (g / wSum))),
+                Math.min(255, Math.max(0, (int) (b / wSum)))
+        );
+    }
+
+    private void rebuildBaseShader() {
+        int h = Math.max(1, getHeight());
+        int top = dark ? 0xFF0C0F16 : 0xFFF5F7FB;
+        int bottom = dark ? 0xFF07090D : 0xFFEAEFF6;
+        basePaint.setShader(new LinearGradient(0, 0, 0, h, top, bottom, Shader.TileMode.CLAMP));
+    }
+
+    private void rebuildOrbShaders() {
+        int alpha = dark ? 115 : 88;
+        for (int i = 0; i < 4; i++) {
+            int c0 = ColorUtils.setAlphaComponent(currentColors[i], alpha);
+            int c1 = ColorUtils.setAlphaComponent(currentColors[i], alpha / 3);
+            orbPaints[i].setShader(new RadialGradient(
+                    0f, 0f, 1f,
+                    new int[]{c0, c1, Color.TRANSPARENT},
+                    new float[]{0f, 0.55f, 1f},
+                    Shader.TileMode.CLAMP
+            ));
+        }
+    }
+
+    private void scheduleTickIfNeeded() {
+        removeCallbacks(tickRunnable);
+        if (attached && getVisibility() == VISIBLE
+                && LagramConfig.isMusicAmbientLightEnabled()
+                && !LagramThermalController.isHot()) {
+            lastTickMs = SystemClock.uptimeMillis();
+            post(tickRunnable);
+        }
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        rebuildBaseShader();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        attached = true;
+        scheduleTickIfNeeded();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        attached = false;
+        removeCallbacks(tickRunnable);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        canvas.drawRect(0, 0, w, h, basePaint);
+
+        if (!LagramConfig.isMusicAmbientLightEnabled()) {
+            return;
+        }
+
+        float radius = Math.max(w, h) * 0.62f;
+        float[][] anchors = {
+                {0.24f + (float) Math.sin(phase) * 0.14f, 0.22f + (float) Math.cos(phase * 0.8f) * 0.10f},
+                {0.78f + (float) Math.cos(phase * 0.9f) * 0.14f, 0.28f + (float) Math.sin(phase * 0.7f) * 0.12f},
+                {0.28f + (float) Math.cos(phase * 0.65f) * 0.16f, 0.74f + (float) Math.sin(phase * 0.85f) * 0.10f},
+                {0.74f + (float) Math.sin(phase * 0.75f) * 0.14f, 0.78f + (float) Math.cos(phase * 0.6f) * 0.12f}
+        };
+
+        for (int i = 0; i < 4; i++) {
+            float cx = w * anchors[i][0];
+            float cy = h * anchors[i][1];
+            orbMatrices[i].reset();
+            orbMatrices[i].setScale(radius, radius);
+            orbMatrices[i].postTranslate(cx, cy);
+            Shader s = orbPaints[i].getShader();
+            if (s != null) {
+                s.setLocalMatrix(orbMatrices[i]);
+            }
+            canvas.drawCircle(cx, cy, radius, orbPaints[i]);
+        }
+    }
+}

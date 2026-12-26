@@ -17,6 +17,7 @@ package org.telegram.messenger.audioinfo;
 
 import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
+import android.util.LruCache;
 
 import org.telegram.messenger.audioinfo.m4a.M4AInfo;
 import org.telegram.messenger.audioinfo.mp3.MP3Info;
@@ -146,33 +147,47 @@ public abstract class AudioInfo {
         return smallCover;
     }
 
+	private static final LruCache<String, AudioInfo> AUDIO_INFO_CACHE = new LruCache<>(12);
+
 	public static AudioInfo getAudioInfo(File file) {
+        if (file == null) return null;
+        final String cacheKey = file.getAbsolutePath() + ":" + file.lastModified() + ":" + file.length();
+        AudioInfo cached = AUDIO_INFO_CACHE.get(cacheKey);
+        if (cached != null) {
+            if ((cached.cover == null || !cached.cover.isRecycled()) && (cached.smallCover == null || !cached.smallCover.isRecycled())) {
+                return cached;
+            }
+            AUDIO_INFO_CACHE.remove(cacheKey);
+        }
         try {
+            AudioInfo parsed = null;
             byte header[] = new byte[12];
             try (RandomAccessFile randomAccessFile = new RandomAccessFile(file, "r")) {
                 randomAccessFile.readFully(header, 0, 8);
             }
             if (header[4] == 'f' && header[5] == 't' && header[6] == 'y' && header[7] == 'p') {
                 try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
-                    return new M4AInfo(input);
+                    parsed = new M4AInfo(input);
                 }
             } else if (header[0] == 'f' && header[1] == 'L' && header[2] == 'a' && header[3] == 'c') {
-				OtherAudioInfo info = new OtherAudioInfo(file);
-				if (info.failed) return null;
-				return info;
-			} else if (file.getAbsolutePath().endsWith("mp3") || (
-				(header[0] == 'I' && header[1] == 'D' && header[2] == '3') ||
-				(header[0] == 'T' && header[1] == 'A' && header[2] == 'G')
-			)) {
+                OtherAudioInfo info = new OtherAudioInfo(file);
+                if (!info.failed) parsed = info;
+            } else if (file.getAbsolutePath().endsWith("mp3") || (
+                (header[0] == 'I' && header[1] == 'D' && header[2] == '3') ||
+                (header[0] == 'T' && header[1] == 'A' && header[2] == 'G')
+            )) {
                 try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
-                    return new MP3Info(input, file.length());
+                    parsed = new MP3Info(input, file.length());
                 }
             } else {
-				OtherAudioInfo info = new OtherAudioInfo(file);
-				if (info.failed) return null;
-				return info;
-			}
+                OtherAudioInfo info = new OtherAudioInfo(file);
+                if (!info.failed) parsed = info;
+            }
+            if (parsed != null) {
+                AUDIO_INFO_CACHE.put(cacheKey, parsed);
+            }
+            return parsed;
         } catch (Exception e) {}
-		return null;
+        return null;
     }
 }
