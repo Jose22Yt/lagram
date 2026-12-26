@@ -734,7 +734,7 @@ public class MargyMusicHubView extends FrameLayout {
         row.setPadding(dp(18f), dp(18f), dp(18f), dp(8f));
         TextView tv = new TextView(getContext());
         tv.setText(title);
-        tv.setTextColor((isNew && !pearlV4Style) ? LagramMaterial3Expressive.SHARED.onSecondaryContainer(darkMode) : textColor);
+        tv.setTextColor(textColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f);
         tv.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         sectionTitles.add(tv);
@@ -892,7 +892,7 @@ public class MargyMusicHubView extends FrameLayout {
 
         TextView tv = new TextView(getContext());
         tv.setText(title);
-        tv.setTextColor(textColor);
+        tv.setTextColor((isNew && !pearlV4Style) ? LagramMaterial3Expressive.SHARED.onSecondaryContainer(darkMode) : textColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
         tv.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         tv.setSingleLine(true);
