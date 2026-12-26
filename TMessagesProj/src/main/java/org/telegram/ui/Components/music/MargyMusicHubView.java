@@ -167,6 +167,11 @@ public class MargyMusicHubView extends FrameLayout {
         scrollView = new ScrollView(context);
         scrollView.setVerticalScrollBarEnabled(false);
         scrollView.setClipToPadding(false);
+
+        contentStack = new LinearLayout(context);
+        contentStack.setOrientation(LinearLayout.VERTICAL);
+        contentStack.setPadding(0, dp(18f), 0, dp(112f));
+
         scrollView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
             if (renderedChatCount < chatTracks.size() && contentStack != null) {
                 int contentBottom = contentStack.getHeight();
@@ -176,10 +181,6 @@ public class MargyMusicHubView extends FrameLayout {
                 }
             }
         });
-
-        contentStack = new LinearLayout(context);
-        contentStack.setOrientation(LinearLayout.VERTICAL);
-        contentStack.setPadding(0, dp(18f), 0, dp(112f));
 
         // 1. Header: "Music" + bolita '+'
         LinearLayout header = new LinearLayout(context);
