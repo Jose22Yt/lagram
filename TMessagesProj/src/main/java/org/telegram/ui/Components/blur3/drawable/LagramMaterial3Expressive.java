@@ -224,7 +224,7 @@ public final class LagramMaterial3Expressive {
         final int uiMode = ctx != null && ctx.getResources() != null
                 ? (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 : 0;
-        final boolean dynamicWallpaper = org.telegram.messenger.LagramConfig.m3eDynamicWallpaperColor
+        final boolean dynamicWallpaper = org.telegram.messenger.LagramConfig.useMaterialWallpaperPalette()
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && ctx != null;
         final int sysAccent500 = dynamicWallpaper
@@ -528,7 +528,8 @@ public final class LagramMaterial3Expressive {
             return;
         }
         final float r0 = radii8[0];
-        if (r0 == radii8[2] && r0 == radii8[4] && r0 == radii8[6]) {
+        if (r0 == radii8[1] && r0 == radii8[2] && r0 == radii8[3] && r0 == radii8[4]
+                && r0 == radii8[5] && r0 == radii8[6] && r0 == radii8[7]) {
             drawSurface(canvas, body, r0, role, dark, alpha);
             return;
         }
@@ -623,7 +624,8 @@ public final class LagramMaterial3Expressive {
             return;
         }
         final float r0 = radii8[0];
-        if (r0 == radii8[2] && r0 == radii8[4] && r0 == radii8[6]) {
+        if (r0 == radii8[1] && r0 == radii8[2] && r0 == radii8[3] && r0 == radii8[4]
+                && r0 == radii8[5] && r0 == radii8[6] && r0 == radii8[7]) {
             drawHairlineBorder(canvas, body, r0, dark, alpha);
             return;
         }
@@ -944,7 +946,7 @@ public final class LagramMaterial3Expressive {
             }
             // Center origin stop dot
             if (Math.abs(clampedX - midX) > gap + 3f * density) {
-                fillPaint.setColor(activeCol);
+                fillPaint.setColor(enabled ? onM3Primary : onSurface);
                 canvas.drawCircle(midX, centerY, 1.8f * density, fillPaint);
             }
         } else {

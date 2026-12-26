@@ -599,8 +599,10 @@ public class FilterTabsView extends FrameLayout {
                         counterPaint.setColor(strokeCol);
                         canvas.drawRoundRect(rect, Math.max(0f, innerR - halfStroke), Math.max(0f, innerR - halfStroke), counterPaint);
                     } else {
+                        final boolean rtl = listView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                                m3ChipRadii, chipH, isFirstTab, isLastTab, lagramActiveProgress, dp(8)
+                                m3ChipRadii, chipH, rtl ? isLastTab : isFirstTab,
+                                rtl ? isFirstTab : isLastTab, lagramActiveProgress, dp(8)
                         );
                         m3ChipPath.rewind();
                         m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
@@ -794,7 +796,10 @@ public class FilterTabsView extends FrameLayout {
                     int color2 = Theme.getColor(aBackgroundColorKey, resourcesProvider);
                     textCounterPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
-                if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {
+                if (isM3Active) {
+                    counterPaint.setColor(m3.m3Accent(isDarkM3));
+                    textCounterPaint.setColor(m3.onM3Accent(isDarkM3));
+                } else if (Theme.hasThemeKey(unreadKey) && Theme.hasThemeKey(unreadOtherKey)) {
                     int color1 = Theme.getColor(unreadKey, resourcesProvider);
                     if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                         int color3 = Theme.getColor(unreadOtherKey, resourcesProvider);
@@ -861,7 +866,8 @@ public class FilterTabsView extends FrameLayout {
                     }
                 } else if ((counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_ACCENT
                         || counterMode == org.telegram.messenger.LagramConfig.FOLDER_COUNTER_OUTLINE) && !editingCounter) {
-                    final int accentColor = Theme.getColor(tabLineColorKey, resourcesProvider);
+                    final int accentColor = isM3Active ? m3.m3Accent(isDarkM3)
+                            : Theme.getColor(tabLineColorKey, resourcesProvider);
                     final float badgeRadius = counterHeightPx / 2f;
                     final int savedColor = counterPaint.getColor();
                     final Paint.Style savedStyle = counterPaint.getStyle();
@@ -875,6 +881,21 @@ public class FilterTabsView extends FrameLayout {
                         counterPaint.setColor(ColorUtils.setAlphaComponent(outlineColor, 200));
                         canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
                         textCounterPaint.setColor(outlineColor);
+                    } else if (isM3Active) {
+                        final int harmony = org.telegram.messenger.LagramConfig.folderTabsCounterHarmony;
+                        final boolean selected = lagramActiveProgress >= 0.5f;
+                        if (!selected && !org.telegram.messenger.LagramConfig.folderTabsIdleCounterAccent) {
+                            counterPaint.setColor(m3.surfaceContainerHighest(isDarkM3));
+                            textCounterPaint.setColor(m3.onSurface(isDarkM3));
+                        } else if (selected && harmony == org.telegram.messenger.LagramConfig.FOLDER_HARMONY_ANALOG) {
+                            counterPaint.setColor(m3.tertiary(isDarkM3));
+                            textCounterPaint.setColor(m3.onTertiary(isDarkM3));
+                        } else if (!selected || harmony == org.telegram.messenger.LagramConfig.FOLDER_HARMONY_TINT) {
+                            counterPaint.setColor(m3.primaryContainer(isDarkM3));
+                            textCounterPaint.setColor(m3.onPrimaryContainer(isDarkM3));
+                        }
+                        counterPaint.setStyle(Paint.Style.FILL);
+                        canvas.drawRoundRect(rect, badgeRadius, badgeRadius, counterPaint);
                     } else {
                         ensureLagramColorCache(
                                 accentColor,
@@ -1304,7 +1325,9 @@ public class FilterTabsView extends FrameLayout {
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
-            setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(animationTime));
+            setAnimationIdicatorProgress((org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    ? org.telegram.ui.Components.blur3.drawable.LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE).getInterpolation(animationTime));
             if (animationTime < 1.0f) {
                 postOnAnimation(animationRunnable);
             } else {

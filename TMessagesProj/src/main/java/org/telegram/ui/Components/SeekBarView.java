@@ -92,6 +92,13 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
     private int[] pressedState = new int[]{android.R.attr.state_enabled, android.R.attr.state_pressed};
     private float transitionProgress = 1f;
     private int transitionThumbX;
+    private long materialTransitionStart;
+    private float materialDuration;
+
+    private boolean useMaterialSlider() {
+        return minProgress < 0 && (timestamps == null || timestamps.isEmpty())
+                && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+    }
     private int separatorsCount;
     private int lineWidthDp = 3;
 
@@ -249,6 +256,8 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
     float sx, sy;
     boolean onTouch(MotionEvent ev) {
         if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+            materialDuration = 0f;
+            transitionProgress = 1f;
             sx = ev.getX();
             sy = ev.getY();
             return true;
@@ -405,9 +414,16 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
             newThumbX = (int) Math.ceil((getMeasuredWidth() - selectorWidth) * progress);
         }
         if (thumbX != newThumbX) {
-            if (animated) {
+            materialDuration = 0f;
+            transitionProgress = 1f;
+            if (animated && !pressed) {
                 transitionThumbX = thumbX;
-                transitionProgress = 0f;
+                if (useMaterialSlider()) {
+                    materialTransitionStart = SystemClock.elapsedRealtime();
+                    materialDuration = 320f * org.telegram.ui.Components.blur3.drawable.LagramMotion.getAnimationScale(getContext());
+                } else {
+                    transitionProgress = 0f;
+                }
             }
             thumbX = newThumbX;
             if (thumbX < minThumbX()) {
@@ -456,12 +472,14 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
     @Override
     protected void onDraw(Canvas canvas) {
         int thumbX = this.thumbX;
-        if (!twoSided && separatorsCount > 1) {
-            float step = (getMeasuredWidth() - selectorWidth) / ((float) separatorsCount - 1f);
-            thumbX = (int) animatedThumbX.set(Math.round((thumbX) / step) * step);
-        } else if (delegate != null && delegate.needVisuallyDivideSteps()) {
-            float step = (getMeasuredWidth() - selectorWidth) / ((float) delegate.getStepsCount() - 1f);
-            thumbX = (int) (Math.round((thumbX) / step) * step);
+        final boolean material = useMaterialSlider();
+        final boolean segmented = !twoSided && separatorsCount > 1;
+        final int stops = segmented ? separatorsCount
+                : delegate != null && delegate.needVisuallyDivideSteps() ? delegate.getStepsCount() : 0;
+        if (stops > 1 && getMeasuredWidth() > selectorWidth) {
+            float step = (getMeasuredWidth() - selectorWidth) / (stops - 1f);
+            float snapped = Math.round(thumbX / step) * step;
+            thumbX = (int) (segmented && !material ? animatedThumbX.set(snapped) : snapped);
         }
         int y = (getMeasuredHeight() - thumbSize) / 2;
         innerPaint1.setColor(getThemedColor(Theme.key_player_progressBackground));
@@ -469,16 +487,25 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
         float centerY = getMeasuredHeight() / 2f;
         float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;
         // Keep Telegram's segmented renderer for chapters and restricted ranges.
-        if (minProgress < 0 && (timestamps == null || timestamps.isEmpty())
-                && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+        if (material) {
+            transitionProgress = 1f;
+            if (materialDuration > 0f && !pressed) {
+                float t = (SystemClock.elapsedRealtime() - materialTransitionStart) / materialDuration;
+                if (t < 1f) {
+                    float fraction = org.telegram.ui.Components.blur3.drawable.LagramMotion.EXPRESSIVE_FAST_SPATIAL.getInterpolation(t);
+                    thumbX = Math.round(transitionThumbX + (thumbX - transitionThumbX) * fraction);
+                    postInvalidateOnAnimation();
+                } else {
+                    materialDuration = 0f;
+                }
+            }
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final boolean enabled = isEnabled();
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3Slider(
                     canvas, left, right, centerY, left + thumbX, pressed && enabled, isDark, enabled, twoSided,
-                    bufferedProgress, separatorsCount > 1 ? separatorsCount :
-                            (delegate != null && delegate.needVisuallyDivideSteps() ? delegate.getStepsCount() : 0)
+                    bufferedProgress, stops
             );
             drawTimestampLabel(canvas);
             return;
@@ -523,7 +550,9 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
         boolean needInvalidate = false;
         int newRad = AndroidUtilities.dp(pressed ? 8 : 6);
         long newUpdateTime = SystemClock.elapsedRealtime();
+        materialDuration = 0f;
         long dt = newUpdateTime - lastUpdateTime;
+        lastUpdateTime = newUpdateTime;
         if (dt > 18) {
             dt = 16;
         }

@@ -822,6 +822,10 @@ public final class LagramConfig {
         org.telegram.ui.lagram.LagramHomeMosaicDecoration.invalidateColorCache();
     }
 
+    public static boolean useMaterialWallpaperPalette() {
+        return isMaterialExpressiveEnabled() && m3eDynamicWallpaperColor;
+    }
+
     public static boolean isM3eDynamicWallpaperColorEnabled() {
         ensureLoaded();
         return m3eDynamicWallpaperColor;

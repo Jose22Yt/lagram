@@ -693,8 +693,8 @@ public final class LagramMusicHubView extends FrameLayout {
             searchBg.setStyle(dark, pearl, accentColor);
             orbBg1.setStyle(dark, pearl, accentColor);
             orbBg2.setStyle(dark, pearl, accentColor);
-            refreshBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_REPEAT, fg));
-            addPlaylistBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_PLUS, fg));
+            refreshBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_REPEAT, orbBg1.contentColor(fg)));
+            addPlaylistBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_PLUS, orbBg2.contentColor(fg)));
         }
     }
 
@@ -749,7 +749,12 @@ public final class LagramMusicHubView extends FrameLayout {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(16));
             int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
-            if (active) {
+            if (LagramConfig.isMaterialExpressiveEnabled()) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                bg.setColor(active ? m3.secondaryContainer(dark) : m3.surfaceContainerHigh(dark));
+                tv.setTextColor(active ? m3.onSecondaryContainer(dark) : m3.onSurface(dark));
+            } else if (active) {
                 bg.setColor(accentColor);
                 tv.setTextColor(ColorUtils.calculateLuminance(accentColor) > 0.45 ? 0xFF0E1117 : Color.WHITE);
             } else {

@@ -119,14 +119,20 @@ public class TextCheckCell2 extends FrameLayout {
         valueTextView.setEllipsize(TextUtils.TruncateAt.END);
         addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 64 : 21, 35, LocaleController.isRTL ? 21 : 64, 0));
 
-        checkBox = new Switch(context);
+        checkBox = new Switch(context, resourcesProvider);
         checkBox.setDrawIconType(1);
         addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        checkBox.measureSettingsTrack(textView, valueTextView, 40, 64, 64);
+        int extraTitleWidth = 0;
+        if (collapseViewContainer != null && collapseViewContainer.getVisibility() != GONE
+                && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            measureChild(collapseViewContainer, widthMeasureSpec, heightMeasureSpec);
+            extraTitleWidth = dp(8) + collapseViewContainer.getMeasuredWidth();
+        }
+        checkBox.measureSettingsTrack(textView, valueTextView, extraTitleWidth);
         if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {

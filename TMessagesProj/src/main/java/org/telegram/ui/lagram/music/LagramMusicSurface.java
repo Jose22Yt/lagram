@@ -105,20 +105,31 @@ public final class LagramMusicSurface extends Drawable {
         return false;
     }
 
+    int contentColor(int pearlColor) {
+        if (pearlV4) return pearlColor;
+        LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
+        if (mode == MODE_FLOATING_PILL || (mode == MODE_SEARCH_PILL && !active)) {
+            return m3.onSurface(dark);
+        }
+        return active || mode == MODE_ORB_PRIMARY
+                ? m3.onPrimaryContainer(dark) : m3.onSecondaryContainer(dark);
+    }
+
     @Override
     public void draw(Canvas canvas) {
         Rect b = getBounds();
-        if (b.isEmpty()) return;
+        final int effAlpha = Math.max(0, Math.min(255, Math.round(alphaInt * opacity)));
+        if (b.isEmpty() || effAlpha == 0) return;
         body.set(b);
         float r = Math.min(body.width(), body.height()) * 0.5f;
 
         if (pearlV4) {
-            PearlV4.SHARED.drawChip(canvas, body, dark, opacity * (alphaInt / 255f));
+            PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f);
             if (active || focused) {
                 float bw = AndroidUtilities.dpf2(1.25f);
                 borderPaint.setStrokeWidth(bw);
                 int ba = focused ? (dark ? 185 : 175) : (dark ? 150 : 140);
-                borderPaint.setColor(ColorUtils.setAlphaComponent(accentColor, (ba * alphaInt) / 255));
+                borderPaint.setColor(ColorUtils.setAlphaComponent(accentColor, (ba * effAlpha) / 255));
                 float half = bw * 0.5f;
                 canvas.drawRoundRect(
                         body.left + half, body.top + half, body.right - half, body.bottom - half,
@@ -127,7 +138,6 @@ public final class LagramMusicSurface extends Drawable {
             }
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
-            int effAlpha = Math.round(alphaInt * opacity);
             if (mode == MODE_SEARCH_PILL) {
                 if (active) {
                     fillPaint.setColor(ColorUtils.setAlphaComponent(m3.primaryContainer(dark), effAlpha));
@@ -151,8 +161,8 @@ public final class LagramMusicSurface extends Drawable {
         }
 
         if (pressed) {
-            int pCol = dark ? Color.WHITE : Color.BLACK;
-            pressPaint.setColor(ColorUtils.setAlphaComponent(pCol, dark ? 30 : 20));
+            int pCol = contentColor(dark ? Color.WHITE : Color.BLACK);
+            pressPaint.setColor(ColorUtils.setAlphaComponent(pCol, (dark ? 30 : 20) * effAlpha / 255));
             canvas.drawRoundRect(body, r, r, pressPaint);
         }
     }

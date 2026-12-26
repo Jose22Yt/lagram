@@ -520,6 +520,7 @@ public class LagramConfigTest {
             assertEquals(enabled ? LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE :
                     LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.effectiveFolderIndicator());
             assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.folderTabsIndicator);
+            assertEquals(enabled, LagramConfig.useMaterialWallpaperPalette());
             assertTrue(LagramConfig.isM3eDynamicWallpaperColorEnabled());
         }
     }

@@ -152,83 +152,28 @@ public final class LagramMusicPlusHelper {
     private static final Pattern CLEAN_PARENS = Pattern.compile("(?i)\\s*\\([^)]*(?:official|video|audio|lyrics|hd|hq|remaster|visualizer|clip)[^)]*\\)");
     private static final Pattern CLEAN_BRACKETS = Pattern.compile("(?i)\\s*\\[[^\\]]*(?:official|video|audio|lyrics|hd|hq|remaster|visualizer|clip)[^\\]]*]");
 
-    /**
-     * Telegram-themed static surface with the native Lagram attached rim. The same rim is used by
-     * search, chat controls, sheets and this player's circles, pills and queue search.
-     */
     public static final class LagramGlassDrawable extends Drawable {
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint domePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final RectF edgeRect = new RectF();
         private final LagramReferenceGlass matte = new LagramReferenceGlass();
         private final boolean isCircle;
         private final float radiusPx;
         private int drawAlpha = 255;
-        private int surfaceColor;
-        private boolean hasAmbientColor;
-        private boolean isDarkSurface = true;
-        private int effectGeneration = -1;
-        private float lastShaderTop = Float.NaN;
-        private float lastShaderBottom = Float.NaN;
-        private boolean lastShaderDark;
+        private boolean isDarkSurface;
 
         public LagramGlassDrawable(int ambientColor, float radiusDp, boolean isCircle, boolean isDark, boolean prominent) {
             this.isCircle = isCircle;
             this.radiusPx = dp(radiusDp);
-            edgePaint.setStyle(Paint.Style.STROKE);
-            edgePaint.setStrokeWidth(dpf2(0.75f));
             updateStyle(ambientColor, isDark, prominent);
         }
 
         public void updateStyle(int ambientColor, boolean isDark, boolean prominent) {
-            hasAmbientColor = Color.alpha(ambientColor) != 0;
-            surfaceColor = hasAmbientColor ? ambientColor : Theme.getColor(Theme.key_dialogBackground);
             isDarkSurface = isDark;
-            effectGeneration = -1;
-            lastShaderTop = Float.NaN;
-            updateSurfaceColor();
             invalidateSelf();
-        }
-
-        private void updateSurfaceColor() {
-            int generation = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
-            if (effectGeneration == generation) return;
-            effectGeneration = generation;
-            final boolean liquid = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled;
-            if (isDarkSurface) {
-                final int darkBase = hasAmbientColor
-                        ? ColorUtils.blendARGB(0xFF282A2F, surfaceColor | 0xFF000000, 0.22f)
-                        : 0xFF282A2F;
-                fillPaint.setColor(Theme.multAlpha(darkBase, liquid ? 0.56f : 0.64f));
-                edgePaint.setColor(0x28FFFFFF);
-            } else {
-                final int lightBase = hasAmbientColor
-                        ? ColorUtils.blendARGB(0xFFF3F5F8, surfaceColor | 0xFF000000, 0.06f)
-                        : 0xFFF3F5F8;
-                fillPaint.setColor(Theme.multAlpha(lightBase, liquid ? 0.72f : 0.82f));
-                edgePaint.setColor(0x1C000000);
-            }
-        }
-
-        private void ensureDomeShader(float top, float bottom) {
-            if (lastShaderTop == top && lastShaderBottom == bottom && lastShaderDark == isDarkSurface) {
-                return;
-            }
-            lastShaderTop = top;
-            lastShaderBottom = bottom;
-            lastShaderDark = isDarkSurface;
-            final int[] colors = isDarkSurface
-                    ? new int[]{0x24FFFFFF, 0x08FFFFFF, 0x00000000, 0x18000000}
-                    : new int[]{0x52FFFFFF, 0x16FFFFFF, 0x00000000, 0x0A0F172A};
-            final float[] stops = new float[]{0f, 0.26f, 0.68f, 1f};
-            domePaint.setShader(new android.graphics.LinearGradient(0f, top, 0f, bottom, colors, stops, android.graphics.Shader.TileMode.CLAMP));
         }
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            updateSurfaceColor();
             Rect b = getBounds();
             if (b.isEmpty() || drawAlpha <= 0) return;
             if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
@@ -238,23 +183,10 @@ public final class LagramMusicPlusHelper {
             rect.set(b);
             final float r = isCircle ? Math.min(rect.width(), rect.height()) / 2f
                     : Math.min(radiusPx, Math.min(rect.width(), rect.height()) / 2f);
-            ensureDomeShader(rect.top, rect.bottom);
-
-            final int prevFillAlpha = fillPaint.getAlpha();
-            final int prevEdgeAlpha = edgePaint.getAlpha();
-            if (drawAlpha < 255) {
-                fillPaint.setAlpha((prevFillAlpha * drawAlpha) / 255);
-                edgePaint.setAlpha((prevEdgeAlpha * drawAlpha) / 255);
-            }
-            domePaint.setAlpha(drawAlpha);
-
+            fillPaint.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED
+                    .surfaceContainerHigh(isDarkSurface));
+            fillPaint.setAlpha(drawAlpha);
             canvas.drawRoundRect(rect, r, r, fillPaint);
-            canvas.drawRoundRect(rect, r, r, domePaint);
-            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
-                    canvas, rect, r, isDarkSurface, drawAlpha);
-
-            fillPaint.setAlpha(prevFillAlpha);
-            edgePaint.setAlpha(prevEdgeAlpha);
         }
 
         @Override

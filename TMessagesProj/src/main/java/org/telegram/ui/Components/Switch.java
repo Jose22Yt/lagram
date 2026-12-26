@@ -174,7 +174,7 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     public void setDrawIconType(int type) {
-        drawIconType = type;
+        setDrawIconType(type, false);
     }
 
     public void setDrawRipple(boolean value) {
@@ -275,26 +275,44 @@ public class Switch extends View implements Theme.Colorable {
                 && drawIconType != 2 && iconAnimator == null;
     }
 
-    // Called before FrameLayout measures its children, including after live style changes.
-    public void measureSettingsTrack(View title, View subtitle, int originalHeight,
-                                     int titleInset, int subtitleInset) {
+    // Rows can replace their layout params when the locale changes.
+    private static final class TrackLayout {
+        final ViewGroup.MarginLayoutParams params;
+        final int width, height, left, right;
+
+        TrackLayout(ViewGroup.MarginLayoutParams params) {
+            this.params = params;
+            width = params.width;
+            height = params.height;
+            left = params.leftMargin;
+            right = params.rightMargin;
+        }
+    }
+
+    private TrackLayout originalTrack, originalTitle, originalSubtitle;
+
+    public void measureSettingsTrack(View title, View subtitle, int extraTitleWidth) {
         final boolean material = useMaterialTrack() && getVisibility() != GONE;
-        // Leave caller-specific Pearl layout parameters alone until this instance
-        // has actually used the larger track.
         if (!material && !measuredMaterialTrack) return;
         lastMaterialTrack = measuredMaterialTrack = material;
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) getLayoutParams();
-        lp.width = AndroidUtilities.dp(material ? 52 : 37);
-        lp.height = AndroidUtilities.dp(material ? Math.max(32, originalHeight) : originalHeight);
-        lp.leftMargin = lp.rightMargin = AndroidUtilities.dp(material ? 16 : 22);
-        setEndInset(title, material ? 80 : titleInset);
-        setEndInset(subtitle, material ? 80 : subtitleInset);
+        if (originalTrack == null || originalTrack.params != lp) originalTrack = new TrackLayout(lp);
+        lp.width = material ? AndroidUtilities.dp(52) : originalTrack.width;
+        lp.height = material ? Math.max(AndroidUtilities.dp(32), originalTrack.height) : originalTrack.height;
+        lp.leftMargin = material ? AndroidUtilities.dp(16) : originalTrack.left;
+        lp.rightMargin = material ? AndroidUtilities.dp(16) : originalTrack.right;
+        originalTitle = measureLabel(title, originalTitle, material, extraTitleWidth);
+        originalSubtitle = measureLabel(subtitle, originalSubtitle, material, 0);
+        if (!material) originalTrack = null;
     }
 
-    private static void setEndInset(View label, int dp) {
+    private static TrackLayout measureLabel(View label, TrackLayout original, boolean material, int extra) {
         ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) label.getLayoutParams();
-        if (LocaleController.isRTL) lp.leftMargin = AndroidUtilities.dp(dp);
-        else lp.rightMargin = AndroidUtilities.dp(dp);
+        if (original == null || original.params != lp) original = new TrackLayout(lp);
+        int inset = AndroidUtilities.dp(80) + extra;
+        lp.leftMargin = material && LocaleController.isRTL ? Math.max(original.left, inset) : original.left;
+        lp.rightMargin = material && !LocaleController.isRTL ? Math.max(original.right, inset) : original.right;
+        return material ? original : null;
     }
 
     private void animateToCheckedState(boolean newCheckedState) {
@@ -317,12 +335,17 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     private void animateIcon(boolean newCheckedState) {
+        cancelIconAnimator();
         iconAnimator = ObjectAnimator.ofFloat(this, "iconProgress", newCheckedState ? 1 : 0);
         iconAnimator.setDuration(200);
         iconAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                iconAnimator = null;
+                if (iconAnimator == animation) {
+                    iconAnimator = null;
+                    requestLayout();
+                    invalidate();
+                }
             }
         });
         iconAnimator.start();
@@ -338,6 +361,10 @@ public class Switch extends View implements Theme.Colorable {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         attachedToWindow = false;
+        if (iconAnimator != null) {
+            cancelIconAnimator();
+            setIconProgress(drawIconType == 0 ? 1f : 0f);
+        }
         if (checkAnimator != null) {
             cancelCheckAnimator();
             setProgress(isChecked ? 1f : 0f);
@@ -388,6 +415,7 @@ public class Switch extends View implements Theme.Colorable {
     public void setDrawIconType(int iconType, boolean animated) {
         if (drawIconType != iconType) {
             drawIconType = iconType;
+            requestLayout();
             if (attachedToWindow && animated) {
                 animateIcon(iconType == 0);
             } else {

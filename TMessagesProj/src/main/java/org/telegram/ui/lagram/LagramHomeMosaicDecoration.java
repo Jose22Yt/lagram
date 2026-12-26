@@ -30,9 +30,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
     private static boolean hasCardColorCache;
     private static int cachedBgColor;
-    private static int cachedAccentColor;
     private static boolean cachedIsDark;
-    private static boolean cachedIsPearl;
     private static int cachedCardColor;
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -87,28 +85,23 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final boolean isDark = resourcesProvider != null
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-        final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
-        if (hasCardColorCache && cachedBgColor == bg && cachedAccentColor == accent && cachedIsDark == isDark && cachedIsPearl == !isM3) {
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
+            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
+        }
+        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
             return cachedCardColor;
         }
         final int resolved;
-        if (isM3) {
-            resolved = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
+        final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        if (bg == grayBg && android.graphics.Color.red(bg) < 16 && android.graphics.Color.green(bg) < 16 && android.graphics.Color.blue(bg) < 16) {
+            resolved = 0xFF161618;
+        } else if (!isDark && android.graphics.Color.red(bg) > 248 && android.graphics.Color.green(bg) > 248 && android.graphics.Color.blue(bg) > 248) {
+            resolved = 0xFFF2F4F7;
         } else {
-            final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
-            if (bg == grayBg && android.graphics.Color.red(bg) < 16 && android.graphics.Color.green(bg) < 16 && android.graphics.Color.blue(bg) < 16) {
-                resolved = 0xFF161618;
-            } else if (!isDark && android.graphics.Color.red(bg) > 248 && android.graphics.Color.green(bg) > 248 && android.graphics.Color.blue(bg) > 248) {
-                resolved = 0xFFF2F4F7;
-            } else {
-                resolved = bg;
-            }
+            resolved = bg;
         }
         cachedBgColor = bg;
-        cachedAccentColor = accent;
         cachedIsDark = isDark;
-        cachedIsPearl = !isM3;
         cachedCardColor = resolved;
         hasCardColorCache = true;
         return resolved;

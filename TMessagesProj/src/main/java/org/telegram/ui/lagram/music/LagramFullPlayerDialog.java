@@ -488,12 +488,12 @@ public final class LagramFullPlayerDialog extends Dialog
         shareSurface.setStyle(dark, pearl, accent);
         modePillSurface.setStyle(dark, pearl, accent);
 
-        closeBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_DOWN, fg));
-        moreBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_MORE, fg));
-        prevBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_PREV, fg));
-        nextBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_NEXT, fg));
-        playlistBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_PLAYLIST_ADD, fg));
-        shareBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_SHARE, fg));
+        closeBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_DOWN, closeSurface.contentColor(fg)));
+        moreBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_MORE, moreSurface.contentColor(fg)));
+        prevBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_PREV, prevSurface.contentColor(fg)));
+        nextBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_NEXT, nextSurface.contentColor(fg)));
+        playlistBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_PLAYLIST_ADD, playlistSurface.contentColor(fg)));
+        shareBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_SHARE, shareSurface.contentColor(fg)));
 
         headerSubtitleView.setTextColor(fg);
         titleView.setTextColor(fg);
@@ -554,7 +554,7 @@ public final class LagramFullPlayerDialog extends Dialog
         int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
         likeBtn.setImageDrawable(LagramMusicIcons.create(
                 liked ? LagramMusicIcons.ICON_HEART_FILL : LagramMusicIcons.ICON_HEART_OUTLINE,
-                liked ? palette.accent : fg
+                likeSurface.contentColor(liked ? palette.accent : fg)
         ));
     }
 
@@ -568,13 +568,13 @@ public final class LagramFullPlayerDialog extends Dialog
         shuffleSurface.setActive(currentState.shuffle);
         shuffleBtn.setImageDrawable(LagramMusicIcons.create(
                 LagramMusicIcons.ICON_SHUFFLE,
-                currentState.shuffle ? palette.accent : fg
+                shuffleSurface.contentColor(currentState.shuffle ? palette.accent : fg)
         ));
         boolean repActive = currentState.repeatMode > 0;
         repeatSurface.setActive(repActive);
         repeatBtn.setImageDrawable(LagramMusicIcons.create(
                 currentState.repeatMode == 2 ? LagramMusicIcons.ICON_REPEAT_ONE : LagramMusicIcons.ICON_REPEAT,
-                repActive ? palette.accent : fg
+                repeatSurface.contentColor(repActive ? palette.accent : fg)
         ));
     }
 

@@ -574,7 +574,7 @@ public class ProfileActionsView extends View {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
         final boolean isFirst = action == firstAction;
-        final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
+        final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSecondaryContainer(isDarkM3);
         final int photoIconColor = isFirst ? m3.onM3Accent(true) : Color.WHITE;
         final int textColor;
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
@@ -667,7 +667,7 @@ public class ProfileActionsView extends View {
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final boolean isFirst = action == firstAction;
-                final int baseInk = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSurface(isDarkM3);
+                final int baseInk = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSecondaryContainer(isDarkM3);
                 final int photoInk = isFirst ? m3.onM3Accent(true) : Color.WHITE;
                 loadInk = overPhoto > 0.01f ? ColorUtils.blendARGB(baseInk, photoInk, overPhoto) : baseInk;
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {

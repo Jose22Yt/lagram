@@ -1,6 +1,7 @@
 package org.telegram.ui.lagram;
 
 import android.graphics.Bitmap;
+import org.telegram.ui.lagram.music.LagramMusicSurface;
 import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.ui.Components.blur3.drawable.LagramMotion;
@@ -131,6 +132,77 @@ public class LagramTelegramGlassTest {
                 }
             }
         } finally {
+            image.recycle();
+        }
+    }
+
+    @Test public void connectedFoldersRoundOnlyOutsideEdgesUntilSelected() {
+        float[] radii = new float[8];
+        LagramMaterial3Expressive.fillConnectedGroupRadii(radii, 32, true, false, 0f, 8f);
+        assertArrayEquals(new float[]{16,16,8,8,8,8,16,16}, radii, 0f);
+        LagramMaterial3Expressive.fillConnectedGroupRadii(radii, 32, false, true, 0f, 8f);
+        assertArrayEquals(new float[]{8,8,16,16,16,16,8,8}, radii, 0f);
+        LagramMaterial3Expressive.fillConnectedGroupRadii(radii, 32, false, false, 1f, 8f);
+        assertArrayEquals(new float[]{16,16,16,16,16,16,16,16}, radii, 0f);
+    }
+
+    @Test public void draggedNavigationPillHasOneTonalFillWithoutGlassOrOutline() {
+        Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        boolean original = LagramConfig.isMaterialExpressiveEnabled();
+        try {
+            LagramConfig.setMaterialExpressiveStyleEnabled(true);
+            for (boolean dark : new boolean[]{false, true}) {
+                image.eraseColor(Color.TRANSPARENT);
+                org.telegram.ui.Components.glass.GlassTabView.drawLagramSelectionPill(
+                        canvas, new RectF(0, 0, 240, 96), 48, 1f,
+                        LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, true, true, Color.RED, Color.BLACK,
+                        dark, new android.graphics.Paint(), new android.graphics.Paint(), null);
+                int expected = LagramMaterial3Expressive.SHARED.secondaryContainer(dark);
+                assertEquals(expected, image.getPixel(120, 48));
+                assertEquals(expected, image.getPixel(120, 9));
+                assertEquals(Color.TRANSPARENT, image.getPixel(120, 2));
+            }
+        } finally {
+            LagramConfig.setMaterialExpressiveStyleEnabled(original);
+            image.recycle();
+        }
+    }
+
+    @Test public void playerHidesPressedOverlayAndRestoresMaterialOrbAcrossModes() {
+        LagramMusicSurface orb = new LagramMusicSurface(LagramMusicSurface.MODE_ORB_SECONDARY);
+        Bitmap image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        orb.setBounds(0, 0, 96, 96);
+        boolean original = LagramConfig.isMaterialExpressiveEnabled();
+        try {
+            for (boolean dark : new boolean[]{false, true}) {
+                for (boolean material : new boolean[]{true, false, true}) {
+                    LagramConfig.setMaterialExpressiveStyleEnabled(material);
+                    orb.setStyle(dark, !material, Color.BLUE);
+                    orb.setActive(true);
+                    orb.setState(new int[]{android.R.attr.state_pressed});
+                    image.eraseColor(Color.TRANSPARENT);
+                    orb.setAlpha(0);
+                    orb.draw(canvas);
+                    assertEquals(Color.TRANSPARENT, image.getPixel(48, 48));
+                    orb.setAlpha(255);
+                    orb.setOpacity(0f);
+                    orb.draw(canvas);
+                    assertEquals(Color.TRANSPARENT, image.getPixel(48, 48));
+                    orb.setOpacity(1f);
+                    orb.setState(new int[0]);
+                    if (material) {
+                        orb.draw(canvas);
+                        assertEquals(LagramMaterial3Expressive.SHARED.primaryContainer(dark), image.getPixel(48, 48));
+                        orb.setActive(false);
+                        orb.draw(canvas);
+                        assertEquals(LagramMaterial3Expressive.SHARED.secondaryContainer(dark), image.getPixel(48, 48));
+                    }
+                }
+            }
+        } finally {
+            LagramConfig.setMaterialExpressiveStyleEnabled(original);
             image.recycle();
         }
     }
