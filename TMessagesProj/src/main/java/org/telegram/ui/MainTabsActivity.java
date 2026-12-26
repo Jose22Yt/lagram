@@ -1535,7 +1535,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled ? (1 << 23) : 0)
                 | (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? (1 << 24) : 0)
                 | (showMusic ? (1 << 25) : 0)
-                | (musicTabShown ? (1 << 26) : 0);
+                | (musicTabShown ? (1 << 26) : 0)
+                | (org.telegram.messenger.LagramConfig.m3eDynamicWallpaperColor ? (1 << 27) : 0);
         final int configHash = baseConfigHash
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)

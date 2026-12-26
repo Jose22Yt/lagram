@@ -130,15 +130,15 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(UItem.asHeader("Material 3 Expressive"));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
-                    "Estilo Material 3 Expressive",
+                    "Material 3 Expressive",
                     LocaleController.getString(R.string.LagramPearlV4StyleSummary),
                     LagramConfig.materialExpressiveStyleEnabled
             ));
             if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                         ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
-                        "Color dinámico Monet del sistema",
-                        "Usa los tonos del fondo de pantalla (Android 12+)",
+                        LocaleController.getString(R.string.LagramSystemPalette),
+                        LocaleController.getString(R.string.LagramSystemPaletteHint),
                         LagramConfig.m3eDynamicWallpaperColor
                 ));
             }
@@ -466,43 +466,13 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         boolean newVal = false;
         switch (item.id) {
             case ID_M3E_STYLE:
-                newVal = !LagramConfig.materialExpressiveStyleEnabled;
-                LagramConfig.setMaterialExpressiveStyleEnabled(newVal);
-                LagramHomeMosaicDecoration.invalidateColorCache();
-                NotificationCenter.getGlobalInstance().postNotificationName(
-                        NotificationCenter.didSetNewTheme,
-                        org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(),
-                        true
-                );
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                if (listView != null) {
-                    if (listView.adapter != null) {
-                        listView.adapter.update(true);
-                    }
-                    listView.invalidate();
-                }
-                refreshLivePreviews();
-                checkChanged = true;
-                break;
+                LagramConfig.setMaterialExpressiveStyleEnabled(!LagramConfig.materialExpressiveStyleEnabled);
+                refreshSurfaceStyle();
+                return;
             case ID_M3E_DYNAMIC_COLOR:
-                newVal = !LagramConfig.m3eDynamicWallpaperColor;
-                LagramConfig.setM3eDynamicWallpaperColor(newVal);
-                LagramHomeMosaicDecoration.invalidateColorCache();
-                NotificationCenter.getGlobalInstance().postNotificationName(
-                        NotificationCenter.didSetNewTheme,
-                        org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(),
-                        true
-                );
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                if (listView != null) {
-                    if (listView.adapter != null) {
-                        listView.adapter.update(true);
-                    }
-                    listView.invalidate();
-                }
-                refreshLivePreviews();
-                checkChanged = true;
-                break;
+                LagramConfig.setM3eDynamicWallpaperColor(!LagramConfig.m3eDynamicWallpaperColor);
+                refreshSurfaceStyle();
+                return;
             case ID_TABS_SHOW_LABELS:
                 newVal = LagramConfig.toggleMainTabsShowLabels();
                 checkChanged = true;
@@ -611,6 +581,20 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
             }
         }
+    }
+
+    private void refreshSurfaceStyle() {
+        NotificationCenter.getGlobalInstance().postNotificationName(
+                NotificationCenter.didSetNewTheme, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(), true);
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        if (listView != null) {
+            // The Monet row can appear/disappear. Rebind with the new item IDs
+            // instead of updating a stale switch after the adapter has changed.
+            if (listView.adapter != null) listView.adapter.update(false);
+            listView.requestLayout();
+            listView.invalidate();
+        }
+        refreshLivePreviews();
     }
 
     @Override

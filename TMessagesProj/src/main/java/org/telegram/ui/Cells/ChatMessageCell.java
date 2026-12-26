@@ -14276,7 +14276,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     Theme.chat_replyTextPaint.linkColor =
                     Theme.chat_quoteTextPaint.linkColor =
                     Theme.chat_msgTextPaint.linkColor = isM3eBubbleSurfaceActive()
-                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(isM3eLocalDark())
+                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(isM3eLocalDark(), currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
                             : (currentMessageObject.isOutOwner() ? Theme.getColor(Theme.key_chat_messageLinkOut, resourcesProvider) : quoteLine.getColor());
 
                     if (block.quoteCollapse && block.height > block.collapsedHeight) {
@@ -14310,7 +14310,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     Theme.chat_replyTextPaint.linkColor =
                     Theme.chat_quoteTextPaint.linkColor =
                     Theme.chat_msgTextPaint.linkColor = isM3eBubbleSurfaceActive()
-                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(isM3eLocalDark())
+                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(isM3eLocalDark(), currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
                             : getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_messageLinkOut : Theme.key_chat_messageLinkIn);
 
                     if (block.code && block.compactCode) {
@@ -17540,7 +17540,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3OutBubble(m3eDark)
                     : getThemedColor(Theme.key_chat_messageTextOut);
             final int linkCol = m3eActive
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(m3eDark)
+                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(m3eDark, currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
                     : getThemedColor(Theme.key_chat_messageLinkOut);
             Theme.chat_msgTextPaint.setColor(msgColor);
             Theme.chat_msgGameTextPaint.setColor(msgColor);
@@ -17559,7 +17559,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3InBubble(m3eDark)
                     : getThemedColor(Theme.key_chat_messageTextIn);
             final int linkCol = m3eActive
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.primaryReadable(m3eDark)
+                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(m3eDark, currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
                     : getThemedColor(Theme.key_chat_messageLinkIn);
             Theme.chat_msgTextPaint.setColor(msgColor);
             Theme.chat_msgGameTextPaint.setColor(msgColor);

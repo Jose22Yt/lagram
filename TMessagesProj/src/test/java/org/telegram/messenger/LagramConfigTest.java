@@ -508,4 +508,19 @@ public class LagramConfigTest {
         assertTrue(LagramConfig.isWavyMusicSeekBarEnabled());
         assertTrue(LagramConfig.isWavyLoadingExtendedEnabled());
     }
+
+    @Test
+    public void materialRoundTripPreservesFolderChoiceAndMonetPreference() {
+        LagramConfig.setFolderTabsIndicator(LagramConfig.FOLDER_INDICATOR_DOT);
+        LagramConfig.setM3eDynamicWallpaperColor(true);
+        for (boolean enabled : new boolean[]{false, true, false, true, false}) {
+            LagramConfig.setMaterialExpressiveStyleEnabled(enabled);
+            assertEquals(enabled, LagramConfig.isMaterialExpressiveEnabled());
+            assertEquals(!enabled, LagramConfig.isPearlV4DefaultStyle());
+            assertEquals(enabled ? LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE :
+                    LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.effectiveFolderIndicator());
+            assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.folderTabsIndicator);
+            assertTrue(LagramConfig.isM3eDynamicWallpaperColorEnabled());
+        }
+    }
 }

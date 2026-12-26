@@ -7212,7 +7212,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView != null) {
             LagramConfig.ensureLoaded();
             final int fHash = (LagramConfig.folderTabsStyle & 7)
-                    | ((LagramConfig.folderTabsIndicator & 7) << 3)
+                    | ((LagramConfig.effectiveFolderIndicator() & 7) << 3)
                     | ((LagramConfig.folderTabsContainer & 7) << 6)
                     | ((LagramConfig.folderTabsCounter & 7) << 9)
                     | (LagramConfig.folderTabsCompact ? (1 << 12) : 0)

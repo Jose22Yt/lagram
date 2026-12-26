@@ -2034,7 +2034,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     if (a != null) {
                         a.setDuration(250);
                         a.setInterpolator((a == alphaAnim || a == dimAnim || a == navigationBarAnimation)
-                                ? org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA
+                                ? org.telegram.ui.Components.blur3.drawable.LagramMotion.surfaceEffects()
                                 : openInterpolator);
                     }
                 }
@@ -2049,17 +2049,19 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 txAnim.setInterpolator(openInterpolator);
                 if (navigationBarAnimation != null) {
                     navigationBarAnimation.setDuration(openDuration);
-                    navigationBarAnimation.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                    navigationBarAnimation.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.surfaceEffects());
                 }
                 alphaAnim.setDuration(openDuration);
-                alphaAnim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                alphaAnim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.surfaceEffects());
                 dimAnim.setDuration(openDuration);
-                dimAnim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                dimAnim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.surfaceEffects());
                 // Avoid exposing a bottom-edge gap from LagramMotion.PANEL's negative TRANSLATION_Y
                 // overshoot (~-37.8dp at -7.56%), since ContainerView.drawNavigationBar clamps
                 // translation >= 0 and sheet subclasses lack a >=40dp bottom bleed.
                 anim.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.PANEL_DURATION_MS);
-                anim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
+                anim.setInterpolator(org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                        ? org.telegram.ui.Components.blur3.drawable.LagramMotion.SHEET_ENTER
+                        : org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
             }
             currentSheetAnimation.setStartDelay(waitingKeyboard ? 0 : 20);
             int finalAccount = currentAccount;

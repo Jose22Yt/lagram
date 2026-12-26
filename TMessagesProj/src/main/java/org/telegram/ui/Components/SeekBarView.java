@@ -468,13 +468,17 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
 
         float centerY = getMeasuredHeight() / 2f;
         float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;
-        if (minProgress < 0 && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+        // Keep Telegram's segmented renderer for chapters and restricted ranges.
+        if (minProgress < 0 && (timestamps == null || timestamps.isEmpty())
+                && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final boolean enabled = isEnabled();
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3Slider(
-                    canvas, left, right, centerY, left + thumbX, pressed && enabled, isDark, enabled, twoSided
+                    canvas, left, right, centerY, left + thumbX, pressed && enabled, isDark, enabled, twoSided,
+                    bufferedProgress, separatorsCount > 1 ? separatorsCount :
+                            (delegate != null && delegate.needVisuallyDivideSteps() ? delegate.getStepsCount() : 0)
             );
             drawTimestampLabel(canvas);
             return;

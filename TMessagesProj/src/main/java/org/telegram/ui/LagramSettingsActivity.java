@@ -581,7 +581,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         nc.postNotificationName(NotificationCenter.updateAllMessages);
         nc.postNotificationName(NotificationCenter.updateInterfaces, 0);
         nc.postNotificationName(NotificationCenter.mainUserInfoChanged);
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, false);
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(), false);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
         if (parentLayout != null) {
             parentLayout.rebuildFragments(0);

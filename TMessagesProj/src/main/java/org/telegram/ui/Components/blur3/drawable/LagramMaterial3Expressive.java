@@ -9,7 +9,6 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.drawable.Drawable;
@@ -104,6 +103,7 @@ public final class LagramMaterial3Expressive {
     private int outBubbleSurface;
     private int onInBubble;
     private int onOutBubble;
+    private int inLink, outLink, selectedInLink, selectedOutLink;
     private int inBubbleMeta;
     private int outBubbleMeta;
     private int replyBarIn;
@@ -426,6 +426,10 @@ public final class LagramMaterial3Expressive {
                 3.2
         );
         bubbleSelected = ColorUtils.setAlphaComponent(m3Primary, dark ? 56 : 44);
+        inLink = readableLink(primaryReadable, inBubbleSurface, bubbleContrastTarget);
+        outLink = readableLink(primaryReadable, outBubbleSurface, bubbleContrastTarget);
+        selectedInLink = readableLink(inLink, ColorUtils.compositeColors(bubbleSelected, inBubbleSurface), bubbleContrastTarget);
+        selectedOutLink = readableLink(outLink, ColorUtils.compositeColors(bubbleSelected, outBubbleSurface), bubbleContrastTarget);
         paletteValid = true;
     }
 
@@ -450,6 +454,20 @@ public final class LagramMaterial3Expressive {
 
     @ColorInt public int m3Accent(boolean dark) { ensurePalette(dark); return m3Primary; }
     @ColorInt public int onM3Accent(boolean dark) { ensurePalette(dark); return onM3Primary; }
+    private static int readableLink(int color, int background, int target) {
+        int adjusted = ensureContrast(color, background, target, 4.6);
+        if (ColorUtils.calculateContrast(adjusted, background) >= 4.5) return adjusted;
+        // A custom theme may have intermediate luminance or inverted surface roles.
+        return ColorUtils.calculateContrast(Color.BLACK, background) >
+                ColorUtils.calculateContrast(Color.WHITE, background) ? Color.BLACK : Color.WHITE;
+    }
+
+    @ColorInt public int bubbleLink(boolean dark, boolean outgoing, boolean selected) {
+        ensurePalette(dark);
+        if (selected) return outgoing ? selectedOutLink : selectedInLink;
+        return outgoing ? outLink : inLink;
+    }
+
     @ColorInt public int primaryReadable(boolean dark) { ensurePalette(dark); return primaryReadable; }
     @ColorInt public int inversePrimary(boolean dark) { ensurePalette(dark); return inversePrimary; }
     @ColorInt public int surface(boolean dark) { ensurePalette(dark); return surfaceBase; }
@@ -754,7 +772,7 @@ public final class LagramMaterial3Expressive {
     // --- Telegyou + Opexgram Exact M3 Expressive Canvas Components ---
 
     /**
-     * Exact Material 3 Expressive Switch (46x27dp, 1.8dp outline when off, 7.5->10.7dp thumb,
+     * Material 3 switch (52x32dp, 2dp outline when off, 16/24dp thumb diameter,
      * animated rounded checkmark when progress > 0.25).
      */
     public void drawM3Switch(@Nullable View view, @NonNull Canvas canvas, int width, int height,
@@ -764,6 +782,11 @@ public final class LagramMaterial3Expressive {
 
     public void drawM3Switch(@Nullable View view, @NonNull Canvas canvas, int width, int height,
                              float progress, boolean dark, boolean pressed) {
+        drawM3Switch(view, canvas, width, height, progress, dark, pressed, false);
+    }
+
+    public void drawM3Switch(@Nullable View view, @NonNull Canvas canvas, int width, int height,
+                             float progress, boolean dark, boolean pressed, boolean showOffIcon) {
         if (width <= 0 || height <= 0) {
             return;
         }
@@ -772,8 +795,8 @@ public final class LagramMaterial3Expressive {
         final float alphaScale = enabled ? 1f : 0.38f;
         final float density = AndroidUtilities.density;
         final float p = Math.max(0f, Math.min(1f, progress));
-        final float targetW = 46f * density;
-        final float targetH = 27f * density;
+        final float targetW = 52f * density;
+        final float targetH = 32f * density;
         final float scale = Math.min(1f, Math.min(width / targetW, height / targetH));
         final float w = targetW * scale;
         final float h = targetH * scale;
@@ -785,8 +808,8 @@ public final class LagramMaterial3Expressive {
 
         final int offTrack = dark
                 ? surfaceContainerHighest
-                : blend(0xFFE6E6EC, m3Primary, 0.10f);
-        final int offOutline = dark ? 0xFF938F99 : 0xFF79747E;
+                : surfaceContainerHigh;
+        final int offOutline = onSurfaceVariant;
         final int disContainer = disabledContainer(dark);
         final int disContent = disabledContent(dark);
 
@@ -798,7 +821,7 @@ public final class LagramMaterial3Expressive {
         canvas.drawRoundRect(tmpRect, r, r, fillPaint);
 
         if (p < 0.99f) {
-            final float strokeW = Math.max(1f, 1.8f * density * scale);
+            final float strokeW = Math.max(1f, 2f * density * scale);
             final float inset = strokeW * 0.5f;
             strokeRect.set(left + inset, top + inset, right - inset, bottom - inset);
             strokePaint.setStrokeWidth(strokeW);
@@ -808,11 +831,15 @@ public final class LagramMaterial3Expressive {
             canvas.drawRoundRect(strokeRect, r - inset, r - inset, strokePaint);
         }
 
-        final float baseThumbR = 7.5f + 3.2f * p;
-        final float thumbR = (pressed && enabled ? Math.max(baseThumbR, 11.5f) : baseThumbR) * density * scale;
+        final float baseThumbR = showOffIcon ? 12f : 8f + 4f * p;
+        final float thumbR = (pressed && enabled ? 14f : baseThumbR) * density * scale;
         final float startCx = left + r;
         final float endCx = right - r;
-        final float cx = startCx + (endCx - startCx) * p;
+        final boolean rtl = org.telegram.messenger.LocaleController.isRTL;
+        // Keep spatial overshoot inside the track. Color and opacity stay clamped.
+        float travel = rtl ? 1f - progress : progress;
+        final float cx = Math.max(left + thumbR, Math.min(right - thumbR,
+                startCx + (endCx - startCx) * travel));
         final float cy = top + r;
 
         fillPaint.setColor(enabled ? blend(offOutline, onM3Primary, p) : disContent);
@@ -821,9 +848,17 @@ public final class LagramMaterial3Expressive {
         }
         canvas.drawCircle(cx, cy, thumbR, fillPaint);
 
+        if (showOffIcon && p < 0.25f) {
+            float d = 4f * density * scale * (1f - 4f * p);
+            strokePaint.setColor(enabled ? offTrack : surfaceBase);
+            strokePaint.setStrokeCap(Paint.Cap.ROUND);
+            strokePaint.setStrokeWidth(Math.max(1f, 2f * density * scale));
+            canvas.drawLine(cx - d, cy - d, cx + d, cy + d, strokePaint);
+            canvas.drawLine(cx - d, cy + d, cx + d, cy - d, strokePaint);
+        }
         if (p > 0.25f) {
             final float t = Math.max(0f, Math.min(1f, (p - 0.25f) / 0.75f));
-            final float s = 4.2f * density * scale * t;
+            final float s = 5.5f * density * scale * t;
             strokePaint.setStrokeCap(Paint.Cap.ROUND);
             strokePaint.setStrokeJoin(Paint.Join.ROUND);
             strokePaint.setStrokeWidth(Math.max(1f, 1.9f * density * scale));
@@ -848,6 +883,12 @@ public final class LagramMaterial3Expressive {
 
     public void drawM3Slider(@NonNull Canvas canvas, float startX, float endX, float centerY,
                              float thumbX, boolean pressed, boolean dark, boolean enabled, boolean twoSided) {
+        drawM3Slider(canvas, startX, endX, centerY, thumbX, pressed, dark, enabled, twoSided, 0f, 0);
+    }
+
+    public void drawM3Slider(@NonNull Canvas canvas, float startX, float endX, float centerY,
+                             float thumbX, boolean pressed, boolean dark, boolean enabled,
+                             boolean twoSided, float buffered, int stops) {
         if (endX <= startX) {
             return;
         }
@@ -928,10 +969,27 @@ public final class LagramMaterial3Expressive {
                 fillPaint.setColor(inactiveCol);
                 canvas.drawPath(tmpPath, fillPaint);
 
+                final float bufferedEnd = startX + (endX - startX) * Math.min(1f, buffered);
+                if (enabled && bufferedEnd > inactiveStart) {
+                    int save = canvas.save();
+                    canvas.clipRect(inactiveStart, centerY - halfH, bufferedEnd, centerY + halfH);
+                    fillPaint.setColor(blend(inactiveCol, activeCol, 0.42f));
+                    canvas.drawPath(tmpPath, fillPaint);
+                    canvas.restoreToCount(save);
+                }
                 if (endX - inactiveStart > 10f * density) {
                     fillPaint.setColor(activeCol);
                     canvas.drawCircle(endX - halfH, centerY, 1.8f * density, fillPaint);
                 }
+            }
+        }
+
+        if (!twoSided && enabled && stops > 2 && (endX - startX) / (stops - 1) >= 8f * density) {
+            for (int i = 1; i < stops - 1; i++) {
+                float x = startX + (endX - startX) * i / (stops - 1);
+                if (Math.abs(x - clampedX) <= gap + density * 2f) continue;
+                fillPaint.setColor(x < clampedX ? onM3Primary : activeCol);
+                canvas.drawCircle(x, centerY, 1.5f * density, fillPaint);
             }
         }
 
@@ -1205,14 +1263,15 @@ public final class LagramMaterial3Expressive {
                     .scaleX(0.935f)
                     .scaleY(0.925f)
                     .setDuration(scaleDuration(90L, view.getContext()))
-                    .setInterpolator(EMPHASIZED_DECELERATE)
+                    .setInterpolator(org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                            ? LagramMotion.EXPRESSIVE_FAST_EFFECTS : EMPHASIZED_DECELERATE)
                     .start();
         } else {
             view.animate()
                     .scaleX(1f)
                     .scaleY(1f)
                     .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, view.getContext()))
-                    .setInterpolator(LagramMotion.MICRO)
+                    .setInterpolator(LagramMotion.controlSpring())
                     .start();
         }
     }
@@ -1244,7 +1303,7 @@ public final class LagramMaterial3Expressive {
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, tabView.getContext()))
-                .setInterpolator(LagramMotion.MICRO)
+                .setInterpolator(LagramMotion.controlSpring())
                 .start();
         if (iconView != null) {
             iconView.animate().cancel();
@@ -1254,7 +1313,7 @@ public final class LagramMaterial3Expressive {
                     .scaleX(1f)
                     .scaleY(1f)
                     .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, tabView.getContext()))
-                    .setInterpolator(LagramMotion.MICRO)
+                    .setInterpolator(LagramMotion.controlSpring())
                     .start();
         }
     }
@@ -1298,7 +1357,7 @@ public final class LagramMaterial3Expressive {
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, ctx))
-                .setInterpolator(LagramMotion.MICRO)
+                .setInterpolator(LagramMotion.controlSpring())
                 .start();
         if (iconView != null) {
             iconView.animate().cancel();
@@ -1308,7 +1367,7 @@ public final class LagramMaterial3Expressive {
                     .scaleX(1f)
                     .scaleY(1f)
                     .setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, ctx))
-                    .setInterpolator(LagramMotion.MICRO)
+                    .setInterpolator(LagramMotion.controlSpring())
                     .start();
         }
         if (container == null) {
@@ -1352,7 +1411,7 @@ public final class LagramMaterial3Expressive {
                         ln.animate()
                                 .translationX(0f)
                                 .setDuration(backMs)
-                                .setInterpolator(LagramMotion.MICRO)
+                                .setInterpolator(LagramMotion.controlSpring())
                                 .start();
                     })
                     .start();
@@ -1372,32 +1431,24 @@ public final class LagramMaterial3Expressive {
                         rn.animate()
                                 .translationX(0f)
                                 .setDuration(backMs)
-                                .setInterpolator(LagramMotion.MICRO)
+                                .setInterpolator(LagramMotion.controlSpring())
                                 .start();
                     })
                     .start();
         }
     }
 
-    public static void attachPressBounce(@Nullable View view) {
-        if (view == null) {
+    // Called from View.setPressed: preserve existing gesture listeners and keyboard presses.
+    public static void animateSettingPress(View view, boolean pressed) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            animateTabPress(view, pressed);
             return;
         }
-        view.setOnTouchListener((v, event) -> {
-            final float scale = getAnimationScale(v.getContext());
-            if (scale <= 0.01f) {
-                return false;
-            }
-            final int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                v.animate().cancel();
-                v.animate().scaleX(0.955f).scaleY(0.955f).setDuration(scaleDuration(95L, v.getContext())).setInterpolator(EMPHASIZED_DECELERATE).start();
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                v.animate().cancel();
-                v.animate().scaleX(1f).scaleY(1f).setDuration(scaleDuration(LagramMotion.MICRO_DURATION_MS, v.getContext())).setInterpolator(LagramMotion.MICRO).start();
-            }
-            return false;
-        });
+        if (getAnimationScale(view.getContext()) <= 0.01f) return;
+        float target = pressed ? 0.955f : 1f;
+        view.animate().scaleX(target).scaleY(target)
+                .setDuration(scaleDuration(pressed ? 95L : LagramMotion.MICRO_DURATION_MS, view.getContext()))
+                .setInterpolator(pressed ? EMPHASIZED_DECELERATE : LagramMotion.MICRO).start();
     }
 
     /**

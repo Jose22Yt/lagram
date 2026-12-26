@@ -28,6 +28,11 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.util.StateSet;
 import android.view.View;
+import android.view.ViewGroup;
+
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.LocaleController;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.Keep;
@@ -42,6 +47,16 @@ public class Switch extends View implements Theme.Colorable {
 
     @Override
     public void updateColors() {
+        if (checkAnimator != null && runningMaterialTransition != useMaterialTrack()) {
+            cancelCheckAnimator();
+            setProgress(isChecked ? 1f : 0f);
+        }
+        boolean material = useMaterialTrack();
+        if (material != lastMaterialTrack || (!material && measuredMaterialTrack)) {
+            lastMaterialTrack = material;
+            requestLayout();
+        }
+        invalidate();
         colorSet = 0; // the ripple color is re-read from the theme on the next press
     }
     private final BoolAnimator animatorIconVisibility = new BoolAnimator(this, CubicBezierInterpolator.EASE_OUT_QUINT, 380L, true);
@@ -49,6 +64,10 @@ public class Switch extends View implements Theme.Colorable {
     private RectF rectF;
 
     private float progress;
+    private float spatialProgress;
+    private boolean runningMaterialTransition;
+    private boolean lastMaterialTrack;
+    private boolean measuredMaterialTrack;
     private ObjectAnimator checkAnimator;
     private ObjectAnimator iconAnimator;
 
@@ -115,10 +134,9 @@ public class Switch extends View implements Theme.Colorable {
 
     @Keep
     public void setProgress(float value) {
-        if (progress == value) {
-            return;
-        }
-        progress = value;
+        if (spatialProgress == value) return;
+        spatialProgress = value;
+        progress = Math.max(0f, Math.min(1f, value));
         invalidate();
     }
 
@@ -238,9 +256,57 @@ public class Switch extends View implements Theme.Colorable {
         thumbCheckedColorKey = thumbChecked;
     }
 
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (overlayBitmap != null) {
+            overlayBitmap = null;
+            overlayCanvas = null;
+            overlayMaskBitmap = null;
+            overlayMaskCanvas = null;
+            bitmapsCreated = false;
+            overrideColorProgress = 0;
+        }
+    }
+
+    private boolean useMaterialTrack() {
+        // The custom drawable and animated clock have their own positioning and tint rules.
+        return LagramConfig.isMaterialExpressiveEnabled() && iconDrawable == null
+                && drawIconType != 2 && iconAnimator == null;
+    }
+
+    // Called before FrameLayout measures its children, including after live style changes.
+    public void measureSettingsTrack(View title, View subtitle, int originalHeight,
+                                     int titleInset, int subtitleInset) {
+        final boolean material = useMaterialTrack() && getVisibility() != GONE;
+        // Leave caller-specific Pearl layout parameters alone until this instance
+        // has actually used the larger track.
+        if (!material && !measuredMaterialTrack) return;
+        lastMaterialTrack = measuredMaterialTrack = material;
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) getLayoutParams();
+        lp.width = AndroidUtilities.dp(material ? 52 : 37);
+        lp.height = AndroidUtilities.dp(material ? Math.max(32, originalHeight) : originalHeight);
+        lp.leftMargin = lp.rightMargin = AndroidUtilities.dp(material ? 16 : 22);
+        setEndInset(title, material ? 80 : titleInset);
+        setEndInset(subtitle, material ? 80 : subtitleInset);
+    }
+
+    private static void setEndInset(View label, int dp) {
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) label.getLayoutParams();
+        if (LocaleController.isRTL) lp.leftMargin = AndroidUtilities.dp(dp);
+        else lp.rightMargin = AndroidUtilities.dp(dp);
+    }
+
     private void animateToCheckedState(boolean newCheckedState) {
+        cancelCheckAnimator();
         checkAnimator = ObjectAnimator.ofFloat(this, "progress", newCheckedState ? 1 : 0);
-        checkAnimator.setDuration(200);
+        runningMaterialTransition = useMaterialTrack();
+        if (runningMaterialTransition) {
+            checkAnimator.setDuration(LagramMotion.MICRO_DURATION_MS);
+            checkAnimator.setInterpolator(LagramMotion.EXPRESSIVE_FAST_SPATIAL);
+        } else {
+            checkAnimator.setDuration(200);
+        }
         checkAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
@@ -272,6 +338,10 @@ public class Switch extends View implements Theme.Colorable {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         attachedToWindow = false;
+        if (checkAnimator != null) {
+            cancelCheckAnimator();
+            setProgress(isChecked ? 1f : 0f);
+        }
     }
 
     public void setOnCheckedChangeListener(OnCheckedChangeListener listener) {
@@ -299,6 +369,7 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     public void setIcon(int icon) {
+        if ((icon != 0) != (iconDrawable != null)) requestLayout();
         if (icon != 0) {
             iconDrawable = getResources().getDrawable(icon).mutate();
             if (iconDrawable != null) {
@@ -336,6 +407,10 @@ public class Switch extends View implements Theme.Colorable {
 
     public void setOverrideColor(int override) {
         if (overrideColorProgress == override) {
+            return;
+        }
+        if (useMaterialTrack()) {
+            overrideColorProgress = 0;
             return;
         }
         if (overlayBitmap == null) {
@@ -381,12 +456,13 @@ public class Switch extends View implements Theme.Colorable {
         if (getVisibility() != VISIBLE) {
             return;
         }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && (overrideColorProgress == 0 || overlayRad <= 0f)) {
+        if (useMaterialTrack()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3Switch(
-                    this, canvas, getMeasuredWidth(), getMeasuredHeight(), progress, isDark
+                    this, canvas, getMeasuredWidth(), getMeasuredHeight(), spatialProgress, isDark,
+                    isPressed() || drawRipple || (getParent() instanceof View && ((View) getParent()).isPressed()), drawIconType == 1
             );
             return;
         }

@@ -7,16 +7,8 @@ import android.view.animation.Interpolator;
 import androidx.annotation.Nullable;
 
 /**
- * Centralized Pulse Pop & Droplet Morph physics engine for Lagram.
- *
- * Calibrated analytical damped-spring family inspired by style 08 (Pulse Pop):
- * - MICRO  (560, 0.48, 420ms, +18% overshoot): tabs, folders, popups, FAB, chips, send bubbles.
- * - PANEL  (520, 0.64, 320ms, +7%  overshoot): bottom sheets, dialogs, medium floating panels.
- * - SCREEN (480, 0.78, 280ms, ~+0.7% normalized / ~+2% raw overshoot): full-screen fragment push/pop transitions.
- *
- * GPU-only contract: apply spring interpolators strictly to spatial properties (translation, scale).
- * Always wrap opacity/alpha/color blends in {@link #clamp01(float)} to prevent flicker on overshoot.
- * Zero per-frame allocations.
+ * Motion for Lagram Views. Keep the Pearl curves stable when choosing the
+ * Material 3 Expressive family. Spatial curves can overshoot, effects cannot.
  */
 public final class LagramMotion {
 
@@ -56,6 +48,29 @@ public final class LagramMotion {
 
     /** Alias for {@link #EFFECTS} strictly for opacity/alpha fades alongside spatial springs. */
     public static final Interpolator ALPHA = EFFECTS;
+
+    // AndroidX Material3 ExpressiveMotionTokens (41.1.19). Durations are the
+    // sampling windows for Lagram's View animators, not extra scale factors.
+    public static final Interpolator EXPRESSIVE_FAST_SPATIAL = new SpringInterpolator(800f, 0.6f, 0.32f);
+    public static final Interpolator EXPRESSIVE_DEFAULT_SPATIAL = new SpringInterpolator(380f, 0.8f, 0.34f);
+    public static final Interpolator EXPRESSIVE_SLOW_SPATIAL = new SpringInterpolator(200f, 0.8f, 0.48f);
+    public static final Interpolator EXPRESSIVE_FAST_EFFECTS = new SpringInterpolator(3800f, 1f, 0.12f);
+    public static final Interpolator EXPRESSIVE_DEFAULT_EFFECTS = new SpringInterpolator(1600f, 1f, 0.20f);
+    public static final Interpolator EXPRESSIVE_SLOW_EFFECTS = new SpringInterpolator(800f, 1f, 0.30f);
+
+    public static Interpolator controlSpring() {
+        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                ? EXPRESSIVE_FAST_SPATIAL : MICRO;
+    }
+
+    public static Interpolator surfaceEffects() {
+        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                ? EXPRESSIVE_DEFAULT_EFFECTS : ALPHA;
+    }
+
+    // A sheet attached to the bottom edge must never uncover the window below it.
+    public static final Interpolator SHEET_ENTER = input ->
+            clamp01(EXPRESSIVE_DEFAULT_SPATIAL.getInterpolation(input));
 
     private LagramMotion() {
     }

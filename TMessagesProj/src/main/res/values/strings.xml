@@ -12501,7 +12501,9 @@
     <string name="LagramHomeMosaicSideMargin">Side margin</string>
     <string name="LagramHomeMosaicGroupGap">Pinned / Recent gap</string>
     <string name="LagramHomeMosaicReset">Defaults restored</string>
-    <string name="LagramPearlV4StyleSummary">Off: applies PearlV4 Graphite and Pearl across pills, orbs, bars, cards, and music player</string>
+    <string name="LagramPearlV4StyleSummary">Use tonal colors and expressive motion. Turn off to return to PearlV4.</string>
+    <string name="LagramSystemPalette">Dynamic colors</string>
+    <string name="LagramSystemPaletteHint">Use colors from your Android wallpaper</string>
     <string name="LagramWavyLoadingTitle">Wavy loading indicators</string>
     <string name="LagramWavyLoadingSummary">Master switch for Material 3 Expressive wavy progress bars</string>
     <string name="LagramWavyDownloadsTitle">Downloads and files</string>

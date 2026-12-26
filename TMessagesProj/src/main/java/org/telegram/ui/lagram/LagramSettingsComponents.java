@@ -48,6 +48,8 @@ import androidx.dynamicanimation.animation.SpringForce;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LagramConfig;
+import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
@@ -281,6 +283,7 @@ public final class LagramSettingsComponents {
             checkBox = new Switch(context, resourcesProvider);
             checkBox.setClickable(false);
             checkBox.setFocusable(false);
+            checkBox.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
             addView(checkBox, LayoutHelper.createFrame(48, 28,
                     (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL,
@@ -288,7 +291,26 @@ public final class LagramSettingsComponents {
         }
 
         @Override
+        public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setClassName(android.widget.Switch.class.getName());
+            info.setCheckable(true);
+            info.setChecked(checkBox.isChecked());
+            info.setText(subtitleView.getVisibility() == VISIBLE
+                    ? TextUtils.concat(titleView.getText(), ", ", subtitleView.getText()) : titleView.getText());
+        }
+
+        @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            boolean material = LagramConfig.isMaterialExpressiveEnabled();
+            checkBox.getLayoutParams().width = dp(material ? 52 : 48);
+            checkBox.getLayoutParams().height = dp(material ? 32 : 28);
+            int lines = material ? 2 : 1;
+            if (titleView.getMaxLines() != lines) {
+                titleView.setSingleLine(!material);
+                titleView.setMaxLines(lines);
+                titleView.setEllipsize(TextUtils.TruncateAt.END);
+            }
             // RecyclerView can supply AT_MOST: the segment must fill its available
             // width, while its height still follows wrapped text and font scaling.
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec),
@@ -315,6 +337,13 @@ public final class LagramSettingsComponents {
             iconView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider));
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            if (LagramConfig.isMaterialExpressiveEnabled()) {
+                boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                LagramMaterial3Expressive palette = LagramMaterial3Expressive.SHARED;
+                iconView.setColorFilter(palette.primaryReadable(dark));
+                titleView.setTextColor(palette.onSurface(dark));
+                subtitleView.setTextColor(palette.onSurfaceVariant(dark));
+            }
             checkBox.invalidate();
         }
 
@@ -507,8 +536,8 @@ public final class LagramSettingsComponents {
                     }
                     final long elapsed = android.os.SystemClock.uptimeMillis() - animStartMs;
                     final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
-                    final float raw = animScale <= 0.01f ? 1f : Math.min(1f, Math.max(0f, elapsed / ((float) org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS * animScale)));
-                    final float eased = org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO.getInterpolation(raw);
+                    final float raw = animScale <= 0.01f ? 1f : Math.min(1f, Math.max(0f, elapsed / ((float) LagramMotion.MICRO_DURATION_MS * animScale)));
+                    final float eased = LagramMotion.controlSpring().getInterpolation(raw);
                     progress = animFrom + (animTo - animFrom) * eased;
                     invalidate();
                     if (raw >= 1f) {
@@ -531,7 +560,13 @@ public final class LagramSettingsComponents {
                 checkPaint.setStrokeCap(Paint.Cap.ROUND);
                 checkPaint.setStrokeJoin(Paint.Join.ROUND);
                 checkPaint.setStrokeWidth(dpf2(1.8f));
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.attachPressBounce(this);
+            }
+
+            @Override
+            public void setPressed(boolean pressed) {
+                boolean changed = pressed != isPressed();
+                super.setPressed(pressed);
+                if (changed) LagramMaterial3Expressive.animateSettingPress(this, pressed);
             }
 
             void setText(String label) {
@@ -588,7 +623,7 @@ public final class LagramSettingsComponents {
                 final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
                 final int unselectedBg = isM3 ? m3.secondaryContainer(isDark) : (isDark ? 0xFF1F2227 : 0xFFEFF1F5);
                 final int selectedBg = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
-                final int unselectedText = isM3 ? m3.onSurfaceVariant(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B);
+                final int unselectedText = isM3 ? m3.onSecondaryContainer(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B);
                 final int selectedText = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
                 final float colorP = Math.max(0f, Math.min(1f, progress));
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, colorP);
@@ -625,7 +660,8 @@ public final class LagramSettingsComponents {
                     }
                 } else {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                            pillRadii, rect.height(), isFirst, isLast, progress, dpf2(10f)
+                            pillRadii, rect.height(), LocaleController.isRTL ? isLast : isFirst,
+                            LocaleController.isRTL ? isFirst : isLast, progress, dpf2(8f)
                     );
                     pillPath.rewind();
                     pillPath.addRoundRect(rect, pillRadii, Path.Direction.CW);
@@ -2505,7 +2541,14 @@ public final class LagramSettingsComponents {
                 final Context context = getContext();
                 for (int i = 0; i < count; i++) {
                     final int idx = i;
-                    LinearLayout card = new LinearLayout(context);
+                    LinearLayout card = new LinearLayout(context) {
+                        @Override
+                        public void setPressed(boolean pressed) {
+                            boolean changed = pressed != isPressed();
+                            super.setPressed(pressed);
+                            if (changed) LagramMaterial3Expressive.animateSettingPress(this, pressed);
+                        }
+                    };
                     card.setOrientation(LinearLayout.VERTICAL);
                     if (chipMode) {
                         card.setPadding(dp(14), dp(9), dp(14), dp(9));
@@ -2527,7 +2570,6 @@ public final class LagramSettingsComponents {
                     sub.setVisibility(chipMode ? GONE : VISIBLE);
                     card.addView(sub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.attachPressBounce(card);
                     card.setOnClickListener(v -> {
                         AndroidUtilities.vibrate(v);
                         this.selectedIndex = idx;

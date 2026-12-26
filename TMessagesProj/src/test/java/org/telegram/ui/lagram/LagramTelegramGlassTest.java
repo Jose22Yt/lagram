@@ -1,6 +1,10 @@
 package org.telegram.ui.lagram;
 
 import android.graphics.Bitmap;
+import androidx.core.graphics.ColorUtils;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
+import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.RectF;
@@ -218,5 +222,44 @@ public class LagramTelegramGlassTest {
         capture.updateGlassSettings(false);
         assertFalse(capture.isLiquidGlassEnabled);
         assertEquals(0, capture.getRenderNodesCount());
+    }
+
+    @Test public void expressiveMotionRestoresPearlAndKeepsEffectsBounded() {
+        boolean saved = LagramConfig.materialExpressiveStyleEnabled;
+        try {
+            for (boolean material : new boolean[]{false, true, false, true}) {
+                LagramConfig.materialExpressiveStyleEnabled = material;
+                assertSame(material ? LagramMotion.EXPRESSIVE_FAST_SPATIAL : LagramMotion.MICRO,
+                        LagramMotion.controlSpring());
+                assertSame(material ? LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS : LagramMotion.ALPHA,
+                        LagramMotion.surfaceEffects());
+            }
+            for (android.view.animation.Interpolator curve : new android.view.animation.Interpolator[]{
+                    LagramMotion.EXPRESSIVE_FAST_EFFECTS, LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS,
+                    LagramMotion.EXPRESSIVE_SLOW_EFFECTS, LagramMotion.SHEET_ENTER}) {
+                float previous = 0f;
+                for (int i = 0; i <= 100; i++) {
+                    float next = curve.getInterpolation(i / 100f);
+                    assertTrue(next >= previous && next <= 1f);
+                    previous = next;
+                }
+                assertEquals(1f, previous, 0f);
+            }
+        } finally {
+            LagramConfig.materialExpressiveStyleEnabled = saved;
+        }
+    }
+
+    @Test public void bubbleLinksRespectBothBackgroundsAndSelection() {
+        LagramMaterial3Expressive palette = LagramMaterial3Expressive.SHARED;
+        for (boolean dark : new boolean[]{true, false}) {
+            for (boolean outgoing : new boolean[]{true, false}) {
+                int surface = outgoing ? palette.m3OutBubble(dark) : palette.m3InBubble(dark);
+                for (boolean selected : new boolean[]{true, false}) {
+                    int bg = selected ? ColorUtils.compositeColors(palette.m3BubbleSelected(dark), surface) : surface;
+                    assertTrue(ColorUtils.calculateContrast(palette.bubbleLink(dark, outgoing, selected), bg) >= 4.5);
+                }
+            }
+        }
     }
 }

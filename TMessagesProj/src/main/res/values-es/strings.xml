@@ -1642,7 +1642,9 @@
     <string name="LagramHomeMosaicGroupGap">Fijados / Recientes</string>
     <string name="LagramHomeMosaicReset">Valores restaurados</string>
     <string name="PremiumMore">Más</string>
-    <string name="LagramPearlV4StyleSummary">Desactivado: aplica PearlV4 Grafito y Perla en píldoras, bolitas, barras, tarjetas y reproductor</string>
+    <string name="LagramPearlV4StyleSummary">Usa colores tonales y movimiento expresivo. Desactívalo para volver a PearlV4.</string>
+    <string name="LagramSystemPalette">Colores dinámicos</string>
+    <string name="LagramSystemPaletteHint">Usa los colores del fondo de pantalla de Android</string>
     <string name="LagramWavyLoadingTitle">Cargas onduladas (Wavy)</string>
     <string name="LagramWavyLoadingSummary">Interruptor maestro para barras de progreso onduladas Material 3 Expressive</string>
     <string name="LagramWavyDownloadsTitle">Descargas y archivos</string>

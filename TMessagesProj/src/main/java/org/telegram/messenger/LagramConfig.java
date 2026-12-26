@@ -630,11 +630,6 @@ public final class LagramConfig {
                 mainTabsPillStyle = materialExpressiveStyleEnabled ? MAIN_TABS_PILL_M3_EXPRESSIVE : MAIN_TABS_PILL_CHIP;
             }
             folderTabsGlassEnabled = false;
-            if (materialExpressiveStyleEnabled) {
-                folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
-            } else if (folderTabsIndicator == FOLDER_INDICATOR_GLASS) {
-                folderTabsIndicator = FOLDER_INDICATOR_LINE;
-            }
             folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
             if (folderTabsCounter == FOLDER_COUNTER_GLASS) {
                 folderTabsCounter = FOLDER_COUNTER_ACCENT;
@@ -817,8 +812,14 @@ public final class LagramConfig {
         ensureLoaded();
         materialExpressiveStyleEnabled = value;
         saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+        invalidateSurfaceStyle();
+    }
+
+    private static void invalidateSurfaceStyle() {
         liquidGlassTuningVersion++;
-        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+        if (ApplicationLoader.applicationContext == null) return;
+        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache(); // Includes Material palette.
+        org.telegram.ui.lagram.LagramHomeMosaicDecoration.invalidateColorCache();
     }
 
     public static boolean isM3eDynamicWallpaperColorEnabled() {
@@ -830,8 +831,7 @@ public final class LagramConfig {
         ensureLoaded();
         m3eDynamicWallpaperColor = value;
         saveBoolean("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
-        liquidGlassTuningVersion++;
-        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+        invalidateSurfaceStyle();
     }
 
     public static boolean isWavyLoadingEnabled() {
@@ -1663,6 +1663,13 @@ public final class LagramConfig {
         mainTabsPillAccentTint = !mainTabsPillAccentTint;
         saveBoolean("mainTabsPillAccentTint", mainTabsPillAccentTint);
         return mainTabsPillAccentTint;
+    }
+
+    /** Resolve at draw time so toggling Material never overwrites Pearl's saved indicator. */
+    public static int effectiveFolderIndicator() {
+        ensureLoaded();
+        if (materialExpressiveStyleEnabled) return FOLDER_INDICATOR_M3_EXPRESSIVE;
+        return folderTabsIndicator == FOLDER_INDICATOR_GLASS ? FOLDER_INDICATOR_LINE : folderTabsIndicator;
     }
 
     public static void setFolderTabsIndicator(int mode) {
@@ -3472,7 +3479,7 @@ public final class LagramConfig {
                 loaded = false;
             }
             ensureLoaded();
-            liquidGlassTuningVersion++;
+            invalidateSurfaceStyle();
             return true;
         } catch (Exception e) {
             FileLog.e(e);
@@ -3674,7 +3681,7 @@ public final class LagramConfig {
         resetFieldsToDefaults();
         loaded = false;
         ensureLoaded();
-        liquidGlassTuningVersion++;
+        invalidateSurfaceStyle();
     }
 
     public static CharSequence withNewBadge(CharSequence title) {

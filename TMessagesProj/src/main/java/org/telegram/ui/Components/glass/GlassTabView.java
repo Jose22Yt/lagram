@@ -68,7 +68,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private static final int ANIMATOR_ID_COUNTER_VISIBLE = 1;
     private static final int ANIMATOR_ID_COUNTER_ERROR = 2;
 
-    private final BoolAnimator isSelectedAnimator = new BoolAnimator(ANIMATOR_ID_IS_SELECTED, this, org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO, org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
+    private final BoolAnimator isSelectedAnimator = new BoolAnimator(ANIMATOR_ID_IS_SELECTED, this,
+            t -> org.telegram.ui.Components.blur3.drawable.LagramMotion.controlSpring().getInterpolation(t),
+            org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
     private final BoolAnimator isHasCounterAnimator = new BoolAnimator(ANIMATOR_ID_COUNTER_VISIBLE, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
     private final BoolAnimator isHasCounterErrorAnimator = new BoolAnimator(ANIMATOR_ID_COUNTER_ERROR, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
     private int colorSelected;
@@ -475,7 +477,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     lagramPillFillPaint.setAlpha(255);
                 }
             } else if (clampedSel > 0.01f) {
-                final float gapX = dpf2(2.5f);
+                // Animate only the indicator, never the hit targets or neighboring labels.
+                final float gapX = dpf2(2.5f) + Math.min(viewWidth * 0.2f, dpf2(14f)) * (1f - selectedFactor);
                 final float gapY = dpf2(2.5f);
                 tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
                 lagramPillFillPaint.setShader(null);
@@ -485,14 +488,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 lagramPillFillPaint.setColor(m3.secondaryContainer(isDark));
                 lagramPillFillPaint.setAlpha(Math.round(255f * tabAttachAlpha));
                 canvas.drawRoundRect(tmpRectF, pillR, pillR, lagramPillFillPaint);
-                final float strokeW = Math.max(1f, dpf2(1f));
-                tmpRectF.inset(strokeW * 0.5f, strokeW * 0.5f);
-                lagramPillFillPaint.setStyle(Paint.Style.STROKE);
-                lagramPillFillPaint.setStrokeWidth(strokeW);
-                lagramPillFillPaint.setColor(m3.m3Accent(isDark));
-                lagramPillFillPaint.setAlpha(Math.round(140f * tabAttachAlpha));
-                canvas.drawRoundRect(tmpRectF, Math.max(0f, pillR - strokeW * 0.5f), Math.max(0f, pillR - strokeW * 0.5f), lagramPillFillPaint);
-                lagramPillFillPaint.setStyle(Paint.Style.FILL);
                 lagramPillFillPaint.setAlpha(255);
             }
         } else if (clampedSel > 0f && !skipDrawSelector) {
@@ -658,8 +653,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             applyColors();
             checkVisualWidth();
         }
-        // Selection bounce is handled cohesively by setPressed() release spring + MainTabsLayout.m3SpringTick
-        // (avoids competing double-shrink animations when tapping a tab).
+        // setPressed handles the tap independently of indicator expansion.
     }
 
     public boolean isTabSelected() {
@@ -752,6 +746,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
             colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
             colorSelectedText != Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider)) {
+            if (lastUiStyleMode == 2 && curUiStyleMode != 2) {
+                animate().cancel();
+                setScaleX(1f);
+                setScaleY(1f);
+                isSelectedAnimator.setValue(isSelectedAnimator.getValue(), false);
+            }
             lastUiStyleMode = curUiStyleMode;
             lastM3Accent = curM3Accent;
             updateColorsLottie();

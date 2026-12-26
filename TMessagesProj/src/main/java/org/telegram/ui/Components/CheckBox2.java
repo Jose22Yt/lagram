@@ -127,7 +127,7 @@ public class CheckBox2 extends View {
             paint.setColor(Theme.getColor(Theme.key_switch2Track));
             canvas.drawCircle(cx, cy, cx - AndroidUtilities.dp(1.5f), paint);
         } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                && !m3HasNumber && checkBoxBase.getDrawUnchecked()) {
+                && !m3HasNumber && !checkBoxBase.isForbidden() && checkBoxBase.getDrawUnchecked()) {
             final boolean isDark = m3ResourcesProvider != null
                     ? m3ResourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

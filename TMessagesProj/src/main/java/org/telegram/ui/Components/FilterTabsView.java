@@ -518,7 +518,7 @@ public class FilterTabsView extends FrameLayout {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
             }
-            final int lagramIndMode = org.telegram.messenger.LagramConfig.folderTabsIndicator;
+            final int lagramIndMode = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
             final boolean isLagramFilledPill = isLagramFilledPillIndicator(lagramIndMode);
             final float lagramActiveProgress;
             if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
@@ -2171,7 +2171,7 @@ public class FilterTabsView extends FrameLayout {
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
-        final int indModeDraw = org.telegram.messenger.LagramConfig.folderTabsIndicator;
+        final int indModeDraw = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
         final boolean drawSelectorBehind = child == listView && (isLagramFilledPillIndicator(indModeDraw) || indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE);
         if (child == listView) {
             final boolean isM3ConnectedDraw = (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
@@ -2312,12 +2312,7 @@ public class FilterTabsView extends FrameLayout {
         }
         if (indicatorWidth != 0 || hasExactPillBounds) {
             org.telegram.messenger.LagramConfig.ensureLoaded();
-            final int rawIndMode = org.telegram.messenger.LagramConfig.folderTabsIndicator;
-            final int indMode = (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                    && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                    && rawIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE)
-                    ? org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_LINE
-                    : rawIndMode;
+            final int indMode = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
             if (indMode != org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_TEXT
                     && indMode != org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE) {
                 canvas.save();

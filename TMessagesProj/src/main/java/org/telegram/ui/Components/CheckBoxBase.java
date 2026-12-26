@@ -210,6 +210,10 @@ public class CheckBoxBase {
         }
     }
 
+    public boolean isForbidden() {
+        return forbidden;
+    }
+
     public void setForbidden(boolean value) {
         if (forbidden == value) {
             return;

@@ -140,6 +140,12 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         final boolean recolorBackground = themedBackground != null && getBackground() == themedBackground;
         final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
         final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        if (themedM3Active && !isM3) {
+            // A mode change may arrive between DOWN and UP.
+            animate().cancel();
+            setScaleX(1f);
+            setScaleY(1f);
+        }
         if (isSubButton) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()

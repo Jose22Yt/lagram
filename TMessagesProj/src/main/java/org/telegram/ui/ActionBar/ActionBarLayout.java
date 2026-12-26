@@ -13,6 +13,7 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.Utilities.clamp01;
 import org.telegram.messenger.LagramConfig;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -1964,7 +1965,14 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
                 lastFrameTime = newTime;
                 float duration = LagramConfig.getTransitionDurationMs(preview && open);
-                animationProgress += dt / duration;
+                final boolean expressive = !preview && LagramConfig.isMaterialExpressiveEnabled();
+                if (expressive) {
+                    // This transition is driven by a Runnable, not a framework animator.
+                    // Preserve the user's fast and instant transition choices.
+                    if (LagramConfig.animationSpeed == LagramConfig.ANIM_SPEED_NORMAL) duration = 300f;
+                    duration *= LagramMotion.getAnimationScale(getContext());
+                }
+                animationProgress += duration <= 0f ? 1f : dt / duration;
                 if (animationProgress > 1.0f) {
                     animationProgress = 1.0f;
                 }
@@ -2006,10 +2014,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         interpolated = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress);
                     }
                 } else {
-                    interpolated = org.telegram.ui.Components.blur3.drawable.LagramMotion.SCREEN.getInterpolation(animationProgress);
+                    interpolated = (expressive ? LagramMotion.EXPRESSIVE_SLOW_SPATIAL : LagramMotion.SCREEN)
+                            .getInterpolation(animationProgress);
                 }
+                float opacity = expressive ? LagramMotion.EXPRESSIVE_SLOW_EFFECTS.getInterpolation(animationProgress)
+                        : MathUtils.clamp(interpolated, 0, 1);
                 if (open) {
-                    float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);
+                    float clampedInterpolated = opacity;
                     containerView.setAlpha(clampedInterpolated);
                     if (preview) {
                         containerView.setScaleX(0.7f + 0.3f * interpolated);
@@ -2028,7 +2039,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         containerView.setTranslationX(dp(48) * (1.0f - interpolated));
                     }
                 } else {
-                    float clampedReverseInterpolated = MathUtils.clamp(1f - interpolated, 0, 1);
+                    float clampedReverseInterpolated = 1f - opacity;
                     containerViewBack.setAlpha(clampedReverseInterpolated);
                     if (preview) {
                         containerViewBack.setScaleX(0.9f + 0.1f * (1.0f - interpolated));
