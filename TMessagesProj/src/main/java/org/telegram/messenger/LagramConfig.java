@@ -1893,7 +1893,7 @@ public final class LagramConfig {
                 && mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_EXPANDING;
         }
-        if (mainTabsPillStyle == MAIN_TABS_PILL_CHIP
+        if (mainTabsPillStyle != MAIN_TABS_PILL_M3_EXPRESSIVE
                 && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
                 && mainTabsShowBottomFade

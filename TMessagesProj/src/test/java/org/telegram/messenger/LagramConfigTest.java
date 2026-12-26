@@ -196,7 +196,7 @@ public class LagramConfigTest {
 
     @Test
     public void mainBottomBarCustomizationPresetsAndBoundsWork() {
-        assertEquals(4, LagramConfig.getMainTabsVisibleCount());
+        assertEquals(5, LagramConfig.getMainTabsVisibleCount());
         assertTrue(LagramConfig.mainTabsShowLabels);
         assertTrue(LagramConfig.mainTabsShowBadge);
         assertTrue(LagramConfig.mainTabsShowBottomFade);
@@ -212,7 +212,7 @@ public class LagramConfigTest {
         assertFalse(LagramConfig.mainTabsShowBottomFade);
 
         LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_FULL);
-        assertEquals(6, LagramConfig.getMainTabsVisibleCount());
+        assertEquals(7, LagramConfig.getMainTabsVisibleCount());
         assertTrue(LagramConfig.mainTabsShowSaved);
         assertTrue(LagramConfig.mainTabsShowCalls);
         assertEquals(LagramConfig.MAIN_TABS_WIDTH_WIDE, LagramConfig.mainTabsWidthMode);
