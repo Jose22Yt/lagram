@@ -70,6 +70,7 @@ public final class LagramFullPlayerDialog extends Dialog
 
     private FrameLayout rootLayout;
     private LagramAmbientGlowView ambientView;
+    private TextView nowPlayingLabel;
     private TextView headerSubtitleView;
     private ImageView closeBtn;
     private ImageView moreBtn;
@@ -227,7 +228,7 @@ public final class LagramFullPlayerDialog extends Dialog
         headerTitles.setOrientation(LinearLayout.VERTICAL);
         headerTitles.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextView nowPlayingLabel = new TextView(ctx);
+        nowPlayingLabel = new TextView(ctx);
         nowPlayingLabel.setText(LocaleController.getString(R.string.LagramMusicNowPlaying));
         nowPlayingLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         nowPlayingLabel.setTextColor(ColorUtils.setAlphaComponent(dark ? 0xFFFFFFFF : 0xFF0F172A, 175));
@@ -258,7 +259,8 @@ public final class LagramFullPlayerDialog extends Dialog
         bigCoverView = new BackupImageView(ctx);
         bigCoverView.setRoundRadius(AndroidUtilities.dp(22));
         bigCoverView.setElevation(AndroidUtilities.dp(12));
-        int coverSize = Math.min(AndroidUtilities.dp(310), AndroidUtilities.displaySize.x - AndroidUtilities.dp(56));
+        int maxByHeight = Math.max(AndroidUtilities.dp(180), (int) (AndroidUtilities.displaySize.y * 0.36f));
+        int coverSize = Math.min(AndroidUtilities.dp(310), Math.min(AndroidUtilities.displaySize.x - AndroidUtilities.dp(56), maxByHeight));
         coverContainer.addView(bigCoverView, new FrameLayout.LayoutParams(coverSize, coverSize, Gravity.CENTER));
         stageContainer.addView(coverContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -497,6 +499,7 @@ public final class LagramFullPlayerDialog extends Dialog
 
         headerSubtitleView.setTextColor(fg);
         titleView.setTextColor(fg);
+        if (nowPlayingLabel != null) nowPlayingLabel.setTextColor(fgSub);
         artistView.setTextColor(fgSub);
         queueCountView.setTextColor(fgSub);
         lyricsStatusView.setTextColor(fg);

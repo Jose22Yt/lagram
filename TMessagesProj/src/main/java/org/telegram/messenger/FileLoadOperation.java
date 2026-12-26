@@ -204,6 +204,7 @@ public class FileLoadOperation {
 
     private ArrayList<Range> notLoadedBytesRanges;
     private volatile ArrayList<Range> notLoadedBytesRangesCopy;
+    private volatile long[] notLoadedRangesFlat;
     private ArrayList<Range> notRequestedBytesRanges;
     private ArrayList<Range> notCheckedCdnRanges;
     private long requestedBytesCount;
@@ -629,6 +630,9 @@ public class FileLoadOperation {
                 }
             }
         }
+        if (modified && ranges == notLoadedBytesRanges) {
+            publishNotLoadedRangesFlat(ranges);
+        }
         if (save) {
             if (modified) {
                 ArrayList<FileLoadOperation.Range> rangesFinal = new ArrayList<>(ranges);
@@ -657,29 +661,28 @@ public class FileLoadOperation {
                             filesQueueByteBuffer.writeLong(rangeFinal.start);
                             filesQueueByteBuffer.writeLong(rangeFinal.end);
                         }
+                        final RandomAccessFile partsStream;
                         synchronized (FileLoadOperation.this) {
-                            if (filePartsStream == null) {
+                            partsStream = filePartsStream;
+                            if (partsStream == null) {
                                 writingToFilePartsStream = false;
                                 return;
                             }
-                            try {
-                                filePartsStream.seek(0);
-                                filePartsStream.write(filesQueueByteBuffer.buf, 0, bufferSize);
-                            } finally {
+                        }
+                        RandomAccessFile partsToClose = null;
+                        try {
+                            partsStream.seek(0);
+                            partsStream.write(filesQueueByteBuffer.buf, 0, bufferSize);
+                        } finally {
+                            synchronized (FileLoadOperation.this) {
                                 writingToFilePartsStream = false;
                                 if (closeFilePartsStreamOnWriteEnd && filePartsStream != null) {
-                                    try {
-                                        filePartsStream.getChannel().close();
-                                    } catch (Exception e) {
-                                        FileLog.e(e);
-                                    }
-                                    try {
-                                        filePartsStream.close();
-                                    } catch (Exception e) {
-                                        FileLog.e(e);
-                                    }
+                                    partsToClose = filePartsStream;
                                     filePartsStream = null;
                                 }
+                            }
+                            if (partsToClose != null) {
+                                closeStreamQuietly(partsToClose);
                             }
                         }
                     } catch (Exception e) {
@@ -784,9 +787,49 @@ public class FileLoadOperation {
         return progress + getDownloadedLengthFromOffsetInternal(ranges, (int) (totalBytesCount * progress), totalBytesCount) / (float) totalBytesCount;
     }
 
+    private void publishNotLoadedRangesFlat(ArrayList<Range> ranges) {
+        if (ranges == null) {
+            notLoadedRangesFlat = null;
+            return;
+        }
+        final int count = ranges.size();
+        final long[] flat = new long[count * 2];
+        for (int a = 0; a < count; a++) {
+            final Range r = ranges.get(a);
+            flat[a * 2] = r.start;
+            flat[a * 2 + 1] = r.end;
+        }
+        notLoadedRangesFlat = flat;
+    }
+
     protected long[] getDownloadedLengthFromOffset(final long offset, final long length) {
         if (state == stateFinished) {
             return new long[]{length, 1};
+        }
+        final long[] flat = notLoadedRangesFlat;
+        if (flat != null && flat.length > 0) {
+            long minStart = Long.MAX_VALUE;
+            long availableLength = length;
+            for (int a = 0; a < flat.length; a += 2) {
+                final long rStart = flat[a];
+                final long rEnd = flat[a + 1];
+                if (offset <= rStart && rStart < minStart) {
+                    minStart = rStart;
+                }
+                if (rStart <= offset && rEnd > offset) {
+                    availableLength = 0;
+                    break;
+                }
+            }
+            final long len;
+            if (availableLength == 0) {
+                len = 0;
+            } else if (minStart != Long.MAX_VALUE) {
+                len = Math.min(length, minStart - offset);
+            } else {
+                len = Math.min(length, Math.max(totalBytesCount - offset, 0));
+            }
+            return new long[]{len, state == stateFinished ? 1 : 0};
         }
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         final long[] result = new long[2];
@@ -846,6 +889,7 @@ public class FileLoadOperation {
             return;
         }
         notLoadedBytesRangesCopy = new ArrayList<>(notLoadedBytesRanges);
+        publishNotLoadedRangesFlat(notLoadedBytesRanges);
     }
 
     public void pause() {

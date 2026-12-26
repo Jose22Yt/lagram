@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class LagramBootOptimizer {
 
-    private static final long BLUR_DEFER_WATCHDOG_MS = 180L;
+    private static final long BLUR_DEFER_WATCHDOG_MS = 340L;
     private static final long SPLASH_EXIT_DURATION_MS = 125L;
     private static final int PREFETCH_BUFFER_BYTES = 64 * 1024;
     private static final int CACHE_DB_PREFETCH_BYTES = 3 * 1024 * 1024;

@@ -2106,15 +2106,17 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         @Override
         public boolean dispatchTouchEvent(MotionEvent ev) {
             if (textSelectionHelper != null && textSelectionOverlay != null) {
-                if (ev.getAction() == MotionEvent.ACTION_DOWN || ev.getAction() == MotionEvent.ACTION_UP) {
+                if (org.telegram.messenger.BuildVars.DEBUG_VERSION && (ev.getAction() == MotionEvent.ACTION_DOWN || ev.getAction() == MotionEvent.ACTION_UP)) {
                     Log.d("TA2", "container dispatch act=" + ev.getAction() + " inSel=" + textSelectionHelper.isInSelectionMode());
                 }
                 if (textSelectionHelper.isInSelectionMode() && textSelectionOverlay.onTouchEvent(ev)) {
-                    Log.d("TA2", "overlay consumed (handle)");
+                    if (org.telegram.messenger.BuildVars.DEBUG_VERSION) {
+                        Log.d("TA2", "overlay consumed (handle)");
+                    }
                     return true;
                 }
                 boolean tap = textSelectionOverlay.checkOnTap(ev);
-                if (ev.getAction() == MotionEvent.ACTION_UP) {
+                if (org.telegram.messenger.BuildVars.DEBUG_VERSION && ev.getAction() == MotionEvent.ACTION_UP) {
                     Log.d("TA2", "checkOnTap=" + tap);
                 }
                 if (tap) {

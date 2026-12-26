@@ -986,7 +986,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     canvas.drawBitmap(paintBitmap, 0, 0, bitmapPaint);
 
                     imagePath = getTempFileAbsolutePath();
-                    resultBitmap.compress(Bitmap.CompressFormat.JPEG, highQuality ? 99 : 87, new FileOutputStream(imagePath));
+                    try (FileOutputStream fos = new FileOutputStream(imagePath)) {
+                        resultBitmap.compress(Bitmap.CompressFormat.JPEG, highQuality ? 99 : 87, fos);
+                    }
                 } catch (Exception e) {
                     FileLog.e(e);
                 }

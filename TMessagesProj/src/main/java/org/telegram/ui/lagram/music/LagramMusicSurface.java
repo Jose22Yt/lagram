@@ -124,6 +124,11 @@ public final class LagramMusicSurface extends Drawable {
         float r = Math.min(body.width(), body.height()) * 0.5f;
 
         if (pearlV4) {
+            if (mode == MODE_FLOATING_PILL) {
+                int baseFill = dark ? 0xE6141923 : 0xF2FFFFFF;
+                fillPaint.setColor(ColorUtils.setAlphaComponent(baseFill, Math.round(Color.alpha(baseFill) * (effAlpha / 255f))));
+                canvas.drawRoundRect(body, r, r, fillPaint);
+            }
             PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f);
             if (active || focused) {
                 float bw = AndroidUtilities.dpf2(1.25f);

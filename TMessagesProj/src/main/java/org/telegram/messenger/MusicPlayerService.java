@@ -98,6 +98,14 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         return null;
     }
 
+    private PendingIntent cachedPendingPrev;
+    private PendingIntent cachedPendingStop;
+    private PendingIntent cachedPendingPause;
+    private PendingIntent cachedPendingPlay;
+    private PendingIntent cachedPendingNext;
+    private PendingIntent cachedPendingRepeat;
+    private PendingIntent cachedPendingShuffle;
+
     @Override
     public void onCreate() {
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
@@ -471,14 +479,24 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             boolean isPlaying = !MediaController.getInstance().isMessagePaused();
 
-            PendingIntent pendingPrev = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_PREVIOUS).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            //PendingIntent pendingStop = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_CLOSE).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), PendingIntent.FLAG_CANCEL_CURRENT);
-            PendingIntent pendingStop = PendingIntent.getService(getApplicationContext(), 0, new Intent(this, getClass()).setAction(getPackageName() + ".STOP_PLAYER"), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            PendingIntent pendingPlaypause = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(isPlaying ? NOTIFY_PAUSE : NOTIFY_PLAY).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            PendingIntent pendingNext = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_NEXT).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            PendingIntent pendingSeek = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_SEEK).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            PendingIntent pendingRepeat = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_REPEAT).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
-            PendingIntent pendingShuffle = PendingIntent.getBroadcast(getApplicationContext(), 0, new Intent(NOTIFY_SHUFFLE).setComponent(new ComponentName(this, MusicPlayerReceiver.class)), fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT));
+            final int piFlags = fixIntentFlags(PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            if (cachedPendingPrev == null) {
+                Context appCtx = getApplicationContext();
+                ComponentName receiverComp = new ComponentName(this, MusicPlayerReceiver.class);
+                cachedPendingPrev = PendingIntent.getBroadcast(appCtx, 0, new Intent(NOTIFY_PREVIOUS).setComponent(receiverComp), piFlags);
+                cachedPendingStop = PendingIntent.getService(appCtx, 0, new Intent(this, getClass()).setAction(getPackageName() + ".STOP_PLAYER"), piFlags);
+                cachedPendingPause = PendingIntent.getBroadcast(appCtx, 0, new Intent(NOTIFY_PAUSE).setComponent(receiverComp), piFlags);
+                cachedPendingPlay = PendingIntent.getBroadcast(appCtx, 0, new Intent(NOTIFY_PLAY).setComponent(receiverComp), piFlags);
+                cachedPendingNext = PendingIntent.getBroadcast(appCtx, 0, new Intent(NOTIFY_NEXT).setComponent(receiverComp), piFlags);
+                cachedPendingRepeat = PendingIntent.getBroadcast(appCtx, 0, new Intent(NOTIFY_REPEAT).setComponent(receiverComp), piFlags);
+                cachedPendingShuffle = PendingIntent.getBroadcast(appCtx, 0, new Intent(NOTIFY_SHUFFLE).setComponent(receiverComp), piFlags);
+            }
+            PendingIntent pendingPrev = cachedPendingPrev;
+            PendingIntent pendingStop = cachedPendingStop;
+            PendingIntent pendingPlaypause = isPlaying ? cachedPendingPause : cachedPendingPlay;
+            PendingIntent pendingNext = cachedPendingNext;
+            PendingIntent pendingRepeat = cachedPendingRepeat;
+            PendingIntent pendingShuffle = cachedPendingShuffle;
 
             Notification.MediaStyle mediaStyle = new Notification.MediaStyle().setMediaSession((android.media.session.MediaSession.Token) mediaSession.getSessionToken().getToken());
             if (messageObject.isMusic()) {
@@ -819,14 +837,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         if (bp > 0f) {
             return Math.max(posMs, Math.min(durationMs, (long) (durationMs * Math.min(1f, bp))));
         }
-        try {
-            if (messageObject.getDocument() != null) {
-                File f = FileLoader.getInstance(messageObject.currentAccount).getPathToMessage(messageObject.messageOwner);
-                if (f != null && f.exists() && f.length() > 0) {
-                    return durationMs;
-                }
-            }
-        } catch (Throwable ignored) {
+        if (messageObject.mediaExists) {
+            return durationMs;
         }
         return Math.max(0L, posMs);
     }

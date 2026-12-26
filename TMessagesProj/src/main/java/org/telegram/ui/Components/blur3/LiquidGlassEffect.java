@@ -188,7 +188,9 @@ public class LiquidGlassEffect {
             ? Math.floorMod((int) -nodeOffsetY, downsample) * downsample + Math.floorMod((int) -nodeOffsetX, downsample)
             : effectPool.length - 1;
         RenderEffect phaseEffect = effectPool[effectIndex];
-        if (phaseEffect == null || effectPoolCenterX[effectIndex] != centerX || effectPoolCenterY[effectIndex] != centerY) {
+        if (phaseEffect == null
+                || Math.abs(effectPoolCenterX[effectIndex] - centerX) > 0.25f
+                || Math.abs(effectPoolCenterY[effectIndex] - centerY) > 0.25f) {
             final float a = Color.alpha(this.foregroundColor) / 255f;
             final float r = Color.red(this.foregroundColor) / 255f * a;
             final float g = Color.green(this.foregroundColor) / 255f * a;

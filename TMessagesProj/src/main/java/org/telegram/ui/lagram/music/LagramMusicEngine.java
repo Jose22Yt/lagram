@@ -29,8 +29,11 @@ import androidx.core.graphics.ColorUtils;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import com.google.android.gms.cast.framework.CastContext;
 
@@ -107,6 +110,8 @@ public final class LagramMusicEngine {
     private final Random random = new Random();
     private ExoPlayer exoPlayer;
     private boolean extActive = false;
+    private boolean extFallbackAttempted = false;
+    private int extPlaySeq = 0;
     private int extIndex = -1;
     private int extRepeatMode = 0; // 0=off, 1=all, 2=one
     private boolean extShuffle = false;
@@ -420,7 +425,11 @@ public final class LagramMusicEngine {
             startMo = tgList.get(0);
         }
         if (startMo != null) {
-            MediaController.getInstance().setPlaylist(tgList, startMo, 0, true, null);
+            MediaController mc = MediaController.getInstance();
+            mc.setPlaylist(tgList, startMo, 0, true, null);
+            if (mc.isMessagePaused()) {
+                mc.playMessage(startMo);
+            }
             if (ctx != null) {
                 LagramMusicRepository.get(ctx).pushRecent(trackFromMessageObject(startMo, true));
             }
@@ -466,7 +475,13 @@ public final class LagramMusicEngine {
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .build();
+        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
+                .setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(8000)
+                .setReadTimeoutMs(12000);
         exoPlayer = new ExoPlayer.Builder(appCtx)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(appCtx).setDataSourceFactory(httpFactory))
                 .setAudioAttributes(attrs, true)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
@@ -485,6 +500,29 @@ public final class LagramMusicEngine {
                 if (playbackState == Player.STATE_ENDED && extActive) {
                     onExternalTrackEnded();
                 } else {
+                    mainHandler.removeCallbacks(extPollRunnable);
+                    publishState();
+                }
+            }
+
+            @Override
+            public void onPlayerError(PlaybackException error) {
+                if (!isExternalActive() || exoPlayer == null) return;
+                if (!extFallbackAttempted) {
+                    extFallbackAttempted = true;
+                    final int expectedSeq = extPlaySeq;
+                    final int expectedIdx = extIndex;
+                    final LagramMusicTrack cur = extQueue.get(extIndex);
+                    LagramOnlineMusicService.get().resolveFallbackStream(cur, fallbackUrl -> {
+                        if (!extActive || extPlaySeq != expectedSeq || extIndex != expectedIdx || exoPlayer == null) return;
+                        if (!TextUtils.isEmpty(fallbackUrl)) {
+                            exoPlayer.setMediaItem(MediaItem.fromUri(fallbackUrl));
+                            exoPlayer.prepare();
+                            exoPlayer.play();
+                            publishState();
+                        }
+                    });
+                } else {
                     publishState();
                 }
             }
@@ -501,9 +539,11 @@ public final class LagramMusicEngine {
         loadExternalCoverAsync(track.coverUrl);
         publishState();
 
+        extFallbackAttempted = false;
+        final int expectedSeq = ++extPlaySeq;
         final int expectedIndex = extIndex;
         LagramOnlineMusicService.get().resolveStream(track, url -> {
-            if (!extActive || extIndex != expectedIndex || exoPlayer == null) return;
+            if (!extActive || extPlaySeq != expectedSeq || extIndex != expectedIndex || exoPlayer == null) return;
             if (TextUtils.isEmpty(url)) {
                 Context appCtx = ApplicationLoader.applicationContext;
                 if (appCtx != null) {
@@ -533,8 +573,27 @@ public final class LagramMusicEngine {
                 conn = (HttpURLConnection) new URL(url).openConnection();
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(7000);
-                try (InputStream in = conn.getInputStream()) {
-                    Bitmap bmp = BitmapFactory.decodeStream(in);
+                try (InputStream in = conn.getInputStream();
+                     java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(16384)) {
+                    byte[] buf = new byte[8192];
+                    int read;
+                    int total = 0;
+                    while ((read = in.read(buf)) != -1 && total < 2 * 1024 * 1024) {
+                        baos.write(buf, 0, read);
+                        total += read;
+                    }
+                    byte[] bytes = baos.toByteArray();
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inJustDecodeBounds = true;
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
+                    int sample = 1;
+                    while (opts.outWidth / sample > 512 || opts.outHeight / sample > 512) {
+                        sample <<= 1;
+                    }
+                    opts.inJustDecodeBounds = false;
+                    opts.inSampleSize = sample;
+                    opts.inPreferredConfig = Bitmap.Config.RGB_565;
+                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
                     if (bmp != null) {
                         extCoverBitmap = bmp;
                         extCoverUrlLoaded = url;
@@ -572,10 +631,28 @@ public final class LagramMusicEngine {
     }
 
     public void togglePlayPause() {
-        if (isExternalActive() && exoPlayer != null) {
+        if (isExternalActive()) {
+            if (exoPlayer == null
+                    || exoPlayer.getMediaItemCount() == 0
+                    || exoPlayer.getPlaybackState() == Player.STATE_IDLE
+                    || exoPlayer.getPlayerError() != null) {
+                playCurrentExternal(ApplicationLoader.applicationContext);
+                return;
+            }
             if (exoPlayer.isPlaying()) {
                 exoPlayer.pause();
             } else {
+                try {
+                    MediaController mc = MediaController.getInstance();
+                    MessageObject cur = mc.getPlayingMessageObject();
+                    if (cur != null && !mc.isMessagePaused()) {
+                        mc.pauseMessage(cur);
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (exoPlayer.getPlaybackState() == Player.STATE_ENDED) {
+                    exoPlayer.seekTo(0);
+                }
                 exoPlayer.play();
             }
             publishState();
@@ -697,7 +774,9 @@ public final class LagramMusicEngine {
 
     private void stopExternalInternal(boolean notify) {
         mainHandler.removeCallbacks(extPollRunnable);
+        extPlaySeq++;
         extActive = false;
+        extFallbackAttempted = false;
         extIndex = -1;
         extQueue.clear();
         if (exoPlayer != null) {

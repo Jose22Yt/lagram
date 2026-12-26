@@ -882,11 +882,10 @@ public class ImageLoader {
     }
 
     private class CacheOutTask implements Runnable {
-        private Thread runningThread;
-        private final Object sync = new Object();
+        private final java.util.concurrent.atomic.AtomicReference<Thread> runningThread = new java.util.concurrent.atomic.AtomicReference<>();
 
         private CacheImage cacheImage;
-        private boolean isCancelled;
+        private final java.util.concurrent.atomic.AtomicBoolean isCancelled = new java.util.concurrent.atomic.AtomicBoolean();
 
         public CacheOutTask(CacheImage image) {
             cacheImage = image;
@@ -898,20 +897,16 @@ public class ImageLoader {
                 runInternal();
             } finally {
                 // the queue thread is shared: once the task is done, cancel() must not interrupt whatever runs next
-                synchronized (sync) {
-                    runningThread = null;
-                }
+                runningThread.set(null);
                 Thread.interrupted();
             }
         }
 
         private void runInternal() {
-            synchronized (sync) {
-                runningThread = Thread.currentThread();
-                Thread.interrupted();
-                if (isCancelled) {
-                    return;
-                }
+            runningThread.set(Thread.currentThread());
+            Thread.interrupted();
+            if (isCancelled.get()) {
+                return;
             }
 
             if (cacheImage.imageLocation.photoSize instanceof TLRPC.TL_photoStrippedSize) {
@@ -1125,13 +1120,20 @@ public class ImageLoader {
                 }
                 if (pframe) {
                     Bitmap bitmap = null;
+                    MediaMetadataRetriever mediaMetadataRetriever = null;
                     try {
-                        MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
+                        mediaMetadataRetriever = new MediaMetadataRetriever();
                         mediaMetadataRetriever.setDataSource(cacheImage.finalFilePath.getAbsolutePath());
                         bitmap = mediaMetadataRetriever.getFrameAtTime(MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-                        mediaMetadataRetriever.release();
                     } catch (Exception e) {
-                        e.printStackTrace();
+                        FileLog.e(e);
+                    } finally {
+                        if (mediaMetadataRetriever != null) {
+                            try {
+                                mediaMetadataRetriever.release();
+                            } catch (Throwable ignore) {
+                            }
+                        }
                     }
                     Thread.interrupted();
                     if (bitmap == null) {
@@ -1373,10 +1375,8 @@ public class ImageLoader {
                 if (cacheImage.type == ImageReceiver.TYPE_THUMB) {
                     try {
                         lastCacheOutTime = SystemClock.elapsedRealtime();
-                        synchronized (sync) {
-                            if (isCancelled) {
-                                return;
-                            }
+                        if (isCancelled.get()) {
+                            return;
                         }
 
                         if (secureDocumentKey != null) {
@@ -1477,10 +1477,8 @@ public class ImageLoader {
                             delay = 0;
                         }
                         lastCacheOutTime = SystemClock.elapsedRealtime();
-                        synchronized (sync) {
-                            if (isCancelled) {
-                                return;
-                            }
+                        if (isCancelled.get()) {
+                            return;
                         }
 
                         if (force8888 || cacheImage.filter == null || blurType != 0 || cacheImage.imageLocation.path != null) {
@@ -1802,15 +1800,16 @@ public class ImageLoader {
         }
 
         public void cancel() {
-            synchronized (sync) {
-                try {
-                    isCancelled = true;
-                    if (runningThread != null) {
-                        runningThread.interrupt();
-                    }
-                } catch (Exception e) {
-                    //don't promt
+            if (!isCancelled.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                Thread t = runningThread.get();
+                if (t != null) {
+                    t.interrupt();
                 }
+            } catch (Exception e) {
+                //don't promt
             }
         }
     }
@@ -4076,10 +4075,10 @@ public class ImageLoader {
             BitmapFactory.decodeFile(path, bmOptions);
         } else if (uri != null) {
             boolean error = false;
-            try {
-                InputStream inputStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
-                BitmapFactory.decodeStream(inputStream, null, bmOptions);
-                inputStream.close();
+            try (InputStream inputStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
+                if (inputStream != null) {
+                    BitmapFactory.decodeStream(inputStream, null, bmOptions);
+                }
             } catch (Throwable e) {
                 FileLog.e(e);
                 return false;
@@ -4113,9 +4112,11 @@ public class ImageLoader {
         } else if (uri != null) {
             boolean error = false;
             try {
-                inputStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
-                BitmapFactory.decodeStream(inputStream, null, bmOptions);
-                inputStream.close();
+                try (InputStream boundsStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
+                    if (boundsStream != null) {
+                        BitmapFactory.decodeStream(boundsStream, null, bmOptions);
+                    }
+                }
                 inputStream = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
             } catch (Throwable e) {
                 FileLog.e(e);

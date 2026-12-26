@@ -41,7 +41,12 @@ public class LagramMusicTabFragment extends BaseFragment
 
     private FrameLayout rootView;
     private LagramMusicHubView hubView;
-    private final HashMap<String, MessageObject> messageCache = new HashMap<>();
+    private final java.util.LinkedHashMap<String, MessageObject> messageCache = new java.util.LinkedHashMap<String, MessageObject>(160, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, MessageObject> eldest) {
+            return size() > 160;
+        }
+    };
     private final ArrayList<LagramMusicTrack> loadedTracks = new ArrayList<>();
     private final HashSet<String> seenContentKeys = new HashSet<>();
 
@@ -49,6 +54,8 @@ public class LagramMusicTabFragment extends BaseFragment
     private boolean loadedOnce = false;
     private boolean hasMoreChats = true;
     private int searchReqId = 0;
+    private int querySearchReqId = 0;
+    private int querySearchGen = 0;
     private int lastOffsetRate = 0;
     private int lastOffsetId = 0;
     private TLRPC.InputPeer lastOffsetPeer = new TLRPC.TL_inputPeerEmpty();
@@ -72,6 +79,10 @@ public class LagramMusicTabFragment extends BaseFragment
         if (searchReqId != 0) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(searchReqId, true);
             searchReqId = 0;
+        }
+        if (querySearchReqId != 0) {
+            ConnectionsManager.getInstance(currentAccount).cancelRequest(querySearchReqId, true);
+            querySearchReqId = 0;
         }
         LagramMusicEngine.get().removeListener(this);
         getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingDidStart);
@@ -114,6 +125,11 @@ public class LagramMusicTabFragment extends BaseFragment
                 if (hasMoreChats && !loadingChats) {
                     loadChatMusicPage(false);
                 }
+            }
+
+            @Override
+            public void onSearchTelegramMusic(String query, LagramMusicHubView.TelegramSearchCallback callback) {
+                searchTelegramMusicGlobal(query, callback);
             }
         });
 
@@ -210,6 +226,53 @@ public class LagramMusicTabFragment extends BaseFragment
             return false;
         }
         return super.onBackPressed(invoked);
+    }
+
+
+    private void searchTelegramMusicGlobal(String query, LagramMusicHubView.TelegramSearchCallback callback) {
+        final int gen = ++querySearchGen;
+        if (querySearchReqId != 0) {
+            ConnectionsManager.getInstance(currentAccount).cancelRequest(querySearchReqId, true);
+            querySearchReqId = 0;
+        }
+        if (callback == null || query == null || query.trim().length() < 2) {
+            if (callback != null) callback.onResults(new ArrayList<>());
+            return;
+        }
+        TLRPC.TL_messages_searchGlobal req = new TLRPC.TL_messages_searchGlobal();
+        req.q = query.trim();
+        req.filter = new TLRPC.TL_inputMessagesFilterMusic();
+        req.offset_peer = new TLRPC.TL_inputPeerEmpty();
+        req.limit = 40;
+        querySearchReqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+            final ArrayList<LagramMusicTrack> found = new ArrayList<>();
+            final HashMap<String, MessageObject> foundMap = new HashMap<>();
+            if (response instanceof TLRPC.messages_Messages) {
+                TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                getMessagesController().putUsers(res.users, false);
+                getMessagesController().putChats(res.chats, false);
+                if (res.messages != null) {
+                    LagramMusicEngine engine = LagramMusicEngine.get();
+                    HashSet<String> seen = new HashSet<>();
+                    for (int i = 0; i < res.messages.size(); i++) {
+                        TLRPC.Message msg = res.messages.get(i);
+                        MessageObject mo = new MessageObject(currentAccount, msg, false, true);
+                        if (!mo.isMusic()) continue;
+                        LagramMusicTrack t = engine.trackFromMessageObject(mo, false);
+                        if (t != null && seen.add(t.contentKey())) {
+                            foundMap.put(t.key(), mo);
+                            found.add(t);
+                        }
+                    }
+                }
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (gen != querySearchGen) return;
+                querySearchReqId = 0;
+                messageCache.putAll(foundMap);
+                callback.onResults(found);
+            });
+        });
     }
 
     private void resetAndLoadChatMusic() {

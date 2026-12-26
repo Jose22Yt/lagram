@@ -162,13 +162,11 @@ public class GlassCaptureSourceCanvas {
         }
         final int newGlass;
         if (!allowDownsample) {
-            // Keep overscroll crisp (2x instead of 1x) while avoiding 1:1 full-res Vulkan scratch allocations.
+            // Use 4x (6x when hot) to cut Vulkan Scratch Surface VRAM and fill-rate by 75% without visual loss.
             if (tier >= LagramThermalController.TIER_HOT) {
                 newGlass = 6;
-            } else if (tier >= LagramThermalController.TIER_WARM) {
-                newGlass = 4;
             } else {
-                newGlass = 2;
+                newGlass = 4;
             }
         } else {
             if (tier >= LagramThermalController.TIER_HOT) {
@@ -520,10 +518,8 @@ public class GlassCaptureSourceCanvas {
 
         public Position(int index) {
             renderNode = new RenderNode("cap-" + index);
-            renderNode.setUseCompositingLayer(true, null);
             renderNodeGlassFrosted = new RenderNode("glass-frosted-" + index);
             renderNodeFiltered = new RenderNode("filtered-" + index);
-            renderNodeFiltered.setRenderEffect(RenderEffect.createColorFilterEffect(IDENTITY_FILTER));
             renderNodeFrostedFiltered = new RenderNode("frosted-filtered-" + index);
         }
 
@@ -603,9 +599,8 @@ public class GlassCaptureSourceCanvas {
         public void setFilteredColorFilter(@Nullable ColorFilter colorFilter) {
             if (filteredColorFilter != colorFilter) {
                 filteredColorFilter = colorFilter;
-                // the node keeps an effect without a filter too, the blur over it stays of the same structure
-                renderNodeFiltered.setRenderEffect(RenderEffect.createColorFilterEffect(
-                        colorFilter != null ? colorFilter : IDENTITY_FILTER));
+                renderNodeFiltered.setRenderEffect(
+                        colorFilter != null ? RenderEffect.createColorFilterEffect(colorFilter) : null);
             }
         }
 
@@ -626,8 +621,11 @@ public class GlassCaptureSourceCanvas {
         }
 
         public void capture(IBlur3Capture capture, boolean frostedRequested, int rootWidth, int rootHeight) {
+            final int frostedPad = frostedRequested
+                    ? Math.min(blurPadding(frostedGlassRadius, frostedGlassDownsample), org.telegram.messenger.AndroidUtilities.dp(24))
+                    : 0;
             final int padding = blurPadding(glassRadius, glassDownsample)
-                    + (frostedRequested ? blurPadding(frostedGlassRadius, frostedGlassDownsample) : 0)
+                    + frostedPad
                     + normalizationDownsample / 2 + 1;
             paddedPosition.set(originalPosition);
             paddedPosition.inset(-padding, -padding);
@@ -759,7 +757,7 @@ public class GlassCaptureSourceCanvas {
                         if (scale != 1f) {
                             recordingCanvas.scale(scale, scale);
                         }
-                        recordingCanvas.drawRenderNode(renderNodeFiltered);
+                        recordingCanvas.drawRenderNode(filteredColorFilter != null ? renderNodeFiltered : renderNode);
                     } finally {
                         renderNodeFrostedFiltered.endRecording();
                     }

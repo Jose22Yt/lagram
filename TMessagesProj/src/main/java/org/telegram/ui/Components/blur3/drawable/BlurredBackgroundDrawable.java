@@ -1671,7 +1671,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final RectF body = boundProps.body;
             if (body.width() > 0f && body.height() > 0f) {
                 if (Math.max(body.width(), body.height()) <= dp(76f)) {
-                    return Math.min(2, sourceDownsample);
+                    return Math.min(4, sourceDownsample);
                 }
             }
             return sourceDownsample;

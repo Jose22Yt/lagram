@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -28,6 +29,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.Components.BackupImageView;
@@ -46,11 +48,16 @@ import java.util.Locale;
  */
 public final class LagramMusicHubView extends FrameLayout {
 
+    public interface TelegramSearchCallback {
+        void onResults(List<LagramMusicTrack> tracks);
+    }
+
     public interface HostCallbacks {
         void onPlayTracks(List<LagramMusicTrack> tracks, int startIndex, String sourceLabel);
         void onOpenFullPlayer();
         void onRequestRefreshChats();
         void onRequestLoadMoreChats();
+        void onSearchTelegramMusic(String query, TelegramSearchCallback callback);
     }
 
     private static final int TYPE_HEADER = 0;
@@ -96,10 +103,19 @@ public final class LagramMusicHubView extends FrameLayout {
     private final LagramMiniPlayerView miniPlayerView;
 
     private final FrameLayout searchOverlay;
+    private final LinearLayout searchCol;
+    private final ImageView searchBackBtn;
+    private final ImageView searchClearBtn;
     private final EditText searchInput;
+    private LagramPlaybackState lastPlaybackState;
+    private final TextView searchChipAll;
+    private final TextView searchChipLagram;
+    private final TextView searchChipSc;
+    private final TextView searchChipYtm;
     private final TextView searchStatusView;
     private final RecyclerView searchRecycler;
     private final SearchResultAdapter searchAdapter;
+    private final ArrayList<LagramMusicTrack> tgSearchResults = new ArrayList<>();
 
     private final ArrayList<LagramMusicTrack> chatTracks = new ArrayList<>();
     private final ArrayList<LagramMusicTrack> onlineSearchResults = new ArrayList<>();
@@ -111,6 +127,7 @@ public final class LagramMusicHubView extends FrameLayout {
     private String activePlayingKey = null;
     private boolean searchingOnline = false;
     private boolean searchHadError = false;
+    private int searchSeq = 0;
     private boolean destroyed = false;
 
     private final Runnable repoListener = this::rebuildHubItems;
@@ -153,19 +170,19 @@ public final class LagramMusicHubView extends FrameLayout {
         searchOverlay.setVisibility(View.GONE);
         searchOverlay.setClickable(true);
 
-        LinearLayout searchCol = new LinearLayout(context);
+        searchCol = new LinearLayout(context);
         searchCol.setOrientation(LinearLayout.VERTICAL);
-        searchCol.setPadding(AndroidUtilities.dp(16), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(140));
+        searchCol.setPadding(AndroidUtilities.dp(16), AndroidUtilities.statusBarHeight + AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
 
         LinearLayout searchTopRow = new LinearLayout(context);
         searchTopRow.setOrientation(LinearLayout.HORIZONTAL);
         searchTopRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        ImageView backBtn = new ImageView(context);
-        backBtn.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
-        backBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_BACK, 0xFFF8FAFC));
-        backBtn.setOnClickListener(v -> closeSearchOverlay());
-        searchTopRow.addView(backBtn, LayoutHelper.createLinear(40, 40, 0, 0, 6, 0));
+        searchBackBtn = new ImageView(context);
+        searchBackBtn.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+        searchBackBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_BACK, 0xFFF8FAFC));
+        searchBackBtn.setOnClickListener(v -> closeSearchOverlay());
+        searchTopRow.addView(searchBackBtn, LayoutHelper.createLinear(40, 40, 0, 0, 6, 0));
 
         searchInput = new EditText(context);
         searchInput.setHint(LocaleController.getString(R.string.LagramMusicSearchHint));
@@ -176,12 +193,42 @@ public final class LagramMusicHubView extends FrameLayout {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
+                boolean hasText = s != null && s.length() > 0;
+                if (searchClearBtn != null) {
+                    searchClearBtn.setVisibility(hasText ? View.VISIBLE : View.GONE);
+                }
                 mainHandler.removeCallbacks(searchDebounceRunnable);
                 mainHandler.postDelayed(searchDebounceRunnable, 300L);
             }
         });
         searchTopRow.addView(searchInput, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+
+        searchClearBtn = new ImageView(context);
+        searchClearBtn.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+        searchClearBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_CLOSE, 0xFFF8FAFC));
+        searchClearBtn.setVisibility(View.GONE);
+        searchClearBtn.setOnClickListener(v -> {
+            searchInput.setText("");
+            searchInput.requestFocus();
+        });
+        searchTopRow.addView(searchClearBtn, LayoutHelper.createLinear(36, 36, 4, 0, 0, 0));
         searchCol.addView(searchTopRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        HorizontalScrollView searchChipsScroll = new HorizontalScrollView(context);
+        searchChipsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout searchChipsRow = new LinearLayout(context);
+        searchChipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        searchChipsRow.setPadding(0, AndroidUtilities.dp(10), 0, AndroidUtilities.dp(2));
+        searchChipAll = makeSearchChip(context, LocaleController.getString(R.string.LagramMusicAll), LagramOnlineMusicService.SOURCE_ALL);
+        searchChipLagram = makeSearchChip(context, LocaleController.getString(R.string.LagramMusicSourceLagram), LagramMusicTrack.SOURCE_TELEGRAM);
+        searchChipSc = makeSearchChip(context, LocaleController.getString(R.string.LagramMusicSourceSoundCloud), LagramOnlineMusicService.SOURCE_SOUNDCLOUD);
+        searchChipYtm = makeSearchChip(context, LocaleController.getString(R.string.LagramMusicSourceYouTubeMusic), LagramOnlineMusicService.SOURCE_YOUTUBE_MUSIC);
+        searchChipsRow.addView(searchChipAll, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+        searchChipsRow.addView(searchChipLagram, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+        searchChipsRow.addView(searchChipSc, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
+        searchChipsRow.addView(searchChipYtm, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        searchChipsScroll.addView(searchChipsRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        searchCol.addView(searchChipsScroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         searchStatusView = new TextView(context);
         searchStatusView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
@@ -248,6 +295,7 @@ public final class LagramMusicHubView extends FrameLayout {
             miniPlayerView.setLayoutParams(lp);
         }
         hubRecycler.setPadding(0, topPx + AndroidUtilities.dp(8), 0, miniMargin + AndroidUtilities.dp(76));
+        searchCol.setPadding(AndroidUtilities.dp(16), topPx + AndroidUtilities.dp(10), AndroidUtilities.dp(16), Math.max(AndroidUtilities.dp(16), bottomPx + AndroidUtilities.dp(8)));
     }
 
     public boolean isSearchActive() {
@@ -267,7 +315,7 @@ public final class LagramMusicHubView extends FrameLayout {
         int[] loc = new int[2];
         for (int i = 0; i < hubRecycler.getChildCount(); i++) {
             View child = hubRecycler.getChildAt(i);
-            if (child instanceof RecyclerView) {
+            if (child instanceof RecyclerView || child instanceof HorizontalScrollView) {
                 child.getLocationOnScreen(loc);
                 if (x >= loc[0] && x <= loc[0] + child.getWidth()
                         && y >= loc[1] && y <= loc[1] + child.getHeight()) {
@@ -298,6 +346,8 @@ public final class LagramMusicHubView extends FrameLayout {
 
         int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
         int sub = ColorUtils.setAlphaComponent(fg, 165);
+        searchBackBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_BACK, fg));
+        searchClearBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_CLOSE, sub));
         searchInput.setTextColor(fg);
         searchInput.setHintTextColor(sub);
         GradientDrawable inputBg = new GradientDrawable();
@@ -306,6 +356,7 @@ public final class LagramMusicHubView extends FrameLayout {
         searchInput.setBackground(inputBg);
         searchStatusView.setTextColor(sub);
 
+        updateSearchChipStyles();
         miniPlayerView.applyTheme(dark, accentColor);
         hubAdapter.notifyDataSetChanged();
         searchAdapter.notifyDataSetChanged();
@@ -318,7 +369,12 @@ public final class LagramMusicHubView extends FrameLayout {
     }
 
     public void bindPlaybackState(LagramPlaybackState state) {
-        miniPlayerView.bindState(state);
+        lastPlaybackState = state;
+        if (searchOverlay.getVisibility() == View.VISIBLE) {
+            miniPlayerView.setVisibility(View.GONE);
+        } else {
+            miniPlayerView.bindState(state);
+        }
         String newKey = (state != null && state.currentTrack != null) ? state.currentTrack.key() : null;
         if (!TextUtils.equals(activePlayingKey, newKey)) {
             String oldKey = activePlayingKey;
@@ -327,8 +383,47 @@ public final class LagramMusicHubView extends FrameLayout {
         }
     }
 
+    private TextView makeSearchChip(Context ctx, String label, String key) {
+        TextView tv = new TextView(ctx);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        tv.setTypeface(AndroidUtilities.bold());
+        tv.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(6), AndroidUtilities.dp(12), AndroidUtilities.dp(6));
+        tv.setOnClickListener(v -> {
+            selectedSource = key;
+            updateSearchChipStyles();
+            hubAdapter.notifyItemChanged(1);
+            executeSearchNow();
+        });
+        return tv;
+    }
+
+    private void updateSearchChipStyles() {
+        styleFilterChip(searchChipAll, LagramOnlineMusicService.SOURCE_ALL.equals(selectedSource));
+        styleFilterChip(searchChipLagram, LagramMusicTrack.SOURCE_TELEGRAM.equals(selectedSource));
+        styleFilterChip(searchChipSc, LagramOnlineMusicService.SOURCE_SOUNDCLOUD.equals(selectedSource));
+        styleFilterChip(searchChipYtm, LagramOnlineMusicService.SOURCE_YOUTUBE_MUSIC.equals(selectedSource));
+    }
+
+    private void styleFilterChip(TextView tv, boolean active) {
+        if (tv == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(AndroidUtilities.dp(16));
+        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+        if (active) {
+            bg.setColor(accentColor);
+            tv.setTextColor(ColorUtils.calculateLuminance(accentColor) > 0.45 ? 0xFF0E1117 : Color.WHITE);
+        } else {
+            bg.setColor(ColorUtils.setAlphaComponent(fg, dark ? 20 : 12));
+            tv.setTextColor(ColorUtils.setAlphaComponent(fg, 200));
+        }
+        tv.setBackground(bg);
+    }
+
     public void openSearchOverlay() {
+        updateSearchChipStyles();
         searchOverlay.setVisibility(View.VISIBLE);
+        miniPlayerView.setVisibility(View.GONE);
         searchInput.requestFocus();
         AndroidUtilities.showKeyboard(searchInput);
         executeSearchNow();
@@ -343,9 +438,12 @@ public final class LagramMusicHubView extends FrameLayout {
     }
 
     private void closeSearchOverlay() {
+        searchSeq++;
+        mainHandler.removeCallbacks(searchDebounceRunnable);
         AndroidUtilities.hideKeyboard(searchInput);
         searchOverlay.setVisibility(View.GONE);
         LagramOnlineMusicService.get().cancelPendingSearches();
+        miniPlayerView.bindState(lastPlaybackState);
     }
 
     private void executeSearchNow() {
@@ -356,8 +454,10 @@ public final class LagramMusicHubView extends FrameLayout {
         ArrayList<LagramMusicTrack> localMatches = new ArrayList<>();
         if (!q.isEmpty()) {
             for (LagramMusicTrack t : chatTracks) {
-                if (t.title.toLowerCase(Locale.ROOT).contains(lower)
-                        || t.artist.toLowerCase(Locale.ROOT).contains(lower)) {
+                if (t == null) continue;
+                boolean matchTitle = t.title != null && t.title.toLowerCase(Locale.ROOT).contains(lower);
+                boolean matchArtist = t.artist != null && t.artist.toLowerCase(Locale.ROOT).contains(lower);
+                if (matchTitle || matchArtist) {
                     localMatches.add(t);
                 }
             }
@@ -372,31 +472,69 @@ public final class LagramMusicHubView extends FrameLayout {
             return;
         }
 
-        if (LagramMusicTrack.SOURCE_TELEGRAM.equals(selectedSource)) {
+        final int seq = ++searchSeq;
+        final String sourceSnapshot = selectedSource;
+        tgSearchResults.clear();
+        tgSearchResults.addAll(localMatches);
+
+        if (LagramMusicTrack.SOURCE_TELEGRAM.equals(sourceSnapshot)) {
             searchingOnline = false;
-            searchStatusView.setText(localMatches.isEmpty()
-                    ? LocaleController.getString(R.string.LagramMusicSearchEmpty)
-                    : LocaleController.getString(R.string.LagramMusicFromChats));
-            searchAdapter.submit(localMatches);
+            onlineSearchResults.clear();
+            searchStatusView.setText(LocaleController.getString(R.string.LagramMusicSearching));
+            searchAdapter.submit(tgSearchResults);
+            if (callbacks != null) {
+                callbacks.onSearchTelegramMusic(q, remoteTg -> {
+                    if (destroyed || seq != searchSeq) return;
+                    ArrayList<LagramMusicTrack> mergedTg = mergeDistinctTracks(localMatches, remoteTg);
+                    tgSearchResults.clear();
+                    tgSearchResults.addAll(mergedTg);
+                    searchStatusView.setText(mergedTg.isEmpty()
+                            ? LocaleController.getString(R.string.LagramMusicNoResults)
+                            : (mergedTg.size() == 1
+                                ? LocaleController.formatString(R.string.LagramMusicTrackOne, 1)
+                                : LocaleController.formatString(R.string.LagramMusicTracksMany, mergedTg.size())));
+                    searchAdapter.submit(mergedTg);
+                });
+            }
             return;
         }
 
         searchingOnline = true;
         searchHadError = false;
+        onlineSearchResults.clear();
         searchStatusView.setText(LocaleController.getString(R.string.LagramMusicSearching));
-        searchAdapter.submit(localMatches);
+        searchAdapter.submit(LagramOnlineMusicService.SOURCE_ALL.equals(sourceSnapshot)
+                ? localMatches : new ArrayList<>());
 
-        LagramOnlineMusicService.get().search(q, selectedSource, (results, error) -> {
-            if (destroyed) return;
+        if (LagramOnlineMusicService.SOURCE_ALL.equals(sourceSnapshot) && callbacks != null) {
+            callbacks.onSearchTelegramMusic(q, remoteTg -> {
+                if (destroyed || seq != searchSeq) return;
+                ArrayList<LagramMusicTrack> mergedTg = mergeDistinctTracks(localMatches, remoteTg);
+                tgSearchResults.clear();
+                tgSearchResults.addAll(mergedTg);
+                ArrayList<LagramMusicTrack> merged = mergeDistinctTracks(tgSearchResults, onlineSearchResults);
+                if (!merged.isEmpty()) {
+                    searchStatusView.setText(merged.size() == 1
+                            ? LocaleController.formatString(R.string.LagramMusicTrackOne, 1)
+                            : LocaleController.formatString(R.string.LagramMusicTracksMany, merged.size()));
+                    searchAdapter.submit(merged);
+                }
+            });
+        }
+
+        LagramOnlineMusicService.get().search(q, sourceSnapshot, (results, error) -> {
+            if (destroyed || seq != searchSeq) return;
             searchingOnline = false;
             searchHadError = error;
             onlineSearchResults.clear();
             if (results != null) onlineSearchResults.addAll(results);
 
-            ArrayList<LagramMusicTrack> merged = new ArrayList<>(localMatches);
-            merged.addAll(onlineSearchResults);
+            ArrayList<LagramMusicTrack> base = LagramOnlineMusicService.SOURCE_ALL.equals(sourceSnapshot)
+                    ? tgSearchResults : new ArrayList<>();
+            ArrayList<LagramMusicTrack> merged = mergeDistinctTracks(base, onlineSearchResults);
             if (merged.isEmpty()) {
-                searchStatusView.setText(error
+                boolean offline = error && !ApplicationLoader.isNetworkOnline();
+                searchStatusView.setText(offline
                         ? LocaleController.getString(R.string.LagramMusicOnlineUnavailable)
                         : LocaleController.getString(R.string.LagramMusicNoResults));
             } else {
@@ -406,6 +544,24 @@ public final class LagramMusicHubView extends FrameLayout {
             }
             searchAdapter.submit(merged);
         });
+    }
+
+
+    private static ArrayList<LagramMusicTrack> mergeDistinctTracks(
+            List<LagramMusicTrack> first, List<LagramMusicTrack> second) {
+        ArrayList<LagramMusicTrack> out = new ArrayList<>();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        if (first != null) {
+            for (LagramMusicTrack t : first) {
+                if (t != null && seen.add(t.key())) out.add(t);
+            }
+        }
+        if (second != null) {
+            for (LagramMusicTrack t : second) {
+                if (t != null && seen.add(t.key())) out.add(t);
+            }
+        }
+        return out;
     }
 
     private void rebuildHubItems() {
@@ -705,11 +861,13 @@ public final class LagramMusicHubView extends FrameLayout {
         final TextView chipYtm;
 
         ChipsVH(Context ctx) {
-            super(new LinearLayout(ctx));
-            LinearLayout row = (LinearLayout) itemView;
+            super(new HorizontalScrollView(ctx));
+            HorizontalScrollView hsv = (HorizontalScrollView) itemView;
+            hsv.setHorizontalScrollBarEnabled(false);
+            hsv.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(2), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
-            row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
             chipAll = makeChip(ctx, LocaleController.getString(R.string.LagramMusicAll), LagramOnlineMusicService.SOURCE_ALL);
             chipLagram = makeChip(ctx, LocaleController.getString(R.string.LagramMusicSourceLagram), LagramMusicTrack.SOURCE_TELEGRAM);
@@ -720,6 +878,7 @@ public final class LagramMusicHubView extends FrameLayout {
             row.addView(chipLagram, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
             row.addView(chipSc, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
             row.addView(chipYtm, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            hsv.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         private TextView makeChip(Context ctx, String label, String key) {
@@ -731,6 +890,7 @@ public final class LagramMusicHubView extends FrameLayout {
             tv.setOnClickListener(v -> {
                 selectedSource = key;
                 bind();
+                updateSearchChipStyles();
                 if (!LagramOnlineMusicService.SOURCE_ALL.equals(key) && !LagramMusicTrack.SOURCE_TELEGRAM.equals(key)) {
                     openSearchOverlay();
                 }
@@ -1218,10 +1378,11 @@ public final class LagramMusicHubView extends FrameLayout {
                 int p = h.getAdapterPosition();
                 if (p < 0 || p >= items.size()) return;
                 String lbl = customSourceLabel != null ? customSourceLabel : LocaleController.getString(R.string.LagramMusicOnline);
+                ArrayList<LagramMusicTrack> snapshot = new ArrayList<>(items);
                 if (customClick != null) {
-                    customClick.onClick(items, p, lbl);
+                    customClick.onClick(snapshot, p, lbl);
                 } else if (callbacks != null) {
-                    callbacks.onPlayTracks(items, p, lbl);
+                    callbacks.onPlayTracks(snapshot, p, lbl);
                     closeSearchOverlay();
                 }
             });

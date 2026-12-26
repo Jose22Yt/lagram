@@ -306,6 +306,10 @@ public final class LagramMessageHistoryDb extends SQLiteOpenHelper {
                 SQLiteDatabase db = dbHelper.getWritableDatabase();
                 db.delete("deleted_messages", null, null);
                 db.delete("edited_messages", null, null);
+                try (Cursor wal = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null)) {
+                    if (wal != null) wal.moveToFirst();
+                } catch (Throwable ignore) {
+                }
             } catch (Exception e) {
                 FileLog.e(e);
             }

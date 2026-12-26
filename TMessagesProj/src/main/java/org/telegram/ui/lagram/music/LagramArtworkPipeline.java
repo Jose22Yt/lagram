@@ -105,6 +105,7 @@ public final class LagramArtworkPipeline {
     ) {
         if (imageView == null) return;
         imageView.setRoundRadius(roundRadiusPx);
+        imageView.getImageReceiver().setAspectFit(false);
 
         if (track == null && resolvedMessage == null) {
             BOUND_KEYS.remove(imageView);

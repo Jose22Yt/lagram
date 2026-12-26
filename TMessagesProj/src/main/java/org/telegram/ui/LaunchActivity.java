@@ -544,10 +544,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         });
         actionBarLayout.setDelegate(this);
-        AndroidUtilities.runOnUIThread(() -> {
-            Theme.createCommonChatResources();
-            Theme.loadWallpaper(true);
-        }, 350);
 
         checkCurrentAccount();
         updateCurrentConnectionState(currentAccount);
@@ -708,15 +704,53 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         // instead of flashing an empty black screen.
         final View contentRoot = findViewById(android.R.id.content);
         final boolean openingRootDialogs = actionBarLayout == null || actionBarLayout.getFragmentStack().size() <= 1;
+        if (!openingRootDialogs) {
+            // Launching directly into a chat/secondary fragment (notification, shortcut, share intent):
+            // initialize chat paints and wallpaper immediately so ChatActivity never flashes black.
+            Theme.createCommonChatResources();
+            Theme.loadWallpaper(true);
+        } else {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Theme.createCommonChatResources();
+                Theme.loadWallpaper(true);
+            }, 350);
+        }
         if (contentRoot != null
                 && openingRootDialogs
                 && !SharedConfig.appLocked
                 && UserConfig.getInstance(currentAccount).isClientActivated()
                 && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
             final int accountToWait = currentAccount;
-            final long waitUntil = SystemClock.uptimeMillis() + 120L;
+            final long waitUntil = SystemClock.uptimeMillis() + 250L;
             final ViewTreeObserver vto = contentRoot.getViewTreeObserver();
-            final Runnable safetyRelease = contentRoot::invalidate;
+            final boolean[] released = new boolean[1];
+            final NotificationCenter.NotificationCenterDelegate[] dialogsObserverHolder = new NotificationCenter.NotificationCenterDelegate[1];
+            final Runnable safetyRelease = () -> {
+                if (isFinishing() || isDestroyed()) {
+                    released[0] = true;
+                    if (dialogsObserverHolder[0] != null) {
+                        NotificationCenter.getInstance(accountToWait).removeObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
+                    }
+                    return;
+                }
+                contentRoot.requestLayout();
+                contentRoot.invalidate();
+            };
+            dialogsObserverHolder[0] = (id, account, args) -> {
+                if (released[0] || id != NotificationCenter.dialogsNeedReload) {
+                    return;
+                }
+                final MessagesController mc = MessagesController.getInstance(accountToWait);
+                if (mc.dialogsLoaded || mc.isDialogsEndReached(0)) {
+                    NotificationCenter.getInstance(accountToWait).removeObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
+                    contentRoot.requestLayout();
+                    contentRoot.invalidate();
+                }
+            };
+            NotificationCenter.getInstance(accountToWait).addObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
             vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
                 @Override
                 public boolean onPreDraw() {
@@ -729,7 +763,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     if (!ready) {
                         return false;
                     }
+                    released[0] = true;
                     contentRoot.removeCallbacks(safetyRelease);
+                    NotificationCenter.getInstance(accountToWait).removeObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
                     final ViewTreeObserver currentVto = contentRoot.getViewTreeObserver();
                     if (currentVto.isAlive()) {
                         currentVto.removeOnPreDrawListener(this);
@@ -737,7 +773,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     return true;
                 }
             });
-            contentRoot.postDelayed(safetyRelease, 140L);
+            contentRoot.postDelayed(safetyRelease, 270L);
         }
 
         // A locked app still prepares its key immediately. Without a passcode,
@@ -7162,7 +7198,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (AndroidUtilities.isTablet() && rightActionBarLayout != null) {
                     rightActionBarLayout.rebuildAllFragmentViews(true, true);
                 }
-                Log.i("tmessages", "DEBUG_THEME rebuilt fragment views");
+                if (BuildVars.DEBUG_VERSION) Log.i("tmessages", "DEBUG_THEME rebuilt fragment views");
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -7175,7 +7211,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (sb.length() > 0) sb.append(',');
                 sb.append(ThemeColors.getStringName(key));
             }
-            Log.i("tmessages", "DEBUG_THEME keys on screen (" + keys.size() + "): " + sb);
+            if (BuildVars.DEBUG_VERSION) Log.i("tmessages", "DEBUG_THEME keys on screen (" + keys.size() + "): " + sb);
             return;
         }
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
@@ -7189,7 +7225,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         final boolean toDark = "night".equals(mode) || !"day".equals(mode) && !Theme.getActiveTheme().isDark();
         final Theme.ThemeInfo themeInfo = Theme.getTheme(toDark ? nightThemeName : dayThemeName);
-        Log.i("tmessages", "DEBUG_THEME " + (toDark ? "night" : "day") + " (" + themeInfo.getKey() + "), style " + style);
+        if (BuildVars.DEBUG_VERSION) Log.i("tmessages", "DEBUG_THEME " + (toDark ? "night" : "day") + " (" + themeInfo.getKey() + "), style " + style);
         if ("instant".equals(style)) {
             // same notification as the in-app toggle (fragments such as ChatActivity react to it), without animation
             debugInstantThemeSwitch = true;

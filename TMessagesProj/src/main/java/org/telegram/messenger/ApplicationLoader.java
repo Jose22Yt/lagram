@@ -330,12 +330,11 @@ public class ApplicationLoader extends Application {
                 BillingController.getInstance().startConnection();
             }
             }, 1200);
-        // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
-        // frame does not wait for it.
+        // Defer dictation LID init; HTML widget engine starts on demand via WidgetRemoteEngine.expect()
+        // to avoid spawning a 62-89 MB isolated :widgets process during cold start when no widgets are open.
         AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
-            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
             org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
-        }), 3000);
+        }), 4000);
     }
 
     public ApplicationLoader() {
@@ -362,7 +361,7 @@ public class ApplicationLoader extends Application {
         LagramConfig.preloadAsync(this);
         // Kick off Android's SharedPreferences XML loaders on a background thread so we don't trigger 30+ stat() DiskReadViolations on Main Thread.
         final Context preloadCtx = applicationContext != null ? applicationContext : this;
-        new Thread(() -> {
+        final Thread prefsWarmupThread = new Thread(() -> {
             try {
                 // Warm the 4 large secondary startup XMLs at favorable priority without colliding
                 // with Main Thread's immediate open of "mainconfig" in SharedConfig.loadConfig().
@@ -382,7 +381,9 @@ public class ApplicationLoader extends Application {
                 preloadCtx.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
             } catch (Throwable ignore) {
             }
-        }, "LagramPrefsWarmup").start();
+        }, "LagramPrefsWarmup");
+        prefsWarmupThread.setDaemon(true);
+        prefsWarmupThread.start();
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();

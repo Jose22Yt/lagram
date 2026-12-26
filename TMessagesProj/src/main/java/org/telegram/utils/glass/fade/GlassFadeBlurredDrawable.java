@@ -641,6 +641,7 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
         private final RectF lastRecordedBounds = new RectF();
         private long lastSourceLayoutVersion = -1L;
         private boolean hasRecordedBounds;
+        private RenderEffect lastAppliedEffect;
 
         @Override
         void setAlpha(float alpha) {
@@ -788,12 +789,16 @@ public class GlassFadeBlurredDrawable extends GlassDrawable {
                 hasRecordedBounds = true;
             }
 
-            contentNode.setRenderEffect(effect);
+            if (lastAppliedEffect != effect) {
+                lastAppliedEffect = effect;
+                contentNode.setRenderEffect(effect);
+            }
             shaderDirty = false;
         }
 
         @Override
         void discard() {
+            lastAppliedEffect = null;
             contentNode.discardDisplayList();
             shaderWidth = -1;
             lastNodeW = -1;
