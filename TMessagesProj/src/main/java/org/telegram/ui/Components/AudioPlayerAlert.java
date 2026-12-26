@@ -72,6 +72,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.ui.Components.music.MargyPlayerLauncher;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.recorder.SelectAudioAlert;
 
@@ -86,6 +87,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     /** All entry points share the same lifecycle and contain synchronous opening failures. */
     public static void open(Context context, Theme.ResourcesProvider resourcesProvider, BaseFragment host) {
         if (!AndroidUtilities.isSafeToShow(context) || instance != null && instance.isShowing()) return;
+        if (MargyPlayerLauncher.open(context, host)) {
+            return;
+        }
         AudioPlayerAlert player = null;
         try {
             player = new AudioPlayerAlert(context, resourcesProvider);

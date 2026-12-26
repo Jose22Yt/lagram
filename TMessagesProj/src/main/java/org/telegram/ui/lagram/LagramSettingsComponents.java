@@ -1937,6 +1937,7 @@ public final class LagramSettingsComponents {
         private final GlassTabView contactsTab;
         private final GlassTabView settingsTab;
         private final GlassTabView callsTab;
+        private final GlassTabView musicTab;
         private final GlassTabView profileTab;
         private final GlassTabView savedTab;
         private final GlassTabView lagramTab;
@@ -2004,6 +2005,7 @@ public final class LagramSettingsComponents {
             contactsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts));
             settingsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings));
             callsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls));
+            musicTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.MUSIC, R.string.LagramTabMusic));
             profileTab = addTab(GlassTabView.createAvatar(context, resourcesProvider, currentAccount, R.string.MainTabsProfile));
             profileTab.updateUserAvatar(currentAccount);
             savedTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SAVED, R.string.SavedMessages));
@@ -2024,6 +2026,7 @@ public final class LagramSettingsComponents {
             if (tab == newsTab || tab == contactsTab) return "contacts";
             if (tab == settingsTab) return "settings";
             if (tab == callsTab) return "calls";
+            if (tab == musicTab) return "music";
             if (tab == profileTab) return "profile";
             if (tab == savedTab) return "saved";
             if (tab == lagramTab) return "lagram";
@@ -2249,7 +2252,7 @@ public final class LagramSettingsComponents {
 
         private void applyOrderToCapsuleRow() {
             String[] order = LagramConfig.getMainTabsOrderList();
-            ArrayList<View> desired = new ArrayList<>(8);
+            ArrayList<View> desired = new ArrayList<>(9);
             for (String key : order) {
                 if ("contacts".equals(key)) {
                     desired.add(newsTab);
@@ -2260,6 +2263,8 @@ public final class LagramSettingsComponents {
                     desired.add(settingsTab);
                 } else if ("calls".equals(key)) {
                     desired.add(callsTab);
+                } else if ("music".equals(key)) {
+                    desired.add(musicTab);
                 } else if ("profile".equals(key)) {
                     desired.add(profileTab);
                 } else if ("saved".equals(key)) {
@@ -2341,6 +2346,7 @@ public final class LagramSettingsComponents {
             setTabVisible(contactsTab, LagramConfig.mainTabsShowContacts && !showNews);
             setTabVisible(settingsTab, LagramConfig.mainTabsShowSettings);
             setTabVisible(callsTab, LagramConfig.mainTabsShowCalls);
+            setTabVisible(musicTab, LagramConfig.mainTabsShowMusic);
             setTabVisible(profileTab, LagramConfig.mainTabsShowProfile);
             setTabVisible(savedTab, LagramConfig.mainTabsShowSaved);
             setTabVisible(lagramTab, LagramConfig.mainTabsShowLagram);

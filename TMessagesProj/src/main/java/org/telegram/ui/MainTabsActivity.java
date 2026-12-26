@@ -96,6 +96,7 @@ import me.vkryl.android.animator.FactorAnimator;
 public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
 
     public static final int TABS_COUNT = 4;
+    private static final int MAX_TABS_COUNT = 5;
     /**
      * The first two pages follow the news_feed app config: News, Chats when it lets this user have News; Chats, Contacts
      * when it doesn't. The app starts at Chats either way ({@link #getStartPosition}).
@@ -108,7 +109,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
     /** Settings, or Calls when the user asked for that tab; with News there is no Calls tab. */
     private static final int POSITION_CALLS_OR_SETTINGS = 2;
-    private static final int POSITION_PROFILE = 3;
+    private static final int POSITION_MUSIC = 3;
+    private int positionMusic() {
+        return musicTabShown ? POSITION_MUSIC : -1;
+    }
+    private int positionProfile() {
+        return musicTabShown ? 4 : 3;
+    }
 
     private static final int INDEX_CHATS = 0;
     private static final int INDEX_NEWS = 1;
@@ -116,12 +123,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int INDEX_SETTINGS = 3;
     private static final int INDEX_CALLS = 4;
     private static final int INDEX_PROFILE = 5;
+    private static final int INDEX_MUSIC = 6;
 
     private GlassTabView savedTabView;
     private GlassTabView lagramTabView;
 
     /** The tabs left to right: News before Chats, Contacts after it (only one of the two is shown). */
-    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
+    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_MUSIC, INDEX_PROFILE};
 
     private boolean isTabMappedToPager(int index, int position) {
         switch (index) {
@@ -130,7 +138,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             case INDEX_CONTACTS: return !newsTabShown && position == positionNewsOrContacts();
             case INDEX_CALLS: return callsTabShown && position == POSITION_CALLS_OR_SETTINGS;
             case INDEX_SETTINGS: return !callsTabShown && position == POSITION_CALLS_OR_SETTINGS;
-            case INDEX_PROFILE: return position == POSITION_PROFILE;
+            case INDEX_MUSIC: return musicTabShown && position == POSITION_MUSIC;
+            case INDEX_PROFILE: return position == positionProfile();
             default: return false;
         }
     }
@@ -142,7 +151,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             case INDEX_CONTACTS: return positionNewsOrContacts();
             case INDEX_SETTINGS:
             case INDEX_CALLS: return POSITION_CALLS_OR_SETTINGS;
-            default: return POSITION_PROFILE;
+            case INDEX_MUSIC: return positionMusic();
+            default: return positionProfile();
         }
     }
 
@@ -150,11 +160,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
      * What the first two pages and the page at {@link #POSITION_CALLS_OR_SETTINGS} are now. Known from the constructor on:
      * {@link #prepareDialogsActivity} places Chats before the fragment is created.
      */
-    private boolean newsTabShown, callsTabShown;
+    private boolean newsTabShown, callsTabShown, musicTabShown;
     /** A News change came while the pager moved: it is applied at the scroll's end. */
     private boolean optionalTabsPending;
     /** Pages of a kind that is no longer theirs: each is dropped once the pager rests on another page, see {@link #checkReplacedFragments}. */
-    private final boolean[] replaceFragmentAtPosition = new boolean[TABS_COUNT];
+    private final boolean[] replaceFragmentAtPosition = new boolean[MAX_TABS_COUNT];
 
     private static final int ANIMATOR_ID_TABS_VISIBLE = 0;
     private final BoolAnimator animatorTabsVisible = new BoolAnimator(ANIMATOR_ID_TABS_VISIBLE,
@@ -184,6 +194,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         // the pages are made by these two, and checkOptionalTabs() keeps them, the tabs and the pages together
         newsTabShown = getMessagesController().newsFeedAllowed();
         callsTabShown = getMessagesController().callsTabShown();
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        musicTabShown = org.telegram.messenger.LagramConfig.mainTabsShowMusic;
 
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
@@ -359,6 +371,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private int computeResumeThemeSig() {
         return (Theme.isCurrentThemeDark() ? 1 : 0)
                 ^ (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() ? 0x10000 : 0)
+                ^ (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? 0x20000 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
                 ^ (Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider) * 131);
     }
@@ -445,13 +458,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
         tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
-        tabs = new GlassTabView[INDEX_PROFILE + 1];
+        tabs = new GlassTabView[INDEX_MUSIC + 1];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
         tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
+        tabs[INDEX_MUSIC] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.MUSIC, R.string.LagramTabMusic);
         tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
         tabs[INDEX_NEWS].setOnLongClickListener(this::openNewsSettings);
         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
@@ -464,6 +478,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_MUSIC]);
 
         for (final int index : TABS_ORDER) {
             final GlassTabView view = tabs[index];
@@ -489,6 +504,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
                 final int position = indexToPosition(index); // News moves Chats: the position is the one now
+                if (position < 0) {
+                    return;
+                }
 
                 if (viewPager.getCurrentPosition() == position) {
                     final BaseFragment fragment = getCurrentVisibleFragment();
@@ -918,8 +936,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (viewPager != null) {
             final int currentPosition = viewPager.getCurrentPosition();
             checkReplacedFragments(true);
-            if (currentPosition != POSITION_PROFILE) {
-                dropFragmentAtPosition(POSITION_PROFILE);
+            if (currentPosition != positionProfile()) {
+                dropFragmentAtPosition(positionProfile());
             }
             if (pendingFolderId != null && currentPosition == positionChats() && dialogsActivity != null) {
                 dialogsActivity.scrollToFolder(pendingFolderId);
@@ -953,7 +971,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected int getFragmentsCount() {
-        return TABS_COUNT;
+        return musicTabShown ? MAX_TABS_COUNT : TABS_COUNT;
     }
 
     @Override
@@ -1017,7 +1035,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             dialogsActivity = new DialogsActivity(args);
             dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
             return dialogsActivity;
-        } else if (position == POSITION_PROFILE) {
+        } else if (musicTabShown && position == POSITION_MUSIC) {
+            return new org.telegram.ui.lagram.LagramMusicTabFragment();
+        } else if (position == positionProfile()) {
             Bundle args = new Bundle();
             args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
             args.putBoolean("my_profile", true);
@@ -1059,7 +1079,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
         for (int index = 0; index < tabs.length; index++) {
             final int position = indexToPosition(index);
-            final boolean mapped = isTabMappedToPager(index, position);
+            final boolean mapped = position >= 0 && isTabMappedToPager(index, position);
             final float visibility = mapped ? Math.max(0, 1f - Math.abs(position - animatedPosition)) : 0f;
             tabs[index].setGestureSelectedOverride(visibility, allow && mapped);
         }
@@ -1227,18 +1247,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
     private void checkOptionalTabs() {
+        org.telegram.messenger.LagramConfig.ensureLoaded();
         final boolean news = getMessagesController().newsFeedAllowed();
         final boolean calls = getMessagesController().callsTabShown();
-        final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
-        if (!newsChanged && !callsChanged) {
+        final boolean music = org.telegram.messenger.LagramConfig.mainTabsShowMusic;
+        final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown, musicChanged = music != musicTabShown;
+        if (!newsChanged && !callsChanged && !musicChanged) {
             return;
         }
         if (destroyed) {
             return; // a deferred check after the tabs were closed
         }
-        if (newsChanged && fragmentView != null && viewPager != null && (viewPager.isTouch() || viewPager.isManualScrolling())) {
-            // News moves Chats between the first and the second page: the pages swap only while the pager rests. A second
-            // page left from a drag the pager refused doesn't hold it up: setPosition() removes it.
+        if ((newsChanged || musicChanged) && fragmentView != null && viewPager != null && (viewPager.isTouch() || viewPager.isManualScrolling() || viewPager.getViewPages()[1] != null)) {
+            // News moves Chats and Music shifts Profile: the pages swap only while the pager rests.
             optionalTabsPending = true;
             return;
         }
@@ -1254,10 +1275,27 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             replaceFragmentAtPosition[positionNewsOrContacts()] = true;
         }
         if (callsChanged) replaceFragmentAtPosition[POSITION_CALLS_OR_SETTINGS] = true;
+        if (musicChanged) {
+            if (music) {
+                musicTabShown = true;
+                swapFragmentPositions(POSITION_MUSIC, 4);
+                replaceFragmentAtPosition[4] = replaceFragmentAtPosition[POSITION_MUSIC];
+                replaceFragmentAtPosition[POSITION_MUSIC] = false;
+            } else {
+                if (viewPager != null && viewPager.getCurrentPosition() == POSITION_MUSIC) {
+                    viewPager.setPosition(positionChats());
+                }
+                dropFragmentAtPosition(POSITION_MUSIC);
+                musicTabShown = false;
+                swapFragmentPositions(POSITION_MUSIC, 4);
+                replaceFragmentAtPosition[POSITION_MUSIC] = replaceFragmentAtPosition[4];
+                replaceFragmentAtPosition[4] = false;
+            }
+        }
         if (fragmentView != null && tabsView != null) {
             checkUi_optionalTabsVisible(fragmentView.isAttachedToWindow());
             checkContactsTabBadge();
-            if (newsChanged) selectTab(viewPager.getCurrentPosition(), false);
+            if (newsChanged || musicChanged) selectTab(viewPager.getCurrentPosition(), false);
         }
         checkReplacedFragments(false);
     }
@@ -1360,7 +1398,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         final float animatedPosition = viewPager.getPositionAnimated();
-        final float isProfile = 1f - MathUtils.clamp(Math.abs(POSITION_PROFILE - animatedPosition), 0, 1);
+        final float isProfile = 1f - MathUtils.clamp(Math.abs(positionProfile() - animatedPosition), 0, 1);
         final float hide = 1f - AndroidUtilities.getNavigationBarThirdButtonsFactor(0, 1f, navigationBarHeight);
         float alpha = (1f - isProfile * hide) * animatorTabsVisible.getFloatValue();
         org.telegram.messenger.LagramConfig.ensureLoaded();
@@ -1466,6 +1504,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean showContacts = org.telegram.messenger.LagramConfig.mainTabsShowContacts;
         final boolean showCalls = org.telegram.messenger.LagramConfig.mainTabsShowCalls;
         final boolean showSettings = org.telegram.messenger.LagramConfig.mainTabsShowSettings;
+        final boolean showMusic = org.telegram.messenger.LagramConfig.mainTabsShowMusic;
         final boolean showProfile = org.telegram.messenger.LagramConfig.mainTabsShowProfile;
         final boolean showSaved = org.telegram.messenger.LagramConfig.mainTabsShowSaved;
         final boolean showLagram = org.telegram.messenger.LagramConfig.mainTabsShowLagram;
@@ -1494,7 +1533,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (widthMode << 16)
                 | (pillStyle << 19)
                 | (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled ? (1 << 23) : 0)
-                | (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? (1 << 24) : 0);
+                | (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? (1 << 24) : 0)
+                | (showMusic ? (1 << 25) : 0)
+                | (musicTabShown ? (1 << 26) : 0);
         final int configHash = baseConfigHash
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
@@ -1517,6 +1558,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         setBottomTabVisible(tabs[INDEX_CONTACTS], !newsTabShown && showContacts, anim);
         setBottomTabVisible(tabs[INDEX_SETTINGS], showSettings, anim);
         setBottomTabVisible(tabs[INDEX_CALLS], showCalls, anim);
+        setBottomTabVisible(tabs[INDEX_MUSIC], musicTabShown && showMusic, anim);
         setBottomTabVisible(tabs[INDEX_PROFILE], showProfile, anim);
         setBottomTabVisible(savedTabView, showSaved, anim);
         setBottomTabVisible(lagramTabView, showLagram, anim);
@@ -1545,7 +1587,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final int curPos = viewPager.getCurrentPosition();
             final boolean callsOrSettingsHidden = callsTabShown ? !showCalls : !showSettings;
             if ((curPos == positionNewsOrContacts() && !showContacts)
-                    || (curPos == POSITION_PROFILE && !showProfile)
+                    || (curPos == positionProfile() && !showProfile)
+                    || (musicTabShown && curPos == POSITION_MUSIC && !showMusic)
                     || (curPos == POSITION_CALLS_OR_SETTINGS && callsOrSettingsHidden)) {
                 selectTab(positionChats(), anim);
                 viewPager.scrollToPosition(positionChats());
@@ -1590,7 +1633,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return false;
         }
         String[] order = org.telegram.messenger.LagramConfig.getMainTabsOrderList();
-        java.util.ArrayList<View> desired = new java.util.ArrayList<>(8);
+        java.util.ArrayList<View> desired = new java.util.ArrayList<>(9);
         for (String key : order) {
             if ("contacts".equals(key)) {
                 if (tabs[INDEX_NEWS] != null) desired.add(tabs[INDEX_NEWS]);
@@ -1601,6 +1644,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 if (tabs[INDEX_SETTINGS] != null) desired.add(tabs[INDEX_SETTINGS]);
             } else if ("calls".equals(key)) {
                 if (tabs[INDEX_CALLS] != null) desired.add(tabs[INDEX_CALLS]);
+            } else if ("music".equals(key)) {
+                if (tabs[INDEX_MUSIC] != null) desired.add(tabs[INDEX_MUSIC]);
             } else if ("profile".equals(key)) {
                 if (tabs[INDEX_PROFILE] != null) desired.add(tabs[INDEX_PROFILE]);
             } else if ("saved".equals(key)) {

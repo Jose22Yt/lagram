@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.View;
 
 import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -35,6 +36,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_TAB_PROFILE = 14;
     private static final int ID_TAB_SAVED = 15;
     private static final int ID_TAB_LAGRAM = 16;
+    private static final int ID_TAB_MUSIC = 17;
 
     private static final int[] BAR_PRESET_IDS = new int[]{
             LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE,
@@ -223,6 +225,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asCheck(ID_TAB_CONTACTS, "Contactos / Noticias").setChecked(LagramConfig.mainTabsShowContacts));
         items.add(UItem.asCheck(ID_TAB_CALLS, "Llamadas").setChecked(LagramConfig.mainTabsShowCalls));
         items.add(UItem.asCheck(ID_TAB_SETTINGS, "Ajustes").setChecked(LagramConfig.mainTabsShowSettings));
+        items.add(UItem.asCheck(ID_TAB_MUSIC, LocaleController.getString(R.string.LagramBottomBarMusic)).setChecked(LagramConfig.mainTabsShowMusic));
         items.add(UItem.asCheck(ID_TAB_PROFILE, "Perfil").setChecked(LagramConfig.mainTabsShowProfile));
         items.add(UItem.asCheck(ID_TAB_SAVED, "Mensajes guardados").setChecked(LagramConfig.mainTabsShowSaved));
         items.add(UItem.asCheck(ID_TAB_LAGRAM, "Ajustes de Lagram").setChecked(LagramConfig.mainTabsShowLagram));
@@ -246,6 +249,9 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_TAB_SETTINGS:
                 LagramConfig.toggleMainTabsShowSettings();
+                break;
+            case ID_TAB_MUSIC:
+                LagramConfig.toggleMainTabsShowMusic();
                 break;
             case ID_TAB_PROFILE:
                 LagramConfig.toggleMainTabsShowProfile();

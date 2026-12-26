@@ -158,6 +158,7 @@ public final class LagramConfig {
     public static boolean wavyLoadingEnabled = true;
     public static boolean wavyLoadingDownloads = true;
     public static boolean wavyMusicSeekBar = true;
+    public static boolean musicAmbientLightEnabled = true;
     public static boolean wavyLoadingExtended = false;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
@@ -234,11 +235,12 @@ public final class LagramConfig {
     public static boolean mainTabsShowContacts = true;
     public static boolean mainTabsShowCalls = false;
     public static boolean mainTabsShowSettings = true;
+    public static boolean mainTabsShowMusic = true;
     public static boolean mainTabsShowProfile = true;
     public static boolean mainTabsShowSaved = false;
     public static boolean mainTabsShowLagram = false;
-    public static final String MAIN_TABS_ORDER_DEFAULT = "contacts,chats,settings,calls,profile,saved,lagram";
-    private static final String[] MAIN_TABS_CANONICAL_KEYS = new String[]{"contacts", "chats", "settings", "calls", "profile", "saved", "lagram"};
+    public static final String MAIN_TABS_ORDER_DEFAULT = "contacts,chats,settings,calls,music,profile,saved,lagram";
+    private static final String[] MAIN_TABS_CANONICAL_KEYS = new String[]{"contacts", "chats", "settings", "calls", "music", "profile", "saved", "lagram"};
     public static String mainTabsOrder = MAIN_TABS_ORDER_DEFAULT;
     public static final int CHAT_HEADER_SUBTITLE_FULL = 0;
     public static final int CHAT_HEADER_SUBTITLE_ONLINE_ONLY = 1;
@@ -477,6 +479,7 @@ public final class LagramConfig {
             wavyLoadingEnabled = prefs.getBoolean("wavyLoadingEnabled", true);
             wavyLoadingDownloads = prefs.getBoolean("wavyLoadingDownloads", true);
             wavyMusicSeekBar = prefs.getBoolean("wavyMusicSeekBar", true);
+            musicAmbientLightEnabled = prefs.getBoolean("musicAmbientLightEnabled", true);
             wavyLoadingExtended = prefs.getBoolean("wavyLoadingExtended", false);
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
@@ -524,6 +527,7 @@ public final class LagramConfig {
             mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", true);
             mainTabsShowCalls = prefs.getBoolean("mainTabsShowCalls", false);
             mainTabsShowSettings = prefs.getBoolean("mainTabsShowSettings", true);
+            mainTabsShowMusic = prefs.getBoolean("mainTabsShowMusic", true);
             mainTabsShowProfile = prefs.getBoolean("mainTabsShowProfile", true);
             mainTabsShowSaved = prefs.getBoolean("mainTabsShowSaved", false);
             mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
@@ -860,6 +864,17 @@ public final class LagramConfig {
         ensureLoaded();
         wavyMusicSeekBar = value;
         saveBoolean("wavyMusicSeekBar", wavyMusicSeekBar);
+    }
+
+    public static boolean isMusicAmbientLightEnabled() {
+        ensureLoaded();
+        return musicAmbientLightEnabled;
+    }
+
+    public static void setMusicAmbientLightEnabled(boolean value) {
+        ensureLoaded();
+        musicAmbientLightEnabled = value;
+        saveBoolean("musicAmbientLightEnabled", musicAmbientLightEnabled);
     }
 
     public static boolean isWavyLoadingExtendedEnabled() {
@@ -1440,6 +1455,13 @@ public final class LagramConfig {
         return mainTabsShowSettings;
     }
 
+    public static boolean toggleMainTabsShowMusic() {
+        ensureLoaded();
+        mainTabsShowMusic = !mainTabsShowMusic;
+        saveBoolean("mainTabsShowMusic", mainTabsShowMusic);
+        return mainTabsShowMusic;
+    }
+
     public static boolean toggleMainTabsShowProfile() {
         ensureLoaded();
         mainTabsShowProfile = !mainTabsShowProfile;
@@ -1475,11 +1497,24 @@ public final class LagramConfig {
                 }
             }
         }
+        java.util.ArrayList<String> finalList = new java.util.ArrayList<>(ordered);
         for (String canonical : MAIN_TABS_CANONICAL_KEYS) {
-            ordered.add(canonical);
+            if (!ordered.contains(canonical)) {
+                if ("music".equals(canonical)) {
+                    int profileIdx = finalList.indexOf("profile");
+                    if (profileIdx >= 0) {
+                        finalList.add(profileIdx, canonical);
+                    } else {
+                        finalList.add(canonical);
+                    }
+                } else {
+                    finalList.add(canonical);
+                }
+                ordered.add(canonical);
+            }
         }
         StringBuilder sb = new StringBuilder();
-        for (String k : ordered) {
+        for (String k : finalList) {
             if (sb.length() > 0) sb.append(',');
             sb.append(k);
         }
@@ -1831,6 +1866,7 @@ public final class LagramConfig {
         if (mainTabsShowContacts) count++;
         if (mainTabsShowCalls) count++;
         if (mainTabsShowSettings) count++;
+        if (mainTabsShowMusic) count++;
         if (mainTabsShowProfile) count++;
         if (mainTabsShowSaved) count++;
         if (mainTabsShowLagram) count++;
@@ -1844,7 +1880,7 @@ public final class LagramConfig {
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
                 && mainTabsShowBadge && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+                && mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_M3_EXPRESSIVE;
         }
         if (!mainTabsShowBadge) {
@@ -1854,36 +1890,36 @@ public final class LagramConfig {
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
                 && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+                && mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_EXPANDING;
         }
-        if (mainTabsPillStyle != MAIN_TABS_PILL_M3_EXPRESSIVE
+        if (mainTabsPillStyle == MAIN_TABS_PILL_CHIP
                 && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
                 && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+                && mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_CLASSIC;
         }
         if (mainTabsLabelMode == MAIN_TABS_LABEL_ACTIVE_ONLY
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_COMPACT
                 && mainTabsShowBottomFade
                 && !mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+                && !mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_MINIMAL;
         }
         if (mainTabsLabelMode == MAIN_TABS_LABEL_ICONS_ONLY
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_COMPACT
                 && !mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+                && mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_ICONS_ONLY;
         }
         if (mainTabsLabelMode == MAIN_TABS_LABEL_ACTIVE_ONLY
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE
                 && mainTabsShowBottomFade
                 && mainTabsShowContacts && mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowProfile && mainTabsShowSaved && !mainTabsShowLagram) {
+                && mainTabsShowMusic && mainTabsShowProfile && mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_FULL;
         }
         return MAIN_TABS_PRESET_CUSTOM;
@@ -1896,6 +1932,7 @@ public final class LagramConfig {
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
+                mainTabsShowMusic = true;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
@@ -1913,10 +1950,13 @@ public final class LagramConfig {
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
+                mainTabsShowMusic = true;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
-        mainTabsOrder = MAIN_TABS_ORDER_DEFAULT;
+                mainTabsOrder = MAIN_TABS_ORDER_DEFAULT;
+                cachedMainTabsOrderSource = null;
+                cachedMainTabsOrderList = null;
                 mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
                 mainTabsShowLabels = true;
                 mainTabsShowBadge = true;
@@ -1928,6 +1968,7 @@ public final class LagramConfig {
                 mainTabsShowContacts = false;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
+                mainTabsShowMusic = false;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
@@ -1942,6 +1983,7 @@ public final class LagramConfig {
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
+                mainTabsShowMusic = true;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
@@ -1956,6 +1998,7 @@ public final class LagramConfig {
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = true;
                 mainTabsShowSettings = true;
+                mainTabsShowMusic = true;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = true;
                 mainTabsShowLagram = false;
@@ -1971,6 +2014,7 @@ public final class LagramConfig {
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
+                mainTabsShowMusic = true;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
@@ -1998,9 +2042,11 @@ public final class LagramConfig {
                     .putBoolean("mainTabsShowContacts", mainTabsShowContacts)
                     .putBoolean("mainTabsShowCalls", mainTabsShowCalls)
                     .putBoolean("mainTabsShowSettings", mainTabsShowSettings)
+                    .putBoolean("mainTabsShowMusic", mainTabsShowMusic)
                     .putBoolean("mainTabsShowProfile", mainTabsShowProfile)
                     .putBoolean("mainTabsShowSaved", mainTabsShowSaved)
                     .putBoolean("mainTabsShowLagram", mainTabsShowLagram)
+                    .putString("mainTabsOrder", mainTabsOrder)
                     .putInt("mainTabsLabelMode", mainTabsLabelMode)
                     .putBoolean("mainTabsShowLabels", mainTabsShowLabels)
                     .putBoolean("mainTabsShowBadge", mainTabsShowBadge)
@@ -2890,6 +2936,7 @@ public final class LagramConfig {
             obj.put("wavyLoadingEnabled", wavyLoadingEnabled);
             obj.put("wavyLoadingDownloads", wavyLoadingDownloads);
             obj.put("wavyMusicSeekBar", wavyMusicSeekBar);
+            obj.put("musicAmbientLightEnabled", musicAmbientLightEnabled);
             obj.put("wavyLoadingExtended", wavyLoadingExtended);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
             obj.put("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
@@ -2933,6 +2980,7 @@ public final class LagramConfig {
             obj.put("mainTabsShowContacts", mainTabsShowContacts);
             obj.put("mainTabsShowCalls", mainTabsShowCalls);
             obj.put("mainTabsShowSettings", mainTabsShowSettings);
+            obj.put("mainTabsShowMusic", mainTabsShowMusic);
             obj.put("mainTabsShowProfile", mainTabsShowProfile);
             obj.put("mainTabsShowSaved", mainTabsShowSaved);
             obj.put("mainTabsShowLagram", mainTabsShowLagram);
@@ -3238,6 +3286,7 @@ public final class LagramConfig {
             if (obj.has("wavyLoadingEnabled")) applied += importBool(obj, editor, "wavyLoadingEnabled");
             if (obj.has("wavyLoadingDownloads")) applied += importBool(obj, editor, "wavyLoadingDownloads");
             if (obj.has("wavyMusicSeekBar")) applied += importBool(obj, editor, "wavyMusicSeekBar");
+            if (obj.has("musicAmbientLightEnabled")) applied += importBool(obj, editor, "musicAmbientLightEnabled");
             if (obj.has("wavyLoadingExtended")) applied += importBool(obj, editor, "wavyLoadingExtended");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
             if (obj.has("homeChatMosaicOuterRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicOuterRadiusDp", 6, 32);
@@ -3281,6 +3330,7 @@ public final class LagramConfig {
             if (obj.has("mainTabsShowContacts")) applied += importBool(obj, editor, "mainTabsShowContacts");
             if (obj.has("mainTabsShowCalls")) applied += importBool(obj, editor, "mainTabsShowCalls");
             if (obj.has("mainTabsShowSettings")) applied += importBool(obj, editor, "mainTabsShowSettings");
+            if (obj.has("mainTabsShowMusic")) applied += importBool(obj, editor, "mainTabsShowMusic");
             if (obj.has("mainTabsShowProfile")) applied += importBool(obj, editor, "mainTabsShowProfile");
             if (obj.has("mainTabsShowSaved")) applied += importBool(obj, editor, "mainTabsShowSaved");
             if (obj.has("mainTabsShowLagram")) applied += importBool(obj, editor, "mainTabsShowLagram");
@@ -3451,6 +3501,7 @@ public final class LagramConfig {
         wavyLoadingEnabled = true;
         wavyLoadingDownloads = true;
         wavyMusicSeekBar = true;
+        musicAmbientLightEnabled = true;
         wavyLoadingExtended = false;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;
@@ -3495,6 +3546,7 @@ public final class LagramConfig {
         mainTabsShowContacts = true;
         mainTabsShowCalls = false;
         mainTabsShowSettings = true;
+        mainTabsShowMusic = true;
         mainTabsShowProfile = true;
         mainTabsShowSaved = false;
         mainTabsShowLagram = false;
