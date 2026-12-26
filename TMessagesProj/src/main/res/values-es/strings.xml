@@ -1643,4 +1643,12 @@
     <string name="LagramHomeMosaicReset">Valores restaurados</string>
     <string name="PremiumMore">Más</string>
     <string name="LagramPearlV4StyleSummary">Desactivado: aplica PearlV4 Grafito y Perla en píldoras, bolitas, barras, tarjetas y reproductor</string>
+    <string name="LagramWavyLoadingTitle">Cargas onduladas (Wavy)</string>
+    <string name="LagramWavyLoadingSummary">Interruptor maestro para barras de progreso onduladas Material 3 Expressive</string>
+    <string name="LagramWavyDownloadsTitle">Descargas y archivos</string>
+    <string name="LagramWavyDownloadsSummary">Nivel 1: progreso ondulado en descargas de archivos y multimedia</string>
+    <string name="LagramWavyMusicSeekBarTitle">Barra de música y mini-reproductor</string>
+    <string name="LagramWavyMusicSeekBarSummary">Nivel 1: barra de progreso ondulada en reproductor y mini-reproductor</string>
+    <string name="LagramWavyExtendedTitle">Pantallas de carga, álbumes e historias</string>
+    <string name="LagramWavyExtendedSummary">Nivel 2: indicadores ondulados en pantallas de carga, álbumes e historias</string>
 </resources>

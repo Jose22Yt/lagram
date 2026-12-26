@@ -22,6 +22,7 @@ import androidx.annotation.Keep;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.wavy.MargeletWavyArc;
 
 import java.util.HashSet;
 
@@ -270,32 +271,34 @@ public class RadialProgressView extends View implements Theme.Colorable {
         int x = (getMeasuredWidth() - size) / 2;
         int y = (getMeasuredHeight() - size) / 2;
         cicleRect.set(x, y, x + size, y + size);
+        drawingCircleLenght = currentCircleLength;
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            drawingCircleLenght = currentCircleLength;
+            final int overlayColor = progressColor == 0xffffffff ? 0xffffffff : 0;
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3RadialProgress(
-                    canvas, cicleRect, radOffset, currentCircleLength, isDark
+                    canvas, cicleRect, radOffset, currentCircleLength, isDark, overlayColor, progressPaint.getAlpha()
             );
         } else {
-            canvas.drawArc(cicleRect, radOffset, drawingCircleLenght = currentCircleLength, false, progressPaint);
+            MargeletWavyArc.arc(canvas, cicleRect, radOffset, drawingCircleLenght, false, progressPaint, MargeletWavyArc.ZONE_EXTENDED);
         }
         updateAnimation();
     }
 
     public void draw(Canvas canvas, float cx, float cy) {
         cicleRect.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy +  size / 2f);
+        drawingCircleLenght = currentCircleLength;
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            drawingCircleLenght = currentCircleLength;
+            final int overlayColor = progressColor == 0xffffffff ? 0xffffffff : 0;
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawM3RadialProgress(
-                    canvas, cicleRect, radOffset, currentCircleLength, isDark
+                    canvas, cicleRect, radOffset, currentCircleLength, isDark, overlayColor, progressPaint.getAlpha()
             );
         } else {
-            canvas.drawArc(cicleRect, radOffset, drawingCircleLenght = currentCircleLength, false, progressPaint);
+            MargeletWavyArc.arc(canvas, cicleRect, radOffset, drawingCircleLenght, false, progressPaint, MargeletWavyArc.ZONE_EXTENDED);
         }
         updateAnimation();
     }

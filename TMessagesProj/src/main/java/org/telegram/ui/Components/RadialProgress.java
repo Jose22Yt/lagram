@@ -23,6 +23,7 @@ import android.view.animation.DecelerateInterpolator;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.wavy.MargeletWavyArc;
 
 public class RadialProgress {
 
@@ -580,7 +581,7 @@ public class RadialProgress {
                 drawArc(canvas, oval, startAngle + 90, sweepAngle - 90, useCenter, paint);
             }
         } else {
-            canvas.drawArc(oval, startAngle, sweepAngle, useCenter, paint);
+            MargeletWavyArc.arc(canvas, oval, startAngle, sweepAngle, useCenter, paint, MargeletWavyArc.ZONE_EXTENDED);
         }
     }
 

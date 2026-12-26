@@ -12502,4 +12502,12 @@
     <string name="LagramHomeMosaicGroupGap">Pinned / Recent gap</string>
     <string name="LagramHomeMosaicReset">Defaults restored</string>
     <string name="LagramPearlV4StyleSummary">Off: applies PearlV4 Graphite and Pearl across pills, orbs, bars, cards, and music player</string>
+    <string name="LagramWavyLoadingTitle">Wavy loading indicators</string>
+    <string name="LagramWavyLoadingSummary">Master switch for Material 3 Expressive wavy progress bars</string>
+    <string name="LagramWavyDownloadsTitle">Downloads and files</string>
+    <string name="LagramWavyDownloadsSummary">Level 1: wavy progress in file and media downloads</string>
+    <string name="LagramWavyMusicSeekBarTitle">Music bar and mini-player</string>
+    <string name="LagramWavyMusicSeekBarSummary">Level 1: wavy seek bar in audio player and mini-player</string>
+    <string name="LagramWavyExtendedTitle">Loading screens, albums, and stories</string>
+    <string name="LagramWavyExtendedSummary">Level 2: wavy indicators on loading screens, albums, and stories</string>
 </resources>

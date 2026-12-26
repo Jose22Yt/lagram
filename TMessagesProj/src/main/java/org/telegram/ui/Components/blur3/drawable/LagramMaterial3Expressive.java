@@ -27,6 +27,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.wavy.MargeletWavyArc;
 
 /**
  * Official Material 3 Expressive (Android 16/17) + optional Monet Dynamic Color engine for Lagram,
@@ -1038,25 +1039,46 @@ public final class LagramMaterial3Expressive {
      */
     public void drawM3RadialProgress(@NonNull Canvas canvas, @NonNull RectF bounds,
                                      float startAngle, float sweepAngle, boolean dark) {
-        if (bounds.isEmpty()) {
+        drawM3RadialProgress(canvas, bounds, startAngle, sweepAngle, dark, 0, 255);
+    }
+
+    public void drawM3RadialProgress(@NonNull Canvas canvas, @NonNull RectF bounds,
+                                     float startAngle, float sweepAngle, boolean dark, int overrideColor) {
+        drawM3RadialProgress(canvas, bounds, startAngle, sweepAngle, dark, overrideColor, 255);
+    }
+
+    public void drawM3RadialProgress(@NonNull Canvas canvas, @NonNull RectF bounds,
+                                     float startAngle, float sweepAngle, boolean dark, int overrideColor, int alpha) {
+        if (bounds.isEmpty() || alpha <= 0) {
             return;
         }
         ensurePalette(dark);
+        final int clampedAlpha = Math.min(255, Math.max(0, alpha));
+        final float alphaScale = clampedAlpha / 255f;
         final float density = AndroidUtilities.density;
         final float strokeW = Math.max(2.5f * density, Math.min(4f * density, bounds.width() * 0.11f));
         strokePaint.setStrokeWidth(strokeW);
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
         strokePaint.setStrokeJoin(Paint.Join.ROUND);
 
-        // Subtle secondaryContainer track ring
-        strokePaint.setColor(ColorUtils.setAlphaComponent(secondaryContainer, dark ? 150 : 185));
+        // Subtle track ring (always smooth for clear readability)
+        if (overrideColor != 0) {
+            strokePaint.setColor(ColorUtils.setAlphaComponent(overrideColor, Math.round(76 * alphaScale)));
+        } else {
+            strokePaint.setColor(ColorUtils.setAlphaComponent(secondaryContainer, Math.round((dark ? 150 : 185) * alphaScale)));
+        }
         canvas.drawArc(bounds, 0f, 360f, false, strokePaint);
 
-        // Active m3Accent expressive arc with mild organic breathing sweep
-        final float organicDelta = (float) Math.sin(Math.toRadians(startAngle * 2f)) * 8f;
-        final float adjustedSweep = Math.abs(sweepAngle) >= 355f ? sweepAngle : (sweepAngle + (sweepAngle >= 0f ? organicDelta : -organicDelta));
-        strokePaint.setColor(m3Primary);
-        canvas.drawArc(bounds, startAngle, adjustedSweep, false, strokePaint);
+        // Active arc: wavy when Level 2 is enabled and bounds meet MIN_RADIUS_DP (skip organicDelta to avoid double modulation)
+        final int activeColor = overrideColor != 0 ? overrideColor : m3Primary;
+        strokePaint.setColor(ColorUtils.setAlphaComponent(activeColor, clampedAlpha));
+        if (MargeletWavyArc.willDrawWavy(bounds, MargeletWavyArc.ZONE_EXTENDED)) {
+            MargeletWavyArc.arc(canvas, bounds, startAngle, sweepAngle, false, strokePaint, MargeletWavyArc.ZONE_EXTENDED);
+        } else {
+            final float organicDelta = (float) Math.sin(Math.toRadians(startAngle * 2f)) * 8f;
+            final float adjustedSweep = Math.abs(sweepAngle) >= 355f ? sweepAngle : (sweepAngle + (sweepAngle >= 0f ? organicDelta : -organicDelta));
+            canvas.drawArc(bounds, startAngle, adjustedSweep, false, strokePaint);
+        }
     }
 
     /**

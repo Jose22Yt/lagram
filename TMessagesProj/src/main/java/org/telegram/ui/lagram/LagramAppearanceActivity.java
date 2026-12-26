@@ -31,6 +31,10 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_HOME_MOSAIC = 106;
     private static final int ID_M3E_STYLE = 107;
     private static final int ID_M3E_DYNAMIC_COLOR = 108;
+    private static final int ID_WAVY_LOADING_ENABLED = 109;
+    private static final int ID_WAVY_LOADING_DOWNLOADS = 110;
+    private static final int ID_WAVY_MUSIC_SEEK_BAR = 111;
+    private static final int ID_WAVY_LOADING_EXTENDED = 112;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -140,6 +144,32 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                         "Color dinámico Monet del sistema",
                         "Usa los tonos del fondo de pantalla (Android 12+)",
                         LagramConfig.m3eDynamicWallpaperColor
+                ));
+            }
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_WAVY_LOADING_ENABLED, R.drawable.msg_media,
+                    LocaleController.getString(R.string.LagramWavyLoadingTitle),
+                    LocaleController.getString(R.string.LagramWavyLoadingSummary),
+                    LagramConfig.wavyLoadingEnabled
+            ));
+            if (LagramConfig.wavyLoadingEnabled) {
+                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                        ID_WAVY_LOADING_DOWNLOADS, R.drawable.msg_download,
+                        LocaleController.getString(R.string.LagramWavyDownloadsTitle),
+                        LocaleController.getString(R.string.LagramWavyDownloadsSummary),
+                        LagramConfig.wavyLoadingDownloads
+                ));
+                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                        ID_WAVY_MUSIC_SEEK_BAR, R.drawable.msg_tone_on,
+                        LocaleController.getString(R.string.LagramWavyMusicSeekBarTitle),
+                        LocaleController.getString(R.string.LagramWavyMusicSeekBarSummary),
+                        LagramConfig.wavyMusicSeekBar
+                ));
+                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                        ID_WAVY_LOADING_EXTENDED, R.drawable.msg_photo_blur,
+                        LocaleController.getString(R.string.LagramWavyExtendedTitle),
+                        LocaleController.getString(R.string.LagramWavyExtendedSummary),
+                        LagramConfig.wavyLoadingExtended
                 ));
             }
             items.add(UItem.asShadow(null));
@@ -501,6 +531,36 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     listView.invalidate();
                 }
                 refreshLivePreviews();
+                checkChanged = true;
+                break;
+            case ID_WAVY_LOADING_ENABLED:
+                newVal = !LagramConfig.wavyLoadingEnabled;
+                LagramConfig.setWavyLoadingEnabled(newVal);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                if (listView != null) {
+                    if (listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                    listView.invalidate();
+                }
+                checkChanged = true;
+                break;
+            case ID_WAVY_LOADING_DOWNLOADS:
+                newVal = !LagramConfig.wavyLoadingDownloads;
+                LagramConfig.setWavyLoadingDownloads(newVal);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                checkChanged = true;
+                break;
+            case ID_WAVY_MUSIC_SEEK_BAR:
+                newVal = !LagramConfig.wavyMusicSeekBar;
+                LagramConfig.setWavyMusicSeekBar(newVal);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                checkChanged = true;
+                break;
+            case ID_WAVY_LOADING_EXTENDED:
+                newVal = !LagramConfig.wavyLoadingExtended;
+                LagramConfig.setWavyLoadingExtended(newVal);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
                 checkChanged = true;
                 break;
             case ID_TABS_SHOW_LABELS:

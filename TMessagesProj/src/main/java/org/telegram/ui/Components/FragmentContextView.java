@@ -27,6 +27,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
@@ -63,7 +64,10 @@ import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.LagramThermalController;
 import org.telegram.messenger.LocaleController;
+import org.telegram.ui.Components.wavy.MargeletWavyArc;
 import org.telegram.messenger.LocationController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
@@ -1433,6 +1437,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (VoIPService.getSharedInstance() != null) {
             VoIPService.getSharedInstance().unregisterStateListener(this);
         }
+        audioWaveLastFrameMs = 0L;
         wasDraw = false;
     }
 
@@ -2654,6 +2659,25 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     }
 
     private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioWavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path audioWavePath = new Path();
+    private float audioWavePhase;
+    private long audioWaveLastFrameMs;
+    {
+        audioWavePaint.setStyle(Paint.Style.STROKE);
+        audioWavePaint.setStrokeCap(Paint.Cap.ROUND);
+        audioWavePaint.setStrokeJoin(Paint.Join.ROUND);
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) {
+            audioWaveLastFrameMs = 0L;
+        } else if (currentStyle == STYLE_AUDIO_PLAYER && isShown()) {
+            invalidate();
+        }
+    }
 
     public int getCurrentStyle() {
         return currentStyle;
@@ -2691,9 +2715,55 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 final float p = lerp(left, right, playingMessageObject.audioProgress);
                 final float bottom = getMeasuredHeight();
                 final float top = bottom - dpf2(2);
+                final int color = getThemedColor(Theme.key_telegram_color);
 
-                progressPaint.setColor(getThemedColor(Theme.key_telegram_color));
-                canvas.drawRoundRect(left, top, p, bottom, dpf2(1), dpf2(1), progressPaint);
+                final boolean canWave = LagramConfig.isWavyMusicSeekBarEnabled()
+                        && !LagramThermalController.isHot()
+                        && MargeletWavyArc.isSystemAnimationsEnabled()
+                        && playingMessageObject.isMusic()
+                        && !MediaController.getInstance().isMessagePaused()
+                        && isAttachedToWindow()
+                        && isShown()
+                        && getWindowVisibility() == VISIBLE;
+                final float span = p - left;
+
+                if (canWave && span > dpf2(4)) {
+                    final long now = SystemClock.uptimeMillis();
+                    final long dtMs = audioWaveLastFrameMs == 0L ? 0L : Math.min(50L, Math.max(0L, now - audioWaveLastFrameMs));
+                    audioWaveLastFrameMs = now;
+                    audioWavePhase += (dtMs / 1000f) * 3.4f;
+                    final float twoPi = (float) (Math.PI * 2.0);
+                    if (audioWavePhase >= twoPi) {
+                        audioWavePhase -= twoPi;
+                    }
+
+                    final float cy = bottom - dpf2(2.5f);
+                    final float amp = dpf2(1.0f);
+                    final float waveLen = dp(28f);
+                    final float freq = twoPi / waveLen;
+                    final float edgeLen = Math.min(dp(8f), span * 0.25f);
+                    final float step = dp(2f);
+
+                    audioWavePaint.setStrokeWidth(dpf2(2));
+                    audioWavePaint.setColor(color);
+
+                    audioWavePath.rewind();
+                    audioWavePath.moveTo(left, cy);
+                    for (float x = step; x < span; x += step) {
+                        float taper = edgeLen > 0f ? Math.min(1f, Math.min(x, span - x) / edgeLen) : 1f;
+                        float y = cy + (float) Math.sin(x * freq - audioWavePhase) * amp * taper;
+                        audioWavePath.lineTo(left + x, y);
+                    }
+                    audioWavePath.lineTo(p, cy);
+                    canvas.drawPath(audioWavePath, audioWavePaint);
+                    postInvalidateOnAnimation();
+                } else {
+                    audioWaveLastFrameMs = 0L;
+                    progressPaint.setColor(color);
+                    canvas.drawRoundRect(left, top, p, bottom, dpf2(1), dpf2(1), progressPaint);
+                }
+            } else {
+                audioWaveLastFrameMs = 0L;
             }
         }
         wasDraw = true;
@@ -2723,6 +2793,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     public void setVisibility(int visibility) {
         super.setVisibility(visibility);
         setTopPadding(topPadding);
+        if (visibility != View.VISIBLE) {
+            audioWaveLastFrameMs = 0L;
+        }
         if (visibility == View.GONE) {
             wasDraw = false;
         }

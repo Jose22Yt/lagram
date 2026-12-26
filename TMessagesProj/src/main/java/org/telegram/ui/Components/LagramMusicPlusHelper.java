@@ -55,8 +55,11 @@ import org.json.JSONTokener;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.LagramThermalController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
+import org.telegram.ui.Components.wavy.MargeletWavyArc;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -754,13 +757,23 @@ public final class LagramMusicPlusHelper {
             void onSeek(float progress);
         }
 
+        private static final float WAVE_TRANSITION_MS = 350f;
+        private static final float WAVE_SPEED_RAD_PER_SEC = 3.8f;
+        private static final float TWO_PI = (float) (Math.PI * 2.0);
+
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
+        private final Path wavePath = new Path();
         private float progress;
         private float progressBeforeDrag;
         private boolean dragging;
+        private boolean playing;
+        private float waveBlend;
+        private float wavePhase;
+        private long lastFrameMs;
         private Delegate delegate;
 
         GlassSeekBar(Context context) {
@@ -768,13 +781,28 @@ public final class LagramMusicPlusHelper {
             trackPaint.setColor(0x38FFFFFF);
             fillPaint.setColor(0xFFFFFFFF);
             thumbPaint.setColor(0xFFFFFFFF);
+            wavePaint.setStyle(Paint.Style.STROKE);
+            wavePaint.setStrokeCap(Paint.Cap.ROUND);
+            wavePaint.setStrokeJoin(Paint.Join.ROUND);
+            wavePaint.setColor(0xFFFFFFFF);
         }
 
         void setColors(int trackColor, int fillColor) {
             trackPaint.setColor(trackColor);
             fillPaint.setColor(fillColor);
+            wavePaint.setColor(fillColor);
             thumbPaint.setColor(fillColor);
             invalidate();
+        }
+
+        void setPlaying(boolean playing) {
+            if (this.playing != playing) {
+                this.playing = playing;
+                lastFrameMs = 0L;
+                if (isShown() && getWindowVisibility() == VISIBLE) {
+                    invalidate();
+                }
+            }
         }
 
         void setDelegate(Delegate delegate) {
@@ -799,9 +827,32 @@ public final class LagramMusicPlusHelper {
             if (dragging) {
                 dragging = false;
                 progress = progressBeforeDrag;
+                lastFrameMs = 0L;
                 if (getParent() != null) {
                     getParent().requestDisallowInterceptTouchEvent(false);
                 }
+                invalidate();
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (dragging) {
+                dragging = false;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+            }
+            lastFrameMs = 0L;
+            super.onDetachedFromWindow();
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility != VISIBLE) {
+                lastFrameMs = 0L;
+            } else if (playing && !dragging) {
                 invalidate();
             }
         }
@@ -811,16 +862,73 @@ public final class LagramMusicPlusHelper {
             float pad = dp(8);
             float w = getWidth() - pad * 2;
             if (w <= 0) return;
+
+            final boolean visible = isShown() && getWindowVisibility() == VISIBLE;
+            final boolean allowWave = LagramConfig.isWavyMusicSeekBarEnabled()
+                    && !LagramThermalController.isHot()
+                    && MargeletWavyArc.isSystemAnimationsEnabled();
+            final boolean wantWave = allowWave && playing && !dragging;
+            final float targetBlend = wantWave ? 1f : 0f;
+
+            if (visible && (wantWave || waveBlend != targetBlend)) {
+                long now = SystemClock.uptimeMillis();
+                long dtMs = lastFrameMs == 0L ? 0L : Math.min(50L, Math.max(0L, now - lastFrameMs));
+                lastFrameMs = now;
+                if (dtMs > 0L) {
+                    float blendStep = dtMs / WAVE_TRANSITION_MS;
+                    if (waveBlend < targetBlend) {
+                        waveBlend = Math.min(targetBlend, waveBlend + blendStep);
+                    } else if (waveBlend > targetBlend) {
+                        waveBlend = Math.max(targetBlend, waveBlend - blendStep);
+                    }
+                    wavePhase += (dtMs / 1000f) * WAVE_SPEED_RAD_PER_SEC;
+                    if (wavePhase >= TWO_PI) {
+                        wavePhase -= TWO_PI;
+                    }
+                }
+            } else {
+                lastFrameMs = 0L;
+                if (!allowWave) {
+                    waveBlend = 0f;
+                }
+            }
+
             float cy = getHeight() / 2f;
             float barH = dragging ? dp(7f) : dp(4.5f);
             float r = barH / 2f;
             rect.set(pad, cy - barH / 2f, pad + w, cy + barH / 2f);
             canvas.drawRoundRect(rect, r, r, trackPaint);
+
             float fillEnd = pad + w * progress;
-            rect.set(pad, cy - barH / 2f, Math.max(pad + barH, fillEnd), cy + barH / 2f);
-            canvas.drawRoundRect(rect, r, r, fillPaint);
+            float fillW = fillEnd - pad;
+            float amp = dpf2(2.6f) * waveBlend;
+
+            if (amp > 0.05f && fillW > barH) {
+                float waveLen = dp(36f);
+                float freq = TWO_PI / waveLen;
+                float edgeLen = Math.min(dp(12f), fillW * 0.25f);
+                float step = dp(2f);
+                wavePaint.setStrokeWidth(barH);
+                wavePath.rewind();
+                wavePath.moveTo(pad, cy);
+                for (float x = step; x < fillW; x += step) {
+                    float taper = edgeLen > 0f ? Math.min(1f, Math.min(x, fillW - x) / edgeLen) : 1f;
+                    float y = cy + (float) Math.sin(x * freq - wavePhase) * amp * taper;
+                    wavePath.lineTo(pad + x, y);
+                }
+                wavePath.lineTo(fillEnd, cy);
+                canvas.drawPath(wavePath, wavePaint);
+            } else {
+                rect.set(pad, cy - barH / 2f, Math.max(pad + barH, fillEnd), cy + barH / 2f);
+                canvas.drawRoundRect(rect, r, r, fillPaint);
+            }
+
             float thumbR = dragging ? dp(8f) : dp(5.5f);
             canvas.drawCircle(fillEnd, cy, thumbR, thumbPaint);
+
+            if (visible && (wantWave || waveBlend != targetBlend)) {
+                postInvalidateOnAnimation();
+            }
         }
 
         @Override
@@ -833,6 +941,7 @@ public final class LagramMusicPlusHelper {
                 case MotionEvent.ACTION_DOWN:
                     progressBeforeDrag = progress;
                     dragging = true;
+                    lastFrameMs = 0L;
                     progress = p;
                     if (getParent() != null) {
                         getParent().requestDisallowInterceptTouchEvent(true);
@@ -850,6 +959,7 @@ public final class LagramMusicPlusHelper {
                 case MotionEvent.ACTION_UP:
                     if (!dragging) return false;
                     dragging = false;
+                    lastFrameMs = 0L;
                     if (getParent() != null) {
                         getParent().requestDisallowInterceptTouchEvent(false);
                     }
@@ -1475,6 +1585,7 @@ public final class LagramMusicPlusHelper {
             boolean paused = !canPlay || media.isMessagePaused();
             playPauseBtn.setEnabled(canPlay);
             playPauseBtn.setPaused(paused);
+            seekBar.setPlaying(!paused);
             playPauseBtn.setContentDescription(LocaleController.getString(paused ? R.string.AccActionPlay : R.string.AccActionPause));
             float targetScale = paused ? 0.92f : 1.0f;
             if (coverScale != targetScale) {
@@ -1532,6 +1643,9 @@ public final class LagramMusicPlusHelper {
             queuePanel.setVisibility(GONE);
             queueSearch.setText("");
             scroller.setVisibility(VISIBLE);
+            if (seekBar != null) {
+                seekBar.invalidate();
+            }
             playerGlassEngine.invalidate();
             return true;
         }

@@ -18,6 +18,7 @@ import android.view.animation.DecelerateInterpolator;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.wavy.MargeletWavyArc;
 
 public class MediaActionDrawable extends Drawable {
 
@@ -565,7 +566,7 @@ public class MediaActionDrawable extends Drawable {
                     canvas.drawArc(rect, 0, 360, false, paint);
                     paint.setAlpha(alpha);
                 }
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                MargeletWavyArc.arc(canvas, rect, downloadRadOffset, rad, false, paint, MargeletWavyArc.ZONE_DOWNLOADS);
             }
             if (progressScale != 1.0f) {
                 canvas.restore();
@@ -586,7 +587,7 @@ public class MediaActionDrawable extends Drawable {
                 float rad = Math.max(4, 360 * animatedDownloadProgress);
                 int diff = AndroidUtilities.dp(isMini ? 2 : 4);
                 rect.set(bounds.left + diff, bounds.top + diff, bounds.right - diff, bounds.bottom - diff);
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                MargeletWavyArc.arc(canvas, rect, downloadRadOffset, rad, false, paint, MargeletWavyArc.ZONE_DOWNLOADS);
             }
         }
 
