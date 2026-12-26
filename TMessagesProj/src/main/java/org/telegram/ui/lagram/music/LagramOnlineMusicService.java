@@ -33,6 +33,14 @@ import java.util.regex.Pattern;
  */
 public final class LagramOnlineMusicService implements LagramMusicTrack.OnlineProvider {
 
+    public interface SearchCallback {
+        void onResults(List<LagramMusicTrack> results, boolean error);
+    }
+
+    public interface StreamCallback {
+        void onResolved(String url);
+    }
+
     public static final String SOURCE_ALL = "all";
     public static final String SOURCE_SOUNDCLOUD = "sc";
     public static final String SOURCE_YOUTUBE_MUSIC = "ytm";
@@ -77,6 +85,34 @@ public final class LagramOnlineMusicService implements LagramMusicTrack.OnlinePr
     }
 
     @Override
+    public long search(String query, String sourceFilter, int limit, ResultCallback cb) {
+        final long gen = searchGen.get() + 1L;
+        search(query, sourceFilter, (results, error) -> {
+            if (cb != null) {
+                cb.onResult(results != null ? results : new ArrayList<>(), error ? "network_error" : null);
+            }
+        });
+        return gen;
+    }
+
+    @Override
+    public long recommend(List<LagramMusicTrack> likedSeeds, int limit, ResultCallback cb) {
+        String q = "";
+        if (likedSeeds != null && !likedSeeds.isEmpty()) {
+            LagramMusicTrack seed = likedSeeds.get(0);
+            if (seed != null) {
+                q = !TextUtils.isEmpty(seed.artist) ? seed.artist : seed.title;
+            }
+        }
+        if (TextUtils.isEmpty(q)) {
+            if (cb != null) {
+                AndroidUtilities.runOnUIThread(() -> cb.onResult(new ArrayList<>(), null));
+            }
+            return searchGen.get();
+        }
+        return search(q, SOURCE_ALL, limit, cb);
+    }
+
     public void search(String query, String sourceFilter, SearchCallback callback) {
         if (callback == null) return;
         final String clean = query != null ? query.trim() : "";
@@ -160,7 +196,6 @@ public final class LagramOnlineMusicService implements LagramMusicTrack.OnlinePr
         });
     }
 
-    @Override
     public void resolveStream(LagramMusicTrack track, StreamCallback callback) {
         if (callback == null) return;
         if (track == null) {

@@ -81,9 +81,22 @@ public final class LagramMusicTrack {
             String artist,
             int durationSec
     ) {
+        return fromTelegram(account, dialogId, messageId, documentId, title, artist, durationSec, null);
+    }
+
+    public static LagramMusicTrack fromTelegram(
+            int account,
+            long dialogId,
+            int messageId,
+            long documentId,
+            String title,
+            String artist,
+            int durationSec,
+            String messageBase64
+    ) {
         return new LagramMusicTrack(
                 SOURCE_TELEGRAM, account, dialogId, messageId, documentId,
-                null, "", title, artist, durationSec, null, null, null
+                messageBase64, "", title, artist, durationSec, null, null, null
         );
     }
 
