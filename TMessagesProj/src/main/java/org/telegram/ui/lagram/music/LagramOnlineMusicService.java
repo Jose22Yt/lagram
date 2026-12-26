@@ -580,7 +580,7 @@ public final class LagramOnlineMusicService implements LagramMusicTrack.OnlinePr
                 String u = last != null ? last.optString("url", "") : "";
                 if (!TextUtils.isEmpty(u)) {
                     if (u.contains("googleusercontent.com")) {
-                        u = u.replaceAll("=w\d+-h\d+[^\s]*", "=w544-h544-l90-rj");
+                        u = u.replaceAll("=w\\d+-h\\d+[^\\s]*", "=w544-h544-l90-rj");
                     }
                     return u;
                 }
