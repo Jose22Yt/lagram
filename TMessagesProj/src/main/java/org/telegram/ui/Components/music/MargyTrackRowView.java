@@ -54,7 +54,12 @@ public class MargyTrackRowView extends LinearLayout {
     private boolean tile = true;
     private boolean first;
     private boolean last;
+    private int cachedPathW = -1;
+    private int cachedPathH = -1;
+    private boolean cachedFirst;
+    private boolean cachedLast;
     private boolean darkMode = true;
+    private boolean pearlV4Style = false;
     private int cardColor = 0xFF1A2220;
     private int textColor = 0xFFEEF4F2;
     private int subColor = 0xFF93A59E;
@@ -158,6 +163,7 @@ public class MargyTrackRowView extends LinearLayout {
 
     public void setStyle(int cardColor, int textColor, int subColor, int accentColor, boolean dark, boolean pearlV4) {
         this.darkMode = dark;
+        this.pearlV4Style = pearlV4;
         this.cardColor = cardColor;
         this.textColor = textColor;
         this.subColor = subColor;
@@ -203,6 +209,17 @@ public class MargyTrackRowView extends LinearLayout {
         return coverBox;
     }
 
+    public Track getTrack() {
+        return track;
+    }
+
+    public void setLiked(boolean liked) {
+        if (this.liked != liked) {
+            this.liked = liked;
+            updateLikeIcon();
+        }
+    }
+
     private void updateLikeIcon() {
         int icon = liked ? MargyMusicIcons.ICON_HEART_FILL : MargyMusicIcons.ICON_HEART_OUTLINE;
         int col = liked ? accentColor : textColor;
@@ -218,23 +235,35 @@ public class MargyTrackRowView extends LinearLayout {
     @Override
     protected void onDraw(Canvas canvas) {
         if (tile) {
-            float outer = dp(24f);
-            float inner = dp(6f);
-            float topR = first ? outer : inner;
-            float botR = last ? outer : inner;
-            radii[0] = topR; radii[1] = topR;
-            radii[2] = topR; radii[3] = topR;
-            radii[4] = botR; radii[5] = botR;
-            radii[6] = botR; radii[7] = botR;
+            int w = getWidth();
+            int h = getHeight();
+            if (w != cachedPathW || h != cachedPathH || first != cachedFirst || last != cachedLast) {
+                cachedPathW = w;
+                cachedPathH = h;
+                cachedFirst = first;
+                cachedLast = last;
+                float outer = dp(LagramMaterial3Expressive.CARD_OUTER_RADIUS_DP);
+                float inner = dp(LagramMaterial3Expressive.CARD_INNER_RADIUS_DP);
+                float topR = first ? outer : inner;
+                float botR = last ? outer : inner;
+                radii[0] = topR; radii[1] = topR;
+                radii[2] = topR; radii[3] = topR;
+                radii[4] = botR; radii[5] = botR;
+                radii[6] = botR; radii[7] = botR;
 
-            float side = dp(16f);
-            float bottomGap = last ? 0f : dp(2f);
-            tileRect.set(side, 0f, getWidth() - side, getHeight() - bottomGap);
-            tilePath.rewind();
-            tilePath.addRoundRect(tileRect, radii, Path.Direction.CW);
+                float side = dp(16f);
+                float bottomGap = last ? 0f : dp(2f);
+                tileRect.set(side, 0f, w - side, h - bottomGap);
+                tilePath.rewind();
+                tilePath.addRoundRect(tileRect, radii, Path.Direction.CW);
+            }
 
             tilePaint.setColor(cardColor);
             canvas.drawPath(tilePath, tilePaint);
+
+            if (!pearlV4Style) {
+                LagramMaterial3Expressive.SHARED.drawHairlineBorderRadii(canvas, tileRect, radii, darkMode, 255);
+            }
 
             if (isPressed()) {
                 int pressCol = Color.argb(Math.round(255 * 0.07f),

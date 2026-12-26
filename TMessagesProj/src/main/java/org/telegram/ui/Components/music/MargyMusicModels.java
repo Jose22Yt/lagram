@@ -231,6 +231,7 @@ public final class MargyMusicModels {
     public interface PlaybackHost {
         void playQueue(List<Track> queue, int startIndex);
         void togglePlayPause();
+        default void stopPlayback() {}
         void next();
         void previous();
         void seekTo(float progress01);

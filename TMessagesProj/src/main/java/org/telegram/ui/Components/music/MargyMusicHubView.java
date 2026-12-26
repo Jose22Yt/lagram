@@ -1,6 +1,7 @@
 package org.telegram.ui.Components.music;
 
-import android.app.AlertDialog;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -70,6 +71,7 @@ public class MargyMusicHubView extends FrameLayout {
     private static final int SEARCH_SRC_LAGRAM = 0;
     private static final int SEARCH_SRC_SOUNDCLOUD = 1;
     private static final int SEARCH_SRC_YTM = 2;
+    private static final int CHAT_PAGE_SIZE = 30;
 
     private final float density;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -146,8 +148,10 @@ public class MargyMusicHubView extends FrameLayout {
     private int onAccentColor = 0xFF08201C;
     private boolean darkMode = true;
     private boolean pearlV4Style = true;
+    private boolean styleApplied = false;
+    private int renderedChatCount = 0;
 
-    private final Runnable storeListener = this::refreshAll;
+    private final Runnable storeListener = this::refreshStoreDrivenSections;
 
     public MargyMusicHubView(Context context, PlaybackHost playbackHost) {
         super(context);
@@ -163,6 +167,15 @@ public class MargyMusicHubView extends FrameLayout {
         scrollView = new ScrollView(context);
         scrollView.setVerticalScrollBarEnabled(false);
         scrollView.setClipToPadding(false);
+        scrollView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            if (renderedChatCount < chatTracks.size() && contentStack != null) {
+                int contentBottom = contentStack.getHeight();
+                int visibleBottom = scrollY + scrollView.getHeight();
+                if (contentBottom > 0 && visibleBottom >= contentBottom - dp(420f)) {
+                    appendNextChatPage();
+                }
+            }
+        });
 
         contentStack = new LinearLayout(context);
         contentStack.setOrientation(LinearLayout.VERTICAL);
@@ -404,6 +417,7 @@ public class MargyMusicHubView extends FrameLayout {
             }
             @Override public void onPlayPause() { if (playbackHost != null) playbackHost.togglePlayPause(); syncMiniPlayer(); }
             @Override public void onNext() { if (playbackHost != null) playbackHost.next(); syncMiniPlayer(); }
+            @Override public void onClose() { if (playbackHost != null) playbackHost.stopPlayback(); syncMiniPlayer(); }
         });
         LayoutParams mpLp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         mpLp.setMargins(dp(14f), 0, dp(14f), dp(18f));
@@ -416,7 +430,7 @@ public class MargyMusicHubView extends FrameLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         store.addListener(storeListener);
-        refreshAll();
+        refreshStoreDrivenSections();
     }
 
     @Override
@@ -445,6 +459,18 @@ public class MargyMusicHubView extends FrameLayout {
     }
 
     public void applyStyle(int bg, int card, int text, int sub, int accent, int onAccent, boolean dark, boolean pearlV4) {
+        if (styleApplied
+                && this.bgColor == bg
+                && this.cardColor == card
+                && this.textColor == text
+                && this.subColor == sub
+                && this.accentColor == accent
+                && this.onAccentColor == onAccent
+                && this.darkMode == dark
+                && this.pearlV4Style == pearlV4) {
+            return;
+        }
+        this.styleApplied = true;
         this.bgColor = bg;
         this.cardColor = card;
         this.textColor = text;
@@ -489,7 +515,10 @@ public class MargyMusicHubView extends FrameLayout {
             boolean active = (i == activeSearchSource);
             sourcePillBgs[i].setStyle(darkMode, pearlV4Style, accentColor);
             sourcePillBgs[i].setActive(active);
-            sourcePills[i].setTextColor(active ? accentColor : subColor);
+            int activeTextCol = pearlV4Style
+                    ? accentColor
+                    : LagramMaterial3Expressive.SHARED.onPrimaryContainer(darkMode);
+            sourcePills[i].setTextColor(active ? activeTextCol : subColor);
         }
     }
 
@@ -591,6 +620,12 @@ public class MargyMusicHubView extends FrameLayout {
         renderChats();
     }
 
+    public String getCurrentMiniTrackKey() {
+        if (playbackHost == null) return null;
+        Track cur = playbackHost.getCurrentTrack();
+        return cur != null ? cur.key() : null;
+    }
+
     public void syncMiniPlayer() {
         if (playbackHost == null) return;
         if (imeVisible) {
@@ -607,6 +642,34 @@ public class MargyMusicHubView extends FrameLayout {
         if (pendingSearchRunnable != null) {
             handler.removeCallbacks(pendingSearchRunnable);
             pendingSearchRunnable = null;
+        }
+    }
+
+    private void refreshStoreDrivenSections() {
+        int count = store.getLiked().tracks.size();
+        likedSubView.setText(count == 1
+                ? LocaleController.getString(R.string.LagramMusicSongOne)
+                : LocaleController.formatString(R.string.LagramMusicSongsMany, count));
+        renderRecent();
+        renderPlaylists();
+        syncLikedStatesInContainer(chatsContainer);
+        if (searchModeActive) {
+            syncLikedStatesInContainer(searchResultsContainer);
+        }
+        syncMiniPlayer();
+    }
+
+    private void syncLikedStatesInContainer(LinearLayout container) {
+        if (container == null) return;
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            if (child instanceof MargyTrackRowView) {
+                MargyTrackRowView row = (MargyTrackRowView) child;
+                Track t = row.getTrack();
+                if (t != null) {
+                    row.setLiked(store.isLiked(t));
+                }
+            }
         }
     }
 
@@ -869,14 +932,17 @@ public class MargyMusicHubView extends FrameLayout {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14f), dp(14f), dp(14f), dp(14f));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(20f));
+        bg.setCornerRadius(dp(24f));
         if (pearlV4Style) {
-            bg.setColor(cardColor);
-            bg.setStroke(Math.max(1, dp(0.75f)), darkMode ? 0x22FFFFFF : 0x18000000);
+            int pFill = isNew
+                    ? ColorUtils.blendARGB(cardColor, accentColor, darkMode ? 0.16f : 0.10f)
+                    : cardColor;
+            bg.setColor(pFill);
+            bg.setStroke(Math.max(1, dp(0.75f)), darkMode ? 0x26FFFFFF : 0x16000000);
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
             bg.setColor(isNew ? m3.secondaryContainer(darkMode) : m3.surfaceContainerHigh(darkMode));
-            bg.setStroke(Math.max(1, dp(1f)), ColorUtils.setAlphaComponent(m3.outlineVariant(darkMode), darkMode ? 120 : 100));
+            bg.setStroke(Math.max(1, dp(1f)), m3.outlineVariant(darkMode));
         }
         card.setBackground(bg);
         card.setOnClickListener(v -> { if (onClick != null) onClick.run(); });
@@ -915,6 +981,7 @@ public class MargyMusicHubView extends FrameLayout {
 
     private void renderChats() {
         chatsContainer.removeAllViews();
+        renderedChatCount = 0;
         if (chatTracks.isEmpty()) {
             TextView empty = new TextView(getContext());
             empty.setText(LocaleController.getString(R.string.LagramMusicFromChatsEmpty));
@@ -924,8 +991,15 @@ public class MargyMusicHubView extends FrameLayout {
             chatsContainer.addView(empty);
             return;
         }
+        appendNextChatPage();
+    }
+
+    private void appendNextChatPage() {
+        if (renderedChatCount >= chatTracks.size()) return;
+        int start = renderedChatCount;
+        int end = Math.min(chatTracks.size(), start + CHAT_PAGE_SIZE);
         String sourceLabel = LocaleController.getString(R.string.LagramMusicFromChats);
-        for (int i = 0; i < chatTracks.size(); i++) {
+        for (int i = start; i < end; i++) {
             final int idx = i;
             Track t = chatTracks.get(i);
             MargyTrackRowView row = new MargyTrackRowView(getContext());
@@ -945,6 +1019,7 @@ public class MargyMusicHubView extends FrameLayout {
             });
             chatsContainer.addView(row, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         }
+        renderedChatCount = end;
     }
 
     private void showAllRecentDialog() {
@@ -969,12 +1044,30 @@ public class MargyMusicHubView extends FrameLayout {
     }
 
     private void promptCreatePlaylist() {
-        final EditText input = new EditText(getContext());
+        final Context ctx = getContext();
+        final FrameLayout wrap = new FrameLayout(ctx);
+        wrap.setPadding(dp(24f), dp(8f), dp(24f), dp(4f));
+        final EditText input = new EditText(ctx);
         input.setHint(LocaleController.getString(R.string.LagramMusicPlaylistName));
         input.setSingleLine(true);
-        new AlertDialog.Builder(getContext())
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+        input.setTextColor(textColor);
+        input.setHintTextColor(subColor);
+        input.setPadding(dp(14f), dp(12f), dp(14f), dp(12f));
+        GradientDrawable fieldBg = new GradientDrawable();
+        fieldBg.setCornerRadius(dp(14f));
+        fieldBg.setColor(pearlV4Style
+                ? (darkMode ? 0xFF23262E : 0xFFEBEEF4)
+                : LagramMaterial3Expressive.SHARED.surfaceContainerHighest(darkMode));
+        fieldBg.setStroke(Math.max(1, dp(1f)), pearlV4Style
+                ? (darkMode ? 0x2AFFFFFF : 0x1E000000)
+                : LagramMaterial3Expressive.SHARED.outlineVariant(darkMode));
+        input.setBackground(fieldBg);
+        wrap.addView(input, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(ctx)
                 .setTitle(LocaleController.getString(R.string.LagramMusicNewPlaylist))
-                .setView(input)
+                .setView(wrap)
                 .setPositiveButton(LocaleController.getString(R.string.Create), (d, w) -> store.createPlaylist(input.getText().toString()))
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .show();
@@ -1024,15 +1117,44 @@ public class MargyMusicHubView extends FrameLayout {
             addView(col);
         }
 
+        private boolean cardDark = true;
+        private boolean cardPearlV4 = false;
+
         void applyStyle(int accent, int onAccent, boolean dark, boolean pearlV4) {
-            this.gradStart = accent | 0xFF000000;
-            this.gradEnd = ColorUtils.blendARGB(this.gradStart, dark ? 0xFF0B0E14 : 0xFF182230, dark ? 0.52f : 0.34f);
-            this.borderCol = pearlV4
-                    ? (dark ? 0x2EFFFFFF : 0x22000000)
-                    : ColorUtils.setAlphaComponent(LagramMaterial3Expressive.SHARED.outlineVariant(dark), dark ? 110 : 85);
-            title.setTextColor(onAccent);
-            subtitle.setTextColor(ColorUtils.setAlphaComponent(onAccent, 205));
-            heart.setImageDrawable(MargyMusicIcons.create(MargyMusicIcons.ICON_HEART_FILL, onAccent));
+            this.cardDark = dark;
+            this.cardPearlV4 = pearlV4;
+            int ink;
+            int heartCol;
+            if (pearlV4) {
+                int base = dark ? 0xFF1C1F26 : 0xFFFFFFFF;
+                this.gradStart = ColorUtils.blendARGB(base, accent | 0xFF000000, dark ? 0.36f : 0.16f);
+                this.gradEnd = ColorUtils.blendARGB(base, accent | 0xFF000000, dark ? 0.14f : 0.06f);
+                this.borderCol = dark ? 0x2EFFFFFF : 0x1E000000;
+                ink = dark ? 0xFFF4F6FA : 0xFF14171C;
+                heartCol = accent | 0xFF000000;
+            } else {
+                LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
+                int pCont = m3.primaryContainer(dark);
+                int sCont = m3.secondaryContainer(dark);
+                this.gradStart = pCont;
+                this.gradEnd = ColorUtils.blendARGB(pCont, sCont, 0.50f);
+                this.borderCol = m3.outlineVariant(dark);
+                ink = m3.onPrimaryContainer(dark);
+                // Guarantee WCAG contrast against both gradient endpoints
+                double minC = Math.min(ColorUtils.calculateContrast(ink, gradStart),
+                        ColorUtils.calculateContrast(ink, gradEnd));
+                if (minC < 4.5) {
+                    double wC = Math.min(ColorUtils.calculateContrast(Color.WHITE, gradStart),
+                            ColorUtils.calculateContrast(Color.WHITE, gradEnd));
+                    double dC = Math.min(ColorUtils.calculateContrast(0xFF101318, gradStart),
+                            ColorUtils.calculateContrast(0xFF101318, gradEnd));
+                    ink = wC >= dC ? Color.WHITE : 0xFF101318;
+                }
+                heartCol = ink;
+            }
+            title.setTextColor(ink);
+            subtitle.setTextColor(ColorUtils.setAlphaComponent(ink, 210));
+            heart.setImageDrawable(MargyMusicIcons.create(MargyMusicIcons.ICON_HEART_FILL, heartCol));
             invalidate();
         }
 
@@ -1044,9 +1166,11 @@ public class MargyMusicHubView extends FrameLayout {
             paint.setShader(new LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
                     gradStart, gradEnd, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, r, r, paint);
-            strokePaint.setStrokeWidth(Math.max(1f, dp(1f)));
-            strokePaint.setColor(borderCol);
-            canvas.drawRoundRect(rect, r, r, strokePaint);
+            if (cardPearlV4) {
+                PearlV4.SHARED.drawChip(canvas, rect, cardDark, 0.42f, r);
+            } else {
+                LagramMaterial3Expressive.SHARED.drawHairlineBorder(canvas, rect, r, cardDark, 255);
+            }
             super.onDraw(canvas);
         }
     }

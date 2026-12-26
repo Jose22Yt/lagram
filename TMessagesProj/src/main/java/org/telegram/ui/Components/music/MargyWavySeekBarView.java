@@ -148,18 +148,20 @@ public class MargyWavySeekBarView extends View {
         float left = trackLeft(), right = trackRight(), y = trackY();
         float p = dragging ? dragProgress : progress;
         float tx = left + (right - left) * p;
-        float tr = dp(7f) * thumbScale;
-        float gap = dp(4f);
-        float activeEnd = tx - tr - gap;
+        float thumbHalfW = dp(2.2f) * (1f + (thumbScale - 1f) * 0.5f);
+        float thumbHalfH = dp(9f) * thumbScale;
+        float gap = dp(5f);
+        float activeEnd = tx - thumbHalfW - gap;
 
         if (activeEnd > left) {
-            if (amplitude <= 0.01f) {
+            float segLen = activeEnd - left;
+            if (amplitude <= 0.01f || segLen < dp(6f)) {
                 canvas.drawLine(left, y, activeEnd, y, activePaint);
             } else {
-                float wl = Math.max(1f, dp(36f));
-                float maxA = dp(3.2f) * amplitude;
-                float taper = wl * 0.5f;
-                float step = Math.max(1, dp(1.5f));
+                float wl = Math.max(1f, dp(24f));
+                float maxA = dp(3.0f) * amplitude;
+                float taper = Math.max(dp(2f), Math.min(dp(8f), segLen * 0.25f));
+                float step = Math.max(1f, dp(1.5f));
                 wave.rewind();
                 boolean first = true;
                 for (float x = left; ; x += step) {
@@ -173,9 +175,12 @@ public class MargyWavySeekBarView extends View {
                 canvas.drawPath(wave, activePaint);
             }
         }
-        float inStart = tx + tr + gap;
+        float inStart = tx + thumbHalfW + gap;
         if (inStart < right) canvas.drawLine(inStart, y, right, y, inactivePaint);
-        canvas.drawCircle(tx, y, tr, thumbPaint);
+        canvas.drawRoundRect(
+                tx - thumbHalfW, y - thumbHalfH,
+                tx + thumbHalfW, y + thumbHalfH,
+                thumbHalfW, thumbHalfW, thumbPaint);
 
         if (durationMs > 0) {
             long totalSec = Math.round(durationMs / 1000f);

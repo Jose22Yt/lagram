@@ -1,6 +1,6 @@
 package org.telegram.ui.lagram;
 
-import android.app.AlertDialog;
+import org.telegram.ui.ActionBar.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Color;
@@ -54,7 +54,8 @@ public class LagramMusicTabFragment extends BaseFragment
     private boolean loadedOnce = false;
     private int searchReqId = 0;
     private int currentBgColor = 0;
-    private final Runnable externalListener = this::syncPlaybackState;
+    private String lastMiniCoverTrackKey = null;
+    private final Runnable externalListener = () -> syncPlaybackState(true);
 
     @Override
     public boolean onFragmentCreate() {
@@ -205,8 +206,11 @@ public class LagramMusicTabFragment extends BaseFragment
             onAccent = contrastWhite >= contrastDark ? Color.WHITE : 0xFF101318;
 
             if (dark) {
-                bg = 0xFF111316;
-                card = PearlV4.SHARED.resolveCardFillColor(bg, true);
+                bg = 0xFF0E1014;
+                int resolved = PearlV4.SHARED.resolveCardFillColor(bg, true);
+                card = ColorUtils.calculateContrast(resolved | 0xFF000000, bg) >= 1.15
+                        ? (resolved | 0xFF000000)
+                        : 0xFF1A1D24;
                 text = 0xFFF1F5F9;
                 sub = 0xFF9AA3B2;
             } else {
@@ -315,19 +319,17 @@ public class LagramMusicTabFragment extends BaseFragment
         if (playlist == null || !AndroidUtilities.isSafeToShow(context)) return;
         final MargyMusicStore store = MargyMusicStore.get(context);
         final ArrayList<Track> tracks = new ArrayList<>(playlist.tracks);
+        final String displayTitle = playlist.isLiked()
+                ? LocaleController.getString(R.string.LagramMusicLikedSongs)
+                : playlist.name;
 
         if (tracks.isEmpty()) {
             AlertDialog.Builder emptyBuilder = new AlertDialog.Builder(context)
-                    .setTitle(playlist.name)
+                    .setTitle(displayTitle)
                     .setMessage(LocaleController.getString(R.string.LagramMusicPlaylistEmpty))
                     .setPositiveButton(LocaleController.getString(R.string.OK), null);
             if (!playlist.isLiked()) {
-                emptyBuilder.setNeutralButton(LocaleController.getString(R.string.Delete), new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int w) {
-                        store.deletePlaylist(playlist);
-                    }
-                });
+                emptyBuilder.setNeutralButton(LocaleController.getString(R.string.Delete), (d, w) -> store.deletePlaylist(playlist));
             }
             emptyBuilder.show();
             return;
@@ -341,13 +343,13 @@ public class LagramMusicTabFragment extends BaseFragment
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context)
-                .setTitle(playlist.name)
+                .setTitle(displayTitle)
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (which >= 0 && which < tracks.size()) {
                             if (host != null) {
-                                host.playQueue(tracks, which, playlist.name);
+                                host.playQueue(tracks, which, displayTitle);
                             }
                             syncPlaybackState();
                         }
@@ -356,20 +358,33 @@ public class LagramMusicTabFragment extends BaseFragment
                 .setNegativeButton(LocaleController.getString(R.string.Close), null);
 
         if (!playlist.isLiked()) {
-            builder.setNeutralButton(LocaleController.getString(R.string.Delete), new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface d, int w) {
-                    store.deletePlaylist(playlist);
-                }
-            });
+            builder.setNeutralButton(LocaleController.getString(R.string.Delete), (d, w) -> store.deletePlaylist(playlist));
         }
         builder.show();
     }
 
     private void syncPlaybackState() {
+        syncPlaybackState(true);
+    }
+
+    private void syncPlaybackState(boolean allowCoverRefresh) {
         if (hubView == null) return;
         hubView.syncMiniPlayer();
-        hubView.setMiniPlayerCover(MargyPlayerLauncher.resolveCurrentCoverBitmap());
+        if (!allowCoverRefresh) {
+            return;
+        }
+        String curKey = hubView.getCurrentMiniTrackKey();
+        if (curKey == null) {
+            if (lastMiniCoverTrackKey != null) {
+                lastMiniCoverTrackKey = null;
+                hubView.setMiniPlayerCover(null);
+            }
+            return;
+        }
+        if (!curKey.equals(lastMiniCoverTrackKey)) {
+            lastMiniCoverTrackKey = curKey;
+            hubView.setMiniPlayerCover(MargyPlayerLauncher.resolveCurrentCoverBitmap());
+        }
     }
 
     @Override
@@ -380,12 +395,18 @@ public class LagramMusicTabFragment extends BaseFragment
         }
         if (id == NotificationCenter.messagePlayingDidStart) {
             MargyExternalPlayer.get().stopAndDeactivate();
-            syncPlaybackState();
+            lastMiniCoverTrackKey = null;
+            syncPlaybackState(true);
             MargyPlayerLauncher.refreshActiveDialog();
-        } else if (id == NotificationCenter.messagePlayingPlayStateChanged
-                || id == NotificationCenter.messagePlayingProgressDidChanged
-                || id == NotificationCenter.messagePlayingDidReset) {
-            syncPlaybackState();
+        } else if (id == NotificationCenter.messagePlayingDidReset) {
+            lastMiniCoverTrackKey = null;
+            syncPlaybackState(true);
+            MargyPlayerLauncher.refreshActiveDialog();
+        } else if (id == NotificationCenter.messagePlayingPlayStateChanged) {
+            syncPlaybackState(true);
+            MargyPlayerLauncher.refreshActiveDialog();
+        } else if (id == NotificationCenter.messagePlayingProgressDidChanged) {
+            syncPlaybackState(false);
             MargyPlayerLauncher.refreshActiveDialog();
         }
     }

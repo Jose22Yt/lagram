@@ -34,6 +34,7 @@ public final class MargyMusicIcons {
     public static final int ICON_PLAYLIST_ADD = 18;
     public static final int ICON_BACK = 19;
     public static final int ICON_CHECK = 20;
+    public static final int ICON_CLOSE = 21;
 
     private MargyMusicIcons() {}
 
@@ -275,6 +276,11 @@ public final class MargyMusicIcons {
                     path.lineTo(10 * s, 17.2f * s);
                     path.lineTo(19 * s, 7.4f * s);
                     canvas.drawPath(path, paint);
+                    break;
+                case ICON_CLOSE:
+                    paint.setStyle(Paint.Style.STROKE);
+                    canvas.drawLine(6.5f * s, 6.5f * s, 17.5f * s, 17.5f * s, paint);
+                    canvas.drawLine(17.5f * s, 6.5f * s, 6.5f * s, 17.5f * s, paint);
                     break;
             }
             canvas.restore();

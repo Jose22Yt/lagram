@@ -1,7 +1,7 @@
 package org.telegram.ui.Components.music;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import org.telegram.ui.ActionBar.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -225,6 +225,15 @@ public final class MargyPlayerLauncher {
                         MargyMusicStore.get(context).pushRecent(startTrack);
                     }
                     MediaController.getInstance().setPlaylist(list, startMo, 0, true, null);
+                }
+            }
+
+            @Override
+            public void stopPlayback() {
+                MargyExternalPlayer.get().stopAndDeactivate();
+                try {
+                    MediaController.getInstance().cleanupPlayer(true, true);
+                } catch (Throwable ignored) {
                 }
             }
 
@@ -690,12 +699,29 @@ public final class MargyPlayerLauncher {
                 accent, textPrimary, textSecondary, false, dark, pearlV4);
         newRow.setOnClickListener(v -> {
             sheet.dismiss();
+            final FrameLayout wrap = new FrameLayout(context);
+            wrap.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), AndroidUtilities.dp(4));
             final EditText input = new EditText(context);
             input.setHint(LocaleController.getString(R.string.LagramMusicPlaylistName));
             input.setSingleLine(true);
+            input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            input.setTextColor(textPrimary);
+            input.setHintTextColor(textSecondary);
+            input.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+            GradientDrawable fieldBg = new GradientDrawable();
+            fieldBg.setCornerRadius(AndroidUtilities.dp(14));
+            fieldBg.setColor(pearlV4
+                    ? (dark ? 0xFF23262E : 0xFFEBEEF4)
+                    : LagramMaterial3Expressive.SHARED.surfaceContainerHighest(dark));
+            fieldBg.setStroke(Math.max(1, AndroidUtilities.dp(1)), pearlV4
+                    ? (dark ? 0x2AFFFFFF : 0x1E000000)
+                    : LagramMaterial3Expressive.SHARED.outlineVariant(dark));
+            input.setBackground(fieldBg);
+            wrap.addView(input, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             new AlertDialog.Builder(context)
                     .setTitle(LocaleController.getString(R.string.LagramMusicNewPlaylist))
-                    .setView(input)
+                    .setView(wrap)
                     .setPositiveButton(LocaleController.getString(R.string.Create), (d, w) -> {
                         Playlist created = store.createPlaylist(input.getText().toString());
                         if (created != null) {

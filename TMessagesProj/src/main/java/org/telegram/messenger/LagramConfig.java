@@ -159,7 +159,7 @@ public final class LagramConfig {
     public static boolean wavyLoadingDownloads = true;
     public static boolean wavyMusicSeekBar = true;
     public static boolean musicAmbientLightEnabled = true;
-    public static boolean wavyLoadingExtended = false;
+    public static boolean wavyLoadingExtended = true;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
     public static int homeChatMosaicInnerRadiusDp = 6;
@@ -476,11 +476,12 @@ public final class LagramConfig {
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", true);
             m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
-            wavyLoadingEnabled = prefs.getBoolean("wavyLoadingEnabled", true);
-            wavyLoadingDownloads = prefs.getBoolean("wavyLoadingDownloads", true);
-            wavyMusicSeekBar = prefs.getBoolean("wavyMusicSeekBar", true);
+            // Wavy indicators (Level 1 + Level 2) are native to Lagram and always enabled.
+            wavyLoadingEnabled = true;
+            wavyLoadingDownloads = true;
+            wavyMusicSeekBar = true;
             musicAmbientLightEnabled = prefs.getBoolean("musicAmbientLightEnabled", true);
-            wavyLoadingExtended = prefs.getBoolean("wavyLoadingExtended", false);
+            wavyLoadingExtended = true;
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
             homeChatMosaicInnerRadiusDp = clampInt(prefs.getInt("homeChatMosaicInnerRadiusDp", 6), 0, 22);
@@ -835,35 +836,35 @@ public final class LagramConfig {
 
     public static boolean isWavyLoadingEnabled() {
         ensureLoaded();
-        return wavyLoadingEnabled;
+        return true;
     }
 
     public static void setWavyLoadingEnabled(boolean value) {
         ensureLoaded();
-        wavyLoadingEnabled = value;
-        saveBoolean("wavyLoadingEnabled", wavyLoadingEnabled);
+        wavyLoadingEnabled = true;
+        saveBoolean("wavyLoadingEnabled", true);
     }
 
     public static boolean isWavyLoadingDownloadsEnabled() {
         ensureLoaded();
-        return wavyLoadingEnabled && wavyLoadingDownloads;
+        return true;
     }
 
     public static void setWavyLoadingDownloads(boolean value) {
         ensureLoaded();
-        wavyLoadingDownloads = value;
-        saveBoolean("wavyLoadingDownloads", wavyLoadingDownloads);
+        wavyLoadingDownloads = true;
+        saveBoolean("wavyLoadingDownloads", true);
     }
 
     public static boolean isWavyMusicSeekBarEnabled() {
         ensureLoaded();
-        return wavyLoadingEnabled && wavyMusicSeekBar;
+        return true;
     }
 
     public static void setWavyMusicSeekBar(boolean value) {
         ensureLoaded();
-        wavyMusicSeekBar = value;
-        saveBoolean("wavyMusicSeekBar", wavyMusicSeekBar);
+        wavyMusicSeekBar = true;
+        saveBoolean("wavyMusicSeekBar", true);
     }
 
     public static boolean isMusicAmbientLightEnabled() {
@@ -879,13 +880,13 @@ public final class LagramConfig {
 
     public static boolean isWavyLoadingExtendedEnabled() {
         ensureLoaded();
-        return wavyLoadingEnabled && wavyLoadingExtended;
+        return true;
     }
 
     public static void setWavyLoadingExtended(boolean value) {
         ensureLoaded();
-        wavyLoadingExtended = value;
-        saveBoolean("wavyLoadingExtended", wavyLoadingExtended);
+        wavyLoadingExtended = true;
+        saveBoolean("wavyLoadingExtended", true);
     }
 
     public static void setHomeChatMosaicGapDp(int value) {
@@ -2933,11 +2934,7 @@ public final class LagramConfig {
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
             obj.put("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
             obj.put("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
-            obj.put("wavyLoadingEnabled", wavyLoadingEnabled);
-            obj.put("wavyLoadingDownloads", wavyLoadingDownloads);
-            obj.put("wavyMusicSeekBar", wavyMusicSeekBar);
             obj.put("musicAmbientLightEnabled", musicAmbientLightEnabled);
-            obj.put("wavyLoadingExtended", wavyLoadingExtended);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
             obj.put("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
             obj.put("homeChatMosaicInnerRadiusDp", homeChatMosaicInnerRadiusDp);
@@ -3283,11 +3280,7 @@ public final class LagramConfig {
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
             if (obj.has("materialExpressiveStyleEnabled")) applied += importBool(obj, editor, "materialExpressiveStyleEnabled");
             if (obj.has("m3eDynamicWallpaperColor")) applied += importBool(obj, editor, "m3eDynamicWallpaperColor");
-            if (obj.has("wavyLoadingEnabled")) applied += importBool(obj, editor, "wavyLoadingEnabled");
-            if (obj.has("wavyLoadingDownloads")) applied += importBool(obj, editor, "wavyLoadingDownloads");
-            if (obj.has("wavyMusicSeekBar")) applied += importBool(obj, editor, "wavyMusicSeekBar");
             if (obj.has("musicAmbientLightEnabled")) applied += importBool(obj, editor, "musicAmbientLightEnabled");
-            if (obj.has("wavyLoadingExtended")) applied += importBool(obj, editor, "wavyLoadingExtended");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
             if (obj.has("homeChatMosaicOuterRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicOuterRadiusDp", 6, 32);
             if (obj.has("homeChatMosaicInnerRadiusDp")) applied += importInt(obj, editor, "homeChatMosaicInnerRadiusDp", 0, 22);
@@ -3502,7 +3495,7 @@ public final class LagramConfig {
         wavyLoadingDownloads = true;
         wavyMusicSeekBar = true;
         musicAmbientLightEnabled = true;
-        wavyLoadingExtended = false;
+        wavyLoadingExtended = true;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;
         homeChatMosaicInnerRadiusDp = 6;

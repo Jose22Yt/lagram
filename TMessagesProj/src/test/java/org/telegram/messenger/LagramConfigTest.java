@@ -490,4 +490,22 @@ public class LagramConfigTest {
         assertEquals(LagramConfig.MAIN_TABS_PRESET_CLASSIC, LagramConfig.getCurrentMainTabsPreset());
         assertEquals(LagramConfig.MAIN_TABS_PILL_CHIP, LagramConfig.mainTabsPillStyle);
     }
+
+    @Test
+    public void wavyLoadingIndicatorsAreNativelyAlwaysEnabled() {
+        assertTrue(LagramConfig.isWavyLoadingEnabled());
+        assertTrue(LagramConfig.isWavyLoadingDownloadsEnabled());
+        assertTrue(LagramConfig.isWavyMusicSeekBarEnabled());
+        assertTrue(LagramConfig.isWavyLoadingExtendedEnabled());
+
+        LagramConfig.setWavyLoadingEnabled(false);
+        LagramConfig.setWavyLoadingDownloads(false);
+        LagramConfig.setWavyMusicSeekBar(false);
+        LagramConfig.setWavyLoadingExtended(false);
+
+        assertTrue(LagramConfig.isWavyLoadingEnabled());
+        assertTrue(LagramConfig.isWavyLoadingDownloadsEnabled());
+        assertTrue(LagramConfig.isWavyMusicSeekBarEnabled());
+        assertTrue(LagramConfig.isWavyLoadingExtendedEnabled());
+    }
 }

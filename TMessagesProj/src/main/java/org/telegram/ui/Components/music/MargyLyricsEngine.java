@@ -185,14 +185,50 @@ public class MargyLyricsEngine {
     }
 
     private Lyrics queryLrclib(String title, String artist, int durationSec) {
+        String effTitle = title;
+        String effArtist = artist;
+        // Si el artista viene vacio y el titulo tiene formato "Artista - Cancion", dividirlo
+        if (effArtist.isEmpty() && effTitle.contains(" - ")) {
+            int dash = effTitle.indexOf(" - ");
+            String left = cleanArtist(effTitle.substring(0, dash));
+            String right = cleanTitle(effTitle.substring(dash + 3));
+            if (!left.isEmpty() && !right.isEmpty()) {
+                effArtist = left;
+                effTitle = right;
+            }
+        }
+        try {
+            // 1) Busqueda exacta por track_name + artist_name
+            StringBuilder q1 = new StringBuilder(LRCLIB_SEARCH);
+            q1.append("track_name=").append(URLEncoder.encode(effTitle, "UTF-8"));
+            if (!effArtist.isEmpty()) {
+                q1.append("&artist_name=").append(URLEncoder.encode(effArtist, "UTF-8"));
+            }
+            Lyrics res = queryLrclibUrl(q1.toString(), durationSec);
+            if (res != null) return res;
+
+            // 2) Fallback: busqueda libre q="artist title" (cubre colaboraciones / alias)
+            if (!effArtist.isEmpty()) {
+                String q2 = LRCLIB_SEARCH + "q=" + URLEncoder.encode(effArtist + " " + effTitle, "UTF-8");
+                res = queryLrclibUrl(q2, durationSec);
+                if (res != null) return res;
+            }
+
+            // 3) Fallback: solo por track_name (cuando el artista en Telegram tiene ruido/etiquetas)
+            if (!effArtist.isEmpty()) {
+                String q3 = LRCLIB_SEARCH + "track_name=" + URLEncoder.encode(effTitle, "UTF-8");
+                res = queryLrclibUrl(q3, durationSec);
+                if (res != null) return res;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private Lyrics queryLrclibUrl(String urlStr, int durationSec) {
         HttpURLConnection conn = null;
         try {
-            StringBuilder q = new StringBuilder(LRCLIB_SEARCH);
-            q.append("track_name=").append(URLEncoder.encode(title, "UTF-8"));
-            if (!artist.isEmpty()) {
-                q.append("&artist_name=").append(URLEncoder.encode(artist, "UTF-8"));
-            }
-            conn = (HttpURLConnection) new URL(q.toString()).openConnection();
+            conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setConnectTimeout(6000);
             conn.setReadTimeout(8000);

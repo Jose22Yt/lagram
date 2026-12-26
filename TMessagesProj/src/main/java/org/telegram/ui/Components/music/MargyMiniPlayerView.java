@@ -37,6 +37,7 @@ public class MargyMiniPlayerView extends LinearLayout {
         void onOpenPlayer();
         void onPlayPause();
         void onNext();
+        default void onClose() {}
     }
 
     private final float density;
@@ -52,6 +53,7 @@ public class MargyMiniPlayerView extends LinearLayout {
     private final TextView artistView;
     private final ImageView playView;
     private final ImageView nextView;
+    private final ImageView closeView;
     private int iconColor = 0xFFEEF4F2;
     private int accentColor = 0xFF5AD6C6;
     private boolean darkMode = true;
@@ -136,7 +138,11 @@ public class MargyMiniPlayerView extends LinearLayout {
 
         nextView = makeButton(context, MargyMusicIcons.ICON_NEXT);
         nextView.setOnClickListener(v -> { if (callbacks != null) callbacks.onNext(); });
-        addView(nextView, new LayoutParams(dp(40f), dp(40f)));
+        addView(nextView, new LayoutParams(dp(36f), dp(40f)));
+
+        closeView = makeButton(context, MargyMusicIcons.ICON_CLOSE);
+        closeView.setOnClickListener(v -> { if (callbacks != null) callbacks.onClose(); });
+        addView(closeView, new LayoutParams(dp(34f), dp(40f)));
 
         setOnClickListener(v -> { if (callbacks != null) callbacks.onOpenPlayer(); });
     }
@@ -191,6 +197,7 @@ public class MargyMiniPlayerView extends LinearLayout {
         coverNote.setImageDrawable(MargyMusicIcons.create(MargyMusicIcons.ICON_NOTE, noteColor));
         playView.setImageDrawable(MargyMusicIcons.create(playing ? MargyMusicIcons.ICON_PAUSE : MargyMusicIcons.ICON_PLAY, iconColor));
         nextView.setImageDrawable(MargyMusicIcons.create(MargyMusicIcons.ICON_NEXT, iconColor));
+        closeView.setImageDrawable(MargyMusicIcons.create(MargyMusicIcons.ICON_CLOSE, subColor));
         setElevation(pearlV4 ? dp(4f) : dp(6f));
         invalidateOutline();
         invalidate();
@@ -240,9 +247,15 @@ public class MargyMiniPlayerView extends LinearLayout {
         rect.set(0f, 0f, w, h);
 
         if (pearlV4Style) {
+            // Base opaca Grafito/Pearl para evitar que el texto de la lista traspase el mini-reproductor
+            bgPaint.setColor(darkMode ? 0xF51A1D24 : 0xF7F7F9FC);
+            canvas.drawRoundRect(rect, r, r, bgPaint);
             PearlV4.SHARED.drawChip(canvas, rect, darkMode, 0.96f);
         } else {
-            LagramMaterial3Expressive.SHARED.drawSurface(canvas, rect, r, PearlV4.CONTROL, darkMode, 255);
+            LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
+            bgPaint.setColor(m3.surfaceContainerHighest(darkMode) | 0xFF000000);
+            canvas.drawRoundRect(rect, r, r, bgPaint);
+            m3.drawHairlineBorder(canvas, rect, r, darkMode, 255);
         }
 
         if (isPressed()) {

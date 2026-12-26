@@ -13,14 +13,11 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.ContextThemeWrapper;
-import android.view.Menu;
 import android.view.View;
 import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -32,6 +29,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.TranslateController;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
@@ -578,68 +576,70 @@ public class MargyFullPlayerDialog extends Dialog implements NotificationCenter.
         final boolean hasChat = track != null && track.dialogId != 0 && track.messageId != 0;
         final boolean ambientOn = LagramConfig.isMusicAmbientLightEnabled();
 
-        Context menuCtx = new ContextThemeWrapper(getContext(),
-                darkMode ? android.R.style.Theme_DeviceDefault : android.R.style.Theme_DeviceDefault_Light);
-        PopupMenu menu = new PopupMenu(menuCtx, anchor);
-        Menu m = menu.getMenu();
-        m.add(0, 1, 0, LocaleController.getString(R.string.Forward));
+        final ArrayList<CharSequence> labels = new ArrayList<>();
+        final ArrayList<Integer> ids = new ArrayList<>();
+        labels.add(LocaleController.getString(R.string.Forward)); ids.add(1);
         if (isTg) {
-            m.add(0, 2, 1, LocaleController.getString(R.string.AudioAddToProfile));
-            m.add(0, 3, 2, LocaleController.getString(R.string.SavedMessages));
-            m.add(0, 4, 3, LocaleController.getString(R.string.SaveToMusic));
+            labels.add(LocaleController.getString(R.string.AudioAddToProfile)); ids.add(2);
+            labels.add(LocaleController.getString(R.string.SavedMessages)); ids.add(3);
+            labels.add(LocaleController.getString(R.string.SaveToMusic)); ids.add(4);
         }
-        m.add(0, 5, 4, LocaleController.getString(R.string.ShareFile));
-        m.add(0, 6, 5, LocaleController.getString(R.string.VideoPlayerChromecast));
+        labels.add(LocaleController.getString(R.string.ShareFile)); ids.add(5);
+        labels.add(LocaleController.getString(R.string.VideoPlayerChromecast)); ids.add(6);
         if (hasChat) {
-            m.add(0, 7, 6, LocaleController.getString(R.string.ShowInChat));
+            labels.add(LocaleController.getString(R.string.ShowInChat)); ids.add(7);
         }
-        m.add(0, 8, 7, LocaleController.getString(R.string.LagramMusicAmbientLight) + (ambientOn ? " ✓" : ""));
-        m.add(0, 9, 8, LocaleController.getString(R.string.LagramMusicPlaylists));
+        labels.add(LocaleController.getString(R.string.LagramMusicAmbientLight) + (ambientOn ? " ✓" : "")); ids.add(8);
+        labels.add(LocaleController.getString(R.string.LagramMusicPlaylists)); ids.add(9);
 
-        menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1:
-                    MargyPlayerLauncher.actionForward(getContext(), hostFragment, track, mo);
-                    return true;
-                case 2:
-                    MargyPlayerLauncher.actionAddToProfile(getContext(), mo);
-                    return true;
-                case 3:
-                    MargyPlayerLauncher.actionSaveToSavedMessages(getContext(), mo);
-                    return true;
-                case 4:
-                    MargyPlayerLauncher.actionSaveToMusicFolder(getContext(), mo);
-                    return true;
-                case 5:
-                    MargyPlayerLauncher.actionShare(getContext(), track, mo);
-                    return true;
-                case 6:
-                    MargyPlayerLauncher.actionChromecast(getContext());
-                    return true;
-                case 7:
-                    dismiss();
-                    if (track != null) {
-                        MargyPlayerLauncher.openInChat(getContext(), hostFragment, track.dialogId, track.messageId);
+        String dlgTitle = (track != null && !TextUtils.isEmpty(track.title))
+                ? track.title
+                : LocaleController.getString(R.string.LagramTabMusic);
+        new AlertDialog.Builder(getContext())
+                .setTitle(dlgTitle)
+                .setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+                    if (which < 0 || which >= ids.size()) return;
+                    switch (ids.get(which)) {
+                        case 1:
+                            MargyPlayerLauncher.actionForward(getContext(), hostFragment, track, mo);
+                            break;
+                        case 2:
+                            MargyPlayerLauncher.actionAddToProfile(getContext(), mo);
+                            break;
+                        case 3:
+                            MargyPlayerLauncher.actionSaveToSavedMessages(getContext(), mo);
+                            break;
+                        case 4:
+                            MargyPlayerLauncher.actionSaveToMusicFolder(getContext(), mo);
+                            break;
+                        case 5:
+                            MargyPlayerLauncher.actionShare(getContext(), track, mo);
+                            break;
+                        case 6:
+                            MargyPlayerLauncher.actionChromecast(getContext());
+                            break;
+                        case 7:
+                            dismiss();
+                            if (track != null) {
+                                MargyPlayerLauncher.openInChat(getContext(), hostFragment, track.dialogId, track.messageId);
+                            }
+                            break;
+                        case 8:
+                            boolean nextAmbient = !LagramConfig.isMusicAmbientLightEnabled();
+                            LagramConfig.setMusicAmbientLightEnabled(nextAmbient);
+                            if (ambientView != null) {
+                                ambientView.setAmbientEnabled(nextAmbient);
+                            }
+                            applyLagramTheme();
+                            break;
+                        case 9:
+                            if (track != null) {
+                                MargyPlayerLauncher.showAddToPlaylistBottomSheet(getContext(), store, track, null);
+                            }
+                            break;
                     }
-                    return true;
-                case 8:
-                    boolean nextAmbient = !LagramConfig.isMusicAmbientLightEnabled();
-                    LagramConfig.setMusicAmbientLightEnabled(nextAmbient);
-                    if (ambientView != null) {
-                        ambientView.setAmbientEnabled(nextAmbient);
-                    }
-                    applyLagramTheme();
-                    return true;
-                case 9:
-                    if (track != null) {
-                        MargyPlayerLauncher.showAddToPlaylistBottomSheet(getContext(), store, track, null);
-                    }
-                    return true;
-                default:
-                    return false;
-            }
-        });
-        menu.show();
+                })
+                .show();
     }
 
     private void applyLagramTheme() {
@@ -889,11 +889,30 @@ public class MargyFullPlayerDialog extends Dialog implements NotificationCenter.
         seekBar.setDuration(dur);
         seekBar.setProgress(prog);
         seekBar.setPlaying(playing);
+        int activeOrbInk = pearlV4Style
+                ? accentColor
+                : LagramMaterial3Expressive.SHARED.onPrimaryContainer(darkMode);
         if (lastPlayingState == null || lastPlayingState.booleanValue() != playing) {
+            boolean animateState = lastPlayingState != null;
             lastPlayingState = playing;
-            playBtn.setIcon(MargyMusicIcons.create(
-                    playing ? MargyMusicIcons.ICON_PAUSE : MargyMusicIcons.ICON_PLAY, onAccentColor));
-            playBtn.setShape(playing ? 0.30f : 0.50f, 0.22f, true);
+            playBtn.setIconAnimated(MargyMusicIcons.create(
+                    playing ? MargyMusicIcons.ICON_PAUSE : MargyMusicIcons.ICON_PLAY, onAccentColor), animateState);
+            playBtn.setShape(playing ? 0.30f : 0.50f, 0.24f, animateState);
+            if (coverFrame != null) {
+                float targetCoverScale = playing ? 1.0f : 0.90f;
+                coverFrame.animate().cancel();
+                if (animateState) {
+                    coverFrame.animate()
+                            .scaleX(targetCoverScale)
+                            .scaleY(targetCoverScale)
+                            .setDuration(260L)
+                            .setInterpolator(LagramMaterial3Expressive.EMPHASIZED_DECELERATE)
+                            .start();
+                } else {
+                    coverFrame.setScaleX(targetCoverScale);
+                    coverFrame.setScaleY(targetCoverScale);
+                }
+            }
         }
 
         boolean liked = store.isLiked(cur);
@@ -902,7 +921,7 @@ public class MargyFullPlayerDialog extends Dialog implements NotificationCenter.
             likeOrbBg.setActive(liked);
             likeBtn.setImageDrawable(MargyMusicIcons.create(
                     liked ? MargyMusicIcons.ICON_HEART_FILL : MargyMusicIcons.ICON_HEART_OUTLINE,
-                    liked ? accentColor : orbIconInk));
+                    liked ? activeOrbInk : orbIconInk));
         }
 
         boolean shuf = host.isShuffleEnabled();
@@ -910,7 +929,7 @@ public class MargyFullPlayerDialog extends Dialog implements NotificationCenter.
             lastShuffleState = shuf;
             shuffleOrbBg.setActive(shuf);
             shuffleBtn.setImageDrawable(MargyMusicIcons.create(
-                    MargyMusicIcons.ICON_SHUFFLE, shuf ? accentColor : orbIconInk));
+                    MargyMusicIcons.ICON_SHUFFLE, shuf ? activeOrbInk : orbIconInk));
         }
 
         int rep = host.getRepeatMode();
@@ -918,7 +937,7 @@ public class MargyFullPlayerDialog extends Dialog implements NotificationCenter.
             lastRepeatState = rep;
             repeatOrbBg.setActive(rep > 0);
             int repIcon = rep == 2 ? MargyMusicIcons.ICON_REPEAT_ONE : MargyMusicIcons.ICON_REPEAT;
-            repeatBtn.setImageDrawable(MargyMusicIcons.create(repIcon, rep > 0 ? accentColor : orbIconInk));
+            repeatBtn.setImageDrawable(MargyMusicIcons.create(repIcon, rep > 0 ? activeOrbInk : orbIconInk));
         }
 
         if (centerMode == MODE_LYRICS && currentLyrics != null && currentLyrics.synced) {
@@ -938,7 +957,7 @@ public class MargyFullPlayerDialog extends Dialog implements NotificationCenter.
         loading.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
         lyricsContainer.addView(loading);
 
-        lyricsEngine.fetch(track.artist, track.title, track.durationSec, lyrics -> {
+        lyricsEngine.fetch(track.title, track.artist, track.durationSec, lyrics -> {
             if (lastTrack == null || !track.key().equals(lastTrack.key())) return;
             currentLyrics = lyrics;
             renderLyrics();
