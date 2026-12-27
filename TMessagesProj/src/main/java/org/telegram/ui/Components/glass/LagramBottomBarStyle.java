@@ -17,7 +17,6 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.LagramConfig;
-import org.telegram.ui.ActionBar.Theme;
 
 /**
  * Shared native visual style helper for Lagram's 3 SkyGram/Expressive bottom bar dock styles:
@@ -79,8 +78,8 @@ public final class LagramBottomBarStyle {
             0xFFD8C5FF, 0x73FFFFFF,
             0xFFBFA6F5, 0xFF4A3D72, 0xFF3D3354,
             0xFFCDB8FF, 0xFF4E3F78, 0x59FFFFFF,
-            0xFF463F57, 0xFF9C91B8, 0x18FFFFFF,
-            0xFF8C76B8, 0xFF241C36, 0x38FFFFFF,
+            0xFF463F57, 0xFFC2B7DB, 0x18FFFFFF,
+            0xFF9680C2, 0xFF1A132B, 0x38FFFFFF,
             0xFF5C4B8A, 0xFFF4EEFF
     );
 
@@ -88,7 +87,7 @@ public final class LagramBottomBarStyle {
             0xFF232030, 0x1EFFFFFF,
             0xFF463D66, 0xFFECE4FF, 0xFF9389B0,
             0xFFCDB8FF, 0xFF4E3F78, 0x59FFFFFF,
-            0xFF463F57, 0xFF9C91B8, 0x18FFFFFF,
+            0xFF463F57, 0xFFC2B7DB, 0x18FFFFFF,
             0xFF393252, 0xFFECE4FF, 0x26FFFFFF,
             0xFF8E7AD6, 0xFF1A142B
     );
@@ -97,7 +96,7 @@ public final class LagramBottomBarStyle {
             0xFF1D242E, 0x1FFFFFFF,
             0xFF3F4C5E, 0xFFE9F0F8, 0xFF8795A8,
             0xFF465870, 0xFFF1F5FB, 0x33FFFFFF,
-            0xFF242D3A, 0xFF8293A8, 0x18FFFFFF,
+            0xFF242D3A, 0xFF9AB0C7, 0x18FFFFFF,
             0xFF2C3747, 0xFFDCE6F2, 0x24FFFFFF,
             0xFF8CA0BA, 0xFF18202B
     );
@@ -107,7 +106,7 @@ public final class LagramBottomBarStyle {
             0xFF9FC0FF, 0xFF1B3A70, 0xFF254273,
             0xFFA6C6FF, 0xFF183466, 0x60FFFFFF,
             0xFF23324D, 0xFF8AA9DB, 0x1CFFFFFF,
-            0xFF4D7AD6, 0xFFFFFFFF, 0x44FFFFFF,
+            0xFF3B67C4, 0xFFFFFFFF, 0x44FFFFFF,
             0xFF2B58B0, 0xFFFFFFFF
     );
 
@@ -125,7 +124,7 @@ public final class LagramBottomBarStyle {
             0xFF92DFB7, 0xFF12422B, 0xFF1D4F37,
             0xFF9AE3BD, 0xFF103B26, 0x59FFFFFF,
             0xFF1B3629, 0xFF7AC09E, 0x18FFFFFF,
-            0xFF348C60, 0xFFFFFFFF, 0x42FFFFFF,
+            0xFF267A50, 0xFFFFFFFF, 0x42FFFFFF,
             0xFF1C6B45, 0xFFFFFFFF
     );
 
@@ -143,7 +142,7 @@ public final class LagramBottomBarStyle {
             0xFFFFA6BA, 0xFF69192B, 0xFF6E2334,
             0xFFFFB0C2, 0xFF5C1425, 0x59FFFFFF,
             0xFF3D222A, 0xFFC98C9D, 0x18FFFFFF,
-            0xFFC9536E, 0xFFFFFFFF, 0x42FFFFFF,
+            0xFFB83E5A, 0xFFFFFFFF, 0x42FFFFFF,
             0xFF9E2A45, 0xFFFFFFFF
     );
 

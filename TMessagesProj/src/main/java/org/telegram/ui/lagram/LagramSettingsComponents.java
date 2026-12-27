@@ -2589,10 +2589,14 @@ public final class LagramSettingsComponents {
             final boolean showSearchOrb = LagramConfig.mainTabsSearchOrb;
             searchOrbPreview.setVisibility(showSearchOrb ? VISIBLE : GONE);
             final boolean dense = visibleCount >= 6 || (showSearchOrb && visibleCount >= 5);
+            final boolean customDock = org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive();
             for (int i = 0; i < capsuleRow.getChildCount(); i++) {
                 View child = capsuleRow.getChildAt(i);
                 if (child instanceof GlassTabView) {
                     ((GlassTabView) child).applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
+                    if (customDock) {
+                        child.invalidate();
+                    }
                 }
             }
             if (settingsTab != null) {

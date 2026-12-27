@@ -386,7 +386,8 @@ public class ProfileMusicView extends View {
             final float strokeW = Math.max(1f, dpf2(1f));
             pillRimPaint.setStyle(Paint.Style.STROKE);
             pillRimPaint.setStrokeWidth(strokeW);
-            pillRimPaint.setColor(0x00FFFFFF | (Math.round(0x28 * alpha) << 24));
+            final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
+            pillRimPaint.setColor(0x00FFFFFF | (Math.round(0x28 * clampedAlpha) << 24));
             canvas.drawRoundRect(
                 rect.left + strokeW * 0.5f,
                 rect.top + strokeW * 0.5f,

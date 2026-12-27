@@ -1353,8 +1353,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         } else if (id == NotificationCenter.needSetDayNightTheme) {
             clearAllHiddenFragments();
         } else if (id == NotificationCenter.mainUserInfoChanged) {
-            if (tabs != null && tabs[INDEX_PROFILE] != null) {
-                tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
+            if (tabs != null) {
+                if (tabs[INDEX_PROFILE] != null) {
+                    tabs[INDEX_PROFILE].updateUserAvatar(currentAccount);
+                }
+                if (tabs[INDEX_SETTINGS] != null) {
+                    tabs[INDEX_SETTINGS].updateUserAvatar(currentAccount);
+                }
             }
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
@@ -1740,17 +1745,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (searchOrbIcon != null && lastSearchOrbIconColor != iconColor) {
             lastSearchOrbIconColor = iconColor;
-            searchOrbIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(iconColor, android.graphics.PorterDuff.Mode.MULTIPLY));
+            searchOrbIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(iconColor, android.graphics.PorterDuff.Mode.SRC_IN));
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             final boolean isSquircle = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
-            final Object expectedTag = isSquircle ? "squircle" : "circle";
+            final int squircleR = LagramConfig.mainTabsInnerCornerDp + 5;
+            final Object expectedTag = isSquircle ? ("squircle_" + squircleR) : "circle";
             if (searchOrbButton.getForeground() == null || !expectedTag.equals(searchOrbButton.getTag())) {
                 searchOrbButton.setTag(expectedTag);
-                searchOrbButton.setForeground(Theme.createSelectorDrawable(
-                        getThemedColor(Theme.key_listSelector),
-                        isSquircle ? Theme.RIPPLE_MASK_ROUNDRECT_6DP : Theme.RIPPLE_MASK_CIRCLE_AUTO
-                ));
+                searchOrbButton.setForeground(isSquircle
+                        ? Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), squircleR, squircleR)
+                        : Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_AUTO)
+                );
             }
         }
     }

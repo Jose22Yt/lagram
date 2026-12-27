@@ -2900,7 +2900,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
         if ((isPlaying && canAnimate) || Math.abs(miniWavyRingAmpFactor - targetAmp) > 0.005f) {
             postInvalidateOnAnimation();
-        } else if (!isPlaying) {
+        } else {
             miniWavyRingLastFrameMs = 0L;
         }
     }
@@ -2931,6 +2931,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         setTopPadding(topPadding);
         if (visibility != View.VISIBLE) {
             audioWaveLastFrameMs = 0L;
+            miniWavyRingLastFrameMs = 0L;
         }
         if (visibility == View.GONE) {
             wasDraw = false;

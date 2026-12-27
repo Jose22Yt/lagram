@@ -441,7 +441,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         return cachedPillGradient;
     }
 
-    private static final RectF tmpRectF = new RectF();
+    private final RectF tmpRectF = new RectF();
 
     private boolean hasGestureSelectedOverride;
     private float gestureSelectedOverride;
@@ -480,22 +480,26 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, colorSelected, isDark);
             final float tabAlpha = MathUtils.clamp(attachScale, 0f, 1f);
             if (LagramBottomBarStyle.isSegmentedSquircle()) {
-                boolean isFirst = true;
-                boolean isLast = true;
                 if (getParent() instanceof android.view.ViewGroup) {
                     android.view.ViewGroup p = (android.view.ViewGroup) getParent();
-                    int firstIdx = -1, lastIdx = -1, selfIdx = -1;
-                    for (int i = 0, n = p.getChildCount(); i < n; i++) {
-                        View c = p.getChildAt(i);
-                        if (c.getVisibility() == VISIBLE && c.getWidth() > 0) {
-                            if (firstIdx == -1) firstIdx = i;
-                            lastIdx = i;
+                    final int childCount = p.getChildCount();
+                    if (childCount != m3CachedParentCount) {
+                        m3CachedParentCount = childCount;
+                        int firstIdx = -1, lastIdx = -1, selfIdx = -1;
+                        for (int i = 0; i < childCount; i++) {
+                            View c = p.getChildAt(i);
+                            if (c.getVisibility() == VISIBLE) {
+                                if (firstIdx == -1) firstIdx = i;
+                                lastIdx = i;
+                            }
+                            if (c == this) selfIdx = i;
                         }
-                        if (c == this) selfIdx = i;
+                        m3CachedIsFirst = (selfIdx == firstIdx);
+                        m3CachedIsLast = (selfIdx == lastIdx);
                     }
-                    isFirst = (selfIdx == firstIdx);
-                    isLast = (selfIdx == lastIdx);
                 }
+                final boolean isFirst = m3CachedIsFirst;
+                final boolean isLast = m3CachedIsLast;
                 final float gapX = dp(LagramConfig.mainTabsItemGapDp) * 0.5f;
                 final float gapY = dpf2(3f);
                 tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
@@ -1086,7 +1090,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             return;
         }
         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
-        AvatarDrawable avatarDrawable = new AvatarDrawable(user);
+        if (avatarDrawable == null) {
+            avatarDrawable = new AvatarDrawable();
+        }
+        avatarDrawable.setInfo(currentAccount, user);
+        backupImageView.getImageReceiver().setCurrentAccount(currentAccount);
         backupImageView.setForUserOrChat(user, avatarDrawable);
     }
 
@@ -1120,7 +1128,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float clamped = Math.max(0f, Math.min(1f, sel));
         backupImageView.setAlpha(clamped > 0.02f ? clamped : 0f);
         imageView.setAlpha(clamped > 0.02f ? (1f - clamped) : 1f);
-        if (imageView.getWidth() > 0) {
+        if (imageView.getWidth() > 0 && backupImageView.getWidth() > 0) {
+            final float targetX = imageView.getX() + (imageView.getWidth() - backupImageView.getWidth()) * 0.5f;
+            final float targetY = imageView.getY() + (imageView.getHeight() - backupImageView.getHeight()) * 0.5f;
+            backupImageView.setTranslationX(targetX - backupImageView.getLeft());
+            backupImageView.setTranslationY(targetY - backupImageView.getTop());
+        } else {
             backupImageView.setTranslationX(imageView.getTranslationX());
             backupImageView.setTranslationY(imageView.getTranslationY());
         }

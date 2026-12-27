@@ -521,12 +521,12 @@ public final class LagramConfig {
                 mainTabsBarGlass = false;
                 mainTabsPillGlass = false;
                 mainTabsPillAccentTint = true;
-        mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
-        mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
-        mainTabsSettingsAvatar = true;
-        mainTabsInnerCornerDp = 7;
-        mainTabsItemGapDp = 4;
-        mainTabsBottomMarginDp = 16;
+                mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+                mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
+                mainTabsSettingsAvatar = true;
+                mainTabsInnerCornerDp = 7;
+                mainTabsItemGapDp = 4;
+                mainTabsBottomMarginDp = 16;
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
                 folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
@@ -537,6 +537,12 @@ public final class LagramConfig {
                         .putBoolean("mainTabsBarGlass", mainTabsBarGlass)
                         .putBoolean("mainTabsPillGlass", mainTabsPillGlass)
                         .putBoolean("mainTabsPillAccentTint", mainTabsPillAccentTint)
+                        .putInt("mainTabsDockStyle", mainTabsDockStyle)
+                        .putInt("mainTabsDockPalette", mainTabsDockPalette)
+                        .putBoolean("mainTabsSettingsAvatar", mainTabsSettingsAvatar)
+                        .putInt("mainTabsInnerCornerDp", mainTabsInnerCornerDp)
+                        .putInt("mainTabsItemGapDp", mainTabsItemGapDp)
+                        .putInt("mainTabsBottomMarginDp", mainTabsBottomMarginDp)
                         .putInt("folderTabsIndicator", folderTabsIndicator)
                         .putInt("folderTabsPillShape", folderTabsPillShape)
                         .putInt("folderTabsContainer", folderTabsContainer)
@@ -1942,6 +1948,10 @@ public final class LagramConfig {
 
     public static void applyMainTabsPreset(int preset) {
         ensureLoaded();
+        if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) {
+            mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+            saveInt("mainTabsDockStyle", mainTabsDockStyle);
+        }
         switch (preset) {
             case MAIN_TABS_PRESET_M3_EXPRESSIVE:
                 mainTabsShowContacts = true;
@@ -2695,6 +2705,8 @@ public final class LagramConfig {
             if (obj.has("profileV2Enabled")) knownHits++;
             if (obj.has("chatHeaderStyle")) knownHits++;
             if (obj.has("mainTabsOrder")) knownHits++;
+            if (obj.has("mainTabsDockStyle")) knownHits++;
+            if (obj.has("mainTabsDockPalette")) knownHits++;
             if (obj.has("animationSpeed")) knownHits++;
             return knownHits >= 2;
         } catch (Exception ignored) {
@@ -3061,6 +3073,12 @@ public final class LagramConfig {
         mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
         mainTabsPillGlass = false;
         mainTabsPillAccentTint = true;
+        mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+        mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
+        mainTabsSettingsAvatar = true;
+        mainTabsInnerCornerDp = 7;
+        mainTabsItemGapDp = 4;
+        mainTabsBottomMarginDp = 16;
         folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
         folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
         folderTabsCounter = FOLDER_COUNTER_ACCENT;

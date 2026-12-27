@@ -179,7 +179,8 @@ public class ProfileBackdrop {
             sectionRimPaint.setStyle(Paint.Style.STROKE);
             sectionRimPaint.setStrokeWidth(strokeW);
             final int baseRimAlpha = dark ? 0x1E : 0x2A;
-            sectionRimPaint.setColor(0x00FFFFFF | (Math.round(baseRimAlpha * Math.min(1f, alpha)) << 24));
+            final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
+            sectionRimPaint.setColor(0x00FFFFFF | (Math.round(baseRimAlpha * clampedAlpha) << 24));
             sectionRimRect.set(rect);
             sectionRimRect.inset(strokeW * 0.5f, strokeW * 0.5f);
             sectionRimRadii[0] = sectionRimRadii[1] = topRadius;

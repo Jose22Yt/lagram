@@ -274,6 +274,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                         }
                 ));
             }
+            items.add(UItem.asShadow("Este diseño reemplaza la cápsula de PearlV4/M3E en la barra inferior. Elegir un preset clásico vuelve al modo Estándar."));
         }
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_BAR_PRESET,

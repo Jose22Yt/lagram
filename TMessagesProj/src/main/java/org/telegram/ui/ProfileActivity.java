@@ -13607,7 +13607,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (v instanceof AboutLinkCell) {
                 ((AboutLinkCell) v).setCardBackgroundColorOverride(effectiveCardColor);
             } else if (v instanceof LagramProfileMusicCardCell && topView != null) {
-                ((LagramProfileMusicCardCell) v).setProfileColors(topView.color1, topView.color2);
+                final boolean hasPeerTint = topView.hasColorById && (topView.color1 != 0 || topView.color2 != 0);
+                ((LagramProfileMusicCardCell) v).setProfileColors(hasPeerTint ? topView.color1 : 0, hasPeerTint ? topView.color2 : 0);
             }
         });
         if (fragmentView != null) {
@@ -14513,6 +14514,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             handleProfileMusicClick(true);
                         }
                     });
+                    musicCardCell.setTag(RecyclerListView.TAG_NOT_SECTION);
                     view = musicCardCell;
                     break;
                 }
@@ -15373,7 +15375,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_MUSIC: {
                     LagramProfileMusicCardCell musicCardCell = (LagramProfileMusicCardCell) holder.itemView;
                     if (topView != null) {
-                        musicCardCell.setProfileColors(topView.color1, topView.color2);
+                        final boolean hasPeerTint = topView.hasColorById && (topView.color1 != 0 || topView.color2 != 0);
+                        musicCardCell.setProfileColors(hasPeerTint ? topView.color1 : 0, hasPeerTint ? topView.color2 : 0);
                     }
                     musicCardCell.setMusicDocument(currentAccount, userInfo != null ? userInfo.saved_music : null);
                     break;
@@ -15508,7 +15511,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             int type = holder.getItemViewType();
             return type != VIEW_TYPE_HEADER && type != VIEW_TYPE_DIVIDER && type != VIEW_TYPE_SHADOW &&
                     type != VIEW_TYPE_EMPTY && type != VIEW_TYPE_EMPTY2 && type != VIEW_TYPE_HEADER_EMPTY && type != VIEW_TYPE_BOTTOM_PADDING && type != VIEW_TYPE_SHARED_MEDIA &&
-                    type != 9 && type != 10 && type != VIEW_TYPE_BOT_APP && type != VIEW_TYPE_TEXT2; // These are legacy ones, left for compatibility
+                    type != 9 && type != 10 && type != VIEW_TYPE_BOT_APP && type != VIEW_TYPE_MUSIC && type != VIEW_TYPE_TEXT2; // These are legacy ones, left for compatibility
         }
 
         @Override

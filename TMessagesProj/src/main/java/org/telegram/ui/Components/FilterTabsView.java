@@ -635,7 +635,7 @@ public class FilterTabsView extends FrameLayout {
                 final float chipH = Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)));
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 final float chipR = isDefaultSolidFolderPill
-                        ? resolveLagramPillRadius(chipH, false)
+                        ? AndroidUtilities.lerp(resolveLagramPillRadius(chipH, false), resolveLagramPillRadius(chipH, true), lagramActiveProgress)
                         : AndroidUtilities.lerp(dp(10), chipH * 0.5f, lagramActiveProgress);
                 final float idleAlpha = 1f - lagramActiveProgress;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
@@ -672,8 +672,10 @@ public class FilterTabsView extends FrameLayout {
             final int idleTabInk;
             if (!isM3Active && !isPearlFolder) {
                 if (isDefaultSolidFolderPill) {
-                    final int pillAccentColor = Theme.getColor(tabLineColorKey, resourcesProvider);
-                    activeTabInk = ColorUtils.calculateLuminance(pillAccentColor) > 0.52 ? 0xFF0F172A : Color.WHITE;
+                    final int pillAccentColor = Theme.getColor(tabLineColorKey, resourcesProvider) | 0xFF000000;
+                    activeTabInk = ColorUtils.calculateContrast(Color.WHITE, pillAccentColor)
+                            >= ColorUtils.calculateContrast(0xFF0F172A, pillAccentColor)
+                            ? Color.WHITE : 0xFF0F172A;
                 } else {
                     activeTabInk = LagramGraphite.ink(isDarkM3);
                 }
@@ -2233,7 +2235,7 @@ public class FilterTabsView extends FrameLayout {
             final boolean isM3ConnectedDraw = (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                     || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
                     && indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE;
-            if (!isLagramFilledPillIndicator(indModeDraw)) {
+            if (indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE) {
                 drawLagramInactivePills(canvas);
             }
             if (drawSelectorBehind && !isM3ConnectedDraw) {

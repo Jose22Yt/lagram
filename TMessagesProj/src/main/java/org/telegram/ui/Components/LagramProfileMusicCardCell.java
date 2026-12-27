@@ -217,6 +217,8 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
             coverImage.clearImage();
             titleText = new Text("", 14.5f, AndroidUtilities.bold());
             artistText = new Text("", 12f);
+            lastTimeLabel = "";
+            timeText = new Text("", 10.5f, AndroidUtilities.bold());
             updatePlaybackState();
             invalidate();
             return;
@@ -310,6 +312,9 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         attachedToWindow = false;
+        trackingPlayPress = false;
+        playBounce.setPressed(false);
+        cardBounce.setPressed(false);
         unregisterObservers();
         backdropImage.onDetachedFromWindow();
         coverImage.onDetachedFromWindow();
@@ -317,11 +322,19 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (account != currentAccount) {
+        if (!attachedToWindow || account != currentAccount) {
             return;
         }
+        final boolean prevPlaying = isPlayingThis;
+        final boolean prevCurrent = isCurrentTrack;
+        final float prevProg = currentProgress;
+        final String prevTime = lastTimeLabel;
         updatePlaybackState();
-        invalidate();
+        if (isPlayingThis != prevPlaying || isCurrentTrack != prevCurrent
+                || Math.abs(currentProgress - prevProg) > 0.001f
+                || !TextUtils.equals(lastTimeLabel, prevTime)) {
+            invalidate();
+        }
     }
 
     private void updatePlaybackState() {
@@ -628,7 +641,7 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
 
         canvas.restore(); // end cardScale
 
-        if (isPlayingThis) {
+        if (isPlayingThis && attachedToWindow && getWindowVisibility() == VISIBLE) {
             postInvalidateOnAnimation();
         }
     }
