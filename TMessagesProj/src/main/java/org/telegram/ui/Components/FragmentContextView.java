@@ -415,7 +415,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         playButton = new ImageView(context);
         playButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(playButton, Theme.key_inappPlayerPlayPause, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-        playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(16));
+        playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(13));
         playButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerPlayPause) & 0x19ffffff, 1, dp(14)));
         addView(playButton, LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT));
         playButton.setOnClickListener(v -> {
@@ -2663,10 +2663,22 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private final Path audioWavePath = new Path();
     private float audioWavePhase;
     private long audioWaveLastFrameMs;
+    private final Path miniWavyRingPath = new Path();
+    private final Paint miniWavyRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint miniWavyTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF miniWavyTrackRect = new RectF();
+    private float miniWavyRingPhase;
+    private float miniWavyRingAmpFactor;
+    private long miniWavyRingLastFrameMs;
     {
         audioWavePaint.setStyle(Paint.Style.STROKE);
         audioWavePaint.setStrokeCap(Paint.Cap.ROUND);
         audioWavePaint.setStrokeJoin(Paint.Join.ROUND);
+        miniWavyRingPaint.setStyle(Paint.Style.STROKE);
+        miniWavyRingPaint.setStrokeCap(Paint.Cap.ROUND);
+        miniWavyRingPaint.setStrokeJoin(Paint.Join.ROUND);
+        miniWavyTrackPaint.setStyle(Paint.Style.STROKE);
+        miniWavyTrackPaint.setStrokeCap(Paint.Cap.ROUND);
     }
 
     @Override
@@ -2674,6 +2686,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         super.onWindowVisibilityChanged(visibility);
         if (visibility != VISIBLE) {
             audioWaveLastFrameMs = 0L;
+            miniWavyRingLastFrameMs = 0L;
         } else if (currentStyle == STYLE_AUDIO_PLAYER && isShown()) {
             invalidate();
         }
@@ -2710,6 +2723,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (currentStyle == STYLE_AUDIO_PLAYER) {
             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
             if (playingMessageObject != null) {
+                drawMiniPlayerWavyRing(canvas, playingMessageObject);
                 final float left = -dpf2(1);
                 final float right = getMeasuredWidth() + dpf2(1);
                 final float p = lerp(left, right, playingMessageObject.audioProgress);
@@ -2764,9 +2778,115 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 }
             } else {
                 audioWaveLastFrameMs = 0L;
+                miniWavyRingLastFrameMs = 0L;
+                miniWavyRingAmpFactor = 0f;
             }
         }
         wasDraw = true;
+    }
+
+    private void drawMiniPlayerWavyRing(@NonNull Canvas canvas, @NonNull MessageObject playingMessageObject) {
+        if (playButton == null || playButton.getVisibility() != VISIBLE || playButton.getAlpha() <= 0.01f) {
+            miniWavyRingLastFrameMs = 0L;
+            return;
+        }
+        if (!LagramConfig.isWavyMusicSeekBarEnabled()) {
+            miniWavyRingLastFrameMs = 0L;
+            return;
+        }
+        final float btnAlpha = playButton.getAlpha();
+        final float cx = playButton.getLeft() + playButton.getTranslationX() + playButton.getWidth() * 0.5f;
+        final float cy = playButton.getTop() + playButton.getTranslationY() + playButton.getHeight() * 0.5f;
+        final float strokeW = dpf2(2.15f);
+        final float baseR = dpf2(13.2f);
+        final float maxAmp = dpf2(1.35f);
+
+        final boolean isPlaying = !MediaController.getInstance().isMessagePaused();
+        final boolean canAnimate = !LagramThermalController.isHot()
+                && MargeletWavyArc.isSystemAnimationsEnabled()
+                && isAttachedToWindow()
+                && isShown()
+                && getWindowVisibility() == VISIBLE;
+
+        final long now = SystemClock.uptimeMillis();
+        final float dtSec = miniWavyRingLastFrameMs == 0L ? 0f : Math.min(0.05f, Math.max(0f, (now - miniWavyRingLastFrameMs) / 1000f));
+        miniWavyRingLastFrameMs = now;
+
+        final float targetAmp = (isPlaying && canAnimate) ? 1f : 0f;
+        if (miniWavyRingAmpFactor < targetAmp) {
+            miniWavyRingAmpFactor = Math.min(targetAmp, miniWavyRingAmpFactor + dtSec * 4.8f);
+        } else if (miniWavyRingAmpFactor > targetAmp) {
+            miniWavyRingAmpFactor = Math.max(targetAmp, miniWavyRingAmpFactor - dtSec * 4.8f);
+        }
+
+        final float twoPi = (float) (Math.PI * 2.0);
+        if (isPlaying && canAnimate) {
+            miniWavyRingPhase += dtSec * 2.4f;
+            if (miniWavyRingPhase >= twoPi) {
+                miniWavyRingPhase -= twoPi;
+            }
+        }
+
+        final int baseColor = getThemedColor(Theme.key_inappPlayerPlayPause);
+        final int activeColor = ColorUtils.setAlphaComponent(baseColor, Math.round(Color.alpha(baseColor) * btnAlpha));
+        final int trackColor = ColorUtils.setAlphaComponent(baseColor, Math.round(68 * btnAlpha));
+
+        miniWavyRingPaint.setStrokeWidth(strokeW);
+        miniWavyRingPaint.setColor(activeColor);
+        miniWavyTrackPaint.setStrokeWidth(strokeW);
+        miniWavyTrackPaint.setColor(trackColor);
+
+        final float progress = Utilities.clamp(playingMessageObject.audioProgress, 0f, 1f);
+        final float sweepDeg = progress * 360f;
+        final float startDeg = -90f;
+        final float gapDeg = 12f;
+
+        miniWavyTrackRect.set(cx - baseR, cy - baseR, cx + baseR, cy + baseR);
+
+        if (sweepDeg < 2f) {
+            canvas.drawCircle(cx, cy, baseR, miniWavyTrackPaint);
+        } else {
+            final float remSweep = 360f - sweepDeg - gapDeg * 2f;
+            if (remSweep > 2f) {
+                canvas.drawArc(miniWavyTrackRect, startDeg + sweepDeg + gapDeg, remSweep, false, miniWavyTrackPaint);
+            }
+
+            final float amp = maxAmp * miniWavyRingAmpFactor;
+            if (amp <= 0.04f) {
+                canvas.drawArc(miniWavyTrackRect, startDeg, sweepDeg, false, miniWavyRingPaint);
+            } else {
+                final int lobes = 9;
+                final int steps = Math.max(14, Math.round(sweepDeg / (LagramThermalController.isWarm() ? 5f : 3f)));
+                final boolean fullCircle = sweepDeg >= 359.5f;
+                final float degToRad = (float) (Math.PI / 180.0);
+
+                miniWavyRingPath.rewind();
+                for (int i = 0; i <= steps; i++) {
+                    final float t = i / (float) steps;
+                    final float deg = startDeg + sweepDeg * t;
+                    final float rad = deg * degToRad;
+                    final float edgeTaper = fullCircle ? 1f : Math.min(1f, Math.min(t, 1f - t) / 0.08f);
+                    final float r = baseR + amp * edgeTaper * (float) Math.sin(lobes * rad - miniWavyRingPhase);
+                    final float x = cx + r * (float) Math.cos(rad);
+                    final float y = cy + r * (float) Math.sin(rad);
+                    if (i == 0) {
+                        miniWavyRingPath.moveTo(x, y);
+                    } else {
+                        miniWavyRingPath.lineTo(x, y);
+                    }
+                }
+                if (fullCircle) {
+                    miniWavyRingPath.close();
+                }
+                canvas.drawPath(miniWavyRingPath, miniWavyRingPaint);
+            }
+        }
+
+        if ((isPlaying && canAnimate) || Math.abs(miniWavyRingAmpFactor - targetAmp) > 0.005f) {
+            postInvalidateOnAnimation();
+        } else if (!isPlaying) {
+            miniWavyRingLastFrameMs = 0L;
+        }
     }
 
     boolean drawOverlay;
