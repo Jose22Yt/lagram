@@ -14,6 +14,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramConfig;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
@@ -29,6 +30,27 @@ public class LagramChatHeaderTest {
     }
 
     @Test public void badgeUsesNeutralThemeColorsAndRemainsInsideBackPillAtEveryDensity() {
+        LagramConfig.ensureLoaded();
+        boolean pearl = LagramConfig.pearlV4StyleEnabled;
+        boolean material = LagramConfig.materialExpressiveStyleEnabled;
+        float previousDensity = AndroidUtilities.density;
+        try {
+            LagramConfig.pearlV4StyleEnabled = false;
+            LagramConfig.materialExpressiveStyleEnabled = false;
+            checkBadge(true);
+            LagramConfig.pearlV4StyleEnabled = true;
+            checkBadge(false);
+            LagramConfig.pearlV4StyleEnabled = false;
+            LagramConfig.materialExpressiveStyleEnabled = true;
+            checkBadge(false);
+        } finally {
+            LagramConfig.pearlV4StyleEnabled = pearl;
+            LagramConfig.materialExpressiveStyleEnabled = material;
+            AndroidUtilities.density = previousDensity;
+        }
+    }
+
+    private void checkBadge(boolean graphite) {
         for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
             AndroidUtilities.density = density;
             for (int count : new int[]{1, 9, 79, 999, Integer.MAX_VALUE}) {
@@ -38,7 +60,7 @@ public class LagramChatHeaderTest {
                 for (boolean dark : new boolean[]{false, true}) {
                     Bitmap bitmap = Bitmap.createBitmap(width, AndroidUtilities.dp(56), Bitmap.Config.ARGB_8888);
                     badge.draw(new Canvas(bitmap), AndroidUtilities.dpf2(28), dark, 1);
-                    // Interior away from glyphs: white in dark mode, theme unread counter (or 0xFF2481CC fallback) in light mode.
+                    // Sample inside the badge, away from the glyphs and antialiased corners.
                     int pixel = bitmap.getPixel(AndroidUtilities.dp(40), AndroidUtilities.dp(20));
                     int expectedLight = 0xFF2481CC;
                     try {
@@ -49,7 +71,9 @@ public class LagramChatHeaderTest {
                             }
                         }
                     } catch (Throwable ignored) {}
-                    assertEquals(dark ? Color.WHITE : expectedLight, pixel);
+                    int expected = graphite ? (dark ? 0xFFE6E7E9 : 0xFF37383A)
+                            : (dark ? Color.WHITE : expectedLight);
+                    assertEquals(expected, pixel);
                     for (int y = 0; y < bitmap.getHeight(); y++) {
                         assertEquals(0, Color.alpha(bitmap.getPixel(width - 1, y)));
                         assertEquals(0, Color.alpha(bitmap.getPixel(AndroidUtilities.dp(30), y)));
