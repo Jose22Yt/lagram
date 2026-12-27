@@ -33,6 +33,10 @@ public class ProfileBackdrop {
     private Canvas sectionsCanvas;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint sectionsPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint sectionRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path sectionRimPath = new android.graphics.Path();
+    private final float[] sectionRimRadii = new float[8];
+    private final RectF sectionRimRect = new RectF();
     private final RectF dst = new RectF();
     private final Matrix texelsMatrix = new Matrix();
     private final Matrix sectionsMatrix = new Matrix();
@@ -170,5 +174,21 @@ public class ProfileBackdrop {
         sectionsMatrix.postTranslate(-offsetX, -offsetY);
         sectionsSource.setMatrix(sectionsMatrix);
         sectionsSource.drawRoundRect(canvas, rect, topRadius, bottomRadius, alpha);
+        if (alpha > 0.01f && rect.width() > 2f && rect.height() > 2f) {
+            final float strokeW = Math.max(1f, org.telegram.messenger.AndroidUtilities.dpf2(1f));
+            sectionRimPaint.setStyle(Paint.Style.STROKE);
+            sectionRimPaint.setStrokeWidth(strokeW);
+            final int baseRimAlpha = dark ? 0x1E : 0x2A;
+            sectionRimPaint.setColor(0x00FFFFFF | (Math.round(baseRimAlpha * Math.min(1f, alpha)) << 24));
+            sectionRimRect.set(rect);
+            sectionRimRect.inset(strokeW * 0.5f, strokeW * 0.5f);
+            sectionRimRadii[0] = sectionRimRadii[1] = topRadius;
+            sectionRimRadii[2] = sectionRimRadii[3] = topRadius;
+            sectionRimRadii[4] = sectionRimRadii[5] = bottomRadius;
+            sectionRimRadii[6] = sectionRimRadii[7] = bottomRadius;
+            sectionRimPath.rewind();
+            sectionRimPath.addRoundRect(sectionRimRect, sectionRimRadii, android.graphics.Path.Direction.CW);
+            canvas.drawPath(sectionRimPath, sectionRimPaint);
+        }
     }
 }

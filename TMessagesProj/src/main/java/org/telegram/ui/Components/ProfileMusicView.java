@@ -73,6 +73,7 @@ public class ProfileMusicView extends View {
     }
 
     private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pillRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clipPath = new Path();
 
     private final ButtonBounce bounce = new ButtonBounce(this);
@@ -379,6 +380,22 @@ public class ProfileMusicView extends View {
                 shaderPaint.setAlpha((int) (0xFF * alpha));
                 canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, shaderPaint);
             }
+        }
+
+        if (alpha > 0.01f && rect.width() > 2f && rect.height() > 2f) {
+            final float strokeW = Math.max(1f, dpf2(1f));
+            pillRimPaint.setStyle(Paint.Style.STROKE);
+            pillRimPaint.setStrokeWidth(strokeW);
+            pillRimPaint.setColor(0x00FFFFFF | (Math.round(0x28 * alpha) << 24));
+            canvas.drawRoundRect(
+                rect.left + strokeW * 0.5f,
+                rect.top + strokeW * 0.5f,
+                rect.right - strokeW * 0.5f,
+                rect.bottom - strokeW * 0.5f,
+                rect.height() / 2f,
+                rect.height() / 2f,
+                pillRimPaint
+            );
         }
 
         clipPath.rewind();

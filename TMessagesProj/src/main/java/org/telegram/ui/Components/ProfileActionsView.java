@@ -432,9 +432,29 @@ public class ProfileActionsView extends View {
                 final float r = getRoundRadius();
                 final int prevColor = paint.getColor();
                 final int prevAlpha = paint.getAlpha();
-                paint.setColor(LagramGraphite.surface(isDarkM3));
-                paint.setAlpha(Math.round(255 * drawAlpha));
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                if (hasColorById && this.color != 0) {
+                    final int tonalBase = ColorUtils.blendARGB(
+                            this.color | 0xFF000000,
+                            isDarkM3 ? 0xFF0B101A : 0xFF141D2E,
+                            isDarkM3 ? 0.44f : 0.34f
+                    );
+                    final int fillAlpha = Math.round((isDarkM3 ? 168 : 148) * drawAlpha);
+                    paint.setColor(tonalBase);
+                    paint.setAlpha(fillAlpha);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                    final float strokeW = Math.max(1f, dpf2(1f));
+                    m3ConnectedPaint.setStyle(Paint.Style.STROKE);
+                    m3ConnectedPaint.setStrokeWidth(strokeW);
+                    m3ConnectedPaint.setColor(Color.WHITE);
+                    m3ConnectedPaint.setAlpha(Math.round(38 * drawAlpha));
+                    AndroidUtilities.rectTmp.inset(strokeW * 0.5f, strokeW * 0.5f);
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, m3ConnectedPaint);
+                    m3ConnectedPaint.setStyle(Paint.Style.FILL);
+                } else {
+                    paint.setColor(LagramGraphite.surface(isDarkM3));
+                    paint.setAlpha(Math.round(255 * drawAlpha));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                }
                 paint.setColor(prevColor);
                 paint.setAlpha(prevAlpha);
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
@@ -581,7 +601,7 @@ public class ProfileActionsView extends View {
             final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
             textColor = chipDark ? Color.WHITE : 0xFF1E293B;
         } else {
-            textColor = LagramGraphite.ink(isDarkM3);
+            textColor = (hasColorById && this.color != 0) ? Color.WHITE : LagramGraphite.ink(isDarkM3);
         }
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
