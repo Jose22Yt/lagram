@@ -309,7 +309,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
             drawCardPath(c, left, top, right, bottom, topR, bottomR, rowCardColor, child.getAlpha(),
                     cardPaint, cardPath, cardRect, radii);
-            if (child.getAlpha() > 0.05f) {
+            if (LagramConfig.isMaterialExpressiveEnabled() && child.getAlpha() > 0.05f) {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
                         c, cardRect, topR, bottomR, isDark, child.getAlpha());
             }

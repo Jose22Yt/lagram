@@ -59,16 +59,19 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
 
     @Override
     public int getOutlineColor() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         return isCompactGlass() ? Theme.getColor(compactOutlineKey, resourcesProvider) : 0;
     }
 
     @Override
     public float getOutlineWidth() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0f;
         return AndroidUtilities.dpf2(0.6f);
     }
 
     @Override
     public int getOutlineShadowColor() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         return isCompactGlass() ? Theme.getColor(Theme.key_chat_compact_glassHairline, resourcesProvider) : 0;
     }
 
@@ -100,6 +103,13 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     public void updateColors() {
         themeGeneration = ThemeBind.generation();
         effectGeneration = GlassEngine.getGlassSettingsGenerationId();
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            backgroundColor = isDark() ? 0xFF1C1C1C : 0xFFF2F4F7;
+            strokeColorTop = 0;
+            strokeColorBottom = 0;
+            shadowColor = 0;
+            return;
+        }
         final org.telegram.utils.glass.GlassSettings gs = GlassEngine.getCurrentGlassSettings();
         if (!gs.isBlurEnabled) {
             backgroundColor = org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark(), false);
@@ -123,6 +133,7 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     @Override
     public int getShadowColor() {
         checkThemeGeneration();
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         if (isCompactGlass()) {
             return Theme.getColor(Theme.key_chat_compact_glassShadow, resourcesProvider);
         }
@@ -138,6 +149,7 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     @Override
     public int getStrokeColorTop() {
         checkThemeGeneration();
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         if (hasCompactOutline()) return 0;
         return strokeColorTop;
     }
@@ -145,6 +157,7 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     @Override
     public int getStrokeColorBottom() {
         checkThemeGeneration();
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         if (hasCompactOutline()) return 0;
         return strokeColorBottom;
     }

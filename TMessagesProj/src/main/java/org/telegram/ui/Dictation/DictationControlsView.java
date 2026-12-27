@@ -143,12 +143,14 @@ public class DictationControlsView extends View {
         gemSheenPaint.setAlpha((int) (255 * a));
         canvas.drawCircle(cx, cy, r, gemSheenPaint);
         // rim light
-        gemMatrix.setScale(r, r);
-        gemMatrix.postTranslate(cx, cy);
-        gemRim.setLocalMatrix(gemMatrix);
-        gemRimPaint.setStrokeWidth(Math.max(1f, dpf2(.8f)));
-        gemRimPaint.setAlpha((int) (255 * a));
-        canvas.drawCircle(cx, cy, r - dpf2(.4f), gemRimPaint);
+        if (!org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            gemMatrix.setScale(r, r);
+            gemMatrix.postTranslate(cx, cy);
+            gemRim.setLocalMatrix(gemMatrix);
+            gemRimPaint.setStrokeWidth(Math.max(1f, dpf2(.8f)));
+            gemRimPaint.setAlpha((int) (255 * a));
+            canvas.drawCircle(cx, cy, r - dpf2(.4f), gemRimPaint);
+        }
     }
 
     public interface BubbleProvider {
@@ -256,6 +258,7 @@ public class DictationControlsView extends View {
         glintMatrix.setRotate(centerDeg - 70f);
         glintMatrix.postTranslate(cx, cy);
         glintShader.setLocalMatrix(glintMatrix);
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return;
         rimPaint.setShader(glintShader);
         rimPaint.setStyle(Paint.Style.STROKE);
         rimPaint.setStrokeCap(Paint.Cap.BUTT);
@@ -945,39 +948,54 @@ public class DictationControlsView extends View {
         }
         if (!dark) { // [DICT-STOP-DAY]
             final int fc = islandFill.getColor();
-            islandFill.setColor(0xC4FFFFFF);
-            islandFill.setAlpha((int) (0xC4 * a));
-            canvas.drawCircle(cx, cy, r, islandFill);
-            islandFill.setColor(fc);
-            final int rc = islandRim.getColor();
-            final float rw = islandRim.getStrokeWidth();
-            islandRim.setColor(0x17000000);
-            islandRim.setAlpha((int) (0x17 * a));
-            islandRim.setStrokeWidth(Math.max(1f, dpf2(.5f))); // [DICT-STOP-PILL] the pills' hairline, centred on the edge
-            canvas.drawCircle(cx, cy, r, islandRim);
-            islandRim.setStrokeWidth(rw);
-            islandRim.setColor(rc);
+            if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+                islandFill.setColor(0xFFF2F4F7);
+                islandFill.setAlpha(Math.round(255 * a));
+                canvas.drawCircle(cx, cy, r, islandFill);
+                islandFill.setColor(fc);
+            } else {
+                islandFill.setColor(0xC4FFFFFF);
+                islandFill.setAlpha((int) (0xC4 * a));
+                canvas.drawCircle(cx, cy, r, islandFill);
+                islandFill.setColor(fc);
+                final int rc = islandRim.getColor();
+                final float rw = islandRim.getStrokeWidth();
+                islandRim.setColor(0x17000000);
+                islandRim.setAlpha((int) (0x17 * a));
+                islandRim.setStrokeWidth(Math.max(1f, dpf2(.5f))); // [DICT-STOP-PILL] the pills' hairline, centred on the edge
+                canvas.drawCircle(cx, cy, r, islandRim);
+                islandRim.setStrokeWidth(rw);
+                islandRim.setColor(rc);
+            }
         }
         if (dark) {
-        final int fa = islandFill.getAlpha();
-        islandFill.setAlpha((int) (fa * a));
-        canvas.drawCircle(cx, cy, r, islandFill);
-        islandFill.setAlpha(fa);
-        GlassLight.drawReflection(canvas, cx - r, cy - r, cx + r, cy + r, r, dark, a * reflectK, reflectBoost);
-        // glass glints, not a contour: a stronger specular arc at the top and a softer one at the bottom, each fading toward
-        // the sides (gradient strokes); calm = crisp white, while the border glows they tint toward the border colour at
-        // that point, weighted by the field glow's current intensity (same curves as the border)
-        final float lit = Math.max(0f, Math.min(1f, reflectK));
-        int topC = 0xFFFFFFFF, botC = 0xFFFFFFFF;
-        if (lit > .01f && borderColorSource != null) {
-            getLocationInWindow(myLoc);
-            final int ct = borderColorSource.colorAtWindow(cx + myLoc[0], cy + myLoc[1] - r);
-            final int cb = borderColorSource.colorAtWindow(cx + myLoc[0], cy + myLoc[1] + r);
-            if (ct != 0) topC = androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF, lightBorderTone(ct), lit * (.8f + .2f * reflectBoost));
-            if (cb != 0) botC = androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF, lightBorderTone(cb), lit * (.8f + .2f * reflectBoost));
-        }
-        drawGlint(canvas, cx, cy, r - dpf2(.6f), -90f, topC, a * (dark ? .85f : .95f));
-        drawGlint(canvas, cx, cy, r - dpf2(.6f), 90f, botC, a * (dark ? .35f : .45f));
+            if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+                final int fc = islandFill.getColor();
+                islandFill.setColor(0xFF1C1C1C);
+                islandFill.setAlpha(Math.round(255 * a));
+                canvas.drawCircle(cx, cy, r, islandFill);
+                islandFill.setColor(fc);
+            } else {
+                final int fa = islandFill.getAlpha();
+                islandFill.setAlpha((int) (fa * a));
+                canvas.drawCircle(cx, cy, r, islandFill);
+                islandFill.setAlpha(fa);
+                GlassLight.drawReflection(canvas, cx - r, cy - r, cx + r, cy + r, r, dark, a * reflectK, reflectBoost);
+                // glass glints, not a contour: a stronger specular arc at the top and a softer one at the bottom, each fading toward
+                // the sides (gradient strokes); calm = crisp white, while the border glows they tint toward the border colour at
+                // that point, weighted by the field glow's current intensity (same curves as the border)
+                final float lit = Math.max(0f, Math.min(1f, reflectK));
+                int topC = 0xFFFFFFFF, botC = 0xFFFFFFFF;
+                if (lit > .01f && borderColorSource != null) {
+                    getLocationInWindow(myLoc);
+                    final int ct = borderColorSource.colorAtWindow(cx + myLoc[0], cy + myLoc[1] - r);
+                    final int cb = borderColorSource.colorAtWindow(cx + myLoc[0], cy + myLoc[1] + r);
+                    if (ct != 0) topC = androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF, lightBorderTone(ct), lit * (.8f + .2f * reflectBoost));
+                    if (cb != 0) botC = androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF, lightBorderTone(cb), lit * (.8f + .2f * reflectBoost));
+                }
+                drawGlint(canvas, cx, cy, r - dpf2(.6f), -90f, topC, a * (dark ? .85f : .95f));
+                drawGlint(canvas, cx, cy, r - dpf2(.6f), 90f, botC, a * (dark ? .35f : .45f));
+            }
         } // Night: the glass drop with its glints (unchanged)
         // ■ in the hold-state grey: scales + fades in during the second half of the flight
         // [DICT-STOP-OUT] on the way out the ■ is gone within the first ~40 % of the fold (it lingered as a dark spot)

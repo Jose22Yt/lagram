@@ -428,15 +428,13 @@ public class ProfileActionsView extends View {
             final float drawAlpha = action.getAlpha() * alphaFraction1;
             if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 final float r = getRoundRadius();
-                if (shaderPaint.getShader() != null) {
-                    shaderPaint.setAlpha(Math.round(255 * drawAlpha));
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, shaderPaint);
-                } else {
-                    final int prevAlpha = paint.getAlpha();
-                    paint.setAlpha(Math.round(prevAlpha * drawAlpha));
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
-                    paint.setAlpha(prevAlpha);
-                }
+                final int prevColor = paint.getColor();
+                final int prevAlpha = paint.getAlpha();
+                paint.setColor(isDarkM3 ? 0xFF1C1C1C : 0xFFF2F4F7);
+                paint.setAlpha(Math.round(255 * drawAlpha));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                paint.setColor(prevColor);
+                paint.setAlpha(prevAlpha);
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 if (glassFactory != null) {
                     final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
@@ -581,7 +579,7 @@ public class ProfileActionsView extends View {
             final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
             textColor = chipDark ? Color.WHITE : 0xFF1E293B;
         } else {
-            textColor = Color.WHITE;
+            textColor = isDarkM3 ? Color.WHITE : 0xFF1E293B;
         }
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
@@ -671,7 +669,7 @@ public class ProfileActionsView extends View {
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 loadInk = (isDarkM3 || overPhoto > 0.35f) ? Color.WHITE : 0xFF1E293B;
             } else {
-                loadInk = Color.WHITE;
+                loadInk = isDarkM3 ? Color.WHITE : 0xFF1E293B;
             }
             if (action.loadingDrawable == null) {
                 action.loadingDrawable = new LoadingDrawable();

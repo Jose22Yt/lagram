@@ -478,6 +478,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         } else {
             labFallbackBackgroundColor = 0;
         }
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            labFallbackBackgroundColor = 0;
+            if (Color.alpha(backgroundColor) > 0) {
+                final boolean isDarkSolid = labTheme != null ? labTheme.isDark() : isDarkGlassSurface();
+                backgroundColor = isDarkSolid ? 0xFF1C1C1C : 0xFFF2F4F7;
+            }
+            strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
+            outlineWidth = 0;
+            shadowColor = Color.TRANSPARENT;
+            setShadowParams(0f, 0f, 0f);
+        }
         rimFromColors = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.onColorsChanged();
@@ -648,7 +659,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void drawRim(Canvas canvas, float alpha) {
-        if (alpha <= 0.004f) {
+        if (alpha <= 0.004f || org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
             return;
         }
         if (rim == null && strokeColorTop == 0 && strokeColorBottom == 0 && (outlineColor == 0 || outlineWidth <= 0f)) {
@@ -1123,6 +1134,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean shouldHaveDisplayList() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            return false;
+        }
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return false;
         }
@@ -1139,6 +1153,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public boolean hasDisplayList() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            return true;
+        }
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !boundProps.hasArrow()) {
             return true;
         }
@@ -1153,6 +1170,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     public void updateDisplayList() {
         checkGlassSettings();
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            if (linkedDrawables != null) {
+                for (BlurredBackgroundDrawable linked : linkedDrawables) {
+                    if (linked != null && linked.getAlpha() > 0 && !linked.boundProps.boundsWithPadding.isEmpty()) {
+                        linked.updateDisplayList();
+                    }
+                }
+            }
+            return;
+        }
         if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && usesReferenceGlass()) {
             if (Build.VERSION.SDK_INT >= 31 && getGlassSettings().isBlurEnabled && glassSource != null
                     && !boundProps.boundsWithPadding.isEmpty()
@@ -1256,10 +1283,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
         final boolean isPearlV4Style = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-        if (!isM3EStyle && !isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        if (!isM3EStyle && !isPearlV4Style && !boundProps.body.isEmpty()) {
+            if (Color.alpha(backgroundColor) == 0) {
+                return;
+            }
             final boolean isDarkSolid = labTheme != null
                     ? labTheme.isDark()
-                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
+                    : isDarkGlassSurface();
             final int solidColor = isDarkSolid ? 0xFF1C1C1C : 0xFFF2F4F7;
             final int a = getAlpha();
             if (a > 0) {
@@ -1272,7 +1302,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     officialSolidPaint.setAlpha(a);
                 }
                 final float r0 = boundProps.radii[0];
-                if (r0 == boundProps.radii[1] && r0 == boundProps.radii[2] && r0 == boundProps.radii[3]
+                if (boundProps.hasArrow()) {
+                    canvas.drawPath(boundProps.path, officialSolidPaint);
+                } else if (r0 == boundProps.radii[1] && r0 == boundProps.radii[2] && r0 == boundProps.radii[3]
                         && r0 == boundProps.radii[4] && r0 == boundProps.radii[5]
                         && r0 == boundProps.radii[6] && r0 == boundProps.radii[7]) {
                     canvas.drawRoundRect(boundProps.body, r0, r0, officialSolidPaint);

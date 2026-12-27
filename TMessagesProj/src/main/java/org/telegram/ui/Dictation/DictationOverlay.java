@@ -584,16 +584,24 @@ public class DictationOverlay extends FrameLayout {
             glass.setAlpha((int) (255 * alpha));
             glass.draw(canvas);
         } else {
-            shadowPaint.setAlpha((int) (255 * alpha));
-            canvas.drawRoundRect(r, rad, rad, shadowPaint);
-            final int fa = fillPaint.getAlpha();
-            fillPaint.setAlpha((int) (fa * alpha));
-            canvas.drawRoundRect(r, rad, rad, fillPaint);
-            fillPaint.setAlpha(fa);
-            final int ra = rimPaint.getAlpha();
-            rimPaint.setAlpha((int) (ra * alpha));
-            canvas.drawRoundRect(r, rad, rad, rimPaint);
-            rimPaint.setAlpha(ra);
+            if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+                final int fc = fillPaint.getColor();
+                fillPaint.setColor(dark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                fillPaint.setAlpha(Math.round(255 * alpha));
+                canvas.drawRoundRect(r, rad, rad, fillPaint);
+                fillPaint.setColor(fc);
+            } else {
+                shadowPaint.setAlpha((int) (255 * alpha));
+                canvas.drawRoundRect(r, rad, rad, shadowPaint);
+                final int fa = fillPaint.getAlpha();
+                fillPaint.setAlpha((int) (fa * alpha));
+                canvas.drawRoundRect(r, rad, rad, fillPaint);
+                fillPaint.setAlpha(fa);
+                final int ra = rimPaint.getAlpha();
+                rimPaint.setAlpha((int) (ra * alpha));
+                canvas.drawRoundRect(r, rad, rad, rimPaint);
+                rimPaint.setAlpha(ra);
+            }
         }
     }
 

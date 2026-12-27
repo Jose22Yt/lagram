@@ -315,11 +315,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             return;
         }
         final boolean material = LagramConfig.isMaterialExpressiveEnabled();
+        final boolean isTelegramDefault = LagramConfig.isTelegramDefaultStyle();
         if (material) {
             pillGlass = false;
             if (pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS) {
                 pillStyle = LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
             }
+        } else if (isTelegramDefault) {
+            pillGlass = false;
         }
         final int resolvedAccent = !material && accentColor != 0 ? accentColor : m3.m3Accent(isDark);
         if (pillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
@@ -336,7 +339,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             fillPaint.setShader(null);
             fillPaint.setColor(Theme.multAlpha(resolvedAccent, (isDark ? 0.14f : 0.10f) * a));
             canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            if (strokePaint != null) {
+            if (strokePaint != null && !isTelegramDefault) {
                 strokePaint.setShader(null);
                 strokePaint.setStyle(Paint.Style.STROKE);
                 strokePaint.setStrokeWidth(dpf2(1.4f));
@@ -389,7 +392,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             if (pillGlass) {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
                         canvas, rect, radius, radius, pillAccentTint ? resolvedAccent : 0, isDark, a * 0.90f);
-            } else if (strokePaint != null) {
+            } else if (strokePaint != null && !isTelegramDefault) {
                 strokePaint.setShader(null);
                 strokePaint.setStyle(Paint.Style.STROKE);
                 strokePaint.setStrokeWidth(dpf2(1f));

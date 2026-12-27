@@ -156,7 +156,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
                             ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
-                            : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
+                            : (!isDark && iBlur3Background != null
+                                    ? 0xFF1E293B
+                                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider)));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
@@ -213,7 +215,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     ? m3.onPrimaryContainer(isDark)
                     : (isPearl
                             ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
-                            : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
+                            : (!isDark && iBlur3Background != null
+                                    ? 0xFF1E293B
+                                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider)));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;

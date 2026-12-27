@@ -2360,12 +2360,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                 dictFillPaint.setAlpha((int) (Color.alpha(accent) * fill));
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dictFillPaint);
             }
-            dictRimPaint.setStyle(Paint.Style.STROKE);
-            dictRimPaint.setStrokeWidth(dpf2(.66f));
-            dictRimPaint.setColor(darkUi ? 0x26FFFFFF : 0x1A000000);
-            dictRimPaint.setAlpha((int) (Color.alpha(dictRimPaint.getColor()) * (1f - fill)));
-            AndroidUtilities.rectTmp.inset(dpf2(.33f), dpf2(.33f));
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dictRimPaint);
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                dictRimPaint.setStyle(Paint.Style.STROKE);
+                dictRimPaint.setStrokeWidth(dpf2(.66f));
+                dictRimPaint.setColor(darkUi ? 0x26FFFFFF : 0x1A000000);
+                dictRimPaint.setAlpha((int) (Color.alpha(dictRimPaint.getColor()) * (1f - fill)));
+                AndroidUtilities.rectTmp.inset(dpf2(.33f), dpf2(.33f));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, dictRimPaint);
+            }
             canvas.restore();
             // axis unit vector towards the far (up-left) end
             final float ax = -(float) Math.sqrt(0.5), ay = ax;
@@ -2584,6 +2587,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (rotation != 0) {
                 floatMatrix.setRotate(rotation, px, py);
                 floatPath.transform(floatMatrix);
+            }
+            if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                final int prevColor = floatFill.getColor();
+                final int prevAlpha = floatFill.getAlpha();
+                floatFill.setColor(dark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                floatFill.setAlpha(Math.round(255 * alpha));
+                canvas.drawPath(floatPath, floatFill);
+                floatFill.setColor(prevColor);
+                floatFill.setAlpha(prevAlpha);
+                return;
             }
             // 1. shadow only (outside the shape), so the glass inside stays see-through
             canvas.save();
@@ -5950,12 +5964,18 @@ public class ChatActivityEnterView extends FrameLayout implements
             glass.draw(canvas);
             canvas.restore();
         }
-        nvBubbleBgPaint.setColor(Theme.multAlpha(0xFF000000, (glass != null ? 0.5f : 0.6f) * trim));
-        canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
-        nvBubbleRimPaint.setStyle(Paint.Style.STROKE);
-        nvBubbleRimPaint.setStrokeWidth(dpf2(0.66f));
-        nvBubbleRimPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * trim));
-        canvas.drawPath(nvBubblePath, nvBubbleRimPaint);
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            nvBubbleBgPaint.setColor(Theme.multAlpha(0xFF000000, (glass != null ? 0.5f : 0.6f) * trim));
+            canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
+            nvBubbleRimPaint.setStyle(Paint.Style.STROKE);
+            nvBubbleRimPaint.setStrokeWidth(dpf2(0.66f));
+            nvBubbleRimPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * trim));
+            canvas.drawPath(nvBubblePath, nvBubbleRimPaint);
+        } else {
+            nvBubbleBgPaint.setColor(Theme.multAlpha(0xFF1C1C1C, trim));
+            canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
+        }
         nvBubblePaint.setAlpha((int) (0xFF * trim));
         canvas.drawText(str, nvBubbleRect.centerX() - tw / 2f, nvBubbleRect.centerY() - (nvBubblePaint.descent() + nvBubblePaint.ascent()) / 2f, nvBubblePaint);
         canvas.restore();

@@ -334,7 +334,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean hasMenuGlassStroke() {
-        return true;
+        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
     }
 
     @Override

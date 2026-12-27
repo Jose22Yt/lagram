@@ -78,46 +78,58 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
 
     @Override
     public int getShadowColor() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         return get(shadowColor, 0);
     }
 
     @Override
     public int getBackgroundColor() {
-        return get(backgroundColor, 0);
+        final int color = get(backgroundColor, 0);
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle() && android.graphics.Color.alpha(color) > 0) {
+            return isDark() ? 0xFF1C1C1C : 0xFFF2F4F7;
+        }
+        return color;
     }
 
     @Override
     public int getStrokeColorTop() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         return get(strokeColorTop, 0);
     }
 
     @Override
     public int getStrokeColorBottom() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0;
         return get(strokeColorBottom, 0);
     }
 
     @Override
     public float getStrokeWidthTop() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0f;
         return strokeWidthTop;
     }
 
     @Override
     public float getStrokeWidthBottom() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0f;
         return strokeWidthBottom;
     }
 
     @Override
     public float getShadowRadius() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0f;
         return shadowRadius;
     }
 
     @Override
     public float getShadowDx() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0f;
         return shadowDx;
     }
 
     @Override
     public float getShadowDy() {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) return 0f;
         return shadowDy;
     }
 

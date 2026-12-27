@@ -145,11 +145,11 @@ public final class LagramMusicSurface extends Drawable {
             // Official Telegram clean borderless surface (no bevel, no hairline stroke)
             final int baseBg;
             if (mode == MODE_FLOATING_PILL) {
-                baseBg = dark ? 0xF21C1C1C : 0xF5FFFFFF;
+                baseBg = dark ? 0xFF1C1C1C : 0xFFFFFFFF;
             } else if (active || mode == MODE_ORB_PRIMARY) {
                 baseBg = ColorUtils.setAlphaComponent(accentColor, dark ? 56 : 36);
             } else {
-                baseBg = dark ? 0xFF1C1C1C : 0x140F172A;
+                baseBg = dark ? 0xFF1C1C1C : 0xFFF2F4F7;
             }
             fillPaint.setColor(ColorUtils.setAlphaComponent(baseBg, Math.round(Color.alpha(baseBg) * (effAlpha / 255f))));
             canvas.drawRoundRect(body, r, r, fillPaint);

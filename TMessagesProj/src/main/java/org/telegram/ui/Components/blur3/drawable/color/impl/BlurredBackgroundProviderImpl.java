@@ -16,8 +16,8 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
 
 public class BlurredBackgroundProviderImpl {
-    public static final int IOS27_OFF_CHARCOAL_CONTROL = 0xFF26282E;
-    public static final int IOS27_OFF_CHARCOAL_CARD = 0xFF202227;
+    public static final int IOS27_OFF_CHARCOAL_CONTROL = 0xFF1C1C1C;
+    public static final int IOS27_OFF_CHARCOAL_CARD = 0xFF1C1C1C;
     public static final int IOS27_OFF_GREY_CONTROL = 0xFFF2F4F7;
     public static final int IOS27_OFF_GREY_CARD = 0xFFECEFF3;
 

@@ -55,6 +55,12 @@ public class StrokeDrawable extends Drawable {
     public void updateColors() {
         themeGeneration = org.telegram.ui.ActionBar.ThemeBind.generation();
         if (colorProvider == null) return;
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            strokeColorTop = 0;
+            strokeColorBottom = 0;
+            rim = null;
+            return;
+        }
 
         strokeColorTop = Theme.multAlpha(colorProvider.getStrokeColorTop(), alpha);
         strokeColorBottom = Theme.multAlpha(colorProvider.getStrokeColorBottom(), alpha);
@@ -86,7 +92,7 @@ public class StrokeDrawable extends Drawable {
         if (Color.alpha(paintFill.getColor()) > 0) {
             canvas.drawCircle(cx, cy, radius, paintFill);
         }
-        if (rim != null && (strokeColorTop != 0 || strokeColorBottom != 0)) {
+        if (!org.telegram.messenger.LagramConfig.isTelegramDefaultStyle() && rim != null && (strokeColorTop != 0 || strokeColorBottom != 0)) {
             Arrays.fill(radii, radius);
             rimRenderer.draw(canvas, rect.left, rect.top, rect.right, rect.bottom, radii, rim, 1f);
         }

@@ -783,7 +783,14 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             glass.setAlpha((int) (255 * glassAlpha));
             glass.draw(canvas);
         } else {
-            fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
+            if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+                final boolean isDark = bar.getMenuResourcesProvider() != null
+                        ? bar.getMenuResourcesProvider().isDark()
+                        : Theme.isCurrentThemeDark();
+                fallbackPaint.setColor(isDark ? 0xFF1C1C1C : 0xFFFFFFFF);
+            } else {
+                fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
+            }
             fallbackPaint.setAlpha((int) (fallbackPaint.getAlpha() * glassAlpha));
             clipPath.rewind();
             clipPath.addRoundRect(bulgedRect, shapeRadii, Path.Direction.CW);
