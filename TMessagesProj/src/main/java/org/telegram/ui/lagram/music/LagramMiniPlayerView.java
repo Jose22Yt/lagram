@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -123,7 +125,7 @@ public final class LagramMiniPlayerView extends FrameLayout {
         boolean pearl = LagramConfig.isPearlV4DefaultStyle();
         pillBg.setStyle(dark, pearl, accentColor);
         int textColor = pillBg.contentColor(dark ? 0xFFF8FAFC : 0xFF0F172A);
-        int subColor = ColorUtils.setAlphaComponent(textColor, 175);
+        int subColor = LagramGraphite.enabled() ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(textColor, 175);
         titleView.setTextColor(textColor);
         artistView.setTextColor(subColor);
         closeBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_CLOSE, subColor));

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -2592,7 +2594,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 final int prevColor = floatFill.getColor();
                 final int prevAlpha = floatFill.getAlpha();
-                floatFill.setColor(dark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                floatFill.setColor(LagramGraphite.surface(dark));
                 floatFill.setAlpha(Math.round(255 * alpha));
                 canvas.drawPath(floatPath, floatFill);
                 floatFill.setColor(prevColor);
@@ -5930,7 +5932,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         final String str = audioTimelineView.getTrimBubbleText();
         nvBubblePaint.setTextSize(dp(13));
         nvBubblePaint.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
-        nvBubblePaint.setColor(Color.WHITE);
+        nvBubblePaint.setColor(LagramGraphite.enabled() ? LagramGraphite.ink(pearlDark()) : Color.WHITE);
         final float tw = nvBubblePaint.measureText(str);
         final float bw = tw + dpf2(23), bh = dpf2(29);
         final float screenW = AndroidUtilities.displaySize.x;
@@ -5973,7 +5975,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             nvBubbleRimPaint.setColor(Theme.multAlpha(0xFFFFFFFF, 0.16f * trim));
             canvas.drawPath(nvBubblePath, nvBubbleRimPaint);
         } else {
-            nvBubbleBgPaint.setColor(Theme.multAlpha(0xFF1C1C1C, trim));
+            nvBubbleBgPaint.setColor(Theme.multAlpha(LagramGraphite.surface(pearlDark()), trim));
             canvas.drawPath(nvBubblePath, nvBubbleBgPaint);
         }
         nvBubblePaint.setAlpha((int) (0xFF * trim));
@@ -8570,8 +8572,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setCursorSize(dp(17));
         messageEditText.setPadding(0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 9), 0, dp((isChat && LagramConfig.ios27BottomBar) ? 7 : 10));
         messageEditText.setBackgroundDrawable(null);
-        final boolean lagramManagedComposerColors = isChat && LagramConfig.ios27BottomBar
-                && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled());
+        final boolean lagramManagedComposerColors = isChat && LagramConfig.ios27BottomBar;
         if (!lagramManagedComposerColors) {
             ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
             ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
@@ -15138,7 +15139,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private static final float ICON_GLYPH_A = .70f, ICON_HINT_A = .54f, ICON_TINT_K = .20f;
 
     private void checkIosIconVibrant() {
-        final boolean managedInk = LagramConfig.isMaterialExpressiveEnabled() || LagramConfig.isPearlV4DefaultStyle();
+        final boolean managedInk = isChat && LagramConfig.ios27BottomBar || !LagramGraphite.enabled();
         final boolean on = !managedInk && Build.VERSION.SDK_INT >= 29 && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
         if (on) {
             if (iosIconLayerPaint == null) iosIconLayerPaint = new Paint();
@@ -15289,8 +15290,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private void updateColorsExtra() {
         try {
             if (messageEditText != null) {
-                if (!(isChat && LagramConfig.ios27BottomBar
-                        && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled()))) {
+                if (!(isChat && LagramConfig.ios27BottomBar)) {
                     ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
                     ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
                     ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
@@ -19757,9 +19757,15 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void pearlHint() {
-        if (isChat && LagramConfig.ios27BottomBar && messageEditText != null
-                && (LagramConfig.isPearlV4DefaultStyle() || LagramConfig.isMaterialExpressiveEnabled())) {
+        if (isChat && LagramConfig.ios27BottomBar && messageEditText != null) {
             final boolean lightInk = pearlDark();
+            if (LagramGraphite.enabled()) {
+                int secondary = LagramGraphite.secondary(lightInk);
+                messageEditText.setHintTextColor(secondary);
+                messageEditText.setHintColor(secondary);
+                messageEditText.setTextColor(LagramGraphite.ink(lightInk));
+                return;
+            }
             int hint = LagramConfig.isPearlV4DefaultStyle()
                     ? (lightInk ? 0xffbbbcc3 : 0xff565b5d)
                     : (lightInk ? 0xffa2a2a2 : 0xff69716c);

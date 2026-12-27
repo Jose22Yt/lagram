@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.glass;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -321,6 +323,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             if (pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS) {
                 pillStyle = LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
             }
+        } else if (isTelegramDefault && pillStyle != LagramConfig.MAIN_TABS_PILL_SOLID) {
+            fillPaint.setShader(null);
+            fillPaint.setColor(LagramGraphite.selected(isDark));
+            fillPaint.setAlpha(Math.round(255f * a));
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            fillPaint.setAlpha(255);
+            return;
         } else if (isTelegramDefault) {
             pillGlass = false;
         }
@@ -674,7 +683,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
         final int color;
         final int colorText;
-        if (isM3) {
+        if (LagramGraphite.enabled() && lagramCustomStyle
+                && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_SOLID
+                && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_TEXT) {
+            boolean dark = LagramGraphite.dark(resourcesProvider);
+            color = ColorUtils.blendARGB(LagramGraphite.secondary(dark), LagramGraphite.ink(dark), sel);
+            colorText = color;
+        } else if (isM3) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

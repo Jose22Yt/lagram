@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -525,7 +527,13 @@ public final class LagramFullPlayerDialog extends Dialog
     }
 
     private void styleSegmentTab(TextView tv, boolean active, int accent, int inactiveColor) {
-        if (active) {
+        if (LagramGraphite.enabled()) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(18));
+            bg.setColor(active ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
+            tv.setBackground(bg);
+            tv.setTextColor(active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark));
+        } else if (active) {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(18));
             bg.setColor(ColorUtils.setAlphaComponent(accent, dark ? 70 : 48));
@@ -540,6 +548,12 @@ public final class LagramFullPlayerDialog extends Dialog
     private void updateTranslateBtnStyle() {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(AndroidUtilities.dp(14));
+        if (LagramGraphite.enabled()) {
+            bg.setColor(showTranslatedLyrics ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
+            lyricsTranslateBtn.setBackground(bg);
+            lyricsTranslateBtn.setTextColor(LagramGraphite.ink(dark));
+            return;
+        }
         bg.setColor(showTranslatedLyrics
                 ? ColorUtils.setAlphaComponent(palette.accent, dark ? 75 : 50)
                 : ColorUtils.setAlphaComponent(dark ? 0xFFFFFFFF : 0xFF0F172A, 22));

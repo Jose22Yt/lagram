@@ -47,10 +47,10 @@ public final class LagramChatHeaderBadge {
         float pillW = Math.max(AndroidUtilities.dpf2(27), cachedTextWidth + AndroidUtilities.dpf2(10));
         float left = AndroidUtilities.dpf2(32);
         rect.set(left, centerY - height / 2f, left + pillW, centerY + height / 2f);
-        paint.setColor(dark ? 0xFFFFFFFF : resolveLightBadgeColor());
+        paint.setColor(LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFFFFFFF : resolveLightBadgeColor()));
         paint.setAlpha((int) (255 * alpha));
         canvas.drawRoundRect(rect, height / 2f, height / 2f, paint);
-        paint.setColor(dark ? 0xFF08080A : 0xFFFFFFFF);
+        paint.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(dark) : (dark ? 0xFF08080A : 0xFFFFFFFF));
         paint.setAlpha((int) (255 * alpha));
         paint.setTextAlign(Paint.Align.CENTER);
         canvas.drawText(text, rect.centerX(), centerY - (paint.ascent() + paint.descent()) / 2f, paint);

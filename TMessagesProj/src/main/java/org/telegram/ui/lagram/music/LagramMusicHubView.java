@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -344,15 +346,15 @@ public final class LagramMusicHubView extends FrameLayout {
         statusBarScrim.setBackgroundColor(ColorUtils.setAlphaComponent(bgColor, 225));
         searchOverlay.setBackgroundColor(bgColor);
 
-        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
-        int sub = ColorUtils.setAlphaComponent(fg, 165);
+        int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        int sub = LagramGraphite.enabled() ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(fg, 165);
         searchBackBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_BACK, fg));
         searchClearBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_CLOSE, sub));
         searchInput.setTextColor(fg);
         searchInput.setHintTextColor(sub);
         GradientDrawable inputBg = new GradientDrawable();
         inputBg.setCornerRadius(AndroidUtilities.dp(16));
-        inputBg.setColor(ColorUtils.setAlphaComponent(fg, dark ? 22 : 12));
+        inputBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(dark) : ColorUtils.setAlphaComponent(fg, dark ? 22 : 12));
         searchInput.setBackground(inputBg);
         searchStatusView.setTextColor(sub);
 
@@ -409,8 +411,11 @@ public final class LagramMusicHubView extends FrameLayout {
         if (tv == null) return;
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(AndroidUtilities.dp(16));
-        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
-        if (active) {
+        int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        if (LagramGraphite.enabled()) {
+            bg.setColor(active ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
+            tv.setTextColor(active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark));
+        } else if (active) {
             bg.setColor(accentColor);
             tv.setTextColor(ColorUtils.calculateLuminance(accentColor) > 0.45 ? 0xFF0E1117 : Color.WHITE);
         } else {
@@ -615,8 +620,8 @@ public final class LagramMusicHubView extends FrameLayout {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(12), AndroidUtilities.dp(18), AndroidUtilities.dp(18));
 
-        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
-        int sub = ColorUtils.setAlphaComponent(fg, 165);
+        int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        int sub = LagramGraphite.enabled() ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(fg, 165);
 
         LinearLayout header = new LinearLayout(ctx);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -842,7 +847,7 @@ public final class LagramMusicHubView extends FrameLayout {
 
         void bind() {
             boolean pearl = LagramConfig.isPearlV4DefaultStyle();
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+            int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             int sub = ColorUtils.setAlphaComponent(fg, 155);
             title.setTextColor(fg);
             searchHint.setTextColor(sub);
@@ -908,12 +913,15 @@ public final class LagramMusicHubView extends FrameLayout {
         private void styleChip(TextView tv, boolean active) {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(16));
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+            int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             if (LagramConfig.isMaterialExpressiveEnabled()) {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 bg.setColor(active ? m3.secondaryContainer(dark) : m3.surfaceContainerHigh(dark));
                 tv.setTextColor(active ? m3.onSecondaryContainer(dark) : m3.onSurface(dark));
+            } else if (LagramGraphite.enabled()) {
+                bg.setColor(active ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
+                tv.setTextColor(active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark));
             } else if (active) {
                 bg.setColor(accentColor);
                 tv.setTextColor(ColorUtils.calculateLuminance(accentColor) > 0.45 ? 0xFF0E1117 : Color.WHITE);
@@ -1077,7 +1085,7 @@ public final class LagramMusicHubView extends FrameLayout {
         @Override
         public void onBindViewHolder(@NonNull CardVH h, int pos) {
             LagramMusicTrack track = list.get(pos);
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+            int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             h.title.setText(track.title);
             h.title.setTextColor(fg);
             h.artist.setText(!TextUtils.isEmpty(track.artist) ? track.artist : LocaleController.getString(R.string.LagramMusicUnknownArtist));
@@ -1174,7 +1182,7 @@ public final class LagramMusicHubView extends FrameLayout {
         @Override
         public void onBindViewHolder(@NonNull PVH h, int pos) {
             Playlist pl = list.get(pos);
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+            int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(16));
             bg.setColor(ColorUtils.setAlphaComponent(accentColor, dark ? 42 : 24));
@@ -1250,7 +1258,7 @@ public final class LagramMusicHubView extends FrameLayout {
         void bind(LagramMusicTrack t, int chatIdx) {
             if (t == null) return;
             boolean active = TextUtils.equals(activePlayingKey, t.key());
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+            int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             int subColor = ColorUtils.setAlphaComponent(fg, 165);
 
             title.setText(!TextUtils.isEmpty(t.title) ? t.title : LocaleController.getString(R.string.LagramMusicUnknownTitle));
@@ -1364,7 +1372,7 @@ public final class LagramMusicHubView extends FrameLayout {
         @Override
         public void onBindViewHolder(@NonNull SVH h, int position) {
             LagramMusicTrack t = items.get(position);
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+            int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             int subColor = ColorUtils.setAlphaComponent(fg, 165);
             h.title.setText(t.title);
             h.title.setTextColor(fg);

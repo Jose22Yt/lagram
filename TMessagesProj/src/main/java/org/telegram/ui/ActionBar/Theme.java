@@ -8,6 +8,8 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -8943,7 +8945,22 @@ public class Theme {
         return getColor(key, null, true);
     }
 
+    // Keep message, wallpaper, accent and status keys under the active theme.
+    private static Integer graphiteControlColor(int key, ResourcesProvider provider) {
+        boolean background = key == key_glass_targetMainTabs || key == key_glass_targetMainTopPanel
+                || key == key_actionBarDefaultSubmenuBackground;
+        if (!background && key != key_glass_defaultIcon && key != key_glass_defaultText
+                && key != key_glass_tabUnselected && key != key_actionBarDefaultSubmenuItem
+                && key != key_actionBarDefaultSubmenuItemIcon) return null;
+        if (currentTheme == null || !LagramGraphite.enabled()) return null;
+        boolean dark = LagramGraphite.dark(provider);
+        if (background) return LagramGraphite.surface(dark);
+        return key == key_glass_tabUnselected ? LagramGraphite.secondary(dark) : LagramGraphite.ink(dark);
+    }
+
     public static int getColor(int key, ResourcesProvider provider) {
+        Integer graphite = graphiteControlColor(key, provider);
+        if (graphite != null) return graphite;
         if (provider != null) {
             if (provider.isCompactMode()) {
                 final Integer compactColor = getCompactColor(key, provider);
@@ -8961,6 +8978,8 @@ public class Theme {
     }
 
     public static int getColor(int key) {
+        Integer graphite = graphiteControlColor(key, null);
+        if (graphite != null) return graphite;
         return getColor(key, null, false);
     }
 

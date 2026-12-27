@@ -175,6 +175,44 @@ public class LagramTelegramGlassTest {
         }
     }
 
+    @Test public void graphiteIsFlatAndRestoresAfterBothAlternateStyles() {
+        boolean pearl = LagramConfig.pearlV4StyleEnabled;
+        boolean material = LagramConfig.materialExpressiveStyleEnabled;
+        Bitmap image = Bitmap.createBitmap(180, 60, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        LagramMusicSurface pill = new LagramMusicSurface(LagramMusicSurface.MODE_FLOATING_PILL);
+        pill.setBounds(0, 0, 180, 60);
+        try {
+            for (boolean dark : new boolean[]{true, false, true}) {
+                int surface = dark ? 0xFF37383A : 0xFFE6E7E9;
+                int ink = dark ? 0xFFE6E7E9 : 0xFF37383A;
+                assertEquals(ink, LagramGraphite.ink(dark));
+                assertTrue(ColorUtils.calculateContrast(ink, surface) >= 4.5);
+                assertTrue(ColorUtils.calculateContrast(ink, LagramGraphite.selected(dark)) >= 4.5);
+                assertTrue(ColorUtils.calculateContrast(LagramGraphite.secondary(dark), surface) >= 4.5);
+                for (int style : new int[]{0, 1, 0, 2, 0}) {
+                    LagramConfig.pearlV4StyleEnabled = style == 1;
+                    LagramConfig.materialExpressiveStyleEnabled = style == 2;
+                    assertEquals(style == 0, LagramGraphite.enabled());
+                    pill.setStyle(dark, style == 1, Color.RED);
+                    image.eraseColor(Color.TRANSPARENT);
+                    pill.draw(canvas);
+                    if (style != 0) continue;
+                    for (boolean card : new boolean[]{true, false}) {
+                        assertEquals(surface, org.telegram.ui.Components.blur3.drawable.color.impl
+                                .BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(dark, card));
+                    }
+                    assertEquals(0, image.getPixel(0, 0));
+                    for (int y = 1; y < 59; y++) assertEquals(surface, image.getPixel(90, y));
+                }
+            }
+        } finally {
+            image.recycle();
+            LagramConfig.pearlV4StyleEnabled = pearl;
+            LagramConfig.materialExpressiveStyleEnabled = material;
+        }
+    }
+
     @Test public void playerHidesPressedOverlayAndRestoresMaterialOrbAcrossModes() {
         LagramMusicSurface orb = new LagramMusicSurface(LagramMusicSurface.MODE_ORB_SECONDARY);
         Bitmap image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);

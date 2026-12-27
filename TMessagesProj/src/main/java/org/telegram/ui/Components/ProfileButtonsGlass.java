@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
@@ -412,7 +414,12 @@ public final class ProfileButtonsGlass {
             final float simple = simpleSource != null ? simpleProgress : 0f;
             if (simple < 1f) {
                 final boolean blurEnabled = GlassEngine.getCurrentGlassSettings().isBlurEnabled;
-                if (!blurEnabled) {
+                if (LagramGraphite.enabled()) {
+                    boolean dark = Theme.isCurrentThemeDark();
+                    dimPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(
+                            LagramGraphite.surface(dark), LagramGraphite.surface(true), photoProgress));
+                    canvas.drawRect(left, top, right, bottom, dimPaint);
+                } else if (!blurEnabled) {
                     // Solid opaque graphite charcoal in Dark/expanded-photo headers, cool-grey in Light headers
                     final boolean lightButton = !Theme.isCurrentThemeDark();
                     final int baseColor = lightButton

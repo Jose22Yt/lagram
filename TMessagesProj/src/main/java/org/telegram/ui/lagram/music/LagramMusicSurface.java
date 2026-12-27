@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -106,6 +108,7 @@ public final class LagramMusicSurface extends Drawable {
     }
 
     int contentColor(int pearlColor) {
+        if (LagramGraphite.enabled()) return LagramGraphite.ink(dark);
         if (pearlV4 || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) return pearlColor;
         LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
         if (mode == MODE_FLOATING_PILL || (mode == MODE_SEARCH_PILL && !active)) {
@@ -123,7 +126,12 @@ public final class LagramMusicSurface extends Drawable {
         body.set(b);
         float r = Math.min(body.width(), body.height()) * 0.5f;
 
-        if (pearlV4) {
+        if (LagramGraphite.enabled()) {
+            fillPaint.setColor(active || focused || pressed
+                    ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
+            fillPaint.setAlpha(effAlpha);
+            canvas.drawRoundRect(body, r, r, fillPaint);
+        } else if (pearlV4) {
             if (mode == MODE_FLOATING_PILL) {
                 int baseFill = dark ? 0xE6141923 : 0xF2FFFFFF;
                 fillPaint.setColor(ColorUtils.setAlphaComponent(baseFill, Math.round(Color.alpha(baseFill) * (effAlpha / 255f))));
@@ -141,18 +149,6 @@ public final class LagramMusicSurface extends Drawable {
                         Math.max(0f, r - half), Math.max(0f, r - half), borderPaint
                 );
             }
-        } else if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            // Official Telegram clean borderless surface (no bevel, no hairline stroke)
-            final int baseBg;
-            if (mode == MODE_FLOATING_PILL) {
-                baseBg = dark ? 0xFF1C1C1C : 0xFFFFFFFF;
-            } else if (active || mode == MODE_ORB_PRIMARY) {
-                baseBg = ColorUtils.setAlphaComponent(accentColor, dark ? 56 : 36);
-            } else {
-                baseBg = dark ? 0xFF1C1C1C : 0xFFF2F4F7;
-            }
-            fillPaint.setColor(ColorUtils.setAlphaComponent(baseBg, Math.round(Color.alpha(baseBg) * (effAlpha / 255f))));
-            canvas.drawRoundRect(body, r, r, fillPaint);
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
             if (mode == MODE_SEARCH_PILL) {

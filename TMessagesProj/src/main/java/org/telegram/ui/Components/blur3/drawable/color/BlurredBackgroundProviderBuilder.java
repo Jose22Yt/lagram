@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.blur3.drawable.color;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import androidx.annotation.ColorInt;
@@ -86,7 +88,7 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
     public int getBackgroundColor() {
         final int color = get(backgroundColor, 0);
         if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle() && android.graphics.Color.alpha(color) > 0) {
-            return isDark() ? 0xFF1C1C1C : 0xFFF2F4F7;
+            return LagramGraphite.surface(isDark());
         }
         return color;
     }

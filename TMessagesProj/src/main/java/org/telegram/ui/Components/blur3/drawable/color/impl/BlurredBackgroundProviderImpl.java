@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.blur3.drawable.color.impl;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.graphics.Color;
@@ -22,6 +24,7 @@ public class BlurredBackgroundProviderImpl {
     public static final int IOS27_OFF_GREY_CARD = 0xFFECEFF3;
 
     public static int getNoEffectsSurfaceColor(boolean isDark, boolean isCard) {
+        if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
         if (isDark) {
             return isCard ? IOS27_OFF_CHARCOAL_CARD : IOS27_OFF_CHARCOAL_CONTROL;
         }

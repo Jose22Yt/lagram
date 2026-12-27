@@ -1,5 +1,7 @@
 package org.telegram.ui.Components.blur3.drawable;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -482,7 +484,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             labFallbackBackgroundColor = 0;
             if (Color.alpha(backgroundColor) > 0) {
                 final boolean isDarkSolid = labTheme != null ? labTheme.isDark() : isDarkGlassSurface();
-                backgroundColor = isDarkSolid ? 0xFF1C1C1C : 0xFFF2F4F7;
+                backgroundColor = LagramGraphite.surface(isDarkSolid);
             }
             strokeColorTop = strokeColorBottom = outlineColor = outlineShadowColor = Color.TRANSPARENT;
             outlineWidth = 0;
@@ -1290,7 +1292,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final boolean isDarkSolid = labTheme != null
                     ? labTheme.isDark()
                     : isDarkGlassSurface();
-            final int solidColor = isDarkSolid ? 0xFF1C1C1C : 0xFFF2F4F7;
+            final int solidColor = LagramGraphite.surface(isDarkSolid);
             final int a = getAlpha();
             if (a > 0) {
                 if (officialSolidPaint == null) {

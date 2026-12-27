@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -335,7 +337,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         lastGlassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-        if (!gs.isBlurEnabled) {
+        if (LagramGraphite.enabled() || !gs.isBlurEnabled) {
             bg = Theme.createRoundRectDrawable(dp(20),
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(isDark, false));
         } else {
@@ -372,10 +374,10 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             editText.setTextColor(studioText);
             editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
         } else {
-            final int nativeText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
-            final int nativeHint = getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.55f);
-            searchIcon.setColorFilter(nativeHint, PorterDuff.Mode.SRC_IN);
-            closeIcon.setColorFilter(nativeHint, PorterDuff.Mode.SRC_IN);
+            final int nativeText = LagramGraphite.ink(isDark);
+            final int nativeHint = LagramGraphite.secondary(isDark);
+            searchIcon.setColorFilter(nativeText, PorterDuff.Mode.SRC_IN);
+            closeIcon.setColorFilter(nativeText, PorterDuff.Mode.SRC_IN);
             closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
             editText.setHintTextColor(nativeHint);
             editText.setTextColor(nativeText);

@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -45729,6 +45731,15 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public int getColor(int key) {
+            if (key == Theme.key_actionBarDefaultTitle || key == Theme.key_actionBarDefaultSubtitle
+                    || key == Theme.key_actionBarDefaultIcon || key == Theme.key_glass_defaultIcon
+                    || key == Theme.key_glass_defaultText || key == Theme.key_chat_messagePanelIcons
+                    || key == Theme.key_chat_messagePanelHint || key == Theme.key_chat_messagePanelText) {
+                if (LagramGraphite.enabled()) {
+                    return key == Theme.key_actionBarDefaultSubtitle || key == Theme.key_chat_messagePanelHint
+                            ? LagramGraphite.secondary(isDark()) : LagramGraphite.ink(isDark());
+                }
+            }
             if (animatingColors != null) {
                 int index = animatingColors.indexOfKey(key);
                 if (index >= 0) {

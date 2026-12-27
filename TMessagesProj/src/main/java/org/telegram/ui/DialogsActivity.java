@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -14399,17 +14401,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ? m3.secondaryContainer(isDark)
                     : (isPearl
                             ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
-                            : (isDark ? 0xFF1C1C1C : ColorUtils.blendARGB(bgColor, 0xFF000000, 0.05f)));
+                            : (LagramGraphite.surface(isDark)));
             final int iconColor = isM3
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
                             ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
-                            : Theme.getColor(Theme.key_actionBarDefaultIcon, resourceProvider));
+                            : LagramGraphite.ink(isDark));
             final float optScale = 1f;
             final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (Math.round(optScale * 1000f) * 13) ^ (isM3 ? 0xA5A5 : (isPearl ? 0x5A5A : 0x3C3C));
             final boolean isTelegramDefault = !isM3 && !isPearl;
             final boolean expectedBgAttached = isTelegramDefault
-                    ? (optionsItem.getBackground() == null)
+                    ? (optionsItemSolidCircleBackground != null && optionsItem.getBackground() == optionsItemSolidCircleBackground)
                     : (isPearl
                             ? (optionsItemBlurredBackground != null ? optionsItem.getBackground() == optionsItemBlurredBackground : (optionsItem.getBackground() != null && optionsItem.getBackground() != optionsItemSolidCircleBackground))
                             : (optionsItem.getBackground() == optionsItemSolidCircleBackground));
@@ -14425,7 +14427,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lastOptionsDark = isDark;
             lastOptionsBgColor = styleKey;
             if (isTelegramDefault) {
-                optionsItem.setBackground(null);
+                if (optionsItemSolidCircleBackground == null) {
+                    optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
+                }
+                optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                optionsItemSolidCircleBackground.setCornerRadius(dp(24));
+                optionsItemSolidCircleBackground.setStroke(0, 0);
+                optionsItemSolidCircleBackground.setColor(fillColor);
+                optionsItem.setBackground(optionsItemSolidCircleBackground);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (optionsItem.getForeground() == null || darkChanged)) {
                     optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), Theme.RIPPLE_MASK_CIRCLE_AUTO));
                 }

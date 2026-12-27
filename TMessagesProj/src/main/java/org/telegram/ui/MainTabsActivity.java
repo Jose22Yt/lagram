@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -1624,7 +1626,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         final boolean isDark = Theme.isCurrentThemeDark();
-        final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+        final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
         final int solidStroke = 0;
         if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsStrokeColor != solidStroke || lastSolidTabsDark != isDark) {
             lastSolidTabsBgColor = bg;
@@ -1675,9 +1677,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 searchOrbButton.setBackground(searchOrbGlassBackground);
             }
         } else {
-            final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+            final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
             final int stroke = 0;
-            iconColor = isDark ? 0xFFFFFFFF : Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
+            iconColor = LagramGraphite.enabled() ? LagramGraphite.ink(isDark)
+                    : (isDark ? 0xFFFFFFFF : Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider));
             if (searchOrbSolidBackground == null || lastSearchOrbBgColor != bg || lastSearchOrbStrokeColor != stroke || lastSearchOrbDark != isDark) {
                 lastSearchOrbBgColor = bg;
                 lastSearchOrbStrokeColor = stroke;

@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -430,7 +432,7 @@ public class ProfileActionsView extends View {
                 final float r = getRoundRadius();
                 final int prevColor = paint.getColor();
                 final int prevAlpha = paint.getAlpha();
-                paint.setColor(isDarkM3 ? 0xFF1C1C1C : 0xFFF2F4F7);
+                paint.setColor(LagramGraphite.surface(isDarkM3));
                 paint.setAlpha(Math.round(255 * drawAlpha));
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
                 paint.setColor(prevColor);
@@ -579,7 +581,7 @@ public class ProfileActionsView extends View {
             final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
             textColor = chipDark ? Color.WHITE : 0xFF1E293B;
         } else {
-            textColor = isDarkM3 ? Color.WHITE : 0xFF1E293B;
+            textColor = LagramGraphite.ink(isDarkM3);
         }
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
@@ -669,7 +671,7 @@ public class ProfileActionsView extends View {
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 loadInk = (isDarkM3 || overPhoto > 0.35f) ? Color.WHITE : 0xFF1E293B;
             } else {
-                loadInk = isDarkM3 ? Color.WHITE : 0xFF1E293B;
+                loadInk = LagramGraphite.ink(isDarkM3);
             }
             if (action.loadingDrawable == null) {
                 action.loadingDrawable = new LoadingDrawable();

@@ -5,6 +5,8 @@
 // glass morph menu that grows out of the pill. Touches outside the island fall through to the chat.
 package org.telegram.ui.Dictation;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -586,7 +588,7 @@ public class DictationOverlay extends FrameLayout {
         } else {
             if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
                 final int fc = fillPaint.getColor();
-                fillPaint.setColor(dark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                fillPaint.setColor(LagramGraphite.surface(dark));
                 fillPaint.setAlpha(Math.round(255 * alpha));
                 canvas.drawRoundRect(r, rad, rad, fillPaint);
                 fillPaint.setColor(fc);

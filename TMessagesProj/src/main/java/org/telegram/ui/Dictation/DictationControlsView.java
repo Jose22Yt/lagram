@@ -5,6 +5,8 @@
 //  (identical shape and place, so the hand-off is invisible).
 package org.telegram.ui.Dictation;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -949,7 +951,7 @@ public class DictationControlsView extends View {
         if (!dark) { // [DICT-STOP-DAY]
             final int fc = islandFill.getColor();
             if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
-                islandFill.setColor(0xFFF2F4F7);
+                islandFill.setColor(LagramGraphite.surface(false));
                 islandFill.setAlpha(Math.round(255 * a));
                 canvas.drawCircle(cx, cy, r, islandFill);
                 islandFill.setColor(fc);
@@ -971,7 +973,7 @@ public class DictationControlsView extends View {
         if (dark) {
             if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
                 final int fc = islandFill.getColor();
-                islandFill.setColor(0xFF1C1C1C);
+                islandFill.setColor(LagramGraphite.surface(true));
                 islandFill.setAlpha(Math.round(255 * a));
                 canvas.drawCircle(cx, cy, r, islandFill);
                 islandFill.setColor(fc);

@@ -209,8 +209,8 @@ public final class LagramSettingsComponents {
             int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
             iconView.setColorFilter(accent);
             badgeView.setTextColor(accent);
-            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-            subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            titleView.setTextColor(LagramGraphite.ink(resourcesProvider));
+            subtitleView.setTextColor(LagramGraphite.secondary(resourcesProvider));
             arrowView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider));
         }
 
@@ -335,8 +335,8 @@ public final class LagramSettingsComponents {
         @Override
         public void updateColors() {
             iconView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider));
-            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-            subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            titleView.setTextColor(LagramGraphite.ink(resourcesProvider));
+            subtitleView.setTextColor(LagramGraphite.secondary(resourcesProvider));
             if (LagramConfig.isMaterialExpressiveEnabled()) {
                 boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 LagramMaterial3Expressive palette = LagramMaterial3Expressive.SHARED;
@@ -441,14 +441,14 @@ public final class LagramSettingsComponents {
             titleView.setVisibility(hasTitle ? VISIBLE : GONE);
             if (hasTitle) {
                 titleView.setText(title);
-                titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                titleView.setTextColor(LagramGraphite.ink(resourcesProvider));
             }
             LayoutParams lp = (LayoutParams) pillsContainer.getLayoutParams();
             lp.topMargin = dp(hasTitle ? 38 : 10);
             lp.bottomMargin = dp(10);
             pillsContainer.setLayoutParams(lp);
             int trackColor = ColorUtils.setAlphaComponent(
-                    Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider),
+                    LagramGraphite.secondary(resourcesProvider),
                     Theme.isCurrentThemeDark() ? 32 : 20);
             pillsContainer.setBackground(Theme.createRoundRectDrawable(dp(11), trackColor));
 
@@ -621,7 +621,7 @@ public final class LagramSettingsComponents {
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-                final int unselectedBg = isM3 ? m3.secondaryContainer(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5);
+                final int unselectedBg = isM3 ? m3.secondaryContainer(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
                 final int selectedBg = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
                 final int unselectedText = isM3 ? m3.onSecondaryContainer(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B);
                 final int selectedText = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
@@ -850,7 +850,7 @@ public final class LagramSettingsComponents {
             boolean modified = currentValue != defaultValue;
             resetBadgeView.setVisibility(modified ? VISIBLE : GONE);
             if (modified) {
-                int gray = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+                int gray = LagramGraphite.secondary(resourcesProvider);
                 if (!resetColorsSet || gray != lastResetGray) {
                     resetColorsSet = true;
                     lastResetGray = gray;
@@ -871,7 +871,7 @@ public final class LagramSettingsComponents {
             this.needDivider = divider;
 
             titleView.setText(title);
-            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            titleView.setTextColor(LagramGraphite.ink(resourcesProvider));
             float progress = max > min ? (currentValue - min) / (float) (max - min) : 0f;
             seekBarView.setProgress(progress, false);
             updateBadges();
@@ -2442,7 +2442,7 @@ public final class LagramSettingsComponents {
                 return;
             }
             final boolean isDark = Theme.isCurrentThemeDark();
-            final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
             final int stroke = LagramConfig.isTelegramDefaultStyle() ? 0 : (isDark ? 0x18FFFFFF : 0x160F172A);
             if (solidBarBackground == null || lastSolidBgColor != bg || lastSolidStrokeColor != stroke || lastSolidDark != isDark) {
                 lastSolidBgColor = bg;
@@ -2490,7 +2490,7 @@ public final class LagramSettingsComponents {
                     searchOrbPreview.setBackground(searchOrbGlassBackground);
                 }
             } else {
-                final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
                 final int stroke = LagramConfig.isTelegramDefaultStyle() ? 0 : (isDark ? 0x18FFFFFF : 0x160F172A);
                 iconColor = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
                 if (searchOrbSolidBackground == null || lastOrbSolidBgColor != bg || lastOrbSolidStrokeColor != stroke || lastOrbSolidDark != isDark) {
@@ -2756,7 +2756,7 @@ public final class LagramSettingsComponents {
             final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
             final int activeFill = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
             final int activeInk = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
-            final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5);
+            final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
             final int idleInk = isM3 ? m3.onSurface(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E);
             final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77);
             final int cardCount = cards.size();
@@ -2919,8 +2919,8 @@ public final class LagramSettingsComponents {
 
         private void updateSelectionVisuals() {
             final int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-            final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-            final int grayText = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+            final int textColor = LagramGraphite.ink(resourcesProvider);
+            final int grayText = LagramGraphite.secondary(resourcesProvider);
             final boolean isDark = Theme.isCurrentThemeDark();
             final int baseBg = ColorUtils.setAlphaComponent(grayText, isDark ? 24 : 18);
 
@@ -3012,7 +3012,7 @@ public final class LagramSettingsComponents {
         final GradientDrawable cardBg = new GradientDrawable();
         cardBg.setShape(GradientDrawable.RECTANGLE);
         cardBg.setCornerRadius(dp(22));
-        cardBg.setColor(isDark ? 0xFF1C1C1C : 0xFFFFFFFF);
+        cardBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFFFFFFF));
         if (!LagramConfig.isTelegramDefaultStyle()) {
             cardBg.setStroke(dp(1), isDark ? 0x1AFFFFFF : 0x160F172A);
         }
@@ -3023,7 +3023,7 @@ public final class LagramSettingsComponents {
         final LinearLayout itemsBox = new LinearLayout(context);
         itemsBox.setOrientation(LinearLayout.VERTICAL);
 
-        final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        final int textColor = LagramGraphite.ink(resourcesProvider);
         final int accentColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
         final int activePillBg = ColorUtils.setAlphaComponent(accentColor, isDark ? 44 : 28);
 
@@ -3268,8 +3268,8 @@ public final class LagramSettingsComponents {
         @Override
         public void updateColors() {
             int iconColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider);
-            int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-            int grayColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
+            int textColor = LagramGraphite.ink(resourcesProvider);
+            int grayColor = LagramGraphite.secondary(resourcesProvider);
             iconView.setColorFilter(iconColor);
             titleView.setTextColor(textColor);
             valueView.setTextColor(grayColor);

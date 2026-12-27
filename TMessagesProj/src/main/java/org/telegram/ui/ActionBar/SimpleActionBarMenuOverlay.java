@@ -1,5 +1,7 @@
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
@@ -787,7 +789,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 final boolean isDark = bar.getMenuResourcesProvider() != null
                         ? bar.getMenuResourcesProvider().isDark()
                         : Theme.isCurrentThemeDark();
-                fallbackPaint.setColor(isDark ? 0xFF1C1C1C : 0xFFFFFFFF);
+                fallbackPaint.setColor(LagramGraphite.surface(isDark));
             } else {
                 fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
             }

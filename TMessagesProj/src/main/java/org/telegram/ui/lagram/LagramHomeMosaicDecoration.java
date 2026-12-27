@@ -88,6 +88,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         if (LagramConfig.isMaterialExpressiveEnabled()) {
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         }
+        if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
         if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
             return cachedCardColor;
         }

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -650,7 +652,7 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setAlpha(255);
                 } else {
                     counterPaint.setStyle(Paint.Style.FILL);
-                    counterPaint.setColor(isDarkM3 ? 0xFF1C1C1C : 0xFFF2F4F7);
+                    counterPaint.setColor(LagramGraphite.surface(isDarkM3));
                     counterPaint.setAlpha(Math.round(255f * idleAlpha));
                     canvas.drawRoundRect(rect, chipR, chipR, counterPaint);
                     counterPaint.setAlpha(255);
@@ -665,9 +667,9 @@ public class FilterTabsView extends FrameLayout {
                     final int pillAccentColor = Theme.getColor(tabLineColorKey, resourcesProvider);
                     activeTabInk = ColorUtils.calculateLuminance(pillAccentColor) > 0.5 ? 0xFF0F172A : Color.WHITE;
                 } else {
-                    activeTabInk = isDarkM3 ? Color.WHITE : 0xFF0F172A;
+                    activeTabInk = LagramGraphite.ink(isDarkM3);
                 }
-                idleTabInk = isDarkM3 ? 0xFFA5ACB8 : 0xFF64748B;
+                idleTabInk = LagramGraphite.secondary(isDarkM3);
             } else if (isPearlFolder && isLagramFilledPill) {
                 final boolean pearlLightInk = isDarkM3;
                 activeTabInk = m3.m3Accent(pearlLightInk);
@@ -1811,7 +1813,7 @@ public class FilterTabsView extends FrameLayout {
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             gd.setCornerRadius(dp(20));
             if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
-                gd.setColor(isDark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(ColorUtils.setAlphaComponent(accent, isDark ? 34 : 26));
                 gd.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, isDark ? 72 : 56));
@@ -1824,7 +1826,7 @@ public class FilterTabsView extends FrameLayout {
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             gd.setCornerRadius(dp(20));
             if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
-                gd.setColor(isDark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(glassOn ? ColorUtils.setAlphaComponent(bgColor, isDark ? 205 : 225) : bgColor);
                 gd.setStroke(dp(1), isDark ? (glassOn ? 0x38FFFFFF : 0x1FFFFFFF) : (glassOn ? 0x26000000 : 0x18000000));
@@ -2424,8 +2426,8 @@ public class FilterTabsView extends FrameLayout {
                     final boolean hasContainer = org.telegram.messenger.LagramConfig.folderTabsContainer
                             != org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TRANSPARENT;
                     selectorDrawable.setColor(hasContainer
-                            ? (isDark ? 0xFF2C2C2E : 0xFFE2E6EC)
-                            : (isDark ? 0xFF1C1C1C : 0xFFF2F4F7));
+                            ? (LagramGraphite.selected(isDark))
+                            : (LagramGraphite.surface(isDark)));
                     selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));

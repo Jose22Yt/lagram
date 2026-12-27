@@ -8,6 +8,8 @@
 
 package org.telegram.ui.ActionBar;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -606,7 +608,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                                     officialPopupPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                                     officialPopupPaint.setStyle(Paint.Style.FILL);
                                 }
-                                officialPopupPaint.setColor(isDarkPopup ? 0xFF1C1C1C : 0xFFFFFFFF);
+                                officialPopupPaint.setColor(LagramGraphite.surface(isDarkPopup));
                                 officialPopupPaint.setAlpha(popupAlpha);
                                 AndroidUtilities.rectTmp.set(l, t, r, b);
                                 final float rad = Math.min(dp(18), Math.min(r - l, b - t) * 0.5f);

@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -188,7 +190,7 @@ public final class LagramMusicPlusHelper {
                 fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED
                         .surfaceContainerHigh(isDarkSurface);
             } else {
-                fillColor = isDarkSurface ? 0xFF1C1C1C : 0xFFFFFFFF;
+                fillColor = LagramGraphite.surface(isDarkSurface);
             }
             fillPaint.setColor(fillColor);
             fillPaint.setAlpha(drawAlpha);
@@ -1808,7 +1810,7 @@ public final class LagramMusicPlusHelper {
                     canvas.drawRoundRect(body, radius, radius, activePaint);
                     m3.drawHairlineBorder(canvas, body, radius, dark, alpha);
                 } else {
-                    activePaint.setColor(dark ? 0xFF1C1C1C : 0xFFF2F4F7);
+                    activePaint.setColor(LagramGraphite.surface(dark));
                     if (alpha < 255) {
                         activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
                     }

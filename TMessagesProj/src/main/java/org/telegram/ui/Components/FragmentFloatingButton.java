@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -156,9 +158,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
                             ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
-                            : (!isDark && iBlur3Background != null
-                                    ? 0xFF1E293B
-                                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider)));
+                            : LagramGraphite.ink(isDark));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
@@ -172,7 +172,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     ? m3.secondaryContainer(isDark)
                     : (isPearl
                             ? android.graphics.Color.TRANSPARENT
-                            : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider));
+                            : LagramGraphite.surface(isDark));
             final int pressedColor = isM3
                     ? androidx.core.graphics.ColorUtils.compositeColors(
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.stateLayerColor(iconColor, 0.12f),
@@ -180,7 +180,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     )
                     : (isPearl
                             ? (isDark ? 0x24FFFFFF : 0x1E000000)
-                            : Theme.getColor(Theme.key_chats_actionPressedBackground, resourcesProvider));
+                            : LagramGraphite.selected(isDark));
             final boolean styleChanged = themedM3Active != isM3 || themedPearlActive != isPearl;
             if (themedBackground == null || styleChanged || !recolorBackground || color != themedBackgroundColor) {
                 themedM3Active = isM3;
@@ -196,7 +196,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
                     }
                 });
-                setTranslationZ(isM3 ? dp(3) : (isPearl ? 0 : dp(2)));
+                setTranslationZ(isM3 ? dp(3) : 0);
                 setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
             } else if (pressedColor != themedBackgroundPressedColor) {
                 themedBackgroundPressedColor = pressedColor;
@@ -215,9 +215,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     ? m3.onPrimaryContainer(isDark)
                     : (isPearl
                             ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
-                            : (!isDark && iBlur3Background != null
-                                    ? 0xFF1E293B
-                                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider)));
+                            : LagramGraphite.ink(isDark));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
@@ -231,7 +229,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     ? m3.primaryContainer(isDark)
                     : (isPearl
                             ? android.graphics.Color.TRANSPARENT
-                            : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider));
+                            : LagramGraphite.surface(isDark));
             final int pressedColor = isM3
                     ? androidx.core.graphics.ColorUtils.compositeColors(
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.stateLayerColor(iconColor, 0.12f),
@@ -239,7 +237,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     )
                     : (isPearl
                             ? androidx.core.graphics.ColorUtils.blendARGB(color, isDark ? 0xFFFFFFFF : 0xFF000000, 0.14f)
-                            : Theme.getColor(Theme.key_chats_actionPressedBackground, resourcesProvider));
+                            : LagramGraphite.selected(isDark));
             final boolean styleChanged = themedM3Active != isM3 || themedPearlActive != isPearl;
             if (themedBackground == null || styleChanged || !recolorBackground || color != themedBackgroundColor) {
                 themedM3Active = isM3;
@@ -255,7 +253,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
                     }
                 });
-                setTranslationZ(isM3 ? dp(4) : (isPearl ? 0 : dp(2)));
+                setTranslationZ(isM3 ? dp(4) : 0);
                 setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor));
             } else if (pressedColor != themedBackgroundPressedColor) {
                 themedBackgroundPressedColor = pressedColor;
