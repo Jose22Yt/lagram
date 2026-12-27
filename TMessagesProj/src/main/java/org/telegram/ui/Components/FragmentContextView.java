@@ -415,7 +415,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         playButton = new ImageView(context);
         playButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(playButton, Theme.key_inappPlayerPlayPause, resourcesProvider, PorterDuff.Mode.MULTIPLY);
-        playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(13));
+        playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(12));
         playButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerPlayPause) & 0x19ffffff, 1, dp(14)));
         addView(playButton, LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT));
         playButton.setOnClickListener(v -> {
@@ -1411,6 +1411,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        audioWaveLastFrameMs = 0L;
+        miniWavyRingLastFrameMs = 0L;
         if (animatorSet != null) {
             animatorSet.cancel();
             animatorSet = null;
@@ -2795,11 +2797,17 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             return;
         }
         final float btnAlpha = playButton.getAlpha();
+        final float btnScaleX = playButton.getScaleX();
+        final float btnScaleY = playButton.getScaleY();
+        if (btnScaleX <= 0.05f || btnScaleY <= 0.05f) {
+            miniWavyRingLastFrameMs = 0L;
+            return;
+        }
         final float cx = playButton.getLeft() + playButton.getTranslationX() + playButton.getWidth() * 0.5f;
         final float cy = playButton.getTop() + playButton.getTranslationY() + playButton.getHeight() * 0.5f;
-        final float strokeW = dpf2(2.15f);
-        final float baseR = dpf2(13.2f);
-        final float maxAmp = dpf2(1.35f);
+        final float strokeW = dpf2(1.95f);
+        final float baseR = dpf2(12.2f);
+        final float maxAmp = dpf2(1.15f);
 
         final boolean isPlaying = !MediaController.getInstance().isMessagePaused();
         final boolean canAnimate = !LagramThermalController.isHot()
@@ -2842,6 +2850,11 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         final float gapDeg = 12f;
 
         miniWavyTrackRect.set(cx - baseR, cy - baseR, cx + baseR, cy + baseR);
+        final boolean scaled = Math.abs(btnScaleX - 1f) > 0.005f || Math.abs(btnScaleY - 1f) > 0.005f;
+        if (scaled) {
+            canvas.save();
+            canvas.scale(btnScaleX, btnScaleY, cx, cy);
+        }
 
         if (sweepDeg < 2f) {
             canvas.drawCircle(cx, cy, baseR, miniWavyTrackPaint);
@@ -2880,6 +2893,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 }
                 canvas.drawPath(miniWavyRingPath, miniWavyRingPaint);
             }
+        }
+        if (scaled) {
+            canvas.restore();
         }
 
         if ((isPlaying && canAnimate) || Math.abs(miniWavyRingAmpFactor - targetAmp) > 0.005f) {
