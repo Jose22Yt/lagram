@@ -1,5 +1,6 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.lagram.LagramGraphite;
 
 import android.app.Dialog;
@@ -71,6 +72,56 @@ public final class LagramFullPlayerDialog extends Dialog
     private final int currentAccount = UserConfig.selectedAccount;
 
     private FrameLayout rootLayout;
+    private android.graphics.Rect motionOrigin;
+    private boolean collapsing;
+
+    void setMotionOrigin(View source) {
+        if (source == null || !source.isShown() || !LagramConfig.isPearlV4DefaultStyle()
+                || org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive
+                        .getAnimationScale(source.getContext()) <= .01f) return;
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        if (source.getGlobalVisibleRect(bounds) && !bounds.isEmpty()) motionOrigin = bounds;
+    }
+
+    private void transitionPlayer(boolean expand) {
+        if (motionOrigin == null || !isShowing() || rootLayout.getWidth() == 0 || rootLayout.getHeight() == 0) {
+            if (!expand) dismiss();
+            return;
+        }
+        float width = rootLayout.getWidth(), height = rootLayout.getHeight();
+        float dy = motionOrigin.exactCenterY() - height / 2;
+        float dx = motionOrigin.exactCenterX() - width / 2;
+        float sx = Math.min(1f, motionOrigin.width() / width);
+        float sy = Math.min(1f, motionOrigin.height() / height);
+        rootLayout.animate().cancel();
+        if (expand) {
+            rootLayout.setScaleX(sx);
+            rootLayout.setScaleY(sy);
+            rootLayout.setTranslationX(dx);
+            rootLayout.setTranslationY(dy);
+            rootLayout.setAlpha(.4f);
+        }
+        android.view.ViewPropertyAnimator animator = rootLayout.animate()
+                .scaleX(expand ? 1f : sx).scaleY(expand ? 1f : sy)
+                .translationX(expand ? 0 : dx).translationY(expand ? 0 : dy)
+                .alpha(expand ? 1f : 0f).setDuration(expand ? 360 : 210)
+                .setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE);
+        if (!expand) animator.withEndAction(this::dismiss);
+        animator.start();
+    }
+
+    private void collapsePlayer() {
+        if (collapsing) return;
+        collapsing = true;
+        transitionPlayer(false);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (motionOrigin != null) collapsePlayer();
+        else super.onBackPressed();
+    }
+
     private LagramAmbientGlowView ambientView;
     private TextView nowPlayingLabel;
     private TextView headerSubtitleView;
@@ -156,6 +207,12 @@ public final class LagramFullPlayerDialog extends Dialog
     }
 
     @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (getWindow() != null) PearlAmbient.track(getWindow().getDecorView(), event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Window w = getWindow();
@@ -173,6 +230,12 @@ public final class LagramFullPlayerDialog extends Dialog
 
         buildUi(getContext());
         setContentView(rootLayout);
+        if (motionOrigin != null) {
+            if (w != null) w.setWindowAnimations(0);
+            rootLayout.post(() -> {
+                if (!collapsing) transitionPlayer(true);
+            });
+        }
         applyVisualStyle();
 
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingDidStart);
@@ -188,6 +251,7 @@ public final class LagramFullPlayerDialog extends Dialog
 
     @Override
     public void dismiss() {
+        if (rootLayout != null) rootLayout.animate().cancel();
         translateCancelFlag.set(true);
         LagramLyricsService.get().cancelActive();
         LagramMusicEngine.get().removeListener(this);
@@ -223,7 +287,7 @@ public final class LagramFullPlayerDialog extends Dialog
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        closeBtn = createOrbButton(ctx, closeSurface, 42, v -> dismiss());
+        closeBtn = createOrbButton(ctx, closeSurface, 42, v -> collapsePlayer());
         topBar.addView(closeBtn, LayoutHelper.createLinear(42, 42));
 
         LinearLayout headerTitles = new LinearLayout(ctx);
@@ -474,7 +538,8 @@ public final class LagramFullPlayerDialog extends Dialog
     private void applyVisualStyle() {
         dark = Theme.isCurrentThemeDark();
         boolean pearl = LagramConfig.isPearlV4DefaultStyle();
-        int accent = palette.accent;
+        PearlAmbient theme = PearlAmbient.resolve(null, dark);
+        int accent = pearl ? theme.accent : palette.accent;
         int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
         int fgSub = ColorUtils.setAlphaComponent(fg, 175);
 
@@ -507,7 +572,7 @@ public final class LagramFullPlayerDialog extends Dialog
         lyricsStatusView.setTextColor(fg);
 
         seekBar.setStyle(dark, accent);
-        playPauseBtn.setColors(accent, palette.onAccent);
+        playPauseBtn.setColors(accent, pearl ? theme.onAccent : palette.onAccent);
 
         lastRepeatState = -1;
         lastLikedState = null;
@@ -533,6 +598,13 @@ public final class LagramFullPlayerDialog extends Dialog
             bg.setColor(active ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
             tv.setBackground(bg);
             tv.setTextColor(active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark));
+        } else if (active && LagramConfig.isPearlV4DefaultStyle()) {
+            PearlAmbient colors = PearlAmbient.resolve(null, dark);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(18));
+            bg.setColor(colors.accent);
+            tv.setBackground(bg);
+            tv.setTextColor(colors.onAccent);
         } else if (active) {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(18));

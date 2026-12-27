@@ -1,5 +1,6 @@
 package org.telegram.ui.Components.glass;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.lagram.LagramGraphite;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -450,6 +451,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setGestureSelectedOverride(float gestureSelectedOverride, boolean allow) {
         this.gestureSelectedOverride = gestureSelectedOverride;
         this.hasGestureSelectedOverride = allow;
+        if (lagramCustomStyle) applyColors();
         invalidate();
     }
 
@@ -526,27 +528,20 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             if (LagramConfig.isPearlV4DefaultStyle()) {
-                if (clampedSel > 0.01f && !skipDrawSelector) {
-                    final float gapX = dpf2(4f);
-                    final float gapY = dpf2(4f);
-                    tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
-                    final float tabAlpha = clampedSel * MathUtils.clamp(attachScale, 0f, 1f);
-                    final float pillR = tmpRectF.height() * 0.5f;
-                    lagramPillFillPaint.setShader(null);
-                    lagramPillFillPaint.setStyle(Paint.Style.FILL);
-                    lagramPillFillPaint.setColor(isDark ? 0x24FFFFFF : 0x16000000);
-                    lagramPillFillPaint.setAlpha(Math.round((isDark ? 36f : 22f) * tabAlpha));
-                    canvas.drawRoundRect(tmpRectF, pillR, pillR, lagramPillFillPaint);
-                    final float strokeW = Math.max(1f, dpf2(0.75f));
-                    tmpRectF.inset(strokeW * 0.5f, strokeW * 0.5f);
-                    lagramPillFillPaint.setStyle(Paint.Style.STROKE);
-                    lagramPillFillPaint.setStrokeWidth(strokeW);
-                    lagramPillFillPaint.setColor(isDark ? 0x33FFFFFF : 0x1A000000);
-                    lagramPillFillPaint.setAlpha(Math.round((isDark ? 52f : 26f) * tabAlpha));
-                    canvas.drawRoundRect(tmpRectF, Math.max(0f, pillR - strokeW * 0.5f), Math.max(0f, pillR - strokeW * 0.5f), lagramPillFillPaint);
-                    lagramPillFillPaint.setStyle(Paint.Style.FILL);
-                    lagramPillFillPaint.setAlpha(255);
+                float inset = dpf2(3);
+                tmpRectF.set(dpf2(1.5f), inset, viewWidth - dpf2(1.5f), getHeight() - inset);
+                boolean first = true, last = true;
+                if (getParent() instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup group = (android.view.ViewGroup) getParent();
+                    for (int i = 0; i < group.getChildCount(); i++) {
+                        View sibling = group.getChildAt(i);
+                        if (sibling == this || sibling.getVisibility() != VISIBLE) continue;
+                        if (sibling.getX() < getX()) first = false;
+                        if (sibling.getX() > getX()) last = false;
+                    }
                 }
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
+                        canvas, this, tmpRectF, resourcesProvider, isDark, first, last, clampedSel, attachScale);
             } else if (clampedSel > 0.01f) {
                 // Animate only the indicator, never the hit targets or neighboring labels.
                 final float gapX = dpf2(2.5f) + Math.min(viewWidth * 0.2f, dpf2(14f)) * (1f - selectedFactor);
@@ -760,7 +755,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private void applyColors() {
         final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-        final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
+        final float sel = Math.max(0f, Math.min(1f, hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue()));
         final int color;
         final int colorText;
         if (lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive()) {
@@ -811,10 +806,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final boolean pearlLightInk = isDark;
-            final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(pearlLightInk);
-            color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
-            colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
+            PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
+            color = lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                    ? (sel >= .5f ? palette.onAccent : palette.ink) : palette.ink;
+            colorText = color;
         } else {
             color = ColorUtils.blendARGB(colorDefault, colorSelected, sel);
             colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, sel);
@@ -1120,7 +1115,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 backupImageView.setVisibility(VISIBLE);
             }
             updateUserAvatar(currentAccount);
-            syncSettingsAvatarVisibility(Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue())));
+            syncSettingsAvatarVisibility(Math.max(0f, Math.min(1f, hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue())));
         } else if (backupImageView != null && imageView.getVisibility() == VISIBLE) {
             backupImageView.setVisibility(GONE);
             backupImageView.setAlpha(1f);

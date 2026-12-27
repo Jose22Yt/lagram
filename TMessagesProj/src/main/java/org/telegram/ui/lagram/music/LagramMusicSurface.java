@@ -1,5 +1,6 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.lagram.LagramGraphite;
 
 import android.graphics.Canvas;
@@ -13,7 +14,6 @@ import android.graphics.drawable.Drawable;
 
 import androidx.core.graphics.ColorUtils;
 
-import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 import org.telegram.ui.Components.blur3.drawable.PearlV4;
 
@@ -40,13 +40,11 @@ public final class LagramMusicSurface extends Drawable {
 
     private final RectF body = new RectF();
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public LagramMusicSurface(int mode) {
         this.mode = mode;
         fillPaint.setStyle(Paint.Style.FILL);
-        borderPaint.setStyle(Paint.Style.STROKE);
         pressPaint.setStyle(Paint.Style.FILL);
     }
 
@@ -109,7 +107,8 @@ public final class LagramMusicSurface extends Drawable {
 
     int contentColor(int pearlColor) {
         if (LagramGraphite.enabled()) return LagramGraphite.ink(dark);
-        if (pearlV4 || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) return pearlColor;
+        if (pearlV4) return PearlAmbient.resolve(null, dark).ink;
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) return pearlColor;
         LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
         if (mode == MODE_FLOATING_PILL || (mode == MODE_SEARCH_PILL && !active)) {
             return m3.onSurface(dark);
@@ -132,22 +131,16 @@ public final class LagramMusicSurface extends Drawable {
             fillPaint.setAlpha(effAlpha);
             canvas.drawRoundRect(body, r, r, fillPaint);
         } else if (pearlV4) {
+            if (getCallback() instanceof android.view.View) PearlAmbient.observe((android.view.View) getCallback());
+            PearlAmbient palette = PearlAmbient.resolve(null, dark);
             if (mode == MODE_FLOATING_PILL) {
-                int baseFill = dark ? 0xE6141923 : 0xF2FFFFFF;
-                fillPaint.setColor(ColorUtils.setAlphaComponent(baseFill, Math.round(Color.alpha(baseFill) * (effAlpha / 255f))));
+                fillPaint.setColor(ColorUtils.setAlphaComponent(palette.card, effAlpha));
                 canvas.drawRoundRect(body, r, r, fillPaint);
             }
             PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f);
             if (active || focused) {
-                float bw = AndroidUtilities.dpf2(1.25f);
-                borderPaint.setStrokeWidth(bw);
-                int ba = focused ? (dark ? 185 : 175) : (dark ? 150 : 140);
-                borderPaint.setColor(ColorUtils.setAlphaComponent(accentColor, (ba * effAlpha) / 255));
-                float half = bw * 0.5f;
-                canvas.drawRoundRect(
-                        body.left + half, body.top + half, body.right - half, body.bottom - half,
-                        Math.max(0f, r - half), Math.max(0f, r - half), borderPaint
-                );
+                fillPaint.setColor(ColorUtils.setAlphaComponent(palette.light, Math.round(effAlpha * (focused ? .32f : .22f))));
+                canvas.drawRoundRect(body, r, r, fillPaint);
             }
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
@@ -186,7 +179,6 @@ public final class LagramMusicSurface extends Drawable {
     @Override
     public void setColorFilter(ColorFilter colorFilter) {
         fillPaint.setColorFilter(colorFilter);
-        borderPaint.setColorFilter(colorFilter);
         invalidateSelf();
     }
 

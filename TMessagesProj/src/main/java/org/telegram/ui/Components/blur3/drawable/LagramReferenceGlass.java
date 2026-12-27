@@ -2,6 +2,7 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import android.graphics.*;
 import android.os.Build;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.messenger.LagramConfig;
 import androidx.annotation.RequiresApi;
 import org.telegram.utils.glass.source.GlassSource;
@@ -15,46 +16,30 @@ public final class LagramReferenceGlass {
         int save = canvas.save();
         canvas.translate(box.left, box.top);
         canvas.clipPath(clip);
-        skin.setAlpha(alpha);
-        canvas.drawBitmap(matte, null, rect, skin);
-        skin.setAlpha(255);
-        drawAmbient(canvas, alpha);
+        drawSkin(canvas, alpha);
         canvas.restoreToCount(save);
     }
 
-    private final Paint light = new Paint();
-    private int lightWidth, lightHeight, lightAccent;
+    private final PearlAmbient.Glow glow = new PearlAmbient.Glow();
+    private PearlAmbient palette;
+    private Theme.ResourcesProvider provider;
+    private int backgroundHint;
 
-    // Draw inside the existing clip, leaving Pearl's cached texture and rim intact.
-    private void drawAmbient(Canvas canvas, int alpha) {
-        if (LagramConfig.pearlTint == 0 && LagramConfig.pearlIntensity == 0) return;
-        int accent = PearlV4.ambientAccent(dark);
-        if (LagramConfig.pearlTint > 0) {
-            canvas.drawColor((accent & 0x00ffffff) |
-                    (Math.round(alpha * LagramConfig.pearlTint * (dark ? .0018f : .0012f)) << 24));
-        }
-        if (LagramConfig.pearlIntensity == 0) return;
-        if (lightWidth != w || lightHeight != h || lightAccent != accent) {
-            lightWidth = w;
-            lightHeight = h;
-            lightAccent = accent;
-            light.setShader(new RadialGradient(w * .25f, 0, Math.max(w, h) * .8f,
-                    accent, accent & 0x00ffffff, Shader.TileMode.CLAMP));
-        }
-        light.setAlpha(Math.round(alpha * LagramConfig.pearlIntensity * (dark ? .0022f : .0014f)));
-        canvas.drawRect(rect, light);
+    void setTheme(Theme.ResourcesProvider provider, int hint) {
+        this.provider = provider;
+        backgroundHint = hint;
+    }
+
+    private void drawSkin(Canvas canvas, int alpha) {
+        skin.setAlpha(Math.round(alpha * .78f));
+        canvas.drawRect(rect, skin);
+        glow.draw(canvas, w, h, palette, alpha);
     }
 
     private static final int ROUNDNESS = 53;
-    private final Paint skin = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint skin = new Paint(Paint.DITHER_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
-    private Bitmap matte;
-    private int[] pixelBuf;
-
-    int textureBytes() {
-        return matte == null ? 0 : matte.getByteCount();
-    }
     private int w, h;
     private float density;
     private boolean dark;
@@ -70,62 +55,14 @@ public final class LagramReferenceGlass {
     }
     private Gpu gpu;
 
-    // Style 06 samples pixel centres. PearlV4 is asymmetric on both axes.
-    static int pixel(int x, int y, int width, int height, boolean night, boolean circle) {
-        return pixel(x, y, width, height, night, circle, height * .5);
-    }
-
-    private static double gaussian(double x) {
-        return Math.exp(-x * x);
-    }
-
-    private static int pixel(int x, int y, int width, int height, boolean night, boolean circle, double cap) {
-        double hw = width * .5, hh = height * .5;
-        double rx = Math.min(hw, cap * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016));
-        double ry = Math.min(cap, rx);
-        double px = x + .5 - hw, py = y + .5 - hh;
-        double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx);
-        double dy = Math.max(0, Math.abs(py) - (hh - ry));
-        double distance = Math.sqrt(dx * dx + dy * dy);
-        double coverage = Math.min(1, .5 + (ry - distance));
-        if (coverage <= 0) return 0;
-        double depth = Math.max(0, ry - distance) * (62.5 / ry);
-        double t = (py + hh) / height;
-        double top = py < 0 ? dy / Math.max(distance, .01) : 0;
-        double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
-        double level, alpha;
-        if (night) {
-            level = 82 - 12 * t - 3 * t * t;
-            alpha = .625 + .075 * t;
-            if (depth <= 22) {
-                double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
-                double rim = gaussian(depth / 1.8) * (1 - top);
-                level += 76 * spec + 11 * rim - 5 * gaussian(depth / 9) * (1 - top);
-                alpha = .625 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
-            }
-            double out = alpha + .12 * (1 - alpha);
-            double scale = alpha / out;
-            int gray = byteValue(level * scale);
-            return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((level + 1.3) * scale));
-        }
-        level = 248 - 6 * t - 2 * t * t;
-        alpha = .66 + .05 * t;
-        if (depth <= 22) {
-            double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
-            double edge = gaussian(depth / 1.5);
-            level += 18 * spec - 6 * gaussian((depth - 2) / 9.5) * (1 - top)
-                    - 20 * edge * (.62 + .38 * (1 - top));
-            alpha = .66 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
-        }
-        return Color.argb(byteValue(255 * coverage * alpha), byteValue(level - .8),
-                byteValue(level), byteValue(level + 1.5));
-    }
-
-    private static int byteValue(double v) {
-        return Math.max(0, Math.min(255, (int)Math.round(v)));
-    }
-
     private void prepare(Rect bounds, float scale, boolean night, boolean top) {
+        PearlAmbient colors = PearlAmbient.resolve(provider, night, backgroundHint);
+        if (palette != colors || h != bounds.height()) {
+            palette = colors;
+            // Pearl's vertical light falloff without the bright perimeter.
+            skin.setShader(new LinearGradient(0, 0, 0, Math.max(1, bounds.height()),
+                    colors.top, colors.bottom, Shader.TileMode.CLAMP));
+        }
         if (w == bounds.width() && h == bounds.height() && dark == night && density == scale && preparedCardRadius == cardRadius) return;
         w = bounds.width();
         h = bounds.height();
@@ -140,34 +77,6 @@ public final class LagramReferenceGlass {
         rect.set(0, 0, w, h);
         clip.rewind();
         clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
-        // Cap the texture size for expanded multiline fields and menus.
-        float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
-        int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
-        double cap = circle ? th * .5 : Math.min(th * .5, (double)limit * ratio);
-        int total = tw * th;
-        int[] colors = pixelBuf;
-        if (colors == null || colors.length < total) {
-            colors = pixelBuf = new int[total];
-        }
-        int shoulder = Math.min(tw / 2, (int)Math.ceil(cap * 1.048));
-        for (int y = 0; y < th; y++) {
-            // Only the upper reflection has horizontal bias across the straight run.
-            boolean flat = y >= th / 2 || y + .5 > cap * 22 / 62.5;
-            for (int x = 0; x < tw; x++) {
-                int color = pixel(x, y, tw, th, night, circle, cap);
-                colors[y * tw + x] = color;
-                if (flat && x == shoulder && tw > 2 * shoulder + 1) {
-                    java.util.Arrays.fill(colors, y * tw + x, (y + 1) * tw - shoulder, color);
-                    x = tw - shoulder - 1;
-                }
-            }
-        }
-        if (matte != null && !matte.isRecycled() && matte.isMutable() && matte.getWidth() == tw && matte.getHeight() == th) {
-            matte.setPixels(colors, 0, tw, 0, 0, tw, th);
-        } else {
-            matte = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
-            matte.setPixels(colors, 0, tw, 0, 0, tw, th);
-        }
     }
 
     @RequiresApi(31)
@@ -195,8 +104,7 @@ public final class LagramReferenceGlass {
             c.translate(b.left,b.top);
             if (alpha < 255) c.saveLayerAlpha(0,0,w,h,alpha);
             c.clipPath(clip);
-            c.drawColor(cardRadius > 0 ? (dark ? 0xff16161a : 0xfffafafa)
-                    : (dark ? 0xff14151a : 0xfff2f4f7));
+            c.drawColor(palette.card);
             if (fallback != null) {
                 int inner = c.save();
                 float x = b.left+dx, y = b.top+dy;
@@ -208,8 +116,7 @@ public final class LagramReferenceGlass {
                 c.drawRenderNode(gpu.node);
                 c.translate(gpu.pad,gpu.pad);
             }
-            c.drawBitmap(matte, null, rect, skin);
-            drawAmbient(c, 255);
+            drawSkin(c, 255);
         } finally {
             c.restoreToCount(save);
         }

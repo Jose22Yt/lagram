@@ -402,6 +402,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     // private RefreshRateController refreshRateController;
 
     @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        org.telegram.ui.Components.blur3.drawable.PearlAmbient.track(getWindow().getDecorView(), event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         isActive = true;
         activeInstanceCount++;

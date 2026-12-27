@@ -585,8 +585,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     };
 
     private boolean isM3ConnectedMorphEnabled() {
-        // Floating capsule container keeps balanced tab geometry without shifting neighboring icons
-        return false;
+        return lagramCustomLayout && LagramConfig.isPearlV4DefaultStyle()
+                && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()
+                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                && lagramLabelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY;
     }
 
     private void ensureM3SpringArrays(int count) {
@@ -614,7 +616,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
     }
 
-    private void updateM3SpringTargets(boolean animated) {
+    void updateM3SpringTargets(boolean animated) {
         final int N = getEntriesCount();
         if (!isM3ConnectedMorphEnabled() || N < 2) {
             if (m3SpringRunning) {
@@ -878,6 +880,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private float lastLongSelectedViewCenterX;
     private float lastLongSelectedViewWidth;
     private View lastLongSelectedView;
+    private View longPressOrigin;
 
 
 
@@ -907,7 +910,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 animatedLongSelectedViewCenterX = selected.getX() + selected.getWidth() / 2f;
                 animatedLongSelectedViewOffsetX = animatedLongSelectedViewCenterX - x;
                 selectedTabPositionOffsetX.animateToFinalPosition(0);
-                if (selected != found && found != null) {
+                if (!isM3ConnectedMorphEnabled() && selected != found && found != null) {
                     found.performClick();
                 }
             }
@@ -973,6 +976,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         @Override
         public boolean onLongPressRequestedAt(View view, float x, float y) {
             checkPivot(view, x, y);
+            longPressOrigin = findSelectedTab();
             isInLongPress = true;
             m3LastHapticTab = null;
             AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
@@ -1009,6 +1013,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             } else {
                 updateM3SpringTargets(true);
             }
+            longPressOrigin = null;
             if (lastLongSelectedView != null) {
                 lastLongSelectedView.performClick();
             }
@@ -1020,7 +1025,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         @Override
         public void onLongPressCancelled(View view, float x, float y) {
             checkPivot(view, x, y);
-            checkLongMove(x, y, false, true);
+            if (isM3ConnectedMorphEnabled() && longPressOrigin != null) {
+                setTabSelected(longPressOrigin, true);
+            } else {
+                checkLongMove(x, y, false, true);
+            }
+            longPressOrigin = null;
             isInLongPress = false;
             m3LastHapticTab = null;
             if (!isM3ConnectedMorphEnabled()) {
@@ -1139,7 +1149,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         scaleX.cancel();
         scaleY.cancel();
         isInLongPress = false;
-        lastLongSelectedView = null;
+        draggingTabs = trackingTabs = false;
+        dragOrigin = dragTarget = null;
+        lastLongSelectedView = longPressOrigin = null;
         if (drawCustomSelector) {
             setSkipDrawSelector(false);
         }
@@ -1148,8 +1160,70 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
     }
 
+    private View dragOrigin, dragTarget;
+    private float downX, downY;
+    private boolean trackingTabs, draggingTabs;
+
+    interface DragFilter {
+        boolean accepts(View tab);
+    }
+
+    private DragFilter dragFilter;
+
+    void setDragFilter(DragFilter filter) {
+        dragFilter = filter;
+    }
+
+    private boolean canDragTo(View tab) {
+        return tab != null && tab.isEnabled() && dragFilter != null && dragFilter.accepts(tab);
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_POINTER_DOWN) trackingTabs = false;
+        if (action == MotionEvent.ACTION_DOWN) {
+            downX = ev.getX();
+            downY = ev.getY();
+            View start = findChildUnder(this, downX, downY);
+            trackingTabs = isM3ConnectedMorphEnabled() && canDragTo(start);
+        }
+        if (!draggingTabs && ev.getEventTime() - ev.getDownTime() >= android.view.ViewConfiguration.getLongPressTimeout()) {
+            trackingTabs = false;
+        }
+        if (trackingTabs && !draggingTabs && action == MotionEvent.ACTION_MOVE && !isInLongPress) {
+            float dx = Math.abs(ev.getX() - downX), dy = Math.abs(ev.getY() - downY);
+            int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if (dy > slop && dy > dx) trackingTabs = false;
+            if (dx > slop && dx > dy) {
+                dragOrigin = dragTarget = findSelectedTab();
+                MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                clickHelper.onTouchEvent(this, cancel);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                draggingTabs = true;
+                requestDisallowInterceptTouchEvent(true);
+            }
+        }
+        if (draggingTabs) {
+            View target = findChildUnder(this, ev.getX(), ev.getY());
+            if (canDragTo(target) && target != dragTarget) {
+                dragTarget = target;
+                setTabSelected(target, true);
+            }
+            if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP
+                    || action == MotionEvent.ACTION_POINTER_DOWN) {
+                View commit = action == MotionEvent.ACTION_UP && target == dragTarget && canDragTo(target) ? target : null;
+                draggingTabs = trackingTabs = false;
+                requestDisallowInterceptTouchEvent(false);
+                if (commit == null || commit == dragOrigin || !commit.performClick()) {
+                    if (dragOrigin != null) setTabSelected(dragOrigin, true);
+                }
+                dragTarget = dragOrigin = null;
+            }
+            return true;
+        }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
     }

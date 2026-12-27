@@ -460,7 +460,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
             labFallbackBackgroundColor = backgroundColor;
-            // Keep Lagram's default frosted backdrop. Pearl supplies the full surface and rim.
+            // Keep Lagram's default frosted backdrop. Pearl supplies the borderless surface.
             // When blur is off and staticSource has no color backing, supply a solid no-effects surface.
             backgroundColor = (!getGlassSettings().isBlurEnabled && !(unwrap(staticSource) instanceof GlassSourceColor))
                     ? org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(labDark, false)
@@ -995,7 +995,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /* Liquid glass and the glass settings */
 
+    private java.lang.ref.WeakReference<android.view.View> pearlHost;
     private LagramReferenceGlass referenceGlass;
+
+    public void setPearlHost(android.view.View view) {
+        pearlHost = view == null ? null : new java.lang.ref.WeakReference<>(view);
+    }
     private boolean referenceGlassRecordedByEngine;
     private boolean referencePanel;
     private boolean referenceCard;
@@ -1187,6 +1192,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     && !boundProps.boundsWithPadding.isEmpty()
                     && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur()) {
                 if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+                referenceGlass.setTheme(labTheme, 0);
                 referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
                 boolean night = labTheme != null ? labTheme.isDark() : labDark;
                 try {
@@ -1329,9 +1335,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // M3E returns above. PearlV4 (7235c08) applies across pills, orbs, panels, and option cards.
+        // M3E returns above. PearlV4 Ambient applies across pills, orbs, panels, and option cards.
         if (!isM3EStyle && usesReferenceGlass()) {
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+            referenceGlass.setTheme(labTheme, 0);
             referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
             Rect box = boundProps.boundsWithPadding;
@@ -1352,6 +1359,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 referenceGlass.discard();
             }
             referenceGlassRecordedByEngine = false;
+            android.view.View host = pearlHost == null ? null : pearlHost.get();
+            if (host == null && getCallback() instanceof android.view.View) host = (android.view.View) getCallback();
+            PearlAmbient.observe(host);
             referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
                     getSourceOffsetX(), getSourceOffsetY(), getAlpha());
             return;
@@ -1364,13 +1374,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (restoreLabBg) {
             backgroundColor = Color.TRANSPARENT;
         }
-        if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        if (!isM3EStyle && !isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkBorder = labTheme != null
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
             LagramMaterial3Expressive.SHARED.drawHairlineBorderRadii(
                     canvas, boundProps.body, boundProps.radii, isDarkBorder, getAlpha());
-        } else if (boundProps.hasArrow()) {
+        } else if (boundProps.hasArrow() && !isPearlV4Style) {
             drawRim(canvas, getAlpha() / 255f);
         }
     }

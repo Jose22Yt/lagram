@@ -36,6 +36,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.setPearlAmbient(intensity, tint, blur);
         pearlChanged = true;
         if (pearlPreview != null) pearlPreview.invalidate();
+        if (listView != null) listView.invalidate();
         if (simpleActionBar != null) simpleActionBar.invalidate();
     }
 
@@ -114,13 +115,25 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         if (subPage == SUB_HOME) {
             pearlPreview = new View(context) {
                 private final android.graphics.RectF bounds = new android.graphics.RectF();
+                private final android.graphics.Paint label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
                 @Override
                 protected void onDraw(android.graphics.Canvas canvas) {
+                    boolean dark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
                     int inset = org.telegram.messenger.AndroidUtilities.dp(12);
-                    bounds.set(inset, inset, getWidth() - inset, getHeight() - inset);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                            canvas, bounds, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(), 1f);
+                    float half = getWidth() * .5f;
+                    float gap = org.telegram.messenger.AndroidUtilities.dpf2(2f);
+                    label.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    label.setTextSize(org.telegram.messenger.AndroidUtilities.dpf2(14f));
+                    label.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
+                    for (int i = 0; i < 2; i++) {
+                        boolean left = i == 0;
+                        bounds.set(left ? inset : half + gap, inset, left ? half - gap : getWidth() - inset, getHeight() - inset);
+                        label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
+                                canvas, this, bounds, getResourceProvider(), dark, left, !left, i, 1f));
+                        canvas.drawText(left ? "PearlV4" : "Ambient", bounds.centerX(),
+                                bounds.centerY() - (label.ascent() + label.descent()) * .5f, label);
+                    }
                 }
             };
         }

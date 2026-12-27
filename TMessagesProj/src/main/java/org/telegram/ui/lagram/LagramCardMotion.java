@@ -3,7 +3,7 @@ package org.telegram.ui.lagram;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 
 import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
 
@@ -24,8 +24,8 @@ public final class LagramCardMotion {
             return;
         }
         animator = ValueAnimator.ofFloat(pressure, pressed ? 1f : 0f);
-        animator.setDuration(pressed ? 90 : 190);
-        animator.setInterpolator(new DecelerateInterpolator());
+        animator.setDuration(pressed ? 95 : 265);
+        animator.setInterpolator(pressed ? LagramMotion.EXPRESSIVE_FAST_EFFECTS : LagramMotion.controlSpring());
         animator.addUpdateListener(a -> {
             pressure = (float) a.getAnimatedValue();
             invalidate();

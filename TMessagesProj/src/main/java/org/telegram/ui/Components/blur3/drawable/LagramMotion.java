@@ -58,13 +58,17 @@ public final class LagramMotion {
     public static final Interpolator EXPRESSIVE_DEFAULT_EFFECTS = new SpringInterpolator(1600f, 1f, 0.20f);
     public static final Interpolator EXPRESSIVE_SLOW_EFFECTS = new SpringInterpolator(800f, 1f, 0.30f);
 
+    public static boolean expressive() {
+        return !org.telegram.messenger.LagramConfig.isTelegramDefaultStyle();
+    }
+
     public static Interpolator controlSpring() {
-        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+        return expressive()
                 ? EXPRESSIVE_FAST_SPATIAL : MICRO;
     }
 
     public static Interpolator surfaceEffects() {
-        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+        return expressive()
                 ? EXPRESSIVE_DEFAULT_EFFECTS : ALPHA;
     }
 

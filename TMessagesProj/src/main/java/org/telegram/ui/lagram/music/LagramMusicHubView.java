@@ -56,7 +56,7 @@ public final class LagramMusicHubView extends FrameLayout {
 
     public interface HostCallbacks {
         void onPlayTracks(List<LagramMusicTrack> tracks, int startIndex, String sourceLabel);
-        void onOpenFullPlayer();
+        void onOpenFullPlayer(android.view.View source);
         void onRequestRefreshChats();
         void onRequestLoadMoreChats();
         void onSearchTelegramMusic(String query, TelegramSearchCallback callback);
@@ -253,7 +253,7 @@ public final class LagramMusicHubView extends FrameLayout {
         miniPlayerView.setListener(new LagramMiniPlayerView.Listener() {
             @Override
             public void onOpenPlayer() {
-                if (callbacks != null) callbacks.onOpenFullPlayer();
+                if (callbacks != null) callbacks.onOpenFullPlayer(miniPlayerView);
             }
 
             @Override

@@ -32,7 +32,7 @@ import org.telegram.ui.Components.wavy.MargeletWavyArc;
  * Official Material 3 Expressive (Android 16/17) + optional Monet Dynamic Color engine for Lagram,
  * active when {@link org.telegram.messenger.LagramConfig#materialExpressiveStyleEnabled} is enabled.
  * Provides full M3 tonal roles, WCAG >= 4.6:1 container contrast enforcement, tonal elevation
- * with crisp 1dp outlineVariant perimeter definition, true AMOLED stepping, and zero-allocation 120Hz rendering.
+ * with borderless surfaces, tonal elevation and ambient lighting.
  */
 public final class LagramMaterial3Expressive {
 
@@ -602,143 +602,15 @@ public final class LagramMaterial3Expressive {
         applyAmbientGlowOverlay(canvas, body, null, radius, dark, clampedAlpha);
     }
 
-    /**
-     * Resolves the crisp 1.0dp hairline border color:
-     * - When Material 3 Expressive is ON: 0 (100% borderless pure tonal + ambient glow).
-     * - When Official/Graphite default is ON: 0 (strictly borderless matte).
-     * - When PearlV4 is ON: neutral achromatic hairline (zero theme/accent/Monet tint).
-     */
+    // Retained for callers using the legacy surface API. All Pearl finishes are borderless.
     @ColorInt
-    public int hairlineColor(boolean dark) {
-        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()
-                || org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            return 0;
-        }
-        return dark ? 0x30FFFFFF : 0x20000000;
-    }
+    public int hairlineColor(boolean dark) { return 0; }
 
-    /**
-     * Draws ONLY the crisp uniform 1.0dp hairline perimeter border (strictly inset inside body).
-     * Disabled completely in Material 3 Expressive and Official/Graphite default modes.
-     */
-    public void drawHairlineBorderRadii(Canvas canvas, RectF body, float[] radii8, boolean dark, int alpha) {
-        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
-            return;
-        }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                || !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            return;
-        }
-        if (radii8 == null || radii8.length < 8) {
-            drawHairlineBorder(canvas, body, Math.min(body.width(), body.height()) * 0.5f, dark, alpha);
-            return;
-        }
-        final float r0 = radii8[0];
-        if (r0 == radii8[1] && r0 == radii8[2] && r0 == radii8[3] && r0 == radii8[4]
-                && r0 == radii8[5] && r0 == radii8[6] && r0 == radii8[7]) {
-            drawHairlineBorder(canvas, body, r0, dark, alpha);
-            return;
-        }
-        final int borderCol = hairlineColor(dark);
-        if (borderCol == 0) {
-            return;
-        }
-        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
-        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-        final float halfStroke = strokeW * 0.5f;
-        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-            strokeRect.set(
-                    body.left + halfStroke,
-                    body.top + halfStroke,
-                    body.right - halfStroke,
-                    body.bottom - halfStroke
-            );
-            for (int i = 0; i < 8; i++) {
-                tmpRadii[i] = Math.max(0f, radii8[i] - halfStroke);
-            }
-            tmpPath.rewind();
-            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
-            strokePaint.setStrokeCap(Paint.Cap.BUTT);
-            strokePaint.setStrokeJoin(Paint.Join.MITER);
-            strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(borderCol);
-            strokePaint.setAlpha(Math.round(Color.alpha(borderCol) * clampedAlpha));
-            canvas.drawPath(tmpPath, strokePaint);
-        }
-    }
+    public void drawHairlineBorderRadii(Canvas canvas, RectF body, float[] radii8, boolean dark, int alpha) {}
 
-    public void drawHairlineBorder(Canvas canvas, RectF body, float radius, boolean dark, int alpha) {
-        if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
-            return;
-        }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                || !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            return;
-        }
-        final int borderCol = hairlineColor(dark);
-        if (borderCol == 0) {
-            return;
-        }
-        final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
-        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-        final float halfStroke = strokeW * 0.5f;
-        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-            strokeRect.set(
-                    body.left + halfStroke,
-                    body.top + halfStroke,
-                    body.right - halfStroke,
-                    body.bottom - halfStroke
-            );
-            final float innerR = Math.max(0f, radius - halfStroke);
-            strokePaint.setStrokeCap(Paint.Cap.BUTT);
-            strokePaint.setStrokeJoin(Paint.Join.MITER);
-            strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(borderCol);
-            strokePaint.setAlpha(Math.round(Color.alpha(borderCol) * clampedAlpha));
-            canvas.drawRoundRect(strokeRect, innerR, innerR, strokePaint);
-        }
-    }
+    public void drawHairlineBorder(Canvas canvas, RectF body, float radius, boolean dark, int alpha) {}
 
-    public void drawHairlineBorder(Canvas canvas, RectF body, float topRadius, float bottomRadius, boolean dark, float alphaFrac) {
-        if (canvas == null || body == null || body.isEmpty() || alphaFrac <= 0.004f) {
-            return;
-        }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                || !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            return;
-        }
-        if (topRadius == bottomRadius) {
-            drawHairlineBorder(canvas, body, topRadius, dark, Math.round(255f * Math.max(0f, Math.min(1f, alphaFrac))));
-            return;
-        }
-        final int borderCol = hairlineColor(dark);
-        if (borderCol == 0) {
-            return;
-        }
-        final float clampedAlpha = Math.max(0f, Math.min(1f, alphaFrac));
-        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
-        final float halfStroke = strokeW * 0.5f;
-        if (body.width() > strokeW * 2f && body.height() > strokeW * 2f) {
-            strokeRect.set(
-                    body.left + halfStroke,
-                    body.top + halfStroke,
-                    body.right - halfStroke,
-                    body.bottom - halfStroke
-            );
-            final float innerTop = Math.max(0f, topRadius - halfStroke);
-            final float innerBot = Math.max(0f, bottomRadius - halfStroke);
-            tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = innerTop;
-            tmpRadii[4] = tmpRadii[5] = tmpRadii[6] = tmpRadii[7] = innerBot;
-            tmpPath.rewind();
-            tmpPath.addRoundRect(strokeRect, tmpRadii, Path.Direction.CW);
-            strokePaint.setStrokeCap(Paint.Cap.BUTT);
-            strokePaint.setStrokeJoin(Paint.Join.MITER);
-            strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(borderCol);
-            strokePaint.setAlpha(Math.round(Color.alpha(borderCol) * clampedAlpha));
-            canvas.drawPath(tmpPath, strokePaint);
-        }
-    }
+    public void drawHairlineBorder(Canvas canvas, RectF body, float topRadius, float bottomRadius, boolean dark, float alphaFrac) {}
 
     /**
      * Borderless in Material 3 Expressive: uses tonal elevation & ambient accent instead of a ring stroke.
@@ -1264,7 +1136,7 @@ public final class LagramMaterial3Expressive {
                     .scaleX(0.935f)
                     .scaleY(0.925f)
                     .setDuration(scaleDuration(90L, view.getContext()))
-                    .setInterpolator(org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                    .setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()
                             ? LagramMotion.EXPRESSIVE_FAST_EFFECTS : EMPHASIZED_DECELERATE)
                     .start();
         } else {
@@ -1441,7 +1313,7 @@ public final class LagramMaterial3Expressive {
 
     // Called from View.setPressed: preserve existing gesture listeners and keyboard presses.
     public static void animateSettingPress(View view, boolean pressed) {
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+        if (org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()) {
             animateTabPress(view, pressed);
             return;
         }

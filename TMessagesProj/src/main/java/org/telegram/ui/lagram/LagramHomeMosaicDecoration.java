@@ -1,5 +1,6 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
@@ -28,6 +29,7 @@ import org.telegram.ui.Cells.DialogCell;
  */
 public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoration {
 
+    private final PearlAmbient.Glow glow = new PearlAmbient.Glow();
     private static boolean hasCardColorCache;
     private static int cachedBgColor, cachedAccent, cachedTint, cachedGray;
     private static boolean cachedIsDark;
@@ -88,6 +90,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         if (LagramConfig.isMaterialExpressiveEnabled()) {
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         }
+        if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
         final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
         final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
@@ -255,6 +258,11 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
         final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            PearlAmbient.observe(parent);
+            boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            glow.draw(c, parent.getWidth(), parent.getHeight(), PearlAmbient.resolve(resourcesProvider, night), 85);
+        }
         final int cardColor = resolveCardColor(resourcesProvider);
         final int m3PinnedColor = resolvePinnedCardColor(resourcesProvider);
         final int m3UnreadColor = resolveUnreadCardColor(resourcesProvider);

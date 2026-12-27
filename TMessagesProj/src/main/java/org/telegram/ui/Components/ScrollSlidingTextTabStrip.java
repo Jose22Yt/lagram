@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpr;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -550,7 +551,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 public void setPressed(boolean pressed) {
                     boolean wasPressed = isPressed();
                     super.setPressed(pressed);
-                    if (wasPressed != pressed && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                    if (wasPressed != pressed && org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()) {
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
                     }
                 }
@@ -581,8 +582,9 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                     final float gapInset = isPearl ? dp(3) : dp(2);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getWidth() - gapInset), top + pillH);
                     if (isPearl) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                                canvas, m3PillRect, isDark, .68f + .32f * activeProgress);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
+                                canvas, this, m3PillRect, resourcesProvider, isDark, idx == 0,
+                                idx == count - 1, activeProgress, 1f);
                     } else {
                         final int fillColor = androidx.core.graphics.ColorUtils.blendARGB(
                                 m3.surfaceContainerHigh(isDark), m3.primaryContainer(isDark), activeProgress);
@@ -631,7 +633,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             tab.setTypeface(AndroidUtilities.bold());
             tab.setPadding(dp(16), 0, dp(16), 0);
             tab.setOnClickListener(v -> {
-                if (v != tabsContainer.getChildAt(currentPosition) && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                if (v != tabsContainer.getChildAt(currentPosition) && org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()) {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(tabsContainer, v, null);
                 }
                 scrollTo(id, tabsContainer.indexOfChild(v), v);
@@ -706,7 +708,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             return active ? m3.onSecondaryContainer(isDark) : m3.onSurface(isDark);
         }
         if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            return active ? m3.m3Accent(isDark) : (isDark ? 0xFFE6EAF0 : 0xFF1A1E24);
+            PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
+            return active ? palette.onAccent : palette.ink;
         }
         return processColor(Theme.getColor(active ? activeTextColorKey : unactiveTextColorKey, resourcesProvider));
     }

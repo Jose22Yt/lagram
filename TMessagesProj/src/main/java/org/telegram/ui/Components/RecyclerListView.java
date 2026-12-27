@@ -8,6 +8,7 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.lagram.LagramGraphite;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -1410,6 +1411,35 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             return;
         }
         child.setPressed(pressed);
+        if (segmentedSections && LagramConfig.isPearlV4DefaultStyle()
+                && !(child instanceof org.telegram.ui.lagram.LagramSettingsComponents.SubCategoryCardCell)) {
+            if (pressed && pearlPressed != child) {
+                if (pearlMotion != null) pearlMotion.reset();
+                pearlPressed = child;
+                pearlMotion = new org.telegram.ui.lagram.LagramCardMotion(child);
+            }
+            if (child == pearlPressed && pearlMotion != null) pearlMotion.press(pressed);
+        }
+    }
+
+    private View pearlPressed;
+    private org.telegram.ui.lagram.LagramCardMotion pearlMotion;
+    private PearlAmbient.Glow pearlGlow;
+
+    private void scaleSegment(Canvas canvas, View child) {
+        if (child != pearlPressed || pearlMotion == null) return;
+        float scale = pearlMotion.scale(0);
+        canvas.scale(scale, scale, child.getX() + child.getWidth() * .5f, child.getY() + child.getHeight() * .5f);
+    }
+
+    @Override
+    public void onChildDetachedFromWindow(View child) {
+        if (child == pearlPressed) {
+            if (pearlMotion != null) pearlMotion.reset();
+            pearlMotion = null;
+            pearlPressed = null;
+        }
+        super.onChildDetachedFromWindow(child);
     }
 
     protected boolean allowSelectChildAtPosition(float x, float y) {
@@ -2789,6 +2819,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public boolean drawChild(Canvas canvas, View child, long drawingTime) {
         if (sectionsItemDecoration != null && !ignoreClipChild) {
             canvas.save();
+            scaleSegment(canvas, child);
             clipChild(canvas, child);
             boolean r = super.drawChild(canvas, child, drawingTime);
             canvas.restore();
@@ -3699,6 +3730,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (LagramConfig.isMaterialExpressiveEnabled()) {
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         }
+        if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         return LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : resolveSectionCardColorLegacy(resourcesProvider);
     }
 
@@ -3892,19 +3924,29 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private void drawSectionsBackgroundsInternal(Canvas canvas) {
         if (segmentedSections) {
-            final boolean isPearl = false;
+            final boolean isPearl = LagramConfig.isPearlV4DefaultStyle() && sectionBackgroundColorOverride == 0;
             final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            final int bgHint = 0;
+            if (isPearl) {
+                PearlAmbient.observe(this);
+                if (pearlGlow == null) pearlGlow = new PearlAmbient.Glow();
+                pearlGlow.draw(canvas, getWidth(), getHeight(), PearlAmbient.resolve(resourcesProvider, isDark), 72);
+            }
             int background = sectionBackgroundColorOverride != 0
                 ? sectionBackgroundColorOverride
                 : resolveSectionCardColor(resourcesProvider);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 if (child.getVisibility() == View.VISIBLE && child.getAlpha() > 0 && sectionsItemDecoration.isSectionItem.run(child)) {
+                    boolean moving = child == pearlPressed;
+                    if (moving) {
+                        canvas.save();
+                        scaleSegment(canvas, child);
+                    }
                     setSegmentPath(child);
                     sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
                     sectionBackgroundPaint.setColor(multAlpha(background, child.getAlpha()));
                     canvas.drawPath(clipPath, sectionBackgroundPaint);
+                    if (moving) canvas.restore();
                 }
             }
             return;
@@ -4031,7 +4073,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         final float effAlpha = blurActive ? (alpha * (isDark ? 0.84f : 0.90f)) : alpha;
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(baseColor, effAlpha));
-        final boolean isPearl = false;
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {

@@ -596,7 +596,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                                         canvas, AndroidUtilities.rectTmp2, bgPaddings, isDarkPopup, popupAlpha)
                                 : (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                                         && org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
-                                                canvas, AndroidUtilities.rectTmp2, bgPaddings, backgroundColor, isDarkPopup, popupAlpha));
+                                                canvas, AndroidUtilities.rectTmp2, bgPaddings, backgroundColor == Color.WHITE ? 0 : backgroundColor, isDarkPopup, popupAlpha, resourcesProvider));
                         if (!drawnLagramPopup && !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                                 && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                             final int l = AndroidUtilities.rectTmp2.left + bgPaddings.left;

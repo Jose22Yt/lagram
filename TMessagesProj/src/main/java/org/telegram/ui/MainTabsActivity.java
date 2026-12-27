@@ -490,6 +490,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_MUSIC]);
+        // Keep long presses on the child views. Only pager destinations accept a swipe.
+        tabsView.setDragFilter(tab -> {
+            if (viewPager == null || viewPager.isManualScrolling() || viewPager.isTouch()) return false;
+            for (int i : TABS_ORDER) {
+                if (tabs[i] == tab) {
+                    int page = indexToPosition(i);
+                    return page >= 0 && isTabMappedToPager(i, page);
+                }
+            }
+            return false;
+        });
 
         for (final int index : TABS_ORDER) {
             final GlassTabView view = tabs[index];
@@ -1196,6 +1207,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (tabsDockRow != null) {
                 tabsDockRow.requestLayout();
             }
+        } else if (selectionChanged && tabsView != null) {
+            tabsView.updateM3SpringTargets(animated);
         }
     }
 
@@ -1814,6 +1827,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
                 ^ (Theme.getColor(Theme.key_glass_tabSelected, resourceProvider) * 131)
+                ^ (Theme.getColor(Theme.key_chats_actionBackground, resourceProvider) * 193)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsDockStyle * 199)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsDockPalette * 257)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsSettingsAvatar ? 521 : 0)

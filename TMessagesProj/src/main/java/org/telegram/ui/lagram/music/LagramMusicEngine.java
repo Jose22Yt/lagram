@@ -790,6 +790,10 @@ public final class LagramMusicEngine {
     }
 
     public boolean openPlayer(Context context, BaseFragment host) {
+        return openPlayer(context, host, null);
+    }
+
+    public boolean openPlayer(Context context, BaseFragment host, android.view.View source) {
         if (context == null || !AndroidUtilities.isSafeToShow(context)) return false;
         LagramPlaybackState st = getState();
         if (st.currentTrack == null) return false;
@@ -799,6 +803,7 @@ public final class LagramMusicEngine {
         }
         try {
             LagramFullPlayerDialog dialog = new LagramFullPlayerDialog(context, host);
+            dialog.setMotionOrigin(source);
             activeDialogRef = new WeakReference<>(dialog);
             dialog.show();
             return true;

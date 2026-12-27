@@ -1,5 +1,6 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.lagram.LagramGraphite;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -326,6 +327,7 @@ public class ProfileActionsView extends View {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        if (LagramConfig.isPearlV4DefaultStyle()) PearlAmbient.observe(this);
         glassUsed = 0;
         if (clipHeight >= 0f) {
             final float bottom = clipHeight - getY();
@@ -586,7 +588,7 @@ public class ProfileActionsView extends View {
             textColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
-            textColor = chipDark ? Color.WHITE : 0xFF1E293B;
+            textColor = PearlAmbient.resolve(null, chipDark).ink;
         } else {
             textColor = (hasColorById && this.color != 0) ? Color.WHITE : LagramGraphite.ink(isDarkM3);
         }
@@ -676,7 +678,7 @@ public class ProfileActionsView extends View {
                 final int photoInk = isFirst ? m3.onM3Accent(true) : Color.WHITE;
                 loadInk = overPhoto > 0.01f ? ColorUtils.blendARGB(baseInk, photoInk, overPhoto) : baseInk;
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                loadInk = (isDarkM3 || overPhoto > 0.35f) ? Color.WHITE : 0xFF1E293B;
+                loadInk = PearlAmbient.resolve(null, isDarkM3 || overPhoto > 0.35f).ink;
             } else {
                 loadInk = LagramGraphite.ink(isDarkM3);
             }

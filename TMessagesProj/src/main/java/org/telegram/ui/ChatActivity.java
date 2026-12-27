@@ -5048,6 +5048,10 @@ public class ChatActivity extends BaseFragment implements
                 super.setItemAnimator(animator);
             }
 
+            private final Paint pearlReplyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private PorterDuffColorFilter pearlReplyFilter;
+            private int pearlReplyInk;
+
             private void drawReplyButton(Canvas canvas) {
                 if (slidingView == null || Thread.currentThread() != Looper.getMainLooper().getThread()) {
                     return;
@@ -5114,6 +5118,35 @@ public class ChatActivity extends BaseFragment implements
                 float y = slidingView.getTop() + slidingView.getMeasuredHeight() / 2f;
                 float scale = slidingBeyondMax ? fillProgress : iconProgress;
 
+                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    if (scale <= 0 || iconProgress <= 0) return;
+                    org.telegram.ui.Components.blur3.drawable.PearlAmbient palette =
+                            org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(themeDelegate,
+                                    themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark());
+                    float amount = Math.min(1f, Math.max(0f, progress));
+                    int fill = ColorUtils.blendARGB(palette.card, palette.accent, amount);
+                    int ink = ColorUtils.calculateLuminance(fill) < .179 ? Color.WHITE : Color.BLACK;
+                    float size = AndroidUtilities.dp(16) * scale;
+                    float radius = size * (.62f + .38f * amount);
+                    pearlReplyPaint.setColor(Theme.multAlpha(fill, Math.min(1f, iconProgress)));
+                    canvas.drawRoundRect(x - size, y - size, x + size, y + size, radius, radius, pearlReplyPaint);
+                    Drawable icon = getThemedDrawable(Theme.key_drawable_replyIcon);
+                    if (pearlReplyFilter == null || pearlReplyInk != ink) {
+                        pearlReplyInk = ink;
+                        pearlReplyFilter = new PorterDuffColorFilter(ink, PorterDuff.Mode.SRC_IN);
+                    }
+                    android.graphics.ColorFilter previous = icon.getColorFilter();
+                    int previousAlpha = icon.getAlpha();
+                    int halfW = Math.round(icon.getIntrinsicWidth() * scale * .5f);
+                    int halfH = Math.round(icon.getIntrinsicHeight() * scale * .5f);
+                    icon.setBounds((int) x - halfW, (int) y - halfH, (int) x + halfW, (int) y + halfH);
+                    icon.setColorFilter(pearlReplyFilter);
+                    icon.setAlpha(Math.min(255, Math.round(iconProgress * 255)));
+                    icon.draw(canvas);
+                    icon.setAlpha(previousAlpha);
+                    icon.setColorFilter(previous);
+                    return;
+                }
                 float clearScale = slidingBeyondMax ? 0f : 1f - fillProgress;
 
                 boolean isDark = ColorUtils.calculateLuminance(getThemedColor(Theme.key_windowBackgroundWhite)) <= 0.5f;

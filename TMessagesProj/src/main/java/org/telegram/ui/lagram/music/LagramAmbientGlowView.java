@@ -1,5 +1,6 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -75,7 +76,9 @@ public final class LagramAmbientGlowView extends View {
             long now = SystemClock.uptimeMillis();
             float dt = lastTickMs == 0 ? 0.04f : Math.min(0.1f, (now - lastTickMs) / 1000f);
             lastTickMs = now;
-            phase += dt * (playing ? 0.42f : 0.14f);
+            boolean motion = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive
+                    .getAnimationScale(getContext()) > .01f;
+            if (motion) phase += dt * (playing ? 0.42f : 0.14f);
 
             boolean colorChanged = false;
             for (int i = 0; i < 4; i++) {
@@ -86,7 +89,7 @@ public final class LagramAmbientGlowView extends View {
                     int dg = Math.abs(((cur >> 8) & 0xFF) - ((tgt >> 8) & 0xFF));
                     int db = Math.abs((cur & 0xFF) - (tgt & 0xFF));
                     int da = Math.abs(((cur >>> 24) & 0xFF) - ((tgt >>> 24) & 0xFF));
-                    if (dr <= 2 && dg <= 2 && db <= 2 && da <= 2) {
+                    if (!motion || (dr <= 2 && dg <= 2 && db <= 2 && da <= 2)) {
                         currentColors[i] = tgt;
                     } else {
                         currentColors[i] = ColorUtils.blendARGB(cur, tgt, 0.14f);
@@ -98,7 +101,7 @@ public final class LagramAmbientGlowView extends View {
                 rebuildOrbShaders();
             }
             invalidate();
-            if (playing || colorChanged) {
+            if (motion && (playing || colorChanged)) {
                 postDelayed(this, FRAME_INTERVAL_MS);
             }
         }
@@ -128,6 +131,7 @@ public final class LagramAmbientGlowView extends View {
     }
 
     public void setFallbackAccent(int accent) {
+        rebuildBaseShader();
         targetColors[0] = accent;
         targetColors[1] = ColorUtils.blendARGB(accent, dark ? 0xFF1E293B : 0xFFE2E8F0, 0.45f);
         targetColors[2] = ColorUtils.blendARGB(accent, dark ? 0xFF0F172A : 0xFFF1F5F9, 0.65f);
@@ -223,6 +227,11 @@ public final class LagramAmbientGlowView extends View {
         int h = Math.max(1, getHeight());
         int top = dark ? 0xFF0C0F16 : 0xFFF5F7FB;
         int bottom = dark ? 0xFF07090D : 0xFFEAEFF6;
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            PearlAmbient colors = PearlAmbient.resolve(null, dark);
+            top = colors.card;
+            bottom = colors.background;
+        }
         basePaint.setShader(new LinearGradient(0, 0, 0, h, top, bottom, Shader.TileMode.CLAMP));
     }
 
@@ -235,6 +244,9 @@ public final class LagramAmbientGlowView extends View {
         for (int i = 0; i < 4; i++) {
             int baseColor = ColorUtils.blendARGB(currentColors[i], lastAccent,
                     LagramConfig.pearlTint * (i == 0 || i == 3 ? .008f : .004f));
+            if (LagramConfig.isPearlV4DefaultStyle()) {
+                baseColor = PearlAmbient.contrast(baseColor, PearlAmbient.resolve(null, dark).ink, 4.5);
+            }
             int c0 = ColorUtils.setAlphaComponent(baseColor, alpha);
             int c1 = ColorUtils.setAlphaComponent(baseColor, alpha / 3);
             orbPaints[i].setShader(new RadialGradient(

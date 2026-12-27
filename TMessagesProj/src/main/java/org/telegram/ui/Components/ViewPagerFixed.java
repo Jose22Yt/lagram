@@ -1,5 +1,6 @@
 package org.telegram.ui.Components;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.Utilities.swapItems;
 
@@ -1467,8 +1468,9 @@ public class ViewPagerFixed extends FrameLayout {
                     final float gapInset = isPearl ? dp(3) : dp(2);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
                     if (isPearl) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                                canvas, m3PillRect, isDark, .68f + .32f * activeProgress);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
+                                canvas, this, m3PillRect, resourcesProvider, isDark, currentPosition == 0,
+                                currentPosition == tabs.size() - 1, activeProgress, 1f);
                     } else {
                         final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
                         final boolean isFirst = currentPosition == 0;
@@ -1482,8 +1484,8 @@ public class ViewPagerFixed extends FrameLayout {
                         canvas.drawPath(m3PillPath, m3PillPaint);
                     }
                     if (isPearl) {
-                        final boolean pearlLightInk = isDark;
-                        textPaint.setColor(ColorUtils.blendARGB(pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24, m3.m3Accent(pearlLightInk), activeProgress));
+                        PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
+                        textPaint.setColor(activeProgress >= .5f ? palette.onAccent : palette.ink);
                     } else {
                         textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
                     }
@@ -1548,8 +1550,9 @@ public class ViewPagerFixed extends FrameLayout {
                         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3c =
                                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                         if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                            counterPaint.setColor(m3c.m3Accent(isDarkC));
-                            textCounterPaint.setColor(m3c.onM3Accent(isDarkC));
+                            PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDarkC);
+                            counterPaint.setColor(m3ActP >= .5f ? palette.onAccent : palette.accent);
+                            textCounterPaint.setColor(m3ActP >= .5f ? palette.accent : palette.onAccent);
                         } else {
                             counterPaint.setColor(ColorUtils.blendARGB(m3c.m3Accent(isDarkC), m3c.onM3Accent(isDarkC), m3ActP));
                             textCounterPaint.setColor(ColorUtils.blendARGB(m3c.onM3Accent(isDarkC), m3c.m3Accent(isDarkC), m3ActP));

@@ -157,7 +157,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             final int iconColor = isM3
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
-                            ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
+                            ? org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDark).ink
                             : LagramGraphite.ink(isDark));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
@@ -214,7 +214,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             final int iconColor = isM3
                     ? m3.onPrimaryContainer(isDark)
                     : (isPearl
-                            ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
+                            ? org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDark).ink
                             : LagramGraphite.ink(isDark));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
@@ -337,7 +337,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     public void setPressed(boolean pressed) {
         boolean wasPressed = isPressed();
         super.setPressed(pressed);
-        if (wasPressed != pressed && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+        if (wasPressed != pressed && org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()) {
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
         }
     }
@@ -351,8 +351,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             final boolean dark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            org.telegram.ui.Components.blur3.drawable.PearlAmbient.observe(this);
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f);
+                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, dark, 1f, 0, resourcesProvider);
         }
         super.draw(canvas);
     }

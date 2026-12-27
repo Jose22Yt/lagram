@@ -63,7 +63,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     public void setPressed(boolean pressed) {
         boolean wasPressed = isPressed();
         super.setPressed(pressed);
-        if (wasPressed != pressed && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+        if (wasPressed != pressed && org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()) {
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
         }
     }

@@ -1965,7 +1965,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
                 lastFrameTime = newTime;
                 float duration = LagramConfig.getTransitionDurationMs(preview && open);
-                final boolean expressive = !preview && LagramConfig.isMaterialExpressiveEnabled();
+                final boolean expressive = !preview && LagramMotion.expressive();
                 if (expressive) {
                     // This transition is driven by a Runnable, not a framework animator.
                     // Preserve the user's fast and instant transition choices.

@@ -1571,7 +1571,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     onContainerTranslationYChanged(translationY);
                 }
             };
-            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            if (!org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
                 final boolean isDarkSheet = resourcesProvider != null
                         ? resourcesProvider.isDark()
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -1580,7 +1580,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 final android.graphics.drawable.GradientDrawable m3Bg = new android.graphics.drawable.GradientDrawable();
                 m3SheetBg = m3Bg;
                 m3Bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                m3Bg.setColor(m3Sheet.surfaceContainerLow(isDarkSheet));
+                m3Bg.setColor(org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                        ? org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDarkSheet).card
+                        : m3Sheet.surfaceContainerLow(isDarkSheet));
                 final float topR = dp(28);
                 m3Bg.setCornerRadii(new float[]{topR, topR, topR, topR, 0f, 0f, 0f, 0f});
                 dimBehindAlpha = android.graphics.Color.alpha(m3Sheet.scrim());
@@ -1804,7 +1806,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     public void setBackgroundColor(int color) {
         shadowDrawable.setColorFilter(color, PorterDuff.Mode.MULTIPLY);
-        if (m3SheetBg != null && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+        if (m3SheetBg != null && !org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
             final int stdBg = getThemedColor(Theme.key_dialogBackground);
             if (color != stdBg) {
                 m3SheetBg.setColor(color);
@@ -1812,7 +1814,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 final boolean isDarkSheet = resourcesProvider != null
                         ? resourcesProvider.isDark()
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-                m3SheetBg.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.surfaceContainerLow(isDarkSheet));
+                m3SheetBg.setColor(org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                        ? org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDarkSheet).card
+                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.surfaceContainerLow(isDarkSheet));
             }
             if (containerView != null) {
                 containerView.invalidate();
@@ -2059,7 +2063,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 // overshoot (~-37.8dp at -7.56%), since ContainerView.drawNavigationBar clamps
                 // translation >= 0 and sheet subclasses lack a >=40dp bottom bleed.
                 anim.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.PANEL_DURATION_MS);
-                anim.setInterpolator(org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                anim.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()
                         ? org.telegram.ui.Components.blur3.drawable.LagramMotion.SHEET_ENTER
                         : org.telegram.ui.Components.blur3.drawable.LagramMotion.ALPHA);
             }

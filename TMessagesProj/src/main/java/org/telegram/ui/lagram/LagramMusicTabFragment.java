@@ -1,5 +1,6 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
@@ -111,8 +112,8 @@ public class LagramMusicTabFragment extends BaseFragment
             }
 
             @Override
-            public void onOpenFullPlayer() {
-                LagramMusicEngine.get().openPlayer(context, LagramMusicTabFragment.this);
+            public void onOpenFullPlayer(android.view.View source) {
+                LagramMusicEngine.get().openPlayer(context, LagramMusicTabFragment.this, source);
             }
 
             @Override
@@ -200,7 +201,7 @@ public class LagramMusicTabFragment extends BaseFragment
                     ? (themeAccent | 0xFF000000)
                     : (dark ? 0xFF60A5FA : 0xFF2563EB);
             if (pearlV4) {
-                bg = dark ? 0xFF0E1014 : 0xFFF2F4F8;
+                bg = PearlAmbient.resolve(null, dark).background;
             } else {
                 int nativeBg = Theme.getColor(Theme.key_windowBackgroundWhite);
                 bg = (nativeBg != 0 && Color.alpha(nativeBg) > 0)

@@ -668,19 +668,9 @@ public final class LagramSettingsComponents {
                 float padY = dpf2(1.8f) - dpf2(1.4f) * colorP;
                 rect.set(padX, padY, w - padX, h - padY);
                 if (isPearl) {
-                    final float pillR = rect.height() * 0.5f;
-                    if (colorP < 0.99f) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                                canvas, rect, isDark, 1f - colorP);
-                    }
-                    if (colorP > 0.01f) {
-                        bgPaint.setColor(selectedBg);
-                        bgPaint.setAlpha(Math.round(255f * colorP));
-                        canvas.drawRoundRect(rect, pillR, pillR, bgPaint);
-                        bgPaint.setAlpha(255);
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                                canvas, rect, pillR, pillR, selectedBg, true, colorP);
-                    }
+                    textColor = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
+                            canvas, this, rect, resourcesProvider, isDark, LocaleController.isRTL ? isLast : isFirst,
+                            LocaleController.isRTL ? isFirst : isLast, colorP, 1f);
                 } else if (LagramGraphite.enabled()) {
                     bgPaint.setColor(bgColor);
                     canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, bgPaint);
