@@ -39,6 +39,51 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_TAB_SAVED = 15;
     private static final int ID_TAB_LAGRAM = 16;
     private static final int ID_TAB_MUSIC = 17;
+    private static final int ID_DROP_DOCK_STYLE = 18;
+    private static final int ID_DROP_DOCK_PALETTE = 19;
+    private static final int ID_SETTINGS_AVATAR = 20;
+    private static final int ID_DROP_INNER_CORNER = 21;
+    private static final int ID_DROP_ITEM_GAP = 22;
+
+    private static final int[] DOCK_STYLE_VALUES = new int[]{
+            LagramConfig.MAIN_TABS_DOCK_DEFAULT,
+            LagramConfig.MAIN_TABS_DOCK_EXPANDING_PILL,
+            LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE,
+            LagramConfig.MAIN_TABS_DOCK_DARK_CAPSULE
+    };
+
+    private static final String[] DOCK_STYLE_OPTIONS = new String[]{
+            "Estándar (Lagram)",
+            "1. Píldora expandible + Orbe",
+            "2. Segmentado Squircle + Buscador",
+            "3. Cápsula oscura + Avatar"
+    };
+
+    private static final int[] DOCK_PALETTE_VALUES = new int[]{
+            LagramConfig.MAIN_TABS_PALETTE_AUTO,
+            LagramConfig.MAIN_TABS_PALETTE_LAVENDER,
+            LagramConfig.MAIN_TABS_PALETTE_SLATE,
+            LagramConfig.MAIN_TABS_PALETTE_SKY,
+            LagramConfig.MAIN_TABS_PALETTE_EMERALD,
+            LagramConfig.MAIN_TABS_PALETTE_CORAL,
+            LagramConfig.MAIN_TABS_PALETTE_GRAPHITE
+    };
+
+    private static final String[] DOCK_PALETTE_OPTIONS = new String[]{
+            "Automática (Tema)",
+            "Lavanda",
+            "Pizarra",
+            "Azul Lagram",
+            "Verde Bosque",
+            "Coral",
+            "Grafito"
+    };
+
+    private static final int[] INNER_CORNER_VALUES = new int[]{4, 6, 7, 10, 12, 16};
+    private static final String[] INNER_CORNER_OPTIONS = new String[]{"4 dp", "6 dp", "7 dp (Estándar)", "10 dp", "12 dp", "16 dp"};
+
+    private static final int[] ITEM_GAP_VALUES = new int[]{2, 4, 6, 8, 10};
+    private static final String[] ITEM_GAP_OPTIONS = new String[]{"2 dp", "4 dp (Estándar)", "6 dp", "8 dp", "10 dp"};
 
     private static final int[] BAR_PRESET_IDS = new int[]{
             LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE,
@@ -174,6 +219,63 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
 
         items.add(UItem.asHeader("Barra inferior"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_DOCK_STYLE,
+                R.drawable.msg_theme,
+                "Diseño visual de barra",
+                DOCK_STYLE_OPTIONS,
+                indexOf(DOCK_STYLE_VALUES, LagramConfig.mainTabsDockStyle, 0),
+                which -> {
+                    if (which >= 0 && which < DOCK_STYLE_VALUES.length) {
+                        LagramConfig.setMainTabsDockStyle(DOCK_STYLE_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+        if (LagramConfig.mainTabsDockStyle != LagramConfig.MAIN_TABS_DOCK_DEFAULT) {
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_DOCK_PALETTE,
+                    R.drawable.msg_palette,
+                    "Paleta de barra",
+                    DOCK_PALETTE_OPTIONS,
+                    indexOf(DOCK_PALETTE_VALUES, LagramConfig.mainTabsDockPalette, 0),
+                    which -> {
+                        if (which >= 0 && which < DOCK_PALETTE_VALUES.length) {
+                            LagramConfig.setMainTabsDockPalette(DOCK_PALETTE_VALUES[which]);
+                            refreshLivePreview();
+                        }
+                    }
+            ));
+            items.add(UItem.asCheck(ID_SETTINGS_AVATAR, "Avatar de perfil en Ajustes").setChecked(LagramConfig.mainTabsSettingsAvatar));
+            if (LagramConfig.mainTabsDockStyle == LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE) {
+                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                        ID_DROP_INNER_CORNER,
+                        R.drawable.msg_edit,
+                        "Radio interno de bloques",
+                        INNER_CORNER_OPTIONS,
+                        indexOf(INNER_CORNER_VALUES, LagramConfig.mainTabsInnerCornerDp, 2),
+                        which -> {
+                            if (which >= 0 && which < INNER_CORNER_VALUES.length) {
+                                LagramConfig.setMainTabsInnerCornerDp(INNER_CORNER_VALUES[which]);
+                                refreshLivePreview();
+                            }
+                        }
+                ));
+                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                        ID_DROP_ITEM_GAP,
+                        R.drawable.msg_list,
+                        "Separación entre bloques",
+                        ITEM_GAP_OPTIONS,
+                        indexOf(ITEM_GAP_VALUES, LagramConfig.mainTabsItemGapDp, 1),
+                        which -> {
+                            if (which >= 0 && which < ITEM_GAP_VALUES.length) {
+                                LagramConfig.setMainTabsItemGapDp(ITEM_GAP_VALUES[which]);
+                                refreshLivePreview();
+                            }
+                        }
+                ));
+            }
+        }
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_BAR_PRESET,
                 R.drawable.msg_theme,
                 "Estilo de barra",
@@ -262,6 +364,9 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_SETTINGS_AVATAR:
+                LagramConfig.toggleMainTabsSettingsAvatar();
+                break;
             case ID_SHOW_BADGE:
                 LagramConfig.toggleMainTabsShowBadge();
                 break;

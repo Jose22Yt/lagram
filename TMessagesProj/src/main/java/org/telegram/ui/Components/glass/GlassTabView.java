@@ -138,6 +138,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean lagramPillGlass = true;
     private boolean lagramPillAccentTint = true;
     private boolean lagramDense;
+    private boolean lagramSettingsAvatarMode;
     private float lastIconCenterX = -1f;
     private float lastIconCenterY = -1f;
     private int lastAppliedIconColor = 0;
@@ -309,6 +310,20 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             return;
         }
         final float a = Math.max(0f, Math.min(1f, alpha));
+        if (LagramBottomBarStyle.isCustomDockActive()) {
+            if (LagramBottomBarStyle.isSegmentedSquircle()) {
+                return;
+            }
+            final LagramBottomBarStyle.Palette pal = LagramBottomBarStyle.resolvePalette(
+                    LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, accentColor, isDark);
+            fillPaint.setShader(null);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(pal.pillActiveBg);
+            fillPaint.setAlpha(Math.round(Color.alpha(pal.pillActiveBg) * a));
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            fillPaint.setAlpha(255);
+            return;
+        }
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         if (LagramConfig.isPearlV4DefaultStyle()
@@ -450,10 +465,57 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
         final float clampedSel = Math.max(0f, Math.min(1f, selectedFactor));
-        final boolean isM3Connected = lagramCustomStyle
+        if (lagramSettingsAvatarMode) {
+            syncSettingsAvatarVisibility(clampedSel);
+        }
+        final boolean isLagramCustomDock = lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive();
+        final boolean isM3Connected = !isLagramCustomDock && lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
                 && (LagramConfig.isMaterialExpressiveEnabled() || LagramConfig.isPearlV4DefaultStyle());
-        if (isM3Connected && !skipDrawSelector) {
+        if (isLagramCustomDock) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final LagramBottomBarStyle.Palette pal = LagramBottomBarStyle.resolvePalette(
+                    LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, colorSelected, isDark);
+            final float tabAlpha = MathUtils.clamp(attachScale, 0f, 1f);
+            if (LagramBottomBarStyle.isSegmentedSquircle()) {
+                boolean isFirst = true;
+                boolean isLast = true;
+                if (getParent() instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup p = (android.view.ViewGroup) getParent();
+                    int firstIdx = -1, lastIdx = -1, selfIdx = -1;
+                    for (int i = 0, n = p.getChildCount(); i < n; i++) {
+                        View c = p.getChildAt(i);
+                        if (c.getVisibility() == VISIBLE && c.getWidth() > 0) {
+                            if (firstIdx == -1) firstIdx = i;
+                            lastIdx = i;
+                        }
+                        if (c == this) selfIdx = i;
+                    }
+                    isFirst = (selfIdx == firstIdx);
+                    isLast = (selfIdx == lastIdx);
+                }
+                final float gapX = dp(LagramConfig.mainTabsItemGapDp) * 0.5f;
+                final float gapY = dpf2(3f);
+                tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
+                LagramBottomBarStyle.drawSegmentedTabBackground(
+                        canvas, tmpRectF, isFirst, isLast, clampedSel, pal,
+                        lagramPillFillPaint, lagramPillStrokePaint, m3ConnectedPath, m3ConnectedRadii
+                );
+            } else if (clampedSel > 0.01f && !skipDrawSelector) {
+                final float gapX = dpf2(3.5f);
+                final float gapY = dpf2(3.5f);
+                tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
+                final float pillR = tmpRectF.height() * 0.5f;
+                lagramPillFillPaint.setShader(null);
+                lagramPillFillPaint.setStyle(Paint.Style.FILL);
+                lagramPillFillPaint.setColor(pal.pillActiveBg);
+                lagramPillFillPaint.setAlpha(Math.round(Color.alpha(pal.pillActiveBg) * clampedSel * tabAlpha));
+                canvas.drawRoundRect(tmpRectF, pillR, pillR, lagramPillFillPaint);
+                lagramPillFillPaint.setAlpha(255);
+            }
+        } else if (isM3Connected && !skipDrawSelector) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -597,7 +659,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 final boolean invertSolidBadge = lagramCustomStyle
                         && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID
                         && clampedSel > 0.5f;
-                if (m3BadgeActive) {
+                if (lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive()) {
+                    final LagramBottomBarStyle.Palette pal = LagramBottomBarStyle.resolvePalette(
+                            LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, colorSelected, isDarkM3);
+                    final float errT = Math.max(0f, Math.min(1f, isHasCounterErrorAnimator.getFloatValue()));
+                    paintCounterBackground.setColor(ColorUtils.blendARGB(pal.badgeBg, Theme.getColor(Theme.key_fill_RedNormal), errT));
+                    counter.setTextColor(ColorUtils.blendARGB(pal.badgeInk, Color.WHITE, errT));
+                } else if (m3BadgeActive) {
                     final int bg = invertSolidBadge ? m3Badge.onM3Accent(isDarkM3) : m3Badge.m3Accent(isDarkM3);
                     final int ink = invertSolidBadge ? m3Badge.m3Accent(isDarkM3) : m3Badge.onM3Accent(isDarkM3);
                     final float errT = Math.max(0f, Math.min(1f, isHasCounterErrorAnimator.getFloatValue()));
@@ -683,7 +751,17 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float sel = Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue()));
         final int color;
         final int colorText;
-        if (LagramGraphite.enabled() && lagramCustomStyle
+        if (lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive()) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            final LagramBottomBarStyle.Palette pal = LagramBottomBarStyle.resolvePalette(
+                    LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, colorSelected, isDark);
+            final int idleInk = LagramBottomBarStyle.isSegmentedSquircle() ? pal.segInactiveInk : pal.tabInactiveInk;
+            final int activeInk = LagramBottomBarStyle.isSegmentedSquircle() ? pal.segActiveInk : pal.pillActiveInk;
+            color = ColorUtils.blendARGB(idleInk, activeInk, sel);
+            colorText = color;
+        } else if (LagramGraphite.enabled() && lagramCustomStyle
                 && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_SOLID
                 && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_TEXT) {
             boolean dark = LagramGraphite.dark(resourcesProvider);
@@ -1010,6 +1088,47 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(UserConfig.getInstance(currentAccount).getClientUserId());
         AvatarDrawable avatarDrawable = new AvatarDrawable(user);
         backupImageView.setForUserOrChat(user, avatarDrawable);
+    }
+
+    public void setLagramSettingsAvatarMode(boolean enabled, int currentAccount) {
+        lagramSettingsAvatarMode = enabled;
+        if (enabled) {
+            if (backupImageView == null) {
+                BackupImageView biv = new BackupImageView(getContext());
+                biv.setRoundRadius(dp(12));
+                needUpdateBackupViewColor = false;
+                backupImageView = biv;
+                addView(biv, LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
+            }
+            updateUserAvatar(currentAccount);
+            syncSettingsAvatarVisibility(Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue())));
+        } else if (backupImageView != null && imageView.getVisibility() == VISIBLE) {
+            backupImageView.setVisibility(GONE);
+            imageView.setAlpha(1f);
+        }
+        invalidate();
+    }
+
+    private void syncSettingsAvatarVisibility(float sel) {
+        if (!lagramSettingsAvatarMode || backupImageView == null) {
+            return;
+        }
+        if (sel > 0.05f) {
+            if (backupImageView.getVisibility() != VISIBLE) {
+                backupImageView.setVisibility(VISIBLE);
+            }
+            backupImageView.setAlpha(sel);
+            imageView.setAlpha(1f - sel);
+        } else {
+            if (backupImageView.getVisibility() != GONE) {
+                backupImageView.setVisibility(GONE);
+            }
+            imageView.setAlpha(1f);
+        }
+        if (imageView.getWidth() > 0) {
+            backupImageView.setTranslationX(imageView.getTranslationX());
+            backupImageView.setTranslationY(imageView.getTranslationY());
+        }
     }
 
     public static GlassTabView createAttachTab(Context context, Theme.ResourcesProvider resourcesProvider) {

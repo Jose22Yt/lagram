@@ -2413,6 +2413,29 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
+            if (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
+                final boolean isDark = Theme.isCurrentThemeDark();
+                final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+                final org.telegram.ui.Components.glass.LagramBottomBarStyle.Palette pal =
+                        org.telegram.ui.Components.glass.LagramBottomBarStyle.resolvePalette(
+                                LagramConfig.mainTabsDockStyle,
+                                LagramConfig.mainTabsDockPalette,
+                                accent,
+                                isDark
+                        );
+                solidBarBackground = org.telegram.ui.Components.glass.LagramBottomBarStyle.createDockBackground(
+                        LagramConfig.mainTabsDockStyle,
+                        pal,
+                        DialogsActivity.MAIN_TABS_HEIGHT,
+                        dp(DialogsActivity.MAIN_TABS_MARGIN)
+                );
+                lastSolidBgColor = pal.barBg;
+                lastSolidStrokeColor = pal.barRim;
+                lastSolidDark = isDark;
+                capsuleRow.setBackground(solidBarBackground);
+                updatePreviewSearchOrbBackground();
+                return;
+            }
             if (LagramConfig.isMaterialExpressiveEnabled()) {
                 final boolean isDarkM3 = Theme.isCurrentThemeDark();
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
@@ -2468,7 +2491,25 @@ public final class LagramSettingsComponents {
         private void updatePreviewSearchOrbBackground() {
             final boolean isDark = Theme.isCurrentThemeDark();
             final int iconColor;
-            if (LagramConfig.isMaterialExpressiveEnabled()) {
+            if (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
+                final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+                final org.telegram.ui.Components.glass.LagramBottomBarStyle.Palette pal =
+                        org.telegram.ui.Components.glass.LagramBottomBarStyle.resolvePalette(
+                                LagramConfig.mainTabsDockStyle,
+                                LagramConfig.mainTabsDockPalette,
+                                accent,
+                                isDark
+                        );
+                iconColor = pal.orbInk;
+                searchOrbSolidBackground = org.telegram.ui.Components.glass.LagramBottomBarStyle.createSearchOrbBackground(
+                        LagramConfig.mainTabsDockStyle,
+                        pal
+                );
+                lastOrbSolidBgColor = pal.orbBg;
+                lastOrbSolidStrokeColor = pal.orbRim;
+                lastOrbSolidDark = isDark;
+                searchOrbPreview.setBackground(searchOrbSolidBackground);
+            } else if (LagramConfig.isMaterialExpressiveEnabled()) {
                 final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final int m3Bg = m3.surfaceContainerHigh(isDark);
@@ -2553,6 +2594,13 @@ public final class LagramSettingsComponents {
                 if (child instanceof GlassTabView) {
                     ((GlassTabView) child).applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
                 }
+            }
+            if (settingsTab != null) {
+                settingsTab.setLagramSettingsAvatarMode(
+                        LagramConfig.mainTabsSettingsAvatar
+                                && org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive(),
+                        currentAccount
+                );
             }
             updatePreviewBarBackground();
             capsuleRow.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint, showSearchOrb);

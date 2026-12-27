@@ -143,6 +143,19 @@ public final class LagramConfig {
     public static final int MAIN_TABS_PILL_TEXT = 4;
     public static final int MAIN_TABS_PILL_M3_EXPRESSIVE = 5;
 
+    public static final int MAIN_TABS_DOCK_DEFAULT = 0;
+    public static final int MAIN_TABS_DOCK_EXPANDING_PILL = 1;
+    public static final int MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE = 2;
+    public static final int MAIN_TABS_DOCK_DARK_CAPSULE = 3;
+
+    public static final int MAIN_TABS_PALETTE_AUTO = 0;
+    public static final int MAIN_TABS_PALETTE_LAVENDER = 1;
+    public static final int MAIN_TABS_PALETTE_SLATE = 2;
+    public static final int MAIN_TABS_PALETTE_SKY = 3;
+    public static final int MAIN_TABS_PALETTE_EMERALD = 4;
+    public static final int MAIN_TABS_PALETTE_CORAL = 5;
+    public static final int MAIN_TABS_PALETTE_GRAPHITE = 6;
+
     public static final int MAIN_TABS_PRESET_CUSTOM = -1;
     public static final int MAIN_TABS_PRESET_CLASSIC = 0;
     public static final int MAIN_TABS_PRESET_MINIMAL = 1;
@@ -206,6 +219,12 @@ public final class LagramConfig {
     public static int mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
     public static boolean mainTabsPillGlass = false;
     public static boolean mainTabsPillAccentTint = true;
+    public static int mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+    public static int mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
+    public static boolean mainTabsSettingsAvatar = true;
+    public static int mainTabsInnerCornerDp = 7;
+    public static int mainTabsItemGapDp = 4;
+    public static int mainTabsBottomMarginDp = 16;
 
     // Top Folder Tabs customization
     public static final int FOLDER_INDICATOR_GLASS = 0;
@@ -479,6 +498,12 @@ public final class LagramConfig {
             mainTabsPillStyle = clampInt(prefs.getInt("mainTabsPillStyle", MAIN_TABS_PILL_M3_EXPRESSIVE), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
             mainTabsPillGlass = prefs.getBoolean("mainTabsPillGlass", false);
             mainTabsPillAccentTint = prefs.getBoolean("mainTabsPillAccentTint", true);
+            mainTabsDockStyle = clampInt(prefs.getInt("mainTabsDockStyle", MAIN_TABS_DOCK_DEFAULT), MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
+            mainTabsDockPalette = clampInt(prefs.getInt("mainTabsDockPalette", MAIN_TABS_PALETTE_AUTO), MAIN_TABS_PALETTE_AUTO, MAIN_TABS_PALETTE_GRAPHITE);
+            mainTabsSettingsAvatar = prefs.getBoolean("mainTabsSettingsAvatar", true);
+            mainTabsInnerCornerDp = clampInt(prefs.getInt("mainTabsInnerCornerDp", 7), 4, 16);
+            mainTabsItemGapDp = clampInt(prefs.getInt("mainTabsItemGapDp", 4), 2, 10);
+            mainTabsBottomMarginDp = clampInt(prefs.getInt("mainTabsBottomMarginDp", 16), 8, 28);
             folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_M3_EXPRESSIVE), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_M3_EXPRESSIVE);
             folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_TRANSPARENT), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
             folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_ACCENT), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
@@ -496,6 +521,12 @@ public final class LagramConfig {
                 mainTabsBarGlass = false;
                 mainTabsPillGlass = false;
                 mainTabsPillAccentTint = true;
+        mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+        mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
+        mainTabsSettingsAvatar = true;
+        mainTabsInnerCornerDp = 7;
+        mainTabsItemGapDp = 4;
+        mainTabsBottomMarginDp = 16;
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
                 folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
@@ -1586,6 +1617,61 @@ public final class LagramConfig {
         return mainTabsPillAccentTint;
     }
 
+    public static void setMainTabsDockStyle(int style) {
+        ensureLoaded();
+        mainTabsDockStyle = clampInt(style, MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
+        saveInt("mainTabsDockStyle", mainTabsDockStyle);
+        if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) {
+            if (mainTabsLabelMode != MAIN_TABS_LABEL_ACTIVE_ONLY) {
+                mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
+                mainTabsShowLabels = true;
+                saveInt("mainTabsLabelMode", mainTabsLabelMode);
+                saveBoolean("mainTabsShowLabels", true);
+            }
+            if (mainTabsDockStyle == MAIN_TABS_DOCK_DARK_CAPSULE && !mainTabsSettingsAvatar) {
+                mainTabsSettingsAvatar = true;
+                saveBoolean("mainTabsSettingsAvatar", true);
+            }
+        }
+    }
+
+    public static void setMainTabsDockPalette(int palette) {
+        ensureLoaded();
+        mainTabsDockPalette = clampInt(palette, MAIN_TABS_PALETTE_AUTO, MAIN_TABS_PALETTE_GRAPHITE);
+        saveInt("mainTabsDockPalette", mainTabsDockPalette);
+    }
+
+    public static boolean toggleMainTabsSettingsAvatar() {
+        ensureLoaded();
+        mainTabsSettingsAvatar = !mainTabsSettingsAvatar;
+        saveBoolean("mainTabsSettingsAvatar", mainTabsSettingsAvatar);
+        return mainTabsSettingsAvatar;
+    }
+
+    public static void setMainTabsSettingsAvatar(boolean enabled) {
+        ensureLoaded();
+        mainTabsSettingsAvatar = enabled;
+        saveBoolean("mainTabsSettingsAvatar", mainTabsSettingsAvatar);
+    }
+
+    public static void setMainTabsInnerCornerDp(int dpVal) {
+        ensureLoaded();
+        mainTabsInnerCornerDp = clampInt(dpVal, 4, 16);
+        saveInt("mainTabsInnerCornerDp", mainTabsInnerCornerDp);
+    }
+
+    public static void setMainTabsItemGapDp(int dpVal) {
+        ensureLoaded();
+        mainTabsItemGapDp = clampInt(dpVal, 2, 10);
+        saveInt("mainTabsItemGapDp", mainTabsItemGapDp);
+    }
+
+    public static void setMainTabsBottomMarginDp(int dpVal) {
+        ensureLoaded();
+        mainTabsBottomMarginDp = clampInt(dpVal, 8, 28);
+        saveInt("mainTabsBottomMarginDp", mainTabsBottomMarginDp);
+    }
+
     /** Resolve at draw time so toggling Material never overwrites Pearl's saved indicator. */
     public static int effectiveFolderIndicator() {
         ensureLoaded();
@@ -2452,6 +2538,12 @@ public final class LagramConfig {
             obj.put("mainTabsPillStyle", mainTabsPillStyle);
             obj.put("mainTabsPillGlass", mainTabsPillGlass);
             obj.put("mainTabsPillAccentTint", mainTabsPillAccentTint);
+            obj.put("mainTabsDockStyle", mainTabsDockStyle);
+            obj.put("mainTabsDockPalette", mainTabsDockPalette);
+            obj.put("mainTabsSettingsAvatar", mainTabsSettingsAvatar);
+            obj.put("mainTabsInnerCornerDp", mainTabsInnerCornerDp);
+            obj.put("mainTabsItemGapDp", mainTabsItemGapDp);
+            obj.put("mainTabsBottomMarginDp", mainTabsBottomMarginDp);
             obj.put("folderTabsIndicator", folderTabsIndicator);
             obj.put("folderTabsContainer", folderTabsContainer);
             obj.put("folderTabsCounter", folderTabsCounter);
@@ -2783,6 +2875,12 @@ public final class LagramConfig {
             if (obj.has("mainTabsPillStyle")) applied += importInt(obj, editor, "mainTabsPillStyle", MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
             if (obj.has("mainTabsPillGlass")) applied += importBool(obj, editor, "mainTabsPillGlass");
             if (obj.has("mainTabsPillAccentTint")) applied += importBool(obj, editor, "mainTabsPillAccentTint");
+            if (obj.has("mainTabsDockStyle")) applied += importInt(obj, editor, "mainTabsDockStyle", MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
+            if (obj.has("mainTabsDockPalette")) applied += importInt(obj, editor, "mainTabsDockPalette", MAIN_TABS_PALETTE_AUTO, MAIN_TABS_PALETTE_GRAPHITE);
+            if (obj.has("mainTabsSettingsAvatar")) applied += importBool(obj, editor, "mainTabsSettingsAvatar");
+            if (obj.has("mainTabsInnerCornerDp")) applied += importInt(obj, editor, "mainTabsInnerCornerDp", 4, 16);
+            if (obj.has("mainTabsItemGapDp")) applied += importInt(obj, editor, "mainTabsItemGapDp", 2, 10);
+            if (obj.has("mainTabsBottomMarginDp")) applied += importInt(obj, editor, "mainTabsBottomMarginDp", 8, 28);
             if (obj.has("folderTabsIndicator")) applied += importInt(obj, editor, "folderTabsIndicator", FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_M3_EXPRESSIVE);
             if (obj.has("folderTabsContainer")) applied += importInt(obj, editor, "folderTabsContainer", FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
             if (obj.has("folderTabsCounter")) applied += importInt(obj, editor, "folderTabsCounter", FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
