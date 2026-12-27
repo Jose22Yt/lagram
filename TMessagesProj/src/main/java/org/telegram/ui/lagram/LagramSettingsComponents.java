@@ -622,9 +622,9 @@ public final class LagramSettingsComponents {
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
                 final int unselectedBg = isM3 ? m3.secondaryContainer(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
-                final int selectedBg = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
-                final int unselectedText = isM3 ? m3.onSecondaryContainer(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B);
-                final int selectedText = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
+                final int selectedBg = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.selected(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6));
+                final int unselectedText = isM3 ? m3.onSecondaryContainer(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B));
+                final int selectedText = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
                 final float colorP = Math.max(0f, Math.min(1f, progress));
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, colorP);
                 int textColor = ColorUtils.blendARGB(unselectedText, selectedText, colorP);
@@ -658,6 +658,9 @@ public final class LagramSettingsComponents {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
                                 canvas, rect, pillR, pillR, selectedBg, true, colorP);
                     }
+                } else if (LagramGraphite.enabled()) {
+                    bgPaint.setColor(bgColor);
+                    canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, bgPaint);
                 } else {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                             pillRadii, rect.height(), LocaleController.isRTL ? isLast : isFirst,
@@ -2492,7 +2495,8 @@ public final class LagramSettingsComponents {
             } else {
                 final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
                 final int stroke = LagramConfig.isTelegramDefaultStyle() ? 0 : (isDark ? 0x18FFFFFF : 0x160F172A);
-                iconColor = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
+                iconColor = LagramGraphite.enabled() ? LagramGraphite.ink(isDark)
+                        : Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
                 if (searchOrbSolidBackground == null || lastOrbSolidBgColor != bg || lastOrbSolidStrokeColor != stroke || lastOrbSolidDark != isDark) {
                     lastOrbSolidBgColor = bg;
                     lastOrbSolidStrokeColor = stroke;
@@ -2754,11 +2758,11 @@ public final class LagramSettingsComponents {
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-            final int activeFill = isM3 ? m3.m3Accent(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6);
-            final int activeInk = isM3 ? m3.onM3Accent(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E);
+            final int activeFill = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.selected(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6));
+            final int activeInk = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
             final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
-            final int idleInk = isM3 ? m3.onSurface(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E);
-            final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77);
+            final int idleInk = isM3 ? m3.onSurface(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E));
+            final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77));
             final int cardCount = cards.size();
             for (int i = 0; i < cardCount; i++) {
                 boolean active = i == selectedIndex;
@@ -2773,7 +2777,11 @@ public final class LagramSettingsComponents {
                         ? (android.graphics.drawable.GradientDrawable) curBg
                         : new android.graphics.drawable.GradientDrawable();
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                gd.setCornerRadii(selectionRadii);
+                if (isChip && LagramGraphite.enabled()) {
+                    gd.setCornerRadius(fullR);
+                } else {
+                    gd.setCornerRadii(selectionRadii);
+                }
                 gd.setColor(active ? activeFill : idleFill);
                 final int strokeColor = m3.hairlineColor(isDark);
                 if (strokeColor != 0) {

@@ -1185,7 +1185,7 @@ public final class LagramMusicHubView extends FrameLayout {
             int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(16));
-            bg.setColor(ColorUtils.setAlphaComponent(accentColor, dark ? 42 : 24));
+            bg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(dark) : ColorUtils.setAlphaComponent(accentColor, dark ? 42 : 24));
             h.itemView.setBackground(bg);
 
             h.name.setText(pl.name);
@@ -1194,7 +1194,7 @@ public final class LagramMusicHubView extends FrameLayout {
             h.cnt.setText(c == 1
                     ? LocaleController.formatString(R.string.LagramMusicSongOne, 1)
                     : LocaleController.formatString(R.string.LagramMusicSongsMany, c));
-            h.cnt.setTextColor(ColorUtils.setAlphaComponent(fg, 165));
+            h.cnt.setTextColor(LagramGraphite.enabled() ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(fg, 165));
             h.itemView.setOnClickListener(v -> showPlaylistDialog(pl));
         }
 

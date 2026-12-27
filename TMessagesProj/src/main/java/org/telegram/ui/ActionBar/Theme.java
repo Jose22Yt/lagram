@@ -8948,20 +8948,23 @@ public class Theme {
     // Keep message, wallpaper, accent and status keys under the active theme.
     private static Integer graphiteControlColor(int key, ResourcesProvider provider) {
         boolean background = key == key_glass_targetMainTabs || key == key_glass_targetMainTopPanel
-                || key == key_actionBarDefaultSubmenuBackground;
-        if (!background && key != key_glass_defaultIcon && key != key_glass_defaultText
-                && key != key_glass_tabUnselected && key != key_actionBarDefaultSubmenuItem
-                && key != key_actionBarDefaultSubmenuItemIcon) return null;
+                || key == key_actionBarDefaultSubmenuBackground || key == key_dialogBackground;
+        boolean secondary = key == key_glass_tabUnselected || key == key_dialogTextHint
+                || key == key_dialogTextGray || key == key_dialogTextGray2
+                || key == key_dialogTextGray3 || key == key_dialogTextGray4;
+        if (!background && !secondary && key != key_glass_defaultIcon && key != key_glass_defaultText
+                && key != key_actionBarDefaultSubmenuItem && key != key_actionBarDefaultSubmenuItemIcon
+                && key != key_dialogTextBlack && key != key_dialogIcon) return null;
         if (currentTheme == null || !LagramGraphite.enabled()) return null;
         boolean dark = LagramGraphite.dark(provider);
         if (background) return LagramGraphite.surface(dark);
-        return key == key_glass_tabUnselected ? LagramGraphite.secondary(dark) : LagramGraphite.ink(dark);
+        return secondary ? LagramGraphite.secondary(dark) : LagramGraphite.ink(dark);
     }
 
     public static int getColor(int key, ResourcesProvider provider) {
-        Integer graphite = graphiteControlColor(key, provider);
-        if (graphite != null) return graphite;
         if (provider != null) {
+            Integer graphite = graphiteControlColor(key, provider);
+            if (graphite != null) return graphite;
             if (provider.isCompactMode()) {
                 final Integer compactColor = getCompactColor(key, provider);
                 if (compactColor != null) {

@@ -1769,6 +1769,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private int lastAppliedContainerMode = -1;
+    private boolean lastAppliedGraphite;
     private int lastAppliedContainerBgColor = 0;
     private int lastAppliedContainerAccent = 0;
     private boolean lastAppliedContainerDark = false;
@@ -1779,10 +1780,12 @@ public class FilterTabsView extends FrameLayout {
         org.telegram.messenger.LagramConfig.ensureLoaded();
         final int mode = org.telegram.messenger.LagramConfig.folderTabsContainer;
         final boolean glassOn = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() || org.telegram.messenger.LagramConfig.folderTabsGlassEnabled;
-        final boolean isDark = Theme.isCurrentThemeDark();
-        final int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final boolean graphite = LagramGraphite.enabled();
+        final boolean isDark = graphite ? LagramGraphite.dark(resourcesProvider) : Theme.isCurrentThemeDark();
+        final int bgColor = graphite ? LagramGraphite.surface(isDark) : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int accent = Theme.getColor(tabLineColorKey, resourcesProvider);
         if (mode == lastAppliedContainerMode
+                && graphite == lastAppliedGraphite
                 && glassOn == lastAppliedContainerGlass
                 && isDark == lastAppliedContainerDark
                 && bgColor == lastAppliedContainerBgColor
@@ -1798,6 +1801,7 @@ public class FilterTabsView extends FrameLayout {
             return;
         }
         lastAppliedContainerMode = mode;
+        lastAppliedGraphite = graphite;
         lastAppliedContainerGlass = glassOn;
         lastAppliedContainerDark = isDark;
         lastAppliedContainerBgColor = bgColor;
@@ -2426,8 +2430,8 @@ public class FilterTabsView extends FrameLayout {
                     final boolean hasContainer = org.telegram.messenger.LagramConfig.folderTabsContainer
                             != org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TRANSPARENT;
                     selectorDrawable.setColor(hasContainer
-                            ? (LagramGraphite.selected(isDark))
-                            : (LagramGraphite.surface(isDark)));
+                            ? LagramGraphite.selected(isDark)
+                            : LagramGraphite.surface(isDark));
                     selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));

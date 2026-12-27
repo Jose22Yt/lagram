@@ -408,7 +408,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurfaceVariant(isDark),
                                 PorterDuff.Mode.SRC_IN);
                     } else {
-                        item.getIconView().setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
+                        item.getIconView().setColorFilter(LagramGraphite.ink(isDark), PorterDuff.Mode.SRC_IN);
                     }
                     item.getIconView().setScaleX(searchIconScale);
                     item.getIconView().setScaleY(searchIconScale);

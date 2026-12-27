@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -3697,7 +3699,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (LagramConfig.isMaterialExpressiveEnabled()) {
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         }
-        return resolveSectionCardColorLegacy(resourcesProvider);
+        return LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : resolveSectionCardColorLegacy(resourcesProvider);
     }
 
     @SuppressWarnings("unused")
@@ -4026,7 +4028,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     private static void drawFrostedSectionShape(Canvas canvas, RectF rect, float topRadius, float bottomRadius, int baseColor, float alpha) {
-        final boolean blurActive = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
+        final boolean blurActive = !LagramGraphite.enabled()
+                && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
                 && (topRadius > 0 || bottomRadius > 0);
         final boolean isDark = Theme.isCurrentThemeDark();
         final float effAlpha = blurActive ? (alpha * (isDark ? 0.84f : 0.90f)) : alpha;

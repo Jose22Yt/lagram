@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.screenshot;
 
+import org.telegram.ui.lagram.LagramGraphite;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -609,8 +611,8 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             bg.setColor(themeProvider.getAccentColor());
             chip.setTextColor(0xFFFFFFFF);
         } else {
-            bg.setColor(Theme.isCurrentThemeDark() ? 0xFF232328 : 0xFFEFEFF4);
-            chip.setTextColor(Theme.isCurrentThemeDark() ? 0xFFFFFFFF : 0xFF1C1C1E);
+            bg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(Theme.isCurrentThemeDark()) : (Theme.isCurrentThemeDark() ? 0xFF232328 : 0xFFEFEFF4));
+            chip.setTextColor(LagramGraphite.enabled() ? LagramGraphite.ink(Theme.isCurrentThemeDark()) : (Theme.isCurrentThemeDark() ? 0xFFFFFFFF : 0xFF1C1C1E));
         }
         chip.setBackground(bg);
     }
@@ -1052,7 +1054,7 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         titleView.setText(LocaleController.getString(R.string.LagramScreenshotShareWith));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         titleView.setTypeface(AndroidUtilities.bold());
-        titleView.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        titleView.setTextColor(LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF111114));
         shareTitleBox.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         TextView shareSubtitleView = new TextView(ctx);
@@ -1072,18 +1074,18 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         searchWrap.setPadding(dp(12), 0, dp(12), 0);
         GradientDrawable searchBg = new GradientDrawable();
         searchBg.setCornerRadius(dp(20));
-        searchBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
+        searchBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF202126 : 0xFFF2F2F7));
         searchWrap.setBackground(searchBg);
 
         ImageView searchIcon = new ImageView(ctx);
         searchIcon.setImageResource(R.drawable.msg_search);
-        searchIcon.setColorFilter(new PorterDuffColorFilter(0xFF8E8E93, PorterDuff.Mode.SRC_IN));
+        searchIcon.setColorFilter(new PorterDuffColorFilter(LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : 0xFF8E8E93, PorterDuff.Mode.SRC_IN));
         searchWrap.addView(searchIcon, LayoutHelper.createLinear(18, 18, 0, 0, 8, 0));
 
         EditText searchInput = new EditText(ctx);
         searchInput.setHint(LocaleController.getString(R.string.Search));
-        searchInput.setHintTextColor(0xFF8E8E93);
-        searchInput.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        searchInput.setHintTextColor(LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : 0xFF8E8E93);
+        searchInput.setTextColor(LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF111114));
         searchInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
         searchInput.setSingleLine(true);
         searchInput.setBackground(null);
@@ -1094,14 +1096,14 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         // Caption & Send button with circular counter badge (matching reference 00:24)
         EditText captionInput = new EditText(ctx);
         captionInput.setHint(LocaleController.getString(R.string.AddCaption));
-        captionInput.setHintTextColor(0xFF8E8E93);
-        captionInput.setTextColor(isDark ? 0xFFFFFFFF : 0xFF111114);
+        captionInput.setHintTextColor(LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : 0xFF8E8E93);
+        captionInput.setTextColor(LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF111114));
         captionInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
         captionInput.setMaxLines(2);
         captionInput.setPadding(dp(14), dp(10), dp(14), dp(10));
         GradientDrawable capBg = new GradientDrawable();
         capBg.setCornerRadius(dp(20));
-        capBg.setColor(isDark ? 0xFF202126 : 0xFFF2F2F7);
+        capBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF202126 : 0xFFF2F2F7));
         captionInput.setBackground(capBg);
 
         LinearLayout sendBtn = new LinearLayout(ctx);

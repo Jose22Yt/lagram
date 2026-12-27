@@ -1037,8 +1037,8 @@ public final class LagramMusicPlusHelper {
             }
 
             boolean isDark = Theme.isCurrentThemeDark();
-            int primaryInk = isDark ? Color.WHITE : 0xFF121418;
-            int secondaryInk = ColorUtils.setAlphaComponent(primaryInk, 168);
+            int primaryInk = LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? Color.WHITE : 0xFF121418);
+            int secondaryInk = LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : ColorUtils.setAlphaComponent(primaryInk, 168);
 
             LinearLayout content = new LinearLayout(context);
             content.setOrientation(LinearLayout.VERTICAL);
@@ -1359,8 +1359,8 @@ public final class LagramMusicPlusHelper {
         public void applyLiquidGlassTheme(int newAmbientColor) {
             ambientColor = newAmbientColor;
             boolean isDark = isDarkTheme();
-            int primaryInk = isDark ? Color.WHITE : 0xFF121418;
-            int secondaryInk = ColorUtils.setAlphaComponent(primaryInk, 168);
+            int primaryInk = LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? Color.WHITE : 0xFF121418);
+            int secondaryInk = LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : ColorUtils.setAlphaComponent(primaryInk, 168);
             ambientBackgroundDrawable = createAmbientScreenBackground(ambientColor, isDark);
             setBackground(ambientBackgroundDrawable);
             playerColorSource.setColor(isDark ? 0xFF161920 : 0xFFF7F9FC);
@@ -1593,7 +1593,7 @@ public final class LagramMusicPlusHelper {
         private void createQueue() {
             Context context = getContext();
             boolean dark = isDarkTheme();
-            int ink = dark ? Color.WHITE : 0xFF121418;
+            int ink = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? Color.WHITE : 0xFF121418);
             queuePanel = new FrameLayout(context);
             queuePanel.setFocusableInTouchMode(true);
             queuePanel.setClipChildren(false);
@@ -1880,11 +1880,11 @@ public final class LagramMusicPlusHelper {
             void bind(MessageObject message, boolean active) {
                 boundMessage = message;
                 boolean dark = isDarkTheme();
-                int ink = dark ? Color.WHITE : 0xFF121418;
+                int ink = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? Color.WHITE : 0xFF121418);
                 title.setText(trackTitle(message));
                 title.setTextColor(ink);
                 artist.setText(trackArtist(message));
-                artist.setTextColor(ColorUtils.setAlphaComponent(ink, 175));
+                artist.setTextColor(LagramGraphite.enabled() ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(ink, 175));
                 itemView.setSelected(active);
                 rowBg.setStyle(dark, active);
             }
@@ -1903,7 +1903,7 @@ public final class LagramMusicPlusHelper {
 
         public void updateRepeatIcon() {
             boolean isDark = isDarkTheme();
-            int baseInk = isDark ? Color.WHITE : 0xFF121418;
+            int baseInk = LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? Color.WHITE : 0xFF121418);
             int mode = SharedConfig.repeatMode;
             int color = mode == 1 || mode == 2
                     ? Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider)
@@ -2001,7 +2001,7 @@ public final class LagramMusicPlusHelper {
 
             final int gen = requestGeneration.incrementAndGet();
             boolean isDark = Theme.isCurrentThemeDark();
-            normalTextColor = isDark ? Color.WHITE : 0xFF121418;
+            normalTextColor = LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? Color.WHITE : 0xFF121418);
             accentColor = ambientColor != 0
                     ? ColorUtils.blendARGB(ambientColor, isDark ? Color.WHITE : 0xFF000000, isDark ? 0.55f : 0.15f)
                     : Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
