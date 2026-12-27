@@ -1620,7 +1620,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateSearchOrbBackground();
             return;
         }
-        if ((useTabsGlass() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) && tabsViewBackground != null) {
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && tabsViewBackground != null) {
             if (tabsView.getBackground() != tabsViewBackground) {
                 tabsView.setBackground(tabsViewBackground);
             }
@@ -1674,7 +1674,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (searchOrbButton.getBackground() != searchOrbSolidBackground) {
                 searchOrbButton.setBackground(searchOrbSolidBackground);
             }
-        } else if ((useTabsGlass() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) && searchOrbGlassBackground != null) {
+        } else if (searchOrbGlassBackground != null) {
             iconColor = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                     ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
                     : Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
