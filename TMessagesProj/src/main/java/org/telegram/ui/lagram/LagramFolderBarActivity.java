@@ -54,7 +54,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
-            "Material 3 Expressive",
+            "PearlV4 Ambient",
             "Minimalista",
             "Icono + Texto",
             "Solo iconos"

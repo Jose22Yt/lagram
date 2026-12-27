@@ -394,7 +394,7 @@ public class FilterTabsView extends FrameLayout {
         public void setPressed(boolean pressed) {
             final boolean wasPressed = isPressed();
             super.setPressed(pressed);
-            if (wasPressed != pressed && org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            if (wasPressed != pressed && !org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
             }
         }
@@ -432,6 +432,9 @@ public class FilterTabsView extends FrameLayout {
         protected void onDetachedFromWindow() {
             attached = false;
             super.onDetachedFromWindow();
+            animate().cancel();
+            setScaleX(1f);
+            setScaleY(1f);
             animateChange = false;
             animateTabCounter = false;
             animateCounterChange = false;

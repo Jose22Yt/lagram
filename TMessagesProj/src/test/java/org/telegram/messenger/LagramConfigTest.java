@@ -409,6 +409,7 @@ public class LagramConfigTest {
 
     @Test
     public void materialRoundTripPreservesFolderChoiceAndMonetPreference() {
+        LagramConfig.setPearlV4StyleEnabled(false);
         LagramConfig.setFolderTabsIndicator(LagramConfig.FOLDER_INDICATOR_DOT);
         LagramConfig.setM3eDynamicWallpaperColor(true);
         for (boolean enabled : new boolean[]{false, true, false, true, false}) {
@@ -425,12 +426,23 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void threeUiStylesAreMutuallyExclusiveWithTelegramDefault() {
+    public void pearlAmbientClampsExportsAndResets() throws Exception {
+        LagramConfig.setPearlAmbient(-20, 125, 41);
+        JSONObject exported = new JSONObject(LagramConfig.exportToJson());
+        assertEquals(0, exported.getInt("pearlIntensity"));
+        assertEquals(100, exported.getInt("pearlTint"));
+        assertEquals(41, exported.getInt("pearlBlur"));
         LagramConfig.resetToDefaults();
-        assertTrue(LagramConfig.isTelegramDefaultStyle());
+        assertEquals(65, LagramConfig.pearlIntensity);
+        assertEquals(35, LagramConfig.pearlTint);
+        assertEquals(53, LagramConfig.pearlBlur);
+        assertTrue(LagramConfig.isPearlV4StyleEnabled());
+        assertFalse(LagramConfig.isTelegramDefaultStyle());
         assertFalse(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+    }
 
+    @Test
+    public void legacyStyleSettersRemainMutuallyExclusive() {
         LagramConfig.setPearlV4StyleEnabled(true);
         assertTrue(LagramConfig.isPearlV4StyleEnabled());
         assertFalse(LagramConfig.isMaterialExpressiveEnabled());

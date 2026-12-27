@@ -29,9 +29,25 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
-    private static final int ID_M3E_STYLE = 107;
-    private static final int ID_M3E_DYNAMIC_COLOR = 108;
-    private static final int ID_PEARL_V4_STYLE = 109;
+    private boolean pearlChanged;
+    private View pearlPreview;
+
+    private void tunePearl(int intensity, int tint, int blur) {
+        LagramConfig.setPearlAmbient(intensity, tint, blur);
+        pearlChanged = true;
+        if (pearlPreview != null) pearlPreview.invalidate();
+        if (simpleActionBar != null) simpleActionBar.invalidate();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (pearlChanged) {
+            pearlChanged = false;
+            LagramConfig.savePearlAmbient();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        }
+    }
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -95,6 +111,19 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
+        if (subPage == SUB_HOME) {
+            pearlPreview = new View(context) {
+                private final android.graphics.RectF bounds = new android.graphics.RectF();
+
+                @Override
+                protected void onDraw(android.graphics.Canvas canvas) {
+                    int inset = org.telegram.messenger.AndroidUtilities.dp(12);
+                    bounds.set(inset, inset, getWidth() - inset, getHeight() - inset);
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                            canvas, bounds, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(), 1f);
+                }
+            };
+        }
         View view = super.createView(context);
         listView.setSegmentedSections();
         return view;
@@ -128,28 +157,20 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramUiStyleHeader)));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_M3E_STYLE, R.drawable.msg_theme,
-                    "Material 3 Expressive",
-                    LocaleController.getString(R.string.LagramPearlV4StyleSummary),
-                    LagramConfig.materialExpressiveStyleEnabled
-            ));
-            if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                        ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
-                        LocaleController.getString(R.string.LagramSystemPalette),
-                        LocaleController.getString(R.string.LagramSystemPaletteHint),
-                        LagramConfig.m3eDynamicWallpaperColor
-                ));
+            items.add(UItem.asHeader("Lagram Next · PearlV4 Ambient"));
+            if (pearlPreview != null) items.add(UItem.asCustom(pearlPreview, 64));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    107, "Intensidad ambiental", 0, 100, LagramConfig.pearlIntensity, 65, "%",
+                    v -> tunePearl(v, LagramConfig.pearlTint, LagramConfig.pearlBlur)));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    108, "Tinte del tema", 0, 100, LagramConfig.pearlTint, 35, "%",
+                    v -> tunePearl(LagramConfig.pearlIntensity, v, LagramConfig.pearlBlur)));
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                        109, "Desenfoque del fondo", 0, 100, LagramConfig.pearlBlur, 53, "%",
+                        v -> tunePearl(LagramConfig.pearlIntensity, LagramConfig.pearlTint, v)));
             }
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_PEARL_V4_STYLE, R.drawable.msg_photo_blur,
-                    LocaleController.getString(R.string.LagramPearlV4ModeTitle),
-                    LocaleController.getString(R.string.LagramPearlV4ModeSummary),
-                    LagramConfig.isPearlV4StyleEnabled()
-            ));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramUiStyleFooter)));
+            items.add(UItem.asShadow("El tinte y la luz se adaptan al tema. El desenfoque se aplica a los fondos en vivo compatibles."));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -167,7 +188,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Vista previa real, cápsulas Material 3 Expressive, contadores y formato",
+                    "Vista previa real, cápsulas PearlV4 Ambient, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));
@@ -472,18 +493,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
-            case ID_M3E_STYLE:
-                LagramConfig.setMaterialExpressiveStyleEnabled(!LagramConfig.materialExpressiveStyleEnabled);
-                refreshSurfaceStyle();
-                return;
-            case ID_PEARL_V4_STYLE:
-                LagramConfig.setPearlV4StyleEnabled(!LagramConfig.isPearlV4StyleEnabled());
-                refreshSurfaceStyle();
-                return;
-            case ID_M3E_DYNAMIC_COLOR:
-                LagramConfig.setM3eDynamicWallpaperColor(!LagramConfig.m3eDynamicWallpaperColor);
-                refreshSurfaceStyle();
-                return;
             case ID_TABS_SHOW_LABELS:
                 newVal = LagramConfig.toggleMainTabsShowLabels();
                 checkChanged = true;
@@ -592,20 +601,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 ((LagramSettingsComponents.IconSwitchCell) view).setChecked(newVal);
             }
         }
-    }
-
-    private void refreshSurfaceStyle() {
-        NotificationCenter.getGlobalInstance().postNotificationName(
-                NotificationCenter.didSetNewTheme, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(), true);
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-        if (listView != null) {
-            // The Monet row can appear/disappear. Rebind with the new item IDs
-            // instead of updating a stale switch after the adapter has changed.
-            if (listView.adapter != null) listView.adapter.update(false);
-            listView.requestLayout();
-            listView.invalidate();
-        }
-        refreshLivePreviews();
     }
 
     @Override

@@ -29,7 +29,7 @@ import org.telegram.ui.Cells.DialogCell;
 public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoration {
 
     private static boolean hasCardColorCache;
-    private static int cachedBgColor;
+    private static int cachedBgColor, cachedAccent, cachedTint, cachedGray;
     private static boolean cachedIsDark;
     private static int cachedCardColor;
 
@@ -78,7 +78,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     /**
      * Resolves the mosaic card surface color matching Contacts' segmented sections:
      * #161618 over pure AMOLED #000000, #F2F4F7 over pure light #FFFFFF, and subtle
-     * tonal elevation over any custom theme background. Cached by (bg, isDark) for O(1) hot-path reads.
+     * tonal elevation over any custom theme background. Cached by palette and tint for O(1) hot-path reads.
      */
     public static int resolveCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
         final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
@@ -89,11 +89,13 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         }
         if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
-        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark) {
+        final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+        if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark
+                && cachedAccent == accent && cachedTint == LagramConfig.pearlTint && cachedGray == grayBg) {
             return cachedCardColor;
         }
         final int resolved;
-        final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
         if (bg == grayBg && android.graphics.Color.red(bg) < 16 && android.graphics.Color.green(bg) < 16 && android.graphics.Color.blue(bg) < 16) {
             resolved = 0xFF1C1C1C;
         } else if (!isDark && android.graphics.Color.red(bg) > 248 && android.graphics.Color.green(bg) > 248 && android.graphics.Color.blue(bg) > 248) {
@@ -103,9 +105,12 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         }
         cachedBgColor = bg;
         cachedIsDark = isDark;
-        cachedCardColor = resolved;
+        cachedGray = grayBg;
+        cachedAccent = accent;
+        cachedTint = LagramConfig.pearlTint;
+        cachedCardColor = ColorUtils.blendARGB(resolved, accent, cachedTint * (isDark ? .0009f : .0006f));
         hasCardColorCache = true;
-        return resolved;
+        return cachedCardColor;
     }
 
     public static void drawCardPath(
@@ -249,10 +254,8 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
-        final boolean isPearl = false;
-        final int bgHint = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
         final int cardColor = resolveCardColor(resourcesProvider);
-        final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final int m3PinnedColor = resolvePinnedCardColor(resourcesProvider);
         final int m3UnreadColor = resolveUnreadCardColor(resourcesProvider);
         final float outerR = dp(LagramConfig.homeChatMosaicOuterRadiusDp);
@@ -308,8 +311,16 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                 rowCardColor = m3PinnedColor;
             }
 
+            float scale = cell.mosaicScale();
+            if (scale != 1f) {
+                c.save();
+                c.scale(scale, scale, (left + right) * .5f, (top + bottom) * .5f);
+                float light = (1f - scale) * LagramConfig.pearlIntensity * .04f;
+                rowCardColor = ColorUtils.blendARGB(rowCardColor, accent, light);
+            }
             drawCardPath(c, left, top, right, bottom, topR, bottomR, rowCardColor, child.getAlpha(),
                     cardPaint, cardPath, cardRect, radii);
+            if (scale != 1f) c.restore();
         }
     }
 

@@ -707,10 +707,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        animate().cancel();
+        setScaleX(1f);
+        setScaleY(1f);
+    }
+
+    @Override
     public void setPressed(boolean pressed) {
         final boolean wasPressed = isPressed();
         super.setPressed(pressed);
-        if (wasPressed != pressed && LagramConfig.isMaterialExpressiveEnabled()) {
+        if (wasPressed != pressed && !LagramConfig.isTelegramDefaultStyle()) {
             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(this, pressed);
         }
     }

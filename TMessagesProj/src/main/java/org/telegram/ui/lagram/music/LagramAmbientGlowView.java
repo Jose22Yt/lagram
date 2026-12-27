@@ -57,11 +57,12 @@ public final class LagramAmbientGlowView extends View {
     private boolean dark = true;
     private boolean playing = false;
     private boolean attached = false;
+    private final float[][] anchors = new float[4][2];
     private float phase = 0f;
     private long lastTickMs = 0L;
 
     private static boolean isAmbientActive() {
-        return LagramConfig.isMusicAmbientLightEnabled() || LagramConfig.isMaterialExpressiveEnabled();
+        return LagramConfig.isMusicAmbientLightEnabled() && LagramConfig.pearlIntensity > 0;
     }
 
     private final Runnable tickRunnable = new Runnable() {
@@ -225,14 +226,15 @@ public final class LagramAmbientGlowView extends View {
         basePaint.setShader(new LinearGradient(0, 0, 0, h, top, bottom, Shader.TileMode.CLAMP));
     }
 
+    private int lastTuning, lastAccent;
+
     private void rebuildOrbShaders() {
-        final boolean m3 = LagramConfig.isMaterialExpressiveEnabled();
-        final int alpha = dark ? (m3 ? 132 : 115) : (m3 ? 104 : 88);
-        final int m3Accent = m3
-                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(dark)
-                : 0;
+        lastTuning = LagramConfig.liquidGlassTuningVersion;
+        lastAccent = org.telegram.ui.Components.blur3.drawable.PearlV4.ambientAccent(dark);
+        final int alpha = Math.round((dark ? 1.77f : 1.35f) * LagramConfig.pearlIntensity);
         for (int i = 0; i < 4; i++) {
-            int baseColor = m3 ? ColorUtils.blendARGB(currentColors[i], m3Accent, i == 0 || i == 3 ? 0.30f : 0.16f) : currentColors[i];
+            int baseColor = ColorUtils.blendARGB(currentColors[i], lastAccent,
+                    LagramConfig.pearlTint * (i == 0 || i == 3 ? .008f : .004f));
             int c0 = ColorUtils.setAlphaComponent(baseColor, alpha);
             int c1 = ColorUtils.setAlphaComponent(baseColor, alpha / 3);
             orbPaints[i].setShader(new RadialGradient(
@@ -285,13 +287,19 @@ public final class LagramAmbientGlowView extends View {
             return;
         }
 
+        if (lastTuning != LagramConfig.liquidGlassTuningVersion ||
+                lastAccent != org.telegram.ui.Components.blur3.drawable.PearlV4.ambientAccent(dark)) {
+            rebuildOrbShaders();
+        }
         float radius = Math.max(w, h) * 0.62f;
-        float[][] anchors = {
-                {0.24f + (float) Math.sin(phase) * 0.14f, 0.22f + (float) Math.cos(phase * 0.8f) * 0.10f},
-                {0.78f + (float) Math.cos(phase * 0.9f) * 0.14f, 0.28f + (float) Math.sin(phase * 0.7f) * 0.12f},
-                {0.28f + (float) Math.cos(phase * 0.65f) * 0.16f, 0.74f + (float) Math.sin(phase * 0.85f) * 0.10f},
-                {0.74f + (float) Math.sin(phase * 0.75f) * 0.14f, 0.78f + (float) Math.cos(phase * 0.6f) * 0.12f}
-        };
+        anchors[0][0] = 0.24f + (float) Math.sin(phase) * 0.14f;
+        anchors[0][1] = 0.22f + (float) Math.cos(phase * 0.8f) * 0.10f;
+        anchors[1][0] = 0.78f + (float) Math.cos(phase * 0.9f) * 0.14f;
+        anchors[1][1] = 0.28f + (float) Math.sin(phase * 0.7f) * 0.12f;
+        anchors[2][0] = 0.28f + (float) Math.cos(phase * 0.65f) * 0.16f;
+        anchors[2][1] = 0.74f + (float) Math.sin(phase * 0.85f) * 0.10f;
+        anchors[3][0] = 0.74f + (float) Math.sin(phase * 0.75f) * 0.14f;
+        anchors[3][1] = 0.78f + (float) Math.cos(phase * 0.6f) * 0.12f;
 
         for (int i = 0; i < 4; i++) {
             float cx = w * anchors[i][0];

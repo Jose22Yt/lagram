@@ -120,6 +120,29 @@ public final class LagramSettingsComponents {
         private final TextView subtitleView;
         private final TextView badgeView;
         private final ImageView arrowView;
+        private final LagramCardMotion motion = new LagramCardMotion(this);
+
+        @Override
+        public void setPressed(boolean pressed) {
+            boolean changed = isPressed() != pressed;
+            super.setPressed(pressed);
+            if (changed && motion != null) motion.press(pressed);
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            int save = canvas.save();
+            motion.transform(canvas, 0f);
+            super.dispatchDraw(canvas);
+            canvas.restoreToCount(save);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            motion.reset();
+            super.onDetachedFromWindow();
+        }
+
         public SubCategoryCardCell(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context);
             this.resourcesProvider = resourcesProvider;

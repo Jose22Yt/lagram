@@ -72,7 +72,10 @@ public final class LagramConfig {
     public static boolean amoledSettingsBackdrop = true;
     public static boolean homeChatMosaicEnabled = false;
     public static boolean materialExpressiveStyleEnabled = false;
-    public static boolean pearlV4StyleEnabled = false;
+    public static boolean pearlV4StyleEnabled = true;
+    public static int pearlIntensity = 65;
+    public static int pearlTint = 35;
+    public static int pearlBlur = 53;
     public static boolean m3eDynamicWallpaperColor = false;
     public static boolean wavyLoadingEnabled = true;
     public static boolean wavyLoadingDownloads = true;
@@ -380,11 +383,12 @@ public final class LagramConfig {
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
-            materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
-            pearlV4StyleEnabled = prefs.getBoolean("pearlV4StyleEnabled", false);
-            if (materialExpressiveStyleEnabled && pearlV4StyleEnabled) {
-                pearlV4StyleEnabled = false;
-            }
+            // All legacy style combinations now resolve to the same Pearl renderer.
+            materialExpressiveStyleEnabled = false;
+            pearlV4StyleEnabled = true;
+            pearlIntensity = clampInt(prefs.getInt("pearlIntensity", 65), 0, 100);
+            pearlTint = clampInt(prefs.getInt("pearlTint", 35), 0, 100);
+            pearlBlur = clampInt(prefs.getInt("pearlBlur", 53), 0, 100);
             m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
             // Wavy indicators (Level 1 + Level 2) are native to Lagram and always enabled.
             wavyLoadingEnabled = true;
@@ -729,6 +733,22 @@ public final class LagramConfig {
         }
         saveBoolean("pearlV4StyleEnabled", pearlV4StyleEnabled);
         invalidateSurfaceStyle();
+    }
+
+    public static void setPearlAmbient(int intensity, int tint, int blur) {
+        ensureLoaded();
+        pearlIntensity = clampInt(intensity, 0, 100);
+        pearlTint = clampInt(tint, 0, 100);
+        pearlBlur = clampInt(blur, 0, 100);
+        // Texture caches contain only the original neutral matte.
+        liquidGlassTuningVersion++;
+    }
+
+    public static void savePearlAmbient() {
+        if (ApplicationLoader.applicationContext == null) return;
+        ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putInt("pearlIntensity", pearlIntensity)
+                .putInt("pearlTint", pearlTint).putInt("pearlBlur", pearlBlur).apply();
     }
 
     private static void invalidateSurfaceStyle() {
@@ -2482,6 +2502,9 @@ public final class LagramConfig {
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
             obj.put("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+            obj.put("pearlIntensity", pearlIntensity);
+            obj.put("pearlTint", pearlTint);
+            obj.put("pearlBlur", pearlBlur);
             obj.put("pearlV4StyleEnabled", pearlV4StyleEnabled);
             obj.put("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
             obj.put("musicAmbientLightEnabled", musicAmbientLightEnabled);
@@ -2812,6 +2835,9 @@ public final class LagramConfig {
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
             if (obj.has("materialExpressiveStyleEnabled")) applied += importBool(obj, editor, "materialExpressiveStyleEnabled");
+            if (obj.has("pearlIntensity")) applied += importInt(obj, editor, "pearlIntensity", 0, 100);
+            if (obj.has("pearlTint")) applied += importInt(obj, editor, "pearlTint", 0, 100);
+            if (obj.has("pearlBlur")) applied += importInt(obj, editor, "pearlBlur", 0, 100);
             if (obj.has("pearlV4StyleEnabled")) applied += importBool(obj, editor, "pearlV4StyleEnabled");
             if (obj.has("m3eDynamicWallpaperColor")) applied += importBool(obj, editor, "m3eDynamicWallpaperColor");
             if (obj.has("musicAmbientLightEnabled")) applied += importBool(obj, editor, "musicAmbientLightEnabled");
@@ -3005,7 +3031,10 @@ public final class LagramConfig {
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = false;
         materialExpressiveStyleEnabled = false;
-        pearlV4StyleEnabled = false;
+        pearlV4StyleEnabled = true;
+        pearlIntensity = 65;
+        pearlTint = 35;
+        pearlBlur = 53;
         m3eDynamicWallpaperColor = false;
         wavyLoadingEnabled = true;
         wavyLoadingDownloads = true;

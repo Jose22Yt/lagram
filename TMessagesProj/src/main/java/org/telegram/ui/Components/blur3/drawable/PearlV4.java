@@ -145,6 +145,10 @@ public final class PearlV4 {
 
     }
 
+    public static int ambientAccent(boolean dark) {
+        return safeThemeColor(Theme.key_chats_actionBackground, dark ? 0xFF60A5FA : 0xFF2563EB) | 0xff000000;
+    }
+
     private static int safeThemeColor(int key, int fallback) {
         try {
             return Theme.getCurrentTheme() != null ? Theme.getColor(key) : fallback;

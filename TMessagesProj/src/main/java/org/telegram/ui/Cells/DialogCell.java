@@ -102,6 +102,7 @@ import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BubbleCounterPath;
 import org.telegram.ui.Components.ButtonBounce;
+import org.telegram.ui.lagram.LagramCardMotion;
 import org.telegram.ui.Components.CanvasButton;
 import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.ColoredImageSpan;
@@ -570,9 +571,38 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public boolean useForceThreeLines;
     public boolean useSeparator;
     private boolean mosaicCardMode;
+    private LagramCardMotion cardMotion;
+
+    @Override
+    public void setPressed(boolean pressed) {
+        boolean changed = pressed != isPressed();
+        super.setPressed(pressed);
+        if (changed && mosaicCardMode) {
+            if (cardMotion == null) cardMotion = new LagramCardMotion(this);
+            cardMotion.press(pressed);
+        }
+    }
+
+    public float mosaicScale() {
+        return mosaicCardMode && cardMotion != null ? cardMotion.scale(translationX) : 1f;
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        if (!mosaicCardMode || cardMotion == null) {
+            super.draw(canvas);
+            return;
+        }
+        int save = canvas.save();
+        cardMotion.transform(canvas, translationX);
+        super.draw(canvas);
+        canvas.restoreToCount(save);
+    }
+
 
     public void setMosaicCardMode(boolean enabled) {
         if (mosaicCardMode != enabled) {
+            if (!enabled && cardMotion != null) cardMotion.reset();
             mosaicCardMode = enabled;
             invalidate();
         }
@@ -834,6 +864,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public void setDialog(TLRPC.Dialog dialog, int type, int folder) {
         if (currentDialogId != dialog.id) {
+            if (cardMotion != null) cardMotion.reset();
             if (statusDrawableAnimator != null) {
                 statusDrawableAnimator.removeAllListeners();
                 statusDrawableAnimator.cancel();
@@ -1000,6 +1031,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     @Override
     protected void onDetachedFromWindow() {
+        if (cardMotion != null) cardMotion.reset();
         super.onDetachedFromWindow();
         isSliding = false;
         drawRevealBackground = false;
@@ -3865,6 +3897,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             return;
         }
         translationX = value;
+        if (mosaicCardMode) {
+            if (cardMotion == null) cardMotion = new LagramCardMotion(this);
+            if (getParent() instanceof View) ((View) getParent()).invalidate();
+        }
         if (translationDrawable != null && translationX == 0) {
             translationDrawable.setProgress(0.0f);
             translationAnimationStarted = false;

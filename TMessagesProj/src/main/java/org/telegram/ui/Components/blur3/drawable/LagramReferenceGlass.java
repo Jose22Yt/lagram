@@ -2,6 +2,7 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import android.graphics.*;
 import android.os.Build;
+import org.telegram.messenger.LagramConfig;
 import androidx.annotation.RequiresApi;
 import org.telegram.utils.glass.source.GlassSource;
 
@@ -17,10 +18,33 @@ public final class LagramReferenceGlass {
         skin.setAlpha(alpha);
         canvas.drawBitmap(matte, null, rect, skin);
         skin.setAlpha(255);
+        drawAmbient(canvas, alpha);
         canvas.restoreToCount(save);
     }
 
-    private static final int BLUR = 53;
+    private final Paint light = new Paint();
+    private int lightWidth, lightHeight, lightAccent;
+
+    // Draw inside the existing clip, leaving Pearl's cached texture and rim intact.
+    private void drawAmbient(Canvas canvas, int alpha) {
+        if (LagramConfig.pearlTint == 0 && LagramConfig.pearlIntensity == 0) return;
+        int accent = PearlV4.ambientAccent(dark);
+        if (LagramConfig.pearlTint > 0) {
+            canvas.drawColor((accent & 0x00ffffff) |
+                    (Math.round(alpha * LagramConfig.pearlTint * (dark ? .0018f : .0012f)) << 24));
+        }
+        if (LagramConfig.pearlIntensity == 0) return;
+        if (lightWidth != w || lightHeight != h || lightAccent != accent) {
+            lightWidth = w;
+            lightHeight = h;
+            lightAccent = accent;
+            light.setShader(new RadialGradient(w * .25f, 0, Math.max(w, h) * .8f,
+                    accent, accent & 0x00ffffff, Shader.TileMode.CLAMP));
+        }
+        light.setAlpha(Math.round(alpha * LagramConfig.pearlIntensity * (dark ? .0022f : .0014f)));
+        canvas.drawRect(rect, light);
+    }
+
     private static final int ROUNDNESS = 53;
     private final Paint skin = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
@@ -185,6 +209,7 @@ public final class LagramReferenceGlass {
                 c.translate(gpu.pad,gpu.pad);
             }
             c.drawBitmap(matte, null, rect, skin);
+            drawAmbient(c, 255);
         } finally {
             c.restoreToCount(save);
         }
@@ -195,18 +220,23 @@ public final class LagramReferenceGlass {
         final RenderNode node = new RenderNode("Lagram Chat Blur");
         int pad;
         float last;
+        int lastBlur = -1;
         boolean night;
         void record(int w,int h,float scale,boolean dark,GlassSource src,float x,float y) {
-            if (scale != last || dark != night) {
+            int blur = LagramConfig.pearlBlur;
+            if (scale != last || dark != night || lastBlur != blur) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
-                float sigma = BLUR * .15f * scale / 1.5f;
+                float sigma = blur * .15f * scale / 1.5f;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
                 pad = (int)Math.ceil(sigma * 3);
-                RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
                 ColorMatrix matrix = new ColorMatrix();
                 matrix.setSaturation(dark ? 1.30f : 1.08f);
-                RenderEffect effect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
+                ColorMatrixColorFilter filter = new ColorMatrixColorFilter(matrix);
+                RenderEffect effect = blur == 0 ? RenderEffect.createColorFilterEffect(filter)
+                        : RenderEffect.createColorFilterEffect(filter,
+                                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
                 node.setRenderEffect(effect);
+                lastBlur = blur;
                 last = scale;
                 night = dark;
             }
