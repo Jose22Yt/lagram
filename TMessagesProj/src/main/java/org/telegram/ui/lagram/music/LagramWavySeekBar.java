@@ -55,6 +55,19 @@ public final class LagramWavySeekBar extends View {
     private String cachedElapsedText = "0:00";
     private String cachedRemainingText = "-0:00";
 
+    private final float padPx;
+    private final float trackYPx;
+    private final float gapPx;
+    private final float maxAmpPx;
+    private final float waveLenPx;
+    private final float stepPx;
+    private final float twoPiOverWaveLen;
+    private final float textYPx;
+    private final float thumbWNormPx;
+    private final float thumbWDragPx;
+    private final float thumbHNormPx;
+    private final float thumbHDragPx;
+
     private final Runnable animRunnable = new Runnable() {
         @Override
         public void run() {
@@ -63,7 +76,8 @@ public final class LagramWavySeekBar extends View {
             float dt = lastFrameMs == 0L ? 0.016f : Math.min(0.05f, (now - lastFrameMs) / 1000f);
             lastFrameMs = now;
 
-            boolean wantWave = playing && !dragging && LagramConfig.isWavyMusicSeekBarEnabled();
+            boolean wantWave = playing && !dragging && LagramConfig.isWavyMusicSeekBarEnabled()
+                    && !org.telegram.messenger.LagramThermalController.isHot();
             float targetAmp = wantWave ? 1f : 0f;
             waveAmpFactor += (targetAmp - waveAmpFactor) * Math.min(1f, dt * 10f);
             if (Math.abs(targetAmp - waveAmpFactor) < 0.005f) {
@@ -82,6 +96,19 @@ public final class LagramWavySeekBar extends View {
 
     public LagramWavySeekBar(Context context) {
         super(context);
+        padPx = AndroidUtilities.dp(4);
+        trackYPx = AndroidUtilities.dp(15);
+        gapPx = AndroidUtilities.dpf2(6.5f);
+        maxAmpPx = AndroidUtilities.dpf2(3.8f);
+        waveLenPx = AndroidUtilities.dpf2(26f);
+        stepPx = AndroidUtilities.dpf2(4f);
+        twoPiOverWaveLen = (float) (Math.PI * 2.0 / Math.max(1f, waveLenPx));
+        textYPx = AndroidUtilities.dp(40);
+        thumbWNormPx = AndroidUtilities.dpf2(4f);
+        thumbWDragPx = AndroidUtilities.dpf2(5.2f);
+        thumbHNormPx = AndroidUtilities.dpf2(16f);
+        thumbHDragPx = AndroidUtilities.dpf2(20f);
+
         activePaint.setStyle(Paint.Style.STROKE);
         activePaint.setStrokeCap(Paint.Cap.ROUND);
         activePaint.setStrokeWidth(AndroidUtilities.dpf2(3.2f));
@@ -226,13 +253,12 @@ public final class LagramWavySeekBar extends View {
         int w = getWidth();
         if (w <= 0) return;
 
-        float pad = AndroidUtilities.dp(4);
-        float left = pad;
-        float right = w - pad;
-        float trackY = AndroidUtilities.dp(15);
+        float left = padPx;
+        float right = w - padPx;
+        float trackY = trackYPx;
         float span = Math.max(1f, right - left);
         float thumbX = left + span * progress;
-        float gap = AndroidUtilities.dpf2(6.5f);
+        float gap = gapPx;
 
         // Pista inactiva a la derecha del thumb
         float inactiveStart = Math.min(right, thumbX + gap);
@@ -247,25 +273,24 @@ public final class LagramWavySeekBar extends View {
         // Pista activa ondulada a la izquierda del thumb
         float activeEnd = Math.max(left, thumbX - gap);
         if (activeEnd > left) {
-            float amp = AndroidUtilities.dpf2(3.8f) * waveAmpFactor;
+            float amp = maxAmpPx * waveAmpFactor;
             if (amp <= 0.15f) {
                 canvas.drawLine(left, trackY, activeEnd, trackY, activePaint);
             } else {
                 wavePath.rewind();
-                float waveLen = AndroidUtilities.dpf2(26f);
-                float step = AndroidUtilities.dpf2(3f);
                 float x = left;
                 boolean first = true;
                 while (x <= activeEnd) {
-                    float edgeFade = Math.min(1f, Math.min((x - left) / 14f, (activeEnd - x) / 14f));
-                    float y = trackY + (float) Math.sin((x - left) / waveLen * Math.PI * 2.0 + wavePhase) * amp * edgeFade;
+                    float dx = x - left;
+                    float edgeFade = Math.min(1f, Math.min(dx / 14f, (activeEnd - x) / 14f));
+                    float y = trackY + (float) Math.sin(dx * twoPiOverWaveLen + wavePhase) * amp * edgeFade;
                     if (first) {
                         wavePath.moveTo(x, y);
                         first = false;
                     } else {
                         wavePath.lineTo(x, y);
                     }
-                    x += step;
+                    x += stepPx;
                 }
                 wavePath.lineTo(activeEnd, trackY);
                 canvas.drawPath(wavePath, activePaint);
@@ -273,8 +298,8 @@ public final class LagramWavySeekBar extends View {
         }
 
         // Indicador vertical redondeado (estilo M3E)
-        float thumbW = AndroidUtilities.dpf2(dragging ? 5.2f : 4f);
-        float thumbH = AndroidUtilities.dpf2(dragging ? 20f : 16f);
+        float thumbW = dragging ? thumbWDragPx : thumbWNormPx;
+        float thumbH = dragging ? thumbHDragPx : thumbHNormPx;
         canvas.drawRoundRect(
                 thumbX - thumbW * 0.5f,
                 trackY - thumbH * 0.5f,
@@ -286,10 +311,9 @@ public final class LagramWavySeekBar extends View {
         );
 
         // Etiquetas de tiempo
-        float textY = AndroidUtilities.dp(40);
         timePaint.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText(cachedElapsedText, left, textY, timePaint);
+        canvas.drawText(cachedElapsedText, left, textYPx, timePaint);
         timePaint.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText(cachedRemainingText, right, textY, timePaint);
+        canvas.drawText(cachedRemainingText, right, textYPx, timePaint);
     }
 }

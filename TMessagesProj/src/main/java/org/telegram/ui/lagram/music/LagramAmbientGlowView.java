@@ -74,8 +74,18 @@ public final class LagramAmbientGlowView extends View {
 
             boolean colorChanged = false;
             for (int i = 0; i < 4; i++) {
-                if (currentColors[i] != targetColors[i]) {
-                    currentColors[i] = ColorUtils.blendARGB(currentColors[i], targetColors[i], 0.14f);
+                int cur = currentColors[i];
+                int tgt = targetColors[i];
+                if (cur != tgt) {
+                    int dr = Math.abs(((cur >> 16) & 0xFF) - ((tgt >> 16) & 0xFF));
+                    int dg = Math.abs(((cur >> 8) & 0xFF) - ((tgt >> 8) & 0xFF));
+                    int db = Math.abs((cur & 0xFF) - (tgt & 0xFF));
+                    int da = Math.abs(((cur >>> 24) & 0xFF) - ((tgt >>> 24) & 0xFF));
+                    if (dr <= 2 && dg <= 2 && db <= 2 && da <= 2) {
+                        currentColors[i] = tgt;
+                    } else {
+                        currentColors[i] = ColorUtils.blendARGB(cur, tgt, 0.14f);
+                    }
                     colorChanged = true;
                 }
             }
