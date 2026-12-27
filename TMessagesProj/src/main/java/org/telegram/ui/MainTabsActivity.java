@@ -1749,7 +1749,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             final boolean isSquircle = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
-            final int squircleR = LagramConfig.mainTabsInnerCornerDp + 5;
+            final int squircleR = org.telegram.messenger.LagramConfig.mainTabsInnerCornerDp + 5;
             final Object expectedTag = isSquircle ? ("squircle_" + squircleR) : "circle";
             if (searchOrbButton.getForeground() == null || !expectedTag.equals(searchOrbButton.getTag())) {
                 searchOrbButton.setTag(expectedTag);

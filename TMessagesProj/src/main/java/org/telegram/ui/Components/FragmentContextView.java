@@ -2844,7 +2844,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         miniWavyTrackPaint.setStrokeWidth(strokeW);
         miniWavyTrackPaint.setColor(trackColor);
 
-        final float progress = Utilities.clamp(playingMessageObject.audioProgress, 0f, 1f);
+        final float progress = org.telegram.messenger.Utilities.clamp(playingMessageObject.audioProgress, 0f, 1f);
         final float sweepDeg = progress * 360f;
         final float startDeg = -90f;
         final float gapDeg = 12f;
