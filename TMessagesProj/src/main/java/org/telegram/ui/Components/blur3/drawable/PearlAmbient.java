@@ -49,7 +49,7 @@ public final class PearlAmbient {
         return palette(bg, color, LagramConfig.pearlTint);
     }
 
-    static PearlAmbient palette(int bg, int color, int tint) {
+    public static PearlAmbient palette(int bg, int color, int tint) {
         bg |= 0xff000000;
         color |= 0xff000000;
         for (PearlAmbient item : cache) {

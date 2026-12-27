@@ -319,6 +319,23 @@ public class FilterTabsView extends FrameLayout {
         }
     }
 
+    // Selection and idle material share a single animated path owned by TabView.
+    private boolean tabDrawsPill(int mode) {
+        if (mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL) {
+            return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        }
+        return mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
+                && (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle());
+    }
+
+    private boolean usesPearlFolderPill() {
+        int mode = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                && (isLagramFilledPillIndicator(mode)
+                || mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE);
+    }
+
     private boolean isLagramFilledPillIndicator(int indMode) {
         return indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
                 || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
@@ -539,15 +556,16 @@ public class FilterTabsView extends FrameLayout {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final boolean isM3Active = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
             final boolean isPearlFolder = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-            final boolean isM3ConnectedFolder = (isM3Active || isPearlFolder)
-                    && lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE;
+            final boolean pearlSolid = isPearlFolder && lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
+            final boolean isM3ConnectedFolder = tabDrawsPill(lagramIndMode);
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final boolean isFirstTab = !tabs.isEmpty() && tabs.get(0) == currentTab;
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
-                final float chipPadX = isPearlFolder ? dp(3f) : dp(2f);
+                final float chipPadX = pearlSolid ? dp(3.5f) : isPearlFolder ? dp(3f) : dp(2f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
                 final float baseChipH = Math.min(dp(compactChip ? 30 : 34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
-                final float chipH = Math.min(getMeasuredHeight() - dp(2), baseChipH + dp(2) * lagramActiveProgress);
+                final float chipH = pearlSolid ? Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)))
+                        : Math.min(getMeasuredHeight() - dp(2), baseChipH + dp(2) * lagramActiveProgress);
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
                 if (isPearlFolder) {
@@ -603,11 +621,7 @@ public class FilterTabsView extends FrameLayout {
                         : AndroidUtilities.lerp(dp(10), chipH * 0.5f, lagramActiveProgress);
                 final float idleAlpha = 1f - lagramActiveProgress;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
-                if (isPearlFolder) {
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
-                            canvas, this, rect, resourcesProvider, isDarkM3, 0f, idleAlpha * .85f,
-                            resolveLagramPillRadius(chipH, true));
-                } else if (isM3Active) {
+                if (isM3Active) {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setColor(m3.surfaceContainerHigh(isDarkM3));
                     counterPaint.setAlpha(Math.round(255f * idleAlpha));
@@ -1376,9 +1390,8 @@ public class FilterTabsView extends FrameLayout {
             }
 
             @Override
-            protected void dispatchDraw(@NonNull Canvas canvas) {
-                // drawSelector(canvas);
-                super.dispatchDraw(canvas);
+            protected boolean drawsOwnItemSelector() {
+                return usesPearlFolderPill();
             }
 
             @Override
@@ -1792,7 +1805,7 @@ public class FilterTabsView extends FrameLayout {
                 gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(ColorUtils.setAlphaComponent(accent, isDark ? 34 : 26));
-                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                     gd.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, isDark ? 72 : 56));
                 }
             }
@@ -1807,7 +1820,7 @@ public class FilterTabsView extends FrameLayout {
                 gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(glassOn ? ColorUtils.setAlphaComponent(bgColor, isDark ? 205 : 225) : bgColor);
-                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                     gd.setStroke(dp(1), isDark ? (glassOn ? 0x38FFFFFF : 0x1FFFFFFF) : (glassOn ? 0x26000000 : 0x18000000));
                 }
             }
@@ -2164,7 +2177,7 @@ public class FilterTabsView extends FrameLayout {
         final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(4));
         final int pillH = Math.min(dp(compact ? 28 : 32), maxPillH);
         final int y = listView.getTop() + (listView.getMeasuredHeight() - pillH) / 2;
-        final float radius = resolveLagramPillRadius(pillH, false);
+        final float radius = resolveLagramPillRadius(pillH, org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle());
 
         canvas.save();
         canvas.clipRect(listView.getLeft(), 0, listView.getRight(), getMeasuredHeight());
@@ -2183,8 +2196,8 @@ public class FilterTabsView extends FrameLayout {
             }
             AndroidUtilities.rectTmp.set(left, y, right, y + pillH);
             if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                final float pearlRad = org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE ? 0f : radius;
-                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, AndroidUtilities.rectTmp, isDark, listView.getAlpha(), pearlRad);
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(canvas, child,
+                        AndroidUtilities.rectTmp, resourcesProvider, isDark, 0f, listView.getAlpha(), radius);
                 continue;
             }
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(null, canvas, AndroidUtilities.rectTmp, radius,
@@ -2198,13 +2211,10 @@ public class FilterTabsView extends FrameLayout {
         final int indModeDraw = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
         final boolean drawSelectorBehind = child == listView && (isLagramFilledPillIndicator(indModeDraw) || indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE);
         if (child == listView) {
-            final boolean isM3ConnectedDraw = (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                    || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
-                    && indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE;
             if (indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE) {
                 drawLagramInactivePills(canvas);
             }
-            if (drawSelectorBehind && !isM3ConnectedDraw) {
+            if (drawSelectorBehind && !tabDrawsPill(indModeDraw)) {
                 drawSelector(canvas);
             }
         }
@@ -2408,14 +2418,12 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                 } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                        && (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
-                                || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL)) {
+                        && indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS) {
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
                             canvas, this, AndroidUtilities.rectTmp, resourcesProvider,
                             resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(),
-                            indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL ? 1f : 0f,
-                            listView.getAlpha(), resolveLagramPillRadius(pillH, true));
+                            0f, listView.getAlpha(), resolveLagramPillRadius(pillH, true));
                 } else if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS) {
                     // Adaptive translucent glass pill with optional accent tint + PearlV4 optical rim
                     final float radius = resolveLagramPillRadius(pillH, true);
@@ -3039,7 +3047,11 @@ public class FilterTabsView extends FrameLayout {
             if (actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
                 listView.cancelClickRunnables(false);
                 viewHolder.itemView.setPressed(true);
-                ThemeBind.backgroundColor(viewHolder.itemView, backgroundColorKey, resourcesProvider);
+                if (usesPearlFolderPill()) {
+                    viewHolder.itemView.setBackground(null);
+                } else {
+                    ThemeBind.backgroundColor(viewHolder.itemView, backgroundColorKey, resourcesProvider);
+                }
             } else {
                 AndroidUtilities.cancelRunOnUIThread(resetDefaultPosition);
                 AndroidUtilities.runOnUIThread(resetDefaultPosition, 320);

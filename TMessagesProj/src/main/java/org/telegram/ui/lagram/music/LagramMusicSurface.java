@@ -105,9 +105,19 @@ public final class LagramMusicSurface extends Drawable {
         return false;
     }
 
+    private PearlAmbient pearlPalette() {
+        return PearlAmbient.palette(PearlAmbient.resolve(null, dark).background, accentColor,
+                org.telegram.messenger.LagramConfig.pearlTint);
+    }
+
+    private float pearlSelection() {
+        if (active || mode == MODE_ORB_PRIMARY) return 1f;
+        return focused ? .16f : 0f;
+    }
+
     int contentColor(int pearlColor) {
         if (LagramGraphite.enabled()) return LagramGraphite.ink(dark);
-        if (pearlV4) return PearlAmbient.resolve(null, dark).ink;
+        if (pearlV4) return pearlPalette().pillInk(pearlSelection());
         if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) return pearlColor;
         LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
         if (mode == MODE_FLOATING_PILL || (mode == MODE_SEARCH_PILL && !active)) {
@@ -131,17 +141,8 @@ public final class LagramMusicSurface extends Drawable {
             fillPaint.setAlpha(effAlpha);
             canvas.drawRoundRect(body, r, r, fillPaint);
         } else if (pearlV4) {
-            if (getCallback() instanceof android.view.View) PearlAmbient.observe((android.view.View) getCallback());
-            PearlAmbient palette = PearlAmbient.resolve(null, dark);
-            if (mode == MODE_FLOATING_PILL) {
-                fillPaint.setColor(ColorUtils.setAlphaComponent(palette.card, effAlpha));
-                canvas.drawRoundRect(body, r, r, fillPaint);
-            }
-            PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f);
-            if (active || focused) {
-                fillPaint.setColor(ColorUtils.setAlphaComponent(palette.light, Math.round(effAlpha * (focused ? .32f : .22f))));
-                canvas.drawRoundRect(body, r, r, fillPaint);
-            }
+            android.view.View host = getCallback() instanceof android.view.View ? (android.view.View) getCallback() : null;
+            PearlV4.SHARED.drawPill(canvas, host, body, pearlPalette(), pearlSelection(), effAlpha / 255f, r);
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
             if (mode == MODE_SEARCH_PILL) {
@@ -161,7 +162,7 @@ public final class LagramMusicSurface extends Drawable {
             }
         }
 
-        if (pressed) {
+        if (pressed && !pearlV4) {
             int pCol = contentColor(dark ? Color.WHITE : Color.BLACK);
             pressPaint.setColor(ColorUtils.setAlphaComponent(pCol, (dark ? 30 : 20) * effAlpha / 255));
             canvas.drawRoundRect(body, r, r, pressPaint);

@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.LagramConfig;
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 
 /**
  * Shared native visual style helper for Lagram's 3 SkyGram/Expressive bottom bar dock styles:
@@ -164,6 +165,12 @@ public final class LagramBottomBarStyle {
             0xFFE2E8F0, 0xFF14171F
     );
 
+    static PearlAmbient pearl(Palette p) {
+        return isSegmentedSquircle()
+                ? PearlAmbient.palette(p.segInactiveBg, p.segActiveBg, LagramConfig.pearlTint)
+                : PearlAmbient.palette(p.barBg, p.pillActiveBg, LagramConfig.pearlTint);
+    }
+
     public static boolean isCustomDockActive() {
         return LagramConfig.mainTabsDockStyle != LagramConfig.MAIN_TABS_DOCK_DEFAULT;
     }
@@ -259,7 +266,7 @@ public final class LagramBottomBarStyle {
         gd.setShape(GradientDrawable.RECTANGLE);
         gd.setCornerRadius(dp(heightDp / 2f));
         gd.setColor(palette.barBg);
-        if (palette.barRim != 0) {
+        if (!LagramConfig.isPearlV4DefaultStyle() && palette.barRim != 0) {
             gd.setStroke(Math.max(1, dp(1)), palette.barRim);
         }
         return marginPx > 0 ? new InsetDrawable(gd, marginPx, marginPx, marginPx, marginPx) : gd;
@@ -275,7 +282,7 @@ public final class LagramBottomBarStyle {
             gd.setShape(GradientDrawable.OVAL);
         }
         gd.setColor(palette.orbBg);
-        if (palette.orbRim != 0) {
+        if (!LagramConfig.isPearlV4DefaultStyle() && palette.orbRim != 0) {
             gd.setStroke(Math.max(1, dp(1)), palette.orbRim);
         }
         return gd;

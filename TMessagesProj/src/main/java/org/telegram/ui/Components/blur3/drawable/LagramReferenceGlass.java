@@ -36,18 +36,17 @@ public final class LagramReferenceGlass {
         glow.draw(canvas, w, h, palette, alpha);
     }
 
-    private static final int ROUNDNESS = 53;
     private final Paint skin = new Paint(Paint.DITHER_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
     private int w, h;
     private float density;
     private boolean dark;
-    private float cardRadius;
+    private float cardRadius = -1f;
     private float preparedCardRadius = -1f;
 
     // Tall menus may be narrower than their height. Never turn a menu into an oval.
-    void setCardRadius(float radius) {
+    public void setCardRadius(float radius) {
         if (cardRadius != radius) {
             cardRadius = radius;
             w = -1;
@@ -69,14 +68,14 @@ public final class LagramReferenceGlass {
         dark = night;
         density = scale;
         preparedCardRadius = cardRadius;
-        boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
-        // Keep space for the text when a pin and the player share a tall panel.
-        float limit = cardRadius > 0 ? cardRadius : 26f * scale;
-        float ry = circle ? h / 2f : Math.min(h / 2f, limit);
-        float rx = Math.min(w / 2f, ry * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016f));
+        // Controls are true capsules at every density. Cards and tall panels opt into a smaller radius.
+        float radius = Math.min(w, h) * .5f;
+        if (cardRadius > 0) radius = Math.min(radius, cardRadius);
+        // A standalone matte with no explicit role can be a two-row pin/player panel.
+        if (cardRadius < 0 && Math.abs(w - h) > scale * 2) radius = Math.min(radius, 26f * scale);
         rect.set(0, 0, w, h);
         clip.rewind();
-        clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
+        clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
     }
 
     @RequiresApi(31)

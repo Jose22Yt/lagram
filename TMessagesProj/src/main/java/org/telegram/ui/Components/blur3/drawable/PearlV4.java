@@ -57,7 +57,7 @@ public final class PearlV4 {
         boolean missing = chip == null;
         if (missing) {
             chip = new LagramReferenceGlass();
-            if (radPx > 0) chip.setCardRadius(radPx);
+            chip.setCardRadius(radPx);
         }
         localBounds.set(0, 0, width, height);
         int save = canvas.save();
@@ -88,14 +88,14 @@ public final class PearlV4 {
         return drawPill(canvas, host, bounds, PearlAmbient.resolve(provider, dark), progress, opacity, radius);
     }
 
-    int drawPill(Canvas canvas, View host, RectF bounds, PearlAmbient palette,
+    public int drawPill(Canvas canvas, View host, RectF bounds, PearlAmbient palette,
                  float progress, float opacity, float radius) {
         float t = Math.max(0f, Math.min(1f, progress));
         int ink = palette.pillInk(t);
         if (bounds.isEmpty() || opacity <= 0) return ink;
         PearlAmbient.observe(host);
         float w = bounds.width(), h = bounds.height();
-        float r = Math.min(radius, Math.min(w, h) * .5f);
+        float r = radius <= 0 ? Math.min(w, h) * .5f : Math.min(radius, Math.min(w, h) * .5f);
         pillPath.rewind();
         pillPath.addRoundRect(bounds, r, r, Path.Direction.CW);
         int save = canvas.save();
@@ -118,10 +118,48 @@ public final class PearlV4 {
             canvas.restoreToCount(unit);
             idleGlow.draw(canvas, w, h, palette, Math.round(255 * (1 - t)));
             activeGlow.draw(canvas, w, h, palette.selectedTop, Math.round(255 * t), .005f);
+            if (host != null && host.isPressed()) {
+                canvas.drawColor(ColorUtils.setAlphaComponent(ink, 20));
+            }
         } finally {
             canvas.restoreToCount(save);
         }
         return ink;
+    }
+
+    /** Background for settings chips and option rows. No second selector behind the material. */
+    public static final class OptionBackground extends Drawable {
+        private final RectF bounds = new RectF();
+        private final Theme.ResourcesProvider provider;
+        private final float radius;
+        private final boolean selected;
+        private int alpha = 255;
+
+        public OptionBackground(Theme.ResourcesProvider provider, float radius, boolean selected) {
+            this.provider = provider;
+            this.radius = radius;
+            this.selected = selected;
+        }
+
+        @Override public void draw(Canvas canvas) {
+            bounds.set(getBounds());
+            View host = getCallback() instanceof View ? (View) getCallback() : null;
+            boolean night = provider != null ? provider.isDark() : Theme.isCurrentThemeDark();
+            SHARED.drawPill(canvas, host, bounds, provider, night, selected ? 1f : 0f, alpha / 255f, radius);
+        }
+
+        @Override public void setAlpha(int value) {
+            if (alpha != value) {
+                alpha = value;
+                invalidateSelf();
+            }
+        }
+
+        @Override public boolean isStateful() { return true; }
+        @Override protected boolean onStateChange(int[] state) { return true; }
+        @Override public int getAlpha() { return alpha; }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private final RectF popupRect = new RectF();

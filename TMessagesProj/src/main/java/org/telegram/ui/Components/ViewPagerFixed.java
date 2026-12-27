@@ -1763,6 +1763,11 @@ public class ViewPagerFixed extends FrameLayout {
 
             setHorizontalScrollBarEnabled(false);
             listView = new RecyclerListView(context) {
+                @Override
+                protected boolean drawsOwnItemSelector() {
+                    return isM3EConnectedTabs() && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+                }
+
 
                 @Override
                 public void addView(View child, int index, ViewGroup.LayoutParams params) {

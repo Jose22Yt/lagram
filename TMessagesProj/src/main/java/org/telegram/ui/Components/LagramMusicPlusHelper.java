@@ -179,6 +179,7 @@ public final class LagramMusicPlusHelper {
             Rect b = getBounds();
             if (b.isEmpty() || drawAlpha <= 0) return;
             if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                matte.setCardRadius(isCircle ? 0 : radiusPx);
                 matte.drawMatte(canvas, b, AndroidUtilities.density, isDarkSurface, drawAlpha);
                 return;
             }
@@ -1799,6 +1800,7 @@ public final class LagramMusicPlusHelper {
                 body.set(b);
                 float radius = body.height() * 0.5f;
                 if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                    matte.setCardRadius(radius);
                     matte.drawMatte(canvas, b, AndroidUtilities.density, dark, alpha);
                 } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =

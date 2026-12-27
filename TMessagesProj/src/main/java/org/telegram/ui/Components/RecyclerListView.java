@@ -2774,7 +2774,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         translateSelector = position <= 0 ? -1 : position;
     }
 
+    /** A child that paints its own pressed shape must not get a second rectangular ripple. */
+    protected boolean drawsOwnItemSelector() {
+        return false;
+    }
+
     private void drawSelectors2(Canvas canvas) {
+        if (drawsOwnItemSelector()) return;
         if (selectorRect.isEmpty() || selectorDrawable == null) {
             return;
         }

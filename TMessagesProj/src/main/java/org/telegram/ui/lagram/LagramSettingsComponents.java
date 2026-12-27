@@ -49,6 +49,8 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
+import org.telegram.ui.Components.blur3.drawable.PearlV4;
 import org.telegram.ui.Components.blur3.drawable.LagramMotion;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
@@ -2483,7 +2485,7 @@ public final class LagramSettingsComponents {
             }
             final boolean isDark = Theme.isCurrentThemeDark();
             final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-            final int stroke = LagramConfig.isTelegramDefaultStyle() ? 0 : (isDark ? 0x18FFFFFF : 0x160F172A);
+            final int stroke = LagramConfig.isMaterialExpressiveEnabled() ? (isDark ? 0x18FFFFFF : 0x160F172A) : 0;
             if (solidBarBackground == null || lastSolidBgColor != bg || lastSolidStrokeColor != stroke || lastSolidDark != isDark) {
                 lastSolidBgColor = bg;
                 lastSolidStrokeColor = stroke;
@@ -2551,7 +2553,7 @@ public final class LagramSettingsComponents {
                 }
             } else {
                 final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-                final int stroke = LagramConfig.isTelegramDefaultStyle() ? 0 : (isDark ? 0x18FFFFFF : 0x160F172A);
+                final int stroke = LagramConfig.isMaterialExpressiveEnabled() ? (isDark ? 0x18FFFFFF : 0x160F172A) : 0;
                 iconColor = LagramGraphite.enabled() ? LagramGraphite.ink(isDark)
                         : Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
                 if (searchOrbSolidBackground == null || lastOrbSolidBgColor != bg || lastOrbSolidStrokeColor != stroke || lastOrbSolidDark != isDark) {
@@ -2831,10 +2833,19 @@ public final class LagramSettingsComponents {
             final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
             final int idleInk = isM3 ? m3.onSurface(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E));
             final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77));
+            final PearlAmbient pearl = LagramConfig.isPearlV4DefaultStyle() ? PearlAmbient.resolve(resourcesProvider, isDark) : null;
             final int cardCount = cards.size();
             for (int i = 0; i < cardCount; i++) {
                 boolean active = i == selectedIndex;
                 final boolean isChip = subtitles.get(i).getVisibility() == GONE;
+                if (pearl != null) {
+                    int ink = active ? pearl.onAccent : pearl.ink;
+                    cards.get(i).setBackground(new PearlV4.OptionBackground(resourcesProvider, isChip ? 0f : dp(18), active));
+                    cards.get(i).setSelected(active);
+                    titles.get(i).setTextColor(ink);
+                    subtitles.get(i).setTextColor(ink);
+                    continue;
+                }
                 final float fullR = dp(isChip ? 20 : 18);
                 final float innerR = dp(8);
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
@@ -3089,7 +3100,10 @@ public final class LagramSettingsComponents {
         cardBg.setShape(GradientDrawable.RECTANGLE);
         cardBg.setCornerRadius(dp(22));
         cardBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFFFFFFF));
-        if (!LagramConfig.isTelegramDefaultStyle()) {
+        final PearlAmbient pearl = LagramConfig.isPearlV4DefaultStyle() ? PearlAmbient.resolve(resourcesProvider, isDark) : null;
+        if (pearl != null) {
+            cardBg.setColor(pearl.card);
+        } else if (!LagramConfig.isTelegramDefaultStyle()) {
             cardBg.setStroke(dp(1), isDark ? 0x1AFFFFFF : 0x160F172A);
         }
         card.setBackground(cardBg);
@@ -3121,13 +3135,17 @@ public final class LagramSettingsComponents {
             row.setMinWidth(dp(156));
             row.setMaxWidth(dp(236));
 
-            if (isSelected) {
+            if (pearl != null && isSelected) {
+                row.setTextColor(pearl.onAccent);
+                row.setBackground(new PearlV4.OptionBackground(resourcesProvider, 0f, true));
+            } else if (isSelected) {
                 GradientDrawable pill = new GradientDrawable();
                 pill.setShape(GradientDrawable.RECTANGLE);
                 pill.setCornerRadius(dp(21));
                 pill.setColor(activePillBg);
                 row.setBackground(pill);
             } else {
+                if (pearl != null) row.setTextColor(pearl.ink);
                 row.setBackground(Theme.createRadSelectorDrawable(
                         Theme.getColor(Theme.key_listSelector, resourcesProvider), 21, 21));
             }

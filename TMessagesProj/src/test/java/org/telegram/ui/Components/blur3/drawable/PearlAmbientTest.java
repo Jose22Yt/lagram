@@ -78,4 +78,34 @@ public class PearlAmbientTest {
             image.recycle();
         }
     }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void pressedAndFadingPillsKeepTransparentCorners() {
+        android.view.View host = new android.view.View(org.robolectric.RuntimeEnvironment.getApplication());
+        host.setPressed(true);
+        PearlAmbient palette = PearlAmbient.palette(0xff131419, 0xff76cfff, 35);
+        Bitmap image = Bitmap.createBitmap(368, 208, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        try {
+            for (RectF rect : new RectF[]{new RectF(12, 10, 288, 150), new RectF(8.5f, 12, 334.5f, 191),
+                    new RectF(12, 10, 80, 78), new RectF(10, 8, 350, 76)}) {
+                float r = Math.min(rect.width(), rect.height()) / 2f;
+                for (float t : new float[]{0f, .5f, 1f}) {
+                    image.eraseColor(Color.TRANSPARENT);
+                    int depth = canvas.getSaveCount();
+                    PearlV4.SHARED.drawPill(canvas, host, rect, palette, t, .5f, 0f);
+                    assertEquals(depth, canvas.getSaveCount());
+                    int x = (int) (r * .2f);
+                    for (float edgeX : new float[]{rect.left + x, rect.right - x}) {
+                        for (float edgeY : new float[]{rect.top + x, rect.bottom - x}) {
+                            assertEquals(0, Color.alpha(image.getPixel((int) edgeX, (int) edgeY)));
+                        }
+                    }
+                    assertEquals(128, Color.alpha(image.getPixel((int) rect.centerX(), (int) rect.centerY())), 1);
+                }
+            }
+        } finally {
+            image.recycle();
+        }
+    }
 }

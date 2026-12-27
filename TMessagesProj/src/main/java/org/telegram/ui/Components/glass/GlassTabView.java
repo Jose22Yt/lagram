@@ -327,6 +327,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             }
             final LagramBottomBarStyle.Palette pal = LagramBottomBarStyle.resolvePalette(
                     LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, accentColor, isDark);
+            if (LagramConfig.isPearlV4DefaultStyle()) {
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
+                        canvas, host, rect, LagramBottomBarStyle.pearl(pal), 1f, a, radius);
+                return;
+            }
             fillPaint.setShader(null);
             fillPaint.setStyle(Paint.Style.FILL);
             fillPaint.setColor(pal.pillActiveBg);
@@ -493,7 +498,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final LagramBottomBarStyle.Palette pal = LagramBottomBarStyle.resolvePalette(
                     LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, colorSelected, isDark);
             final float tabAlpha = MathUtils.clamp(attachScale, 0f, 1f);
-            if (LagramBottomBarStyle.isSegmentedSquircle()) {
+            if (LagramConfig.isPearlV4DefaultStyle()) {
+                boolean segmented = LagramBottomBarStyle.isSegmentedSquircle();
+                if (segmented || (!skipDrawSelector && clampedSel > 0f)) {
+                    float gapX = segmented ? dp(LagramConfig.mainTabsItemGapDp) * .5f : dpf2(3.5f);
+                    float gapY = dpf2(segmented ? 3f : 3.5f);
+                    tmpRectF.set(gapX, gapY, viewWidth - gapX, getHeight() - gapY);
+                    float radius = segmented ? Math.max(1, dp(LagramConfig.mainTabsInnerCornerDp)) : 0;
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
+                            canvas, this, tmpRectF, LagramBottomBarStyle.pearl(pal),
+                            segmented ? clampedSel : 1f, segmented ? tabAlpha : tabAlpha * clampedSel, radius);
+                }
+            } else if (LagramBottomBarStyle.isSegmentedSquircle()) {
                 if (getParent() instanceof android.view.ViewGroup) {
                     android.view.ViewGroup p = (android.view.ViewGroup) getParent();
                     final int childCount = p.getChildCount();
@@ -768,7 +784,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, colorSelected, isDark);
             final int idleInk = LagramBottomBarStyle.isSegmentedSquircle() ? pal.segInactiveInk : pal.tabInactiveInk;
             final int activeInk = LagramBottomBarStyle.isSegmentedSquircle() ? pal.segActiveInk : pal.pillActiveInk;
-            color = ColorUtils.blendARGB(idleInk, activeInk, sel);
+            if (LagramConfig.isPearlV4DefaultStyle()) {
+                PearlAmbient palette = LagramBottomBarStyle.pearl(pal);
+                color = LagramBottomBarStyle.isSegmentedSquircle() ? palette.pillInk(sel)
+                        : (sel >= .5f ? palette.onAccent : idleInk);
+            } else {
+                color = ColorUtils.blendARGB(idleInk, activeInk, sel);
+            }
             colorText = color;
         } else if (LagramGraphite.enabled() && lagramCustomStyle
                 && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_SOLID
