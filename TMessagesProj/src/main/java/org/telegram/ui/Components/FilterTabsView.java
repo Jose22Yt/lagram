@@ -623,13 +623,20 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setAlpha(255);
                 }
-            } else if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
+            }
+            final boolean isDefaultSolidFolderPill = !isM3Active && !isPearlFolder
+                    && (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
+                            || lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE);
+            if (!isM3ConnectedFolder
+                    && (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL || isDefaultSolidFolderPill)
                     && lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final float chipPadX = dp(3.5f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
                 final float chipH = Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)));
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
-                final float chipR = AndroidUtilities.lerp(dp(10), chipH * 0.5f, lagramActiveProgress);
+                final float chipR = isDefaultSolidFolderPill
+                        ? resolveLagramPillRadius(chipH, false)
+                        : AndroidUtilities.lerp(dp(10), chipH * 0.5f, lagramActiveProgress);
                 final float idleAlpha = 1f - lagramActiveProgress;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
                 if (isPearlFolder) {
@@ -659,13 +666,14 @@ public class FilterTabsView extends FrameLayout {
                 }
             }
             final boolean hasOpaqueActivePill = isM3ConnectedFolder
-                    || lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
+                    || lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
+                    || isDefaultSolidFolderPill;
             final int activeTabInk;
             final int idleTabInk;
             if (!isM3Active && !isPearlFolder) {
-                if (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL) {
+                if (isDefaultSolidFolderPill) {
                     final int pillAccentColor = Theme.getColor(tabLineColorKey, resourcesProvider);
-                    activeTabInk = ColorUtils.calculateLuminance(pillAccentColor) > 0.5 ? 0xFF0F172A : Color.WHITE;
+                    activeTabInk = ColorUtils.calculateLuminance(pillAccentColor) > 0.52 ? 0xFF0F172A : Color.WHITE;
                 } else {
                     activeTabInk = LagramGraphite.ink(isDarkM3);
                 }
@@ -2424,14 +2432,9 @@ public class FilterTabsView extends FrameLayout {
                     }
                 } else if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()
                         && indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE) {
-                    // Official Telegram native solid borderless pill highlight
+                    // Solid opaque pill highlight tinted with the active theme's accent color
                     final float radius = resolveLagramPillRadius(pillH, true);
-                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                    final boolean hasContainer = org.telegram.messenger.LagramConfig.folderTabsContainer
-                            != org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TRANSPARENT;
-                    selectorDrawable.setColor(hasContainer
-                            ? LagramGraphite.selected(isDark)
-                            : LagramGraphite.surface(isDark));
+                    selectorDrawable.setColor(accentColor);
                     selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
