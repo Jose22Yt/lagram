@@ -790,11 +790,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
                 final int neutralText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-                final boolean isPearlLensFallback = lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                        && LagramConfig.isPearlV4DefaultStyle();
-                final int effectiveStyle = isPearlLensFallback ? LagramConfig.MAIN_TABS_PILL_GLASS : lagramPillStyle;
                 LinearGradient grad = null;
-                if (effectiveStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
+                if (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS && lagramPillGlass) {
                     int topC = lagramPillAccentTint
                             ? Theme.multAlpha(accent, isDark ? 0.27f : 0.22f)
                             : Theme.multAlpha(isDark ? Color.WHITE : neutralText, isDark ? 0.16f : 0.10f);
@@ -816,9 +813,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 }
                 GlassTabView.drawLagramSelectionPill(
                         canvas, customSelectorRect, r, 1f,
-                        effectiveStyle, lagramPillGlass, lagramPillAccentTint,
+                        lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
                         accent, neutralText, isDark,
-                        selectorPaint, customSelectorStrokePaint, grad
+                        selectorPaint, customSelectorStrokePaint, grad, this, resourcesProvider
                 );
             } else {
                 canvas.drawRoundRect(customSelectorRect, r, r, selectorPaint);

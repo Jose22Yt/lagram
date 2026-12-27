@@ -1469,8 +1469,7 @@ public class ViewPagerFixed extends FrameLayout {
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
                     if (isPearl) {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                                canvas, this, m3PillRect, resourcesProvider, isDark, currentPosition == 0,
-                                currentPosition == tabs.size() - 1, activeProgress, 1f);
+                                canvas, this, m3PillRect, resourcesProvider, isDark, activeProgress, 1f);
                     } else {
                         final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
                         final boolean isFirst = currentPosition == 0;
@@ -1485,7 +1484,7 @@ public class ViewPagerFixed extends FrameLayout {
                     }
                     if (isPearl) {
                         PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
-                        textPaint.setColor(activeProgress >= .5f ? palette.onAccent : palette.ink);
+                        textPaint.setColor(palette.pillInk(activeProgress));
                     } else {
                         textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
                     }

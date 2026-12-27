@@ -307,6 +307,16 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             Paint strokePaint,
             LinearGradient glassGradient
     ) {
+        drawLagramSelectionPill(canvas, rect, radius, alpha, pillStyle, pillGlass, pillAccentTint,
+                accentColor, neutralTextColor, isDark, fillPaint, strokePaint, glassGradient, null, null);
+    }
+
+    public static void drawLagramSelectionPill(
+            Canvas canvas, RectF rect, float radius, float alpha, int pillStyle, boolean pillGlass,
+            boolean pillAccentTint, int accentColor, int neutralTextColor, boolean isDark,
+            Paint fillPaint, Paint strokePaint, LinearGradient glassGradient,
+            View host, Theme.ResourcesProvider provider
+    ) {
         if (alpha <= 0.001f || pillStyle == LagramConfig.MAIN_TABS_PILL_TEXT) {
             return;
         }
@@ -328,8 +338,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         if (LagramConfig.isPearlV4DefaultStyle()
-                && (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS)) {
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, rect, isDark, a);
+                && pillStyle != LagramConfig.MAIN_TABS_PILL_OUTLINE) {
+            boolean active = pillStyle != LagramConfig.MAIN_TABS_PILL_GLASS;
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
+                    canvas, host, rect, provider, isDark, active ? 1f : 0f, a, radius);
             return;
         }
         final boolean material = LagramConfig.isMaterialExpressiveEnabled();
@@ -530,18 +542,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 float inset = dpf2(3);
                 tmpRectF.set(dpf2(1.5f), inset, viewWidth - dpf2(1.5f), getHeight() - inset);
-                boolean first = true, last = true;
-                if (getParent() instanceof android.view.ViewGroup) {
-                    android.view.ViewGroup group = (android.view.ViewGroup) getParent();
-                    for (int i = 0; i < group.getChildCount(); i++) {
-                        View sibling = group.getChildAt(i);
-                        if (sibling == this || sibling.getVisibility() != VISIBLE) continue;
-                        if (sibling.getX() < getX()) first = false;
-                        if (sibling.getX() > getX()) last = false;
-                    }
-                }
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                        canvas, this, tmpRectF, resourcesProvider, isDark, first, last, clampedSel, attachScale);
+                        canvas, this, tmpRectF, resourcesProvider, isDark, clampedSel, attachScale);
             } else if (clampedSel > 0.01f) {
                 // Animate only the indicator, never the hit targets or neighboring labels.
                 final float gapX = dpf2(2.5f) + Math.min(viewWidth * 0.2f, dpf2(14f)) * (1f - selectedFactor);
@@ -581,7 +583,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                         canvas, tmpRectF, r, alpha,
                         lagramPillStyle, lagramPillGlass, lagramPillAccentTint,
                         colorSelected, neutralText, isDark,
-                        lagramPillFillPaint, lagramPillStrokePaint, grad
+                        lagramPillFillPaint, lagramPillStrokePaint, grad, this, resourcesProvider
                 );
             } else {
                 final boolean isDarkTab = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
@@ -794,6 +796,16 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     : (hasOpaqueFilledPill ? m3.onM3Accent(isDark) : m3.m3Accent(isDark));
             color = ColorUtils.blendARGB(idleColor, activeInk, sel);
             colorText = ColorUtils.blendARGB(idleColor, activeInk, sel);
+        } else if (lagramCustomStyle && LagramConfig.isPearlV4DefaultStyle()
+                && (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS
+                || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_CHIP)) {
+            final boolean isDark = resourcesProvider != null
+                    ? resourcesProvider.isDark()
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
+            PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
+            color = lagramPillStyle != LagramConfig.MAIN_TABS_PILL_GLASS
+                    ? palette.pillInk(sel) : palette.ink;
+            colorText = color;
         } else if (lagramCustomStyle && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
@@ -801,15 +813,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
             color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
             colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
-        } else if (lagramCustomStyle && LagramConfig.isPearlV4DefaultStyle()
-                && (lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || lagramPillStyle == LagramConfig.MAIN_TABS_PILL_GLASS)) {
-            final boolean isDark = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
-            color = lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                    ? (sel >= .5f ? palette.onAccent : palette.ink) : palette.ink;
-            colorText = color;
         } else {
             color = ColorUtils.blendARGB(colorDefault, colorSelected, sel);
             colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, sel);

@@ -669,8 +669,7 @@ public final class LagramSettingsComponents {
                 rect.set(padX, padY, w - padX, h - padY);
                 if (isPearl) {
                     textColor = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                            canvas, this, rect, resourcesProvider, isDark, LocaleController.isRTL ? isLast : isFirst,
-                            LocaleController.isRTL ? isFirst : isLast, colorP, 1f);
+                            canvas, this, rect, resourcesProvider, isDark, colorP, 1f);
                 } else if (LagramGraphite.enabled()) {
                     bgPaint.setColor(bgColor);
                     canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, bgPaint);

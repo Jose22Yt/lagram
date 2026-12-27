@@ -130,7 +130,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                         boolean left = i == 0;
                         bounds.set(left ? inset : half + gap, inset, left ? half - gap : getWidth() - inset, getHeight() - inset);
                         label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                                canvas, this, bounds, getResourceProvider(), dark, left, !left, i, 1f));
+                                canvas, this, bounds, getResourceProvider(), dark, i, 1f));
                         canvas.drawText(left ? "PearlV4" : "Ambient", bounds.centerX(),
                                 bounds.centerY() - (label.ascent() + label.descent()) * .5f, label);
                     }

@@ -72,29 +72,56 @@ public final class PearlV4 {
         }
         if (missing) chips.put(key, chip);
     }
-    private final Path segmentPath = new Path();
-    private final float[] segmentRadii = new float[8];
+    private final Path pillPath = new Path();
+    private final Paint pillPaint = new Paint(Paint.DITHER_FLAG);
+    private final PearlAmbient.Glow idleGlow = new PearlAmbient.Glow();
+    private final PearlAmbient.Glow activeGlow = new PearlAmbient.Glow();
 
-    /** Returns foreground ink for the same selection state as the painted segment. */
     public int drawSegment(Canvas canvas, View host, RectF bounds, Theme.ResourcesProvider provider,
-                           boolean dark, boolean first, boolean last, float progress, float opacity) {
-        PearlAmbient.observe(host);
-        PearlAmbient palette = PearlAmbient.resolve(provider, dark);
+                           boolean dark, float progress, float opacity) {
+        return drawPill(canvas, host, bounds, provider, dark, progress, opacity, bounds.height() * .5f);
+    }
+
+    /** One silhouette for the entire transition. Neither skin can expose a rectangular backing. */
+    public int drawPill(Canvas canvas, View host, RectF bounds, Theme.ResourcesProvider provider,
+                        boolean dark, float progress, float opacity, float radius) {
+        return drawPill(canvas, host, bounds, PearlAmbient.resolve(provider, dark), progress, opacity, radius);
+    }
+
+    int drawPill(Canvas canvas, View host, RectF bounds, PearlAmbient palette,
+                 float progress, float opacity, float radius) {
         float t = Math.max(0f, Math.min(1f, progress));
-        float alpha = Math.max(0f, Math.min(1f, opacity));
-        float inner = AndroidUtilities.dpf2(8f);
-        LagramMaterial3Expressive.fillConnectedGroupRadii(segmentRadii, bounds.height(), first, last, t, inner);
-        segmentPath.rewind();
-        segmentPath.addRoundRect(bounds, segmentRadii, Path.Direction.CW);
+        int ink = palette.pillInk(t);
+        if (bounds.isEmpty() || opacity <= 0) return ink;
+        PearlAmbient.observe(host);
+        float w = bounds.width(), h = bounds.height();
+        float r = Math.min(radius, Math.min(w, h) * .5f);
+        pillPath.rewind();
+        pillPath.addRoundRect(bounds, r, r, Path.Direction.CW);
         int save = canvas.save();
         try {
-            canvas.clipPath(segmentPath);
-            drawChip(canvas, bounds, dark, (1f - t) * alpha, inner, provider);
-            if (t > 0) canvas.drawColor(Theme.multAlpha(palette.accent, t * alpha));
+            canvas.clipPath(pillPath);
+            canvas.translate(bounds.left, bounds.top);
+            if (opacity < 1) canvas.saveLayerAlpha(0, 0, w, h, Math.round(255 * opacity));
+            int unit = canvas.save();
+            canvas.scale(w, h);
+            if (t < 1) {
+                pillPaint.setShader(palette.pillGradient(false));
+                pillPaint.setAlpha(255);
+                canvas.drawRect(0, 0, 1, 1, pillPaint);
+            }
+            if (t > 0) {
+                pillPaint.setShader(palette.pillGradient(true));
+                pillPaint.setAlpha(Math.round(255 * t));
+                canvas.drawRect(0, 0, 1, 1, pillPaint);
+            }
+            canvas.restoreToCount(unit);
+            idleGlow.draw(canvas, w, h, palette, Math.round(255 * (1 - t)));
+            activeGlow.draw(canvas, w, h, palette.selectedTop, Math.round(255 * t), .005f);
         } finally {
             canvas.restoreToCount(save);
         }
-        return t >= .5f ? palette.onAccent : palette.ink;
+        return ink;
     }
 
     private final RectF popupRect = new RectF();

@@ -2,6 +2,7 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
@@ -24,6 +25,8 @@ public final class PearlAmbient {
     private static final WeakHashMap<View, Boolean> hosts = new WeakHashMap<>();
 
     public final int background, accent, onAccent, card, ink, light, top, bottom;
+    final int selectedTop, selectedBottom;
+    private LinearGradient idleGradient, selectedGradient;
     public final boolean dark;
     private final int tint;
 
@@ -65,6 +68,11 @@ public final class PearlAmbient {
         dark = ColorUtils.calculateLuminance(bg) < .179;
         ink = dark ? Color.WHITE : Color.BLACK;
         onAccent = ColorUtils.calculateLuminance(color) < .179 ? Color.WHITE : Color.BLACK;
+        // Preserve hue even near the black/white text crossover. Keep a visible
+        // falloff at both extremes, including pure black and pure white accents.
+        int base = contrast(color, onAccent, 6.5);
+        selectedTop = contrast(ColorUtils.blendARGB(base, Color.WHITE, .23f), onAccent, 5.1);
+        selectedBottom = contrast(ColorUtils.blendARGB(base, Color.BLACK, .17f), onAccent, 5.1);
         int ray = contrast(color, bg, dark ? 3.3 : 2.4);
         light = contrast(ray, ink, dark ? 3.5 : 4.3);
         float fraction = Math.max(0, Math.min(100, amount)) * .01f;
@@ -74,6 +82,24 @@ public final class PearlAmbient {
         // Endpoints of the original Pearl vertical falloff, without edge highlights.
         top = tone(dark ? 0xff525253 : 0xfff7f8fa, ambient, fraction);
         bottom = tone(dark ? 0xff434344 : 0xffeff0f2, ambient, fraction);
+    }
+
+    LinearGradient pillGradient(boolean selected) {
+        if (selected) {
+            if (selectedGradient == null) selectedGradient = new LinearGradient(0, 0, 0, 1,
+                    selectedTop, selectedBottom, Shader.TileMode.CLAMP);
+            return selectedGradient;
+        }
+        if (idleGradient == null) idleGradient = new LinearGradient(0, 0, 0, 1, top, bottom, Shader.TileMode.CLAMP);
+        return idleGradient;
+    }
+
+    public int pillInk(float progress) {
+        if (progress <= 0 || ink == onAccent) return ink;
+        if (progress >= 1) return onAccent;
+        int middle = ColorUtils.blendARGB(ColorUtils.blendARGB(top, bottom, .5f),
+                ColorUtils.blendARGB(selectedTop, selectedBottom, .5f), progress);
+        return ColorUtils.calculateLuminance(middle) < .179 ? Color.WHITE : Color.BLACK;
     }
 
     private int tone(int pearl, int ambient, float fraction) {
@@ -122,16 +148,20 @@ public final class PearlAmbient {
         private int lastColor;
 
         public void draw(Canvas canvas, float width, float height, PearlAmbient palette, int alpha) {
+            draw(canvas, width, height, palette.light, alpha, palette.dark ? .00297f : .00189f);
+        }
+
+        void draw(Canvas canvas, float width, float height, int color, int alpha, float strength) {
             if (LagramConfig.pearlIntensity <= 0 || alpha <= 0 || width <= 0 || height <= 0) return;
-            if (lastColor != palette.light) {
-                lastColor = palette.light;
+            if (lastColor != color) {
+                lastColor = color;
                 paint.setShader(new RadialGradient(0, 0, 1, lastColor, lastColor & 0xffffff, Shader.TileMode.CLAMP));
             }
             float radius = Math.max(width, height) * .85f;
             matrix.setScale(radius, radius);
             matrix.postTranslate(width * x, height * y);
             paint.getShader().setLocalMatrix(matrix);
-            paint.setAlpha(Math.round(alpha * LagramConfig.pearlIntensity * (palette.dark ? .00297f : .00189f)));
+            paint.setAlpha(Math.round(alpha * LagramConfig.pearlIntensity * strength));
             canvas.drawRect(0, 0, width, height, paint);
         }
     }
