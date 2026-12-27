@@ -69,6 +69,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
     private boolean lagramPillGlass = true;
     private boolean lagramPillAccentTint = true;
+    private boolean lagramHasSearchOrb = false;
     private final Paint customSelectorStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF customSelectorRect = new RectF();
     private LinearGradient cachedSelectorGrad;
@@ -78,13 +79,21 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private int cachedSelectorBotC;
 
     public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint) {
-        boolean layoutChanged = !lagramCustomLayout || lagramLabelMode != labelMode || lagramWidthMode != widthMode;
+        applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint, false);
+    }
+
+    public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint, boolean hasSearchOrb) {
+        boolean layoutChanged = !lagramCustomLayout
+                || lagramLabelMode != labelMode
+                || lagramWidthMode != widthMode
+                || lagramHasSearchOrb != hasSearchOrb;
         lagramCustomLayout = true;
         lagramLabelMode = labelMode;
         lagramWidthMode = widthMode;
         lagramPillStyle = pillStyle;
         lagramPillGlass = pillGlass;
         lagramPillAccentTint = pillAccentTint;
+        lagramHasSearchOrb = hasSearchOrb;
         if (layoutChanged) {
             requestLayout();
         }
@@ -93,36 +102,41 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     public static int getLagramMaxWidth(int visibleCount, boolean showLabels, int widthMode) {
-        return getLagramMaxWidth(visibleCount, showLabels ? LagramConfig.MAIN_TABS_LABEL_ALWAYS : LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, widthMode);
+        return getLagramMaxWidth(visibleCount, showLabels ? LagramConfig.MAIN_TABS_LABEL_ALWAYS : LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, widthMode, false);
     }
 
     public static int getLagramMaxWidth(int visibleCount, int labelMode, int widthMode) {
+        return getLagramMaxWidth(visibleCount, labelMode, widthMode, false);
+    }
+
+    public static int getLagramMaxWidth(int visibleCount, int labelMode, int widthMode, boolean hasSearchOrb) {
+        final int maxCapDp = hasSearchOrb ? 304 : 368;
         final int maxWidthDp;
         if (widthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
-            maxWidthDp = 368;
+            maxWidthDp = maxCapDp;
         } else if (labelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             if (visibleCount >= 5) {
-                maxWidthDp = 368;
+                maxWidthDp = maxCapDp;
             } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-                maxWidthDp = Math.min(312, Math.max(180, 112 + Math.max(0, visibleCount - 1) * 42));
+                maxWidthDp = Math.min(hasSearchOrb ? 268 : 312, Math.max(168, (hasSearchOrb ? 102 : 112) + Math.max(0, visibleCount - 1) * (hasSearchOrb ? 38 : 42)));
             } else {
-                maxWidthDp = Math.min(344, Math.max(204, 120 + Math.max(0, visibleCount - 1) * 50));
+                maxWidthDp = Math.min(hasSearchOrb ? 296 : 344, Math.max(188, (hasSearchOrb ? 110 : 120) + Math.max(0, visibleCount - 1) * (hasSearchOrb ? 44 : 50)));
             }
         } else if (labelMode == LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY) {
             if (visibleCount >= 6) {
-                maxWidthDp = 368;
+                maxWidthDp = maxCapDp;
             } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-                maxWidthDp = Math.min(296, Math.max(156, visibleCount * 48));
+                maxWidthDp = Math.min(hasSearchOrb ? 256 : 296, Math.max(144, visibleCount * (hasSearchOrb ? 44 : 48)));
             } else {
-                maxWidthDp = Math.min(336, Math.max(176, visibleCount * 58));
+                maxWidthDp = Math.min(hasSearchOrb ? 288 : 336, Math.max(164, visibleCount * (hasSearchOrb ? 52 : 58)));
             }
         } else {
             if (visibleCount >= 5) {
-                maxWidthDp = 368;
+                maxWidthDp = maxCapDp;
             } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
-                maxWidthDp = Math.min(288, Math.max(168, visibleCount * 68));
+                maxWidthDp = Math.min(hasSearchOrb ? 264 : 288, Math.max(156, visibleCount * (hasSearchOrb ? 60 : 68)));
             } else {
-                maxWidthDp = Math.min(344, Math.max(180, visibleCount * 82));
+                maxWidthDp = Math.min(hasSearchOrb ? 296 : 344, Math.max(176, visibleCount * (hasSearchOrb ? 70 : 82)));
             }
         }
         return dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2);
@@ -178,9 +192,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 setMeasuredDimension(getPaddingLeft() + getPaddingRight(), height);
                 return;
             }
-            final boolean dense = visCount >= 6;
+            final boolean dense = visCount >= 6 || (lagramHasSearchOrb && visCount >= 5);
             final boolean compact = lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT;
-            final float activeTextSizeDp = dense ? 11.5f : 12.5f;
+            final float activeTextSizeDp = dense ? 11.2f : (lagramHasSearchOrb ? 12.0f : 12.5f);
             for (int a = 0; a < childCount; a++) {
                 View child = getChildAt(a);
                 if (child instanceof MainTabsLayout.Tab) {
@@ -189,29 +203,30 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
 
             final int inactiveCount = activeIdx >= 0 ? Math.max(0, visCount - 1) : visCount;
+            final int minInactiveSlot = dp(dense ? 28 : 34);
             int activeW = 0;
             if (activeIdx >= 0 && getChildAt(activeIdx) instanceof GlassTabView) {
                 GlassTabView activeTab = (GlassTabView) getChildAt(activeIdx);
                 float textW = activeTab.measureActiveHorizontalTextWidth(activeTextSizeDp);
                 int iconPx = dp(dense ? 19 : 21);
-                int gapPx = dp(dense ? 5 : 6.5f);
-                int hPadPx = dp(dense ? 10 : (compact ? 11 : 13));
+                int gapPx = dp(dense ? 4.5f : 6.0f);
+                int hPadPx = dp(dense ? 9 : (compact || lagramHasSearchOrb ? 10 : 13));
                 activeW = (int) Math.ceil(hPadPx * 2 + iconPx + gapPx + textW);
-                int maxActiveAllowed = Math.max(dp(64), maxTotalWidthForTabs - inactiveCount * dp(26));
+                int maxActiveAllowed = Math.max(dp(60), maxTotalWidthForTabs - inactiveCount * minInactiveSlot);
                 activeW = Math.min(activeW, maxActiveAllowed);
             }
 
             int inactiveSlotW = 0;
             if (inactiveCount > 0) {
                 int remaining = Math.max(0, maxTotalWidthForTabs - activeW);
-                if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 5) {
-                    inactiveSlotW = Math.max(dp(26), remaining / inactiveCount);
+                if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 5 || lagramHasSearchOrb) {
+                    inactiveSlotW = remaining / inactiveCount;
                 } else if (compact) {
                     inactiveSlotW = Math.min(dp(38), remaining / inactiveCount);
                 } else {
                     inactiveSlotW = Math.min(dp(44), remaining / inactiveCount);
                 }
-            } else if (activeIdx >= 0 && lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
+            } else if (activeIdx >= 0 && (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || lagramHasSearchOrb)) {
                 activeW = maxTotalWidthForTabs;
             }
 
@@ -259,6 +274,75 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 slotW = Math.min(dp(42), maxPerSlot);
             } else {
                 slotW = Math.min(dp(50), maxPerSlot);
+            }
+            int l = 0;
+            for (int a = 0; a < childCount; a++) {
+                if (!isViewVisible(getChildAt(a))) {
+                    continue;
+                }
+                tabsWidth[a] = slotW;
+                tabsLeftPos[a] = l;
+                l += slotW;
+            }
+            setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
+            for (int a = 0; a < childCount; a++) {
+                final View child = getChildAt(a);
+                child.measure(
+                        MeasureSpec.makeMeasureSpec(tabsWidth[a], MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
+            }
+            calculateTotalSizesAfterMeasure();
+            return;
+        }
+
+        if (lagramCustomLayout && lagramHasSearchOrb && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ALWAYS) {
+            final int childCount = getChildCount();
+            ensureMeasureArrays(childCount);
+            int visCount = 0;
+            for (int a = 0; a < childCount; a++) {
+                if (isViewVisible(getChildAt(a))) {
+                    visCount++;
+                } else {
+                    tabsWidth[a] = 0;
+                }
+            }
+            visibleChildCount = visCount;
+            if (visCount == 0) {
+                setMeasuredDimension(getPaddingLeft() + getPaddingRight(), height);
+                return;
+            }
+            final int maxPerSlot = maxTotalWidthForTabs / visCount;
+            final int slotW;
+            if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 4) {
+                slotW = maxPerSlot;
+            } else if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
+                slotW = Math.min(dp(60), maxPerSlot);
+            } else {
+                slotW = Math.min(dp(72), maxPerSlot);
+            }
+            // Pick largest readable text size that fits uniformly inside equal slotW
+            final float[] eqSizes = {11.5f, 10.5f, 9.5f};
+            float chosenSize = eqSizes[eqSizes.length - 1];
+            final int innerAvail = Math.max(dp(20), slotW - dp(6));
+            for (float sz : eqSizes) {
+                measureTabTexts(sz);
+                boolean allFit = true;
+                for (int a = 0; a < childCount; a++) {
+                    if (isViewVisible(getChildAt(a)) && tabsTextWidth[a] > innerAvail) {
+                        allFit = false;
+                        break;
+                    }
+                }
+                if (allFit) {
+                    chosenSize = sz;
+                    break;
+                }
+            }
+            for (int a = 0; a < childCount; a++) {
+                View child = getChildAt(a);
+                if (child instanceof MainTabsLayout.Tab) {
+                    ((MainTabsLayout.Tab) child).setTextSizeDp(chosenSize);
+                }
             }
             int l = 0;
             for (int a = 0; a < childCount; a++) {

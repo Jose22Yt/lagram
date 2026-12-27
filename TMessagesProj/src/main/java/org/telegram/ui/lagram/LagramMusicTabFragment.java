@@ -187,7 +187,11 @@ public class LagramMusicTabFragment extends BaseFragment
 
         int bg;
         int accent;
-        if (pearlV4) {
+        if (LagramConfig.isMaterialExpressiveEnabled()) {
+            LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
+            bg = m3.surface(dark);
+            accent = m3.m3Accent(dark) | 0xFF000000;
+        } else {
             int themeAccent = Theme.getColor(Theme.key_chats_actionBackground);
             if (themeAccent == 0 || Color.alpha(themeAccent) <= 128) {
                 themeAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
@@ -195,11 +199,14 @@ public class LagramMusicTabFragment extends BaseFragment
             accent = (themeAccent != 0 && Color.alpha(themeAccent) > 128)
                     ? (themeAccent | 0xFF000000)
                     : (dark ? 0xFF60A5FA : 0xFF2563EB);
-            bg = dark ? 0xFF0E1014 : 0xFFF2F4F8;
-        } else {
-            LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
-            bg = m3.surface(dark);
-            accent = m3.m3Accent(dark) | 0xFF000000;
+            if (pearlV4) {
+                bg = dark ? 0xFF0E1014 : 0xFFF2F4F8;
+            } else {
+                int nativeBg = Theme.getColor(Theme.key_windowBackgroundWhite);
+                bg = (nativeBg != 0 && Color.alpha(nativeBg) > 0)
+                        ? (nativeBg | 0xFF000000)
+                        : (dark ? 0xFF1C242F : 0xFFFFFFFF);
+            }
         }
 
         currentBgColor = bg;

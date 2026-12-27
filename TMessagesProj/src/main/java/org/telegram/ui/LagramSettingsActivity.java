@@ -66,7 +66,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     private static final int ID_CAT_CHAT_HEADER = 9;
     private static final int ID_CAT_BUBBLES = 11;
 
-    private static final int ID_GHOST_MASTER = 10;
     private static final int ID_BACKUP_EXPORT = 20;
     private static final int ID_BACKUP_IMPORT = 21;
     private static final int ID_BACKUP_RESET = 22;
@@ -163,14 +162,7 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(407, R.string.LagramAutoplayMusic, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
         list.add(new SearchEntry(408, R.string.LagramMediaGlow, 0, catMedia, R.drawable.msg_photos, ID_CAT_MEDIA));
 
-        // Privacy & Ghost Mode
-        list.add(new SearchEntry(501, R.string.LagramGhostModeMaster, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
-        list.add(new SearchEntry(502, R.string.LagramGhostDontReadMessages, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
-        list.add(new SearchEntry(503, R.string.LagramGhostDontReadStories, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
-        list.add(new SearchEntry(504, R.string.LagramGhostDontSendTyping, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
-        list.add(new SearchEntry(505, R.string.LagramGhostDontSendOnline, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
-        list.add(new SearchEntry(506, R.string.LagramSaveDeletedMessages, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
-        list.add(new SearchEntry(507, R.string.LagramSaveEditedMessages, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
+        // Privacy & Anti-Restrictions
         list.add(new SearchEntry(508, R.string.LagramAllowScreenshots, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
         list.add(new SearchEntry(509, R.string.LagramBypassNoForwards, 0, catPrivacy, R.drawable.msg_secret, ID_CAT_PRIVACY));
 
@@ -302,12 +294,6 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
-            case ID_GHOST_MASTER:
-                LagramConfig.toggleGhostMode();
-                if (listView != null) {
-                    listView.adapter.update(true);
-                }
-                break;
             case ID_CAT_GENERAL:
                 presentFragment(new LagramGeneralActivity());
                 break;

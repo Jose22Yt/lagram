@@ -190,13 +190,16 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass matte;
     private int lastGlassGen = -1;
     private boolean lastIsM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+    private boolean lastIsPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final int glassGen = org.telegram.utils.glass.GlassEngine.getGlassSettingsGenerationId();
         final boolean curIsM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
-        if (lastGlassGen != glassGen || lastIsM3 != curIsM3) {
+        final boolean curIsPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        if (lastGlassGen != glassGen || lastIsM3 != curIsM3 || lastIsPearl != curIsPearl) {
             lastIsM3 = curIsM3;
+            lastIsPearl = curIsPearl;
             updateColors();
         }
         canvas.save();

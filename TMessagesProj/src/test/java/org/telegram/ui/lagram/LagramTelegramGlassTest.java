@@ -96,7 +96,11 @@ public class LagramTelegramGlassTest {
         Canvas canvas = new Canvas(image);
         android.graphics.Rect bounds = new android.graphics.Rect(0, 0, 280, 580);
         android.graphics.Rect padding = new android.graphics.Rect(12, 12, 12, 12);
+        boolean prevPearl = LagramConfig.pearlV4StyleEnabled;
+        boolean prevM3 = LagramConfig.materialExpressiveStyleEnabled;
         try {
+            LagramConfig.materialExpressiveStyleEnabled = false;
+            LagramConfig.pearlV4StyleEnabled = true;
             for (boolean dark : new boolean[]{true, false}) {
                 image.eraseColor(Color.TRANSPARENT);
                 assertTrue(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
@@ -107,6 +111,8 @@ public class LagramTelegramGlassTest {
                 assertEquals(dark, Color.red(image.getPixel(140, 290)) < 128);
             }
         } finally {
+            LagramConfig.pearlV4StyleEnabled = prevPearl;
+            LagramConfig.materialExpressiveStyleEnabled = prevM3;
             image.recycle();
         }
     }
@@ -211,9 +217,11 @@ public class LagramTelegramGlassTest {
         GlassSourceColor frost = new GlassSourceColor();
         frost.setColor(Color.GREEN);
         boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+        boolean originalPearl = org.telegram.messenger.LagramConfig.pearlV4StyleEnabled;
         Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
         try {
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = true;
             BlurredBackgroundDrawable field = drawable(frost, frost, frost);
             field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
             Canvas canvas = new Canvas(image);
@@ -232,6 +240,7 @@ public class LagramTelegramGlassTest {
             assertEquals(reference, image.getPixel(350, 108));
         } finally {
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = original;
+            org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = originalPearl;
             image.recycle();
         }
     }

@@ -106,7 +106,7 @@ public final class LagramMusicSurface extends Drawable {
     }
 
     int contentColor(int pearlColor) {
-        if (pearlV4) return pearlColor;
+        if (pearlV4 || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) return pearlColor;
         LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
         if (mode == MODE_FLOATING_PILL || (mode == MODE_SEARCH_PILL && !active)) {
             return m3.onSurface(dark);
@@ -141,6 +141,18 @@ public final class LagramMusicSurface extends Drawable {
                         Math.max(0f, r - half), Math.max(0f, r - half), borderPaint
                 );
             }
+        } else if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            // Official Telegram clean borderless surface (no bevel, no hairline stroke)
+            final int baseBg;
+            if (mode == MODE_FLOATING_PILL) {
+                baseBg = dark ? 0xEB1C242F : 0xF5FFFFFF;
+            } else if (active || mode == MODE_ORB_PRIMARY) {
+                baseBg = ColorUtils.setAlphaComponent(accentColor, dark ? 56 : 36);
+            } else {
+                baseBg = dark ? 0x26FFFFFF : 0x140F172A;
+            }
+            fillPaint.setColor(ColorUtils.setAlphaComponent(baseBg, Math.round(Color.alpha(baseBg) * (effAlpha / 255f))));
+            canvas.drawRoundRect(body, r, r, fillPaint);
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
             if (mode == MODE_SEARCH_PILL) {

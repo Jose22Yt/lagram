@@ -1321,7 +1321,6 @@
     <string name="LagramSettings">Ajustes de Lagram</string>
     <string name="LagramMutualContact">Mutuo</string>
     <string name="LagramCategoriesHeader">Personalización</string>
-    <string name="LagramQuickGhostHeader">PRIVACIDAD RÁPIDA</string>
     <string name="LagramBackupHeader">Respaldo</string>
     <string name="LagramCategoryAppearance">Apariencia</string>
     <string name="LagramCategoryChats">Chats</string>
@@ -1344,7 +1343,7 @@
     <string name="LagramSettingsApplyMessage">¿Aplicar los ajustes importados desde %1$s?</string>
     <string name="LagramApplyAndRestart">Aplicar y reiniciar Lagram</string>
     <string name="LagramResetToast">Ajustes de Lagram restablecidos</string>
-    <string name="LagramAboutFooter">Lagram Turbo — Interfaz Liquid Glass, fluidez 120 Hz, Modo Fantasma y control total.</string>
+    <string name="LagramAboutFooter">Lagram Turbo — Interfaz Liquid Glass, fluidez 120 Hz y control total.</string>
 
     <!-- Apariencia -->
     <string name="LagramLiquidGlassHeader">LIQUID GLASS Y TEMA</string>
@@ -1419,28 +1418,10 @@
     <string name="LagramHideSimilarChannels">Ocultar canales similares recomendados</string>
     <string name="LagramGeneralInfo">Forzar la clase de rendimiento Alta desbloquea todas las animaciones y efectos Liquid Glass en cualquier dispositivo.</string>
 
-    <!-- Privacidad y Modo Fantasma -->
-    <string name="LagramGhostModeHeader">MODO FANTASMA</string>
-    <string name="LagramGhostModeMaster">Activar Modo Fantasma</string>
-    <string name="LagramGhostDontReadMessages">No enviar confirmación de lectura</string>
-    <string name="LagramGhostDontReadStories">No marcar historias como vistas</string>
-    <string name="LagramGhostDontSendTyping">No enviar estado \"escribiendo / grabando\"</string>
-    <string name="LagramGhostDontSendOnline">No enviar estado \"En línea\"</string>
-    <string name="LagramGhostOfflineAfterSend">Pasar a desconectado tras enviar</string>
-    <string name="LagramGhostMarkReadOnSend">Marcar chat como leído al responder</string>
-    <string name="LagramHistoryHeader">HISTORIAL LOCAL (ANTI-BORRADO)</string>
-    <string name="LagramSaveDeletedMessages">Conservar mensajes eliminados</string>
-    <string name="LagramSaveEditedMessages">Guardar historial de ediciones</string>
-    <string name="LagramClearHistoryDb">Limpiar base de datos de historial local</string>
-    <string name="LagramHistoryClearedToast">Historial local limpiado</string>
-    <string name="LagramDeletedLabel">eliminado</string>
-    <string name="LagramEditHistoryMenu">Historial de ediciones</string>
-    <string name="LagramEditHistoryTitle">Historial de ediciones</string>
-    <string name="LagramEditHistoryEmpty">No hay versiones anteriores guardadas para este mensaje.</string>
+    <!-- Privacidad y Anti-Restricciones -->
     <string name="LagramAntiRestrictHeader">ANTI-RESTRICCIONES</string>
     <string name="LagramAllowScreenshots">Permitir capturas de pantalla</string>
     <string name="LagramBypassNoForwards">Permitir copiar y guardar en chats protegidos</string>
-    <string name="LagramPrivacyInfo">El Modo Fantasma bloquea localmente los paquetes de lectura, escritura y conexión. El anti-borrado conserva mensajes eliminados mientras Lagram está activo.</string>
 
     <!-- Adiciones Visuales de Lagram -->
     <string name="LagramLinksHeader">Acerca de Lagram</string>
@@ -1642,7 +1623,11 @@
     <string name="LagramHomeMosaicGroupGap">Fijados / Recientes</string>
     <string name="LagramHomeMosaicReset">Valores restaurados</string>
     <string name="PremiumMore">Más</string>
-    <string name="LagramPearlV4StyleSummary">Usa colores tonales y movimiento expresivo. Desactívalo para volver a PearlV4.</string>
+    <string name="LagramUiStyleHeader">Estilo de interfaz</string>
+    <string name="LagramUiStyleFooter">Cuando ambos están desactivados, Lagram usa el estilo nativo de Telegram oficial sin bordes ni biseles añadidos.</string>
+    <string name="LagramPearlV4StyleSummary">Usa superficies tonales y movimiento expresivo de Material 3.</string>
+    <string name="LagramPearlV4ModeTitle">Modo PearlV4</string>
+    <string name="LagramPearlV4ModeSummary">Aplica acabado cristal PearlV4 Grafito/Claro en píldoras, orbes y tarjetas.</string>
     <string name="LagramSystemPalette">Colores dinámicos</string>
     <string name="LagramSystemPaletteHint">Usa los colores del fondo de pantalla de Android</string>
     <string name="LagramWavyLoadingTitle">Cargas onduladas (Wavy)</string>

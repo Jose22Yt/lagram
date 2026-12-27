@@ -1978,7 +1978,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
             return false;
         }
 
-        if ((ignoreDelete || org.telegram.messenger.LagramConfig.keepDisappearingMedia) && byDelete) {
+        if (ignoreDelete && byDelete) {
             return false;
         }
 

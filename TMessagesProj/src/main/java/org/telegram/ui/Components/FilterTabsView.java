@@ -2393,6 +2393,16 @@ public class FilterTabsView extends FrameLayout {
                     glassPillRimPaint.setColor(ColorUtils.setAlphaComponent(accentColor, (int) (220 * listView.getAlpha())));
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, glassPillRimPaint);
+                } else if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()
+                        && indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE) {
+                    // Official Telegram native soft borderless pill highlight
+                    final float radius = resolveLagramPillRadius(pillH, true);
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    selectorDrawable.setColor(isDark ? Color.WHITE : 0xFF0F172A);
+                    selectorDrawable.setCornerRadius(radius);
+                    selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
+                    selectorDrawable.setAlpha((int) ((isDark ? 24 : 16) * listView.getAlpha()));
+                    selectorDrawable.draw(canvas);
                 } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                         && (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
                                 || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE)) {

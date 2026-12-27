@@ -841,7 +841,7 @@ public final class LagramMusicHubView extends FrameLayout {
         }
 
         void bind() {
-            boolean pearl = !LagramConfig.isMaterialExpressiveEnabled();
+            boolean pearl = LagramConfig.isPearlV4DefaultStyle();
             int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
             int sub = ColorUtils.setAlphaComponent(fg, 155);
             title.setTextColor(fg);

@@ -471,7 +471,7 @@ public final class LagramFullPlayerDialog extends Dialog
 
     private void applyVisualStyle() {
         dark = Theme.isCurrentThemeDark();
-        boolean pearl = !LagramConfig.isMaterialExpressiveEnabled();
+        boolean pearl = LagramConfig.isPearlV4DefaultStyle();
         int accent = palette.accent;
         int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
         int fgSub = ColorUtils.setAlphaComponent(fg, 175);

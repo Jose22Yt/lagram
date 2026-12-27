@@ -183,8 +183,17 @@ public final class LagramMusicPlusHelper {
             rect.set(b);
             final float r = isCircle ? Math.min(rect.width(), rect.height()) / 2f
                     : Math.min(radiusPx, Math.min(rect.width(), rect.height()) / 2f);
-            fillPaint.setColor(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED
-                    .surfaceContainerHigh(isDarkSurface));
+            final int fillColor;
+            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED
+                        .surfaceContainerHigh(isDarkSurface);
+            } else {
+                int nativeSurface = Theme.getColor(Theme.key_windowBackgroundWhite);
+                fillColor = (nativeSurface != 0 && Color.alpha(nativeSurface) > 0)
+                        ? nativeSurface
+                        : (isDarkSurface ? 0xFF1C242F : 0xFFFFFFFF);
+            }
+            fillPaint.setColor(fillColor);
             fillPaint.setAlpha(drawAlpha);
             canvas.drawRoundRect(rect, r, r, fillPaint);
         }
@@ -1800,8 +1809,6 @@ public final class LagramMusicPlusHelper {
                         activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
                     }
                     canvas.drawRoundRect(body, radius, radius, activePaint);
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
-                            canvas, body, radius, dark, alpha);
                 }
                 if (active) {
                     activePaint.setColor(dark ? 0x28FFFFFF : 0x18000000);

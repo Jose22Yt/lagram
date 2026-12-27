@@ -16,9 +16,6 @@ import androidx.annotation.Nullable;
 
 import org.json.JSONObject;
 
-import java.util.Iterator;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class LagramConfig {
     private static final String PREFS_NAME = "lagram_config";
@@ -65,95 +62,17 @@ public final class LagramConfig {
     public static final int HAPTICS_NORMAL = 2;
     public static final int HAPTICS_STRONG = 3;
 
-    // Per-chat Ghost override tri-state
-    public static final int GHOST_OVERRIDE_INHERIT = -1;
-    public static final int GHOST_OVERRIDE_OFF = 0;
-    public static final int GHOST_OVERRIDE_ON = 1;
-
-    // Ghost Mode quick profiles
-    public static final int GHOST_PROFILE_TOTAL_STEALTH = 0;
-    public static final int GHOST_PROFILE_READ_ONLY = 1;
-    public static final int GHOST_PROFILE_SILENT_NINJA = 2;
-
-    // Deleted message bubble styles
-    public static final int DELETED_BUBBLE_LABEL_ONLY = 0;
-    public static final int DELETED_BUBBLE_TINTED = 1;
-    public static final int DELETED_BUBBLE_DASHED_BORDER = 2;
-    public static final int DELETED_BUBBLE_TRANSLUCENT = 3;
-
-    // Deleted message label styles
-    public static final int DELETED_LABEL_TEXT_TIME = 0;
-    public static final int DELETED_LABEL_TRASH_TEXT = 1;
-    public static final int DELETED_LABEL_GHOST_TEXT = 2;
-    public static final int DELETED_LABEL_ICON_ONLY = 3;
-
     // Fast translation engines
     public static final int TRANSLATE_ENGINE_AUTO = 0;
     public static final int TRANSLATE_ENGINE_TELEGRAM = 1;
     public static final int TRANSLATE_ENGINE_FAST_ALT = 2;
 
-    public static final class ChatGhostConfig {
-        public int ghostEnabled = GHOST_OVERRIDE_INHERIT;
-        public int dontReadMessages = GHOST_OVERRIDE_INHERIT;
-        public int dontReadContents = GHOST_OVERRIDE_INHERIT;
-        public int dontSendTyping = GHOST_OVERRIDE_INHERIT;
-        public int dontSendOnline = GHOST_OVERRIDE_INHERIT;
-        public int hideIncoming = GHOST_OVERRIDE_INHERIT;
-        public int sendSilent = GHOST_OVERRIDE_INHERIT;
-        public int markReadOnSend = GHOST_OVERRIDE_INHERIT;
-
-        public boolean isAllInherit() {
-            return ghostEnabled == GHOST_OVERRIDE_INHERIT
-                    && dontReadMessages == GHOST_OVERRIDE_INHERIT
-                    && dontReadContents == GHOST_OVERRIDE_INHERIT
-                    && dontSendTyping == GHOST_OVERRIDE_INHERIT
-                    && dontSendOnline == GHOST_OVERRIDE_INHERIT
-                    && hideIncoming == GHOST_OVERRIDE_INHERIT
-                    && sendSilent == GHOST_OVERRIDE_INHERIT
-                    && markReadOnSend == GHOST_OVERRIDE_INHERIT;
-        }
-
-        public JSONObject toJson() {
-            JSONObject o = new JSONObject();
-            try {
-                if (ghostEnabled != GHOST_OVERRIDE_INHERIT) o.put("g", ghostEnabled);
-                if (dontReadMessages != GHOST_OVERRIDE_INHERIT) o.put("r", dontReadMessages);
-                if (dontReadContents != GHOST_OVERRIDE_INHERIT) o.put("c", dontReadContents);
-                if (dontSendTyping != GHOST_OVERRIDE_INHERIT) o.put("t", dontSendTyping);
-                if (dontSendOnline != GHOST_OVERRIDE_INHERIT) o.put("o", dontSendOnline);
-                if (hideIncoming != GHOST_OVERRIDE_INHERIT) o.put("h", hideIncoming);
-                if (sendSilent != GHOST_OVERRIDE_INHERIT) o.put("s", sendSilent);
-                if (markReadOnSend != GHOST_OVERRIDE_INHERIT) o.put("m", markReadOnSend);
-            } catch (Exception ignored) {
-            }
-            return o;
-        }
-
-        public static ChatGhostConfig fromJson(JSONObject o) {
-            ChatGhostConfig cfg = new ChatGhostConfig();
-            if (o == null) return cfg;
-            cfg.ghostEnabled = clampTri(o.optInt("g", GHOST_OVERRIDE_INHERIT));
-            cfg.dontReadMessages = clampTri(o.optInt("r", GHOST_OVERRIDE_INHERIT));
-            cfg.dontReadContents = clampTri(o.optInt("c", GHOST_OVERRIDE_INHERIT));
-            cfg.dontSendTyping = clampTri(o.optInt("t", GHOST_OVERRIDE_INHERIT));
-            cfg.dontSendOnline = clampTri(o.optInt("o", GHOST_OVERRIDE_INHERIT));
-            cfg.hideIncoming = clampTri(o.optInt("h", GHOST_OVERRIDE_INHERIT));
-            cfg.sendSilent = clampTri(o.optInt("s", GHOST_OVERRIDE_INHERIT));
-            cfg.markReadOnSend = clampTri(o.optInt("m", GHOST_OVERRIDE_INHERIT));
-            return cfg;
-        }
-
-        private static int clampTri(int v) {
-            if (v < GHOST_OVERRIDE_INHERIT || v > GHOST_OVERRIDE_ON) return GHOST_OVERRIDE_INHERIT;
-            return v;
-        }
-    }
-
     // Appearance & UI
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
     public static boolean homeChatMosaicEnabled = false;
-    public static boolean materialExpressiveStyleEnabled = true;
+    public static boolean materialExpressiveStyleEnabled = false;
+    public static boolean pearlV4StyleEnabled = false;
     public static boolean m3eDynamicWallpaperColor = false;
     public static boolean wavyLoadingEnabled = true;
     public static boolean wavyLoadingDownloads = true;
@@ -280,6 +199,8 @@ public final class LagramConfig {
     public static int mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
     public static boolean mainTabsShowBadge = true;
     public static boolean mainTabsShowBottomFade = true;
+    public static boolean mainTabsSearchOrb = true;
+    public static boolean mainTabsSearchOrbLeft = false;
     public static int mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
     public static boolean mainTabsBarGlass = false;
     public static int mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
@@ -395,36 +316,6 @@ public final class LagramConfig {
     public static boolean openArchiveOnPull = true;
     public static int hapticsLevel = HAPTICS_NORMAL;
 
-    // Privacy & Ghost Mode (AyuGram-style)
-    public static boolean ghostModeEnabled = false;
-    public static boolean ghostDontReadMessages = true;
-    public static boolean ghostDontReadContents = false;
-    public static boolean ghostDontReadStories = true;
-    public static boolean ghostDontReadReactions = true;
-    public static boolean ghostDontSendTyping = true;
-    public static boolean ghostDontSendOnline = true;
-    public static boolean ghostDontSendScreenshot = true;
-    public static boolean ghostDontSendChannelViews = false;
-    public static boolean ghostSendSilentByDefault = false;
-    public static boolean ghostSendOfflineAfterSend = true;
-    public static boolean ghostMarkReadOnSend = false;
-    public static int ghostReadOnSendDelaySec = 3;
-    public static boolean ghostStrictOfflineLock = true;
-    public static boolean ghostShowChatShortcut = false;
-    public static boolean ghostHideIncomingPreview = false;
-    public static String ghostChatOverrides = "{}";
-    private static final ConcurrentHashMap<Long, ChatGhostConfig> chatGhostOverridesMap = new ConcurrentHashMap<>();
-    public static volatile long activeChatDialogId = 0L;
-
-    // Deleted Bubble & Label Customization
-    public static int deletedBubbleStyle = DELETED_BUBBLE_TINTED;
-    public static int deletedBubbleTintColor = 0xFFE53935;
-    public static int deletedBubbleTintAlpha = 16;
-    public static int deletedBubbleOpacity = 82;
-    public static String deletedLabelText = "";
-    public static int deletedLabelStyle = DELETED_LABEL_TEXT_TIME;
-    public static boolean deletedLabelColorize = true;
-
     // Fast & Optimized Full-Chat Translation
     public static boolean fastChatTranslateEnabled = true;
     public static int fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
@@ -432,10 +323,7 @@ public final class LagramConfig {
     public static int fastTranslateBatchSize = 30;
     public static boolean fastTranslateCacheEnabled = true;
 
-    // Local History & Anti-Restrictions
-    public static boolean saveDeletedMessages = false;
-    public static boolean saveEditedMessages = false;
-    public static boolean keepDisappearingMedia = true;
+    // Anti-Restrictions
     public static boolean allowScreenshots = false;
     public static boolean bypassNoForwards = false;
 
@@ -463,7 +351,6 @@ public final class LagramConfig {
         if (ctx == null) {
             return;
         }
-        final boolean needHistoryCache;
         synchronized (LagramConfig.class) {
             if (loaded) {
                 return;
@@ -474,7 +361,11 @@ public final class LagramConfig {
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
-            materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", true);
+            materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
+            pearlV4StyleEnabled = prefs.getBoolean("pearlV4StyleEnabled", false);
+            if (materialExpressiveStyleEnabled && pearlV4StyleEnabled) {
+                pearlV4StyleEnabled = false;
+            }
             m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
             // Wavy indicators (Level 1 + Level 2) are native to Lagram and always enabled.
             wavyLoadingEnabled = true;
@@ -581,6 +472,8 @@ public final class LagramConfig {
             }
             mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
             mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
+            mainTabsSearchOrb = prefs.getBoolean("mainTabsSearchOrb", true);
+            mainTabsSearchOrbLeft = prefs.getBoolean("mainTabsSearchOrbLeft", false);
             mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
             mainTabsBarGlass = prefs.getBoolean("mainTabsBarGlass", false);
             mainTabsPillStyle = clampInt(prefs.getInt("mainTabsPillStyle", MAIN_TABS_PILL_M3_EXPRESSIVE), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
@@ -687,34 +580,6 @@ public final class LagramConfig {
             openArchiveOnPull = prefs.getBoolean("openArchiveOnPull", true);
             hapticsLevel = prefs.getInt("hapticsLevel", HAPTICS_NORMAL);
 
-            // Privacy & Ghost Mode
-            ghostModeEnabled = prefs.getBoolean("ghostModeEnabled", false);
-            ghostDontReadMessages = prefs.getBoolean("ghostDontReadMessages", true);
-            ghostDontReadContents = prefs.getBoolean("ghostDontReadContents", false);
-            ghostDontReadStories = prefs.getBoolean("ghostDontReadStories", true);
-            ghostDontReadReactions = prefs.getBoolean("ghostDontReadReactions", true);
-            ghostDontSendTyping = prefs.getBoolean("ghostDontSendTyping", true);
-            ghostDontSendOnline = prefs.getBoolean("ghostDontSendOnline", true);
-            ghostDontSendScreenshot = prefs.getBoolean("ghostDontSendScreenshot", true);
-            ghostDontSendChannelViews = prefs.getBoolean("ghostDontSendChannelViews", false);
-            ghostSendSilentByDefault = prefs.getBoolean("ghostSendSilentByDefault", false);
-            ghostSendOfflineAfterSend = prefs.getBoolean("ghostSendOfflineAfterSend", true);
-            ghostMarkReadOnSend = prefs.getBoolean("ghostMarkReadOnSend", false);
-            ghostReadOnSendDelaySec = clampInt(prefs.getInt("ghostReadOnSendDelaySec", 3), 1, 15);
-            ghostStrictOfflineLock = prefs.getBoolean("ghostStrictOfflineLock", true);
-            ghostShowChatShortcut = prefs.getBoolean("ghostShowChatShortcut", false);
-            ghostHideIncomingPreview = prefs.getBoolean("ghostHideIncomingPreview", false);
-            ghostChatOverrides = prefs.getString("ghostChatOverrides", "{}");
-
-            // Deleted Bubble & Label Customization
-            deletedBubbleStyle = clampInt(prefs.getInt("deletedBubbleStyle", DELETED_BUBBLE_TINTED), DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
-            deletedBubbleTintColor = prefs.getInt("deletedBubbleTintColor", 0xFFE53935);
-            deletedBubbleTintAlpha = clampInt(prefs.getInt("deletedBubbleTintAlpha", 16), 5, 45);
-            deletedBubbleOpacity = clampInt(prefs.getInt("deletedBubbleOpacity", 82), 40, 100);
-            deletedLabelText = prefs.getString("deletedLabelText", "");
-            deletedLabelStyle = clampInt(prefs.getInt("deletedLabelStyle", DELETED_LABEL_TEXT_TIME), DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
-            deletedLabelColorize = prefs.getBoolean("deletedLabelColorize", true);
-
             // Fast & Optimized Full-Chat Translation (always natively enabled & auto-tuned)
             fastChatTranslateEnabled = prefs.getBoolean("fastChatTranslateEnabled", true);
             fastTranslateEngine = clampInt(prefs.getInt("fastTranslateEngine", TRANSLATE_ENGINE_AUTO), TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
@@ -725,21 +590,11 @@ public final class LagramConfig {
             // Enforce native always-on Lagram default for iOS 27 bottom bar
             ios27BottomBar = true;
 
-            // Restore per-chat Ghost overrides map
-            parseChatGhostOverridesLocked(ghostChatOverrides);
-
-            // History & Anti-Restrictions
-            saveDeletedMessages = prefs.getBoolean("saveDeletedMessages", false);
-            saveEditedMessages = prefs.getBoolean("saveEditedMessages", false);
-            keepDisappearingMedia = prefs.getBoolean("keepDisappearingMedia", true);
+            // Anti-Restrictions
             allowScreenshots = prefs.getBoolean("allowScreenshots", false);
             bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-            needHistoryCache = saveDeletedMessages || saveEditedMessages;
             loaded = true;
-        }
-        if (needHistoryCache) {
-            LagramMessageHistoryDb.ensureCacheLoaded();
         }
     }
 
@@ -798,9 +653,18 @@ public final class LagramConfig {
         saveBoolean("homeChatMosaicEnabled", homeChatMosaicEnabled);
     }
 
-    public static boolean isPearlV4DefaultStyle() {
+    public static boolean isTelegramDefaultStyle() {
         ensureLoaded();
-        return !materialExpressiveStyleEnabled;
+        return !materialExpressiveStyleEnabled && !pearlV4StyleEnabled;
+    }
+
+    public static boolean isPearlV4StyleEnabled() {
+        ensureLoaded();
+        return pearlV4StyleEnabled && !materialExpressiveStyleEnabled;
+    }
+
+    public static boolean isPearlV4DefaultStyle() {
+        return isPearlV4StyleEnabled();
     }
 
     public static boolean isMaterialExpressiveEnabled() {
@@ -811,7 +675,22 @@ public final class LagramConfig {
     public static void setMaterialExpressiveStyleEnabled(boolean value) {
         ensureLoaded();
         materialExpressiveStyleEnabled = value;
+        if (value && pearlV4StyleEnabled) {
+            pearlV4StyleEnabled = false;
+            saveBoolean("pearlV4StyleEnabled", false);
+        }
         saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+        invalidateSurfaceStyle();
+    }
+
+    public static void setPearlV4StyleEnabled(boolean value) {
+        ensureLoaded();
+        pearlV4StyleEnabled = value;
+        if (value && materialExpressiveStyleEnabled) {
+            materialExpressiveStyleEnabled = false;
+            saveBoolean("materialExpressiveStyleEnabled", false);
+        }
+        saveBoolean("pearlV4StyleEnabled", pearlV4StyleEnabled);
         invalidateSurfaceStyle();
     }
 
@@ -1633,6 +1512,44 @@ public final class LagramConfig {
         return mainTabsShowBottomFade;
     }
 
+    public static boolean toggleMainTabsSearchOrb() {
+        ensureLoaded();
+        mainTabsSearchOrb = !mainTabsSearchOrb;
+        saveBoolean("mainTabsSearchOrb", mainTabsSearchOrb);
+        return mainTabsSearchOrb;
+    }
+
+    public static void setMainTabsSearchOrb(boolean enabled) {
+        ensureLoaded();
+        mainTabsSearchOrb = enabled;
+        saveBoolean("mainTabsSearchOrb", mainTabsSearchOrb);
+    }
+
+    public static boolean toggleMainTabsSearchOrbLeft() {
+        ensureLoaded();
+        mainTabsSearchOrbLeft = !mainTabsSearchOrbLeft;
+        saveBoolean("mainTabsSearchOrbLeft", mainTabsSearchOrbLeft);
+        return mainTabsSearchOrbLeft;
+    }
+
+    public static void setMainTabsSearchOrbLeft(boolean left) {
+        ensureLoaded();
+        mainTabsSearchOrbLeft = left;
+        saveBoolean("mainTabsSearchOrbLeft", mainTabsSearchOrbLeft);
+    }
+
+    /**
+     * Mutually exclusive search UI contract:
+     * - When mainTabsSearchOrb is ON, search lives in the separated circular orb beside the bottom bar
+     *   and the top pull-to-reveal search bar is disabled (zero double-interface conflict).
+     * - When mainTabsSearchOrb is OFF, the bottom orb is hidden and official Telegram pull-to-reveal
+     *   top search is active.
+     */
+    public static boolean isTopPullToRevealSearchEnabled() {
+        ensureLoaded();
+        return !mainTabsSearchOrb;
+    }
+
     public static void setMainTabsWidthMode(int mode) {
         ensureLoaded();
         mainTabsWidthMode = clampInt(mode, MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
@@ -2381,467 +2298,6 @@ public final class LagramConfig {
         saveInt("hapticsLevel", hapticsLevel);
     }
 
-    // --- Privacy & Ghost Mode setters/toggles ---
-    public static boolean toggleGhostMode() {
-        ensureLoaded();
-        ghostModeEnabled = !ghostModeEnabled;
-        saveBoolean("ghostModeEnabled", ghostModeEnabled);
-        return ghostModeEnabled;
-    }
-
-    public static boolean toggleGhostDontReadMessages() {
-        ensureLoaded();
-        ghostDontReadMessages = !ghostDontReadMessages;
-        saveBoolean("ghostDontReadMessages", ghostDontReadMessages);
-        return ghostDontReadMessages;
-    }
-
-    public static boolean toggleGhostDontReadStories() {
-        ensureLoaded();
-        ghostDontReadStories = !ghostDontReadStories;
-        saveBoolean("ghostDontReadStories", ghostDontReadStories);
-        return ghostDontReadStories;
-    }
-
-    public static boolean toggleGhostDontSendTyping() {
-        ensureLoaded();
-        ghostDontSendTyping = !ghostDontSendTyping;
-        saveBoolean("ghostDontSendTyping", ghostDontSendTyping);
-        return ghostDontSendTyping;
-    }
-
-    public static boolean toggleGhostDontSendOnline() {
-        ensureLoaded();
-        ghostDontSendOnline = !ghostDontSendOnline;
-        saveBoolean("ghostDontSendOnline", ghostDontSendOnline);
-        return ghostDontSendOnline;
-    }
-
-    public static boolean toggleGhostSendOfflineAfterSend() {
-        ensureLoaded();
-        ghostSendOfflineAfterSend = !ghostSendOfflineAfterSend;
-        saveBoolean("ghostSendOfflineAfterSend", ghostSendOfflineAfterSend);
-        return ghostSendOfflineAfterSend;
-    }
-
-    public static boolean toggleGhostMarkReadOnSend() {
-        ensureLoaded();
-        ghostMarkReadOnSend = !ghostMarkReadOnSend;
-        saveBoolean("ghostMarkReadOnSend", ghostMarkReadOnSend);
-        return ghostMarkReadOnSend;
-    }
-
-    public static boolean toggleGhostDontReadContents() {
-        ensureLoaded();
-        ghostDontReadContents = !ghostDontReadContents;
-        saveBoolean("ghostDontReadContents", ghostDontReadContents);
-        return ghostDontReadContents;
-    }
-
-    public static boolean toggleGhostDontReadReactions() {
-        ensureLoaded();
-        ghostDontReadReactions = !ghostDontReadReactions;
-        saveBoolean("ghostDontReadReactions", ghostDontReadReactions);
-        return ghostDontReadReactions;
-    }
-
-    public static boolean toggleGhostDontSendScreenshot() {
-        ensureLoaded();
-        ghostDontSendScreenshot = !ghostDontSendScreenshot;
-        saveBoolean("ghostDontSendScreenshot", ghostDontSendScreenshot);
-        return ghostDontSendScreenshot;
-    }
-
-    public static boolean toggleGhostDontSendChannelViews() {
-        ensureLoaded();
-        ghostDontSendChannelViews = !ghostDontSendChannelViews;
-        saveBoolean("ghostDontSendChannelViews", ghostDontSendChannelViews);
-        return ghostDontSendChannelViews;
-    }
-
-    public static boolean toggleGhostSendSilentByDefault() {
-        ensureLoaded();
-        ghostSendSilentByDefault = !ghostSendSilentByDefault;
-        saveBoolean("ghostSendSilentByDefault", ghostSendSilentByDefault);
-        return ghostSendSilentByDefault;
-    }
-
-    public static void setGhostReadOnSendDelaySec(int sec) {
-        ensureLoaded();
-        ghostReadOnSendDelaySec = clampInt(sec, 1, 15);
-        saveInt("ghostReadOnSendDelaySec", ghostReadOnSendDelaySec);
-    }
-
-    public static boolean toggleKeepDisappearingMedia() {
-        ensureLoaded();
-        keepDisappearingMedia = !keepDisappearingMedia;
-        saveBoolean("keepDisappearingMedia", keepDisappearingMedia);
-        return keepDisappearingMedia;
-    }
-
-    public static boolean isGhostReadMessagesActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontReadMessages;
-    }
-
-    public static boolean isGhostReadStoriesActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontReadStories;
-    }
-
-    public static boolean isGhostTypingActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontSendTyping;
-    }
-
-    public static boolean isGhostOnlineActive() {
-        ensureLoaded();
-        return ghostModeEnabled && ghostDontSendOnline;
-    }
-
-    public static void applyGhostProfile(int profile) {
-        ensureLoaded();
-        ghostModeEnabled = true;
-        switch (profile) {
-            case GHOST_PROFILE_READ_ONLY:
-                ghostDontReadMessages = true;
-                ghostDontReadContents = true;
-                ghostDontReadStories = true;
-                ghostDontReadReactions = true;
-                ghostDontSendTyping = false;
-                ghostDontSendOnline = false;
-                ghostDontSendScreenshot = true;
-                ghostDontSendChannelViews = true;
-                ghostSendSilentByDefault = false;
-                ghostSendOfflineAfterSend = false;
-                ghostMarkReadOnSend = false;
-                ghostStrictOfflineLock = false;
-                ghostHideIncomingPreview = false;
-                break;
-            case GHOST_PROFILE_SILENT_NINJA:
-                ghostDontReadMessages = true;
-                ghostDontReadContents = true;
-                ghostDontReadStories = true;
-                ghostDontReadReactions = true;
-                ghostDontSendTyping = true;
-                ghostDontSendOnline = true;
-                ghostDontSendScreenshot = true;
-                ghostDontSendChannelViews = true;
-                ghostSendSilentByDefault = true;
-                ghostSendOfflineAfterSend = true;
-                ghostMarkReadOnSend = false;
-                ghostStrictOfflineLock = true;
-                ghostHideIncomingPreview = true;
-                break;
-            case GHOST_PROFILE_TOTAL_STEALTH:
-            default:
-                ghostDontReadMessages = true;
-                ghostDontReadContents = true;
-                ghostDontReadStories = true;
-                ghostDontReadReactions = true;
-                ghostDontSendTyping = true;
-                ghostDontSendOnline = true;
-                ghostDontSendScreenshot = true;
-                ghostDontSendChannelViews = true;
-                ghostSendSilentByDefault = false;
-                ghostSendOfflineAfterSend = true;
-                ghostMarkReadOnSend = false;
-                ghostStrictOfflineLock = true;
-                ghostHideIncomingPreview = false;
-                break;
-        }
-        if (ApplicationLoader.applicationContext != null) {
-            ApplicationLoader.applicationContext
-                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("ghostModeEnabled", ghostModeEnabled)
-                    .putBoolean("ghostDontReadMessages", ghostDontReadMessages)
-                    .putBoolean("ghostDontReadContents", ghostDontReadContents)
-                    .putBoolean("ghostDontReadStories", ghostDontReadStories)
-                    .putBoolean("ghostDontReadReactions", ghostDontReadReactions)
-                    .putBoolean("ghostDontSendTyping", ghostDontSendTyping)
-                    .putBoolean("ghostDontSendOnline", ghostDontSendOnline)
-                    .putBoolean("ghostDontSendScreenshot", ghostDontSendScreenshot)
-                    .putBoolean("ghostDontSendChannelViews", ghostDontSendChannelViews)
-                    .putBoolean("ghostSendSilentByDefault", ghostSendSilentByDefault)
-                    .putBoolean("ghostSendOfflineAfterSend", ghostSendOfflineAfterSend)
-                    .putBoolean("ghostMarkReadOnSend", ghostMarkReadOnSend)
-                    .putBoolean("ghostStrictOfflineLock", ghostStrictOfflineLock)
-                    .putBoolean("ghostHideIncomingPreview", ghostHideIncomingPreview)
-                    .apply();
-        }
-    }
-
-    public static boolean toggleGhostStrictOfflineLock() {
-        ensureLoaded();
-        ghostStrictOfflineLock = !ghostStrictOfflineLock;
-        saveBoolean("ghostStrictOfflineLock", ghostStrictOfflineLock);
-        return ghostStrictOfflineLock;
-    }
-
-    public static boolean toggleGhostShowChatShortcut() {
-        ensureLoaded();
-        ghostShowChatShortcut = !ghostShowChatShortcut;
-        saveBoolean("ghostShowChatShortcut", ghostShowChatShortcut);
-        return ghostShowChatShortcut;
-    }
-
-    public static boolean toggleGhostHideIncomingPreview() {
-        ensureLoaded();
-        ghostHideIncomingPreview = !ghostHideIncomingPreview;
-        saveBoolean("ghostHideIncomingPreview", ghostHideIncomingPreview);
-        return ghostHideIncomingPreview;
-    }
-
-    // --- Per-Chat Ghost Overrides ---
-    private static void parseChatGhostOverridesLocked(String json) {
-        chatGhostOverridesMap.clear();
-        if (json == null || json.length() <= 2 || "{}".equals(json) || json.trim().isEmpty()) {
-            return;
-        }
-        try {
-            JSONObject root = new JSONObject(json);
-            Iterator<String> keys = root.keys();
-            while (keys.hasNext()) {
-                String k = keys.next();
-                try {
-                    long dialogId = Long.parseLong(k);
-                    ChatGhostConfig cfg = ChatGhostConfig.fromJson(root.optJSONObject(k));
-                    if (!cfg.isAllInherit()) {
-                        chatGhostOverridesMap.put(dialogId, cfg);
-                    }
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
-    private static void persistChatGhostOverrides() {
-        JSONObject root = new JSONObject();
-        for (Map.Entry<Long, ChatGhostConfig> entry : chatGhostOverridesMap.entrySet()) {
-            ChatGhostConfig cfg = entry.getValue();
-            if (cfg != null && !cfg.isAllInherit()) {
-                try {
-                    root.put(String.valueOf(entry.getKey()), cfg.toJson());
-                } catch (Exception ignored) {
-                }
-            }
-        }
-        ghostChatOverrides = root.toString();
-        saveString("ghostChatOverrides", ghostChatOverrides);
-    }
-
-    public static ChatGhostConfig getChatGhostConfig(long dialogId) {
-        ensureLoaded();
-        if (dialogId == 0L) {
-            return new ChatGhostConfig();
-        }
-        ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-        return cfg != null ? cfg : new ChatGhostConfig();
-    }
-
-    public static void setChatGhostConfig(long dialogId, ChatGhostConfig cfg) {
-        ensureLoaded();
-        if (dialogId == 0L) {
-            return;
-        }
-        if (cfg == null || cfg.isAllInherit()) {
-            chatGhostOverridesMap.remove(dialogId);
-        } else {
-            chatGhostOverridesMap.put(dialogId, cfg);
-        }
-        persistChatGhostOverrides();
-    }
-
-    public static void resetChatGhostConfig(long dialogId) {
-        ensureLoaded();
-        if (dialogId == 0L) {
-            return;
-        }
-        if (chatGhostOverridesMap.remove(dialogId) != null) {
-            persistChatGhostOverrides();
-        }
-    }
-
-    public static void clearAllChatGhostOverrides() {
-        ensureLoaded();
-        chatGhostOverridesMap.clear();
-        ghostChatOverrides = "{}";
-        saveString("ghostChatOverrides", ghostChatOverrides);
-    }
-
-    public static boolean hasChatGhostOverride(long dialogId) {
-        ensureLoaded();
-        return dialogId != 0L && chatGhostOverridesMap.containsKey(dialogId);
-    }
-
-    public static int getChatGhostOverrideCount() {
-        ensureLoaded();
-        return chatGhostOverridesMap.size();
-    }
-
-    public static boolean hasAnyGhostRuleActive() {
-        ensureLoaded();
-        return ghostModeEnabled || !chatGhostOverridesMap.isEmpty();
-    }
-
-    public static void setActiveChatDialogId(long dialogId) {
-        activeChatDialogId = dialogId;
-    }
-
-    private static boolean resolveTri(int overrideVal, boolean globalVal) {
-        if (overrideVal == GHOST_OVERRIDE_ON) return true;
-        if (overrideVal == GHOST_OVERRIDE_OFF) return false;
-        return globalVal;
-    }
-
-    public static boolean isGhostActiveForDialog(long dialogId) {
-        ensureLoaded();
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null && cfg.ghostEnabled != GHOST_OVERRIDE_INHERIT) {
-                return cfg.ghostEnabled == GHOST_OVERRIDE_ON;
-            }
-        }
-        return ghostModeEnabled;
-    }
-
-    public static boolean shouldSuppressReadStories(long dialogId) {
-        if (!isGhostActiveForDialog(dialogId)) return false;
-        return ghostDontReadStories;
-    }
-
-    public static boolean shouldSuppressReadMessages(long dialogId) {
-        if (!isGhostActiveForDialog(dialogId)) return false;
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null) return resolveTri(cfg.dontReadMessages, ghostDontReadMessages);
-        }
-        return ghostDontReadMessages;
-    }
-
-    public static boolean shouldSuppressReadContents(long dialogId) {
-        long targetId = dialogId != 0L ? dialogId : activeChatDialogId;
-        if (!isGhostActiveForDialog(targetId)) return false;
-        if (targetId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(targetId);
-            if (cfg != null) return resolveTri(cfg.dontReadContents, ghostDontReadContents);
-        }
-        return ghostDontReadContents;
-    }
-
-    public static boolean shouldSuppressTyping(long dialogId) {
-        if (!isGhostActiveForDialog(dialogId)) return false;
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null) return resolveTri(cfg.dontSendTyping, ghostDontSendTyping);
-        }
-        return ghostDontSendTyping;
-    }
-
-    public static boolean shouldSuppressOnline(long dialogId) {
-        long targetId = dialogId != 0L ? dialogId : activeChatDialogId;
-        if (!isGhostActiveForDialog(targetId)) return false;
-        if (targetId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(targetId);
-            if (cfg != null) return resolveTri(cfg.dontSendOnline, ghostDontSendOnline);
-        }
-        return ghostDontSendOnline;
-    }
-
-    public static boolean shouldHideIncoming(long dialogId) {
-        ensureLoaded();
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null && cfg.hideIncoming != GHOST_OVERRIDE_INHERIT) {
-                return cfg.hideIncoming == GHOST_OVERRIDE_ON;
-            }
-        }
-        return ghostModeEnabled && ghostHideIncomingPreview;
-    }
-
-    public static boolean shouldSendSilent(long dialogId) {
-        if (!isGhostActiveForDialog(dialogId)) return false;
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null) return resolveTri(cfg.sendSilent, ghostSendSilentByDefault);
-        }
-        return ghostSendSilentByDefault;
-    }
-
-    public static boolean shouldMarkReadOnSend(long dialogId) {
-        if (!isGhostActiveForDialog(dialogId)) return true;
-        if (dialogId != 0L) {
-            ChatGhostConfig cfg = chatGhostOverridesMap.get(dialogId);
-            if (cfg != null) return resolveTri(cfg.markReadOnSend, ghostMarkReadOnSend);
-        }
-        return ghostMarkReadOnSend;
-    }
-
-    // --- Deleted Bubble & Label Customization ---
-    public static void setDeletedBubbleStyle(int style) {
-        ensureLoaded();
-        deletedBubbleStyle = clampInt(style, DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
-        saveInt("deletedBubbleStyle", deletedBubbleStyle);
-    }
-
-    public static void setDeletedBubbleTintColor(int color) {
-        ensureLoaded();
-        deletedBubbleTintColor = color;
-        saveInt("deletedBubbleTintColor", deletedBubbleTintColor);
-    }
-
-    public static void setDeletedBubbleTintAlpha(int alphaPercent) {
-        ensureLoaded();
-        deletedBubbleTintAlpha = clampInt(alphaPercent, 5, 45);
-        saveInt("deletedBubbleTintAlpha", deletedBubbleTintAlpha);
-    }
-
-    public static void setDeletedBubbleOpacity(int opacityPercent) {
-        ensureLoaded();
-        deletedBubbleOpacity = clampInt(opacityPercent, 40, 100);
-        saveInt("deletedBubbleOpacity", deletedBubbleOpacity);
-    }
-
-    public static void setDeletedLabelText(String text) {
-        ensureLoaded();
-        deletedLabelText = text != null ? text.trim() : "";
-        saveString("deletedLabelText", deletedLabelText);
-    }
-
-    public static void setDeletedLabelStyle(int style) {
-        ensureLoaded();
-        deletedLabelStyle = clampInt(style, DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
-        saveInt("deletedLabelStyle", deletedLabelStyle);
-    }
-
-    public static boolean toggleDeletedLabelColorize() {
-        ensureLoaded();
-        deletedLabelColorize = !deletedLabelColorize;
-        saveBoolean("deletedLabelColorize", deletedLabelColorize);
-        return deletedLabelColorize;
-    }
-
-    public static String formatDeletedTimeLabel(String formattedTime, String defaultLabel) {
-        ensureLoaded();
-        String baseLabel = (deletedLabelText != null && !deletedLabelText.isEmpty())
-                ? deletedLabelText
-                : (defaultLabel != null ? defaultLabel : "deleted");
-        switch (deletedLabelStyle) {
-            case DELETED_LABEL_TRASH_TEXT:
-                return "\uD83D\uDDD1 " + baseLabel + " • " + formattedTime;
-            case DELETED_LABEL_GHOST_TEXT:
-                return "\uD83D\uDC7B " + baseLabel + " • " + formattedTime;
-            case DELETED_LABEL_ICON_ONLY:
-                return "\uD83D\uDDD1 • " + formattedTime;
-            case DELETED_LABEL_TEXT_TIME:
-            default:
-                return baseLabel + " • " + formattedTime;
-        }
-    }
-
     // --- Fast & Optimized Full-Chat Translation ---
     public static boolean toggleFastChatTranslateEnabled() {
         ensureLoaded();
@@ -2876,21 +2332,7 @@ public final class LagramConfig {
         return fastTranslateCacheEnabled;
     }
 
-    // --- History & Anti-Restrictions setters/toggles ---
-    public static boolean toggleSaveDeletedMessages() {
-        ensureLoaded();
-        saveDeletedMessages = !saveDeletedMessages;
-        saveBoolean("saveDeletedMessages", saveDeletedMessages);
-        return saveDeletedMessages;
-    }
-
-    public static boolean toggleSaveEditedMessages() {
-        ensureLoaded();
-        saveEditedMessages = !saveEditedMessages;
-        saveBoolean("saveEditedMessages", saveEditedMessages);
-        return saveEditedMessages;
-    }
-
+    // --- Anti-Restrictions setters/toggles ---
     public static boolean toggleAllowScreenshots() {
         ensureLoaded();
         allowScreenshots = !allowScreenshots;
@@ -2944,6 +2386,7 @@ public final class LagramConfig {
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
             obj.put("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+            obj.put("pearlV4StyleEnabled", pearlV4StyleEnabled);
             obj.put("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
             obj.put("musicAmbientLightEnabled", musicAmbientLightEnabled);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
@@ -3002,6 +2445,8 @@ public final class LagramConfig {
             obj.put("mainTabsLabelMode", mainTabsLabelMode);
             obj.put("mainTabsShowBadge", mainTabsShowBadge);
             obj.put("mainTabsShowBottomFade", mainTabsShowBottomFade);
+            obj.put("mainTabsSearchOrb", mainTabsSearchOrb);
+            obj.put("mainTabsSearchOrbLeft", mainTabsSearchOrbLeft);
             obj.put("mainTabsWidthMode", mainTabsWidthMode);
             obj.put("mainTabsBarGlass", mainTabsBarGlass);
             obj.put("mainTabsPillStyle", mainTabsPillStyle);
@@ -3062,38 +2507,11 @@ public final class LagramConfig {
             obj.put("showJoinDate", showJoinDate);
             obj.put("openArchiveOnPull", openArchiveOnPull);
             obj.put("hapticsLevel", hapticsLevel);
-            obj.put("ghostModeEnabled", ghostModeEnabled);
-            obj.put("ghostDontReadMessages", ghostDontReadMessages);
-            obj.put("ghostDontReadContents", ghostDontReadContents);
-            obj.put("ghostDontReadStories", ghostDontReadStories);
-            obj.put("ghostDontReadReactions", ghostDontReadReactions);
-            obj.put("ghostDontSendTyping", ghostDontSendTyping);
-            obj.put("ghostDontSendOnline", ghostDontSendOnline);
-            obj.put("ghostDontSendScreenshot", ghostDontSendScreenshot);
-            obj.put("ghostDontSendChannelViews", ghostDontSendChannelViews);
-            obj.put("ghostSendSilentByDefault", ghostSendSilentByDefault);
-            obj.put("ghostSendOfflineAfterSend", ghostSendOfflineAfterSend);
-            obj.put("ghostMarkReadOnSend", ghostMarkReadOnSend);
-            obj.put("ghostReadOnSendDelaySec", ghostReadOnSendDelaySec);
-            obj.put("ghostStrictOfflineLock", ghostStrictOfflineLock);
-            obj.put("ghostShowChatShortcut", ghostShowChatShortcut);
-            obj.put("ghostHideIncomingPreview", ghostHideIncomingPreview);
-            obj.put("ghostChatOverrides", ghostChatOverrides);
-            obj.put("deletedBubbleStyle", deletedBubbleStyle);
-            obj.put("deletedBubbleTintColor", deletedBubbleTintColor);
-            obj.put("deletedBubbleTintAlpha", deletedBubbleTintAlpha);
-            obj.put("deletedBubbleOpacity", deletedBubbleOpacity);
-            obj.put("deletedLabelText", deletedLabelText);
-            obj.put("deletedLabelStyle", deletedLabelStyle);
-            obj.put("deletedLabelColorize", deletedLabelColorize);
             obj.put("fastChatTranslateEnabled", fastChatTranslateEnabled);
             obj.put("fastTranslateEngine", fastTranslateEngine);
             obj.put("fastTranslateUnlockNoPremium", fastTranslateUnlockNoPremium);
             obj.put("fastTranslateBatchSize", fastTranslateBatchSize);
             obj.put("fastTranslateCacheEnabled", fastTranslateCacheEnabled);
-            obj.put("saveDeletedMessages", saveDeletedMessages);
-            obj.put("saveEditedMessages", saveEditedMessages);
-            obj.put("keepDisappearingMedia", keepDisappearingMedia);
             obj.put("allowScreenshots", allowScreenshots);
             obj.put("bypassNoForwards", bypassNoForwards);
             obj.put("profileV2Enabled", profileV2Enabled);
@@ -3290,6 +2708,7 @@ public final class LagramConfig {
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
             if (obj.has("materialExpressiveStyleEnabled")) applied += importBool(obj, editor, "materialExpressiveStyleEnabled");
+            if (obj.has("pearlV4StyleEnabled")) applied += importBool(obj, editor, "pearlV4StyleEnabled");
             if (obj.has("m3eDynamicWallpaperColor")) applied += importBool(obj, editor, "m3eDynamicWallpaperColor");
             if (obj.has("musicAmbientLightEnabled")) applied += importBool(obj, editor, "musicAmbientLightEnabled");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);
@@ -3357,6 +2776,8 @@ public final class LagramConfig {
             }
             if (obj.has("mainTabsShowBadge")) applied += importBool(obj, editor, "mainTabsShowBadge");
             if (obj.has("mainTabsShowBottomFade")) applied += importBool(obj, editor, "mainTabsShowBottomFade");
+            if (obj.has("mainTabsSearchOrb")) applied += importBool(obj, editor, "mainTabsSearchOrb");
+            if (obj.has("mainTabsSearchOrbLeft")) applied += importBool(obj, editor, "mainTabsSearchOrbLeft");
             if (obj.has("mainTabsWidthMode")) applied += importInt(obj, editor, "mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
             if (obj.has("mainTabsBarGlass")) applied += importBool(obj, editor, "mainTabsBarGlass");
             if (obj.has("mainTabsPillStyle")) applied += importInt(obj, editor, "mainTabsPillStyle", MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
@@ -3425,38 +2846,11 @@ public final class LagramConfig {
             if (obj.has("showJoinDate")) applied += importBool(obj, editor, "showJoinDate");
             if (obj.has("openArchiveOnPull")) applied += importBool(obj, editor, "openArchiveOnPull");
             if (obj.has("hapticsLevel")) applied += importInt(obj, editor, "hapticsLevel", HAPTICS_OFF, HAPTICS_STRONG);
-            if (obj.has("ghostModeEnabled")) applied += importBool(obj, editor, "ghostModeEnabled");
-            if (obj.has("ghostDontReadMessages")) applied += importBool(obj, editor, "ghostDontReadMessages");
-            if (obj.has("ghostDontReadContents")) applied += importBool(obj, editor, "ghostDontReadContents");
-            if (obj.has("ghostDontReadStories")) applied += importBool(obj, editor, "ghostDontReadStories");
-            if (obj.has("ghostDontReadReactions")) applied += importBool(obj, editor, "ghostDontReadReactions");
-            if (obj.has("ghostDontSendTyping")) applied += importBool(obj, editor, "ghostDontSendTyping");
-            if (obj.has("ghostDontSendOnline")) applied += importBool(obj, editor, "ghostDontSendOnline");
-            if (obj.has("ghostDontSendScreenshot")) applied += importBool(obj, editor, "ghostDontSendScreenshot");
-            if (obj.has("ghostDontSendChannelViews")) applied += importBool(obj, editor, "ghostDontSendChannelViews");
-            if (obj.has("ghostSendSilentByDefault")) applied += importBool(obj, editor, "ghostSendSilentByDefault");
-            if (obj.has("ghostSendOfflineAfterSend")) applied += importBool(obj, editor, "ghostSendOfflineAfterSend");
-            if (obj.has("ghostMarkReadOnSend")) applied += importBool(obj, editor, "ghostMarkReadOnSend");
-            if (obj.has("ghostReadOnSendDelaySec")) applied += importInt(obj, editor, "ghostReadOnSendDelaySec", 1, 15);
-            if (obj.has("ghostStrictOfflineLock")) applied += importBool(obj, editor, "ghostStrictOfflineLock");
-            if (obj.has("ghostShowChatShortcut")) applied += importBool(obj, editor, "ghostShowChatShortcut");
-            if (obj.has("ghostHideIncomingPreview")) applied += importBool(obj, editor, "ghostHideIncomingPreview");
-            if (obj.has("ghostChatOverrides")) applied += importString(obj, editor, "ghostChatOverrides");
-            if (obj.has("deletedBubbleStyle")) applied += importInt(obj, editor, "deletedBubbleStyle", DELETED_BUBBLE_LABEL_ONLY, DELETED_BUBBLE_TRANSLUCENT);
-            if (obj.has("deletedBubbleTintColor")) applied += importIntRaw(obj, editor, "deletedBubbleTintColor");
-            if (obj.has("deletedBubbleTintAlpha")) applied += importInt(obj, editor, "deletedBubbleTintAlpha", 5, 45);
-            if (obj.has("deletedBubbleOpacity")) applied += importInt(obj, editor, "deletedBubbleOpacity", 40, 100);
-            if (obj.has("deletedLabelText")) applied += importString(obj, editor, "deletedLabelText");
-            if (obj.has("deletedLabelStyle")) applied += importInt(obj, editor, "deletedLabelStyle", DELETED_LABEL_TEXT_TIME, DELETED_LABEL_ICON_ONLY);
-            if (obj.has("deletedLabelColorize")) applied += importBool(obj, editor, "deletedLabelColorize");
             if (obj.has("fastChatTranslateEnabled")) applied += importBool(obj, editor, "fastChatTranslateEnabled");
             if (obj.has("fastTranslateEngine")) applied += importInt(obj, editor, "fastTranslateEngine", TRANSLATE_ENGINE_AUTO, TRANSLATE_ENGINE_FAST_ALT);
             if (obj.has("fastTranslateUnlockNoPremium")) applied += importBool(obj, editor, "fastTranslateUnlockNoPremium");
             if (obj.has("fastTranslateBatchSize")) applied += importInt(obj, editor, "fastTranslateBatchSize", 10, 50);
             if (obj.has("fastTranslateCacheEnabled")) applied += importBool(obj, editor, "fastTranslateCacheEnabled");
-            if (obj.has("saveDeletedMessages")) applied += importBool(obj, editor, "saveDeletedMessages");
-            if (obj.has("saveEditedMessages")) applied += importBool(obj, editor, "saveEditedMessages");
-            if (obj.has("keepDisappearingMedia")) applied += importBool(obj, editor, "keepDisappearingMedia");
             if (obj.has("allowScreenshots")) applied += importBool(obj, editor, "allowScreenshots");
             if (obj.has("bypassNoForwards")) applied += importBool(obj, editor, "bypassNoForwards");
             if (obj.has("profileV2Enabled")) applied += importBool(obj, editor, "profileV2Enabled");
@@ -3500,7 +2894,8 @@ public final class LagramConfig {
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = false;
-        materialExpressiveStyleEnabled = true;
+        materialExpressiveStyleEnabled = false;
+        pearlV4StyleEnabled = false;
         m3eDynamicWallpaperColor = false;
         wavyLoadingEnabled = true;
         wavyLoadingDownloads = true;
@@ -3561,6 +2956,8 @@ public final class LagramConfig {
         mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
         mainTabsShowBadge = true;
         mainTabsShowBottomFade = true;
+        mainTabsSearchOrb = true;
+        mainTabsSearchOrbLeft = false;
         mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
         mainTabsBarGlass = false;
         mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
@@ -3622,39 +3019,11 @@ public final class LagramConfig {
         showJoinDate = true;
         openArchiveOnPull = true;
         hapticsLevel = HAPTICS_NORMAL;
-        ghostModeEnabled = false;
-        ghostDontReadMessages = true;
-        ghostDontReadContents = false;
-        ghostDontReadStories = true;
-        ghostDontReadReactions = true;
-        ghostDontSendTyping = true;
-        ghostDontSendOnline = true;
-        ghostDontSendScreenshot = true;
-        ghostDontSendChannelViews = false;
-        ghostSendSilentByDefault = false;
-        ghostSendOfflineAfterSend = true;
-        ghostMarkReadOnSend = false;
-        ghostReadOnSendDelaySec = 3;
-        ghostStrictOfflineLock = true;
-        ghostShowChatShortcut = false;
-        ghostHideIncomingPreview = false;
-        ghostChatOverrides = "{}";
-        chatGhostOverridesMap.clear();
-        deletedBubbleStyle = DELETED_BUBBLE_TINTED;
-        deletedBubbleTintColor = 0xFFE53935;
-        deletedBubbleTintAlpha = 16;
-        deletedBubbleOpacity = 82;
-        deletedLabelText = "";
-        deletedLabelStyle = DELETED_LABEL_TEXT_TIME;
-        deletedLabelColorize = true;
         fastChatTranslateEnabled = true;
         fastTranslateEngine = TRANSLATE_ENGINE_AUTO;
         fastTranslateUnlockNoPremium = true;
         fastTranslateBatchSize = 30;
         fastTranslateCacheEnabled = true;
-        saveDeletedMessages = false;
-        saveEditedMessages = false;
-        keepDisappearingMedia = true;
         allowScreenshots = false;
         bypassNoForwards = false;
         profileV2Enabled = true;

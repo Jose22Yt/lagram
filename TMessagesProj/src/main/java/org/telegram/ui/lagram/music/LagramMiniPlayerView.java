@@ -120,7 +120,7 @@ public final class LagramMiniPlayerView extends FrameLayout {
     public void applyTheme(boolean dark, int accentColor) {
         this.dark = dark;
         this.accentColor = accentColor;
-        boolean pearl = !LagramConfig.isMaterialExpressiveEnabled();
+        boolean pearl = LagramConfig.isPearlV4DefaultStyle();
         pillBg.setStyle(dark, pearl, accentColor);
         int textColor = pillBg.contentColor(dark ? 0xFFF8FAFC : 0xFF0F172A);
         int subColor = ColorUtils.setAlphaComponent(textColor, 175);

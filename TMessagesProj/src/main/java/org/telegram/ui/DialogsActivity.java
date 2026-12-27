@@ -298,7 +298,66 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public static final int FILTER_TABS_HEIGHT = 36;
     public static final int SEARCH_TABS_HEIGHT = 36 + 7 + 7;
     public static final int SEARCH_FIELD_HEIGHT = 48;
-    private static final int IDLE_SEARCH_BAR_HEIGHT = 0;
+    private Boolean lastLagramPullToRevealEnabled;
+
+    private boolean isLagramTopPullToRevealEnabled() {
+        return hasMainTabs && isSupportSearch() && LagramConfig.isTopPullToRevealSearchEnabled();
+    }
+
+    private int getIdleSearchBarHeightDp() {
+        return isLagramTopPullToRevealEnabled() ? SEARCH_FIELD_HEIGHT : 0;
+    }
+
+    public void openLagramSearchFromBottomOrb() {
+        if (isFinished || !isSupportSearch() || fragmentSearchField == null || fragmentSearchFieldWatcher == null) {
+            return;
+        }
+        showSearch(true, false, true);
+        fragmentSearchFieldWatcher.toggleSearch(true);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!isFinished && searching && fragmentSearchField != null && fragmentSearchField.editText != null && fragmentSearchField.isAttachedToWindow()) {
+                fragmentSearchField.editText.requestFocus();
+                AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+            }
+        }, 90);
+    }
+
+    private void refreshLagramSearchBarMode() {
+        LagramConfig.ensureLoaded();
+        final boolean pullToReveal = isLagramTopPullToRevealEnabled();
+        if (lastLagramPullToRevealEnabled != null && lastLagramPullToRevealEnabled == pullToReveal) {
+            checkUi_searchFieldVisibility();
+            checkUi_itemSearchVisibility();
+            return;
+        }
+        lastLagramPullToRevealEnabled = pullToReveal;
+        final int maxScroll = getMaxScrollYOffset();
+        if (pullToReveal) {
+            // Start with top search pill hidden above the list (official Telegram pull-to-reveal)
+            if (scrollYOffset > -maxScroll) {
+                setScrollY(-maxScroll);
+            }
+        } else {
+            // Clamp away the removed 48dp idle search bar offset so there is zero dead gap
+            if (scrollYOffset < -maxScroll) {
+                setScrollY(-maxScroll);
+            }
+        }
+        checkUi_searchFieldVisibility();
+        checkUi_itemSearchVisibility();
+        updateFloatingButtonOffset();
+        if (viewPages != null) {
+            for (int i = 0; i < viewPages.length; i++) {
+                if (viewPages[i] != null && viewPages[i].listView != null) {
+                    viewPages[i].listView.requestLayout();
+                }
+            }
+        }
+        if (fragmentView != null) {
+            fragmentView.requestLayout();
+            fragmentView.invalidate();
+        }
+    }
 
     private static final int ANIMATOR_ID_SEARCH_VISIBLE = 1;
     private static final int ANIMATOR_ID_DONE_BUTTON_VISIBLE = 2;
@@ -510,7 +569,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
-    private org.telegram.ui.lagram.LagramHeaderSearchPillView lagramHeaderSearchPill;
     private BlurredBackgroundDrawable optionsItemBlurredBackground;
     private android.graphics.drawable.GradientDrawable optionsItemSolidCircleBackground;
     private final float[] optionsItemCornerRadii = new float[8];
@@ -883,7 +941,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 h += storiesHeight * (1f - searchAnimationProgress) * (1f - rightSlidingProgress) * (1f - progressToActionMode);
             }
             h += storiesOverscroll;
-            h += dp(IDLE_SEARCH_BAR_HEIGHT) * (1f - progressToActionMode) * (1f - searchAnimationProgress) * (1f - rightSlidingProgress);
+            h += dp(getIdleSearchBarHeightDp()) * (1f - progressToActionMode) * (1f - searchAnimationProgress) * (1f - rightSlidingProgress);
 
             return (int) h;
         }
@@ -1056,8 +1114,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             tabsYOffset = 0;
             storiesYOffset = 0;
             tabsYOffset -= Math.min(
-                dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + dp(IDLE_SEARCH_BAR_HEIGHT) + scrollYOffset,
-                progressToActionMode * (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + dp(IDLE_SEARCH_BAR_HEIGHT))
+                dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + dp(getIdleSearchBarHeightDp()) + scrollYOffset,
+                progressToActionMode * (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + dp(getIdleSearchBarHeightDp()))
             );
             storiesYOffset = tabsYOffset;
             if ((rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
@@ -1083,7 +1141,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (hasStories) {
                     addH += dp(DialogStoriesCell.HEIGHT_IN_DP);
                 }
-                addH += dp(IDLE_SEARCH_BAR_HEIGHT);
+                addH += dp(getIdleSearchBarHeightDp());
                 addH *= rightSlidingDialogContainer.openedProgress;
 
                 viewPages[0].setTranslationY(rightFragmentOffset - addH);
@@ -1177,7 +1235,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (hasStories) {
                             h += dp(DialogStoriesCell.HEIGHT_IN_DP);
                         }
-                        h += dp(IDLE_SEARCH_BAR_HEIGHT);
+                        h += dp(getIdleSearchBarHeightDp());
                     }
                     h += actionModeAdditionalHeight;
                     if (actionBarColorAnimator == null) {
@@ -1291,7 +1349,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (child == fragmentSearchField || child == searchTabsAndFiltersLayout || child == dialogStoriesCell) {
                     childTop = actionBar.getMeasuredHeight();
                     if (child != fragmentSearchField && child != dialogStoriesCell && child != searchTabsAndFiltersLayout) {
-                        childTop += dp(IDLE_SEARCH_BAR_HEIGHT);
+                        childTop += dp(getIdleSearchBarHeightDp());
                     }
                     //if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment() && (child == searchTabsView || child == filtersView)) {
                     //    childTop -= dp(SEARCH_FIELD_HEIGHT);
@@ -1316,7 +1374,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     childTop = 0;
                 } else if (child == topPanelLayout || child == topBubblesFadeView || child == filterTabsView) {
                     childTop += actionBar.getMeasuredHeight();
-                    childTop += dp(IDLE_SEARCH_BAR_HEIGHT);
+                    childTop += dp(getIdleSearchBarHeightDp());
                 } else if (dialogStoriesCell != null && dialogStoriesCell.getPremiumHint() == child) {
                     continue;
                 }
@@ -2087,7 +2145,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 t += dp(DialogStoriesCell.HEIGHT_IN_DP);
             }
             if (!actionModeFullyShowed) {
-                t += dp(IDLE_SEARCH_BAR_HEIGHT);
+                t += dp(getIdleSearchBarHeightDp());
             }
             additionalPadding = 0;
 
@@ -2870,7 +2928,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 .add(NotificationCenter.dialogsUnreadPollVotesCounterChanged)
                 .add(NotificationCenter.forceImportContactsStart)
                 .add(NotificationCenter.userEmojiStatusUpdated)
-                .add(NotificationCenter.currentUserPremiumStatusChanged);
+                .add(NotificationCenter.currentUserPremiumStatusChanged)
+                .add(NotificationCenter.callTabsVisibleToggled);
 
             observersGroup.addGlobal(NotificationCenter.didSetPasscode);
         }
@@ -3064,10 +3123,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (commentView != null) {
             commentView.onDestroy();
         }
-        if (lagramHeaderSearchPill != null) {
-            lagramHeaderSearchPill.cancelPressAnimation();
-            lagramHeaderSearchPill = null;
-        }
         if (optionsItemCornerMorphAnimator != null) {
             optionsItemCornerMorphAnimator.cancel();
             optionsItemCornerMorphAnimator = null;
@@ -3230,7 +3285,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         dialogsHintCell = null;
         communityPendingRequests = null;
         topPanelLayout = null;
-        lagramHeaderSearchPill = null;
         if (optionsItemCornerMorphAnimator != null) {
             optionsItemCornerMorphAnimator.cancel();
             optionsItemCornerMorphAnimator = null;
@@ -3472,32 +3526,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         useLagramHeaderPills = initialDialogsType == DIALOGS_TYPE_DEFAULT
                 && !onlySelect && searchString == null && folderId == 0 && communityId == 0;
-        if (useLagramHeaderPills) {
-            lagramHeaderSearchPill = new org.telegram.ui.lagram.LagramHeaderSearchPillView(context, resourceProvider);
-            lagramHeaderSearchPill.setOnClickListener(v -> {
-                lagramHeaderSearchPill.cancelPressAnimation();
-                showSearch(true, false, true);
-                fragmentSearchFieldWatcher.toggleSearch(true);
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (!isFinished && searching && fragmentSearchField != null && fragmentSearchField.editText != null && fragmentSearchField.isAttachedToWindow()) {
-                        fragmentSearchField.editText.requestFocus();
-                        AndroidUtilities.showKeyboard(fragmentSearchField.editText);
-                    }
-                }, 90);
-            });
-            menu.addView(lagramHeaderSearchPill, LayoutHelper.createLinear(
-                    LayoutHelper.WRAP_CONTENT,
-                    org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP,
-                    Gravity.CENTER_VERTICAL,
-                    4, 0, 2, 0
-            ));
-        }
 
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             if (useLagramHeaderPills) {
-                LinearLayout.LayoutParams optLp = LayoutHelper.createLinear(38, 36, Gravity.CENTER_VERTICAL, 1, 0, 4, 0);
+                LinearLayout.LayoutParams optLp = LayoutHelper.createLinear(36, 36, Gravity.CENTER_VERTICAL, 4, 0, 4, 0);
                 optionsItem.setLayoutParams(optLp);
                 optionsItem.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
                 optionsItem.setClipToOutline(true);
@@ -4292,13 +4326,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 }
                                 int canScrollDy = -(view.getTop() - pTop) + viewsH;
                                 if (!rightSlidingDialogContainer.hasFragment() && !(actionBar != null && actionBar.isActionModeShowed())) {
-                                    canScrollDy -= dp(IDLE_SEARCH_BAR_HEIGHT);
+                                    canScrollDy -= dp(getIdleSearchBarHeightDp());
                                 }
                                 if (hasStories && (viewPage.scroller.isRunning() || dialogStoriesCell.isExpanded()) && !rightSlidingDialogContainer.hasFragment() && !fixScrollYAfterArchiveOpened) {
                                     canScrollDy += dp(DialogStoriesCell.HEIGHT_IN_DP);
                                 }
                                 if ((viewPage.scroller.isRunning() || dialogStoriesCell.isExpanded()) && !rightSlidingDialogContainer.hasFragment() && !fixScrollYAfterArchiveOpened && !(actionBar != null && actionBar.isActionModeShowed())) {
-                                    canScrollDy += dp(IDLE_SEARCH_BAR_HEIGHT);
+                                    canScrollDy += dp(getIdleSearchBarHeightDp());
                                 }
                                 int positiveDy = Math.abs(dy);
                                 if (canScrollDy < positiveDy) {
@@ -4654,7 +4688,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (applyScrollY) {
                             int maxScrollYOffset = getMaxScrollYOffset();
                             if (!(filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && animatorFilterTabsVisible.getValue())) {
-                                maxScrollYOffset = dp(IDLE_SEARCH_BAR_HEIGHT);
+                                maxScrollYOffset = dp(getIdleSearchBarHeightDp());
                             }
                             if (newTranslation < -maxScrollYOffset) {
                                 newTranslation = -maxScrollYOffset;
@@ -5267,10 +5301,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     floatingButtonStories, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
         }
         if (useLagramHeaderPills) {
-            if (lagramHeaderSearchPill != null) {
-                lagramHeaderSearchPill.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(
-                        lagramHeaderSearchPill, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
-            }
             if (optionsItem != null) {
                 optionsItemBlurredBackground = iBlur3FactoryLiquidGlass.create(optionsItem, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
                 optionsItemBlurredBackground.setPadding(0);
@@ -5840,8 +5870,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     return false;
                 }
 
-                if (IDLE_SEARCH_BAR_HEIGHT > 0 && actionBarHeightNoSearch < scrollY && scrollY < actionBarHeight) {
-                    int h = dp(IDLE_SEARCH_BAR_HEIGHT);
+                if (getIdleSearchBarHeightDp() > 0 && actionBarHeightNoSearch < scrollY && scrollY < actionBarHeight) {
+                    int h = dp(getIdleSearchBarHeightDp());
                     int s = scrollY - actionBarHeightNoSearch;
                     if (s < h / 2) {
                         viewPage.scroller.smoothScrollBy(-s);
@@ -5879,9 +5909,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private int getMaxScrollYOffset() {
         if (hasStories) {
-            return dp(DialogStoriesCell.HEIGHT_IN_DP) + dp(IDLE_SEARCH_BAR_HEIGHT);
+            return dp(DialogStoriesCell.HEIGHT_IN_DP) + dp(getIdleSearchBarHeightDp());
         } else {
-            return dp(IDLE_SEARCH_BAR_HEIGHT);
+            return dp(getIdleSearchBarHeightDp());
         }
     }
 
@@ -7230,6 +7260,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        refreshLagramSearchBarMode();
         if (filterTabsView != null) {
             LagramConfig.ensureLoaded();
             final int fHash = (LagramConfig.folderTabsStyle & 7)
@@ -7246,7 +7277,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     | ((LagramConfig.folderTabsPillShape & 0x3) << 20)
                     | ((LagramConfig.folderTabsCounterHarmony & 0x3) << 22)
                     | (LagramConfig.folderTabsIdleCounterAccent ? (1 << 24) : 0)
-                    | (LagramConfig.isMaterialExpressiveEnabled() ? (1 << 25) : 0);
+                    | (LagramConfig.isMaterialExpressiveEnabled() ? (1 << 25) : 0)
+                    | (LagramConfig.isPearlV4DefaultStyle() ? (1 << 26) : 0);
             if (lastLagramFolderConfigHash != Integer.MIN_VALUE && lastLagramFolderConfigHash != fHash) {
                 updateFilterTabs(true, false);
             } else {
@@ -7459,7 +7491,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE ? filterTabsView.getMeasuredHeight() : 0) +
                     (topPanelLayout != null ? topPanelLayout.getHeight() : 0) +
                     (dialogStoriesCell != null && dialogStoriesCellVisible ? (int) ((1f - dialogStoriesCell.getCollapsedProgress()) * dp(DialogStoriesCell.HEIGHT_IN_DP)) : 0) +
-                    (dp(IDLE_SEARCH_BAR_HEIGHT))
+                    (dp(getIdleSearchBarHeightDp()))
                 );
             }
 
@@ -7863,7 +7895,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchViewPager != null) {
                 animators.add(ObjectAnimator.ofFloat(searchViewPager, View.ALPHA, show ? 1.0f : 0.0f));
                 if (hasStories) {
-                    float translationY = dp(DialogStoriesCell.HEIGHT_IN_DP) + scrollYOffset + dp(IDLE_SEARCH_BAR_HEIGHT);
+                    float translationY = dp(DialogStoriesCell.HEIGHT_IN_DP) + scrollYOffset + dp(getIdleSearchBarHeightDp());
                     animators.add(ObjectAnimator.ofFloat(searchViewPager, SEARCH_TRANSLATION_Y, show ? translationY : 0, show ? 0 : translationY));
                 }
                 if (!budget) {
@@ -9349,7 +9381,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 viewPages[i].listView.cancelClickRunnables(true);
             }
         }
-        translateListHeight = Math.max(0, dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + IDLE_SEARCH_BAR_HEIGHT) + scrollYOffset);
+        translateListHeight = Math.max(0, dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchBarHeightDp()) + scrollYOffset);
         float finalTranslateListHeight = translateListHeight;
         actionBarColorAnimator = ValueAnimator.ofFloat(progressToActionMode, 0);
         actionBarColorAnimator.addUpdateListener(valueAnimator -> {
@@ -9375,7 +9407,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 invalidateScrollY = true;
                 fixScrollYAfterArchiveOpened = true;
                 fragmentView.invalidate();
-                scrollAdditionalOffset = -(dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + IDLE_SEARCH_BAR_HEIGHT) - finalTranslateListHeight);
+                scrollAdditionalOffset = -(dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchBarHeightDp()) - finalTranslateListHeight);
                 viewPages[0].setTranslationY(0);
                 for (int i = 0; i < viewPages.length; i++) {
                     if (viewPages[i] != null) {
@@ -10515,7 +10547,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[i].listView.cancelClickRunnables(true);
                 }
             }
-            translateListHeight = Math.max(0, dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + IDLE_SEARCH_BAR_HEIGHT) + scrollYOffset);
+            translateListHeight = Math.max(0, dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchBarHeightDp()) + scrollYOffset);
             if (translateListHeight != 0) {
                 actionModeAdditionalHeight = (int) translateListHeight;
                 fragmentView.requestLayout();
@@ -10542,7 +10574,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarColorAnimator = null;
                     actionModeAdditionalHeight = 0;
                     actionModeFullyShowed = true;
-                    scrollAdditionalOffset = dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + IDLE_SEARCH_BAR_HEIGHT) - finalTranslateListHeight;
+                    scrollAdditionalOffset = dp((hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchBarHeightDp()) - finalTranslateListHeight;
                     viewPages[0].setTranslationY(0);
                     for (int i = 0; i < viewPages.length; i++) {
                         if (viewPages[i] != null) {
@@ -10973,6 +11005,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.callTabsVisibleToggled) {
+            refreshLagramSearchBarMode();
+            return;
+        }
         if (id == NotificationCenter.dialogsNeedReload) {
             if (viewPages == null || dialogsListFrozen) {
                 return;
@@ -13100,7 +13136,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             hasStories = newVisibility;
             dialogStoriesCell.setVisibility((hasStories || hasOnlySlefStories) && !isInPreviewMode() ? View.VISIBLE : View.GONE);
             if (!newVisibility) {
-                setScrollY(0);
+                setScrollY(-getMaxScrollYOffset());
             } else {
                 scrollAdditionalOffset = -dp(DialogStoriesCell.HEIGHT_IN_DP);
                 setScrollY(-getMaxScrollYOffset());
@@ -14272,12 +14308,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
+        final boolean pullToReveal = isLagramTopPullToRevealEnabled();
+        final int maxScrollWithoutSearch = getMaxScrollYOffsetWithoutSearch();
+        final float alphaByScrollOffset = pullToReveal
+                ? (1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / dp(SEARCH_FIELD_HEIGHT), 0, 1))
+                : 0f;
+
         final float actionModeVisible = Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
 
         final float factor0 = isSupportSearch() ? 1 : 0;
         final float factor1 = (1f - actionModeVisible) * (1f - animatorDoneButtonVisible.getFloatValue());
-        final float factor2 = searchFieldVisible;
+        final float factor2 = Math.max(searchFieldVisible, alphaByScrollOffset * (1f - getRightSlidingProgress()));
 
         final float alpha = factor0 * factor1 * factor2;
 
@@ -14296,20 +14338,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (optionsItemSolidCircleBackground == null) {
             return;
         }
-        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            final float fullR = dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP) * 0.5f;
-            for (int i = 0; i < 8; i++) {
-                optionsItemCornerRadii[i] = fullR;
-            }
-        } else {
-            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                    optionsItemCornerRadii,
-                    dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.PILL_HEIGHT_DP),
-                    false,
-                    true,
-                    morph,
-                    dp(org.telegram.ui.lagram.LagramHeaderSearchPillView.CONNECTED_INNER_RADIUS_DP)
-            );
+        final float fullR = dp(36) * 0.5f;
+        final float targetR = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                ? lerp(fullR, dp(12), morph)
+                : fullR;
+        for (int i = 0; i < 8; i++) {
+            optionsItemCornerRadii[i] = targetR;
         }
         optionsItemSolidCircleBackground.setCornerRadii(optionsItemCornerRadii);
     }
@@ -14352,9 +14386,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateLagramHeaderPillsStyle() {
-        if (lagramHeaderSearchPill != null) {
-            lagramHeaderSearchPill.updateColors();
-        }
         if (useLagramHeaderPills && optionsItem != null) {
             final boolean isDark = resourceProvider != null
                     ? resourceProvider.isDark()
@@ -14376,7 +14407,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             : Theme.getColor(Theme.key_actionBarDefaultIcon, resourceProvider));
             final float optScale = 1f;
             final int styleKey = bgColor ^ (fillColor * 31) ^ (iconColor * 17) ^ (Math.round(optScale * 1000f) * 13) ^ (isM3 ? 0xA5A5 : (isPearl ? 0x5A5A : 0x3C3C));
-            final boolean expectedBgAttached = isPearl ? (optionsItemBlurredBackground != null ? optionsItem.getBackground() == optionsItemBlurredBackground : (optionsItem.getBackground() != null && optionsItem.getBackground() != optionsItemSolidCircleBackground)) : (optionsItem.getBackground() == optionsItemSolidCircleBackground);
+            final boolean isTelegramDefault = !isM3 && !isPearl;
+            final boolean expectedBgAttached = isTelegramDefault
+                    ? (optionsItem.getBackground() == null)
+                    : (isPearl
+                            ? (optionsItemBlurredBackground != null ? optionsItem.getBackground() == optionsItemBlurredBackground : (optionsItem.getBackground() != null && optionsItem.getBackground() != optionsItemSolidCircleBackground))
+                            : (optionsItem.getBackground() == optionsItemSolidCircleBackground));
             if (optionsStyledOnce
                     && expectedBgAttached
                     && isDark == lastOptionsDark
@@ -14388,38 +14424,45 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             lastOptionsGlassMode = 0;
             lastOptionsDark = isDark;
             lastOptionsBgColor = styleKey;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (optionsItem.getForeground() == null || darkChanged)) {
-                optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), Theme.RIPPLE_MASK_ALL));
-            }
-            if (optionsItemSolidCircleBackground == null) {
-                optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
-                optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-            }
-            optionsItemSolidCircleBackground.setColor(fillColor);
-            optionsItemSolidCircleBackground.setStroke(Math.max(1, dp(1f)), m3.hairlineColor(isDark));
-            applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
-            if (isPearl && optionsItemBlurredBackground != null) {
-                optionsItemBlurredBackground.updateColors();
-                optionsItem.setBackground(optionsItemBlurredBackground);
-            } else if (isPearl) {
-                final boolean pearlDark = isDark;
-                optionsItem.setBackground(new android.graphics.drawable.Drawable() {
-                    @Override
-                    public void draw(@NonNull Canvas canvas) {
-                        final android.graphics.Rect b = getBounds();
-                        if (b.isEmpty()) return;
-                        final float r = Math.min(b.width(), b.height()) * 0.5f;
-                        AndroidUtilities.rectTmp.set(b);
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
-                                null, canvas, AndroidUtilities.rectTmp, r,
-                                org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, pearlDark, 255);
-                    }
-                    @Override public void setAlpha(int alpha) {}
-                    @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {}
-                    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-                });
-            } else if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
-                optionsItem.setBackground(optionsItemSolidCircleBackground);
+            if (isTelegramDefault) {
+                optionsItem.setBackground(null);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (optionsItem.getForeground() == null || darkChanged)) {
+                    optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), Theme.RIPPLE_MASK_CIRCLE_AUTO));
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && (optionsItem.getForeground() == null || darkChanged)) {
+                    optionsItem.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarDefaultSelector), Theme.RIPPLE_MASK_ALL));
+                }
+                if (optionsItemSolidCircleBackground == null) {
+                    optionsItemSolidCircleBackground = new android.graphics.drawable.GradientDrawable();
+                    optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                }
+                optionsItemSolidCircleBackground.setColor(fillColor);
+                optionsItemSolidCircleBackground.setStroke(isM3 ? Math.max(1, dp(1f)) : 0, isM3 ? m3.hairlineColor(isDark) : 0);
+                applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
+                if (isPearl && optionsItemBlurredBackground != null) {
+                    optionsItemBlurredBackground.updateColors();
+                    optionsItem.setBackground(optionsItemBlurredBackground);
+                } else if (isPearl) {
+                    final boolean pearlDark = isDark;
+                    optionsItem.setBackground(new android.graphics.drawable.Drawable() {
+                        @Override
+                        public void draw(@NonNull Canvas canvas) {
+                            final android.graphics.Rect b = getBounds();
+                            if (b.isEmpty()) return;
+                            final float r = Math.min(b.width(), b.height()) * 0.5f;
+                            AndroidUtilities.rectTmp.set(b);
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(
+                                    null, canvas, AndroidUtilities.rectTmp, r,
+                                    org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, pearlDark, 255);
+                        }
+                        @Override public void setAlpha(int alpha) {}
+                        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {}
+                        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                    });
+                } else if (optionsItem.getBackground() != optionsItemSolidCircleBackground) {
+                    optionsItem.setBackground(optionsItemSolidCircleBackground);
+                }
             }
             optionsItem.setIconColor(iconColor);
             if (optionsItem.getIconView() != null) {
@@ -14495,38 +14538,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemSearchVisibility() {
+        if (hasMainTabs && LagramConfig.mainTabsSearchOrb) {
+            if (searchItem != null) {
+                if (searchItem.getVisibility() != View.GONE) {
+                    searchItem.setVisibility(View.GONE);
+                }
+                if (searchItem.getAlpha() != 0f) {
+                    searchItem.setAlpha(0f);
+                }
+            }
+            if (dialogStoriesCell != null) {
+                dialogStoriesCell.invalidate();
+            }
+            return;
+        }
         final float factor0 = isSupportSearch() ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
-        if (lagramHeaderSearchPill != null) {
-            if (searchItem != null && searchItem.getVisibility() != View.GONE) {
-                searchItem.setVisibility(View.GONE);
-            }
-            final boolean visible = factor > 0.01f;
-            if (!visible && lagramHeaderSearchPill.isPressedDown()) {
-                lagramHeaderSearchPill.cancelPressAnimation();
-            }
-            if (lagramHeaderSearchPill.getAlpha() != factor) {
-                lagramHeaderSearchPill.setAlpha(factor);
-            }
-            if (!(factor >= 0.999f && lagramHeaderSearchPill.isPressedDown())) {
-                final float pillScale = lerp(0.86f, 1f, factor);
-                if (lagramHeaderSearchPill.getScaleX() != pillScale) {
-                    lagramHeaderSearchPill.setScaleX(pillScale);
-                }
-                if (lagramHeaderSearchPill.getScaleY() != pillScale) {
-                    lagramHeaderSearchPill.setScaleY(pillScale);
-                }
-            }
-            final int targetVis = visible ? View.VISIBLE : View.GONE;
-            if (lagramHeaderSearchPill.getVisibility() != targetVis) {
-                lagramHeaderSearchPill.setVisibility(targetVis);
-            }
-        } else {
-            FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
-        }
+        FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
         if (dialogStoriesCell != null) {
             dialogStoriesCell.invalidate();
         }
@@ -14608,7 +14639,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final int mainTabTop = mainTabBottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);
 
             final int actionBarHeight = actionBar.getMeasuredHeight()
-                + dp(IDLE_SEARCH_BAR_HEIGHT)
+                + dp(getIdleSearchBarHeightDp())
                 + dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)
                 + (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE ? filterTabsView.getMeasuredHeight() : 0)
                 + (topPanelLayout != null && topPanelLayout.getVisibility() == View.VISIBLE ? topPanelLayout.getSumHeightOfAllVisibleChild() : 0)

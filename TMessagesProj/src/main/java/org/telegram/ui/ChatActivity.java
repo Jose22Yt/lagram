@@ -474,7 +474,6 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem topicsPanelItem;
     private TopicsSidePanel topicsPanel;
     private ActionBarMenuItem.Item translateItem;
-    private ActionBarMenuItem ghostShortcutItem;
     private ActionBarMenuItem searchIconItem;
     private ActionBarMenu.LazyItem audioCallIconItem;
     private boolean searchItemVisible;
@@ -1304,7 +1303,6 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_EDIT_PRICE = 107;
     public final static int OPTION_GIFT = 108;
     public final static int OPTION_EDIT_TODO = 109;
-    public final static int OPTION_EDIT_HISTORY = 919;
     public final static int OPTION_DELETE_LOCAL_FILE = 920;
     public final static int OPTION_ADD_TO_TODO = 110;
 
@@ -1760,7 +1758,6 @@ public class ChatActivity extends BaseFragment implements
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
-    private final static int lagram_ghost_menu = 76;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -3482,9 +3479,6 @@ public class ChatActivity extends BaseFragment implements
             messageFocus.reset();
             messageFocus.focusLayout = null;
         }
-        if (org.telegram.messenger.LagramConfig.activeChatDialogId == dialog_id) {
-            org.telegram.messenger.LagramConfig.setActiveChatDialogId(0L);
-        }
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         super.onFragmentDestroy();
@@ -4220,8 +4214,6 @@ public class ChatActivity extends BaseFragment implements
                     tc.toggleTranslatingDialog(getDialogId());
                     updateTopPanel(true);
                     updateTranslateItemVisibility();
-                } else if (id == lagram_ghost_menu) {
-                    openLagramChatGhostSheet();
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -4510,9 +4502,6 @@ public class ChatActivity extends BaseFragment implements
                 lagramQuickCallItem.setContentDescription(LocaleController.getString(R.string.Call));
                 lagramQuickCallItem.setVisibility(org.telegram.messenger.LagramConfig.chatHeaderQuickCall ? View.VISIBLE : View.GONE);
             }
-            ghostShortcutItem = menu.addItem(lagram_ghost_menu, R.drawable.msg_secret);
-            ghostShortcutItem.setContentDescription("Modo Fantasma");
-            updateGhostShortcutVisual();
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
@@ -4642,7 +4631,6 @@ public class ChatActivity extends BaseFragment implements
             }
             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
             updateTranslateItemVisibility();
-            headerItem.lazilyAddSubItem(lagram_ghost_menu, R.drawable.msg_secret, "Modo Fantasma");
             if (currentChat != null && !currentChat.creator && !ChatObject.hasAdminRights(currentChat)) {
                 headerItem.lazilyAddSubItem(report, R.drawable.msg_report, LocaleController.getString(R.string.ReportChat));
             }
@@ -12151,52 +12139,6 @@ public class ChatActivity extends BaseFragment implements
         searchItem.setSearchFieldHint(null);
         searchItem.clearSearchText();
         getMediaDataController().searchMessagesInChat(searchingQuery = "", dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction);
-    }
-
-    private void updateGhostShortcutVisual() {
-        if (ghostShortcutItem == null) {
-            return;
-        }
-        final boolean show = org.telegram.messenger.LagramConfig.ghostShowChatShortcut && !inPreviewMode;
-        ghostShortcutItem.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (!show) {
-            return;
-        }
-        final long did = getDialogId();
-        final boolean active = org.telegram.messenger.LagramConfig.isGhostActiveForDialog(did);
-        final boolean custom = org.telegram.messenger.LagramConfig.hasChatGhostOverride(did);
-        ghostShortcutItem.setAlpha(active ? 1.0f : 0.55f);
-        if (ghostShortcutItem.getIconView() != null) {
-            if (custom && active) {
-                ghostShortcutItem.getIconView().setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF4CAF50, android.graphics.PorterDuff.Mode.MULTIPLY));
-            } else if (active) {
-                ghostShortcutItem.getIconView().setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF64B5F6, android.graphics.PorterDuff.Mode.MULTIPLY));
-            } else {
-                ghostShortcutItem.getIconView().clearColorFilter();
-            }
-        }
-    }
-
-    private void openLagramChatGhostSheet() {
-        if (getParentActivity() == null) {
-            return;
-        }
-        CharSequence title = avatarContainer != null && avatarContainer.getTitleTextView() != null
-                ? avatarContainer.getTitleTextView().getText()
-                : "";
-        final long did = getDialogId();
-        showDialog(new org.telegram.ui.lagram.LagramChatGhostSheet(
-                ChatActivity.this,
-                did,
-                title,
-                this::updateGhostShortcutVisual,
-                () -> {
-                    TLRPC.Dialog dialog = getMessagesController().getDialog(did);
-                    if (dialog != null && dialog.top_message > 0) {
-                        getMessagesController().markDialogAsRead(did, dialog.top_message, dialog.top_message, dialog.last_message_date, false, threadMessageId, 0, true, 0);
-                    }
-                }
-        ));
     }
 
     private void updateTranslateItemVisibility() {
@@ -31672,8 +31614,6 @@ public class ChatActivity extends BaseFragment implements
         super.onResume();
         applyLagramChatHeader();
         registerLagramScreenshotCallback();
-        org.telegram.messenger.LagramConfig.setActiveChatDialogId(dialog_id);
-        updateGhostShortcutVisual();
         checkShowBlur(false);
         final int curGlassGen = GlassEngine.getGlassSettingsGenerationId();
         final int curTuningVer = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
@@ -31959,9 +31899,6 @@ public class ChatActivity extends BaseFragment implements
         }
         long replyId = threadMessageId;
         getMessagesController().markDialogAsReadNow(dialog_id, replyId);
-        if (org.telegram.messenger.LagramConfig.activeChatDialogId == dialog_id) {
-            org.telegram.messenger.LagramConfig.setActiveChatDialogId(0L);
-        }
         final boolean keepVoiceRecording = keepVoiceRecordingOnPause && saveVoiceRecordingForRestore();
         keepVoiceRecordingOnPause = false;
         if (keepVoiceRecording) {
@@ -35973,32 +35910,6 @@ public class ChatActivity extends BaseFragment implements
                 DialogsActivity fragment = new DialogsActivity(args);
                 fragment.setDelegate(this);
                 presentFragment(fragment);
-                break;
-            }
-            case OPTION_EDIT_HISTORY: {
-                if (selectedObject != null && getParentActivity() != null) {
-                    org.telegram.messenger.LagramMessageHistoryDb.getEditHistoryAsync(
-                            currentAccount, selectedObject.getDialogId(), selectedObject.getId(), entries -> {
-                        // The chat may have closed while SQLite was reading the history.
-                        if (isFinished || isFinishing() || isPaused() || getParentActivity() == null) return;
-                        StringBuilder sb = new StringBuilder();
-                        if (entries.isEmpty()) {
-                            sb.append(LocaleController.getString(R.string.LagramEditHistoryEmpty));
-                        } else {
-                            for (int idx = 0; idx < entries.size(); idx++) {
-                                org.telegram.messenger.LagramMessageHistoryDb.EditEntry entry = entries.get(idx);
-                                if (idx > 0) sb.append("\n\n");
-                                sb.append("[").append(LocaleController.formatDateTime(entry.date, true)).append("]\n");
-                                sb.append(entry.text);
-                            }
-                        }
-                        showDialog(new AlertDialog.Builder(getParentActivity(), themeDelegate)
-                                .setTitle(LocaleController.getString(R.string.LagramEditHistoryTitle))
-                                .setMessage(sb.toString())
-                                .setPositiveButton(LocaleController.getString(R.string.OK), null)
-                                .create());
-                    });
-                }
                 break;
             }
             case OPTION_COPY: {
@@ -48727,11 +48638,6 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Copy));
                     options.add(OPTION_COPY);
                     icons.add(R.drawable.msg_copy);
-                }
-                if (org.telegram.messenger.LagramConfig.saveEditedMessages && selectedObject != null && org.telegram.messenger.LagramMessageHistoryDb.hasEditHistory(currentAccount, selectedObject.getDialogId(), selectedObject.getId())) {
-                    items.add(LocaleController.getString(R.string.LagramEditHistoryMenu));
-                    options.add(OPTION_EDIT_HISTORY);
-                    icons.add(R.drawable.msg_log);
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && currentChat != null && primaryMessage != null && (currentChat.has_link || primaryMessage.hasReplies()) && currentChat.megagroup && primaryMessage.canViewThread()) {
                     if (primaryMessage.hasReplies()) {

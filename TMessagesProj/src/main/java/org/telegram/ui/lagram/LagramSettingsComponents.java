@@ -668,8 +668,10 @@ public final class LagramSettingsComponents {
 
                     bgPaint.setColor(bgColor);
                     canvas.drawPath(pillPath, bgPaint);
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorderRadii(
-                            canvas, rect, pillRadii, isDark, 255);
+                    if (isM3) {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorderRadii(
+                                canvas, rect, pillRadii, isDark, 255);
+                    }
                 }
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
@@ -1962,12 +1964,21 @@ public final class LagramSettingsComponents {
         private final Theme.ResourcesProvider resourcesProvider;
         private final FrameLayout stage;
         private final View fadeStrip;
+        private final android.view.ViewGroup previewDockRow;
         private final MainTabsLayout capsuleRow;
         private final BlurredBackgroundDrawable glassBarBackground;
         private android.graphics.drawable.Drawable solidBarBackground;
         private int lastSolidBgColor;
         private int lastSolidStrokeColor;
         private boolean lastSolidDark;
+        private final FrameLayout searchOrbPreview;
+        private final ImageView searchOrbPreviewIcon;
+        private final BlurredBackgroundDrawable searchOrbGlassBackground;
+        private android.graphics.drawable.Drawable searchOrbSolidBackground;
+        private int lastOrbSolidBgColor;
+        private int lastOrbSolidStrokeColor;
+        private int lastOrbIconColor;
+        private boolean lastOrbSolidDark;
         private final GlassTabView chatsTab;
         private final GlassTabView newsTab;
         private final GlassTabView contactsTab;
@@ -2033,7 +2044,79 @@ public final class LagramSettingsComponents {
                     draggingTab.setTranslationZ(dp(8));
                 }
             });
-            stage.addView(capsuleRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
+            searchOrbPreview = new FrameLayout(context);
+            searchOrbPreview.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            searchOrbPreview.setClipToOutline(true);
+            searchOrbPreviewIcon = new ImageView(context);
+            searchOrbPreviewIcon.setScaleType(ImageView.ScaleType.CENTER);
+            searchOrbPreviewIcon.setImageResource(R.drawable.outline_header_search);
+            searchOrbPreview.addView(searchOrbPreviewIcon, LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+            searchOrbGlassBackground = glassFactory.create(searchOrbPreview, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
+            searchOrbGlassBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+            searchOrbGlassBackground.setPadding(0);
+            searchOrbPreview.setBackground(searchOrbGlassBackground);
+
+            previewDockRow = new android.view.ViewGroup(context) {
+                @Override
+                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    final int parentW = MeasureSpec.getSize(widthMeasureSpec);
+                    final int dockH = dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+                    final int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                    final boolean showOrb = searchOrbPreview.getVisibility() != GONE;
+                    if (showOrb) {
+                        final int orbSize = dp(DialogsActivity.MAIN_TABS_HEIGHT);
+                        final int sideSafe = dp(6);
+                        final int visualGap = dp(8);
+                        searchOrbPreview.measure(
+                                MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY),
+                                MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY)
+                        );
+                        final int maxVisibleBarW = Math.max(dp(112), parentW - sideSafe * 2 - orbSize - visualGap);
+                        final int maxOuterBarW = maxVisibleBarW + inset * 2;
+                        capsuleRow.measure(
+                                MeasureSpec.makeMeasureSpec(maxOuterBarW, MeasureSpec.AT_MOST),
+                                MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
+                        );
+                    } else {
+                        capsuleRow.measure(
+                                MeasureSpec.makeMeasureSpec(parentW, MeasureSpec.AT_MOST),
+                                MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
+                        );
+                    }
+                    setMeasuredDimension(parentW, dockH);
+                }
+
+                @Override
+                protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                    final int parentW = r - l;
+                    final int dockH = b - t;
+                    final int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                    final int barOuterW = capsuleRow.getMeasuredWidth();
+                    final boolean showOrb = searchOrbPreview.getVisibility() != GONE;
+                    if (!showOrb) {
+                        final int barLeft = (parentW - barOuterW) / 2;
+                        capsuleRow.layout(barLeft, 0, barLeft + barOuterW, dockH);
+                        return;
+                    }
+                    final int orbSize = searchOrbPreview.getMeasuredWidth();
+                    final int visualGap = dp(8);
+                    final int sideSafe = dp(6);
+                    final int barVisibleW = Math.max(0, barOuterW - inset * 2);
+                    final int totalVisibleW = barVisibleW + visualGap + orbSize;
+                    final int startVisX = Math.max(sideSafe, (parentW - totalVisibleW) / 2);
+                    final boolean orbLeft = LagramConfig.mainTabsSearchOrbLeft;
+                    final int barVisLeft = orbLeft ? (startVisX + orbSize + visualGap) : startVisX;
+                    final int orbVisLeft = orbLeft ? startVisX : (barVisLeft + barVisibleW + visualGap);
+                    capsuleRow.layout(barVisLeft - inset, 0, barVisLeft - inset + barOuterW, dockH);
+                    final int orbTop = (dockH - orbSize) / 2;
+                    searchOrbPreview.layout(orbVisLeft, orbTop, orbVisLeft + orbSize, orbTop + orbSize);
+                }
+            };
+            previewDockRow.setClipChildren(false);
+            previewDockRow.setClipToPadding(false);
+            previewDockRow.addView(capsuleRow);
+            previewDockRow.addView(searchOrbPreview);
+            stage.addView(previewDockRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                     DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
             chatsTab = addTab(GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats));
@@ -2081,8 +2164,8 @@ public final class LagramSettingsComponents {
         }
 
         private GlassTabView findVisibleTabAt(float cellX, float cellY) {
-            float localX = cellX - stage.getLeft() - capsuleRow.getLeft();
-            float localY = cellY - stage.getTop() - capsuleRow.getTop();
+            float localX = cellX - stage.getLeft() - previewDockRow.getLeft() - capsuleRow.getLeft();
+            float localY = cellY - stage.getTop() - previewDockRow.getTop() - capsuleRow.getTop();
             if (localY < 0 || localY > capsuleRow.getHeight()) {
                 return null;
             }
@@ -2348,12 +2431,14 @@ public final class LagramSettingsComponents {
                 if (capsuleRow.getBackground() != solidBarBackground) {
                     capsuleRow.setBackground(solidBarBackground);
                 }
+                updatePreviewSearchOrbBackground();
                 return;
             }
             if (LagramConfig.mainTabsBarGlass) {
                 if (capsuleRow.getBackground() != glassBarBackground) {
                     capsuleRow.setBackground(glassBarBackground);
                 }
+                updatePreviewSearchOrbBackground();
                 return;
             }
             final boolean isDark = Theme.isCurrentThemeDark();
@@ -2370,6 +2455,60 @@ public final class LagramSettingsComponents {
                 solidBarBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
             }
             capsuleRow.setBackground(solidBarBackground);
+            updatePreviewSearchOrbBackground();
+        }
+
+        private void updatePreviewSearchOrbBackground() {
+            final boolean isDark = Theme.isCurrentThemeDark();
+            final int iconColor;
+            if (LagramConfig.isMaterialExpressiveEnabled()) {
+                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                final int m3Bg = m3.surfaceContainerHigh(isDark);
+                final int m3Stroke = m3.outlineVariant(isDark);
+                iconColor = m3.onSurfaceVariant(isDark);
+                if (searchOrbSolidBackground == null || lastOrbSolidBgColor != m3Bg || lastOrbSolidStrokeColor != m3Stroke || lastOrbSolidDark != isDark) {
+                    lastOrbSolidBgColor = m3Bg;
+                    lastOrbSolidStrokeColor = m3Stroke;
+                    lastOrbSolidDark = isDark;
+                    GradientDrawable gd = new GradientDrawable();
+                    gd.setShape(GradientDrawable.OVAL);
+                    gd.setColor(m3Bg);
+                    gd.setStroke(Math.max(1, dp(1)), m3Stroke);
+                    searchOrbSolidBackground = gd;
+                }
+                if (searchOrbPreview.getBackground() != searchOrbSolidBackground) {
+                    searchOrbPreview.setBackground(searchOrbSolidBackground);
+                }
+            } else if (LagramConfig.mainTabsBarGlass) {
+                iconColor = LagramConfig.isPearlV4DefaultStyle()
+                        ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
+                        : Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
+                if (searchOrbPreview.getBackground() != searchOrbGlassBackground) {
+                    searchOrbPreview.setBackground(searchOrbGlassBackground);
+                }
+            } else {
+                final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                final int stroke = isDark ? 0x18FFFFFF : 0x160F172A;
+                iconColor = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
+                if (searchOrbSolidBackground == null || lastOrbSolidBgColor != bg || lastOrbSolidStrokeColor != stroke || lastOrbSolidDark != isDark) {
+                    lastOrbSolidBgColor = bg;
+                    lastOrbSolidStrokeColor = stroke;
+                    lastOrbSolidDark = isDark;
+                    GradientDrawable gd = new GradientDrawable();
+                    gd.setShape(GradientDrawable.OVAL);
+                    gd.setColor(bg);
+                    gd.setStroke(dp(1), stroke);
+                    searchOrbSolidBackground = gd;
+                }
+                if (searchOrbPreview.getBackground() != searchOrbSolidBackground) {
+                    searchOrbPreview.setBackground(searchOrbSolidBackground);
+                }
+            }
+            if (lastOrbIconColor != iconColor) {
+                lastOrbIconColor = iconColor;
+                searchOrbPreviewIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(iconColor, android.graphics.PorterDuff.Mode.MULTIPLY));
+            }
         }
 
         public void rebuildPreview() {
@@ -2398,7 +2537,9 @@ public final class LagramSettingsComponents {
             final int pillStyle = LagramConfig.mainTabsPillStyle;
             final boolean pillGlass = LagramConfig.mainTabsPillGlass;
             final boolean pillAccentTint = LagramConfig.mainTabsPillAccentTint;
-            final boolean dense = visibleCount >= 6;
+            final boolean showSearchOrb = LagramConfig.mainTabsSearchOrb;
+            searchOrbPreview.setVisibility(showSearchOrb ? VISIBLE : GONE);
+            final boolean dense = visibleCount >= 6 || (showSearchOrb && visibleCount >= 5);
             for (int i = 0; i < capsuleRow.getChildCount(); i++) {
                 View child = capsuleRow.getChildAt(i);
                 if (child instanceof GlassTabView) {
@@ -2406,9 +2547,10 @@ public final class LagramSettingsComponents {
                 }
             }
             updatePreviewBarBackground();
-            capsuleRow.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint);
-            capsuleRow.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode));
+            capsuleRow.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint, showSearchOrb);
+            capsuleRow.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode, showSearchOrb));
             capsuleRow.requestLayout();
+            previewDockRow.requestLayout();
             updateUnreadCount();
         }
 

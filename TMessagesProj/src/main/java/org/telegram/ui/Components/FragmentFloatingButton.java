@@ -265,16 +265,6 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     @Override
     protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !isPearl && getWidth() > 0 && getHeight() > 0) {
-            org.telegram.messenger.AndroidUtilities.rectTmp.set(0f, 0f, getWidth(), getHeight());
-            final boolean dark = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final float r = Math.min(getWidth(), getHeight()) * 0.5f;
-            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
-                    canvas, org.telegram.messenger.AndroidUtilities.rectTmp, r, dark, 255);
-        }
     }
 
     public static final int SIZE = 48;

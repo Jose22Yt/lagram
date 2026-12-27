@@ -4095,7 +4095,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     bin.draw(canvas);
                     return;
                 }
-                if (ios27BottomBar && getCurrentState() != State.KEYBOARD && !isFormatMode() && dictEmojiTint == 0) {
+                if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle() && getCurrentState() != State.KEYBOARD && !isFormatMode() && dictEmojiTint == 0) {
                     PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.STICKER, pearlDark(), getWidth(), getHeight());
                 } else {
                     super.onDraw(canvas);
@@ -4252,7 +4252,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachButton = new ImageView(context) {
                 @Override
                 protected void onDraw(Canvas canvas) {
-                    if (ios27BottomBar) {
+                    if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle()) {
                         PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.CLIP, pearlDark(), getWidth(), getHeight());
                     } else {
                         super.onDraw(canvas);
@@ -4929,7 +4929,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     final int cx = getMeasuredWidth() / 2, cy = getMeasuredHeight() / 2, h = dp(12);
                     dictHoldIcon.setBounds(cx - h, cy - h, cx + h, cy + h);
                     dictHoldIcon.draw(canvas);
-                } else if (ios27BottomBar && !audioVideoButtonContainerForbidden && getCurrentState() == State.VOICE) {
+                } else if (ios27BottomBar && LagramConfig.isPearlV4DefaultStyle() && !audioVideoButtonContainerForbidden && getCurrentState() == State.VOICE) {
                     PearlV4.SHARED.icon(getContext().getAssets(), canvas, PearlV4.MIC, pearlDark(), getWidth(), getHeight());
                 } else if (audioVideoButtonContainerForbidden || ios27BottomBar) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());

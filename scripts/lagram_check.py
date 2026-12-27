@@ -183,8 +183,10 @@ def check_lagram_glass_controls() -> None:
         return
     text = page.read_text(encoding="utf-8")
     before = len(ERRORS)
-    if "public static boolean materialExpressiveStyleEnabled = true;" not in cfg:
-        fail("LagramConfig must default materialExpressiveStyleEnabled to true")
+    if "public static boolean materialExpressiveStyleEnabled = false;" not in cfg:
+        fail("LagramConfig must default materialExpressiveStyleEnabled to false (Telegram default)")
+    if "public static boolean pearlV4StyleEnabled = false;" not in cfg:
+        fail("LagramConfig must default pearlV4StyleEnabled to false (Telegram default)")
     for binding in ["RealChatMessagesPreviewCell", "CompactDropdownCell", "setMessageTickStyle",
                     "toggleShowBubbleTails", "SharedConfig.bubbleRadius"]:
         if binding not in text:

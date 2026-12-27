@@ -40,9 +40,6 @@ public class LagramConfigTest {
         assertTrue(LagramConfig.ios27BottomBar);
         assertTrue(LagramConfig.amoledSettingsBackdrop);
         assertEquals(LagramConfig.ANIM_SPEED_FAST, LagramConfig.animationSpeed);
-        assertFalse(LagramConfig.ghostModeEnabled);
-        assertFalse(LagramConfig.saveDeletedMessages);
-        assertFalse(LagramConfig.saveEditedMessages);
         assertEquals(75, LagramConfig.glassMessagesAlpha);
         assertEquals(14, LagramConfig.stickerSize);
         assertEquals(14, LagramConfig.gifSize);
@@ -77,24 +74,6 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void ghostModeHelpersRequireMasterSwitch() {
-        assertFalse(LagramConfig.isGhostReadMessagesActive());
-        assertFalse(LagramConfig.isGhostReadStoriesActive());
-        assertFalse(LagramConfig.isGhostTypingActive());
-        assertFalse(LagramConfig.isGhostOnlineActive());
-
-        LagramConfig.toggleGhostMode();
-        assertTrue(LagramConfig.isGhostReadMessagesActive());
-        assertTrue(LagramConfig.isGhostReadStoriesActive());
-        assertTrue(LagramConfig.isGhostTypingActive());
-        assertTrue(LagramConfig.isGhostOnlineActive());
-
-        LagramConfig.toggleGhostDontReadMessages();
-        assertFalse(LagramConfig.isGhostReadMessagesActive());
-        assertTrue(LagramConfig.isGhostOnlineActive());
-    }
-
-    @Test
     public void downloadSpeedBoostSyncsTurboDownloadsFlag() {
         LagramConfig.setDownloadSpeedBoost(LagramConfig.DOWNLOAD_BOOST_OFF);
         assertFalse(LagramConfig.turboDownloads);
@@ -120,14 +99,14 @@ public class LagramConfigTest {
 
     @Test
     public void exportToJsonProducesValidJsonWithCurrentState() throws Exception {
-        LagramConfig.toggleGhostMode();
+        LagramConfig.toggleAllowScreenshots();
         LagramConfig.setGlassMessagesAlpha(55);
         LagramConfig.setStickerSize(18);
 
         String json = LagramConfig.exportToJson();
         JSONObject obj = new JSONObject(json);
 
-        assertTrue(obj.getBoolean("ghostModeEnabled"));
+        assertTrue(obj.getBoolean("allowScreenshots"));
         assertEquals(55, obj.getInt("glassMessagesAlpha"));
         assertEquals(18, obj.getInt("stickerSize"));
         assertEquals(LagramConfig.ANIM_SPEED_FAST, obj.getInt("animationSpeed"));
@@ -136,14 +115,14 @@ public class LagramConfigTest {
     @Test
     public void resetToDefaultsRestoresAllModifiedFields() {
         LagramConfig.toggleIos27BottomBar();
-        LagramConfig.toggleGhostMode();
+        LagramConfig.toggleAllowScreenshots();
         LagramConfig.setGlassMessagesAlpha(35);
         LagramConfig.setStickerSize(6);
 
         LagramConfig.resetToDefaults();
 
         assertTrue(LagramConfig.ios27BottomBar);
-        assertFalse(LagramConfig.ghostModeEnabled);
+        assertFalse(LagramConfig.allowScreenshots);
         assertEquals(75, LagramConfig.glassMessagesAlpha);
         assertEquals(14, LagramConfig.stickerSize);
     }
@@ -172,26 +151,6 @@ public class LagramConfigTest {
         assertEquals(LagramConfig.ANIM_SPEED_INSTANT, LagramConfig.animationSpeed);
         LagramConfig.setAnimationSpeed(-5);
         assertEquals(LagramConfig.ANIM_SPEED_NORMAL, LagramConfig.animationSpeed);
-    }
-
-    @Test
-    public void advancedGhostOptionsAndDisappearingMediaHaveSafeDefaultsAndBounds() {
-        assertTrue(LagramConfig.keepDisappearingMedia);
-        assertFalse(LagramConfig.ghostDontReadContents);
-        assertTrue(LagramConfig.ghostDontReadReactions);
-        assertTrue(LagramConfig.ghostDontSendScreenshot);
-        assertFalse(LagramConfig.ghostDontSendChannelViews);
-        assertFalse(LagramConfig.ghostSendSilentByDefault);
-        assertEquals(3, LagramConfig.ghostReadOnSendDelaySec);
-
-        LagramConfig.setGhostReadOnSendDelaySec(0);
-        assertEquals(1, LagramConfig.ghostReadOnSendDelaySec);
-        LagramConfig.setGhostReadOnSendDelaySec(60);
-        assertEquals(15, LagramConfig.ghostReadOnSendDelaySec);
-
-        assertFalse(LagramConfig.toggleKeepDisappearingMedia());
-        assertTrue(LagramConfig.toggleGhostSendSilentByDefault());
-        assertTrue(LagramConfig.toggleGhostDontSendChannelViews());
     }
 
     @Test
@@ -315,64 +274,6 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void perChatGhostOverridesWorkIndependentlyOfGlobalMode() {
-        long chatA = 1001L;
-        long chatB = -2002L;
-
-        assertFalse(LagramConfig.isGhostActiveForDialog(chatA));
-        assertFalse(LagramConfig.shouldSuppressReadMessages(chatA));
-        assertFalse(LagramConfig.shouldSuppressTyping(chatA));
-        assertFalse(LagramConfig.shouldSuppressOnline(chatA));
-        assertTrue(LagramConfig.shouldMarkReadOnSend(chatA));
-
-        LagramConfig.ChatGhostConfig cfgA = new LagramConfig.ChatGhostConfig();
-        cfgA.ghostEnabled = LagramConfig.GHOST_OVERRIDE_ON;
-        cfgA.dontReadMessages = LagramConfig.GHOST_OVERRIDE_ON;
-        cfgA.dontSendTyping = LagramConfig.GHOST_OVERRIDE_ON;
-        cfgA.dontSendOnline = LagramConfig.GHOST_OVERRIDE_ON;
-        cfgA.hideIncoming = LagramConfig.GHOST_OVERRIDE_ON;
-        cfgA.markReadOnSend = LagramConfig.GHOST_OVERRIDE_OFF;
-        LagramConfig.setChatGhostConfig(chatA, cfgA);
-
-        assertTrue(LagramConfig.hasChatGhostOverride(chatA));
-        assertEquals(1, LagramConfig.getChatGhostOverrideCount());
-        assertTrue(LagramConfig.isGhostActiveForDialog(chatA));
-        assertTrue(LagramConfig.shouldSuppressReadMessages(chatA));
-        assertTrue(LagramConfig.shouldSuppressTyping(chatA));
-        assertTrue(LagramConfig.shouldSuppressOnline(chatA));
-        assertTrue(LagramConfig.shouldHideIncoming(chatA));
-        assertTrue(LagramConfig.shouldSuppressReadStories(chatA));
-        assertFalse(LagramConfig.shouldMarkReadOnSend(chatA));
-
-        assertFalse(LagramConfig.isGhostActiveForDialog(chatB));
-        assertFalse(LagramConfig.shouldSuppressReadMessages(chatB));
-
-        LagramConfig.resetChatGhostConfig(chatA);
-        assertFalse(LagramConfig.hasChatGhostOverride(chatA));
-        assertEquals(0, LagramConfig.getChatGhostOverrideCount());
-    }
-
-    @Test
-    public void deletedBubbleAndLabelFormattingWorkAndClamp() {
-        assertEquals("eliminado • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
-
-        LagramConfig.setDeletedLabelText("Borrado");
-        LagramConfig.setDeletedLabelStyle(LagramConfig.DELETED_LABEL_TRASH_TEXT);
-        assertEquals("\uD83D\uDDD1 Borrado • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
-
-        LagramConfig.setDeletedLabelStyle(LagramConfig.DELETED_LABEL_GHOST_TEXT);
-        assertEquals("\uD83D\uDC7B Borrado • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
-
-        LagramConfig.setDeletedLabelStyle(LagramConfig.DELETED_LABEL_ICON_ONLY);
-        assertEquals("\uD83D\uDDD1 • 12:30", LagramConfig.formatDeletedTimeLabel("12:30", "eliminado"));
-
-        LagramConfig.setDeletedBubbleTintAlpha(999);
-        assertEquals(45, LagramConfig.deletedBubbleTintAlpha);
-        LagramConfig.setDeletedBubbleOpacity(10);
-        assertEquals(40, LagramConfig.deletedBubbleOpacity);
-    }
-
-    @Test
     public void fastTranslationConfigBoundsAndDefaults() {
         assertTrue(LagramConfig.fastChatTranslateEnabled);
         assertTrue(LagramConfig.fastTranslateUnlockNoPremium);
@@ -447,29 +348,6 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void ghostQuickProfilesConfigureExpectedRules() {
-        LagramConfig.applyGhostProfile(LagramConfig.GHOST_PROFILE_READ_ONLY);
-        assertTrue(LagramConfig.ghostModeEnabled);
-        assertTrue(LagramConfig.ghostDontReadMessages);
-        assertTrue(LagramConfig.ghostDontReadContents);
-        assertTrue(LagramConfig.ghostDontReadStories);
-        assertFalse(LagramConfig.ghostDontSendOnline);
-        assertFalse(LagramConfig.ghostDontSendTyping);
-
-        LagramConfig.applyGhostProfile(LagramConfig.GHOST_PROFILE_SILENT_NINJA);
-        assertTrue(LagramConfig.ghostModeEnabled);
-        assertTrue(LagramConfig.ghostSendSilentByDefault);
-        assertTrue(LagramConfig.ghostHideIncomingPreview);
-        assertTrue(LagramConfig.ghostStrictOfflineLock);
-
-        LagramConfig.applyGhostProfile(LagramConfig.GHOST_PROFILE_TOTAL_STEALTH);
-        assertTrue(LagramConfig.ghostModeEnabled);
-        assertTrue(LagramConfig.ghostDontSendOnline);
-        assertTrue(LagramConfig.ghostSendOfflineAfterSend);
-        assertFalse(LagramConfig.ghostSendSilentByDefault);
-    }
-
-    @Test
     public void folderAndBottomBarPresetsRoundTripCleanly() {
         int[] folderPresets = new int[]{
                 LagramConfig.FOLDER_PRESET_M3_EXPRESSIVE,
@@ -510,18 +388,62 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void bottomSearchOrbAndTopPullToRevealAreMutuallyExclusive() throws Exception {
+        assertTrue(LagramConfig.mainTabsSearchOrb);
+        assertFalse(LagramConfig.mainTabsSearchOrbLeft);
+        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
+
+        assertFalse(LagramConfig.toggleMainTabsSearchOrb());
+        assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
+
+        assertTrue(LagramConfig.toggleMainTabsSearchOrbLeft());
+        JSONObject exported = new JSONObject(LagramConfig.exportToJson());
+        assertFalse(exported.getBoolean("mainTabsSearchOrb"));
+        assertTrue(exported.getBoolean("mainTabsSearchOrbLeft"));
+
+        LagramConfig.resetToDefaults();
+        assertTrue(LagramConfig.mainTabsSearchOrb);
+        assertFalse(LagramConfig.mainTabsSearchOrbLeft);
+        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
+    }
+
+    @Test
     public void materialRoundTripPreservesFolderChoiceAndMonetPreference() {
         LagramConfig.setFolderTabsIndicator(LagramConfig.FOLDER_INDICATOR_DOT);
         LagramConfig.setM3eDynamicWallpaperColor(true);
         for (boolean enabled : new boolean[]{false, true, false, true, false}) {
             LagramConfig.setMaterialExpressiveStyleEnabled(enabled);
             assertEquals(enabled, LagramConfig.isMaterialExpressiveEnabled());
-            assertEquals(!enabled, LagramConfig.isPearlV4DefaultStyle());
+            assertFalse(LagramConfig.isPearlV4DefaultStyle());
+            assertEquals(!enabled, LagramConfig.isTelegramDefaultStyle());
             assertEquals(enabled ? LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE :
                     LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.effectiveFolderIndicator());
             assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.folderTabsIndicator);
             assertEquals(enabled, LagramConfig.useMaterialWallpaperPalette());
             assertTrue(LagramConfig.isM3eDynamicWallpaperColorEnabled());
         }
+    }
+
+    @Test
+    public void threeUiStylesAreMutuallyExclusiveWithTelegramDefault() {
+        LagramConfig.resetToDefaults();
+        assertTrue(LagramConfig.isTelegramDefaultStyle());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+
+        LagramConfig.setPearlV4StyleEnabled(true);
+        assertTrue(LagramConfig.isPearlV4StyleEnabled());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertFalse(LagramConfig.isTelegramDefaultStyle());
+
+        LagramConfig.setMaterialExpressiveStyleEnabled(true);
+        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+        assertFalse(LagramConfig.isTelegramDefaultStyle());
+
+        LagramConfig.setMaterialExpressiveStyleEnabled(false);
+        assertTrue(LagramConfig.isTelegramDefaultStyle());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
     }
 }

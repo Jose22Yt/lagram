@@ -29,6 +29,8 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_BOTTOM_FADE = 7;
 
     private static final int ID_DROP_PILL_STYLE = 8;
+    private static final int ID_SEARCH_ORB = 9;
+    private static final int ID_DROP_SEARCH_ORB_SIDE = 10;
 
     private static final int ID_TAB_CONTACTS = 11;
     private static final int ID_TAB_CALLS = 12;
@@ -98,6 +100,11 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
             "Contorno expresivo",
             "Acento sólido",
             "Minimal (solo texto)"
+    };
+
+    private static final String[] SEARCH_ORB_SIDE_OPTIONS = new String[]{
+            "Derecha",
+            "Izquierda"
     };
 
     @Override
@@ -220,6 +227,26 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asCheck(ID_BOTTOM_FADE, "Degradado inferior").setChecked(LagramConfig.mainTabsShowBottomFade));
         items.add(UItem.asShadow(null));
 
+        // 3. Búsqueda en pantalla principal (exclusión mutua con la barra superior)
+        items.add(UItem.asHeader("Búsqueda en pantalla principal"));
+        items.add(UItem.asCheck(ID_SEARCH_ORB, "Orbe de búsqueda fijo abajo").setChecked(LagramConfig.mainTabsSearchOrb));
+        if (LagramConfig.mainTabsSearchOrb) {
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_SEARCH_ORB_SIDE,
+                    R.drawable.msg_search,
+                    "Posición del orbe",
+                    SEARCH_ORB_SIDE_OPTIONS,
+                    LagramConfig.mainTabsSearchOrbLeft ? 1 : 0,
+                    which -> {
+                        LagramConfig.setMainTabsSearchOrbLeft(which == 1);
+                        refreshLivePreview();
+                    }
+            ));
+        }
+        items.add(UItem.asShadow(
+                "Al activarlo, el orbe de búsqueda queda fijo y separado junto a la barra inferior (que se autoadapta al espacio disponible) y la píldora superior se desactiva automáticamente. Si lo desactivas, vuelve la búsqueda superior oculta de Telegram al deslizar hacia abajo."
+        ));
+
         // 4. Pestañas visibles (directo, sin submenú ni BottomSheet)
         items.add(UItem.asHeader("Pestañas visibles · " + LagramConfig.getMainTabsVisibleCount()));
         items.add(UItem.asCheck(ID_TAB_CONTACTS, "Contactos / Noticias").setChecked(LagramConfig.mainTabsShowContacts));
@@ -240,6 +267,9 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 break;
             case ID_BOTTOM_FADE:
                 LagramConfig.toggleMainTabsShowBottomFade();
+                break;
+            case ID_SEARCH_ORB:
+                LagramConfig.toggleMainTabsSearchOrb();
                 break;
             case ID_TAB_CONTACTS:
                 LagramConfig.toggleMainTabsShowContacts();

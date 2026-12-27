@@ -31,6 +31,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_HOME_MOSAIC = 106;
     private static final int ID_M3E_STYLE = 107;
     private static final int ID_M3E_DYNAMIC_COLOR = 108;
+    private static final int ID_PEARL_V4_STYLE = 109;
 
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
@@ -127,7 +128,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader("Material 3 Expressive"));
+            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramUiStyleHeader)));
             items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                     ID_M3E_STYLE, R.drawable.msg_theme,
                     "Material 3 Expressive",
@@ -142,7 +143,13 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                         LagramConfig.m3eDynamicWallpaperColor
                 ));
             }
-            items.add(UItem.asShadow(null));
+            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
+                    ID_PEARL_V4_STYLE, R.drawable.msg_photo_blur,
+                    LocaleController.getString(R.string.LagramPearlV4ModeTitle),
+                    LocaleController.getString(R.string.LagramPearlV4ModeSummary),
+                    LagramConfig.isPearlV4StyleEnabled()
+            ));
+            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramUiStyleFooter)));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -467,6 +474,10 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         switch (item.id) {
             case ID_M3E_STYLE:
                 LagramConfig.setMaterialExpressiveStyleEnabled(!LagramConfig.materialExpressiveStyleEnabled);
+                refreshSurfaceStyle();
+                return;
+            case ID_PEARL_V4_STYLE:
+                LagramConfig.setPearlV4StyleEnabled(!LagramConfig.isPearlV4StyleEnabled());
                 refreshSurfaceStyle();
                 return;
             case ID_M3E_DYNAMIC_COLOR:

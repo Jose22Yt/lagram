@@ -12668,10 +12668,6 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void doDeleteShowOnceTask(long taskId, long dialogId, int mid) {
         getMessagesStorage().removePendingTask(taskId);
-        LagramConfig.ensureLoaded();
-        if (LagramConfig.keepDisappearingMedia) {
-            return;
-        }
         ArrayList<Integer> mids = new ArrayList<>();
         mids.add(mid);
         getMessagesStorage().emptyMessagesMedia(dialogId, mids);
@@ -16650,19 +16646,6 @@ public class MessagesController extends BaseController implements NotificationCe
         return updated;
     }
 
-    private volatile boolean lagramDeletedUiRefreshPending;
-    private final Runnable lagramDeletedUiRefreshRunnable = () -> {
-        lagramDeletedUiRefreshPending = false;
-        getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_CHAT);
-    };
-
-    private void scheduleLagramDeletedUiRefresh() {
-        if (!lagramDeletedUiRefreshPending) {
-            lagramDeletedUiRefreshPending = true;
-            AndroidUtilities.runOnUIThread(lagramDeletedUiRefreshRunnable, 250);
-        }
-    }
-
     public boolean processUpdateArray(ArrayList<TLRPC.Update> updates, ArrayList<TLRPC.User> usersArr, ArrayList<TLRPC.Chat> chatsArr, boolean fromGetDifference, int date) {
         if (updates.isEmpty()) {
             if (usersArr != null || chatsArr != null) {
@@ -16698,7 +16681,6 @@ public class MessagesController extends BaseController implements NotificationCe
         LongSparseArray<ArrayList<Integer>> markContentAsReadMessages = null;
         SparseIntArray markAsReadEncrypted = null;
         LongSparseArray<ArrayList<Integer>> deletedMessages = null;
-        boolean lagramSavedDeletedMessages = false;
         LongSparseArray<ArrayList<Integer>> deletedQuickReplyMessages = null;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessages = null;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessagesSent = null;
@@ -17087,21 +17069,15 @@ public class MessagesController extends BaseController implements NotificationCe
                 dialogs_read_outbox_max.put(dialogId, Math.max(value, update.max_id));
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteMessages) {
                 TL_update.TL_updateDeleteMessages update = (TL_update.TL_updateDeleteMessages) baseUpdate;
-                LagramConfig.ensureLoaded();
-                if (LagramConfig.saveDeletedMessages) {
-                    LagramMessageHistoryDb.markMessagesDeleted(currentAccount, 0, update.messages);
-                    lagramSavedDeletedMessages = true;
-                } else {
-                    if (deletedMessages == null) {
-                        deletedMessages = new LongSparseArray<>();
-                    }
-                    ArrayList<Integer> arrayList = deletedMessages.get(0);
-                    if (arrayList == null) {
-                        arrayList = new ArrayList<>();
-                        deletedMessages.put(0, arrayList);
-                    }
-                    arrayList.addAll(update.messages);
+                if (deletedMessages == null) {
+                    deletedMessages = new LongSparseArray<>();
                 }
+                ArrayList<Integer> arrayList = deletedMessages.get(0);
+                if (arrayList == null) {
+                    arrayList = new ArrayList<>();
+                    deletedMessages.put(0, arrayList);
+                }
+                arrayList.addAll(update.messages);
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteQuickReplyMessages) {
                 TL_update.TL_updateDeleteQuickReplyMessages update = (TL_update.TL_updateDeleteQuickReplyMessages) baseUpdate;
                 if (deletedQuickReplyMessages == null) {
@@ -17624,21 +17600,15 @@ public class MessagesController extends BaseController implements NotificationCe
                     FileLog.d(baseUpdate + " channelId = " + update.channel_id);
                 }
                 long dialogId = -update.channel_id;
-                LagramConfig.ensureLoaded();
-                if (LagramConfig.saveDeletedMessages) {
-                    LagramMessageHistoryDb.markMessagesDeleted(currentAccount, dialogId, update.messages);
-                    lagramSavedDeletedMessages = true;
-                } else {
-                    if (deletedMessages == null) {
-                        deletedMessages = new LongSparseArray<>();
-                    }
-                    ArrayList<Integer> arrayList = deletedMessages.get(dialogId);
-                    if (arrayList == null) {
-                        arrayList = new ArrayList<>();
-                        deletedMessages.put(dialogId, arrayList);
-                    }
-                    arrayList.addAll(update.messages);
+                if (deletedMessages == null) {
+                    deletedMessages = new LongSparseArray<>();
                 }
+                ArrayList<Integer> arrayList = deletedMessages.get(dialogId);
+                if (arrayList == null) {
+                    arrayList = new ArrayList<>();
+                    deletedMessages.put(dialogId, arrayList);
+                }
+                arrayList.addAll(update.messages);
             } else if (baseUpdate instanceof TL_update.TL_updateChannel) {
                 if (BuildVars.LOGS_ENABLED) {
                     TL_update.TL_updateChannel update = (TL_update.TL_updateChannel) baseUpdate;
@@ -19560,9 +19530,6 @@ public class MessagesController extends BaseController implements NotificationCe
                 ArrayList<Integer> arrayList = markContentAsReadMessages.valueAt(a);
                 getMessagesStorage().markMessagesContentAsRead(key, arrayList, currentTime2, markContentAsReadMessagesDate);
             }
-        }
-        if (lagramSavedDeletedMessages) {
-            scheduleLagramDeletedUiRefresh();
         }
         if (deletedMessages != null) {
             for (int a = 0, size = deletedMessages.size(); a < size; a++) {

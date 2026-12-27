@@ -175,8 +175,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
+    private ViewGroup tabsDockRow;
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
+    private FrameLayout searchOrbButton;
+    private android.widget.ImageView searchOrbIcon;
+    private BlurredBackgroundDrawable searchOrbGlassBackground;
+    private android.graphics.drawable.Drawable searchOrbSolidBackground;
+    private int lastSearchOrbBgColor;
+    private int lastSearchOrbStrokeColor;
+    private int lastSearchOrbIconColor;
+    private boolean lastSearchOrbDark;
     private View fadeView;
 
     public MainTabsActivity() {
@@ -556,11 +565,120 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         contentView.addView(fadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
 
+        searchOrbButton = new FrameLayout(context);
+        searchOrbButton.setContentDescription(LocaleController.getString(R.string.Search));
+        searchOrbButton.setClickable(true);
+        searchOrbButton.setFocusable(true);
+        searchOrbButton.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        searchOrbButton.setClipToOutline(true);
+        searchOrbIcon = new android.widget.ImageView(context);
+        searchOrbIcon.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        searchOrbIcon.setImageResource(R.drawable.outline_header_search);
+        searchOrbButton.addView(searchOrbIcon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+        searchOrbButton.setOnTouchListener((v, event) -> {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, true);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.animateTabPress(v, false);
+            }
+            return false;
+        });
+        searchOrbButton.setOnClickListener(v -> {
+            if (viewPager == null) {
+                return;
+            }
+            if (dialogsActivity == null) {
+                prepareDialogsActivity(null);
+            }
+            if (viewPager.getCurrentPosition() != positionChats()) {
+                selectTab(positionChats(), true);
+                viewPager.scrollToPosition(positionChats());
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (dialogsActivity != null && !isFinished) {
+                        dialogsActivity.openLagramSearchFromBottomOrb();
+                    }
+                }, 120);
+            } else if (dialogsActivity != null) {
+                dialogsActivity.openLagramSearchFromBottomOrb();
+            }
+        });
+        searchOrbGlassBackground = iBlur3FactoryGlass.create(searchOrbButton, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
+        searchOrbGlassBackground.setReferencePanel();
+        searchOrbGlassBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+        searchOrbGlassBackground.setPadding(0);
+        searchOrbGlassBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
+
+        tabsDockRow = new ViewGroup(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                final int parentW = MeasureSpec.getSize(widthMeasureSpec);
+                final int dockH = dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+                final int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                final boolean showOrb = searchOrbButton != null && searchOrbButton.getVisibility() != View.GONE;
+                if (showOrb) {
+                    final int orbSize = dp(DialogsActivity.MAIN_TABS_HEIGHT);
+                    final int sideSafe = dp(12);
+                    final int visualGap = dp(10);
+                    searchOrbButton.measure(
+                            MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY)
+                    );
+                    final int maxVisibleBarW = Math.max(dp(120), parentW - sideSafe * 2 - orbSize - visualGap);
+                    final int maxOuterBarW = maxVisibleBarW + inset * 2;
+                    tabsView.measure(
+                            MeasureSpec.makeMeasureSpec(maxOuterBarW, MeasureSpec.AT_MOST),
+                            MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
+                    );
+                } else {
+                    tabsView.measure(
+                            MeasureSpec.makeMeasureSpec(parentW, MeasureSpec.AT_MOST),
+                            MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
+                    );
+                }
+                setMeasuredDimension(parentW, dockH);
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                final int parentW = r - l;
+                final int dockH = b - t;
+                final int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                final int barOuterW = tabsView.getMeasuredWidth();
+                final boolean showOrb = searchOrbButton != null && searchOrbButton.getVisibility() != View.GONE;
+                if (!showOrb) {
+                    final int barLeft = (parentW - barOuterW) / 2;
+                    tabsView.layout(barLeft, 0, barLeft + barOuterW, dockH);
+                    return;
+                }
+                final int orbSize = searchOrbButton.getMeasuredWidth();
+                final int visualGap = dp(10);
+                final int sideSafe = dp(12);
+                final int barVisibleW = Math.max(0, barOuterW - inset * 2);
+                final int totalVisibleW = barVisibleW + visualGap + orbSize;
+                final int startVisX = Math.max(sideSafe, (parentW - totalVisibleW) / 2);
+                final boolean orbLeft = org.telegram.messenger.LagramConfig.mainTabsSearchOrbLeft;
+                final int barVisLeft = orbLeft ? (startVisX + orbSize + visualGap) : startVisX;
+                final int orbVisLeft = orbLeft ? startVisX : (barVisLeft + barVisibleW + visualGap);
+                tabsView.layout(barVisLeft - inset, 0, barVisLeft - inset + barOuterW, dockH);
+                final int orbTop = (dockH - orbSize) / 2;
+                searchOrbButton.layout(orbVisLeft, orbTop, orbVisLeft + orbSize, orbTop + orbSize);
+            }
+        };
+        tabsDockRow.setClipChildren(false);
+        tabsDockRow.setClipToPadding(false);
+        tabsDockRow.addView(tabsView);
+        tabsDockRow.addView(searchOrbButton);
+
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        tabsViewWrapper.addView(tabsDockRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        tabsViewWrapper.setClipChildren(false);
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+
+        updateTabsBarBackground();
+        applyLagramSearchOrbVisibility();
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
         contentView.addView(updateLayoutWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
@@ -1073,6 +1191,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (selectionChanged && tabsView != null && org.telegram.messenger.LagramConfig.mainTabsLabelMode == org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             tabsView.requestLayout();
+            if (tabsDockRow != null) {
+                tabsDockRow.requestLayout();
+            }
         }
     }
 
@@ -1426,6 +1547,34 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setEnabled(interactive);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        if (searchOrbButton != null) {
+            org.telegram.messenger.LagramConfig.ensureLoaded();
+            final boolean orbEnabled = org.telegram.messenger.LagramConfig.mainTabsSearchOrb;
+            searchOrbButton.setClickable(orbEnabled && interactive);
+            searchOrbButton.setEnabled(orbEnabled && interactive);
+            searchOrbButton.setAlpha(orbEnabled ? factor : 0f);
+            searchOrbButton.setVisibility(orbEnabled && factor > 0 ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void applyLagramSearchOrbVisibility() {
+        if (searchOrbButton == null) {
+            return;
+        }
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        final boolean orbEnabled = org.telegram.messenger.LagramConfig.mainTabsSearchOrb;
+        final float factor = animatorTabsVisible.getFloatValue();
+        final boolean interactive = orbEnabled && factor > 0.5f;
+        searchOrbButton.setClickable(interactive);
+        searchOrbButton.setEnabled(interactive);
+        searchOrbButton.setAlpha(orbEnabled ? factor : 0f);
+        final int targetVis = (orbEnabled && factor > 0) ? View.VISIBLE : View.GONE;
+        if (searchOrbButton.getVisibility() != targetVis) {
+            searchOrbButton.setVisibility(targetVis);
+        }
+        if (tabsDockRow != null) {
+            tabsDockRow.requestLayout();
+        }
     }
 
     private int lastAppliedBottomBarHash = Integer.MIN_VALUE;
@@ -1468,12 +1617,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (tabsView.getBackground() != solidTabsBackground) {
                 tabsView.setBackground(solidTabsBackground);
             }
+            updateSearchOrbBackground();
             return;
         }
         if ((useTabsGlass() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) && tabsViewBackground != null) {
             if (tabsView.getBackground() != tabsViewBackground) {
                 tabsView.setBackground(tabsViewBackground);
             }
+            updateSearchOrbBackground();
             return;
         }
         final boolean isDark = Theme.isCurrentThemeDark();
@@ -1493,6 +1644,67 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (tabsView.getBackground() != solidTabsBackground) {
             tabsView.setBackground(solidTabsBackground);
+        }
+        updateSearchOrbBackground();
+    }
+
+    private void updateSearchOrbBackground() {
+        if (searchOrbButton == null) {
+            return;
+        }
+        org.telegram.messenger.LagramConfig.ensureLoaded();
+        final boolean isDark = Theme.isCurrentThemeDark();
+        final int iconColor;
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            final int m3Bg = m3.surfaceContainerHigh(isDark);
+            final int m3Stroke = m3.outlineVariant(isDark);
+            iconColor = m3.onSurfaceVariant(isDark);
+            if (searchOrbSolidBackground == null || lastSearchOrbBgColor != m3Bg || lastSearchOrbStrokeColor != m3Stroke || lastSearchOrbDark != isDark) {
+                lastSearchOrbBgColor = m3Bg;
+                lastSearchOrbStrokeColor = m3Stroke;
+                lastSearchOrbDark = isDark;
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                gd.setColor(m3Bg);
+                gd.setStroke(Math.max(1, dp(1)), m3Stroke);
+                searchOrbSolidBackground = gd;
+            }
+            if (searchOrbButton.getBackground() != searchOrbSolidBackground) {
+                searchOrbButton.setBackground(searchOrbSolidBackground);
+            }
+        } else if ((useTabsGlass() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) && searchOrbGlassBackground != null) {
+            iconColor = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                    ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
+                    : Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
+            if (searchOrbButton.getBackground() != searchOrbGlassBackground) {
+                searchOrbButton.setBackground(searchOrbGlassBackground);
+            }
+        } else {
+            final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+            final int stroke = isDark ? 0x18FFFFFF : 0x160F172A;
+            iconColor = Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
+            if (searchOrbSolidBackground == null || lastSearchOrbBgColor != bg || lastSearchOrbStrokeColor != stroke || lastSearchOrbDark != isDark) {
+                lastSearchOrbBgColor = bg;
+                lastSearchOrbStrokeColor = stroke;
+                lastSearchOrbDark = isDark;
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                gd.setColor(bg);
+                gd.setStroke(dp(1), stroke);
+                searchOrbSolidBackground = gd;
+            }
+            if (searchOrbButton.getBackground() != searchOrbSolidBackground) {
+                searchOrbButton.setBackground(searchOrbSolidBackground);
+            }
+        }
+        if (searchOrbIcon != null && lastSearchOrbIconColor != iconColor) {
+            lastSearchOrbIconColor = iconColor;
+            searchOrbIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(iconColor, android.graphics.PorterDuff.Mode.MULTIPLY));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && searchOrbButton.getForeground() == null) {
+            searchOrbButton.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_AUTO));
         }
     }
 
@@ -1514,6 +1726,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int pillStyle = org.telegram.messenger.LagramConfig.mainTabsPillStyle;
         final boolean pillGlass = org.telegram.messenger.LagramConfig.mainTabsPillGlass;
         final boolean pillAccentTint = org.telegram.messenger.LagramConfig.mainTabsPillAccentTint;
+        final boolean showSearchOrb = org.telegram.messenger.LagramConfig.mainTabsSearchOrb;
+        final boolean searchOrbLeft = org.telegram.messenger.LagramConfig.mainTabsSearchOrbLeft;
         final boolean isDark = Theme.isCurrentThemeDark();
 
         final int baseConfigHash = (showContacts ? 1 : 0)
@@ -1536,7 +1750,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? (1 << 24) : 0)
                 | (showMusic ? (1 << 25) : 0)
                 | (musicTabShown ? (1 << 26) : 0)
-                | (org.telegram.messenger.LagramConfig.useMaterialWallpaperPalette() ? (1 << 27) : 0);
+                | (org.telegram.messenger.LagramConfig.useMaterialWallpaperPalette() ? (1 << 27) : 0)
+                | (showSearchOrb ? (1 << 28) : 0)
+                | (searchOrbLeft ? (1 << 29) : 0);
         final int configHash = baseConfigHash
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
@@ -1565,7 +1781,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         setBottomTabVisible(lagramTabView, showLagram, anim);
 
         final int visibleCount = org.telegram.messenger.LagramConfig.getMainTabsVisibleCount();
-        final boolean dense = visibleCount >= 6;
+        final boolean dense = visibleCount >= 6 || (showSearchOrb && visibleCount >= 5);
         for (GlassTabView tab : tabs) {
             if (tab != null) {
                 tab.applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
@@ -1579,10 +1795,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         updateTabsBarBackground();
+        applyLagramSearchOrbVisibility();
         blur3_updateFragmentsGlass();
-        tabsView.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint);
-        tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode));
+        tabsView.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint, showSearchOrb);
+        tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode, showSearchOrb));
         tabsView.requestLayout();
+        if (tabsDockRow != null) {
+            tabsDockRow.requestLayout();
+        }
 
         if (viewPager != null) {
             final int curPos = viewPager.getCurrentPosition();
@@ -1808,6 +2028,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 if (tabsView != null) {
                     tabsView.invalidate();
                 }
+                if (searchOrbButton != null && searchOrbButton.getVisibility() == View.VISIBLE) {
+                    searchOrbButton.invalidate();
+                }
             }
         }
     }
@@ -1893,8 +2116,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 if (tabsViewBackground != null) {
                     tabsViewBackground.invalidateDisplayList();
                 }
+                if (searchOrbGlassBackground != null) {
+                    searchOrbGlassBackground.invalidateDisplayList();
+                }
                 if (tabsView != null) {
                     tabsView.invalidate();
+                }
+                if (searchOrbButton != null && searchOrbButton.getVisibility() == View.VISIBLE) {
+                    searchOrbButton.invalidate();
                 }
             }
         }
@@ -1917,6 +2146,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         blur3_updateFadeColors();
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
+        }
+        if (searchOrbGlassBackground != null) {
+            searchOrbGlassBackground.updateColors();
         }
         updateTabsBarBackground();
         blur3_invalidateBlur();

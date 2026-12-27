@@ -402,7 +402,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             lastPearlV4Style = curPearlV4;
             lastM3EStyle = curM3E;
             if (styleChanged) {
-                if (curM3E && referenceGlass != null) {
+                if (!curPearlV4 && referenceGlass != null) {
                     referenceGlass.discard();
                     referenceGlass = null;
                 }

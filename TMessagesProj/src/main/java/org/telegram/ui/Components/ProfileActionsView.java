@@ -437,8 +437,6 @@ public class ProfileActionsView extends View {
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
                     paint.setAlpha(prevAlpha);
                 }
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
-                        canvas, AndroidUtilities.rectTmp, r, isDarkM3 || overPhoto > 0.35f, Math.round(255 * drawAlpha));
             } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                 if (glassFactory != null) {
                     final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
