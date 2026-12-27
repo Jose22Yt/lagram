@@ -906,19 +906,6 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     m3SheetPaint.setStyle(android.graphics.Paint.Style.FILL);
                     m3SheetPaint.setColor(getThemedColor(Theme.key_dialogBackground));
                     canvas.drawPath(m3SheetPath, m3SheetPaint);
-                    if (pinAlpha < 0.99f) {
-                        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
-                        m3SheetRect.inset(strokeW * 0.5f, strokeW * 0.5f);
-                        m3SheetPath.rewind();
-                        m3SheetPath.addRoundRect(m3SheetRect, m3SheetRadii, android.graphics.Path.Direction.CW);
-                        m3SheetPaint.setStyle(android.graphics.Paint.Style.STROKE);
-                        m3SheetPaint.setStrokeWidth(strokeW);
-                        m3SheetPaint.setColor(m3.outlineVariant(isDarkM3));
-                        m3SheetPaint.setAlpha(Math.round(android.graphics.Color.alpha(m3.outlineVariant(isDarkM3)) * (1f - pinAlpha)));
-                        canvas.drawPath(m3SheetPath, m3SheetPaint);
-                        m3SheetPaint.setStyle(android.graphics.Paint.Style.FILL);
-                        m3SheetPaint.setAlpha(255);
-                    }
                 } else {
                     shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
                     shadowDrawable.draw(canvas);

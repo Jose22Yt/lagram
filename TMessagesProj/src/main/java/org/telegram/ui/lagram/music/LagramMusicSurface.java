@@ -155,12 +155,8 @@ public final class LagramMusicSurface extends Drawable {
                 if (active) {
                     fillPaint.setColor(ColorUtils.setAlphaComponent(m3.primaryContainer(dark), effAlpha));
                     canvas.drawRoundRect(body, r, r, fillPaint);
-                    m3.drawHairlineBorder(canvas, body, r, dark, effAlpha);
                 } else {
                     m3.drawSurface(canvas, body, r, PearlV4.FIELD, dark, effAlpha);
-                }
-                if (focused) {
-                    m3.drawFocusRing(canvas, body, r, dark, effAlpha);
                 }
             } else if (mode == MODE_FLOATING_PILL) {
                 m3.drawSurface(canvas, body, r, PearlV4.CONTROL, dark, effAlpha);
@@ -169,7 +165,6 @@ public final class LagramMusicSurface extends Drawable {
                 int fill = usePrimary ? m3.primaryContainer(dark) : m3.secondaryContainer(dark);
                 fillPaint.setColor(ColorUtils.setAlphaComponent(fill, effAlpha));
                 canvas.drawRoundRect(body, r, r, fillPaint);
-                m3.drawHairlineBorder(canvas, body, r, dark, effAlpha);
             }
         }
 

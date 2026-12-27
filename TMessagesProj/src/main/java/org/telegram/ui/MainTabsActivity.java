@@ -1630,16 +1630,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final int m3Bg = m3.surfaceContainerHigh(isDarkM3);
-            final int m3Stroke = m3.outlineVariant(isDarkM3);
+            final int m3GlowTop = androidx.core.graphics.ColorUtils.blendARGB(m3Bg, m3.m3Accent(isDarkM3), isDarkM3 ? 0.14f : 0.10f);
+            final int m3Stroke = 0;
             if (solidTabsBackground == null || lastSolidTabsBgColor != m3Bg || lastSolidTabsStrokeColor != m3Stroke || lastSolidTabsDark != isDarkM3) {
                 lastSolidTabsBgColor = m3Bg;
                 lastSolidTabsStrokeColor = m3Stroke;
                 lastSolidTabsDark = isDarkM3;
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{m3GlowTop, m3Bg}
+                );
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
                 gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-                gd.setColor(m3Bg);
-                gd.setStroke(Math.max(1, dp(1)), m3Stroke);
                 int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
                 solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
             }
@@ -1705,16 +1707,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final int m3Bg = m3.surfaceContainerHigh(isDark);
-            final int m3Stroke = m3.outlineVariant(isDark);
+            final int m3GlowTop = androidx.core.graphics.ColorUtils.blendARGB(m3Bg, m3.m3Accent(isDark), isDark ? 0.16f : 0.12f);
+            final int m3Stroke = 0;
             iconColor = m3.onSurfaceVariant(isDark);
             if (searchOrbSolidBackground == null || lastSearchOrbBgColor != m3Bg || lastSearchOrbStrokeColor != m3Stroke || lastSearchOrbDark != isDark) {
                 lastSearchOrbBgColor = m3Bg;
                 lastSearchOrbStrokeColor = m3Stroke;
                 lastSearchOrbDark = isDark;
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{m3GlowTop, m3Bg}
+                );
                 gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                gd.setColor(m3Bg);
-                gd.setStroke(Math.max(1, dp(1)), m3Stroke);
                 searchOrbSolidBackground = gd;
             }
             if (searchOrbButton.getBackground() != searchOrbSolidBackground) {

@@ -60,11 +60,15 @@ public final class LagramAmbientGlowView extends View {
     private float phase = 0f;
     private long lastTickMs = 0L;
 
+    private static boolean isAmbientActive() {
+        return LagramConfig.isMusicAmbientLightEnabled() || LagramConfig.isMaterialExpressiveEnabled();
+    }
+
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
             if (!attached || getVisibility() != VISIBLE) return;
-            if (!LagramConfig.isMusicAmbientLightEnabled() || LagramThermalController.isHot()) {
+            if (!isAmbientActive() || LagramThermalController.isHot()) {
                 return;
             }
             long now = SystemClock.uptimeMillis();
@@ -222,10 +226,15 @@ public final class LagramAmbientGlowView extends View {
     }
 
     private void rebuildOrbShaders() {
-        int alpha = dark ? 115 : 88;
+        final boolean m3 = LagramConfig.isMaterialExpressiveEnabled();
+        final int alpha = dark ? (m3 ? 132 : 115) : (m3 ? 104 : 88);
+        final int m3Accent = m3
+                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(dark)
+                : 0;
         for (int i = 0; i < 4; i++) {
-            int c0 = ColorUtils.setAlphaComponent(currentColors[i], alpha);
-            int c1 = ColorUtils.setAlphaComponent(currentColors[i], alpha / 3);
+            int baseColor = m3 ? ColorUtils.blendARGB(currentColors[i], m3Accent, i == 0 || i == 3 ? 0.30f : 0.16f) : currentColors[i];
+            int c0 = ColorUtils.setAlphaComponent(baseColor, alpha);
+            int c1 = ColorUtils.setAlphaComponent(baseColor, alpha / 3);
             orbPaints[i].setShader(new RadialGradient(
                     0f, 0f, 1f,
                     new int[]{c0, c1, Color.TRANSPARENT},
@@ -238,7 +247,7 @@ public final class LagramAmbientGlowView extends View {
     private void scheduleTickIfNeeded() {
         removeCallbacks(tickRunnable);
         if (attached && getVisibility() == VISIBLE
-                && LagramConfig.isMusicAmbientLightEnabled()
+                && isAmbientActive()
                 && !LagramThermalController.isHot()) {
             lastTickMs = SystemClock.uptimeMillis();
             post(tickRunnable);
@@ -272,7 +281,7 @@ public final class LagramAmbientGlowView extends View {
         if (w <= 0 || h <= 0) return;
         canvas.drawRect(0, 0, w, h, basePaint);
 
-        if (!LagramConfig.isMusicAmbientLightEnabled()) {
+        if (!isAmbientActive()) {
             return;
         }
 

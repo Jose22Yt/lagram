@@ -749,15 +749,6 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                     bgPaint.setColor(m3.surfaceContainerHigh(isDarkM3));
                     bgPaint.setAlpha(savedAlpha);
                     canvas.drawRoundRect(rect, radius, radius, bgPaint);
-                    final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
-                    AndroidUtilities.rectTmp.set(rect);
-                    AndroidUtilities.rectTmp.inset(strokeW * 0.5f, strokeW * 0.5f);
-                    final int strokeCol = m3.outlineVariant(isDarkM3);
-                    bgPaint.setStyle(Paint.Style.STROKE);
-                    bgPaint.setStrokeWidth(strokeW);
-                    bgPaint.setColor(strokeCol);
-                    bgPaint.setAlpha(Math.round(Color.alpha(strokeCol) * (savedAlpha / 255f)));
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, Math.max(0f, radius - strokeW * 0.5f), Math.max(0f, radius - strokeW * 0.5f), bgPaint);
                     bgPaint.setStyle(Paint.Style.FILL);
                     bgPaint.setColor(savedColor);
                     bgPaint.setAlpha(savedAlpha);

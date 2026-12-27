@@ -585,9 +585,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                                 canvas, m3PillRect, isDark, .68f + .32f * activeProgress);
                     } else {
                         final int fillColor = androidx.core.graphics.ColorUtils.blendARGB(
-                                m3.surfaceContainerHigh(isDark), m3.secondaryContainer(isDark), activeProgress);
-                        final int strokeColor = androidx.core.graphics.ColorUtils.blendARGB(
-                                m3.outlineVariant(isDark), m3.m3Accent(isDark), activeProgress);
+                                m3.surfaceContainerHigh(isDark), m3.primaryContainer(isDark), activeProgress);
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
                                 m3PillRadii, pillH, idx == 0, idx == count - 1, activeProgress, dp(8));
                         m3PillPath.rewind();
@@ -595,15 +593,6 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                         m3PillPaint.setStyle(Paint.Style.FILL);
                         m3PillPaint.setColor(fillColor);
                         canvas.drawPath(m3PillPath, m3PillPaint);
-                        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
-                        m3PillRect.inset(strokeW * 0.5f, strokeW * 0.5f);
-                        m3PillPath.rewind();
-                        m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
-                        m3PillPaint.setStyle(Paint.Style.STROKE);
-                        m3PillPaint.setStrokeWidth(strokeW);
-                        m3PillPaint.setColor(strokeColor);
-                        canvas.drawPath(m3PillPath, m3PillPaint);
-                        m3PillPaint.setStyle(Paint.Style.FILL);
                     }
                 }
                 @Override

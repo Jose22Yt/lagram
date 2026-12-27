@@ -483,19 +483,6 @@ public class ProfileActionsView extends View {
                 m3ConnectedPath.rewind();
                 m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
                 canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
-                if (!isFirst && overPhoto < 0.85f) {
-                    final float strokeW = Math.max(1f, dpf2(1f));
-                    final int strokeColor = m3.outlineVariant(isDarkM3);
-                    m3ConnectedPaint.setStyle(Paint.Style.STROKE);
-                    m3ConnectedPaint.setStrokeWidth(strokeW);
-                    m3ConnectedPaint.setColor(strokeColor);
-                    m3ConnectedPaint.setAlpha(Math.round(Color.alpha(strokeColor) * drawAlpha * (1f - overPhoto)));
-                    AndroidUtilities.rectTmp.inset(strokeW * 0.5f, strokeW * 0.5f);
-                    m3ConnectedPath.rewind();
-                    m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
-                    canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
-                    m3ConnectedPaint.setStyle(Paint.Style.FILL);
-                }
             }
         }
         hideUnusedGlass();

@@ -1808,7 +1808,6 @@ public final class LagramMusicPlusHelper {
                         activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
                     }
                     canvas.drawRoundRect(body, radius, radius, activePaint);
-                    m3.drawHairlineBorder(canvas, body, radius, dark, alpha);
                 } else {
                     activePaint.setColor(LagramGraphite.surface(dark));
                     if (alpha < 255) {

@@ -14447,7 +14447,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     optionsItemSolidCircleBackground.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
                 }
                 optionsItemSolidCircleBackground.setColor(fillColor);
-                optionsItemSolidCircleBackground.setStroke(isM3 ? Math.max(1, dp(1f)) : 0, isM3 ? m3.hairlineColor(isDark) : 0);
+                optionsItemSolidCircleBackground.setStroke(0, 0);
                 applyOptionsItemConnectedRadii(optionsItemCornerMorphProgress);
                 if (isPearl && optionsItemBlurredBackground != null) {
                     optionsItemBlurredBackground.updateColors();

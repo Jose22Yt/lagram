@@ -222,9 +222,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     m3Search.drawSurface(
                             canvas, AndroidUtilities.rectTmp, rad,
                             org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
-                    if (editText != null && editText.hasFocus()) {
-                        m3Search.drawFocusRing(canvas, AndroidUtilities.rectTmp, rad, isDark, 255);
-                    }
                 } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                     if (blurredBackgroundDrawable != null) {
                         int pad = dp(4);

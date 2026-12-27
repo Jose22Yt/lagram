@@ -562,44 +562,21 @@ public class FilterTabsView extends FrameLayout {
                             canvas, rect, isDarkM3, .68f + .32f * lagramActiveProgress, pearlRadius);
                 } else {
                     counterPaint.setStyle(Paint.Style.FILL);
-                    counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.secondaryContainer(isDarkM3), lagramActiveProgress));
+                    counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.primaryContainer(isDarkM3), lagramActiveProgress));
                     counterPaint.setAlpha(255);
-                    final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
-                    final float halfStroke = strokeW * 0.5f;
-                    final int strokeCol = ColorUtils.blendARGB(m3.outlineVariant(isDarkM3), m3.m3Accent(isDarkM3), lagramActiveProgress);
                     final int pillShape = org.telegram.messenger.LagramConfig.folderTabsPillShape;
                     if (pillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE) {
                         final float pillR = chipH * 0.5f;
                         canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
-                        rect.inset(halfStroke, halfStroke);
-                        counterPaint.setStyle(Paint.Style.STROKE);
-                        counterPaint.setStrokeWidth(strokeW);
-                        counterPaint.setColor(strokeCol);
-                        canvas.drawRoundRect(rect, Math.max(0f, pillR - halfStroke), Math.max(0f, pillR - halfStroke), counterPaint);
                     } else if (pillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_SQUIRCLE) {
                         final float sqR = AndroidUtilities.lerp(dp(8), dp(12), lagramActiveProgress);
                         canvas.drawRoundRect(rect, sqR, sqR, counterPaint);
-                        rect.inset(halfStroke, halfStroke);
-                        counterPaint.setStyle(Paint.Style.STROKE);
-                        counterPaint.setStrokeWidth(strokeW);
-                        counterPaint.setColor(strokeCol);
-                        canvas.drawRoundRect(rect, Math.max(0f, sqR - halfStroke), Math.max(0f, sqR - halfStroke), counterPaint);
                     } else if (lagramActiveProgress >= 0.999f || (isFirstTab && isLastTab)) {
                         final float pillR = chipH * 0.5f;
                         canvas.drawRoundRect(rect, pillR, pillR, counterPaint);
-                        rect.inset(halfStroke, halfStroke);
-                        counterPaint.setStyle(Paint.Style.STROKE);
-                        counterPaint.setStrokeWidth(strokeW);
-                        counterPaint.setColor(strokeCol);
-                        canvas.drawRoundRect(rect, Math.max(0f, pillR - halfStroke), Math.max(0f, pillR - halfStroke), counterPaint);
                     } else if (lagramActiveProgress <= 0.001f && !isFirstTab && !isLastTab) {
                         final float innerR = dp(8);
                         canvas.drawRoundRect(rect, innerR, innerR, counterPaint);
-                        rect.inset(halfStroke, halfStroke);
-                        counterPaint.setStyle(Paint.Style.STROKE);
-                        counterPaint.setStrokeWidth(strokeW);
-                        counterPaint.setColor(strokeCol);
-                        canvas.drawRoundRect(rect, Math.max(0f, innerR - halfStroke), Math.max(0f, innerR - halfStroke), counterPaint);
                     } else {
                         final boolean rtl = listView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
@@ -608,16 +585,6 @@ public class FilterTabsView extends FrameLayout {
                         );
                         m3ChipPath.rewind();
                         m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
-                        canvas.drawPath(m3ChipPath, counterPaint);
-                        rect.inset(halfStroke, halfStroke);
-                        for (int ri = 0; ri < 8; ri++) {
-                            m3ChipRadii[ri] = Math.max(0f, m3ChipRadii[ri] - halfStroke);
-                        }
-                        m3ChipPath.rewind();
-                        m3ChipPath.addRoundRect(rect, m3ChipRadii, android.graphics.Path.Direction.CW);
-                        counterPaint.setStyle(Paint.Style.STROKE);
-                        counterPaint.setStrokeWidth(strokeW);
-                        counterPaint.setColor(strokeCol);
                         canvas.drawPath(m3ChipPath, counterPaint);
                     }
                     counterPaint.setStyle(Paint.Style.FILL);
@@ -648,13 +615,6 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setColor(m3.surfaceContainerHigh(isDarkM3));
                     counterPaint.setAlpha(Math.round(255f * idleAlpha));
                     canvas.drawRoundRect(rect, chipR, chipR, counterPaint);
-                    final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1f));
-                    counterPaint.setStyle(Paint.Style.STROKE);
-                    counterPaint.setStrokeWidth(strokeW);
-                    counterPaint.setColor(m3.outlineVariant(isDarkM3));
-                    counterPaint.setAlpha(Math.round(Color.alpha(m3.outlineVariant(isDarkM3)) * idleAlpha));
-                    rect.inset(strokeW * 0.5f, strokeW * 0.5f);
-                    canvas.drawRoundRect(rect, Math.max(0f, chipR - strokeW * 0.5f), Math.max(0f, chipR - strokeW * 0.5f), counterPaint);
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setAlpha(255);
                 } else {
@@ -1830,7 +1790,9 @@ public class FilterTabsView extends FrameLayout {
                 gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(ColorUtils.setAlphaComponent(accent, isDark ? 34 : 26));
-                gd.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, isDark ? 72 : 56));
+                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                    gd.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, isDark ? 72 : 56));
+                }
             }
             setBackground(gd);
         } else if (glassOn && blurredBackgroundDrawable != null) {
@@ -1843,7 +1805,9 @@ public class FilterTabsView extends FrameLayout {
                 gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(glassOn ? ColorUtils.setAlphaComponent(bgColor, isDark ? 205 : 225) : bgColor);
-                gd.setStroke(dp(1), isDark ? (glassOn ? 0x38FFFFFF : 0x1FFFFFFF) : (glassOn ? 0x26000000 : 0x18000000));
+                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                    gd.setStroke(dp(1), isDark ? (glassOn ? 0x38FFFFFF : 0x1FFFFFFF) : (glassOn ? 0x26000000 : 0x18000000));
+                }
             }
             setBackground(gd);
         }

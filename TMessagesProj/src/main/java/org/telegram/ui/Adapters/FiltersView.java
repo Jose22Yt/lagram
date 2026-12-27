@@ -743,7 +743,7 @@ public class FiltersView extends RecyclerListView implements Theme.Colorable {
                 }
                 gd.setCornerRadius(AndroidUtilities.dp(28));
                 gd.setColor(chipBg);
-                gd.setStroke(Math.max(1, AndroidUtilities.dp(1)), m3.outlineVariant(isDark));
+                gd.setStroke(0, 0);
                 invalidate();
             } else if (getBackground() instanceof ShapeDrawable) {
                 Theme.setDrawableColor(getBackground(), chipBg);

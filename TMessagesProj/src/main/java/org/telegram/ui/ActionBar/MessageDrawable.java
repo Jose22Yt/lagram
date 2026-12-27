@@ -773,38 +773,6 @@ public class MessageDrawable extends Drawable {
                 m3ePath.addRoundRect(m3eRect, m3eRadii, Path.Direction.CW);
                 canvas.drawPath(m3ePath, p);
             }
-            // Subtle 0.85dp outlineVariant rim on light-mode incoming bubbles so they stay distinct over white backgrounds.
-            if (paintToUse == null && !isOut && !dark) {
-                if (m3eStrokePaint == null) {
-                    m3eStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    m3eStrokePaint.setStyle(Paint.Style.STROKE);
-                }
-                final float strokeW = Math.max(1f, AndroidUtilities.dpf2(0.85f));
-                final float halfStroke = strokeW * 0.5f;
-                if (m3eRect.width() > strokeW * 2f && m3eRect.height() > strokeW * 2f) {
-                    m3eStrokeRect.set(
-                            m3eRect.left + halfStroke,
-                            m3eRect.top + halfStroke,
-                            m3eRect.right - halfStroke,
-                            m3eRect.bottom - halfStroke
-                    );
-                    final int strokeColor = LagramMaterial3Expressive.SHARED.outlineVariant(false);
-                    m3eStrokePaint.setStrokeWidth(strokeW);
-                    m3eStrokePaint.setColor(strokeColor);
-                    m3eStrokePaint.setAlpha(Math.round(Color.alpha(strokeColor) * (this.alpha / 255f)));
-                    if (uniform) {
-                        final float sr = Math.max(0f, m3eRadii[0] - halfStroke);
-                        canvas.drawRoundRect(m3eStrokeRect, sr, sr, m3eStrokePaint);
-                    } else {
-                        for (int i = 0; i < 8; i++) {
-                            m3eStrokeRadii[i] = Math.max(0f, m3eRadii[i] - halfStroke);
-                        }
-                        m3eStrokePath.rewind();
-                        m3eStrokePath.addRoundRect(m3eStrokeRect, m3eStrokeRadii, Path.Direction.CW);
-                        canvas.drawPath(m3eStrokePath, m3eStrokePaint);
-                    }
-                }
-            }
             return;
         }
         boolean useGlass = LagramConfig.glassMessages && !renderingBackgroundCache;
