@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - release/lagram-update
     paths-ignore:
       - '**.md'
       - 'docs/**'
