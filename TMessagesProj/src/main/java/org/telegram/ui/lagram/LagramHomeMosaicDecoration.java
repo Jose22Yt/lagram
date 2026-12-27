@@ -94,7 +94,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final int resolved;
         final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
         if (bg == grayBg && android.graphics.Color.red(bg) < 16 && android.graphics.Color.green(bg) < 16 && android.graphics.Color.blue(bg) < 16) {
-            resolved = 0xFF161618;
+            resolved = 0xFF1C1C1C;
         } else if (!isDark && android.graphics.Color.red(bg) > 248 && android.graphics.Color.green(bg) > 248 && android.graphics.Color.blue(bg) > 248) {
             resolved = 0xFFF2F4F7;
         } else {

@@ -191,7 +191,7 @@ public final class LagramMusicPlusHelper {
                 int nativeSurface = Theme.getColor(Theme.key_windowBackgroundWhite);
                 fillColor = (nativeSurface != 0 && Color.alpha(nativeSurface) > 0)
                         ? nativeSurface
-                        : (isDarkSurface ? 0xFF1C242F : 0xFFFFFFFF);
+                        : (isDarkSurface ? 0xFF1C1C1C : 0xFFFFFFFF);
             }
             fillPaint.setColor(fillColor);
             fillPaint.setAlpha(drawAlpha);
@@ -1811,7 +1811,7 @@ public final class LagramMusicPlusHelper {
                     canvas.drawRoundRect(body, radius, radius, activePaint);
                     m3.drawHairlineBorder(canvas, body, radius, dark, alpha);
                 } else {
-                    activePaint.setColor(dark ? 0x1EFFFFFF : 0x12000000);
+                    activePaint.setColor(dark ? 0xFF1C1C1C : 0x12000000);
                     if (alpha < 255) {
                         activePaint.setAlpha(Math.round(activePaint.getAlpha() * (alpha / 255f)));
                     }

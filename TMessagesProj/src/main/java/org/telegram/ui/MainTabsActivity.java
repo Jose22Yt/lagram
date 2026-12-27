@@ -1628,7 +1628,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         final boolean isDark = Theme.isCurrentThemeDark();
-        final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+        final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
         final int solidStroke = isDark ? 0x18FFFFFF : 0x160F172A;
         if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsStrokeColor != solidStroke || lastSolidTabsDark != isDark) {
             lastSolidTabsBgColor = bg;
@@ -1682,7 +1682,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 searchOrbButton.setBackground(searchOrbGlassBackground);
             }
         } else {
-            final int bg = isDark ? 0xFF181B21 : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
+            final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
             final int stroke = isDark ? 0x18FFFFFF : 0x160F172A;
             iconColor = Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
             if (searchOrbSolidBackground == null || lastSearchOrbBgColor != bg || lastSearchOrbStrokeColor != stroke || lastSearchOrbDark != isDark) {

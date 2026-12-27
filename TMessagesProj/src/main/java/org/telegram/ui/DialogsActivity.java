@@ -14399,7 +14399,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ? m3.secondaryContainer(isDark)
                     : (isPearl
                             ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgColor, isDark)
-                            : ColorUtils.blendARGB(bgColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.08f : 0.05f));
+                            : (isDark ? 0xFF1C1C1C : ColorUtils.blendARGB(bgColor, 0xFF000000, 0.05f)));
             final int iconColor = isM3
                     ? m3.onSecondaryContainer(isDark)
                     : (isPearl
