@@ -1584,11 +1584,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean lastSolidTabsDark;
 
     private boolean useTabsGlass() {
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            return false;
-        }
-        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                || org.telegram.messenger.LagramConfig.mainTabsBarGlass;
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
     }
 
     private void updateTabsBarBackground() {
@@ -1620,7 +1616,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateSearchOrbBackground();
             return;
         }
-        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && tabsViewBackground != null) {
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && tabsViewBackground != null) {
             if (tabsView.getBackground() != tabsViewBackground) {
                 tabsView.setBackground(tabsViewBackground);
             }
@@ -1629,7 +1625,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         final boolean isDark = Theme.isCurrentThemeDark();
         final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
-        final int solidStroke = isDark ? 0x18FFFFFF : 0x160F172A;
+        final int solidStroke = 0;
         if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsStrokeColor != solidStroke || lastSolidTabsDark != isDark) {
             lastSolidTabsBgColor = bg;
             lastSolidTabsStrokeColor = solidStroke;
@@ -1638,7 +1634,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
             gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
             gd.setColor(bg);
-            gd.setStroke(dp(1), solidStroke);
             int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
             solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
         }
@@ -1674,17 +1669,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (searchOrbButton.getBackground() != searchOrbSolidBackground) {
                 searchOrbButton.setBackground(searchOrbSolidBackground);
             }
-        } else if (searchOrbGlassBackground != null) {
-            iconColor = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                    ? (isDark ? 0xFFF1F5F9 : 0xFF1E293B)
-                    : Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
+        } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && searchOrbGlassBackground != null) {
+            iconColor = isDark ? 0xFFF1F5F9 : 0xFF1E293B;
             if (searchOrbButton.getBackground() != searchOrbGlassBackground) {
                 searchOrbButton.setBackground(searchOrbGlassBackground);
             }
         } else {
             final int bg = isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider);
-            final int stroke = isDark ? 0x18FFFFFF : 0x160F172A;
-            iconColor = Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
+            final int stroke = 0;
+            iconColor = isDark ? 0xFFFFFFFF : Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider);
             if (searchOrbSolidBackground == null || lastSearchOrbBgColor != bg || lastSearchOrbStrokeColor != stroke || lastSearchOrbDark != isDark) {
                 lastSearchOrbBgColor = bg;
                 lastSearchOrbStrokeColor = stroke;
@@ -1692,7 +1685,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
                 gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 gd.setColor(bg);
-                gd.setStroke(dp(1), stroke);
                 searchOrbSolidBackground = gd;
             }
             if (searchOrbButton.getBackground() != searchOrbSolidBackground) {

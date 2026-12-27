@@ -619,6 +619,10 @@ public final class LagramMaterial3Expressive {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
             return;
         }
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            return;
+        }
         if (radii8 == null || radii8.length < 8) {
             drawHairlineBorder(canvas, body, Math.min(body.width(), body.height()) * 0.5f, dark, alpha);
             return;
@@ -658,6 +662,10 @@ public final class LagramMaterial3Expressive {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
             return;
         }
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            return;
+        }
         final int borderCol = hairlineColor(dark);
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha / 255f));
         final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
@@ -681,6 +689,10 @@ public final class LagramMaterial3Expressive {
 
     public void drawHairlineBorder(Canvas canvas, RectF body, float topRadius, float bottomRadius, boolean dark, float alphaFrac) {
         if (canvas == null || body == null || body.isEmpty() || alphaFrac <= 0.004f) {
+            return;
+        }
+        if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             return;
         }
         if (topRadius == bottomRadius) {

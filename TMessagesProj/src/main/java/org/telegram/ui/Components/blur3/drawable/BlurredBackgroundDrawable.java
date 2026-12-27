@@ -391,6 +391,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
      */
     private boolean lastPearlV4Style = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
     private boolean lastM3EStyle = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+    private Paint officialSolidPaint;
+    private Path officialSolidPath;
 
     private void checkThemeColors() {
         final int generation = org.telegram.ui.ActionBar.ThemeBind.generation();
@@ -1251,6 +1253,38 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
             LagramMaterial3Expressive.SHARED.drawSurfaceRadii(
                     canvas, boundProps.body, boundProps.radii, labRole, isDarkM3, getAlpha());
+            return;
+        }
+        final boolean isPearlV4Style = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        if (!isM3EStyle && !isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+            final boolean isDarkSolid = labTheme != null
+                    ? labTheme.isDark()
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());
+            final int solidColor = isDarkSolid ? 0xFF1C1C1C : 0xFFF2F4F7;
+            final int a = getAlpha();
+            if (a > 0) {
+                if (officialSolidPaint == null) {
+                    officialSolidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    officialSolidPaint.setStyle(Paint.Style.FILL);
+                }
+                officialSolidPaint.setColor(solidColor);
+                if (a < 255) {
+                    officialSolidPaint.setAlpha(a);
+                }
+                final float r0 = boundProps.radii[0];
+                if (r0 == boundProps.radii[1] && r0 == boundProps.radii[2] && r0 == boundProps.radii[3]
+                        && r0 == boundProps.radii[4] && r0 == boundProps.radii[5]
+                        && r0 == boundProps.radii[6] && r0 == boundProps.radii[7]) {
+                    canvas.drawRoundRect(boundProps.body, r0, r0, officialSolidPaint);
+                } else {
+                    if (officialSolidPath == null) {
+                        officialSolidPath = new Path();
+                    }
+                    officialSolidPath.rewind();
+                    officialSolidPath.addRoundRect(boundProps.body, boundProps.radii, Path.Direction.CW);
+                    canvas.drawPath(officialSolidPath, officialSolidPaint);
+                }
+            }
             return;
         }
 

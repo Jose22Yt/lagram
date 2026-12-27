@@ -167,6 +167,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         private final Rect bgPaddings = new Rect();
         private onSizeChangedListener onSizeChangedListener;
         private float reactionsEnterProgress = 1f;
+        private Paint officialPopupPaint;
 
         private PopupSwipeBackLayout swipeBackLayout;
         @Nullable
@@ -594,7 +595,24 @@ public class ActionBarPopupWindow extends PopupWindow {
                                 : (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                                         && org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
                                                 canvas, AndroidUtilities.rectTmp2, bgPaddings, backgroundColor, isDarkPopup, popupAlpha));
-                        if (!drawnLagramPopup) {
+                        if (!drawnLagramPopup && !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                                && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                            final int l = AndroidUtilities.rectTmp2.left + bgPaddings.left;
+                            final int t = AndroidUtilities.rectTmp2.top + bgPaddings.top;
+                            final int r = AndroidUtilities.rectTmp2.right - bgPaddings.right;
+                            final int b = AndroidUtilities.rectTmp2.bottom - bgPaddings.bottom;
+                            if (r > l && b > t) {
+                                if (officialPopupPaint == null) {
+                                    officialPopupPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                                    officialPopupPaint.setStyle(Paint.Style.FILL);
+                                }
+                                officialPopupPaint.setColor(isDarkPopup ? 0xFF1C1C1C : 0xFFFFFFFF);
+                                officialPopupPaint.setAlpha(popupAlpha);
+                                AndroidUtilities.rectTmp.set(l, t, r, b);
+                                final float rad = Math.min(dp(18), Math.min(r - l, b - t) * 0.5f);
+                                canvas.drawRoundRect(AndroidUtilities.rectTmp, rad, rad, officialPopupPaint);
+                            }
+                        } else if (!drawnLagramPopup) {
                             backgroundDrawable.draw(canvas);
                         }
                     } else {

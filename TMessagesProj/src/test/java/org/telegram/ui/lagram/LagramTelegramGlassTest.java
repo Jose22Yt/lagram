@@ -260,10 +260,10 @@ public class LagramTelegramGlassTest {
                     drawable.draw(new Canvas(image));
                     assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                     assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                    // Native PearlV4 Liquid Rim Lite preserves the frosted source fill without a double veil, with zero outside leak.
+                    // Official default mode renders a solid borderless surface (0 blur, 0 glass, 0 hairline) inside bounds.
                     int centerPixel = image.getPixel(350, 110);
                     assertEquals(255, Color.alpha(centerPixel));
-                    assertEquals(Color.GREEN, centerPixel);
+                    assertNotEquals(Color.GREEN, centerPixel);
                     assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                     image.recycle();
                 }
