@@ -20,7 +20,7 @@ import static org.junit.Assert.*;
 public class PearlAmbientTest {
     @Test public void contrastAcrossCustomThemes() {
         int[] backgrounds = { Color.BLACK, Color.WHITE, 0xff131419, 0xfff5f3f0, 0xff646c91, 0xff757575 };
-        int[] accents = { Color.BLACK, Color.WHITE, Color.YELLOW, 0xffbba5ff, 0xffb7e66c, 0xff76cfff, 0xffff987e };
+        int[] accents = { Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE, Color.CYAN, Color.MAGENTA, Color.YELLOW, 0xffbba5ff, 0xffb7e66c, 0xff76cfff, 0xffff987e };
         for (int background : backgrounds) {
             for (int accent : accents) {
                 for (int tint : new int[]{0, 35, 100}) {
@@ -56,7 +56,7 @@ public class PearlAmbientTest {
         Canvas canvas = new Canvas(image);
         RectF bounds = new RectF(8, 8, 232, 88);
         try {
-            for (int accent : new int[]{Color.BLACK, Color.WHITE, Color.BLUE, 0xff76cfff, 0xff777777}) {
+            for (int accent : new int[]{Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE, Color.CYAN, Color.MAGENTA, Color.YELLOW, 0xff76cfff, 0xff777777}) {
                 PearlAmbient palette = PearlAmbient.palette(0xff131419, accent, 35);
                 for (float progress : new float[]{0, .25f, .5f, .75f, 1}) {
                     image.eraseColor(Color.TRANSPARENT);

@@ -2501,11 +2501,9 @@ public final class LagramConfig {
             obj.put("ios27BottomBar", ios27BottomBar);
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
-            obj.put("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
             obj.put("pearlIntensity", pearlIntensity);
             obj.put("pearlTint", pearlTint);
             obj.put("pearlBlur", pearlBlur);
-            obj.put("pearlV4StyleEnabled", pearlV4StyleEnabled);
             obj.put("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
             obj.put("musicAmbientLightEnabled", musicAmbientLightEnabled);
             obj.put("homeChatMosaicGapDp", homeChatMosaicGapDp);
@@ -2834,11 +2832,9 @@ public final class LagramConfig {
             if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
-            if (obj.has("materialExpressiveStyleEnabled")) applied += importBool(obj, editor, "materialExpressiveStyleEnabled");
             if (obj.has("pearlIntensity")) applied += importInt(obj, editor, "pearlIntensity", 0, 100);
             if (obj.has("pearlTint")) applied += importInt(obj, editor, "pearlTint", 0, 100);
             if (obj.has("pearlBlur")) applied += importInt(obj, editor, "pearlBlur", 0, 100);
-            if (obj.has("pearlV4StyleEnabled")) applied += importBool(obj, editor, "pearlV4StyleEnabled");
             if (obj.has("m3eDynamicWallpaperColor")) applied += importBool(obj, editor, "m3eDynamicWallpaperColor");
             if (obj.has("musicAmbientLightEnabled")) applied += importBool(obj, editor, "musicAmbientLightEnabled");
             if (obj.has("homeChatMosaicGapDp")) applied += importInt(obj, editor, "homeChatMosaicGapDp", 0, 14);

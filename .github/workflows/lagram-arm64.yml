@@ -131,7 +131,7 @@ jobs:
       - name: Fast-fail Lagram unit tests
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew :TMessagesProj:testDebugUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4 --rerun-tasks; then
+            if ./gradlew :TMessagesProj:testDebugUnitTest --tests "org.telegram.messenger.Lagram*" --tests "org.telegram.ui.lagram.Lagram*" --tests "org.telegram.ui.Components.blur3.drawable.PearlAmbientTest" -Parm64Only=true --no-daemon --build-cache --parallel --max-workers=4 --rerun-tasks; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
