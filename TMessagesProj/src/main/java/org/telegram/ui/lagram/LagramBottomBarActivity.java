@@ -283,24 +283,27 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 selectedPresetIdx,
                 which -> {
                     if (which >= 0 && which < BAR_PRESET_IDS.length) {
+                        LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_DEFAULT);
                         LagramConfig.applyMainTabsPreset(BAR_PRESET_IDS[which]);
                         refreshLivePreview();
                     }
                 }
         ));
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_PILL_STYLE,
-                R.drawable.msg_palette,
-                "Estilo de cápsula",
-                PILL_STYLE_OPTIONS,
-                indexOf(PILL_STYLE_VALUES, LagramConfig.mainTabsPillStyle, 0),
-                which -> {
-                    if (which >= 0 && which < PILL_STYLE_VALUES.length) {
-                        LagramConfig.setMainTabsPillStyle(PILL_STYLE_VALUES[which]);
-                        refreshLivePreview();
+        if (LagramConfig.mainTabsDockStyle == LagramConfig.MAIN_TABS_DOCK_DEFAULT) {
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_PILL_STYLE,
+                    R.drawable.msg_palette,
+                    "Estilo de cápsula",
+                    PILL_STYLE_OPTIONS,
+                    indexOf(PILL_STYLE_VALUES, LagramConfig.mainTabsPillStyle, 0),
+                    which -> {
+                        if (which >= 0 && which < PILL_STYLE_VALUES.length) {
+                            LagramConfig.setMainTabsPillStyle(PILL_STYLE_VALUES[which]);
+                            refreshLivePreview();
+                        }
                     }
-                }
-        ));
+            ));
+        }
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_LABEL_MODE,
                 R.drawable.msg_edit,

@@ -1586,7 +1586,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private boolean lastSolidTabsDark;
 
     private boolean useTabsGlass() {
-        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive();
     }
 
     private void updateTabsBarBackground() {
@@ -1741,8 +1742,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             lastSearchOrbIconColor = iconColor;
             searchOrbIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(iconColor, android.graphics.PorterDuff.Mode.MULTIPLY));
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && searchOrbButton.getForeground() == null) {
-            searchOrbButton.setForeground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_AUTO));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            final boolean isSquircle = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
+            final Object expectedTag = isSquircle ? "squircle" : "circle";
+            if (searchOrbButton.getForeground() == null || !expectedTag.equals(searchOrbButton.getTag())) {
+                searchOrbButton.setTag(expectedTag);
+                searchOrbButton.setForeground(Theme.createSelectorDrawable(
+                        getThemedColor(Theme.key_listSelector),
+                        isSquircle ? Theme.RIPPLE_MASK_ROUNDRECT_6DP : Theme.RIPPLE_MASK_CIRCLE_AUTO
+                ));
+            }
         }
     }
 

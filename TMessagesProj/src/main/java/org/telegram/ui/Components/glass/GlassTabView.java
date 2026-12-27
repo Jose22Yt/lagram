@@ -1100,10 +1100,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 backupImageView = biv;
                 addView(biv, LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
             }
+            if (backupImageView.getVisibility() != VISIBLE) {
+                backupImageView.setVisibility(VISIBLE);
+            }
             updateUserAvatar(currentAccount);
             syncSettingsAvatarVisibility(Math.max(0f, Math.min(1f, isSelectedAnimator.getFloatValue())));
         } else if (backupImageView != null && imageView.getVisibility() == VISIBLE) {
             backupImageView.setVisibility(GONE);
+            backupImageView.setAlpha(1f);
             imageView.setAlpha(1f);
         }
         invalidate();
@@ -1113,18 +1117,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (!lagramSettingsAvatarMode || backupImageView == null) {
             return;
         }
-        if (sel > 0.05f) {
-            if (backupImageView.getVisibility() != VISIBLE) {
-                backupImageView.setVisibility(VISIBLE);
-            }
-            backupImageView.setAlpha(sel);
-            imageView.setAlpha(1f - sel);
-        } else {
-            if (backupImageView.getVisibility() != GONE) {
-                backupImageView.setVisibility(GONE);
-            }
-            imageView.setAlpha(1f);
-        }
+        final float clamped = Math.max(0f, Math.min(1f, sel));
+        backupImageView.setAlpha(clamped > 0.02f ? clamped : 0f);
+        imageView.setAlpha(clamped > 0.02f ? (1f - clamped) : 1f);
         if (imageView.getWidth() > 0) {
             backupImageView.setTranslationX(imageView.getTranslationX());
             backupImageView.setTranslationY(imageView.getTranslationY());
