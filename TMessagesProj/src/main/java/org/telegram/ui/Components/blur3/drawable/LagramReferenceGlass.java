@@ -40,7 +40,7 @@ public final class LagramReferenceGlass {
     private Theme.ResourcesProvider provider;
     private int backgroundHint;
 
-    void setTheme(Theme.ResourcesProvider provider, int hint) {
+    public void setTheme(Theme.ResourcesProvider provider, int hint) {
         this.provider = provider;
         backgroundHint = hint;
     }
