@@ -313,7 +313,8 @@ public final class LagramReferenceGlass {
             } else if (Build.VERSION.SDK_INT >= 31 && ready()) {
                 drawBackdrop(c, 0, 0);
             } else {
-                c.drawColor(dark ? 0xff222324 : 0xffe8e8ea);
+                // Menus without a live source retain a dense translucent matte under the SDF.
+                c.drawColor(dark ? 0x99222324 : 0x99e8e8ea);
             }
             drawSkin(c, 255, 0f);
         } finally {
