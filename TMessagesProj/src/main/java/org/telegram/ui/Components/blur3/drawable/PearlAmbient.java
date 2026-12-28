@@ -12,6 +12,7 @@ import android.view.View;
 
 import androidx.core.graphics.ColorUtils;
 
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.ui.ActionBar.Theme;
 
@@ -40,7 +41,8 @@ public final class PearlAmbient {
     static PearlAmbient resolve(Theme.ResourcesProvider provider, boolean night, int hint) {
         int bg = night ? 0xff131419 : 0xfff5f3f0;
         int color = night ? 0xffbba5ff : 0xff6550a6;
-        if (provider != null || Theme.getCurrentTheme() != null) {
+        // Theme initializes its preferences eagerly. Pre-application previews use the fallback palette.
+        if (provider != null || (ApplicationLoader.applicationContext != null && Theme.getCurrentTheme() != null)) {
             int themed = Theme.getColor(Theme.key_windowBackgroundWhite, provider);
             // A local preview can explicitly request the opposite scheme.
             if (provider != null || Theme.isCurrentThemeDark() == night) bg = themed;

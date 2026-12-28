@@ -56,7 +56,9 @@ public class MessageDrawable extends Drawable {
         private int tint(int target, float amount) {
             double minimum = Math.min(4.5, ColorUtils.calculateContrast(ink, color));
             while (amount > .001f) {
-                int candidate = ColorUtils.blendARGB(color, target, amount);
+                // Float interpolation can truncate 255 to 254. Contrast requires an opaque
+                // background. The drawable's alpha is applied separately by the paint.
+                int candidate = ColorUtils.blendARGB(color, target, amount) | Color.BLACK;
                 if (ColorUtils.calculateContrast(ink, candidate) >= minimum) return candidate;
                 amount *= .5f;
             }
