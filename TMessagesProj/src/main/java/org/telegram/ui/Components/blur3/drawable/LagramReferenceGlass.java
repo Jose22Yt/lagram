@@ -212,8 +212,7 @@ public final class LagramReferenceGlass {
     private void drawSkin(Canvas canvas, int alpha, float extraTint) {
         float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
         float amt = Math.min(0.50f, baseTint + extraTint);
-        float radius = cardRadius > 0f ? Math.min(Math.min(w, h) * 0.5f, cardRadius) : Math.min(w, h) * 0.5f;
-        drawSdf(canvas, rect, radius, dark, palette.accent, amt, alpha, skin);
+        drawSdf(canvas, rect, resolvedRadius, dark, palette.accent, amt, alpha, skin);
         skin.setAlpha(255);
     }
 
@@ -225,6 +224,7 @@ public final class LagramReferenceGlass {
     private boolean dark;
     private float cardRadius = -1f;
     private float preparedCardRadius = -1f;
+    private float resolvedRadius;
 
     // Tall menus may be narrower than their height. Never turn a menu into an oval.
     public void setCardRadius(float radius) {
@@ -259,6 +259,7 @@ public final class LagramReferenceGlass {
         float radius = Math.min(w, h) * .5f;
         if (cardRadius > 0) radius = Math.min(radius, cardRadius);
         if (cardRadius < 0 && Math.abs(w - h) > scale * 2) radius = Math.min(radius, 26f * scale);
+        resolvedRadius = radius;
         rect.set(0, 0, w, h);
         clip.rewind();
         if (asymmetric) clip.addRoundRect(rect, corners, Path.Direction.CW);

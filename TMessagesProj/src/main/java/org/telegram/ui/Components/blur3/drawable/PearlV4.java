@@ -136,30 +136,29 @@ public final class PearlV4 {
         float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
         float sdfLeftR = connected ? ((leftEnd || t >= 0.96f) ? outer : r) : r;
         float sdfRightR = connected ? ((rightEnd || t >= 0.96f) ? outer : r) : r;
-        float effOp = Math.min(1f, opacity);
-        int effAlpha = Math.round(255 * effOp);
+        int effAlpha = Math.round(255 * Math.min(1f, opacity));
+        boolean selected = t > 0.01f;
         int save = canvas.save();
         canvas.clipPath(pillPath);
-        LagramReferenceGlass.drawSdf(canvas, bounds, sdfLeftR, sdfRightR,
-                palette.dark, palette.accent, baseTint, effAlpha, pillPaint);
-        if (t > 0.01f) {
-            pillPaint.setShader(null);
-            pillPaint.setColor(palette.accent);
-            pillPaint.setAlpha(Math.round((palette.dark ? 38 : 26) * t * effOp));
-            canvas.drawRect(bounds, pillPaint);
-            pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
-            pillPaint.setAlpha(Math.round((palette.dark ? 28 : 16) * t * effOp));
-            canvas.drawRect(bounds, pillPaint);
+        if (selected && effAlpha < 255) {
+            canvas.saveLayerAlpha(bounds, effAlpha);
         }
         if (host != null && host.isPressed()) {
-            pillPaint.setShader(null);
-            pillPaint.setColor(ink == Color.WHITE ? 0x18FFFFFF : 0x14000000);
-            pillPaint.setAlpha(effAlpha);
+            pillPaint.setColorFilter(palette.dark ? pressLight : pressDark);
+        }
+        LagramReferenceGlass.drawSdf(canvas, bounds, sdfLeftR, sdfRightR,
+                palette.dark, palette.accent, baseTint, selected ? 255 : effAlpha, pillPaint);
+        pillPaint.setColorFilter(null);
+        if (selected) {
+            pillPaint.setColor(palette.accent);
+            pillPaint.setAlpha(Math.round((palette.dark ? 38 : 26) * t));
+            canvas.drawRect(bounds, pillPaint);
+            pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
+            pillPaint.setAlpha(Math.round((palette.dark ? 28 : 16) * t));
             canvas.drawRect(bounds, pillPaint);
         }
         canvas.restoreToCount(save);
         pillPaint.setAlpha(255);
-        pillPaint.setColorFilter(null);
         return ink;
     }
 

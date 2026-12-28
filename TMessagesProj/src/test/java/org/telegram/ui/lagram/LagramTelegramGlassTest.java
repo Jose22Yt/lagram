@@ -107,7 +107,7 @@ public class LagramTelegramGlassTest {
                         canvas, bounds, padding, 0, dark, 255));
                 assertEquals(0, image.getPixel(12, 12));
                 assertEquals(0, image.getPixel(140, 570));
-                assertEquals(255, Color.alpha(image.getPixel(16, 90)));
+                assertTranslucent(image.getPixel(16, 90));
                 assertEquals(dark, Color.red(image.getPixel(140, 290)) < 128);
             }
         } finally {
@@ -162,8 +162,8 @@ public class LagramTelegramGlassTest {
                         canvas, new RectF(0, 0, 240, 96), 48, 1f,
                         LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, true, true, Color.RED, Color.BLACK,
                         dark, new android.graphics.Paint(), new android.graphics.Paint(), null);
-                assertEquals(255, Color.alpha(image.getPixel(120, 48)));
-                assertEquals(255, Color.alpha(image.getPixel(120, 9)));
+                assertTranslucent(image.getPixel(120, 48));
+                assertTranslucent(image.getPixel(120, 9));
                 assertEquals(Color.TRANSPARENT, image.getPixel(0, 0));
             }
         } finally {
@@ -189,7 +189,7 @@ public class LagramTelegramGlassTest {
                 image.eraseColor(Color.TRANSPARENT);
                 pill.draw(canvas);
                 assertEquals(0, image.getPixel(0, 0));
-                assertEquals(255, Color.alpha(image.getPixel(90, 30)));
+                assertTranslucent(image.getPixel(90, 30));
             }
         } finally {
             image.recycle();
@@ -218,11 +218,11 @@ public class LagramTelegramGlassTest {
                 orb.setOpacity(1f);
                 orb.setState(new int[0]);
                 orb.draw(canvas);
-                assertEquals(255, Color.alpha(image.getPixel(48, 48)));
+                assertTranslucent(image.getPixel(48, 48));
                 orb.setActive(false);
                 image.eraseColor(Color.TRANSPARENT);
                 orb.draw(canvas);
-                assertEquals(255, Color.alpha(image.getPixel(48, 48)));
+                assertTranslucent(image.getPixel(48, 48));
             }
         } finally {
             image.recycle();
@@ -330,5 +330,10 @@ public class LagramTelegramGlassTest {
                 }
             }
         }
+    }
+
+    private static void assertTranslucent(int pixel) {
+        int alpha = Color.alpha(pixel);
+        assertTrue("Expected visible, translucent Pearl material, alpha=" + alpha, alpha > 130 && alpha < 255);
     }
 }

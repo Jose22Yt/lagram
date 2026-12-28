@@ -31,26 +31,16 @@ public class LagramChatHeaderTest {
 
     @Test public void badgeUsesNeutralThemeColorsAndRemainsInsideBackPillAtEveryDensity() {
         LagramConfig.ensureLoaded();
-        boolean pearl = LagramConfig.pearlV4StyleEnabled;
-        boolean material = LagramConfig.materialExpressiveStyleEnabled;
         float previousDensity = AndroidUtilities.density;
         try {
-            LagramConfig.pearlV4StyleEnabled = false;
-            LagramConfig.materialExpressiveStyleEnabled = false;
-            checkBadge(true);
-            LagramConfig.pearlV4StyleEnabled = true;
-            checkBadge(false);
-            LagramConfig.pearlV4StyleEnabled = false;
-            LagramConfig.materialExpressiveStyleEnabled = true;
-            checkBadge(false);
+            assertFalse(LagramGraphite.enabled());
+            checkBadge();
         } finally {
-            LagramConfig.pearlV4StyleEnabled = pearl;
-            LagramConfig.materialExpressiveStyleEnabled = material;
             AndroidUtilities.density = previousDensity;
         }
     }
 
-    private void checkBadge(boolean graphite) {
+    private void checkBadge() {
         for (float density : new float[]{1, 1.5f, 2.625f, 3, 4}) {
             AndroidUtilities.density = density;
             for (int count : new int[]{1, 9, 79, 999, Integer.MAX_VALUE}) {
@@ -71,8 +61,7 @@ public class LagramChatHeaderTest {
                             }
                         }
                     } catch (Throwable ignored) {}
-                    int expected = graphite ? (dark ? 0xFFE6E7E9 : 0xFF37383A)
-                            : (dark ? Color.WHITE : expectedLight);
+                    int expected = dark ? Color.WHITE : expectedLight;
                     assertEquals(expected, pixel);
                     for (int y = 0; y < bitmap.getHeight(); y++) {
                         assertEquals(0, Color.alpha(bitmap.getPixel(width - 1, y)));

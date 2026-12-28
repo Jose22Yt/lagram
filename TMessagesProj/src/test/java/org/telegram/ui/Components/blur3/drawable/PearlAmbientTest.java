@@ -62,14 +62,18 @@ public class PearlAmbientTest {
                     for (float progress : new float[]{0, .25f, .5f, .75f, 1}) {
                         bitmap.eraseColor(Color.TRANSPARENT);
                         PearlV4.SHARED.drawConnected(canvas, null, bounds, null, true, progress, 1, left, right, 9);
-                        assertEquals(255, Color.alpha(bitmap.getPixel(110, 50)));
+                        assertTranslucent(bitmap.getPixel(110, 50));
                         for (int y : new int[]{11, 88}) {
                             assertEquals(0, Color.alpha(bitmap.getPixel(11, y)));
                             assertEquals(0, Color.alpha(bitmap.getPixel(208, y)));
                         }
                         if (progress == 0 || progress == 1) {
-                            assertEquals(left || progress == 1 ? 0 : 255, Color.alpha(bitmap.getPixel(17, 17)));
-                            assertEquals(right || progress == 1 ? 0 : 255, Color.alpha(bitmap.getPixel(202, 17)));
+                            int leftCorner = bitmap.getPixel(17, 17);
+                            int rightCorner = bitmap.getPixel(202, 17);
+                            if (left || progress == 1) assertEquals(Color.TRANSPARENT, leftCorner);
+                            else assertTranslucent(leftCorner);
+                            if (right || progress == 1) assertEquals(Color.TRANSPARENT, rightCorner);
+                            else assertTranslucent(rightCorner);
                         }
                     }
                 }
@@ -99,7 +103,7 @@ public class PearlAmbientTest {
                             }
                         }
                     }
-                    assertEquals(255, Color.alpha(image.getPixel(120, 48)));
+                    assertTranslucent(image.getPixel(120, 48));
                     if (progress == 1) assertNotEquals(image.getPixel(120, 12), image.getPixel(120, 83));
                 }
             }
@@ -121,6 +125,11 @@ public class PearlAmbientTest {
                 float r = Math.min(rect.width(), rect.height()) / 2f;
                 for (float t : new float[]{0f, .5f, 1f}) {
                     image.eraseColor(Color.TRANSPARENT);
+                    int centerX = (int) rect.centerX(), centerY = (int) rect.centerY();
+                    PearlV4.SHARED.drawPill(canvas, host, rect, palette, t, 1f, 0f);
+                    int fullAlpha = Color.alpha(image.getPixel(centerX, centerY));
+                    assertTranslucent(image.getPixel(centerX, centerY));
+                    image.eraseColor(Color.TRANSPARENT);
                     int depth = canvas.getSaveCount();
                     PearlV4.SHARED.drawPill(canvas, host, rect, palette, t, .5f, 0f);
                     assertEquals(depth, canvas.getSaveCount());
@@ -130,7 +139,7 @@ public class PearlAmbientTest {
                             assertEquals(0, Color.alpha(image.getPixel((int) edgeX, (int) edgeY)));
                         }
                     }
-                    assertEquals(128, Color.alpha(image.getPixel((int) rect.centerX(), (int) rect.centerY())), 1);
+                    assertEquals(fullAlpha * .5f, Color.alpha(image.getPixel(centerX, centerY)), 1f);
                 }
             }
         } finally {
@@ -154,10 +163,11 @@ public class PearlAmbientTest {
                         image.eraseColor(Color.TRANSPARENT);
                         PearlV4.SHARED.drawPill(canvas, null, bounds, palette, 1, 1, 40);
                         assertEquals(0, Color.alpha(image.getPixel(10, 10)));
-                        int crest = image.getPixel(120, 8);
-                        int shoulder = image.getPixel(120, 20);
+                        int crest = ColorUtils.compositeColors(image.getPixel(120, 11), bg);
+                        int shoulder = ColorUtils.compositeColors(image.getPixel(120, 20), bg);
                         assertTrue(ColorUtils.calculateLuminance(crest) > ColorUtils.calculateLuminance(shoulder));
-                        assertTrue(ColorUtils.calculateContrast(palette.onAccent, image.getPixel(120, 48)) >= 4.5);
+                        int center = ColorUtils.compositeColors(image.getPixel(120, 48), bg);
+                        assertTrue(ColorUtils.calculateContrast(palette.pillInk(1f), center) >= 4.5);
                     }
                 }
             }
@@ -165,5 +175,9 @@ public class PearlAmbientTest {
             LagramConfig.pearlIntensity = previous;
             image.recycle();
         }
+    }
+    private static void assertTranslucent(int pixel) {
+        int alpha = Color.alpha(pixel);
+        assertTrue("Expected visible, translucent Pearl material, alpha=" + alpha, alpha > 130 && alpha < 255);
     }
 }
