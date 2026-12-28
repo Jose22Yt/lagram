@@ -1219,6 +1219,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final float visibility = mapped ? Math.max(0, 1f - Math.abs(position - animatedPosition)) : 0f;
             tabs[index].setGestureSelectedOverride(visibility, allow && mapped);
         }
+        if (allow) tabsView.applyGestureWidths();
+        else tabsView.updateM3SpringTargets(true);
         tabsView.invalidate();
     }
 
@@ -1661,6 +1663,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (tabsView.getBackground() != solidTabsBackground) {
                 tabsView.setBackground(solidTabsBackground);
             }
+            updateSearchOrbBackground();
+            return;
+        }
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                && org.telegram.messenger.LagramConfig.mainTabsPillStyle == org.telegram.messenger.LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                && org.telegram.messenger.LagramConfig.mainTabsLabelMode != org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            // GlassTabView already paints a complete capsule for each destination.
+            if (tabsView.getBackground() != null) tabsView.setBackground(null);
             updateSearchOrbBackground();
             return;
         }

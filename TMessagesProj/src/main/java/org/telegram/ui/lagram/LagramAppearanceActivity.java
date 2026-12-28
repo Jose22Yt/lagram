@@ -29,6 +29,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
+    private static final int ID_PEARL_LAYOUT = 110;
     private boolean pearlChanged;
     private View pearlPreview;
 
@@ -186,6 +187,10 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(UItem.asShadow("El tinte y la luz se adaptan al tema. El desenfoque se aplica a los fondos en vivo compatibles."));
 
             items.add(UItem.asHeader("Interfaz principal"));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_PEARL_LAYOUT, R.drawable.msg_list, LocaleController.getString(R.string.LagramPearlLayoutTitle),
+                    LocaleController.getString(R.string.LagramPearlLayoutSummary),
+                    null));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_HOME_MOSAIC, R.drawable.msg_list,
                     LocaleController.getString(R.string.LagramHomeMosaicTitle),
@@ -497,6 +502,12 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 return;
             case ID_NAV_BOTTOM_BAR:
                 presentFragment(new LagramBottomBarActivity());
+                return;
+            case ID_PEARL_LAYOUT:
+                LagramConfig.applyPearlReferenceLayout();
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 return;
             case ID_NAV_HOME_MOSAIC:
                 presentFragment(new LagramHomeMosaicActivity());

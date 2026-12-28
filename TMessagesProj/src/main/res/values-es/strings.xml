@@ -1612,6 +1612,8 @@
     <string name="LagramScreenshotsSentToMany">Capturas enviadas a %1$s y %2$d más</string>
     <string name="LagramScreenshotShareWith">Compartir con</string>
     <string name="LagramScreenshotHideSelectedText">Ocultar texto</string>
+    <string name="LagramPearlLayoutTitle">Aplicar diseño PearlV4</string>
+    <string name="LagramPearlLayoutSummary">Activa tarjetas, carpetas amplias y las cuatro pestañas de referencia con píldoras y etiquetas.</string>
     <string name="LagramHomeMosaicTitle">Mosaicos de chats</string>
     <string name="LagramHomeMosaicSummary">Tarjetas segmentadas en la pantalla principal con comparador en vivo</string>
     <string name="LagramHomeMosaicClassic">Clásico</string>

@@ -463,6 +463,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private boolean hasGestureSelectedOverride;
     private float gestureSelectedOverride;
+
+    public float getSelectionProgress() {
+        return MathUtils.clamp(hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue(), 0f, 1f);
+    }
     private boolean skipDrawSelector;
 
     public void setGestureSelectedOverride(float gestureSelectedOverride, boolean allow) {

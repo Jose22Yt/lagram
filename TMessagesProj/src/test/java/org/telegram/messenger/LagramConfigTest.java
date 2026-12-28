@@ -16,6 +16,32 @@ public class LagramConfigTest {
     }
 
     @Test
+    public void pearlLayoutRestoresReferenceNavigationAndRetainsTuning() {
+        LagramConfig.setHomeChatMosaicEnabled(false);
+        LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_DARK_CAPSULE);
+        LagramConfig.setMainTabsPillStyle(LagramConfig.MAIN_TABS_PILL_CHIP);
+        LagramConfig.setPearlAmbient(100, 63, 100);
+        if (!LagramConfig.folderTabsCompact) LagramConfig.toggleFolderTabsCompact();
+        for (int i = 0; i < 2; i++) {
+            LagramConfig.applyPearlReferenceLayout();
+            assertTrue(LagramConfig.isPearlV4DefaultStyle());
+            assertTrue(LagramConfig.homeChatMosaicEnabled);
+            assertEquals(4, LagramConfig.homeChatMosaicGapDp);
+            assertEquals(LagramConfig.MAIN_TABS_DOCK_DEFAULT, LagramConfig.mainTabsDockStyle);
+            assertEquals(LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.mainTabsLabelMode);
+            assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
+            assertFalse(LagramConfig.folderTabsCompact);
+            assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.effectiveFolderIndicator());
+            assertTrue(LagramConfig.mainTabsOrder.startsWith("chats,contacts,settings,profile"));
+            assertEquals(4, LagramConfig.getMainTabsVisibleCount());
+            assertFalse(LagramConfig.mainTabsSearchOrb);
+            assertEquals(100, LagramConfig.pearlIntensity);
+            assertEquals(63, LagramConfig.pearlTint);
+            assertEquals(100, LagramConfig.pearlBlur);
+        }
+    }
+
+    @Test
     public void separatedChatHeaderByDefaultStillAllowsClassicLayout() throws Exception {
         assertEquals(1, LagramConfig.chatHeaderStyle);
         assertTrue(LagramConfig.chatHeaderUnreadCounter);

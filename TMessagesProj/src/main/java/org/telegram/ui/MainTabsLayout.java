@@ -94,6 +94,15 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         lagramPillGlass = pillGlass;
         lagramPillAccentTint = pillAccentTint;
         lagramHasSearchOrb = hasSearchOrb;
+        boolean referencePills = LagramConfig.isPearlV4DefaultStyle()
+                && pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                && labelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
+                && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive();
+        int padding = dp(referencePills ? 0 : DialogsActivity.MAIN_TABS_MARGIN + 4);
+        if (getPaddingTop() != padding || getPaddingLeft() != padding) {
+            setPadding(padding, padding, padding, padding);
+            layoutChanged = true;
+        }
         if (layoutChanged) {
             requestLayout();
         }
@@ -295,7 +304,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             return;
         }
 
-        if (lagramCustomLayout && lagramHasSearchOrb && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ALWAYS) {
+        if (lagramCustomLayout && (lagramHasSearchOrb || isM3ConnectedMorphEnabled()) && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ALWAYS) {
             final int childCount = getChildCount();
             ensureMeasureArrays(childCount);
             int visCount = 0;
@@ -616,6 +625,24 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
     }
 
+    void applyGestureWidths() {
+        if (!isM3ConnectedMorphEnabled()) return;
+        removeCallbacks(m3SpringTick);
+        m3SpringRunning = false;
+        int count = getEntriesCount();
+        ensureM3SpringArrays(count);
+        for (int i = 0; i < count; i++) {
+            View view = getEntry(i).item.view;
+            float progress = view instanceof GlassTabView ? ((GlassTabView) view).getSelectionProgress() : 0f;
+            float weight = 1f + .22f * progress;
+            m3TargetWeights[i] = weight;
+            m3TabSprings[i].snapTo(weight);
+        }
+        m3SpringsInitialized = true;
+        applyM3ConnectedWidths();
+        invalidate();
+    }
+
     void updateM3SpringTargets(boolean animated) {
         final int N = getEntriesCount();
         if (!isM3ConnectedMorphEnabled() || N < 2) {
@@ -692,7 +719,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     private void checkVisualWidth() {
         if (isM3ConnectedMorphEnabled()) {
-            updateM3SpringTargets(false);
+            // A layout pass during a selection must not snap the running springs.
+            updateM3SpringTargets(m3SpringRunning);
             return;
         }
         for (int a = 0, N = getEntriesCount(); a < N; a++) {

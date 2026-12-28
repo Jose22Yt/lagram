@@ -498,6 +498,26 @@ public abstract class ViewPagerActivity extends BaseFragment {
         private final Path clipPath = new Path();
 
         @Override
+        protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            // Follow the pager itself, including cancelled swipes. Never mutate recycled page views.
+            if (ViewPagerActivity.this instanceof MainTabsActivity && !tabletLayout
+                    && getWidth() > 0 && child.getTranslationX() != 0f
+                    && (child == viewPages[0] || child == viewPages[1])
+                    && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                    && org.telegram.ui.Components.blur3.drawable.LagramMotion.getAnimationScale(getContext()) > .01f) {
+                float distance = Math.min(1f, Math.abs(child.getTranslationX()) / getWidth());
+                float scale = 1f - .035f * distance;
+                int save = canvas.save();
+                canvas.translate(0, dpf2(16) * distance);
+                canvas.scale(scale, scale, child.getX() + child.getWidth() * .5f, getHeight() * .5f);
+                boolean drawn = super.drawChild(canvas, child, drawingTime);
+                canvas.restoreToCount(save);
+                return drawn;
+            }
+            return super.drawChild(canvas, child, drawingTime);
+        }
+
+        @Override
         protected void dispatchDraw(@NonNull Canvas canvas) {
             if (tabletLayout) {
                 clipPath.rewind();

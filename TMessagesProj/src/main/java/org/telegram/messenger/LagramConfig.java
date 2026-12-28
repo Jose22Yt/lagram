@@ -70,7 +70,7 @@ public final class LagramConfig {
     // Appearance & UI
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
-    public static boolean homeChatMosaicEnabled = false;
+    public static boolean homeChatMosaicEnabled = true;
     public static boolean materialExpressiveStyleEnabled = false;
     public static boolean pearlV4StyleEnabled = true;
     public static int pearlIntensity = 65;
@@ -82,10 +82,10 @@ public final class LagramConfig {
     public static boolean wavyMusicSeekBar = true;
     public static boolean musicAmbientLightEnabled = true;
     public static boolean wavyLoadingExtended = true;
-    public static int homeChatMosaicGapDp = 1;
-    public static int homeChatMosaicOuterRadiusDp = 29;
-    public static int homeChatMosaicInnerRadiusDp = 6;
-    public static int homeChatMosaicSideMarginDp = 12;
+    public static int homeChatMosaicGapDp = 4;
+    public static int homeChatMosaicOuterRadiusDp = 26;
+    public static int homeChatMosaicInnerRadiusDp = 10;
+    public static int homeChatMosaicSideMarginDp = 13;
     public static int homeChatMosaicGroupGapDp = 12;
     public static int animationSpeed = ANIM_SPEED_FAST;
     public static boolean hideStories = false;
@@ -382,7 +382,7 @@ public final class LagramConfig {
             // Appearance
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
-            homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
+            homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", true);
             // All legacy style combinations now resolve to the same Pearl renderer.
             materialExpressiveStyleEnabled = false;
             pearlV4StyleEnabled = true;
@@ -396,10 +396,10 @@ public final class LagramConfig {
             wavyMusicSeekBar = true;
             musicAmbientLightEnabled = prefs.getBoolean("musicAmbientLightEnabled", true);
             wavyLoadingExtended = true;
-            homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
-            homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
-            homeChatMosaicInnerRadiusDp = clampInt(prefs.getInt("homeChatMosaicInnerRadiusDp", 6), 0, 22);
-            homeChatMosaicSideMarginDp = clampInt(prefs.getInt("homeChatMosaicSideMarginDp", 12), 0, 20);
+            homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 4), 0, 14);
+            homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 26), 6, 32);
+            homeChatMosaicInnerRadiusDp = clampInt(prefs.getInt("homeChatMosaicInnerRadiusDp", 10), 0, 22);
+            homeChatMosaicSideMarginDp = clampInt(prefs.getInt("homeChatMosaicSideMarginDp", 13), 0, 20);
             homeChatMosaicGroupGapDp = clampInt(prefs.getInt("homeChatMosaicGroupGapDp", 12), 4, 24);
             animationSpeed = prefs.getInt("animationSpeed", ANIM_SPEED_FAST);
             hideStories = prefs.getBoolean("hideStories", false);
@@ -561,7 +561,7 @@ public final class LagramConfig {
             mainTabsBarGlass = false;
             mainTabsPillGlass = false;
             if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS) {
-                mainTabsPillStyle = materialExpressiveStyleEnabled ? MAIN_TABS_PILL_M3_EXPRESSIVE : MAIN_TABS_PILL_CHIP;
+                mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
             }
             folderTabsGlassEnabled = false;
             folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
@@ -636,6 +636,12 @@ public final class LagramConfig {
             bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
             loaded = true;
+            // Run once after preference loading so existing installations receive the
+            // complete composition, instead of retaining an incompatible legacy dock.
+            if (!migPrefs.getBoolean("pearl_reference_layout_v2", false)) {
+                applyPearlReferenceLayout();
+                migPrefs.edit().putBoolean("pearl_reference_layout_v2", true).apply();
+            }
         }
     }
 
@@ -687,6 +693,39 @@ public final class LagramConfig {
         return amoledSettingsBackdrop;
     }
 
+
+    // Match the approved navigation composition while retaining ambient tuning.
+    public static void applyPearlReferenceLayout() {
+        ensureLoaded();
+        setPearlV4StyleEnabled(true);
+        setHomeChatMosaicEnabled(true);
+        resetHomeChatMosaicDefaults();
+        setMainTabsDockStyle(MAIN_TABS_DOCK_DEFAULT);
+        setMainTabsLabelMode(MAIN_TABS_LABEL_ALWAYS);
+        setMainTabsPillStyle(MAIN_TABS_PILL_M3_EXPRESSIVE);
+        setMainTabsWidthMode(MAIN_TABS_WIDTH_WIDE);
+        setMainTabsItemGapDp(4);
+        setMainTabsSearchOrb(false);
+        mainTabsShowContacts = true; // News occupies the contacts slot when enabled.
+        mainTabsShowCalls = false;
+        mainTabsShowSettings = true;
+        mainTabsShowMusic = false;
+        mainTabsShowProfile = true;
+        mainTabsShowSaved = false;
+        mainTabsShowLagram = false;
+        saveBoolean("mainTabsShowContacts", true);
+        saveBoolean("mainTabsShowCalls", false);
+        saveBoolean("mainTabsShowSettings", true);
+        saveBoolean("mainTabsShowMusic", false);
+        saveBoolean("mainTabsShowProfile", true);
+        saveBoolean("mainTabsShowSaved", false);
+        saveBoolean("mainTabsShowLagram", false);
+        setMainTabsOrder("chats,contacts,settings,profile,calls,music,saved,lagram");
+        setFolderTabsIndicator(FOLDER_INDICATOR_M3_EXPRESSIVE);
+        setFolderTabsPillShape(FOLDER_PILL_SHAPE_MORPH);
+        setFolderTabsPillLength(FOLDER_PILL_LENGTH_LONG);
+        if (folderTabsCompact) toggleFolderTabsCompact();
+    }
 
     public static void setHomeChatMosaicEnabled(boolean value) {
         ensureLoaded();
@@ -861,10 +900,10 @@ public final class LagramConfig {
 
     public static void resetHomeChatMosaicDefaults() {
         ensureLoaded();
-        homeChatMosaicGapDp = 1;
-        homeChatMosaicOuterRadiusDp = 29;
-        homeChatMosaicInnerRadiusDp = 6;
-        homeChatMosaicSideMarginDp = 12;
+        homeChatMosaicGapDp = 4;
+        homeChatMosaicOuterRadiusDp = 26;
+        homeChatMosaicInnerRadiusDp = 10;
+        homeChatMosaicSideMarginDp = 13;
         homeChatMosaicGroupGapDp = 12;
         saveInt("homeChatMosaicGapDp", homeChatMosaicGapDp);
         saveInt("homeChatMosaicOuterRadiusDp", homeChatMosaicOuterRadiusDp);
@@ -3025,7 +3064,7 @@ public final class LagramConfig {
         chatHeaderOnlineDot = true;
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
-        homeChatMosaicEnabled = false;
+        homeChatMosaicEnabled = true;
         materialExpressiveStyleEnabled = false;
         pearlV4StyleEnabled = true;
         pearlIntensity = 65;
@@ -3037,10 +3076,10 @@ public final class LagramConfig {
         wavyMusicSeekBar = true;
         musicAmbientLightEnabled = true;
         wavyLoadingExtended = true;
-        homeChatMosaicGapDp = 1;
-        homeChatMosaicOuterRadiusDp = 29;
-        homeChatMosaicInnerRadiusDp = 6;
-        homeChatMosaicSideMarginDp = 12;
+        homeChatMosaicGapDp = 4;
+        homeChatMosaicOuterRadiusDp = 26;
+        homeChatMosaicInnerRadiusDp = 10;
+        homeChatMosaicSideMarginDp = 13;
         homeChatMosaicGroupGapDp = 12;
         animationSpeed = ANIM_SPEED_FAST;
         hideStories = false;

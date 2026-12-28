@@ -74,6 +74,7 @@ public abstract class LagramUniversalSettingsFragment extends UniversalFragment 
         if (simpleActionBar != null) {
             simpleActionBar.setDrawTitlePill(false);
         }
+        listView.setSegmentedSections();
         applyLagramBackdrop();
         return view;
     }

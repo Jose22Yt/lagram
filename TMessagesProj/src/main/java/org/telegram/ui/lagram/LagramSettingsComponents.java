@@ -2427,6 +2427,14 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
+            if (LagramConfig.isPearlV4DefaultStyle()
+                    && LagramConfig.mainTabsPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
+                    && LagramConfig.mainTabsLabelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
+                    && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
+                capsuleRow.setBackground(null);
+                updatePreviewSearchOrbBackground();
+                return;
+            }
             if (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
                 final boolean isDark = Theme.isCurrentThemeDark();
                 final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);

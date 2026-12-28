@@ -561,7 +561,8 @@ public class FilterTabsView extends FrameLayout {
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final boolean isFirstTab = !tabs.isEmpty() && tabs.get(0) == currentTab;
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
-                final float chipPadX = pearlSolid ? dp(3.5f) : isPearlFolder ? dp(3f) : dp(2f);
+                final float chipPadX = pearlSolid ? dp(3.5f) : isPearlFolder
+                        ? dp(3f) + dp(3f) * (1f - lagramActiveProgress) : dp(2f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
                 final float baseChipH = Math.min(dp(compactChip ? 30 : 34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
                 final float chipH = pearlSolid ? Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)))

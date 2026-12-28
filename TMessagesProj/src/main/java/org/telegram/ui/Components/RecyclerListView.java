@@ -3935,7 +3935,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             if (isPearl) {
                 PearlAmbient.observe(this);
                 if (pearlGlow == null) pearlGlow = new PearlAmbient.Glow();
-                pearlGlow.draw(canvas, getWidth(), getHeight(), PearlAmbient.resolve(resourcesProvider, isDark), 72);
             }
             int background = sectionBackgroundColorOverride != 0
                 ? sectionBackgroundColorOverride
@@ -3955,6 +3954,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (moving) canvas.restore();
                 }
             }
+            if (isPearl) pearlGlow.draw(canvas, getWidth(), getHeight(), PearlAmbient.resolve(resourcesProvider, isDark), 150);
             return;
         }
 

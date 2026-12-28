@@ -12472,6 +12472,8 @@
     <string name="LagramScreenshotsSentToMany">Screenshots sent to %1$s and %2$d others</string>
     <string name="LagramScreenshotShareWith">Share with</string>
     <string name="LagramScreenshotHideSelectedText">Hide Text</string>
+    <string name="LagramPearlLayoutTitle">Apply PearlV4 layout</string>
+    <string name="LagramPearlLayoutSummary">Use cards, wide folders and the four reference tabs with labeled pills.</string>
     <string name="LagramHomeMosaicTitle">Chat Mosaics</string>
     <string name="LagramHomeMosaicSummary">Segmented cards on the home screen with live comparator</string>
     <string name="LagramHomeMosaicClassic">Classic</string>

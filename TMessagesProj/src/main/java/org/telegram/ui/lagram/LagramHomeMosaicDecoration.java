@@ -92,6 +92,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         }
         if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
+        if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
         final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
         if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark
@@ -248,6 +249,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     @Override
     public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         if (!isActive()) {
+            drawAmbient(c, parent);
             return;
         }
         final int childCount = parent.getChildCount();
@@ -258,11 +260,6 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final RecyclerView.Adapter<?> adapter = parent.getAdapter();
         final boolean isDialogsAdapter = adapter instanceof DialogsAdapter;
         final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
-        if (LagramConfig.isPearlV4DefaultStyle()) {
-            PearlAmbient.observe(parent);
-            boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            glow.draw(c, parent.getWidth(), parent.getHeight(), PearlAmbient.resolve(resourcesProvider, night), 85);
-        }
         final int cardColor = resolveCardColor(resourcesProvider);
         final int m3PinnedColor = resolvePinnedCardColor(resourcesProvider);
         final int m3UnreadColor = resolveUnreadCardColor(resourcesProvider);
@@ -330,6 +327,15 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
                     cardPaint, cardPath, cardRect, radii);
             if (scale != 1f) c.restore();
         }
+        // Above the opaque decoration, below RecyclerView children and their text.
+        drawAmbient(c, parent);
+    }
+
+    private void drawAmbient(Canvas canvas, RecyclerView parent) {
+        if (!LagramConfig.isPearlV4DefaultStyle()) return;
+        PearlAmbient.observe(parent);
+        boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+        glow.draw(canvas, parent.getWidth(), parent.getHeight(), PearlAmbient.resolve(resourcesProvider, night), 170);
     }
 
     private static boolean hasSameBlockNeighbour(

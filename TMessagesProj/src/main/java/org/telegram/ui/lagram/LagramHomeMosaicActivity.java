@@ -244,7 +244,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
     private void bindSliders() {
         gapSlider.bind(
                 LocaleController.getString(R.string.LagramHomeMosaicGap),
-                0, 14, LagramConfig.homeChatMosaicGapDp, 1, " dp",
+                0, 14, LagramConfig.homeChatMosaicGapDp, 4, " dp",
                 val -> {
                     LagramConfig.homeChatMosaicGapDp = Utilities.clamp(val, 14, 0);
                     onGeometryChangedLive();
@@ -253,7 +253,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         );
         outerRadiusSlider.bind(
                 LocaleController.getString(R.string.LagramHomeMosaicOuterRadius),
-                6, 32, LagramConfig.homeChatMosaicOuterRadiusDp, 29, " dp",
+                6, 32, LagramConfig.homeChatMosaicOuterRadiusDp, 26, " dp",
                 val -> {
                     LagramConfig.homeChatMosaicOuterRadiusDp = Utilities.clamp(val, 32, 6);
                     onGeometryChangedLive();
@@ -262,7 +262,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         );
         innerRadiusSlider.bind(
                 LocaleController.getString(R.string.LagramHomeMosaicInnerRadius),
-                0, 22, LagramConfig.homeChatMosaicInnerRadiusDp, 6, " dp",
+                0, 22, LagramConfig.homeChatMosaicInnerRadiusDp, 10, " dp",
                 val -> {
                     LagramConfig.homeChatMosaicInnerRadiusDp = Utilities.clamp(val, 22, 0);
                     onGeometryChangedLive();
@@ -271,7 +271,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         );
         sideMarginSlider.bind(
                 LocaleController.getString(R.string.LagramHomeMosaicSideMargin),
-                0, 20, LagramConfig.homeChatMosaicSideMarginDp, 12, " dp",
+                0, 20, LagramConfig.homeChatMosaicSideMarginDp, 13, " dp",
                 val -> {
                     LagramConfig.homeChatMosaicSideMarginDp = Utilities.clamp(val, 20, 0);
                     onGeometryChangedLive();
@@ -336,7 +336,10 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         }
     }
 
-    private static GradientDrawable createRoundedCardDrawable(int color, float radiusPx) {
+    private android.graphics.drawable.Drawable createRoundedCardDrawable(int color, float radiusPx) {
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            return new org.telegram.ui.Components.blur3.drawable.PearlV4.OptionBackground(resourceProvider, radiusPx, false);
+        }
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.RECTANGLE);
         d.setColor(color);
