@@ -911,13 +911,11 @@ public final class LagramMusicHubView extends FrameLayout {
         }
 
         private void styleChip(TextView tv, boolean active) {
-            org.telegram.ui.Components.blur3.drawable.PearlAmbient pearl =
-                    org.telegram.ui.Components.blur3.drawable.PearlAmbient.palette(
-                            org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(null, dark).background,
-                            accentColor, LagramConfig.pearlTint);
-            tv.setBackground(new org.telegram.ui.Components.blur3.drawable.PearlV4.OptionBackground(
-                    null, 0f, active));
-            tv.setTextColor(pearl.pillInk(active ? 1f : 0f));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(16));
+            bg.setColor(active ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
+            tv.setBackground(bg);
+            tv.setTextColor(active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark));
         }
     }
 

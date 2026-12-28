@@ -122,8 +122,8 @@ public class LagramSettingsActivity extends LagramUniversalSettingsFragment {
         list.add(new SearchEntry(108, R.string.LagramDiagnosticsTitle, R.string.LagramDiagnosticsSubtitle, catGeneral, R.drawable.msg_log, ID_CAT_GENERAL));
 
         // Glass & Appearance
-        list.add(new SearchEntry(206, "Lagram Next · PearlV4 Ambient", "Intensidad, tinte y desenfoque", catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
-        list.add(new SearchEntry(201, "Barra inferior", "Pestañas visibles, cápsula PearlV4 Ambient y etiquetas", catAppearance, R.drawable.msg_list, ID_CAT_BOTTOM_BAR));
+        list.add(new SearchEntry(206, "Apariencia", "Estilo plano, mosaico, cabecera y barras", catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
+        list.add(new SearchEntry(201, "Barra inferior", "Pestañas visibles, cápsula y etiquetas", catAppearance, R.drawable.msg_list, ID_CAT_BOTTOM_BAR));
         list.add(new SearchEntry(202, R.string.LagramAmoledSettings, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(203, R.string.LagramAnimationSpeed, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));
         list.add(new SearchEntry(204, R.string.LagramUseSystemFonts, 0, catAppearance, R.drawable.msg_theme, ID_CAT_APPEARANCE));

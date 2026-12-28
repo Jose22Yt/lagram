@@ -727,14 +727,7 @@ public class FilterTabsView extends FrameLayout {
             final int activeTabInk;
             final int idleTabInk;
             if (!isM3Active && !isPearlFolder) {
-                if (isDefaultSolidFolderPill) {
-                    final int pillAccentColor = Theme.getColor(tabLineColorKey, resourcesProvider) | 0xFF000000;
-                    activeTabInk = ColorUtils.calculateContrast(Color.WHITE, pillAccentColor)
-                            >= ColorUtils.calculateContrast(0xFF0F172A, pillAccentColor)
-                            ? Color.WHITE : 0xFF0F172A;
-                } else {
-                    activeTabInk = LagramGraphite.ink(isDarkM3);
-                }
+                activeTabInk = LagramGraphite.ink(isDarkM3);
                 idleTabInk = LagramGraphite.secondary(isDarkM3);
             } else if (isPearlFolder && isLagramFilledPill) {
                 PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDarkM3);
@@ -2489,14 +2482,17 @@ public class FilterTabsView extends FrameLayout {
             if (right <= left) {
                 continue;
             }
-            AndroidUtilities.rectTmp.set(left, y, right, y + pillH);
             if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                AndroidUtilities.rectTmp.set(left, y, right, y + pillH);
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(canvas, child,
                         AndroidUtilities.rectTmp, resourcesProvider, isDark, 0f, listView.getAlpha(), radius);
                 continue;
             }
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.draw(null, canvas, AndroidUtilities.rectTmp, radius,
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, isDark, pearlAlpha);
+            selectorDrawable.setColor(LagramGraphite.surface(isDark));
+            selectorDrawable.setCornerRadius(radius);
+            selectorDrawable.setBounds(Math.round(left), y, Math.round(right), y + pillH);
+            selectorDrawable.setAlpha(pearlAlpha);
+            selectorDrawable.draw(canvas);
         }
         canvas.restore();
     }
@@ -2705,9 +2701,9 @@ public class FilterTabsView extends FrameLayout {
                     }
                 } else if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()
                         && indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE) {
-                    // Solid opaque pill highlight tinted with the active theme's accent color
                     final float radius = resolveLagramPillRadius(pillH, true);
-                    selectorDrawable.setColor(accentColor);
+                    final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                    selectorDrawable.setColor(LagramGraphite.selected(isDark));
                     selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
@@ -2754,16 +2750,20 @@ public class FilterTabsView extends FrameLayout {
                         lagramGlassSheenPaint.setAlpha((int) (255 * listView.getAlpha()));
                         canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, lagramGlassSheenPaint);
                     }
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                            canvas, AndroidUtilities.rectTmp, radius, radius,
-                            accentTint ? accentColor : 0, isDark,
-                            listView.getAlpha() * (glassOn ? 1.0f : 0.65f));
+                    if (!org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                                canvas, AndroidUtilities.rectTmp, radius, radius,
+                                accentTint ? accentColor : 0, isDark,
+                                listView.getAlpha() * (glassOn ? 1.0f : 0.65f));
+                    }
                 } else {
                     final float radius = resolveLagramPillRadius(pillH, true);
                     final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                    final int fillColor = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark)
-                            : accentColor;
+                    final int fillColor = org.telegram.ui.lagram.LagramGraphite.enabled()
+                            ? org.telegram.ui.lagram.LagramGraphite.selected(isDark)
+                            : (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
+                                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark)
+                                    : accentColor);
                     final int fillAlpha = 255;
                     selectorDrawable.setColor(fillColor);
                     selectorDrawable.setCornerRadius(radius);

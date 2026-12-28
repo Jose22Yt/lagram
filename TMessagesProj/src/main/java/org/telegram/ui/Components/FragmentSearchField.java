@@ -349,16 +349,27 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             }
             bg.setAlpha(255 - blurredBackgroundDrawable.getAlpha());
         }
-        final org.telegram.ui.Components.blur3.drawable.PearlAmbient pearlSearch =
-                org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDark);
-        final int studioText = pearlSearch.ink;
-        final int studioHint = isDark ? 0xFFBBBCC3 : 0xFF565B5D;
+        final boolean isTelegram = org.telegram.ui.lagram.LagramGraphite.enabled();
+        final int studioText;
+        final int studioHint;
+        final int cursorColor;
+        if (isTelegram) {
+            studioText = org.telegram.ui.lagram.LagramGraphite.ink(isDark);
+            studioHint = org.telegram.ui.lagram.LagramGraphite.secondary(isDark);
+            cursorColor = studioText;
+        } else {
+            final org.telegram.ui.Components.blur3.drawable.PearlAmbient pearlSearch =
+                    org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDark);
+            studioText = pearlSearch.ink;
+            studioHint = isDark ? 0xFFBBBCC3 : 0xFF565B5D;
+            cursorColor = pearlSearch.accent;
+        }
         searchIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
         closeIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
         closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
         editText.setHintTextColor(studioHint);
         editText.setTextColor(studioText);
-        editText.setCursorColor(pearlSearch.accent);
+        editText.setCursorColor(cursorColor);
         final float searchIconScale = 1f;
         searchIcon.setScaleX(searchIconScale);
         searchIcon.setScaleY(searchIconScale);

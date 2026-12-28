@@ -586,7 +586,8 @@ public class ActionBarPopupWindow extends PopupWindow {
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);
                     }
                     backgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    if (backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable) {
+                    if (backgroundDrawable instanceof android.graphics.drawable.NinePatchDrawable
+                            && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                         final boolean isDarkPopup = (backgroundColor != 0 && backgroundColor != Color.WHITE)
                                 ? AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f
                                 : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());

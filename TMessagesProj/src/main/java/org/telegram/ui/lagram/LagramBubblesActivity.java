@@ -141,8 +141,8 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
                 PREVIEW, LagramSettingsComponents.RealChatMessagesPreviewCell.MODE_BUBBLES_AND_GLASS));
         items.add(UItem.asShadow(null));
 
-        // 2. Estilo y acabado Material 3 Expressive
-        items.add(UItem.asHeader("Burbujas Material 3 Expressive"));
+        // 2. Estilo y ajustes de burbujas
+        items.add(UItem.asHeader("Burbujas"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 TICK_DROP,
                 R.drawable.msg_check_s,

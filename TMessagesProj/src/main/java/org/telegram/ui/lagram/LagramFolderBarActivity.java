@@ -54,7 +54,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
-            "PearlV4 Ambient",
+            "Estándar",
             "Minimalista",
             "Icono + Texto",
             "Solo iconos"
@@ -72,32 +72,8 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
             "Corta"
     };
 
-    private static final int[] SHAPE_VALUES = new int[]{
-            LagramConfig.FOLDER_PILL_SHAPE_CAPSULE,
-            LagramConfig.FOLDER_PILL_SHAPE_MORPH,
-            LagramConfig.FOLDER_PILL_SHAPE_SQUIRCLE
-    };
-
-    private static final String[] SHAPE_OPTIONS = new String[]{
-            "Cápsula",
-            "Morfológica",
-            "Squircle"
-    };
-
-    private static final int[] HARMONY_VALUES = new int[]{
-            LagramConfig.FOLDER_HARMONY_DEEP,
-            LagramConfig.FOLDER_HARMONY_TINT,
-            LagramConfig.FOLDER_HARMONY_ANALOG
-    };
-
-    private static final String[] HARMONY_OPTIONS = new String[]{
-            "Acento profundo",
-            "Tinte claro del acento",
-            "Acento análogo"
-    };
-
     private static final int[] COUNTER_VALUES = new int[]{
-            LagramConfig.FOLDER_COUNTER_ACCENT,
+            LagramConfig.FOLDER_COUNTER_PILL,
             LagramConfig.FOLDER_COUNTER_OUTLINE,
             LagramConfig.FOLDER_COUNTER_FLOATING,
             LagramConfig.FOLDER_COUNTER_TEXT,
@@ -106,7 +82,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] COUNTER_OPTIONS = new String[]{
-            "Doble acento",
+            "Píldora",
             "Contorno",
             "Flotante",
             "Texto",
@@ -253,19 +229,6 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
         items.add(UItem.asHeader("Forma y barra"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_SHAPE,
-                R.drawable.msg_theme,
-                "Forma de píldoras",
-                SHAPE_OPTIONS,
-                indexOf(SHAPE_VALUES, LagramConfig.folderTabsPillShape, 0),
-                which -> {
-                    if (which >= 0 && which < SHAPE_VALUES.length) {
-                        LagramConfig.setFolderTabsPillShape(SHAPE_VALUES[which]);
-                        refreshLivePreview();
-                    }
-                }
-        ));
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_LENGTH,
                 R.drawable.msg_folders,
                 "Largo de píldoras",
@@ -298,21 +261,6 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
                 }
         ));
         if (LagramConfig.folderTabsCounter != LagramConfig.FOLDER_COUNTER_NONE) {
-            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                    ID_DROP_HARMONY,
-                    R.drawable.msg_theme,
-                    "Armonía de contador",
-                    HARMONY_OPTIONS,
-                    indexOf(HARMONY_VALUES, LagramConfig.folderTabsCounterHarmony, 0),
-                    which -> {
-                        if (which >= 0 && which < HARMONY_VALUES.length) {
-                            LagramConfig.setFolderTabsCounterHarmony(HARMONY_VALUES[which]);
-                            refreshLivePreview();
-                        }
-                    }
-            ));
-            items.add(UItem.asCheck(ID_IDLE_COUNTER_ACCENT, "Contador inactivo con acento")
-                    .setChecked(LagramConfig.folderTabsIdleCounterAccent));
             items.add(UItem.asCheck(ID_ABBREVIATE, "Abreviar contadores (99+)")
                     .setChecked(LagramConfig.folderTabsAbbreviateCount));
         }

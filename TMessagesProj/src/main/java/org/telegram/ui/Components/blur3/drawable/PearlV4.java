@@ -145,10 +145,10 @@ public final class PearlV4 {
         if (t > 0.01f) {
             pillPaint.setShader(null);
             pillPaint.setColor(palette.accent);
-            pillPaint.setAlpha(Math.round((palette.dark ? 38 : 26) * t * effOp));
+            pillPaint.setAlpha(Math.round((palette.dark ? 28 : 26) * t * effOp));
             canvas.drawRect(bounds, pillPaint);
             pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
-            pillPaint.setAlpha(Math.round((palette.dark ? 28 : 16) * t * effOp));
+            pillPaint.setAlpha(Math.round((palette.dark ? 16 : 16) * t * effOp));
             canvas.drawRect(bounds, pillPaint);
         }
         if (host != null && host.isPressed()) {

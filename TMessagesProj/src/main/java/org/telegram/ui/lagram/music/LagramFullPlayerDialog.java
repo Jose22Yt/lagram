@@ -538,10 +538,12 @@ public final class LagramFullPlayerDialog extends Dialog
     private void applyVisualStyle() {
         dark = Theme.isCurrentThemeDark();
         boolean pearl = LagramConfig.isPearlV4DefaultStyle();
-        PearlAmbient theme = PearlAmbient.resolve(null, dark);
-        int accent = pearl ? theme.accent : palette.accent;
-        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
-        int fgSub = ColorUtils.setAlphaComponent(fg, 175);
+        boolean graphite = LagramGraphite.enabled();
+        PearlAmbient theme = pearl ? PearlAmbient.resolve(null, dark) : null;
+        int accent = graphite ? LagramGraphite.ink(dark) : (pearl ? theme.accent : palette.accent);
+        int onAccent = graphite ? LagramGraphite.surface(dark) : (pearl ? theme.onAccent : palette.onAccent);
+        int fg = graphite ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        int fgSub = graphite ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(fg, 175);
 
         ambientView.setDark(dark);
         ambientView.setFallbackAccent(accent);
@@ -572,7 +574,7 @@ public final class LagramFullPlayerDialog extends Dialog
         lyricsStatusView.setTextColor(fg);
 
         seekBar.setStyle(dark, accent);
-        playPauseBtn.setColors(accent, pearl ? theme.onAccent : palette.onAccent);
+        playPauseBtn.setColors(accent, onAccent);
 
         lastRepeatState = -1;
         lastLikedState = null;
@@ -638,10 +640,11 @@ public final class LagramFullPlayerDialog extends Dialog
         }
         lastLikedState = liked;
         likeSurface.setActive(liked);
-        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+        int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        int activeInk = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : palette.accent;
         likeBtn.setImageDrawable(LagramMusicIcons.create(
                 liked ? LagramMusicIcons.ICON_HEART_FILL : LagramMusicIcons.ICON_HEART_OUTLINE,
-                likeSurface.contentColor(liked ? palette.accent : fg)
+                likeSurface.contentColor(liked ? activeInk : fg)
         ));
     }
 
@@ -651,17 +654,18 @@ public final class LagramFullPlayerDialog extends Dialog
         }
         lastShuffleState = currentState.shuffle;
         lastRepeatState = currentState.repeatMode;
-        int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
+        int fg = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        int activeInk = LagramGraphite.enabled() ? LagramGraphite.ink(dark) : palette.accent;
         shuffleSurface.setActive(currentState.shuffle);
         shuffleBtn.setImageDrawable(LagramMusicIcons.create(
                 LagramMusicIcons.ICON_SHUFFLE,
-                shuffleSurface.contentColor(currentState.shuffle ? palette.accent : fg)
+                shuffleSurface.contentColor(currentState.shuffle ? activeInk : fg)
         ));
         boolean repActive = currentState.repeatMode > 0;
         repeatSurface.setActive(repActive);
         repeatBtn.setImageDrawable(LagramMusicIcons.create(
                 currentState.repeatMode == 2 ? LagramMusicIcons.ICON_REPEAT_ONE : LagramMusicIcons.ICON_REPEAT,
-                repeatSurface.contentColor(repActive ? palette.accent : fg)
+                repeatSurface.contentColor(repActive ? activeInk : fg)
         ));
     }
 
@@ -985,21 +989,23 @@ public final class LagramFullPlayerDialog extends Dialog
         public void onBindViewHolder(@NonNull VH h, int position) {
             LagramMusicTrack t = items.get(position);
             boolean isActive = position == activeIndex;
-            int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
-            int subColor = ColorUtils.setAlphaComponent(fg, 165);
+            boolean graphite = LagramGraphite.enabled();
+            int fg = graphite ? LagramGraphite.ink(dark) : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+            int subColor = graphite ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(fg, 165);
+            int activeAccent = graphite ? LagramGraphite.ink(dark) : palette.accent;
 
             h.title.setText(!TextUtils.isEmpty(t.title) ? t.title : LocaleController.getString(R.string.LagramMusicUnknownTitle));
-            h.title.setTextColor(isActive ? palette.accent : fg);
+            h.title.setTextColor(isActive ? activeAccent : fg);
 
             String artist = !TextUtils.isEmpty(t.artist) ? t.artist : LocaleController.getString(R.string.LagramMusicUnknownArtist);
             String dur = t.formatDuration();
             h.sub.setText(dur.isEmpty() ? artist : (artist + " • " + dur));
-            h.sub.setTextColor(isActive ? ColorUtils.setAlphaComponent(palette.accent, 210) : subColor);
+            h.sub.setTextColor(isActive ? (graphite ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(palette.accent, 210)) : subColor);
 
             if (isActive) {
                 GradientDrawable bg = new GradientDrawable();
                 bg.setCornerRadius(AndroidUtilities.dp(14));
-                bg.setColor(ColorUtils.setAlphaComponent(palette.accent, dark ? 44 : 28));
+                bg.setColor(graphite ? LagramGraphite.selected(dark) : ColorUtils.setAlphaComponent(palette.accent, dark ? 44 : 28));
                 h.itemView.setBackground(bg);
             } else {
                 h.itemView.setBackground(null);
@@ -1008,7 +1014,7 @@ public final class LagramFullPlayerDialog extends Dialog
             LagramArtworkPipeline.bindCover(
                     h.cover, t, null,
                     AndroidUtilities.dp(92), AndroidUtilities.dp(10),
-                    dark, palette.accent
+                    dark, activeAccent
             );
 
             h.itemView.setOnClickListener(v -> {
@@ -1090,7 +1096,10 @@ public final class LagramFullPlayerDialog extends Dialog
             if (showTranslatedLyrics && !TextUtils.isEmpty(l.translated)) {
                 h.trans.setVisibility(View.VISIBLE);
                 h.trans.setText(l.translated);
-                h.trans.setTextColor(active ? palette.accent : ColorUtils.setAlphaComponent(palette.accent, 155));
+                int transColor = LagramGraphite.enabled()
+                        ? (active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark))
+                        : (active ? palette.accent : ColorUtils.setAlphaComponent(palette.accent, 155));
+                h.trans.setTextColor(transColor);
             } else {
                 h.trans.setVisibility(View.GONE);
             }

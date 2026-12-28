@@ -222,9 +222,9 @@ public final class LagramConfig {
     public static boolean mainTabsSearchOrbLeft = false;
     public static int mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
     public static boolean mainTabsBarGlass = false;
-    public static int mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
+    public static int mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
     public static boolean mainTabsPillGlass = false;
-    public static boolean mainTabsPillAccentTint = true;
+    public static boolean mainTabsPillAccentTint = false;
     public static int mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
     public static int mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
     public static boolean mainTabsSettingsAvatar = true;
@@ -278,18 +278,18 @@ public final class LagramConfig {
     public static final int FOLDER_HARMONY_TINT = 1;
     public static final int FOLDER_HARMONY_ANALOG = 2;
 
-    public static int folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+    public static int folderTabsIndicator = FOLDER_INDICATOR_PILL;
     public static int folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-    public static int folderTabsCounter = FOLDER_COUNTER_ACCENT;
+    public static int folderTabsCounter = FOLDER_COUNTER_PILL;
     public static boolean folderTabsCompact = false;
     public static boolean folderTabsCentered = false;
     public static boolean folderTabsGlassEnabled = false;
-    public static boolean folderTabsGlassAccentTint = true;
+    public static boolean folderTabsGlassAccentTint = false;
     public static boolean folderTabsAbbreviateCount = true;
     public static int folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
-    public static int folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+    public static int folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
     public static int folderTabsCounterHarmony = FOLDER_HARMONY_DEEP;
-    public static boolean folderTabsIdleCounterAccent = true;
+    public static boolean folderTabsIdleCounterAccent = false;
 
     // Chats & Messages (including Opexgram Message Focus)
     public static boolean messageFocusEnabled = true;
@@ -386,21 +386,26 @@ public final class LagramConfig {
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", true);
-            // Lagram uses a single native design system fusing PearlV4 surfaces,
-            // Material 3 Expressive geometry/controls/motion, theme/Monet accent, and ambient light.
-            materialExpressiveStyleEnabled = true;
-            pearlV4StyleEnabled = true;
+            // Pure Telegram-style Lagram visual baseline: no Material 3 Expressive,
+            // no PearlV4 SDF, no ambient light glow, no Monet accent tint, no segmented bars.
+            materialExpressiveStyleEnabled = false;
+            pearlV4StyleEnabled = false;
             standardDockLabelMode = clampInt(prefs.getInt("standardDockLabelMode", MAIN_TABS_LABEL_ALWAYS),
                     MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
-            pearlIntensity = clampInt(prefs.getInt("pearlIntensity", 65), 0, 100);
-            pearlTint = clampInt(prefs.getInt("pearlTint", 26), 0, 100);
-            pearlBlur = clampInt(prefs.getInt("pearlBlur", 53), 0, 100);
-            m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
+            prefs.getInt("pearlIntensity", 0);
+            prefs.getInt("pearlTint", 0);
+            prefs.getInt("pearlBlur", 0);
+            prefs.getBoolean("m3eDynamicWallpaperColor", false);
+            prefs.getBoolean("musicAmbientLightEnabled", false);
+            pearlIntensity = 0;
+            pearlTint = 0;
+            pearlBlur = 0;
+            m3eDynamicWallpaperColor = false;
             // Wavy indicators (Level 1 + Level 2) are native to Lagram and always enabled.
             wavyLoadingEnabled = true;
             wavyLoadingDownloads = true;
             wavyMusicSeekBar = true;
-            musicAmbientLightEnabled = prefs.getBoolean("musicAmbientLightEnabled", true);
+            musicAmbientLightEnabled = false;
             wavyLoadingExtended = true;
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 4), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 26), 6, 32);
@@ -524,58 +529,56 @@ public final class LagramConfig {
             folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
             folderTabsPillLength = clampInt(prefs.getInt("folderTabsPillLength", FOLDER_PILL_LENGTH_LONG), FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT);
             folderTabsPillShape = clampInt(prefs.getInt("folderTabsPillShape", FOLDER_PILL_SHAPE_MORPH), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
+            // Override any legacy M3E/Pearl segmented/accent-tint saved flags to clean Telegram-style flat bars.
+            mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+            mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
+            mainTabsBarGlass = false;
+            mainTabsPillGlass = false;
+            mainTabsPillAccentTint = false;
+            folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
+            folderTabsGlassEnabled = false;
+            folderTabsGlassAccentTint = false;
+            if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE || folderTabsIndicator == FOLDER_INDICATOR_GLASS) {
+                folderTabsIndicator = FOLDER_INDICATOR_PILL;
+            }
             SharedPreferences migPrefs = ApplicationLoader.applicationContext.getSharedPreferences("lagram_migrations", Context.MODE_PRIVATE);
-            if (!migPrefs.getBoolean("m3e_bars_v1", false)) {
-                mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
-                mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
-                mainTabsBarGlass = false;
-                mainTabsPillGlass = false;
-                mainTabsPillAccentTint = true;
-                mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
-                mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
-                mainTabsSettingsAvatar = true;
-                mainTabsInnerCornerDp = 7;
-                mainTabsItemGapDp = 4;
-                mainTabsBottomMarginDp = 16;
-                folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
-                folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
-                folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-                folderTabsGlassEnabled = false;
+            if (!migPrefs.getBoolean("telegram_flat_reset_v1", false)) {
+                migPrefs.edit().putBoolean("telegram_flat_reset_v1", true).putBoolean("m3e_bars_v1", true).apply();
                 prefs.edit()
-                        .putInt("mainTabsLabelMode", mainTabsLabelMode)
-                        .putInt("mainTabsPillStyle", mainTabsPillStyle)
-                        .putBoolean("mainTabsBarGlass", mainTabsBarGlass)
-                        .putBoolean("mainTabsPillGlass", mainTabsPillGlass)
-                        .putBoolean("mainTabsPillAccentTint", mainTabsPillAccentTint)
+                        .putBoolean("materialExpressiveStyleEnabled", false)
+                        .putBoolean("pearlV4StyleEnabled", false)
+                        .putBoolean("m3eDynamicWallpaperColor", false)
+                        .putBoolean("musicAmbientLightEnabled", false)
+                        .putInt("pearlIntensity", 0)
+                        .putInt("pearlTint", 0)
+                        .putInt("pearlBlur", 0)
                         .putInt("mainTabsDockStyle", mainTabsDockStyle)
-                        .putInt("mainTabsDockPalette", mainTabsDockPalette)
-                        .putBoolean("mainTabsSettingsAvatar", mainTabsSettingsAvatar)
-                        .putInt("mainTabsInnerCornerDp", mainTabsInnerCornerDp)
-                        .putInt("mainTabsItemGapDp", mainTabsItemGapDp)
-                        .putInt("mainTabsBottomMarginDp", mainTabsBottomMarginDp)
+                        .putInt("mainTabsPillStyle", mainTabsPillStyle)
+                        .putBoolean("mainTabsBarGlass", false)
+                        .putBoolean("mainTabsPillGlass", false)
+                        .putBoolean("mainTabsPillAccentTint", false)
                         .putInt("folderTabsIndicator", folderTabsIndicator)
                         .putInt("folderTabsPillShape", folderTabsPillShape)
-                        .putInt("folderTabsContainer", folderTabsContainer)
-                        .putBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled)
+                        .putBoolean("folderTabsGlassEnabled", false)
+                        .putBoolean("folderTabsGlassAccentTint", false)
                         .apply();
-                migPrefs.edit().putBoolean("m3e_bars_v1", true).apply();
             }
-            // Eliminate competing Glass/PearlV4 overrides; honor user toggle for Material 3 Expressive vs Telegram default
+            // Eliminate competing Glass/PearlV4/M3E overrides for pure flat Telegram-style Lagram
             glassMessages = false;
             glassMessagesBorder = false;
             chatEdgeBlur = false;
             mainTabsBarGlass = false;
             mainTabsPillGlass = false;
-            if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS) {
-                mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
-            }
+            mainTabsPillAccentTint = false;
             folderTabsGlassEnabled = false;
+            folderTabsGlassAccentTint = false;
             folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-            if (folderTabsCounter == FOLDER_COUNTER_GLASS) {
-                folderTabsCounter = FOLDER_COUNTER_ACCENT;
+            if (folderTabsCounter == FOLDER_COUNTER_GLASS || folderTabsCounter == FOLDER_COUNTER_ACCENT) {
+                folderTabsCounter = FOLDER_COUNTER_PILL;
             }
             folderTabsCounterHarmony = clampInt(prefs.getInt("folderTabsCounterHarmony", FOLDER_HARMONY_DEEP), FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG);
-            folderTabsIdleCounterAccent = prefs.getBoolean("folderTabsIdleCounterAccent", true);
+            prefs.getBoolean("folderTabsIdleCounterAccent", false);
+            folderTabsIdleCounterAccent = false;
 
             // Chats & Message Focus
             messageFocusEnabled = prefs.getBoolean("messageFocusEnabled", true);
@@ -705,14 +708,19 @@ public final class LagramConfig {
     }
 
 
-    // Match the approved navigation composition while retaining ambient tuning.
     public static void applyPearlReferenceLayout() {
         ensureLoaded();
-        setPearlV4StyleEnabled(true);
+        selectSurface(SURFACE_DEFAULT);
         setHomeChatMosaicEnabled(true);
         resetHomeChatMosaicDefaults();
-        applyMainTabsPreset(MAIN_TABS_PRESET_M3_EXPRESSIVE);
-        applyFolderTabsPreset(FOLDER_PRESET_M3_EXPRESSIVE);
+        mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+        mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
+        mainTabsPillGlass = false;
+        mainTabsPillAccentTint = false;
+        folderTabsIndicator = FOLDER_INDICATOR_PILL;
+        folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
+        folderTabsGlassEnabled = false;
+        folderTabsGlassAccentTint = false;
     }
 
     public static void setHomeChatMosaicEnabled(boolean value) {
@@ -723,54 +731,57 @@ public final class LagramConfig {
 
     public static boolean isTelegramDefaultStyle() {
         ensureLoaded();
-        return false;
+        return true;
     }
 
     public static boolean isPearlV4StyleEnabled() {
         ensureLoaded();
-        return true;
+        return false;
     }
 
     public static boolean usesConnectedPearlTabs(int pill, int labels) {
-        return mainTabsDockStyle == MAIN_TABS_DOCK_DEFAULT
-                && pill == MAIN_TABS_PILL_M3_EXPRESSIVE && labels != MAIN_TABS_LABEL_ACTIVE_ONLY;
+        return false;
     }
 
     public static boolean isPearlV4DefaultStyle() {
-        return isPearlV4StyleEnabled();
+        return false;
     }
 
     public static boolean isMaterialExpressiveEnabled() {
         ensureLoaded();
-        return true;
+        return false;
     }
 
     private static int currentSurface() {
-        return SURFACE_PEARL;
+        return SURFACE_DEFAULT;
     }
 
     private static void selectSurface(int surface) {
-        materialExpressiveStyleEnabled = true;
-        pearlV4StyleEnabled = true;
+        materialExpressiveStyleEnabled = false;
+        pearlV4StyleEnabled = false;
+        m3eDynamicWallpaperColor = false;
+        musicAmbientLightEnabled = false;
+        pearlIntensity = 0;
+        pearlTint = 0;
+        pearlBlur = 0;
         invalidateSurfaceStyle();
     }
 
     public static void setMaterialExpressiveStyleEnabled(boolean value) {
         ensureLoaded();
-        selectSurface(SURFACE_PEARL);
+        selectSurface(SURFACE_DEFAULT);
     }
 
     public static void setPearlV4StyleEnabled(boolean value) {
         ensureLoaded();
-        selectSurface(SURFACE_PEARL);
+        selectSurface(SURFACE_DEFAULT);
     }
 
     public static void setPearlAmbient(int intensity, int tint, int blur) {
         ensureLoaded();
-        pearlIntensity = clampInt(intensity, 0, 100);
-        pearlTint = clampInt(tint, 0, 100);
-        pearlBlur = clampInt(blur, 0, 100);
-        // Texture caches contain only the original neutral matte.
+        pearlIntensity = 0;
+        pearlTint = 0;
+        pearlBlur = 0;
         liquidGlassTuningVersion++;
     }
 
@@ -789,18 +800,18 @@ public final class LagramConfig {
     }
 
     public static boolean useMaterialWallpaperPalette() {
-        return isM3eDynamicWallpaperColorEnabled();
+        return false;
     }
 
     public static boolean isM3eDynamicWallpaperColorEnabled() {
         ensureLoaded();
-        return m3eDynamicWallpaperColor;
+        return false;
     }
 
     public static void setM3eDynamicWallpaperColor(boolean value) {
         ensureLoaded();
-        m3eDynamicWallpaperColor = value;
-        saveBoolean("m3eDynamicWallpaperColor", m3eDynamicWallpaperColor);
+        m3eDynamicWallpaperColor = false;
+        saveBoolean("m3eDynamicWallpaperColor", false);
         invalidateSurfaceStyle();
     }
 
@@ -839,13 +850,13 @@ public final class LagramConfig {
 
     public static boolean isMusicAmbientLightEnabled() {
         ensureLoaded();
-        return musicAmbientLightEnabled;
+        return false;
     }
 
     public static void setMusicAmbientLightEnabled(boolean value) {
         ensureLoaded();
-        musicAmbientLightEnabled = value;
-        saveBoolean("musicAmbientLightEnabled", musicAmbientLightEnabled);
+        musicAmbientLightEnabled = false;
+        saveBoolean("musicAmbientLightEnabled", false);
     }
 
     public static boolean isWavyLoadingExtendedEnabled() {
@@ -1645,57 +1656,41 @@ public final class LagramConfig {
 
     public static boolean toggleMainTabsBarGlass() {
         ensureLoaded();
-        mainTabsBarGlass = !mainTabsBarGlass;
-        saveBoolean("mainTabsBarGlass", mainTabsBarGlass);
-        return mainTabsBarGlass;
+        mainTabsBarGlass = false;
+        saveBoolean("mainTabsBarGlass", false);
+        return false;
     }
 
     public static void setMainTabsPillStyle(int style) {
         ensureLoaded();
-        if (style == MAIN_TABS_PILL_GLASS) {
-            style = MAIN_TABS_PILL_M3_EXPRESSIVE;
+        if (style == MAIN_TABS_PILL_M3_EXPRESSIVE) {
+            style = MAIN_TABS_PILL_GLASS;
         }
-        mainTabsPillStyle = clampInt(style, MAIN_TABS_PILL_CHIP, MAIN_TABS_PILL_M3_EXPRESSIVE);
+        mainTabsPillStyle = clampInt(style, MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
+        if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE) {
+            mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
+        }
         saveInt("mainTabsPillStyle", mainTabsPillStyle);
     }
 
     public static boolean toggleMainTabsPillGlass() {
         ensureLoaded();
-        mainTabsPillGlass = !mainTabsPillGlass;
-        saveBoolean("mainTabsPillGlass", mainTabsPillGlass);
-        return mainTabsPillGlass;
+        mainTabsPillGlass = false;
+        saveBoolean("mainTabsPillGlass", false);
+        return false;
     }
 
     public static boolean toggleMainTabsPillAccentTint() {
         ensureLoaded();
-        mainTabsPillAccentTint = !mainTabsPillAccentTint;
-        saveBoolean("mainTabsPillAccentTint", mainTabsPillAccentTint);
-        return mainTabsPillAccentTint;
+        mainTabsPillAccentTint = false;
+        saveBoolean("mainTabsPillAccentTint", false);
+        return false;
     }
 
     public static void setMainTabsDockStyle(int style) {
         ensureLoaded();
-        int next = clampInt(style, MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
-        if (next == mainTabsDockStyle) return;
-        if (mainTabsDockStyle == MAIN_TABS_DOCK_DEFAULT) {
-            standardDockLabelMode = mainTabsLabelMode;
-            saveInt("standardDockLabelMode", standardDockLabelMode);
-        }
-        mainTabsDockStyle = next;
-        saveInt("mainTabsDockStyle", next);
-        if (next == MAIN_TABS_DOCK_DEFAULT) setMainTabsLabelMode(standardDockLabelMode);
-        if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) {
-            if (mainTabsLabelMode != MAIN_TABS_LABEL_ACTIVE_ONLY) {
-                mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
-                mainTabsShowLabels = true;
-                saveInt("mainTabsLabelMode", mainTabsLabelMode);
-                saveBoolean("mainTabsShowLabels", true);
-            }
-            if (mainTabsDockStyle == MAIN_TABS_DOCK_DARK_CAPSULE && !mainTabsSettingsAvatar) {
-                mainTabsSettingsAvatar = true;
-                saveBoolean("mainTabsSettingsAvatar", true);
-            }
-        }
+        mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
+        saveInt("mainTabsDockStyle", MAIN_TABS_DOCK_DEFAULT);
     }
 
     public static void setMainTabsDockPalette(int palette) {
@@ -1735,10 +1730,15 @@ public final class LagramConfig {
         saveInt("mainTabsBottomMarginDp", mainTabsBottomMarginDp);
     }
 
-    /** Resolve at draw time so toggling Material never overwrites Pearl's saved indicator. */
+    /** Clean non-segmented Telegram capsule folders without M3E or Glass. */
     public static int effectiveFolderIndicator() {
         ensureLoaded();
-        return folderTabsIndicator == FOLDER_INDICATOR_GLASS ? FOLDER_INDICATOR_M3_EXPRESSIVE : folderTabsIndicator;
+        if (folderTabsIndicator == FOLDER_INDICATOR_LINE
+                || folderTabsIndicator == FOLDER_INDICATOR_DOT
+                || folderTabsIndicator == FOLDER_INDICATOR_TEXT) {
+            return folderTabsIndicator;
+        }
+        return FOLDER_INDICATOR_PILL;
     }
 
     public static void setFolderTabsIndicator(int mode) {
@@ -1775,16 +1775,16 @@ public final class LagramConfig {
 
     public static boolean toggleFolderTabsGlassAccentTint() {
         ensureLoaded();
-        folderTabsGlassAccentTint = !folderTabsGlassAccentTint;
-        saveBoolean("folderTabsGlassAccentTint", folderTabsGlassAccentTint);
-        return folderTabsGlassAccentTint;
+        folderTabsGlassAccentTint = false;
+        saveBoolean("folderTabsGlassAccentTint", false);
+        return false;
     }
 
     public static boolean toggleFolderTabsGlassEnabled() {
         ensureLoaded();
-        folderTabsGlassEnabled = !folderTabsGlassEnabled;
-        saveBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled);
-        return folderTabsGlassEnabled;
+        folderTabsGlassEnabled = false;
+        saveBoolean("folderTabsGlassEnabled", false);
+        return false;
     }
 
     public static boolean toggleFolderTabsAbbreviateCount() {
@@ -1802,8 +1802,8 @@ public final class LagramConfig {
 
     public static void setFolderTabsPillShape(int shape) {
         ensureLoaded();
-        folderTabsPillShape = clampInt(shape, FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
-        saveInt("folderTabsPillShape", folderTabsPillShape);
+        folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
+        saveInt("folderTabsPillShape", FOLDER_PILL_SHAPE_CAPSULE);
     }
 
     public static void setFolderTabsCounterHarmony(int harmony) {
@@ -1814,9 +1814,9 @@ public final class LagramConfig {
 
     public static boolean toggleFolderTabsIdleCounterAccent() {
         ensureLoaded();
-        folderTabsIdleCounterAccent = !folderTabsIdleCounterAccent;
-        saveBoolean("folderTabsIdleCounterAccent", folderTabsIdleCounterAccent);
-        return folderTabsIdleCounterAccent;
+        folderTabsIdleCounterAccent = false;
+        saveBoolean("folderTabsIdleCounterAccent", false);
+        return false;
     }
 
 
@@ -1895,11 +1895,13 @@ public final class LagramConfig {
                 folderTabsGlassEnabled = true;
                 break;
         }
-        folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+        folderTabsIndicator = FOLDER_INDICATOR_PILL;
         folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
         folderTabsGlassEnabled = false;
-        if (folderTabsCounter == FOLDER_COUNTER_GLASS) {
-            folderTabsCounter = FOLDER_COUNTER_ACCENT;
+        folderTabsGlassAccentTint = false;
+        folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
+        if (folderTabsCounter == FOLDER_COUNTER_ACCENT || folderTabsCounter == FOLDER_COUNTER_GLASS) {
+            folderTabsCounter = FOLDER_COUNTER_PILL;
         }
         if (ApplicationLoader.applicationContext != null) {
             SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -1918,9 +1920,9 @@ public final class LagramConfig {
 
     public static int getCurrentFolderTabsPreset() {
         ensureLoaded();
-        if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT && !folderTabsGlassEnabled) {
-            if (isPearlV4DefaultStyle() && folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
-                    && folderTabsPillShape == FOLDER_PILL_SHAPE_MORPH && folderTabsPillLength == FOLDER_PILL_LENGTH_LONG
+        if (folderTabsIndicator == FOLDER_INDICATOR_PILL && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT && !folderTabsGlassEnabled) {
+            if (folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
+                    && folderTabsPillShape == FOLDER_PILL_SHAPE_CAPSULE && folderTabsPillLength == FOLDER_PILL_LENGTH_LONG
                     && !folderTabsCompact && !folderTabsCentered) {
                 return FOLDER_PRESET_M3_EXPRESSIVE;
             }
@@ -2014,7 +2016,6 @@ public final class LagramConfig {
         }
         switch (preset) {
             case MAIN_TABS_PRESET_M3_EXPRESSIVE:
-                if (!isPearlV4DefaultStyle()) setPearlV4StyleEnabled(true);
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
@@ -2027,9 +2028,9 @@ public final class LagramConfig {
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
                 mainTabsBarGlass = false;
-                mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
+                mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
                 mainTabsPillGlass = false;
-                mainTabsPillAccentTint = true;
+                mainTabsPillAccentTint = false;
                 mainTabsWidthMode = MAIN_TABS_WIDTH_WIDE;
                 setMainTabsSearchOrb(false);
                 setMainTabsItemGapDp(3);
@@ -3075,16 +3076,16 @@ public final class LagramConfig {
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = true;
-        materialExpressiveStyleEnabled = true;
-        pearlV4StyleEnabled = true;
-        pearlIntensity = 65;
-        pearlTint = 26;
-        pearlBlur = 53;
+        materialExpressiveStyleEnabled = false;
+        pearlV4StyleEnabled = false;
+        pearlIntensity = 0;
+        pearlTint = 0;
+        pearlBlur = 0;
         m3eDynamicWallpaperColor = false;
         wavyLoadingEnabled = true;
         wavyLoadingDownloads = true;
         wavyMusicSeekBar = true;
-        musicAmbientLightEnabled = true;
+        musicAmbientLightEnabled = false;
         wavyLoadingExtended = true;
         homeChatMosaicGapDp = 4;
         homeChatMosaicOuterRadiusDp = 26;
@@ -3144,27 +3145,27 @@ public final class LagramConfig {
         mainTabsSearchOrbLeft = false;
         mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
         mainTabsBarGlass = false;
-        mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
+        mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
         mainTabsPillGlass = false;
-        mainTabsPillAccentTint = true;
+        mainTabsPillAccentTint = false;
         mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
         mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
         mainTabsSettingsAvatar = true;
         mainTabsInnerCornerDp = 7;
         mainTabsItemGapDp = 4;
         mainTabsBottomMarginDp = 16;
-        folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+        folderTabsIndicator = FOLDER_INDICATOR_PILL;
         folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-        folderTabsCounter = FOLDER_COUNTER_ACCENT;
+        folderTabsCounter = FOLDER_COUNTER_PILL;
         folderTabsCompact = false;
         folderTabsCentered = false;
         folderTabsGlassEnabled = false;
-        folderTabsGlassAccentTint = true;
+        folderTabsGlassAccentTint = false;
         folderTabsAbbreviateCount = true;
         folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
-        folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+        folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
         folderTabsCounterHarmony = FOLDER_HARMONY_DEEP;
-        folderTabsIdleCounterAccent = true;
+        folderTabsIdleCounterAccent = false;
         messageFocusEnabled = true;
         messageFocusBlur = true;
         messageFocusStyle = FOCUS_STYLE_CAPSULE;

@@ -45,46 +45,6 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final int ID_DROP_INNER_CORNER = 21;
     private static final int ID_DROP_ITEM_GAP = 22;
 
-    private static final int[] DOCK_STYLE_VALUES = new int[]{
-            LagramConfig.MAIN_TABS_DOCK_DEFAULT,
-            LagramConfig.MAIN_TABS_DOCK_EXPANDING_PILL,
-            LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE,
-            LagramConfig.MAIN_TABS_DOCK_DARK_CAPSULE
-    };
-
-    private static final String[] DOCK_STYLE_OPTIONS = new String[]{
-            "Estándar (Lagram)",
-            "1. Píldora expandible + Orbe",
-            "2. Segmentado Squircle + Buscador",
-            "3. Cápsula oscura + Avatar"
-    };
-
-    private static final int[] DOCK_PALETTE_VALUES = new int[]{
-            LagramConfig.MAIN_TABS_PALETTE_AUTO,
-            LagramConfig.MAIN_TABS_PALETTE_LAVENDER,
-            LagramConfig.MAIN_TABS_PALETTE_SLATE,
-            LagramConfig.MAIN_TABS_PALETTE_SKY,
-            LagramConfig.MAIN_TABS_PALETTE_EMERALD,
-            LagramConfig.MAIN_TABS_PALETTE_CORAL,
-            LagramConfig.MAIN_TABS_PALETTE_GRAPHITE
-    };
-
-    private static final String[] DOCK_PALETTE_OPTIONS = new String[]{
-            "Automática (Tema)",
-            "Lavanda",
-            "Pizarra",
-            "Azul Lagram",
-            "Verde Bosque",
-            "Coral",
-            "Grafito"
-    };
-
-    private static final int[] INNER_CORNER_VALUES = new int[]{4, 6, 7, 9, 10, 12, 16};
-    private static final String[] INNER_CORNER_OPTIONS = new String[]{"4 dp", "6 dp", "7 dp", "9 dp (PearlV4)", "10 dp", "12 dp", "16 dp"};
-
-    private static final int[] ITEM_GAP_VALUES = new int[]{2, 3, 4, 6, 8, 10};
-    private static final String[] ITEM_GAP_OPTIONS = new String[]{"2 dp", "3 dp (PearlV4)", "4 dp", "6 dp", "8 dp", "10 dp"};
-
     private static final int[] BAR_PRESET_IDS = new int[]{
             LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE,
             LagramConfig.MAIN_TABS_PRESET_EXPANDING,
@@ -95,7 +55,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS = new String[]{
-            "PearlV4 Ambient (Por defecto)",
+            "Estándar (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -104,7 +64,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS_CUSTOM = new String[]{
-            "PearlV4 Ambient (Por defecto)",
+            "Estándar (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -132,7 +92,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final int[] PILL_STYLE_VALUES = new int[]{
-            LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE,
+            LagramConfig.MAIN_TABS_PILL_GLASS,
             LagramConfig.MAIN_TABS_PILL_CHIP,
             LagramConfig.MAIN_TABS_PILL_OUTLINE,
             LagramConfig.MAIN_TABS_PILL_SOLID,
@@ -140,10 +100,10 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PILL_STYLE_OPTIONS = new String[]{
-            "Cápsula PearlV4",
-            "Chip tonal",
-            "Contorno expresivo",
-            "Acento sólido",
+            "Cápsula estándar",
+            "Chip plano",
+            "Contorno",
+            "Sólida",
             "Minimal (solo texto)"
     };
 
@@ -219,64 +179,6 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
 
         items.add(UItem.asHeader("Barra inferior"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_DOCK_STYLE,
-                R.drawable.msg_theme,
-                "Diseño visual de barra",
-                DOCK_STYLE_OPTIONS,
-                indexOf(DOCK_STYLE_VALUES, LagramConfig.mainTabsDockStyle, 0),
-                which -> {
-                    if (which >= 0 && which < DOCK_STYLE_VALUES.length) {
-                        LagramConfig.setMainTabsDockStyle(DOCK_STYLE_VALUES[which]);
-                        refreshLivePreview();
-                    }
-                }
-        ));
-        if (LagramConfig.mainTabsDockStyle != LagramConfig.MAIN_TABS_DOCK_DEFAULT) {
-            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                    ID_DROP_DOCK_PALETTE,
-                    R.drawable.msg_palette,
-                    "Paleta de barra",
-                    DOCK_PALETTE_OPTIONS,
-                    indexOf(DOCK_PALETTE_VALUES, LagramConfig.mainTabsDockPalette, 0),
-                    which -> {
-                        if (which >= 0 && which < DOCK_PALETTE_VALUES.length) {
-                            LagramConfig.setMainTabsDockPalette(DOCK_PALETTE_VALUES[which]);
-                            refreshLivePreview();
-                        }
-                    }
-            ));
-            items.add(UItem.asCheck(ID_SETTINGS_AVATAR, "Avatar de perfil en Ajustes").setChecked(LagramConfig.mainTabsSettingsAvatar));
-            if (LagramConfig.mainTabsDockStyle == LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE) {
-                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                        ID_DROP_INNER_CORNER,
-                        R.drawable.msg_edit,
-                        "Radio interno de bloques",
-                        INNER_CORNER_OPTIONS,
-                        indexOf(INNER_CORNER_VALUES, LagramConfig.mainTabsInnerCornerDp, 2),
-                        which -> {
-                            if (which >= 0 && which < INNER_CORNER_VALUES.length) {
-                                LagramConfig.setMainTabsInnerCornerDp(INNER_CORNER_VALUES[which]);
-                                refreshLivePreview();
-                            }
-                        }
-                ));
-                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                        ID_DROP_ITEM_GAP,
-                        R.drawable.msg_list,
-                        "Separación entre bloques",
-                        ITEM_GAP_OPTIONS,
-                        indexOf(ITEM_GAP_VALUES, LagramConfig.mainTabsItemGapDp, 1),
-                        which -> {
-                            if (which >= 0 && which < ITEM_GAP_VALUES.length) {
-                                LagramConfig.setMainTabsItemGapDp(ITEM_GAP_VALUES[which]);
-                                refreshLivePreview();
-                            }
-                        }
-                ));
-            }
-            items.add(UItem.asShadow("Este diseño reemplaza la cápsula de PearlV4 en la barra inferior. Elegir un preset clásico vuelve al modo Estándar."));
-        }
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_BAR_PRESET,
                 R.drawable.msg_theme,
                 "Estilo de barra",
@@ -284,27 +186,25 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                 selectedPresetIdx,
                 which -> {
                     if (which >= 0 && which < BAR_PRESET_IDS.length) {
-                        LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_DEFAULT);
                         LagramConfig.applyMainTabsPreset(BAR_PRESET_IDS[which]);
                         refreshLivePreview();
                     }
                 }
         ));
-        if (LagramConfig.mainTabsDockStyle == LagramConfig.MAIN_TABS_DOCK_DEFAULT) {
-            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                    ID_DROP_PILL_STYLE,
-                    R.drawable.msg_palette,
-                    "Estilo de cápsula",
-                    PILL_STYLE_OPTIONS,
-                    indexOf(PILL_STYLE_VALUES, LagramConfig.mainTabsPillStyle, 0),
-                    which -> {
-                        if (which >= 0 && which < PILL_STYLE_VALUES.length) {
-                            LagramConfig.setMainTabsPillStyle(PILL_STYLE_VALUES[which]);
-                            refreshLivePreview();
-                        }
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_PILL_STYLE,
+                R.drawable.msg_palette,
+                "Estilo de cápsula",
+                PILL_STYLE_OPTIONS,
+                indexOf(PILL_STYLE_VALUES, LagramConfig.mainTabsPillStyle, 0),
+                which -> {
+                    if (which >= 0 && which < PILL_STYLE_VALUES.length) {
+                        LagramConfig.setMainTabsPillStyle(PILL_STYLE_VALUES[which]);
+                        refreshLivePreview();
                     }
-            ));
-        }
+                }
+        ));
+        items.add(UItem.asCheck(ID_SETTINGS_AVATAR, "Avatar de perfil en Ajustes").setChecked(LagramConfig.mainTabsSettingsAvatar));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_LABEL_MODE,
                 R.drawable.msg_edit,

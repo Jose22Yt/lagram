@@ -697,8 +697,15 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-        final PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
-        return palette.pillInk(active ? 1f : 0f);
+        if (org.telegram.ui.lagram.LagramGraphite.enabled()) {
+            return active ? org.telegram.ui.lagram.LagramGraphite.ink(isDark)
+                    : org.telegram.ui.lagram.LagramGraphite.secondary(isDark);
+        }
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            final PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
+            return palette.pillInk(active ? 1f : 0f);
+        }
+        return processColor(Theme.getColor(active ? activeTextColorKey : unactiveTextColorKey, resourcesProvider));
     }
 
     public void finishAddingTabs() {

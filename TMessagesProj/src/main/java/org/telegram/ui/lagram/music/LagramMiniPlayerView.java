@@ -130,7 +130,7 @@ public final class LagramMiniPlayerView extends FrameLayout {
         artistView.setTextColor(subColor);
         closeBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_CLOSE, subColor));
         progressTrackPaint.setColor(ColorUtils.setAlphaComponent(textColor, dark ? 34 : 24));
-        progressFillPaint.setColor(accentColor);
+        progressFillPaint.setColor(LagramGraphite.enabled() ? LagramGraphite.ink(dark) : accentColor);
         initializedPlayIcon = false;
         updatePlayIcon();
         invalidate();

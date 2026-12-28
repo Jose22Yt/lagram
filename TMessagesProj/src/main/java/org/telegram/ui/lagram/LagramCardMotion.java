@@ -18,6 +18,10 @@ public final class LagramCardMotion {
     }
 
     public void press(boolean pressed) {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            if (pressure != 0f || animator != null) reset();
+            return;
+        }
         if (animator != null) animator.cancel();
         if (LagramMaterial3Expressive.getAnimationScale(view.getContext()) <= .01f) {
             reset();
@@ -25,7 +29,7 @@ public final class LagramCardMotion {
         }
         animator = ValueAnimator.ofFloat(pressure, pressed ? 1f : 0f);
         animator.setDuration(pressed ? 95 : 265);
-        animator.setInterpolator(pressed ? LagramMotion.EXPRESSIVE_FAST_EFFECTS : LagramMotion.controlSpring());
+        animator.setInterpolator(pressed ? LagramMotion.surfaceEffects() : LagramMotion.controlSpring());
         animator.addUpdateListener(a -> {
             pressure = (float) a.getAnimatedValue();
             invalidate();
@@ -47,6 +51,9 @@ public final class LagramCardMotion {
     }
 
     public float scale(float translation) {
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            return 1f;
+        }
         float drag = 0f;
         if (translation != 0f && LagramMaterial3Expressive.getAnimationScale(view.getContext()) > .01f) {
             drag = Math.min(1f, Math.abs(translation) / Math.max(1f, view.getWidth() * .45f));

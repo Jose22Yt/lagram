@@ -24,25 +24,20 @@ public class LagramConfigTest {
         if (!LagramConfig.folderTabsCompact) LagramConfig.toggleFolderTabsCompact();
         for (int i = 0; i < 2; i++) {
             LagramConfig.applyPearlReferenceLayout();
-            assertTrue(LagramConfig.isPearlV4DefaultStyle());
+            assertFalse(LagramConfig.isPearlV4DefaultStyle());
+            assertTrue(LagramConfig.isTelegramDefaultStyle());
             assertTrue(LagramConfig.homeChatMosaicEnabled);
             assertEquals(4, LagramConfig.homeChatMosaicGapDp);
             assertEquals(LagramConfig.MAIN_TABS_DOCK_DEFAULT, LagramConfig.mainTabsDockStyle);
             assertEquals(LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.mainTabsLabelMode);
-            assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
-            assertFalse(LagramConfig.folderTabsCompact);
-            assertEquals(LagramConfig.FOLDER_TABS_TEXT_ONLY, LagramConfig.folderTabsStyle);
-            assertEquals(LagramConfig.FOLDER_COUNTER_NONE, LagramConfig.folderTabsCounter);
-            assertEquals(LagramConfig.FOLDER_PILL_SHAPE_MORPH, LagramConfig.folderTabsPillShape);
-            assertEquals(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE, LagramConfig.getCurrentMainTabsPreset());
-            assertEquals(LagramConfig.FOLDER_PRESET_M3_EXPRESSIVE, LagramConfig.getCurrentFolderTabsPreset());
-            assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.effectiveFolderIndicator());
-            assertTrue(LagramConfig.mainTabsOrder.startsWith("chats,contacts,settings,profile"));
-            assertEquals(4, LagramConfig.getMainTabsVisibleCount());
-            assertFalse(LagramConfig.mainTabsSearchOrb);
-            assertEquals(100, LagramConfig.pearlIntensity);
-            assertEquals(63, LagramConfig.pearlTint);
-            assertEquals(100, LagramConfig.pearlBlur);
+            assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, LagramConfig.mainTabsPillStyle);
+            assertFalse(LagramConfig.mainTabsPillGlass);
+            assertFalse(LagramConfig.mainTabsPillAccentTint);
+            assertEquals(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE, LagramConfig.folderTabsPillShape);
+            assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.effectiveFolderIndicator());
+            assertEquals(0, LagramConfig.pearlIntensity);
+            assertEquals(0, LagramConfig.pearlTint);
+            assertEquals(0, LagramConfig.pearlBlur);
         }
     }
 
@@ -216,11 +211,10 @@ public class LagramConfigTest {
     @Test
     public void mainBottomBarPillStyleIsIndependentFromBarPresets() throws Exception {
         assertEquals(LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.mainTabsLabelMode);
-        assertEquals(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE, LagramConfig.getCurrentMainTabsPreset());
         assertFalse(LagramConfig.mainTabsBarGlass);
-        assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
+        assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, LagramConfig.mainTabsPillStyle);
         assertFalse(LagramConfig.mainTabsPillGlass);
-        assertTrue(LagramConfig.mainTabsPillAccentTint);
+        assertFalse(LagramConfig.mainTabsPillAccentTint);
 
         LagramConfig.setMainTabsPillStyle(LagramConfig.MAIN_TABS_PILL_SOLID);
         LagramConfig.toggleMainTabsPillGlass();
@@ -229,16 +223,15 @@ public class LagramConfigTest {
         LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_CLASSIC);
         assertEquals(LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.mainTabsLabelMode);
         assertEquals(LagramConfig.MAIN_TABS_PRESET_CLASSIC, LagramConfig.getCurrentMainTabsPreset());
-        // Non-Glass M3E pill style stays untouched when switching bar presets; Glass stays scrubbed
         assertEquals(LagramConfig.MAIN_TABS_PILL_SOLID, LagramConfig.mainTabsPillStyle);
         assertFalse(LagramConfig.mainTabsBarGlass);
         assertFalse(LagramConfig.mainTabsPillGlass);
         assertFalse(LagramConfig.mainTabsPillAccentTint);
 
         LagramConfig.setMainTabsPillStyle(LagramConfig.MAIN_TABS_PILL_GLASS);
-        assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
+        assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, LagramConfig.mainTabsPillStyle);
         LagramConfig.setMainTabsPillStyle(99);
-        assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
+        assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, LagramConfig.mainTabsPillStyle);
         LagramConfig.setMainTabsLabelMode(99);
         assertEquals(LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, LagramConfig.mainTabsLabelMode);
         assertFalse(LagramConfig.mainTabsShowLabels);
@@ -246,44 +239,45 @@ public class LagramConfigTest {
         JSONObject exported = new JSONObject(LagramConfig.exportToJson());
         assertEquals(LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY, exported.getInt("mainTabsLabelMode"));
         assertFalse(exported.getBoolean("mainTabsBarGlass"));
-        assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, exported.getInt("mainTabsPillStyle"));
+        assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, exported.getInt("mainTabsPillStyle"));
         assertFalse(exported.getBoolean("mainTabsPillGlass"));
         assertFalse(exported.getBoolean("mainTabsPillAccentTint"));
     }
 
     @Test
     public void folderTabsCustomizationPresetsAndBoundsWork() {
-        assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.folderTabsIndicator);
         assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
-        assertEquals(LagramConfig.FOLDER_COUNTER_NONE, LagramConfig.folderTabsCounter);
+        assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
         assertEquals(LagramConfig.FOLDER_PILL_LENGTH_LONG, LagramConfig.folderTabsPillLength);
-        assertEquals(LagramConfig.FOLDER_PILL_SHAPE_MORPH, LagramConfig.folderTabsPillShape);
+        assertEquals(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE, LagramConfig.folderTabsPillShape);
         assertEquals(LagramConfig.FOLDER_HARMONY_DEEP, LagramConfig.folderTabsCounterHarmony);
-        assertTrue(LagramConfig.folderTabsIdleCounterAccent);
+        assertFalse(LagramConfig.folderTabsIdleCounterAccent);
 
         LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_MINIMAL);
-        assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.folderTabsIndicator);
         assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
         assertEquals(LagramConfig.FOLDER_COUNTER_COMPACT, LagramConfig.folderTabsCounter);
         assertTrue(LagramConfig.folderTabsCompact);
 
         LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_ICONS_ONLY);
-        assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.folderTabsIndicator);
         assertEquals(LagramConfig.FOLDER_TABS_ICON_ONLY, LagramConfig.folderTabsStyle);
         assertTrue(LagramConfig.folderTabsCentered);
 
         LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_LINE);
-        assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.folderTabsIndicator);
         assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
 
         LagramConfig.setFolderTabsIndicator(99);
         assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.folderTabsIndicator);
+        assertEquals(LagramConfig.FOLDER_INDICATOR_PILL, LagramConfig.effectiveFolderIndicator());
         LagramConfig.setFolderTabsCounter(-3);
         assertEquals(LagramConfig.FOLDER_COUNTER_PILL, LagramConfig.folderTabsCounter);
         LagramConfig.setFolderTabsCounter(99);
         assertEquals(LagramConfig.FOLDER_COUNTER_OUTLINE, LagramConfig.folderTabsCounter);
         assertFalse(LagramConfig.folderTabsGlassEnabled);
-        assertTrue(LagramConfig.toggleFolderTabsGlassEnabled());
+        assertFalse(LagramConfig.toggleFolderTabsGlassEnabled());
         LagramConfig.setFolderTabsPillLength(99);
         assertEquals(LagramConfig.FOLDER_PILL_LENGTH_SHORT, LagramConfig.folderTabsPillLength);
         LagramConfig.setFolderTabsPillShape(-5);
@@ -291,7 +285,7 @@ public class LagramConfigTest {
         LagramConfig.setFolderTabsCounterHarmony(99);
         assertEquals(LagramConfig.FOLDER_HARMONY_ANALOG, LagramConfig.folderTabsCounterHarmony);
         assertFalse(LagramConfig.toggleFolderTabsIdleCounterAccent());
-        assertTrue(LagramConfig.folderTabsGlassAccentTint);
+        assertFalse(LagramConfig.folderTabsGlassAccentTint);
         assertFalse(LagramConfig.toggleFolderTabsGlassAccentTint());
         assertTrue(LagramConfig.folderTabsAbbreviateCount);
         assertFalse(LagramConfig.toggleFolderTabsAbbreviateCount());
@@ -393,7 +387,7 @@ public class LagramConfigTest {
 
         LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE);
         assertEquals(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE, LagramConfig.getCurrentMainTabsPreset());
-        assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
+        assertEquals(LagramConfig.MAIN_TABS_PILL_GLASS, LagramConfig.mainTabsPillStyle);
 
         LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_CLASSIC);
         assertEquals(LagramConfig.MAIN_TABS_PRESET_CLASSIC, LagramConfig.getCurrentMainTabsPreset());
@@ -450,8 +444,7 @@ public class LagramConfigTest {
             assertFalse(LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, labels));
             LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_DEFAULT);
             assertEquals(labels, LagramConfig.mainTabsLabelMode);
-            assertEquals(labels != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY,
-                    LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode));
+            assertFalse(LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode));
         }
     }
 
@@ -464,13 +457,13 @@ public class LagramConfigTest {
             assertEquals(preset, LagramConfig.getCurrentMainTabsPreset());
             LagramConfig.setMaterialExpressiveStyleEnabled(true);
             LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE);
-            assertTrue(LagramConfig.isPearlV4DefaultStyle());
-            assertTrue(LagramConfig.isMaterialExpressiveEnabled());
-            assertFalse(LagramConfig.isTelegramDefaultStyle());
+            assertFalse(LagramConfig.isPearlV4DefaultStyle());
+            assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+            assertTrue(LagramConfig.isTelegramDefaultStyle());
             assertEquals(4, LagramConfig.getMainTabsVisibleCount());
-            assertEquals(90, LagramConfig.pearlIntensity);
-            assertEquals(27, LagramConfig.pearlTint);
-            assertEquals(48, LagramConfig.pearlBlur);
+            assertEquals(0, LagramConfig.pearlIntensity);
+            assertEquals(0, LagramConfig.pearlTint);
+            assertEquals(0, LagramConfig.pearlBlur);
         }
     }
 
@@ -481,13 +474,13 @@ public class LagramConfigTest {
         for (boolean enabled : new boolean[]{false, true, false, true, false}) {
             LagramConfig.setMaterialExpressiveStyleEnabled(enabled);
             LagramConfig.setPearlV4StyleEnabled(enabled);
-            assertTrue(LagramConfig.isMaterialExpressiveEnabled());
-            assertTrue(LagramConfig.isPearlV4DefaultStyle());
-            assertFalse(LagramConfig.isTelegramDefaultStyle());
+            assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+            assertFalse(LagramConfig.isPearlV4DefaultStyle());
+            assertTrue(LagramConfig.isTelegramDefaultStyle());
             assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.effectiveFolderIndicator());
             assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.folderTabsIndicator);
-            assertTrue(LagramConfig.useMaterialWallpaperPalette());
-            assertTrue(LagramConfig.isM3eDynamicWallpaperColorEnabled());
+            assertFalse(LagramConfig.useMaterialWallpaperPalette());
+            assertFalse(LagramConfig.isM3eDynamicWallpaperColorEnabled());
         }
         LagramConfig.setM3eDynamicWallpaperColor(false);
         assertFalse(LagramConfig.useMaterialWallpaperPalette());
@@ -498,33 +491,33 @@ public class LagramConfigTest {
         LagramConfig.setPearlAmbient(-20, 125, 41);
         JSONObject exported = new JSONObject(LagramConfig.exportToJson());
         assertEquals(0, exported.getInt("pearlIntensity"));
-        assertEquals(100, exported.getInt("pearlTint"));
-        assertEquals(41, exported.getInt("pearlBlur"));
+        assertEquals(0, exported.getInt("pearlTint"));
+        assertEquals(0, exported.getInt("pearlBlur"));
         LagramConfig.resetToDefaults();
-        assertEquals(65, LagramConfig.pearlIntensity);
-        assertEquals(26, LagramConfig.pearlTint);
-        assertEquals(53, LagramConfig.pearlBlur);
-        assertTrue(LagramConfig.isPearlV4StyleEnabled());
-        assertFalse(LagramConfig.isTelegramDefaultStyle());
-        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
+        assertEquals(0, LagramConfig.pearlIntensity);
+        assertEquals(0, LagramConfig.pearlTint);
+        assertEquals(0, LagramConfig.pearlBlur);
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+        assertTrue(LagramConfig.isTelegramDefaultStyle());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
     }
 
     @Test
     public void legacyStyleSettersKeepUnifiedNativeStyle() {
         LagramConfig.setPearlV4StyleEnabled(false);
-        assertTrue(LagramConfig.isPearlV4StyleEnabled());
-        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isTelegramDefaultStyle());
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertTrue(LagramConfig.isTelegramDefaultStyle());
 
         LagramConfig.setMaterialExpressiveStyleEnabled(false);
-        assertTrue(LagramConfig.isPearlV4StyleEnabled());
-        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isTelegramDefaultStyle());
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertTrue(LagramConfig.isTelegramDefaultStyle());
 
         LagramConfig.setMaterialExpressiveStyleEnabled(true);
         LagramConfig.setPearlV4StyleEnabled(true);
-        assertTrue(LagramConfig.isPearlV4StyleEnabled());
-        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isTelegramDefaultStyle());
+        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertTrue(LagramConfig.isTelegramDefaultStyle());
     }
 }

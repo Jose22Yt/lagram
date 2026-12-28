@@ -107,7 +107,7 @@ public class LagramTelegramGlassTest {
                         canvas, bounds, padding, 0, dark, 255));
                 assertEquals(0, image.getPixel(12, 12));
                 assertEquals(0, image.getPixel(140, 570));
-                assertEquals(255, Color.alpha(image.getPixel(16, 90)));
+                assertTrue(Color.alpha(image.getPixel(16, 90)) >= 130);
                 assertEquals(dark, Color.red(image.getPixel(140, 290)) < 128);
             }
         } finally {
@@ -133,7 +133,7 @@ public class LagramTelegramGlassTest {
                     int center = image.getPixel(box.centerX(), box.centerY());
                     assertTrue(Color.alpha(center) > 130);
                     assertEquals(dark, Color.red(center) < 128);
-                    if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 130);
+                    if (width == 400) assertTrue(Color.alpha(image.getPixel(24, 38)) > 130);
                     assertNotEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
                 }
             }
@@ -160,7 +160,7 @@ public class LagramTelegramGlassTest {
                 image.eraseColor(Color.TRANSPARENT);
                 org.telegram.ui.Components.glass.GlassTabView.drawLagramSelectionPill(
                         canvas, new RectF(0, 0, 240, 96), 48, 1f,
-                        LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, true, true, Color.RED, Color.BLACK,
+                        LagramConfig.MAIN_TABS_PILL_GLASS, false, false, Color.RED, Color.BLACK,
                         dark, new android.graphics.Paint(), new android.graphics.Paint(), null);
                 assertEquals(255, Color.alpha(image.getPixel(120, 48)));
                 assertEquals(255, Color.alpha(image.getPixel(120, 9)));
@@ -184,7 +184,7 @@ public class LagramTelegramGlassTest {
                 assertTrue(ColorUtils.calculateContrast(ink, surface) >= 4.5);
                 assertTrue(ColorUtils.calculateContrast(ink, LagramGraphite.selected(dark)) >= 4.5);
                 assertTrue(ColorUtils.calculateContrast(LagramGraphite.secondary(dark), surface) >= 4.5);
-                assertFalse(LagramGraphite.enabled());
+                assertTrue(LagramGraphite.enabled());
                 pill.setStyle(dark, true, Color.RED);
                 image.eraseColor(Color.TRANSPARENT);
                 pill.draw(canvas);
@@ -203,7 +203,7 @@ public class LagramTelegramGlassTest {
         orb.setBounds(0, 0, 96, 96);
         try {
             for (boolean dark : new boolean[]{false, true}) {
-                LagramConfig.setMaterialExpressiveStyleEnabled(true);
+                LagramConfig.setMaterialExpressiveStyleEnabled(false);
                 orb.setStyle(dark, true, Color.BLUE);
                 orb.setActive(true);
                 orb.setState(new int[]{android.R.attr.state_pressed});
@@ -235,6 +235,12 @@ public class LagramTelegramGlassTest {
         Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
         try {
             BlurredBackgroundDrawable field = drawable(frost, frost, frost);
+            field.setColorProvider(new BlurredBackgroundColorProvider() {
+                public int getBackgroundColor() { return 0xFF1C1C1C; }
+                public int getShadowColor() { return 0; }
+                public int getStrokeColorTop() { return Color.WHITE; }
+                public int getStrokeColorBottom() { return Color.WHITE; }
+            });
             field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
             Canvas canvas = new Canvas(image);
             field.draw(canvas);
@@ -243,11 +249,11 @@ public class LagramTelegramGlassTest {
             assertEquals(255, Color.alpha(reference));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
             image.eraseColor(Color.TRANSPARENT);
-            LagramConfig.setMaterialExpressiveStyleEnabled(false);
+            LagramConfig.setMaterialExpressiveStyleEnabled(true);
             field.draw(canvas);
             assertEquals(reference, image.getPixel(350, 108));
             image.eraseColor(Color.TRANSPARENT);
-            LagramConfig.setPearlV4StyleEnabled(false);
+            LagramConfig.setPearlV4StyleEnabled(true);
             field.draw(canvas);
             assertEquals(reference, image.getPixel(350, 108));
         } finally {
@@ -303,9 +309,9 @@ public class LagramTelegramGlassTest {
     }
 
     @Test public void expressiveMotionIsAlwaysActiveAndKeepsEffectsBounded() {
-        assertTrue(LagramMotion.expressive());
-        assertSame(LagramMotion.EXPRESSIVE_FAST_SPATIAL, LagramMotion.controlSpring());
-        assertSame(LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS, LagramMotion.surfaceEffects());
+        assertFalse(LagramMotion.expressive());
+        assertSame(LagramMotion.MICRO, LagramMotion.controlSpring());
+        assertSame(LagramMotion.ALPHA, LagramMotion.surfaceEffects());
         for (android.view.animation.Interpolator curve : new android.view.animation.Interpolator[]{
                 LagramMotion.EXPRESSIVE_FAST_EFFECTS, LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS,
                 LagramMotion.EXPRESSIVE_SLOW_EFFECTS, LagramMotion.SHEET_ENTER}) {

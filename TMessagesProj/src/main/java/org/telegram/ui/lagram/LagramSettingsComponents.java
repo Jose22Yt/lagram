@@ -2829,13 +2829,13 @@ public final class LagramSettingsComponents {
                         ? (android.graphics.drawable.GradientDrawable) curBg
                         : new android.graphics.drawable.GradientDrawable();
                 gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                if (isChip && LagramGraphite.enabled()) {
+                if (LagramGraphite.enabled()) {
                     gd.setCornerRadius(fullR);
                 } else {
                     gd.setCornerRadii(selectionRadii);
                 }
                 gd.setColor(active ? activeFill : idleFill);
-                final int strokeColor = m3.hairlineColor(isDark);
+                final int strokeColor = LagramGraphite.enabled() ? 0 : m3.hairlineColor(isDark);
                 if (strokeColor != 0) {
                     gd.setStroke(Math.max(1, dp(1f)), strokeColor);
                 } else {
@@ -3115,7 +3115,12 @@ public final class LagramSettingsComponents {
                 GradientDrawable pill = new GradientDrawable();
                 pill.setShape(GradientDrawable.RECTANGLE);
                 pill.setCornerRadius(dp(21));
-                pill.setColor(activePillBg);
+                if (LagramGraphite.enabled()) {
+                    pill.setColor(LagramGraphite.selected(isDark));
+                    row.setTextColor(LagramGraphite.ink(isDark));
+                } else {
+                    pill.setColor(activePillBg);
+                }
                 row.setBackground(pill);
             } else {
                 if (pearl != null) row.setTextColor(pearl.ink);

@@ -39,10 +39,10 @@ public class LagramChatHeaderTest {
             LagramConfig.materialExpressiveStyleEnabled = false;
             checkBadge(true);
             LagramConfig.pearlV4StyleEnabled = true;
-            checkBadge(false);
+            checkBadge(true);
             LagramConfig.pearlV4StyleEnabled = false;
             LagramConfig.materialExpressiveStyleEnabled = true;
-            checkBadge(false);
+            checkBadge(true);
         } finally {
             LagramConfig.pearlV4StyleEnabled = pearl;
             LagramConfig.materialExpressiveStyleEnabled = material;

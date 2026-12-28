@@ -1101,6 +1101,12 @@ public final class LagramMaterial3Expressive {
         if (view == null) {
             return;
         }
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            view.animate().cancel();
+            if (view.getScaleX() != 1f) view.setScaleX(1f);
+            if (view.getScaleY() != 1f) view.setScaleY(1f);
+            return;
+        }
         final float scale = getAnimationScale(view.getContext());
         view.animate().cancel();
         if (scale <= 0.01f) {
@@ -1180,6 +1186,18 @@ public final class LagramMaterial3Expressive {
             @Nullable View iconView
     ) {
         if (activeTab == null) {
+            return;
+        }
+        if (org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+            activeTab.animate().cancel();
+            if (activeTab.getScaleX() != 1f) activeTab.setScaleX(1f);
+            if (activeTab.getScaleY() != 1f) activeTab.setScaleY(1f);
+            if (activeTab.getTranslationX() != 0f) activeTab.setTranslationX(0f);
+            if (iconView != null) {
+                iconView.animate().cancel();
+                if (iconView.getScaleX() != 1f) iconView.setScaleX(1f);
+                if (iconView.getScaleY() != 1f) iconView.setScaleY(1f);
+            }
             return;
         }
         final Context ctx = activeTab.getContext();

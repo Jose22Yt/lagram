@@ -426,7 +426,20 @@ public class ProfileActionsView extends View {
                 continue;
             }
             final float drawAlpha = action.getAlpha() * alphaFraction1;
-            if (pearlCircular && glassFactory != null) {
+            if (org.telegram.ui.lagram.LagramGraphite.enabled()) {
+                final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
+                final int fill = pressMorph > 0.01f
+                        ? androidx.core.graphics.ColorUtils.blendARGB(
+                                org.telegram.ui.lagram.LagramGraphite.surface(isDarkM3),
+                                org.telegram.ui.lagram.LagramGraphite.selected(isDarkM3), pressMorph)
+                        : org.telegram.ui.lagram.LagramGraphite.surface(isDarkM3);
+                m3ConnectedPaint.setShader(null);
+                m3ConnectedPaint.setStyle(Paint.Style.FILL);
+                m3ConnectedPaint.setColor(fill);
+                m3ConnectedPaint.setAlpha(Math.round(255f * drawAlpha));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, m3ConnectedPaint);
+                m3ConnectedPaint.setAlpha(255);
+            } else if (pearlCircular && glassFactory != null) {
                 final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
                 drawGlass(canvas, AndroidUtilities.rectTmp, r, drawAlpha);
             } else {

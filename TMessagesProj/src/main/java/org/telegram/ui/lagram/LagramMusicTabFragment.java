@@ -186,9 +186,13 @@ public class LagramMusicTabFragment extends BaseFragment
         boolean dark = Theme.isCurrentThemeDark();
         boolean pearlV4 = LagramConfig.isPearlV4DefaultStyle();
 
-        PearlAmbient pearl = PearlAmbient.resolve(null, dark);
-        int bg = pearl.background;
-        int accent = pearl.accent;
+        int nativeBg = Theme.getColor(Theme.key_windowBackgroundWhite);
+        int bg = (nativeBg != 0 && Color.alpha(nativeBg) > 0)
+                ? (nativeBg | 0xFF000000)
+                : (dark ? 0xFF1C242F : 0xFFFFFFFF);
+        int accent = LagramGraphite.enabled()
+                ? LagramGraphite.ink(dark)
+                : (dark ? 0xFF60A5FA : 0xFF2563EB);
 
         currentBgColor = bg;
         rootView.setBackgroundColor(bg);

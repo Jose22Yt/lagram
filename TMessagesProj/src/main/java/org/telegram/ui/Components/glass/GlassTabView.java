@@ -380,11 +380,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final int resolvedAccent = !material && accentColor != 0 ? accentColor : m3.m3Accent(isDark);
         if (pillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
             fillPaint.setShader(null);
-            fillPaint.setColor(m3.m3Accent(isDark));
+            fillPaint.setColor(isTelegramDefault ? LagramGraphite.selected(isDark) : m3.m3Accent(isDark));
             fillPaint.setAlpha(Math.round(255f * a));
             canvas.drawRoundRect(rect, radius, radius, fillPaint);
             fillPaint.setAlpha(255);
-            if (pillGlass) {
+            if (pillGlass && !isTelegramDefault) {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
                         canvas, rect, radius, radius, m3.m3Accent(isDark), isDark, a * 0.9f);
             }
@@ -660,14 +660,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 );
             } else {
                 final boolean isDarkTab = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                if (LagramConfig.isMaterialExpressiveEnabled()) {
+                if (LagramGraphite.enabled()) {
+                    paintCounterBackground.setColor(Theme.multAlpha(LagramGraphite.selected(isDarkTab), alpha));
+                    canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+                } else if (LagramConfig.isMaterialExpressiveEnabled()) {
                     paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
                     canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
                 } else {
                     paintCounterBackground.setColor(Theme.multAlpha(isDarkTab ? 0xFFFFFFFF : 0xFF000000, (isDarkTab ? 0.10f : 0.07f) * alpha));
                     canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorder(
-                            canvas, tmpRectF, r, isDarkTab, Math.round(255f * alpha));
                 }
             }
             canvas.restore();
@@ -747,8 +748,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     paintCounterBackground.setColor(ColorUtils.blendARGB(bg, m3Badge.error(isDarkM3), errT));
                     counter.setTextColor(ColorUtils.blendARGB(ink, m3Badge.onError(isDarkM3), errT));
                 } else if (invertSolidBadge) {
-                    paintCounterBackground.setColor(m3Badge.onM3Accent(isDarkM3));
-                    counter.setTextColor(m3Badge.m3Accent(isDarkM3));
+                    paintCounterBackground.setColor(LagramGraphite.enabled() ? LagramGraphite.ink(isDarkM3) : m3Badge.onM3Accent(isDarkM3));
+                    counter.setTextColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDarkM3) : m3Badge.m3Accent(isDarkM3));
                 } else {
                     paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
                     counter.setTextColor(Color.WHITE);
@@ -889,7 +890,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
+            final int activeInk = LagramGraphite.enabled()
+                    ? LagramGraphite.ink(isDark)
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
             color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
             colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
         } else {

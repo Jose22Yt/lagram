@@ -125,7 +125,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
-        if (subPage == SUB_HOME) {
+        if (subPage == SUB_HOME && LagramConfig.isPearlV4DefaultStyle()) {
             pearlPreview = new View(context) {
                 private final android.graphics.RectF bounds = new android.graphics.RectF();
                 private final android.graphics.Path path = new android.graphics.Path();
@@ -232,33 +232,10 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader("Lagram Next · PearlV4 Ambient"));
-            if (pearlPreview != null) items.add(UItem.asCustom(pearlPreview, 74));
-            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    107, "Intensidad ambiental", 0, 100, LagramConfig.pearlIntensity, 65, "%",
-                    v -> tunePearl(v, LagramConfig.pearlTint, LagramConfig.pearlBlur)));
-            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    108, "Tinte del tema", 0, 100, LagramConfig.pearlTint, 26, "%",
-                    v -> tunePearl(LagramConfig.pearlIntensity, v, LagramConfig.pearlBlur)));
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                        109, "Desenfoque del fondo", 0, 100, LagramConfig.pearlBlur, 53, "%",
-                        v -> tunePearl(LagramConfig.pearlIntensity, LagramConfig.pearlTint, v)));
-                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                        ID_DYNAMIC_WALLPAPER,
-                        R.drawable.msg_theme,
-                        "Color dinámico del fondo (Monet)",
-                        "Fusiona el acento del fondo de pantalla con PearlV4 Ambient",
-                        LagramConfig.isM3eDynamicWallpaperColorEnabled()
-                ));
-            }
-            items.add(UItem.asShadow("Estilo nativo único: PearlV4 con geometría y animaciones Material 3 Expressive, acento del tema y luz ambiental."));
+            items.add(UItem.asHeader("Estilo visual"));
+            items.add(UItem.asShadow("Estilo nativo plano de Telegram: píldoras, bolitas y tarjetas sólidas sin Material 3 Expressive, segmentos, acento del tema ni luz ambiental."));
 
             items.add(UItem.asHeader("Interfaz principal"));
-            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
-                    ID_PEARL_LAYOUT, R.drawable.msg_list, LocaleController.getString(R.string.LagramPearlLayoutTitle),
-                    LocaleController.getString(R.string.LagramPearlLayoutSummary),
-                    null));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_HOME_MOSAIC, R.drawable.msg_list,
                     LocaleController.getString(R.string.LagramHomeMosaicTitle),
@@ -274,7 +251,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Vista previa real, cápsulas PearlV4 Ambient, contadores y formato",
+                    "Cápsulas limpias, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));
@@ -282,7 +259,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_BOTTOM_BAR,
                     R.drawable.msg_list,
                     "Barra inferior",
-                    "Vista previa real, píldora de selección y pestañas",
+                    "Píldora plana de selección y pestañas",
                     LagramConfig.getMainTabsVisibleCount() + " pestañas"
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
