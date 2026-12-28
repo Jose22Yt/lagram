@@ -1666,9 +1666,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateSearchOrbBackground();
             return;
         }
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                && org.telegram.messenger.LagramConfig.mainTabsPillStyle == org.telegram.messenger.LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && org.telegram.messenger.LagramConfig.mainTabsLabelMode != org.telegram.messenger.LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+        if (org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
+                org.telegram.messenger.LagramConfig.mainTabsPillStyle, org.telegram.messenger.LagramConfig.mainTabsLabelMode)) {
             // GlassTabView already paints a complete capsule for each destination.
             if (tabsView.getBackground() != null) tabsView.setBackground(null);
             updateSearchOrbBackground();
@@ -1834,6 +1833,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (showSearchOrb ? (1 << 28) : 0)
                 | (searchOrbLeft ? (1 << 29) : 0);
         final int configHash = baseConfigHash
+                ^ (org.telegram.messenger.LagramConfig.liquidGlassTuningVersion * 1009)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsOrder != null ? org.telegram.messenger.LagramConfig.mainTabsOrder.hashCode() * 17 : 0)
                 ^ (Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider) * 31)
                 ^ (Theme.getColor(Theme.key_glass_tabSelected, resourceProvider) * 131)

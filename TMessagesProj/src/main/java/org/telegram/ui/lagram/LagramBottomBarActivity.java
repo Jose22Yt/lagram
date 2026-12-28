@@ -79,11 +79,11 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
             "Grafito"
     };
 
-    private static final int[] INNER_CORNER_VALUES = new int[]{4, 6, 7, 10, 12, 16};
-    private static final String[] INNER_CORNER_OPTIONS = new String[]{"4 dp", "6 dp", "7 dp (Estándar)", "10 dp", "12 dp", "16 dp"};
+    private static final int[] INNER_CORNER_VALUES = new int[]{4, 6, 7, 9, 10, 12, 16};
+    private static final String[] INNER_CORNER_OPTIONS = new String[]{"4 dp", "6 dp", "7 dp", "9 dp (PearlV4)", "10 dp", "12 dp", "16 dp"};
 
-    private static final int[] ITEM_GAP_VALUES = new int[]{2, 4, 6, 8, 10};
-    private static final String[] ITEM_GAP_OPTIONS = new String[]{"2 dp", "4 dp (Estándar)", "6 dp", "8 dp", "10 dp"};
+    private static final int[] ITEM_GAP_VALUES = new int[]{2, 3, 4, 6, 8, 10};
+    private static final String[] ITEM_GAP_OPTIONS = new String[]{"2 dp", "3 dp (PearlV4)", "4 dp", "6 dp", "8 dp", "10 dp"};
 
     private static final int[] BAR_PRESET_IDS = new int[]{
             LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE,

@@ -186,11 +186,11 @@ public class LagramConfigTest {
 
     @Test
     public void mainBottomBarCustomizationPresetsAndBoundsWork() {
-        assertEquals(5, LagramConfig.getMainTabsVisibleCount());
+        assertEquals(4, LagramConfig.getMainTabsVisibleCount());
         assertTrue(LagramConfig.mainTabsShowLabels);
         assertTrue(LagramConfig.mainTabsShowBadge);
         assertTrue(LagramConfig.mainTabsShowBottomFade);
-        assertEquals(LagramConfig.MAIN_TABS_WIDTH_AUTO, LagramConfig.mainTabsWidthMode);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_WIDE, LagramConfig.mainTabsWidthMode);
 
         LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_MINIMAL);
         assertEquals(3, LagramConfig.getMainTabsVisibleCount());
@@ -255,7 +255,7 @@ public class LagramConfigTest {
     public void folderTabsCustomizationPresetsAndBoundsWork() {
         assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.folderTabsIndicator);
         assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
-        assertEquals(LagramConfig.FOLDER_COUNTER_ACCENT, LagramConfig.folderTabsCounter);
+        assertEquals(LagramConfig.FOLDER_COUNTER_NONE, LagramConfig.folderTabsCounter);
         assertEquals(LagramConfig.FOLDER_PILL_LENGTH_LONG, LagramConfig.folderTabsPillLength);
         assertEquals(LagramConfig.FOLDER_PILL_SHAPE_MORPH, LagramConfig.folderTabsPillShape);
         assertEquals(LagramConfig.FOLDER_HARMONY_DEEP, LagramConfig.folderTabsCounterHarmony);
@@ -420,10 +420,12 @@ public class LagramConfigTest {
 
     @Test
     public void bottomSearchOrbAndTopPullToRevealAreMutuallyExclusive() throws Exception {
-        assertTrue(LagramConfig.mainTabsSearchOrb);
+        assertFalse(LagramConfig.mainTabsSearchOrb);
         assertFalse(LagramConfig.mainTabsSearchOrbLeft);
-        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
+        assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
 
+        assertTrue(LagramConfig.toggleMainTabsSearchOrb());
+        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
         assertFalse(LagramConfig.toggleMainTabsSearchOrb());
         assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
 
@@ -433,9 +435,42 @@ public class LagramConfigTest {
         assertTrue(exported.getBoolean("mainTabsSearchOrbLeft"));
 
         LagramConfig.resetToDefaults();
-        assertTrue(LagramConfig.mainTabsSearchOrb);
+        assertFalse(LagramConfig.mainTabsSearchOrb);
         assertFalse(LagramConfig.mainTabsSearchOrbLeft);
-        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
+        assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
+    }
+
+    @Test
+    public void customDockRoundTripRestoresStandardLabelsAndPearl() {
+        for (int labels : new int[]{LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY,
+                LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY}) {
+            LagramConfig.setMainTabsLabelMode(labels);
+            LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_EXPANDING_PILL);
+            LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE);
+            assertFalse(LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, labels));
+            LagramConfig.setMainTabsDockStyle(LagramConfig.MAIN_TABS_DOCK_DEFAULT);
+            assertEquals(labels, LagramConfig.mainTabsLabelMode);
+            assertEquals(labels != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY,
+                    LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode));
+        }
+    }
+
+    @Test
+    public void returningFromEachBarPresetRestoresPearlAndKeepsTuning() {
+        LagramConfig.setPearlAmbient(90, 27, 48);
+        for (int preset : new int[]{LagramConfig.MAIN_TABS_PRESET_MINIMAL, LagramConfig.MAIN_TABS_PRESET_ICONS_ONLY,
+                LagramConfig.MAIN_TABS_PRESET_EXPANDING, LagramConfig.MAIN_TABS_PRESET_CLASSIC, LagramConfig.MAIN_TABS_PRESET_FULL}) {
+            LagramConfig.applyMainTabsPreset(preset);
+            assertEquals(preset, LagramConfig.getCurrentMainTabsPreset());
+            LagramConfig.setMaterialExpressiveStyleEnabled(true);
+            LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE);
+            assertTrue(LagramConfig.isPearlV4DefaultStyle());
+            assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+            assertEquals(4, LagramConfig.getMainTabsVisibleCount());
+            assertEquals(90, LagramConfig.pearlIntensity);
+            assertEquals(27, LagramConfig.pearlTint);
+            assertEquals(48, LagramConfig.pearlBlur);
+        }
     }
 
     @Test

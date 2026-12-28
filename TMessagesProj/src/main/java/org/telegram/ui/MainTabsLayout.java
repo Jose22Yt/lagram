@@ -64,6 +64,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     private int maxWidthPx;
     private boolean lagramCustomLayout;
+    private int appliedDock = -1;
+    private boolean appliedConnected;
     private int lagramLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
     private int lagramWidthMode = LagramConfig.MAIN_TABS_WIDTH_AUTO;
     private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
@@ -86,7 +88,13 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         boolean layoutChanged = !lagramCustomLayout
                 || lagramLabelMode != labelMode
                 || lagramWidthMode != widthMode
+                || lagramPillStyle != pillStyle
+                || appliedDock != LagramConfig.mainTabsDockStyle
+                || appliedConnected != LagramConfig.usesConnectedPearlTabs(pillStyle, labelMode)
                 || lagramHasSearchOrb != hasSearchOrb;
+        if (layoutChanged && lagramCustomLayout) resetTabMotion();
+        appliedDock = LagramConfig.mainTabsDockStyle;
+        appliedConnected = LagramConfig.usesConnectedPearlTabs(pillStyle, labelMode);
         lagramCustomLayout = true;
         lagramLabelMode = labelMode;
         lagramWidthMode = widthMode;
@@ -94,10 +102,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         lagramPillGlass = pillGlass;
         lagramPillAccentTint = pillAccentTint;
         lagramHasSearchOrb = hasSearchOrb;
-        boolean referencePills = LagramConfig.isPearlV4DefaultStyle()
-                && pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && labelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
-                && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive();
+        boolean referencePills = isM3ConnectedMorphEnabled();
         int padding = dp(referencePills ? 0 : DialogsActivity.MAIN_TABS_MARGIN + 4);
         if (getPaddingTop() != padding || getPaddingLeft() != padding) {
             setPadding(padding, padding, padding, padding);
@@ -594,10 +599,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     };
 
     private boolean isM3ConnectedMorphEnabled() {
-        return lagramCustomLayout && LagramConfig.isPearlV4DefaultStyle()
-                && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()
-                && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && lagramLabelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY;
+        return lagramCustomLayout && LagramConfig.usesConnectedPearlTabs(lagramPillStyle, lagramLabelMode);
     }
 
     private void ensureM3SpringArrays(int count) {
@@ -904,6 +906,17 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private float animatedLongSelectedViewOffsetX;
 
     private boolean isInLongPress;
+    private boolean cancellingTabGesture;
+
+    private void cancelTabGesture() {
+        // ClickHelper also calls onLongPressFinish when cancelled.
+        cancellingTabGesture = true;
+        try {
+            clickHelper.cancel(this, downX, downY);
+        } finally {
+            cancellingTabGesture = false;
+        }
+    }
     private float lastLongSelectedViewCenterX;
     private float lastLongSelectedViewWidth;
     private View lastLongSelectedView;
@@ -1031,6 +1044,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
         @Override
         public void onLongPressFinish(View view, float x, float y) {
+            if (cancellingTabGesture) {
+                onLongPressCancelled(view, x, y);
+                return;
+            }
             checkPivot(view, x, y);
             checkLongMove(x, y, false, true);
             isInLongPress = false;
@@ -1165,7 +1182,28 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void onDetachedFromWindow() {
+        resetTabMotion();
         super.onDetachedFromWindow();
+    }
+
+    private void resetTabMotion() {
+        cancelTabGesture();
+        if (draggingTabs) {
+            if (dragOrigin != null) setTabSelected(dragOrigin, false);
+            requestDisallowInterceptTouchEvent(false);
+        }
+        animatorIsScaled.setValue(false, false);
+        m3SpringsInitialized = false;
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i) instanceof GlassTabView) {
+                GlassTabView tab = (GlassTabView) getChildAt(i);
+                tab.setSkipDrawSelector(false);
+                tab.setGestureSelectedOverride(0f, false);
+                tab.setPearlEnds(false, false);
+                tab.setTranslationX(0f);
+                tab.setVisualWidth(tab.getMeasuredWidth());
+            }
+        }
         AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
         removeCallbacks(m3SpringTick);
         m3SpringRunning = false;
@@ -1208,7 +1246,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         int action = ev.getActionMasked();
-        if (action == MotionEvent.ACTION_POINTER_DOWN) trackingTabs = false;
+        if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) {
+            trackingTabs = false;
+            cancelTabGesture();
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             downX = ev.getX();
             downY = ev.getY();
@@ -1226,7 +1267,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 dragOrigin = dragTarget = findSelectedTab();
                 MotionEvent cancel = MotionEvent.obtain(ev);
                 cancel.setAction(MotionEvent.ACTION_CANCEL);
-                clickHelper.onTouchEvent(this, cancel);
+                cancelTabGesture();
                 super.dispatchTouchEvent(cancel);
                 cancel.recycle();
                 draggingTabs = true;
@@ -1235,7 +1276,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         if (draggingTabs) {
             View target = findChildUnder(this, ev.getX(), ev.getY());
-            if (canDragTo(target) && target != dragTarget) {
+            if (action != MotionEvent.ACTION_CANCEL && action != MotionEvent.ACTION_POINTER_DOWN
+                    && canDragTo(target) && target != dragTarget) {
                 dragTarget = target;
                 setTabSelected(target, true);
             }

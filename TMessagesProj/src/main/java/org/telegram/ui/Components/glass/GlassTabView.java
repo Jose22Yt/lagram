@@ -503,7 +503,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean isLagramCustomDock = lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive();
         final boolean isM3Connected = !isLagramCustomDock && lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && (LagramConfig.isMaterialExpressiveEnabled() || LagramConfig.isPearlV4DefaultStyle());
+                && (LagramConfig.isMaterialExpressiveEnabled()
+                    || LagramConfig.usesConnectedPearlTabs(lagramPillStyle, lagramLabelMode));
         if (isLagramCustomDock) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()

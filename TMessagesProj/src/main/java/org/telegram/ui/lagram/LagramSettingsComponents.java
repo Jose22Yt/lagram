@@ -2429,10 +2429,7 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
-            if (LagramConfig.isPearlV4DefaultStyle()
-                    && LagramConfig.mainTabsPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                    && LagramConfig.mainTabsLabelMode != LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY
-                    && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
+            if (LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode)) {
                 capsuleRow.setBackground(null);
                 updatePreviewSearchOrbBackground();
                 return;

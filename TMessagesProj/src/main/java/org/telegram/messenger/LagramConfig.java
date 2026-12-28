@@ -20,6 +20,9 @@ import org.json.JSONObject;
 public final class LagramConfig {
     private static final String PREFS_NAME = "lagram_config";
     private static volatile boolean loaded;
+    private static boolean applyingInitialStyle;
+    private static final int SURFACE_DEFAULT = 0, SURFACE_MATERIAL = 1, SURFACE_PEARL = 2;
+    private static int standardDockLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
 
     // Animation speed modes
     public static final int ANIM_SPEED_NORMAL = 0;
@@ -374,7 +377,7 @@ public final class LagramConfig {
             return;
         }
         synchronized (LagramConfig.class) {
-            if (loaded) {
+            if (loaded || applyingInitialStyle) {
                 return;
             }
             final SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -383,9 +386,13 @@ public final class LagramConfig {
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", true);
-            // All legacy style combinations now resolve to the same Pearl renderer.
-            materialExpressiveStyleEnabled = false;
-            pearlV4StyleEnabled = true;
+            // Older installations can have conflicting legacy booleans. Only explicit
+            // choices made after migration override the unified Pearl default.
+            int surface = prefs.getInt("surfaceStyle", SURFACE_PEARL);
+            materialExpressiveStyleEnabled = surface == SURFACE_MATERIAL;
+            pearlV4StyleEnabled = surface != SURFACE_DEFAULT && !materialExpressiveStyleEnabled;
+            standardDockLabelMode = clampInt(prefs.getInt("standardDockLabelMode", MAIN_TABS_LABEL_ALWAYS),
+                    MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
             pearlIntensity = clampInt(prefs.getInt("pearlIntensity", 65), 0, 100);
             pearlTint = clampInt(prefs.getInt("pearlTint", 35), 0, 100);
             pearlBlur = clampInt(prefs.getInt("pearlBlur", 53), 0, 100);
@@ -635,13 +642,18 @@ public final class LagramConfig {
             allowScreenshots = prefs.getBoolean("allowScreenshots", false);
             bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-            loaded = true;
             // Run once after preference loading so existing installations receive the
             // complete composition, instead of retaining an incompatible legacy dock.
             if (!migPrefs.getBoolean("pearl_reference_layout_v2", false)) {
-                applyPearlReferenceLayout();
-                migPrefs.edit().putBoolean("pearl_reference_layout_v2", true).apply();
+                applyingInitialStyle = true;
+                try {
+                    applyPearlReferenceLayout();
+                    migPrefs.edit().putBoolean("pearl_reference_layout_v2", true).apply();
+                } finally {
+                    applyingInitialStyle = false;
+                }
             }
+            loaded = true;
         }
     }
 
@@ -720,6 +732,11 @@ public final class LagramConfig {
         return pearlV4StyleEnabled && !materialExpressiveStyleEnabled;
     }
 
+    public static boolean usesConnectedPearlTabs(int pill, int labels) {
+        return isPearlV4DefaultStyle() && mainTabsDockStyle == MAIN_TABS_DOCK_DEFAULT
+                && pill == MAIN_TABS_PILL_M3_EXPRESSIVE && labels != MAIN_TABS_LABEL_ACTIVE_ONLY;
+    }
+
     public static boolean isPearlV4DefaultStyle() {
         return isPearlV4StyleEnabled();
     }
@@ -729,26 +746,25 @@ public final class LagramConfig {
         return materialExpressiveStyleEnabled;
     }
 
+    private static int currentSurface() {
+        return materialExpressiveStyleEnabled ? SURFACE_MATERIAL : pearlV4StyleEnabled ? SURFACE_PEARL : SURFACE_DEFAULT;
+    }
+
+    private static void selectSurface(int surface) {
+        materialExpressiveStyleEnabled = surface == SURFACE_MATERIAL;
+        pearlV4StyleEnabled = surface == SURFACE_PEARL;
+        saveInt("surfaceStyle", surface);
+        invalidateSurfaceStyle();
+    }
+
     public static void setMaterialExpressiveStyleEnabled(boolean value) {
         ensureLoaded();
-        materialExpressiveStyleEnabled = value;
-        if (value && pearlV4StyleEnabled) {
-            pearlV4StyleEnabled = false;
-            saveBoolean("pearlV4StyleEnabled", false);
-        }
-        saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
-        invalidateSurfaceStyle();
+        if (value || materialExpressiveStyleEnabled) selectSurface(value ? SURFACE_MATERIAL : SURFACE_DEFAULT);
     }
 
     public static void setPearlV4StyleEnabled(boolean value) {
         ensureLoaded();
-        pearlV4StyleEnabled = value;
-        if (value && materialExpressiveStyleEnabled) {
-            materialExpressiveStyleEnabled = false;
-            saveBoolean("materialExpressiveStyleEnabled", false);
-        }
-        saveBoolean("pearlV4StyleEnabled", pearlV4StyleEnabled);
-        invalidateSurfaceStyle();
+        if (value || pearlV4StyleEnabled) selectSurface(value ? SURFACE_PEARL : SURFACE_DEFAULT);
     }
 
     public static void setPearlAmbient(int intensity, int tint, int blur) {
@@ -1661,8 +1677,15 @@ public final class LagramConfig {
 
     public static void setMainTabsDockStyle(int style) {
         ensureLoaded();
-        mainTabsDockStyle = clampInt(style, MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
-        saveInt("mainTabsDockStyle", mainTabsDockStyle);
+        int next = clampInt(style, MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
+        if (next == mainTabsDockStyle) return;
+        if (mainTabsDockStyle == MAIN_TABS_DOCK_DEFAULT) {
+            standardDockLabelMode = mainTabsLabelMode;
+            saveInt("standardDockLabelMode", standardDockLabelMode);
+        }
+        mainTabsDockStyle = next;
+        saveInt("mainTabsDockStyle", next);
+        if (next == MAIN_TABS_DOCK_DEFAULT) setMainTabsLabelMode(standardDockLabelMode);
         if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) {
             if (mainTabsLabelMode != MAIN_TABS_LABEL_ACTIVE_ONLY) {
                 mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
@@ -1804,6 +1827,7 @@ public final class LagramConfig {
         ensureLoaded();
         switch (preset) {
             case FOLDER_PRESET_M3_EXPRESSIVE:
+                if (!isPearlV4DefaultStyle()) setPearlV4StyleEnabled(true);
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
                 folderTabsCounter = FOLDER_COUNTER_NONE;
@@ -1898,7 +1922,8 @@ public final class LagramConfig {
     public static int getCurrentFolderTabsPreset() {
         ensureLoaded();
         if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT && !folderTabsGlassEnabled) {
-            if (folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
+            if (isPearlV4DefaultStyle() && folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
+                    && folderTabsPillShape == FOLDER_PILL_SHAPE_MORPH && folderTabsPillLength == FOLDER_PILL_LENGTH_LONG
                     && !folderTabsCompact && !folderTabsCentered) {
                 return FOLDER_PRESET_M3_EXPRESSIVE;
             }
@@ -1933,10 +1958,10 @@ public final class LagramConfig {
 
     public static int getCurrentMainTabsPreset() {
         ensureLoaded();
-        if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE
+        if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) return MAIN_TABS_PRESET_CUSTOM;
+        if (usesConnectedPearlTabs(mainTabsPillStyle, mainTabsLabelMode)
                 && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
-                && ((mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE && !mainTabsShowMusic && !mainTabsSearchOrb)
-                    || (mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO && mainTabsShowMusic))
+                && mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE && !mainTabsShowMusic && !mainTabsSearchOrb
                 && mainTabsShowBadge && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
                 && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
@@ -1992,6 +2017,7 @@ public final class LagramConfig {
         }
         switch (preset) {
             case MAIN_TABS_PRESET_M3_EXPRESSIVE:
+                if (!isPearlV4DefaultStyle()) setPearlV4StyleEnabled(true);
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
@@ -2523,6 +2549,8 @@ public final class LagramConfig {
             obj.put("ios27BottomBar", ios27BottomBar);
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
+            obj.put("surfaceStyle", currentSurface());
+            obj.put("standardDockLabelMode", standardDockLabelMode);
             obj.put("pearlIntensity", pearlIntensity);
             obj.put("pearlTint", pearlTint);
             obj.put("pearlBlur", pearlBlur);
@@ -2854,6 +2882,8 @@ public final class LagramConfig {
             if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
+            if (obj.has("surfaceStyle")) applied += importInt(obj, editor, "surfaceStyle", SURFACE_DEFAULT, SURFACE_PEARL);
+            if (obj.has("standardDockLabelMode")) applied += importInt(obj, editor, "standardDockLabelMode", MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
             if (obj.has("pearlIntensity")) applied += importInt(obj, editor, "pearlIntensity", 0, 100);
             if (obj.has("pearlTint")) applied += importInt(obj, editor, "pearlTint", 0, 100);
             if (obj.has("pearlBlur")) applied += importInt(obj, editor, "pearlBlur", 0, 100);
@@ -3024,6 +3054,8 @@ public final class LagramConfig {
             if (applied <= 0) {
                 return false;
             }
+            // Finish first-run layout migration before committing user preferences.
+            ensureLoaded();
             editor.putInt("glassTuningSchemaVersion", 4);
             cancelPendingGlassTuningSave();
             editor.apply();
@@ -3215,9 +3247,10 @@ public final class LagramConfig {
                     .apply();
         }
         resetFieldsToDefaults();
+        standardDockLabelMode = MAIN_TABS_LABEL_ALWAYS;
         loaded = false;
         ensureLoaded();
-        invalidateSurfaceStyle();
+        applyPearlReferenceLayout();
     }
 
     public static CharSequence withNewBadge(CharSequence title) {
