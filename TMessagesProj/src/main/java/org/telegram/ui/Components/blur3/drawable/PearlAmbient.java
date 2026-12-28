@@ -50,14 +50,8 @@ public final class PearlAmbient {
             if (Color.alpha(active) < 128) active = Theme.getColor(Theme.key_featuredStickers_addButton, provider);
             if (Color.alpha(active) >= 128) color = active;
         }
-        if (LagramConfig.m3eDynamicWallpaperColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-                && ApplicationLoader.applicationContext != null) {
-            try {
-                int sys = androidx.core.content.ContextCompat.getColor(
-                        ApplicationLoader.applicationContext, android.R.color.system_accent1_500);
-                if ((sys & 0x00FFFFFF) != 0) color = sys | 0xFF000000;
-            } catch (Throwable ignored) {}
-        }
+        // Monet can style secondary controls, but the selected destination always
+        // follows the Telegram theme supplied by the current screen.
         if (Color.alpha(hint) >= 24) bg = ColorUtils.compositeColors(hint, bg);
         return palette(bg, color, LagramConfig.pearlTint);
     }
@@ -165,8 +159,37 @@ public final class PearlAmbient {
         return shader;
     }
 
+    private Shader selection;
+    private int selectionBody;
+
+    private void prepareSelection() {
+        if (selection != null) return;
+        // Leave headroom for the matte and blurred scene below the translucent accent.
+        selectionBody = contrast(accent, onAccent, onAccent == Color.BLACK ? 7.4 : 8.6);
+        int high = ColorUtils.blendARGB(selectionBody, Color.WHITE, .08f);
+        int shoulder = ColorUtils.blendARGB(selectionBody, Color.BLACK, .055f);
+        int low = ColorUtils.blendARGB(selectionBody, Color.BLACK, .105f);
+        int crest = ColorUtils.blendARGB(high, Color.WHITE, .50f);
+        selection = new LinearGradient(0, 0, 0, 1,
+                new int[]{crest, high, shoulder, selectionBody, low},
+                new float[]{0, .075f, .15f, .52f, 1}, Shader.TileMode.CLAMP);
+    }
+
+    Shader selectionShader(float topY, float height) {
+        prepareSelection();
+        surfaceMatrix.setScale(1f, height);
+        surfaceMatrix.postTranslate(0, topY);
+        selection.setLocalMatrix(surfaceMatrix);
+        return selection;
+    }
+
     public int pillInk(float progress) {
-        return ink;
+        if (progress <= 0f) return ink;
+        if (progress >= 1f) return onAccent;
+        if (dark == (onAccent == Color.WHITE)) return onAccent;
+        prepareSelection();
+        int middle = ColorUtils.blendARGB(dark ? 0xff464647 : 0xffeeeeef, selectionBody, progress * .84f);
+        return ColorUtils.calculateLuminance(middle) < .179 ? Color.WHITE : Color.BLACK;
     }
 
     public static int contrast(int color, int bg, double ratio) {

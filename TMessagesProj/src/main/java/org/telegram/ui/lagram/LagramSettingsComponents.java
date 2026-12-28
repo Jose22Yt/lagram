@@ -790,7 +790,7 @@ public final class LagramSettingsComponents {
                 LagramConfig.setPearlAmbient(LagramConfig.pearlIntensity, LagramConfig.pearlTint, v);
                 changed.run();
             }));
-            items.add(UItem.asShadow("Ajustes compartidos con Apariencia, la barra inferior y las carpetas. El color procede del contenido detrás del cristal."));
+            items.add(UItem.asShadow("La pestaña activa usa el acento del tema. El fondo aporta luz difusa a todas las píldoras. Estos ajustes se comparten con Apariencia."));
         } else {
             items.add(UItem.asShadow("En esta versión de Android se usa el acabado mate de PearlV4."));
         }

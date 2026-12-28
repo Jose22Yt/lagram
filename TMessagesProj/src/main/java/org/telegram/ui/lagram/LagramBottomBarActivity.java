@@ -141,7 +141,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
 
     private static final String[] PILL_STYLE_OPTIONS = new String[]{
             "Segmentos PearlV4",
-            "Cápsula suave",
+            "Cápsula compacta",
             "Rectángulo redondeado",
             "Cápsula destacada",
             "Minimal (solo texto)"

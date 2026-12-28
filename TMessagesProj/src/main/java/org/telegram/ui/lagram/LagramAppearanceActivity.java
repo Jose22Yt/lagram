@@ -252,7 +252,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                         LagramConfig.isM3eDynamicWallpaperColorEnabled()
                 ));
             }
-            items.add(UItem.asShadow("La barra y las carpetas comparten la luz difusa de PearlV4. El desenfoque en tiempo real requiere Android 12 o posterior."));
+            items.add(UItem.asShadow("La selección conserva el acento del tema de Telegram. La barra y las carpetas comparten la luz difusa. El desenfoque en tiempo real requiere Android 12 o posterior."));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(

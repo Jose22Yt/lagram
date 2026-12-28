@@ -195,7 +195,7 @@ public class PearlAmbientTest {
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void selectedMatteDoesNotPaintThemeAccentOverLocalLight() {
+    public void themeAccentFollowsSelectionWhileIdleMatteReflectsLocalLight() {
         Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
         RectF bounds = new RectF(8, 8, 232, 88);
@@ -208,8 +208,13 @@ public class PearlAmbientTest {
                             PearlAmbient.palette(0xff131419, accent, 26), selection, 1f, 40);
                     int center = image.getPixel(120, 48);
                     if (accent == Color.RED) first = center;
-                    else assertEquals(first, center);
-                    assertTrue(Color.blue(center) > Color.red(center));
+                    else if (selection == 0) assertEquals(first, center);
+                    else assertNotEquals(first, center);
+                    if (selection == 0) assertTrue(Color.blue(center) > Color.red(center));
+                    if (selection == 1) {
+                        if (accent == Color.RED) assertTrue(Color.red(center) > Color.blue(center));
+                        else assertTrue(Color.blue(center) > Color.red(center));
+                    }
                     assertEquals(0xff1f495d, image.getPixel(9, 9));
                 }
             }

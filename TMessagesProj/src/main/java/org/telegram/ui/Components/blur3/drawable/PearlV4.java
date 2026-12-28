@@ -166,9 +166,10 @@ public final class PearlV4 {
                 palette.dark, 0, 0f, 255, pillPaint);
         pillPaint.setColorFilter(null);
         if (selected) {
-            pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
-            pillPaint.setAlpha(Math.round((palette.dark ? 34 : 22) * t));
+            pillPaint.setShader(palette.selectionShader(bounds.top, h));
+            pillPaint.setAlpha(Math.round(214f * t));
             canvas.drawRect(bounds, pillPaint);
+            pillPaint.setShader(null);
         }
         canvas.restoreToCount(save);
         pillPaint.setAlpha(255);
