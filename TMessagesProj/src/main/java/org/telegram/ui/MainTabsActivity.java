@@ -630,14 +630,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 final boolean connected = org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
                         org.telegram.messenger.LagramConfig.mainTabsPillStyle,
                         org.telegram.messenger.LagramConfig.mainTabsLabelMode);
-                final int edgeInset = connected
+                final boolean segmented = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
+                final boolean compactDock = connected || segmented;
+                final int edgeInset = compactDock
                         ? (tabsView.getPaddingLeft() + Math.round(AndroidUtilities.dpf2(org.telegram.messenger.LagramConfig.mainTabsItemGapDp * 0.5f)))
                         : dp(DialogsActivity.MAIN_TABS_MARGIN);
+                final int sideSafe = dp(MainTabsLayout.getConnectedOuterSideMarginDp());
                 final boolean showOrb = searchOrbButton != null && searchOrbButton.getVisibility() != View.GONE;
                 if (showOrb) {
-                    final int orbSize = dp(connected ? MainTabsLayout.CONNECTED_BAR_HEIGHT_DP : DialogsActivity.MAIN_TABS_HEIGHT);
-                    final int sideSafe = dp(org.telegram.messenger.LagramConfig.homeChatMosaicSideMarginDp);
-                    final int visualGap = dp(connected ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
+                    final int orbSize = dp(compactDock ? MainTabsLayout.CONNECTED_BAR_HEIGHT_DP : DialogsActivity.MAIN_TABS_HEIGHT);
+                    final int visualGap = dp(compactDock ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
                     searchOrbButton.measure(
                             MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY),
                             MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY)
@@ -649,8 +651,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                             MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
                     );
                 } else {
+                    final int maxVisibleBarW = Math.max(dp(120), parentW - sideSafe * 2);
+                    final int maxOuterBarW = Math.min(parentW, maxVisibleBarW + edgeInset * 2);
                     tabsView.measure(
-                            MeasureSpec.makeMeasureSpec(parentW, MeasureSpec.AT_MOST),
+                            MeasureSpec.makeMeasureSpec(maxOuterBarW, MeasureSpec.AT_MOST),
                             MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
                     );
                 }
@@ -664,7 +668,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 final boolean connected = org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
                         org.telegram.messenger.LagramConfig.mainTabsPillStyle,
                         org.telegram.messenger.LagramConfig.mainTabsLabelMode);
-                final int edgeInset = connected
+                final boolean segmented = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
+                final boolean compactDock = connected || segmented;
+                final int edgeInset = compactDock
                         ? (tabsView.getPaddingLeft() + Math.round(AndroidUtilities.dpf2(org.telegram.messenger.LagramConfig.mainTabsItemGapDp * 0.5f)))
                         : dp(DialogsActivity.MAIN_TABS_MARGIN);
                 final int barOuterW = tabsView.getMeasuredWidth();
@@ -675,8 +681,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
                 final int orbSize = searchOrbButton.getMeasuredWidth();
-                final int visualGap = dp(connected ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
-                final int sideSafe = dp(org.telegram.messenger.LagramConfig.homeChatMosaicSideMarginDp);
+                final int visualGap = dp(compactDock ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
+                final int sideSafe = dp(MainTabsLayout.getConnectedOuterSideMarginDp());
                 final int barVisibleW = Math.max(0, barOuterW - edgeInset * 2);
                 final int totalVisibleW = barVisibleW + visualGap + orbSize;
                 final int startVisX = Math.max(sideSafe, (parentW - totalVisibleW) / 2);
@@ -684,7 +690,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 final int barVisLeft = orbLeft ? (startVisX + orbSize + visualGap) : startVisX;
                 final int orbVisLeft = orbLeft ? startVisX : (barVisLeft + barVisibleW + visualGap);
                 tabsView.layout(barVisLeft - edgeInset, 0, barVisLeft - edgeInset + barOuterW, dockH);
-                final int orbTop = connected ? dp(MainTabsLayout.CONNECTED_BAR_PAD_TOP_DP) : (dockH - orbSize) / 2;
+                final int orbTop = compactDock ? dp(MainTabsLayout.CONNECTED_BAR_PAD_TOP_DP) : (dockH - orbSize) / 2;
                 searchOrbButton.layout(orbVisLeft, orbTop, orbVisLeft + orbSize, orbTop + orbSize);
             }
         };
@@ -1758,10 +1764,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && searchOrbGlassBackground != null) {
             iconColor = isDark ? 0xFFF1F5F9 : 0xFF1E293B;
-            final boolean connectedOrb = org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
+            final boolean compactOrb = org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
                     org.telegram.messenger.LagramConfig.mainTabsPillStyle,
-                    org.telegram.messenger.LagramConfig.mainTabsLabelMode);
-            searchOrbGlassBackground.setRadius(dp(connectedOrb ? MainTabsLayout.CONNECTED_BAR_HEIGHT_DP / 2f : DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+                    org.telegram.messenger.LagramConfig.mainTabsLabelMode)
+                    || org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
+            searchOrbGlassBackground.setRadius(dp(compactOrb ? MainTabsLayout.CONNECTED_BAR_HEIGHT_DP / 2f : DialogsActivity.MAIN_TABS_HEIGHT / 2f));
             if (searchOrbButton.getBackground() != searchOrbGlassBackground) {
                 searchOrbButton.setBackground(searchOrbGlassBackground);
             }

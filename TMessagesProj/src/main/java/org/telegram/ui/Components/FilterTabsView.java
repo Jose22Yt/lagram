@@ -1316,7 +1316,8 @@ public class FilterTabsView extends FrameLayout {
     private int listViewPaddingH;
 
     private void updateLagramListViewPaddingH() {
-        final int target = Math.max(0, dp(org.telegram.messenger.LagramConfig.homeChatMosaicSideMarginDp - 4 - getLagramFolderGapDp() * 0.5f));
+        final int safeSide = Math.max(12, org.telegram.messenger.LagramConfig.homeChatMosaicSideMarginDp);
+        final int target = Math.max(0, dp(safeSide - 4 - getLagramFolderGapDp() * 0.5f));
         if (target != listViewPaddingH || (listView != null && listView.getPaddingLeft() != target)) {
             listViewPaddingH = target;
             if (listView != null) {

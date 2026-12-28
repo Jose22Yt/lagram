@@ -83,14 +83,20 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private int cachedSelectorTopC;
     private int cachedSelectorBotC;
 
-    public static final int CONNECTED_BAR_HEIGHT_DP = 50;
-    public static final int CONNECTED_BAR_PAD_TOP_DP = 10;
+    public static final int MIN_SAFE_SIDE_MARGIN_DP = 16;
+    public static final int CONNECTED_BAR_HEIGHT_DP = 48;
+    public static final int CONNECTED_BAR_PAD_TOP_DP = 8;
     public static final int CONNECTED_BAR_PAD_BOTTOM_DP = DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS
             - CONNECTED_BAR_PAD_TOP_DP - CONNECTED_BAR_HEIGHT_DP;
 
-    /** Horizontal padding inside tabsView so outer pill edges match homeChatMosaicSideMarginDp. */
+    /** Effective lateral margin for the bottom dock, never closer than 16dp to screen edges/corners. */
+    public static int getConnectedOuterSideMarginDp() {
+        return Math.max(MIN_SAFE_SIDE_MARGIN_DP, LagramConfig.homeChatMosaicSideMarginDp);
+    }
+
+    /** Horizontal padding inside tabsView so outer pill edges stay >= 16dp clear of screen edges/corners. */
     public static int getConnectedOuterPadXdp() {
-        final int side = Math.max(0, LagramConfig.homeChatMosaicSideMarginDp);
+        final int side = getConnectedOuterSideMarginDp();
         final float halfGap = LagramConfig.mainTabsItemGapDp * 0.5f;
         return Math.max(0, Math.round(side - halfGap));
     }
@@ -127,8 +133,13 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         lagramPillAccentTint = pillAccentTint;
         lagramHasSearchOrb = hasSearchOrb;
         boolean referencePills = isM3ConnectedMorphEnabled();
+        boolean segmentedSquircle = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
         final int padL, padT, padR, padB;
         if (referencePills) {
+            padL = padR = dp(getConnectedOuterPadXdp());
+            padT = dp(CONNECTED_BAR_PAD_TOP_DP);
+            padB = dp(CONNECTED_BAR_PAD_BOTTOM_DP);
+        } else if (segmentedSquircle) {
             padL = padR = dp(getConnectedOuterPadXdp());
             padT = dp(CONNECTED_BAR_PAD_TOP_DP);
             padB = dp(CONNECTED_BAR_PAD_BOTTOM_DP);
@@ -156,11 +167,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     public static int getLagramMaxWidth(int visibleCount, int labelMode, int widthMode, boolean hasSearchOrb) {
         final boolean connected = LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, labelMode);
-        final int sideAllowanceDp = connected
+        final boolean compactDock = connected || org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle();
+        final int sideAllowanceDp = compactDock
                 ? (getConnectedOuterPadXdp() * 2)
                 : (DialogsActivity.MAIN_TABS_MARGIN * 2);
         // Allow connected bar to align with chat cards across typical phones up to 420dp inner span.
-        final int maxCapDp = hasSearchOrb ? (connected ? 360 : 304) : (connected ? 420 : 368);
+        final int maxCapDp = hasSearchOrb ? (compactDock ? 360 : 304) : (compactDock ? 420 : 368);
         final int maxWidthDp;
         if (widthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
             maxWidthDp = maxCapDp;
