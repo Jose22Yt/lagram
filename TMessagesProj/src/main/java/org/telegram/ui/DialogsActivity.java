@@ -2154,7 +2154,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final float filterTabsVisibility = getFilterTabsVisibilityFactor(false);
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
 
-            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
+            final float filterTabsHeight = dp(FilterTabsView.getLagramBarTotalHeightDp() + 10) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
             t += (int) (filterTabsHeight * filterTabsVisibility);
             additionalPadding += (int) (filterTabsHeight * filterTabsVisibility);
 
@@ -5265,7 +5265,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsViewBackground.setRadius(dp(18));
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsViewBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
-            filterTabsView.setPadding(0, dp(7), 0, dp(7));
+            filterTabsView.setPadding(0, dp(FilterTabsView.BAR_PAD_V_DP), 0, dp(FilterTabsView.BAR_PAD_V_DP));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
@@ -6760,7 +6760,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView != null) {
             filterTabsView.setTranslationY(totalOffset - searchOffset);
             filtersTabVisibility = filterTabsView.getAlpha();
-            filtersTabHeight = (dp(36 + 7) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
+            filtersTabHeight = (dp(FilterTabsView.getLagramBarTotalHeightDp() + 5) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
             totalOffset += filtersTabHeight;
         }
 

@@ -289,17 +289,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             textView.setAlpha(MathUtils.clamp((sel - 0.15f) / 0.85f, 0f, 1f));
         } else {
             final float offset = (vw - getMeasuredWidth()) / 2f;
+            final float dy = (vh - dp(48)) * 0.5f;
             imageView.setTranslationX(offset);
-            imageView.setTranslationY(0f);
+            imageView.setTranslationY(dy);
             if (backupImageView != null) {
                 backupImageView.setTranslationX(offset);
-                backupImageView.setTranslationY(0f);
+                backupImageView.setTranslationY(dy);
             }
             textView.setTranslationX(offset);
-            textView.setTranslationY(0f);
+            textView.setTranslationY(dy);
             textView.setAlpha(1f);
             lastIconCenterX = vw / 2f;
-            lastIconCenterY = baseIconCenterY;
+            lastIconCenterY = baseIconCenterY + dy;
         }
     }
 
@@ -539,7 +540,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     updateSegmentedEdgeFlags();
                     final boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
                     float gapX = dp(LagramConfig.mainTabsItemGapDp) * .5f;
-                    float gapY = dpf2(3f);
+                    float gapY = dpf2(0f);
                     tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
                             canvas, this, tmpRectF, LagramBottomBarStyle.pearl(pal), clampedSel, tabAlpha,
@@ -559,7 +560,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 final boolean isFirst = rtl ? m3CachedIsLast : m3CachedIsFirst;
                 final boolean isLast = rtl ? m3CachedIsFirst : m3CachedIsLast;
                 final float gapX = dp(LagramConfig.mainTabsItemGapDp) * 0.5f;
-                final float gapY = dpf2(3f);
+                final float gapY = dpf2(0f);
                 tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
                 LagramBottomBarStyle.drawSegmentedTabBackground(
                         canvas, tmpRectF, isFirst, isLast, clampedSel, pal,
@@ -585,7 +586,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 float gap = dpf2(LagramConfig.mainTabsItemGapDp * .5f);
-                float gapY = dpf2(3);
+                float gapY = dpf2(0f);
                 tmpRectF.set(gap, gapY, Math.max(gap + 1f, viewWidth - gap), Math.max(gapY + 1f, getHeight() - gapY));
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
                         canvas, this, tmpRectF, resourcesProvider, isDark, clampedSel, attachScale,
@@ -668,9 +669,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = (lagramCustomStyle && lastIconCenterX >= 0f) ? (lastIconCenterX + dpf2(9.5f)) : (viewWidth / 2f + dpf2(11));
-            final float cy = (lagramCustomStyle && lastIconCenterY >= 0f) ? (lastIconCenterY - dpf2(7.5f)) : dpf2(10);
             final float height = dpf2(16);
+            final float cx = (lagramCustomStyle && lastIconCenterX >= 0f) ? (lastIconCenterX + dpf2(9.5f)) : (viewWidth / 2f + dpf2(11));
+            final float rawCy = (lagramCustomStyle && lastIconCenterY >= 0f) ? (lastIconCenterY - dpf2(7.5f)) : dpf2(10);
+            final float cy = Math.max(height / 2f + gap, Math.min(getHeight() - height / 2f - gap, rawCy));
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
             final float rInner = dpf2(8f);

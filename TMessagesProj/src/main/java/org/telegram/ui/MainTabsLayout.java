@@ -66,6 +66,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private boolean lagramCustomLayout;
     private int appliedDock = -1;
     private boolean appliedConnected;
+    private int appliedGapDp = -1;
+    private int appliedSideMarginDp = -1;
+    private int appliedInnerCornerDp = -1;
     private int lagramLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
     private int lagramWidthMode = LagramConfig.MAIN_TABS_WIDTH_AUTO;
     private int lagramPillStyle = LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE;
@@ -80,21 +83,42 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private int cachedSelectorTopC;
     private int cachedSelectorBotC;
 
+    public static final int CONNECTED_BAR_HEIGHT_DP = 50;
+    public static final int CONNECTED_BAR_PAD_TOP_DP = 10;
+    public static final int CONNECTED_BAR_PAD_BOTTOM_DP = DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS
+            - CONNECTED_BAR_PAD_TOP_DP - CONNECTED_BAR_HEIGHT_DP;
+
+    /** Horizontal padding inside tabsView so outer pill edges match homeChatMosaicSideMarginDp. */
+    public static int getConnectedOuterPadXdp() {
+        final int side = Math.max(0, LagramConfig.homeChatMosaicSideMarginDp);
+        final float halfGap = LagramConfig.mainTabsItemGapDp * 0.5f;
+        return Math.max(0, Math.round(side - halfGap));
+    }
+
     public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint) {
         applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint, false);
     }
 
     public void applyLagramConfig(int labelMode, int widthMode, int pillStyle, boolean pillGlass, boolean pillAccentTint, boolean hasSearchOrb) {
+        final int curGapDp = LagramConfig.mainTabsItemGapDp;
+        final int curSideDp = LagramConfig.homeChatMosaicSideMarginDp;
+        final int curInnerDp = LagramConfig.mainTabsInnerCornerDp;
         boolean layoutChanged = !lagramCustomLayout
                 || lagramLabelMode != labelMode
                 || lagramWidthMode != widthMode
                 || lagramPillStyle != pillStyle
                 || appliedDock != LagramConfig.mainTabsDockStyle
                 || appliedConnected != LagramConfig.usesConnectedPearlTabs(pillStyle, labelMode)
+                || appliedGapDp != curGapDp
+                || appliedSideMarginDp != curSideDp
+                || appliedInnerCornerDp != curInnerDp
                 || lagramHasSearchOrb != hasSearchOrb;
         if (layoutChanged && lagramCustomLayout) resetTabMotion();
         appliedDock = LagramConfig.mainTabsDockStyle;
         appliedConnected = LagramConfig.usesConnectedPearlTabs(pillStyle, labelMode);
+        appliedGapDp = curGapDp;
+        appliedSideMarginDp = curSideDp;
+        appliedInnerCornerDp = curInnerDp;
         lagramCustomLayout = true;
         lagramLabelMode = labelMode;
         lagramWidthMode = widthMode;
@@ -103,9 +127,16 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         lagramPillAccentTint = pillAccentTint;
         lagramHasSearchOrb = hasSearchOrb;
         boolean referencePills = isM3ConnectedMorphEnabled();
-        int padding = dp(referencePills ? 0 : DialogsActivity.MAIN_TABS_MARGIN + 4);
-        if (getPaddingTop() != padding || getPaddingLeft() != padding) {
-            setPadding(padding, padding, padding, padding);
+        final int padL, padT, padR, padB;
+        if (referencePills) {
+            padL = padR = dp(getConnectedOuterPadXdp());
+            padT = dp(CONNECTED_BAR_PAD_TOP_DP);
+            padB = dp(CONNECTED_BAR_PAD_BOTTOM_DP);
+        } else {
+            padL = padT = padR = padB = dp(DialogsActivity.MAIN_TABS_MARGIN + 4);
+        }
+        if (getPaddingTop() != padT || getPaddingBottom() != padB || getPaddingLeft() != padL || getPaddingRight() != padR) {
+            setPadding(padL, padT, padR, padB);
             layoutChanged = true;
         }
         if (layoutChanged) {
@@ -124,7 +155,12 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     public static int getLagramMaxWidth(int visibleCount, int labelMode, int widthMode, boolean hasSearchOrb) {
-        final int maxCapDp = hasSearchOrb ? 304 : 368;
+        final boolean connected = LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, labelMode);
+        final int sideAllowanceDp = connected
+                ? (getConnectedOuterPadXdp() * 2)
+                : (DialogsActivity.MAIN_TABS_MARGIN * 2);
+        // Allow connected bar to align with chat cards across typical phones up to 420dp inner span.
+        final int maxCapDp = hasSearchOrb ? (connected ? 360 : 304) : (connected ? 420 : 368);
         final int maxWidthDp;
         if (widthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE) {
             maxWidthDp = maxCapDp;
@@ -145,7 +181,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 maxWidthDp = Math.min(hasSearchOrb ? 288 : 336, Math.max(164, visibleCount * (hasSearchOrb ? 52 : 58)));
             }
         } else {
-            if (visibleCount >= 5) {
+            if (visibleCount >= (connected ? 4 : 5)) {
                 maxWidthDp = maxCapDp;
             } else if (widthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
                 maxWidthDp = Math.min(hasSearchOrb ? 264 : 288, Math.max(156, visibleCount * (hasSearchOrb ? 60 : 68)));
@@ -153,7 +189,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 maxWidthDp = Math.min(hasSearchOrb ? 296 : 344, Math.max(176, visibleCount * (hasSearchOrb ? 70 : 82)));
             }
         }
-        return dp(maxWidthDp + DialogsActivity.MAIN_TABS_MARGIN * 2);
+        return dp(maxWidthDp + sideAllowanceDp);
     }
 
     public void setMaxWidth(int maxWidthPx) {
@@ -290,13 +326,19 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 slotW = Math.min(dp(50), maxPerSlot);
             }
             int l = 0;
+            int visIdx = 0;
+            final boolean fillAll = lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 6;
             for (int a = 0; a < childCount; a++) {
                 if (!isViewVisible(getChildAt(a))) {
                     continue;
                 }
-                tabsWidth[a] = slotW;
+                visIdx++;
+                int nextEdge = fillAll
+                        ? Math.round(visIdx * (maxTotalWidthForTabs / (float) visCount))
+                        : l + slotW;
+                tabsWidth[a] = Math.max(0, nextEdge - l);
                 tabsLeftPos[a] = l;
-                l += slotW;
+                l = nextEdge;
             }
             setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
             for (int a = 0; a < childCount; a++) {
@@ -326,18 +368,19 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 return;
             }
             final int maxPerSlot = maxTotalWidthForTabs / visCount;
+            final boolean fillAll = lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 4;
             final int slotW;
-            if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_WIDE || visCount >= 4) {
+            if (fillAll) {
                 slotW = maxPerSlot;
             } else if (lagramWidthMode == LagramConfig.MAIN_TABS_WIDTH_COMPACT) {
                 slotW = Math.min(dp(60), maxPerSlot);
             } else {
                 slotW = Math.min(dp(72), maxPerSlot);
             }
-            // Pick largest readable text size that fits uniformly inside equal slotW
-            final float[] eqSizes = {11.5f, 10.5f, 9.5f};
+            // Pick largest readable text size that fits uniformly inside equal slotW (supports 2..8+ tabs)
+            final float[] eqSizes = {11.5f, 10.5f, 9.5f, 8.5f};
             float chosenSize = eqSizes[eqSizes.length - 1];
-            final int innerAvail = Math.max(dp(20), slotW - dp(6));
+            final int innerAvail = Math.max(dp(18), slotW - dp(6));
             for (float sz : eqSizes) {
                 measureTabTexts(sz);
                 boolean allFit = true;
@@ -359,13 +402,18 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 }
             }
             int l = 0;
+            int visIdx = 0;
             for (int a = 0; a < childCount; a++) {
                 if (!isViewVisible(getChildAt(a))) {
                     continue;
                 }
-                tabsWidth[a] = slotW;
+                visIdx++;
+                int nextEdge = fillAll
+                        ? Math.round(visIdx * (maxTotalWidthForTabs / (float) visCount))
+                        : l + slotW;
+                tabsWidth[a] = Math.max(0, nextEdge - l);
                 tabsLeftPos[a] = l;
-                l += slotW;
+                l = nextEdge;
             }
             setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
             for (int a = 0; a < childCount; a++) {
@@ -627,16 +675,24 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
     }
 
+    private float getConnectedActiveWeight(boolean allowLongPress) {
+        final int n = Math.max(1, visibleChildCount > 0 ? visibleChildCount : getEntriesCount());
+        if (n <= 1) return 1f;
+        final float base = n >= 6 ? 1.06f : (n == 5 ? 1.10f : (n == 4 ? 1.12f : 1.16f));
+        return (allowLongPress && isInLongPress) ? base + 0.06f : base;
+    }
+
     void applyGestureWidths() {
         if (!isM3ConnectedMorphEnabled()) return;
         removeCallbacks(m3SpringTick);
         m3SpringRunning = false;
         int count = getEntriesCount();
         ensureM3SpringArrays(count);
+        final float activeDelta = getConnectedActiveWeight(false) - 1f;
         for (int i = 0; i < count; i++) {
             View view = getEntry(i).item.view;
             float progress = view instanceof GlassTabView ? ((GlassTabView) view).getSelectionProgress() : 0f;
-            float weight = 1f + .18f * progress;
+            float weight = 1f + activeDelta * progress;
             m3TargetWeights[i] = weight;
             m3TabSprings[i].snapTo(weight);
         }
@@ -652,12 +708,21 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 removeCallbacks(m3SpringTick);
                 m3SpringRunning = false;
             }
+            if (N == 1) {
+                final View v = getEntry(0).item.view;
+                v.setTranslationX(0f);
+                if (v instanceof GlassTabView) {
+                    GlassTabView tab = (GlassTabView) v;
+                    tab.setPearlEnds(true, true);
+                    tab.setVisualWidth(Math.max(0f, getEntry(0).getRectF().width()));
+                }
+            }
             return;
         }
         ensureM3SpringArrays(N);
         final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
         final boolean shouldAnimate = animated && m3SpringsInitialized && animScale > 0.01f;
-        final float activeWeight = isInLongPress ? 1.26f : 1.18f;
+        final float activeWeight = getConnectedActiveWeight(true);
         boolean anyChanged = false;
         for (int a = 0; a < N; a++) {
             final View v = getEntry(a).item.view;
@@ -704,17 +769,20 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             startLeft = 0f;
         }
         final float norm = baseTotalW / weightedTotal;
+        final float targetEnd = startLeft + baseTotalW;
         float cursor = startLeft;
         final int padLeft = getPaddingLeft();
         for (int a = 0; a < N; a++) {
             final ListAnimator.Entry<Holder> entry = getEntry(a);
             final View view = entry.item.view;
             final float baseW = Math.max(0f, entry.getRectF().width());
-            final float visW = baseW * Math.max(0.70f, m3TabSprings[a].getValue()) * norm;
+            final float visW = (a == N - 1)
+                    ? Math.max(0f, targetEnd - cursor)
+                    : baseW * Math.max(0.70f, m3TabSprings[a].getValue()) * norm;
             view.setTranslationX((padLeft + cursor) - view.getLeft());
             if (view instanceof GlassTabView) {
                 GlassTabView tab = (GlassTabView) view;
-                tab.setPearlEnds(cursor <= startLeft + .5f, cursor + visW >= startLeft + baseTotalW - .5f);
+                tab.setPearlEnds(a == 0 || cursor <= startLeft + .5f, a == N - 1 || cursor + visW >= targetEnd - .5f);
                 tab.setVisualWidth(visW);
             }
             cursor += visW;

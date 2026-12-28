@@ -203,6 +203,24 @@ public class FilterTabsView extends FrameLayout {
         return getLagramTabPaddingWidthDp();
     }
 
+    public static final int BAR_PAD_V_DP = 4;
+
+    public static int getLagramFolderGapDp() {
+        return Math.max(2, Math.min(6, org.telegram.messenger.LagramConfig.mainTabsItemGapDp));
+    }
+
+    public static int getLagramEffectiveTabsHeightDp() {
+        return org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
+    }
+
+    public static int getLagramChipHeightDp() {
+        return org.telegram.messenger.LagramConfig.folderTabsCompact ? 28 : 32;
+    }
+
+    public static int getLagramBarTotalHeightDp() {
+        return BAR_PAD_V_DP * 2 + getLagramEffectiveTabsHeightDp();
+    }
+
     private boolean referenceFolders() {
         return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                 && org.telegram.messenger.LagramConfig.effectiveFolderIndicator() == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
@@ -213,34 +231,34 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private float getLagramTabPaddingWidthDp() {
-        if (referenceFolders()) return 22f;
+        if (referenceFolders()) return 14f;
         if (org.telegram.messenger.LagramConfig.folderTabsCompact) {
-            return 24f;
+            return 14f;
         }
         final int len = org.telegram.messenger.LagramConfig.folderTabsPillLength;
         if (len == org.telegram.messenger.LagramConfig.FOLDER_PILL_LENGTH_XL) {
-            return 48f;
+            return 30f;
         }
         if (len == org.telegram.messenger.LagramConfig.FOLDER_PILL_LENGTH_LONG) {
-            return 38f;
+            return 20f;
         }
         return TAB_PADDING_WIDTH;
     }
 
     private int getLagramMinTabContentWidth() {
-        if (referenceFolders()) return dp(58);
+        if (referenceFolders()) return dp(40);
         if (org.telegram.messenger.LagramConfig.folderTabsStyle == org.telegram.messenger.LagramConfig.FOLDER_TABS_ICON_ONLY) {
-            return dp(org.telegram.messenger.LagramConfig.folderTabsCompact ? 34 : 44);
+            return dp(org.telegram.messenger.LagramConfig.folderTabsCompact ? 32 : 38);
         }
         if (org.telegram.messenger.LagramConfig.folderTabsCompact) {
-            return dp(44);
+            return dp(34);
         }
         final int len = org.telegram.messenger.LagramConfig.folderTabsPillLength;
         if (len == org.telegram.messenger.LagramConfig.FOLDER_PILL_LENGTH_XL) {
-            return dp(104);
+            return dp(72);
         }
         if (len == org.telegram.messenger.LagramConfig.FOLDER_PILL_LENGTH_LONG) {
-            return dp(82);
+            return dp(54);
         }
         return dp(16);
     }
@@ -381,6 +399,7 @@ public class FilterTabsView extends FrameLayout {
 
 
         float lastTextX;
+        float lastCenterShift;
         float animateFromTextX;
         boolean animateTextX;
 
@@ -576,12 +595,8 @@ public class FilterTabsView extends FrameLayout {
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final boolean isFirstTab = !tabs.isEmpty() && tabs.get(0) == currentTab;
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
-                final float chipPadX = pearlSolid ? dp(3.5f) : isPearlFolder
-                        ? dp(1.5f) + dp(2f) * (1f - lagramActiveProgress) : dp(2f);
-                final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
-                final float baseChipH = Math.min(dp(compactChip ? 30 : 42), Math.max(dp(26), getMeasuredHeight() - dp(4)));
-                final float chipH = pearlSolid ? Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)))
-                        : Math.min(getMeasuredHeight() - dp(2), baseChipH + dp(2) * lagramActiveProgress);
+                final float chipPadX = dp(getLagramFolderGapDp() * 0.5f);
+                final float chipH = Math.min(dp(getLagramChipHeightDp()), Math.max(dp(24), getMeasuredHeight() - dp(4)));
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
                 if (referenceFolders() && !isEditing && tabs.size() > 1) {
@@ -595,15 +610,16 @@ public class FilterTabsView extends FrameLayout {
                     if (pos >= 0 && to >= 0) {
                         float before = (pos > to ? t : 0f) + (pos > from ? 1f - t : 0f);
                         float here = (pos == to ? t : 0f) + (pos == from ? 1f - t : 0f);
-                        float amount = dp(15);
+                        float amount = dp(8);
                         float start = amount * (before - (float) pos / tabs.size());
                         float end = amount * (before + here - (float) (pos + 1) / tabs.size());
                         boolean reversed = listView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-                        rect.left = dp(1.5f) + (reversed ? -end : start);
-                        rect.right = getMeasuredWidth() - dp(1.5f) + (reversed ? -start : end);
+                        rect.left = chipPadX + (reversed ? -end : start);
+                        rect.right = getMeasuredWidth() - chipPadX + (reversed ? -start : end);
                         centerShift = rect.centerX() - getMeasuredWidth() * .5f;
                     }
                 }
+                lastCenterShift = centerShift;
                 if (isPearlFolder) {
                     float radius = chipH * .5f;
                     if (org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_SQUIRCLE) {
@@ -659,6 +675,8 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setAlpha(255);
                 }
+            } else {
+                lastCenterShift = 0f;
             }
             final boolean isDefaultSolidFolderPill = !isM3Active && !isPearlFolder
                     && (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
@@ -666,9 +684,8 @@ public class FilterTabsView extends FrameLayout {
             if (!isM3ConnectedFolder
                     && (lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL || isDefaultSolidFolderPill)
                     && lagramActiveProgress < 0.98f && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
-                final float chipPadX = dp(3.5f);
-                final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
-                final float chipH = Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)));
+                final float chipPadX = dp(getLagramFolderGapDp() * 0.5f);
+                final float chipH = Math.min(dp(getLagramChipHeightDp()), Math.max(dp(24), getMeasuredHeight() - dp(4)));
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 final float chipR = isDefaultSolidFolderPill
                         ? AndroidUtilities.lerp(resolveLagramPillRadius(chipH, false), resolveLagramPillRadius(chipH, true), lagramActiveProgress)
@@ -1151,7 +1168,7 @@ public class FilterTabsView extends FrameLayout {
 
             int countWidth = measureLagramCounterWidth(currentTab.counter);
             int tabWidth = currentTab.titleWidth + (countWidth != 0 ? countWidth + dp(6) : 0);
-            int textX = (getMeasuredWidth() - tabWidth) / 2;
+            int textX = Math.round((getMeasuredWidth() - tabWidth) / 2f + lastCenterShift);
 
             if (textX != lastTextX) {
                 animateTextX = true;
@@ -1296,7 +1313,17 @@ public class FilterTabsView extends FrameLayout {
     private boolean ignoreLayout;
 
     private final RecyclerListView listView;
-    private final int listViewPaddingH;
+    private int listViewPaddingH;
+
+    private void updateLagramListViewPaddingH() {
+        final int target = Math.max(0, dp(org.telegram.messenger.LagramConfig.homeChatMosaicSideMarginDp - 4 - getLagramFolderGapDp() * 0.5f));
+        if (target != listViewPaddingH || (listView != null && listView.getPaddingLeft() != target)) {
+            listViewPaddingH = target;
+            if (listView != null) {
+                listView.setPadding(listViewPaddingH, 0, listViewPaddingH, 0);
+            }
+        }
+    }
     private final LinearLayoutManager layoutManager;
     private final ListAdapter adapter;
 
@@ -1610,8 +1637,7 @@ public class FilterTabsView extends FrameLayout {
         });
         ItemTouchHelper itemTouchHelper = new ItemTouchHelper(new TouchHelperCallback());
         itemTouchHelper.attachToRecyclerView(listView);
-        listViewPaddingH = Math.max(0, dp(23.5f - TAB_PADDING_WIDTH / 2f));
-        listView.setPadding(listViewPaddingH, 0, listViewPaddingH, 0);
+        updateLagramListViewPaddingH();
         listView.setClipToPadding(false);
         listView.setDrawSelectorBehind(true);
         adapter = new ListAdapter(context);
@@ -1662,7 +1688,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
-    public static final int TABS_HEIGHT_DP = 44;
+    public static final int TABS_HEIGHT_DP = 38;
     public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
 
     private UnreadOnlyBanner unreadOnlyBanner;
@@ -1735,7 +1761,7 @@ public class FilterTabsView extends FrameLayout {
         unreadOnlyBannerVisible = visible;
         if (visible && unreadOnlyBanner == null) {
             unreadOnlyBanner = new UnreadOnlyBanner(getContext());
-            final int initialTabsH = org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
+            final int initialTabsH = getLagramEffectiveTabsHeightDp();
             addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, initialTabsH, 0, 0));
         }
         if (unreadOnlyBannerAnimator != null) {
@@ -2239,7 +2265,7 @@ public class FilterTabsView extends FrameLayout {
         final boolean compact = org.telegram.messenger.LagramConfig.folderTabsCompact;
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(4));
-        final int pillH = Math.min(dp(compact ? 28 : 32), maxPillH);
+        final int pillH = Math.min(dp(getLagramChipHeightDp()), maxPillH);
         final int y = listView.getTop() + (listView.getMeasuredHeight() - pillH) / 2;
         final float radius = resolveLagramPillRadius(pillH, org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle());
 
@@ -2247,7 +2273,7 @@ public class FilterTabsView extends FrameLayout {
         canvas.clipRect(listView.getLeft(), 0, listView.getRight(), getMeasuredHeight());
         canvas.translate(listView.getLeft() + listView.getTranslationX(), 0);
         canvas.scale(listView.getScaleX(), 1f, listView.getPivotX(), listView.getPivotY());
-        final int sideGap = dp(3.5f);
+        final int sideGap = dp(getLagramFolderGapDp() * 0.5f);
         for (int i = 0; i < count; i++) {
             final View child = listView.getChildAt(i);
             if (!(child instanceof TabView)) {
@@ -2348,7 +2374,7 @@ public class FilterTabsView extends FrameLayout {
         float exactPillLeft = 0;
         float exactPillRight = 0;
         boolean hasExactPillBounds = false;
-        final int sideGap = dp(3.5f);
+        final int sideGap = dp(getLagramFolderGapDp() * 0.5f);
         if (animatingIndicator || manualScrollingToPosition != -1) {
             int position = layoutManager.findFirstVisibleItemPosition();
             if (position != RecyclerListView.NO_POSITION) {
@@ -2432,8 +2458,8 @@ public class FilterTabsView extends FrameLayout {
                     pillLeft = (int) (indicatorX - padH);
                     pillRight = (int) (indicatorX + indicatorWidth + padH);
                 }
-                final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(compact ? 4 : 4));
-                final int pillH = Math.min(dp(compact ? 28 : 32), maxPillH);
+                final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(4));
+                final int pillH = Math.min(dp(getLagramChipHeightDp()), maxPillH);
                 final int y = listView.getTop() + (listView.getMeasuredHeight() - pillH) / 2;
                 final int accentColor = Theme.getColor(tabLineColorKey, resourcesProvider);
 
@@ -2666,6 +2692,7 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         org.telegram.messenger.LagramConfig.ensureLoaded();
+        updateLagramListViewPaddingH();
         if (!tabs.isEmpty()) {
             final int width = MeasureSpec.getSize(widthMeasureSpec) - listViewPaddingH * 2;
             Tab firstTab = findDefaultTab();
@@ -2704,7 +2731,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int tabsH = org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
+        final int tabsH = getLagramEffectiveTabsHeightDp();
         final int tabsHPx = dp(tabsH);
         if (listView != null) {
             ViewGroup.LayoutParams lvLp = listView.getLayoutParams();
