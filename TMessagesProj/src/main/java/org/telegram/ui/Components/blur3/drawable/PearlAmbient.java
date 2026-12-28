@@ -217,18 +217,18 @@ public final class PearlAmbient {
         }
 
         public void draw(Canvas canvas, float width, float height, PearlAmbient palette, int alpha) {
-            draw(canvas, width, height, palette.accent, alpha, palette.dark ? .0038f : .0024f);
+            draw(canvas, width, height, palette.background, alpha, palette.dark ? .002f : .0012f);
         }
 
-        /** Atmospheric diagonal ambient accent pools matching the chromatic PearlV4 reference. */
+        /** A subtle reflection of the surface tone. Never project the accent across the screen. */
         public void drawScreen(Canvas canvas, View host, Theme.ResourcesProvider provider, int alpha) {
             if (!LagramConfig.isPearlV4DefaultStyle()) return;
             observe(host);
             float w = host.getWidth(), h = host.getHeight();
             if (LagramConfig.pearlIntensity <= 0 || w <= 0 || h <= 0) return;
             PearlAmbient palette = resolve(provider, provider != null ? provider.isDark() : Theme.isCurrentThemeDark());
-            prepare(palette.accent);
-            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0036f : .0022f);
+            prepare(palette.background);
+            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0015f : .001f);
             for (int i = 0; i < 2; i++) {
                 boolean topLeft = i == 0;
                 float cx = w * (topLeft ? (.18f + x * .08f) : (.78f + x * .08f));

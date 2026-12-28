@@ -1635,6 +1635,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
+        boolean segments = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle()
+                || org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
+                org.telegram.messenger.LagramConfig.mainTabsPillStyle, org.telegram.messenger.LagramConfig.mainTabsLabelMode);
+        if (tabsViewBackground != null) tabsViewBackground.setSegmentSource(segments);
+        if (segments) {
+            if (tabsView.getBackground() != tabsViewBackground) tabsView.setBackground(tabsViewBackground);
+            updateSearchOrbBackground();
+            return;
+        }
         if (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
             final boolean isDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
             final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourceProvider);
@@ -1657,13 +1666,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             lastSolidTabsStrokeColor = pal.barRim;
             lastSolidTabsDark = isDark;
             tabsView.setBackground(customDockBg);
-            updateSearchOrbBackground();
-            return;
-        }
-        if (org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
-                org.telegram.messenger.LagramConfig.mainTabsPillStyle, org.telegram.messenger.LagramConfig.mainTabsLabelMode)) {
-            // GlassTabView already paints a complete capsule for each destination.
-            if (tabsView.getBackground() != null) tabsView.setBackground(null);
             updateSearchOrbBackground();
             return;
         }

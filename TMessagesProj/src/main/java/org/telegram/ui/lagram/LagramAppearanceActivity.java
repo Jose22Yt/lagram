@@ -235,10 +235,10 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
             items.add(UItem.asHeader("Lagram Next · PearlV4 Ambient"));
             if (pearlPreview != null) items.add(UItem.asCustom(pearlPreview, 74));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    107, "Intensidad ambiental", 0, 100, LagramConfig.pearlIntensity, 65, "%",
+                    107, "Luz del fondo", 0, 100, LagramConfig.pearlIntensity, 65, "%",
                     v -> tunePearl(v, LagramConfig.pearlTint, LagramConfig.pearlBlur)));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                    108, "Tinte del tema", 0, 100, LagramConfig.pearlTint, 26, "%",
+                    108, "Saturación del reflejo", 0, 100, LagramConfig.pearlTint, 26, "%",
                     v -> tunePearl(LagramConfig.pearlIntensity, v, LagramConfig.pearlBlur)));
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
@@ -248,11 +248,11 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                         ID_DYNAMIC_WALLPAPER,
                         R.drawable.msg_theme,
                         "Color dinámico del fondo (Monet)",
-                        "Fusiona el acento del fondo de pantalla con PearlV4 Ambient",
+                        "Usa el color del sistema en los detalles de la interfaz. El cristal refleja el fondo local.",
                         LagramConfig.isM3eDynamicWallpaperColorEnabled()
                 ));
             }
-            items.add(UItem.asShadow("Estilo nativo único: PearlV4 con geometría y animaciones Material 3 Expressive, acento del tema y luz ambiental."));
+            items.add(UItem.asShadow("La barra y las carpetas comparten la luz difusa de PearlV4. El desenfoque en tiempo real requiere Android 12 o posterior."));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(

@@ -1822,6 +1822,9 @@ public final class LagramConfig {
 
     public static void applyFolderTabsPreset(int preset) {
         ensureLoaded();
+        // Presets must be deterministic even after editing the shape or width manually.
+        folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+        folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
         switch (preset) {
             case FOLDER_PRESET_M3_EXPRESSIVE:
                 if (!isPearlV4DefaultStyle()) setPearlV4StyleEnabled(true);
@@ -1833,7 +1836,6 @@ public final class LagramConfig {
                 folderTabsCentered = false;
                 folderTabsGlassEnabled = false;
                 folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
-                setFolderTabsPillLength(FOLDER_PILL_LENGTH_LONG);
                 break;
             case FOLDER_PRESET_CHIPS:
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
@@ -1912,12 +1914,14 @@ public final class LagramConfig {
                     .putBoolean("folderTabsCentered", folderTabsCentered)
                     .putBoolean("folderTabsGlassEnabled", folderTabsGlassEnabled)
                     .putInt("folderTabsPillShape", folderTabsPillShape)
+                    .putInt("folderTabsPillLength", folderTabsPillLength)
                     .apply();
         }
     }
 
     public static int getCurrentFolderTabsPreset() {
         ensureLoaded();
+        if (folderTabsPillShape != FOLDER_PILL_SHAPE_MORPH || folderTabsPillLength != FOLDER_PILL_LENGTH_LONG) return 0;
         if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT && !folderTabsGlassEnabled) {
             if (isPearlV4DefaultStyle() && folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
                     && folderTabsPillShape == FOLDER_PILL_SHAPE_MORPH && folderTabsPillLength == FOLDER_PILL_LENGTH_LONG
@@ -1958,6 +1962,7 @@ public final class LagramConfig {
         if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) return MAIN_TABS_PRESET_CUSTOM;
         if (usesConnectedPearlTabs(mainTabsPillStyle, mainTabsLabelMode)
                 && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
+                && mainTabsInnerCornerDp == 9 && mainTabsItemGapDp == 3
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE && !mainTabsShowMusic && !mainTabsSearchOrb
                 && mainTabsShowBadge && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings

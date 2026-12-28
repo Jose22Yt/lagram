@@ -54,7 +54,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
-            "PearlV4 Ambient",
+            "PearlV4 difuso",
             "Minimalista",
             "Icono + Texto",
             "Solo iconos"
@@ -210,6 +210,18 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
         super.onFragmentDestroy();
     }
 
+    private boolean pearlChanged;
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (pearlChanged) {
+            pearlChanged = false;
+            LagramConfig.savePearlAmbient();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        }
+    }
+
     private void refreshLivePreview() {
         if (stickyPreviewCell != null) {
             stickyPreviewCell.rebuildTabs();
@@ -252,37 +264,58 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
 
 
         items.add(UItem.asHeader("Forma y barra"));
+        int indicator = LagramConfig.effectiveFolderIndicator();
+        int[] modes = {LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.FOLDER_INDICATOR_PILL,
+                LagramConfig.FOLDER_INDICATOR_OUTLINE, LagramConfig.FOLDER_INDICATOR_LINE,
+                LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.FOLDER_INDICATOR_TEXT};
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_SHAPE,
-                R.drawable.msg_theme,
-                "Forma de píldoras",
-                SHAPE_OPTIONS,
-                indexOf(SHAPE_VALUES, LagramConfig.folderTabsPillShape, 0),
-                which -> {
-                    if (which >= 0 && which < SHAPE_VALUES.length) {
-                        LagramConfig.setFolderTabsPillShape(SHAPE_VALUES[which]);
+                ID_DROP_INDICATOR, R.drawable.msg_theme, "Indicador de carpeta",
+                new String[]{"Segmentos PearlV4", "Píldoras", "Contorno", "Línea", "Punto", "Texto"},
+                indexOf(modes, indicator, 0), which -> {
+                    if (which >= 0 && which < modes.length) {
+                        LagramConfig.setFolderTabsIndicator(modes[which]);
                         refreshLivePreview();
                     }
-                }
-        ));
-        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                ID_DROP_LENGTH,
-                R.drawable.msg_folders,
-                "Largo de píldoras",
-                LENGTH_OPTIONS,
-                indexOf(LENGTH_VALUES, LagramConfig.folderTabsPillLength, 0),
-                which -> {
-                    if (which >= 0 && which < LENGTH_VALUES.length) {
-                        LagramConfig.setFolderTabsPillLength(LENGTH_VALUES[which]);
-                        refreshLivePreview();
+                }));
+        boolean pills = indicator == LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
+                || indicator == LagramConfig.FOLDER_INDICATOR_PILL || indicator == LagramConfig.FOLDER_INDICATOR_OUTLINE;
+        if (pills) {
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_SHAPE,
+                    R.drawable.msg_theme,
+                    "Forma de píldoras",
+                    SHAPE_OPTIONS,
+                    indexOf(SHAPE_VALUES, LagramConfig.folderTabsPillShape, 0),
+                    which -> {
+                        if (which >= 0 && which < SHAPE_VALUES.length) {
+                            LagramConfig.setFolderTabsPillShape(SHAPE_VALUES[which]);
+                            refreshLivePreview();
+                        }
                     }
-                }
-        ));
+            ));
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_LENGTH,
+                    R.drawable.msg_folders,
+                    "Largo de píldoras",
+                    LENGTH_OPTIONS,
+                    indexOf(LENGTH_VALUES, LagramConfig.folderTabsPillLength, 0),
+                    which -> {
+                        if (which >= 0 && which < LENGTH_VALUES.length) {
+                            LagramConfig.setFolderTabsPillLength(LENGTH_VALUES[which]);
+                            refreshLivePreview();
+                        }
+                    }
+            ));
 
+        }
         items.add(UItem.asCheck(ID_COMPACT, "Densidad compacta").setChecked(LagramConfig.folderTabsCompact));
         items.add(UItem.asCheck(ID_CENTERED, "Centrar pestañas").setChecked(LagramConfig.folderTabsCentered));
         items.add(UItem.asShadow(null));
 
+        if (pills) LagramSettingsComponents.addPearlDiffusion(items, () -> {
+            pearlChanged = true;
+            if (stickyPreviewCell != null) stickyPreviewCell.invalidate();
+        });
         items.add(UItem.asHeader("Contadores"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_COUNTER,

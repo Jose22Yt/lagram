@@ -779,6 +779,23 @@ public final class LagramSettingsComponents {
     // 4. InlineSliderCell (Opexgram lc/z5.java & lc/b6.java)
     // Compact inline SeekBarView with title, live pill badge, and 1-tap default reset button.
     // =============================================================================================
+    static void addPearlDiffusion(ArrayList<UItem> items, Runnable changed) {
+        items.add(UItem.asHeader("PearlV4 · Luz difusa"));
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            items.add(InlineSliderCell.Factory.of(801, "Luz del fondo", 0, 100, LagramConfig.pearlIntensity, 65, "%", v -> {
+                LagramConfig.setPearlAmbient(v, LagramConfig.pearlTint, LagramConfig.pearlBlur);
+                changed.run();
+            }));
+            items.add(InlineSliderCell.Factory.of(802, "Desenfoque del fondo", 0, 100, LagramConfig.pearlBlur, 53, "%", v -> {
+                LagramConfig.setPearlAmbient(LagramConfig.pearlIntensity, LagramConfig.pearlTint, v);
+                changed.run();
+            }));
+            items.add(UItem.asShadow("Ajustes compartidos con Apariencia, la barra inferior y las carpetas. El color procede del contenido detrás del cristal."));
+        } else {
+            items.add(UItem.asShadow("En esta versión de Android se usa el acabado mate de PearlV4."));
+        }
+    }
+
     public static class InlineSliderCell extends FrameLayout {
 
         private final Theme.ResourcesProvider resourcesProvider;
@@ -1891,6 +1908,7 @@ public final class LagramSettingsComponents {
                     .create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
             background.setRadius(dp(18));
             background.setPadding(dp(6.666f));
+            background.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             filterTabsView.setBlurredBackground(background);
             rebuildTabs();
         }
@@ -2070,6 +2088,8 @@ public final class LagramSettingsComponents {
             glassBarBackground = glassFactory.create(capsuleRow, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
             glassBarBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
             glassBarBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
+            glassBarBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            glassBarBackground.setReferencePanel();
             capsuleRow.setBackground(glassBarBackground);
             capsuleRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
                 if (pendingDragLayoutSync && draggingTab != null) {
@@ -2448,8 +2468,11 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
-            if (LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode)) {
-                capsuleRow.setBackground(null);
+            boolean segments = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle()
+                    || LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode);
+            glassBarBackground.setSegmentSource(segments);
+            if (segments) {
+                capsuleRow.setBackground(glassBarBackground);
                 updatePreviewSearchOrbBackground();
                 return;
             }

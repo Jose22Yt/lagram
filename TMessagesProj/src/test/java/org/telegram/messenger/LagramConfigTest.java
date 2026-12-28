@@ -527,4 +527,20 @@ public class LagramConfigTest {
         assertTrue(LagramConfig.isMaterialExpressiveEnabled());
         assertFalse(LagramConfig.isTelegramDefaultStyle());
     }
+
+    @Test public void editingPearlGeometryDoesNotResetSharedLighting() {
+        LagramConfig.setPearlAmbient(72, 19, 58);
+        LagramConfig.applyPearlReferenceLayout();
+        LagramConfig.setFolderTabsPillLength(LagramConfig.FOLDER_PILL_LENGTH_SHORT);
+        LagramConfig.setFolderTabsPillShape(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE);
+        assertEquals(0, LagramConfig.getCurrentFolderTabsPreset());
+        LagramConfig.setMainTabsItemGapDp(8);
+        assertEquals(LagramConfig.MAIN_TABS_PRESET_CUSTOM, LagramConfig.getCurrentMainTabsPreset());
+        LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_MINIMAL);
+        assertEquals(LagramConfig.FOLDER_PRESET_MINIMAL, LagramConfig.getCurrentFolderTabsPreset());
+        assertEquals(8, LagramConfig.mainTabsItemGapDp);
+        assertEquals(72, LagramConfig.pearlIntensity);
+        assertEquals(19, LagramConfig.pearlTint);
+        assertEquals(58, LagramConfig.pearlBlur);
+    }
 }

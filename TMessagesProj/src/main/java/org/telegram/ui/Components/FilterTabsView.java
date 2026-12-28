@@ -1896,8 +1896,10 @@ public class FilterTabsView extends FrameLayout {
         lastAppliedContainerAccent = accent;
         lastAppliedContainerBlur = blurredBackgroundDrawable;
 
-        if (mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TRANSPARENT) {
-            setBackground(null);
+        boolean transparent = mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TRANSPARENT;
+        if (blurredBackgroundDrawable != null) blurredBackgroundDrawable.setSegmentSource(transparent && isPearl);
+        if (transparent) {
+            setBackground(isPearl ? blurredBackgroundDrawable : null);
         } else if (mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_FLAT) {
             setBackground(Theme.createRoundRectDrawable(dp(14), bgColor));
         } else if (mode == org.telegram.messenger.LagramConfig.FOLDER_CONTAINER_TINTED) {

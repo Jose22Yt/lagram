@@ -187,4 +187,34 @@ public class PearlAmbientTest {
         int alpha = Color.alpha(pixel);
         assertTrue("Expected visible, translucent Pearl material, alpha=" + alpha, alpha > 130 && alpha < 255);
     }
+
+    @Test public void blurIsBoundedAndKeepsReferenceFootprint() {
+        assertEquals(14f, LagramReferenceGlass.diffusionDp(-1), .01f);
+        assertEquals(23f, LagramReferenceGlass.diffusionDp(53), .02f);
+        assertEquals(31f, LagramReferenceGlass.diffusionDp(101), .01f);
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void selectedMatteDoesNotPaintThemeAccentOverLocalLight() {
+        Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        RectF bounds = new RectF(8, 8, 232, 88);
+        try {
+            for (float selection : new float[]{0, .5f, 1}) {
+                int first = 0;
+                for (int accent : new int[]{Color.RED, Color.BLUE}) {
+                    image.eraseColor(0xff1f495d);
+                    PearlV4.SHARED.drawPill(canvas, null, bounds,
+                            PearlAmbient.palette(0xff131419, accent, 26), selection, 1f, 40);
+                    int center = image.getPixel(120, 48);
+                    if (accent == Color.RED) first = center;
+                    else assertEquals(first, center);
+                    assertTrue(Color.blue(center) > Color.red(center));
+                    assertEquals(0xff1f495d, image.getPixel(9, 9));
+                }
+            }
+        } finally {
+            image.recycle();
+        }
+    }
 }

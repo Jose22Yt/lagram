@@ -95,7 +95,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS = new String[]{
-            "PearlV4 Ambient (Por defecto)",
+            "PearlV4 difuso",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -104,7 +104,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS_CUSTOM = new String[]{
-            "PearlV4 Ambient (Por defecto)",
+            "PearlV4 difuso",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -140,10 +140,10 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PILL_STYLE_OPTIONS = new String[]{
-            "Cápsula PearlV4",
-            "Chip tonal",
-            "Contorno expresivo",
-            "Acento sólido",
+            "Segmentos PearlV4",
+            "Cápsula suave",
+            "Rectángulo redondeado",
+            "Cápsula destacada",
             "Minimal (solo texto)"
     };
 
@@ -177,6 +177,18 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
             int bg = Theme.getColor(Theme.key_windowBackgroundGray);
             fragmentView.setBackgroundColor(bg);
             listView.setBackgroundColor(bg);
+        }
+    }
+
+    private boolean pearlChanged;
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (pearlChanged) {
+            pearlChanged = false;
+            LagramConfig.savePearlAmbient();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
         }
     }
 
@@ -246,35 +258,36 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                     }
             ));
             items.add(UItem.asCheck(ID_SETTINGS_AVATAR, "Avatar de perfil en Ajustes").setChecked(LagramConfig.mainTabsSettingsAvatar));
-            if (LagramConfig.mainTabsDockStyle == LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE) {
-                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                        ID_DROP_INNER_CORNER,
-                        R.drawable.msg_edit,
-                        "Radio interno de bloques",
-                        INNER_CORNER_OPTIONS,
-                        indexOf(INNER_CORNER_VALUES, LagramConfig.mainTabsInnerCornerDp, 2),
-                        which -> {
-                            if (which >= 0 && which < INNER_CORNER_VALUES.length) {
-                                LagramConfig.setMainTabsInnerCornerDp(INNER_CORNER_VALUES[which]);
-                                refreshLivePreview();
-                            }
+            items.add(UItem.asShadow("Elige un diseño rápido para volver a la barra estándar."));
+        }
+        if (LagramConfig.mainTabsDockStyle == LagramConfig.MAIN_TABS_DOCK_SEGMENTED_SQUIRCLE
+                || LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode)) {
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_INNER_CORNER,
+                    R.drawable.msg_edit,
+                    "Radio interno de bloques",
+                    INNER_CORNER_OPTIONS,
+                    indexOf(INNER_CORNER_VALUES, LagramConfig.mainTabsInnerCornerDp, 2),
+                    which -> {
+                        if (which >= 0 && which < INNER_CORNER_VALUES.length) {
+                            LagramConfig.setMainTabsInnerCornerDp(INNER_CORNER_VALUES[which]);
+                            refreshLivePreview();
                         }
-                ));
-                items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
-                        ID_DROP_ITEM_GAP,
-                        R.drawable.msg_list,
-                        "Separación entre bloques",
-                        ITEM_GAP_OPTIONS,
-                        indexOf(ITEM_GAP_VALUES, LagramConfig.mainTabsItemGapDp, 1),
-                        which -> {
-                            if (which >= 0 && which < ITEM_GAP_VALUES.length) {
-                                LagramConfig.setMainTabsItemGapDp(ITEM_GAP_VALUES[which]);
-                                refreshLivePreview();
-                            }
+                    }
+            ));
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                    ID_DROP_ITEM_GAP,
+                    R.drawable.msg_list,
+                    "Separación entre bloques",
+                    ITEM_GAP_OPTIONS,
+                    indexOf(ITEM_GAP_VALUES, LagramConfig.mainTabsItemGapDp, 1),
+                    which -> {
+                        if (which >= 0 && which < ITEM_GAP_VALUES.length) {
+                            LagramConfig.setMainTabsItemGapDp(ITEM_GAP_VALUES[which]);
+                            refreshLivePreview();
                         }
-                ));
-            }
-            items.add(UItem.asShadow("Este diseño reemplaza la cápsula de PearlV4 en la barra inferior. Elegir un preset clásico vuelve al modo Estándar."));
+                    }
+            ));
         }
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_BAR_PRESET,
@@ -334,6 +347,10 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asShadow(null));
 
         // 3. Búsqueda en pantalla principal (exclusión mutua con la barra superior)
+        LagramSettingsComponents.addPearlDiffusion(items, () -> {
+            pearlChanged = true;
+            if (listView != null) listView.invalidateViews();
+        });
         items.add(UItem.asHeader("Búsqueda en pantalla principal"));
         items.add(UItem.asCheck(ID_SEARCH_ORB, "Orbe de búsqueda fijo abajo").setChecked(LagramConfig.mainTabsSearchOrb));
         if (LagramConfig.mainTabsSearchOrb) {

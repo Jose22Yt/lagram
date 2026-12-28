@@ -110,6 +110,21 @@ public final class PearlV4 {
         return drawShape(canvas, host, bounds, palette, progress, opacity, innerRadius, leftEnd, rightEnd, true);
     }
 
+    private static void drawBackdrop(Canvas canvas, View child, boolean dark) {
+        if (child == null) return;
+        android.view.ViewParent parent = child.getParent();
+        while (parent instanceof View) {
+            View strip = (View) parent;
+            Drawable background = strip.getBackground();
+            if (background instanceof BlurredBackgroundDrawable) {
+                BlurredBackgroundDrawable source = (BlurredBackgroundDrawable) background;
+                if (source.isSegmentSource()) source.drawSegmentBackdrop(canvas, strip, child, dark);
+                return;
+            }
+            parent = strip.getParent();
+        }
+    }
+
     private int drawShape(Canvas canvas, View host, RectF bounds, PearlAmbient palette, float progress,
                           float opacity, float radius, boolean leftEnd, boolean rightEnd, boolean connected) {
         float t = Math.max(0f, Math.min(1f, progress));
@@ -133,34 +148,26 @@ public final class PearlV4 {
         // Rasterize the SDF texture at constant baseTint & canonical per-side radii so
         // connected segments fill inner corners completely (never a ball inside a square)
         // while keeping ~98% LRU cache hits during drags/springs.
-        float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
+
         float sdfLeftR = connected ? ((leftEnd || t >= 0.96f) ? outer : r) : r;
         float sdfRightR = connected ? ((rightEnd || t >= 0.96f) ? outer : r) : r;
         int effAlpha = Math.round(255 * Math.min(1f, opacity));
         boolean selected = t > 0.01f;
         int save = canvas.save();
         canvas.clipPath(pillPath);
-        if (selected && effAlpha < 255) {
+        if (effAlpha < 255) {
             canvas.saveLayerAlpha(bounds, effAlpha);
         }
+        drawBackdrop(canvas, host, palette.dark);
         if (host != null && host.isPressed()) {
             pillPaint.setColorFilter(palette.dark ? pressLight : pressDark);
         }
         LagramReferenceGlass.drawSdf(canvas, bounds, sdfLeftR, sdfRightR,
-                palette.dark, palette.accent, baseTint, selected ? 255 : effAlpha, pillPaint);
+                palette.dark, 0, 0f, 255, pillPaint);
         pillPaint.setColorFilter(null);
         if (selected) {
-            float accentOverlayAlpha = 26f;
-            if (palette.dark) {
-                // Keep light custom accents from washing out the selected pill's light text.
-                double brightAccent = Math.max(0.0, (ColorUtils.calculateLuminance(palette.accent) - .45) / .55);
-                accentOverlayAlpha = 38f - 30f * (float) brightAccent;
-            }
-            pillPaint.setColor(palette.accent);
-            pillPaint.setAlpha(Math.round(accentOverlayAlpha * t));
-            canvas.drawRect(bounds, pillPaint);
             pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
-            pillPaint.setAlpha(Math.round((palette.dark ? 28 : 16) * t));
+            pillPaint.setAlpha(Math.round((palette.dark ? 34 : 22) * t));
             canvas.drawRect(bounds, pillPaint);
         }
         canvas.restoreToCount(save);
@@ -433,12 +440,12 @@ public final class PearlV4 {
                 Math.min(pillBody.top, circleCy - circleR),
                 Math.max(pillBody.right, circleCx + circleR),
                 Math.max(pillBody.bottom, circleCy + circleR));
-        float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
+
         int effAlpha = Math.round(255 * clampedAlpha);
         int save = canvas.save();
         canvas.clipPath(tmpPath);
         LagramReferenceGlass.drawSdf(canvas, bridgeUnionRect, Math.min(bridgeUnionRect.width(), bridgeUnionRect.height()) * 0.5f,
-                palette.dark, palette.accent, baseTint, effAlpha, pillPaint);
+                palette.dark, 0, 0f, effAlpha, pillPaint);
         canvas.restoreToCount(save);
         pillPaint.setShader(null);
         pillPaint.setAlpha(255);

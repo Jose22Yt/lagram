@@ -355,9 +355,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         if (LagramConfig.isPearlV4DefaultStyle()) {
-            boolean active = pillStyle != LagramConfig.MAIN_TABS_PILL_GLASS;
+            // Preserve stored style IDs. Each variant uses the same neutral material.
+            float pearlRadius = pillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE ? Math.min(radius, dp(9)) : radius;
+            float selection = pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS ? 0f
+                    : pillStyle == LagramConfig.MAIN_TABS_PILL_CHIP ? .45f : 1f;
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
-                    canvas, host, rect, provider, isDark, active ? 1f : 0f, a, radius);
+                    canvas, host, rect, provider, isDark, selection, a, pearlRadius);
             return;
         }
         final boolean material = LagramConfig.isMaterialExpressiveEnabled();
@@ -551,8 +554,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean isLagramCustomDock = lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive();
         final boolean isM3Connected = !isLagramCustomDock && lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && (LagramConfig.isMaterialExpressiveEnabled()
-                    || LagramConfig.usesConnectedPearlTabs(lagramPillStyle, lagramLabelMode));
+                && LagramConfig.usesConnectedPearlTabs(lagramPillStyle, lagramLabelMode);
         if (isLagramCustomDock) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()

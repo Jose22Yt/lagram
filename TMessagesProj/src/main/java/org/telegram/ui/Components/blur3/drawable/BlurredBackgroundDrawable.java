@@ -1030,11 +1030,37 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         return 0f;
     }
 
+    private boolean segmentSource;
+    private final int[] stripLocation = new int[2];
+    private final int[] childLocation = new int[2];
+
+    public void setSegmentSource(boolean enabled) {
+        if (segmentSource == enabled) return;
+        segmentSource = enabled;
+        referenceGlassRecordedByEngine = false;
+        invalidateSelf();
+    }
+
+    public boolean isSegmentSource() {
+        return segmentSource;
+    }
+
+    // Called only inside the exact animated path, never paint a backing between pills.
+    void drawSegmentBackdrop(Canvas canvas, android.view.View strip, android.view.View child, boolean dark) {
+        canvas.drawColor(dark ? 0xff222324 : 0xffe8e8ea);
+        if (referenceGlass == null || !getGlassSettings().isBlurEnabled || !referenceGlass.ready()) return;
+        strip.getLocationInWindow(stripLocation);
+        child.getLocationInWindow(childLocation);
+        Rect box = boundProps.boundsWithPadding;
+        referenceGlass.drawBackdrop(canvas, box.left + stripLocation[0] - childLocation[0],
+                box.top + stripLocation[1] - childLocation[1]);
+    }
+
     private boolean usesReferenceGlass() {
-        if (!labEnabled() || boundProps.body.isEmpty()) {
+        if ((!segmentSource && !labEnabled()) || boundProps.body.isEmpty()) {
             return false;
         }
-        return referencePanel || referenceCard || labRole == PearlV4.FIELD
+        return segmentSource || referencePanel || referenceCard || labRole == PearlV4.FIELD
                 || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
                     && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
                 || (boundProps.body.height() <= dp(68)
@@ -1338,6 +1364,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             android.view.View host = pearlHost == null ? null : pearlHost.get();
             if (host == null && getCallback() instanceof android.view.View) host = (android.view.View) getCallback();
             PearlAmbient.observe(host);
+            if (segmentSource) return;
             referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
                     getSourceOffsetX(), getSourceOffsetY(), getAlpha());
             return;
