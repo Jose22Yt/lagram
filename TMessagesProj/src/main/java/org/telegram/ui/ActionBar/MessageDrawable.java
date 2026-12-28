@@ -230,7 +230,7 @@ public class MessageDrawable extends Drawable {
     private boolean renderingBackgroundCache;
 
     private boolean isCompact() {
-        return Theme.isCompactMode(resourcesProvider) && currentType != TYPE_PREVIEW && overrideColor == null;
+        return currentType != TYPE_PREVIEW && overrideColor == null && Theme.isCompactMode(resourcesProvider);
     }
 
     private boolean isM3eBubbleActive() {
@@ -825,8 +825,8 @@ public class MessageDrawable extends Drawable {
         boolean useGlass = LagramConfig.glassMessages && !renderingBackgroundCache;
         // The 40dp nine-patch seed compresses its fixed corners and outer padding
         // below this height. Short bubbles instead reuse their actual cached outline.
-        boolean usePearl = !useGlass && !renderingBackgroundCache && !isCompact()
-                && overrideColor == null && paintToUse == null && gradientShader == null
+        boolean usePearl = !useGlass && !renderingBackgroundCache
+                && overrideColor == null && paintToUse == null && gradientShader == null && !isCompact()
                 && paint.getStyle() == Paint.Style.FILL && LagramConfig.isPearlV4DefaultStyle();
         if (!usePearl && !useGlass && bounds.height() >= dp(40) && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
