@@ -50,6 +50,14 @@ public final class PearlAmbient {
             if (Color.alpha(active) < 128) active = Theme.getColor(Theme.key_featuredStickers_addButton, provider);
             if (Color.alpha(active) >= 128) color = active;
         }
+        if (LagramConfig.m3eDynamicWallpaperColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                && ApplicationLoader.applicationContext != null) {
+            try {
+                int sys = androidx.core.content.ContextCompat.getColor(
+                        ApplicationLoader.applicationContext, android.R.color.system_accent1_500);
+                if ((sys & 0x00FFFFFF) != 0) color = sys | 0xFF000000;
+            } catch (Throwable ignored) {}
+        }
         if (Color.alpha(hint) >= 24) bg = ColorUtils.compositeColors(hint, bg);
         return palette(bg, color, LagramConfig.pearlTint);
     }
@@ -90,12 +98,12 @@ public final class PearlAmbient {
         light = contrast(ray, ink, dark ? 3.4 : 4.2);
         float fraction = Math.max(0, Math.min(100, amount)) * .01f;
         // Deep OLED-friendly card surface bathed gently in the theme accent (zero washed-out grey).
-        int neutral = ColorUtils.blendARGB(bg, Color.WHITE, dark ? .042f : .62f);
-        card = contrast(ColorUtils.blendARGB(neutral, light, fraction * (dark ? .30f : .20f)), ink, 5.8);
-        int ambient = ColorUtils.blendARGB(bg, light, fraction * (dark ? .58f : .40f));
-        // Clean dark matte tonal base (e.g. #26272A -> #2B3325 with lime tint) instead of pale #525253 grey.
-        top = tone(dark ? 0xff27282b : 0xfff3f4f7, ambient, fraction);
-        bottom = tone(dark ? 0xff222326 : 0xffeceef2, ambient, fraction);
+        int neutral = ColorUtils.blendARGB(bg, Color.WHITE, dark ? .040f : .62f);
+        card = contrast(ColorUtils.blendARGB(neutral, light, fraction * (dark ? .34f : .22f)), ink, 5.8);
+        int ambient = ColorUtils.blendARGB(bg, light, fraction * (dark ? .62f : .42f));
+        // Clean tonal neutral clearly separated from cards even at low tint (20%), fused with ambient accent.
+        top = tone(dark ? 0xff2c2f34 : 0xfff3f4f7, ambient, fraction);
+        bottom = tone(dark ? 0xff24262b : 0xffeceef2, ambient, fraction);
     }
 
     // One smooth gradient + wide soft ambient wash (no harsh white plastic bevel stripe or jumping dot).
@@ -112,7 +120,7 @@ public final class PearlAmbient {
             int high = ColorUtils.blendARGB(top, selectedTop, t);
             int low = ColorUtils.blendARGB(bottom, selectedBottom, t);
             int text = pillInk(t);
-            // Soft optical crown (5x subtler than the old 42% white ridge).
+            // Soft optical crown (still far below the old harsh white ridge).
             int crest = ColorUtils.blendARGB(high, Color.WHITE, t > 0.5f ? .08f : .05f);
             int shoulder = ColorUtils.blendARGB(high, low, .34f);
             int ray = ColorUtils.blendARGB(light, accent, t * .60f);
@@ -124,7 +132,7 @@ public final class PearlAmbient {
                     new int[]{crest, high, shoulder, low},
                     new float[]{0f, .05f, .15f, 1f}, Shader.TileMode.CLAMP);
             if (intensity > 0) {
-                int glow = ColorUtils.setAlphaComponent(ray, Math.round(intensity * (dark ? .22f : .14f)));
+                int glow = ColorUtils.setAlphaComponent(ray, Math.round(intensity * (dark ? .34f : .20f)));
                 Shader reflection = new RadialGradient(0, 0f, 1.45f, glow, glow & 0xffffff, Shader.TileMode.CLAMP);
                 shader = new android.graphics.ComposeShader(base, reflection, android.graphics.PorterDuff.Mode.SRC_OVER);
             } else {

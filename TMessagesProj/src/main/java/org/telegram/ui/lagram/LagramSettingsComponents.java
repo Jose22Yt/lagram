@@ -460,6 +460,7 @@ public final class LagramSettingsComponents {
         public void bind(CharSequence title, String[] labels, int selected, Utilities.Callback<Integer> callback, boolean divider) {
             this.needDivider = divider;
             this.onSelectCallback = callback;
+            final boolean sameLabels = java.util.Arrays.equals(this.currentLabels, labels);
             this.currentLabels = labels;
 
             boolean hasTitle = !TextUtils.isEmpty(title);
@@ -483,20 +484,31 @@ public final class LagramSettingsComponents {
                 if (i < count) {
                     btn.setVisibility(VISIBLE);
                     btn.setText(labels[i]);
-                    LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(0, dp(36), 1.0f);
-                    if (i > 0) {
-                        btnLp.leftMargin = dp(6);
+                    if (!sameLabels || btn.getLayoutParams() == null) {
+                        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(0, dp(36), 1.0f);
+                        if (i > 0) {
+                            btnLp.leftMargin = dp(6);
+                        }
+                        btn.setLayoutParams(btnLp);
                     }
-                    btn.setLayoutParams(btnLp);
                 } else {
                     btn.setVisibility(GONE);
                 }
             }
-            setSelectedIndex(selected, false);
+            if (!sameLabels || this.selectedIndex != selected) {
+                setSelectedIndex(selected, sameLabels && isAttachedToWindow());
+            } else {
+                for (int i = 0; i < count; i++) {
+                    pillButtons[i].invalidate();
+                }
+            }
             invalidate();
         }
 
         public void setSelectedIndex(int selected, boolean animated) {
+            if (this.selectedIndex == selected && animated) {
+                return;
+            }
             this.selectedIndex = selected;
             int count = currentLabels != null ? Math.min(currentLabels.length, pillButtons.length) : 0;
             for (int i = 0; i < count; i++) {
@@ -514,7 +526,7 @@ public final class LagramSettingsComponents {
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             boolean hasTitle = titleView.getVisibility() == VISIBLE;
-            int h = dp(hasTitle ? 86 : 56) + (needDivider ? 1 : 0);
+            int h = dp(hasTitle ? 88 : 56) + (needDivider ? 1 : 0);
             super.onMeasure(
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
@@ -687,10 +699,6 @@ public final class LagramSettingsComponents {
 
                     bgPaint.setColor(bgColor);
                     canvas.drawPath(pillPath, bgPaint);
-                    if (isM3) {
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.drawHairlineBorderRadii(
-                                canvas, rect, pillRadii, isDark, 255);
-                    }
                 }
 
                 boolean drawCheck = progress > 0.05f && (rawTextWidth + dp(20) <= w);
@@ -743,6 +751,16 @@ public final class LagramSettingsComponents {
             @Override
             public boolean isClickable() {
                 return false;
+            }
+
+            @Override
+            public boolean equals(UItem a, UItem b) {
+                return a.id == b.id && TextUtils.equals(a.text, b.text) && java.util.Arrays.equals(a.texts, b.texts);
+            }
+
+            @Override
+            public boolean contentsEquals(UItem a, UItem b) {
+                return a.intValue == b.intValue && TextUtils.equals(a.text, b.text) && java.util.Arrays.equals(a.texts, b.texts);
             }
 
             public static UItem of(int id, CharSequence title, String[] choices, int selectedIndex, Utilities.Callback<Integer> onSelected) {
