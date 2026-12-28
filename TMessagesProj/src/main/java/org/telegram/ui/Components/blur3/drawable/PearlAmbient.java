@@ -73,24 +73,27 @@ public final class PearlAmbient {
         dark = ColorUtils.calculateLuminance(bg) < .179;
         ink = dark ? Color.WHITE : Color.BLACK;
         onAccent = ColorUtils.calculateLuminance(color) < .179 ? Color.WHITE : Color.BLACK;
-        // Preserve hue even near the black/white text crossover. Keep a visible
-        // falloff at both extremes, including pure black and pure white accents.
-        int base = contrast(color, onAccent, 6.5);
-        selectedTop = contrast(ColorUtils.blendARGB(base, Color.WHITE, .23f), onAccent, 5.1);
-        selectedBottom = contrast(ColorUtils.blendARGB(base, Color.BLACK, .17f), onAccent, 5.1);
-        int ray = contrast(color, bg, dark ? 3.3 : 2.4);
-        light = contrast(ray, ink, dark ? 3.5 : 4.3);
+        // Keep the active accent vibrant and faithful to the theme (zero muddy wash-out).
+        int base = contrast(color, onAccent, 4.9);
+        selectedTop = contrast(
+                ColorUtils.calculateLuminance(base) > 0.92
+                        ? ColorUtils.blendARGB(base, Color.BLACK, .04f)
+                        : ColorUtils.blendARGB(base, Color.WHITE, .04f),
+                onAccent, 4.65);
+        selectedBottom = contrast(ColorUtils.blendARGB(base, Color.BLACK, .10f), onAccent, 4.65);
+        int ray = contrast(color, bg, dark ? 3.2 : 2.3);
+        light = contrast(ray, ink, dark ? 3.4 : 4.2);
         float fraction = Math.max(0, Math.min(100, amount)) * .01f;
-        int neutral = ColorUtils.blendARGB(bg, Color.WHITE, dark ? .066f : .56f);
-        card = contrast(ColorUtils.blendARGB(neutral, light, fraction * (dark ? .24f : .16f)), ink, 5.8);
-        int ambient = ColorUtils.blendARGB(bg, light, fraction * .42f);
-        // Endpoints of the original Pearl vertical falloff, without edge highlights.
-        top = tone(dark ? 0xff525253 : 0xfff7f8fa, ambient, fraction);
-        bottom = tone(dark ? 0xff434344 : 0xffeff0f2, ambient, fraction);
+        // Deep OLED-friendly card surface bathed gently in the theme accent (zero washed-out grey).
+        int neutral = ColorUtils.blendARGB(bg, Color.WHITE, dark ? .042f : .62f);
+        card = contrast(ColorUtils.blendARGB(neutral, light, fraction * (dark ? .30f : .20f)), ink, 5.8);
+        int ambient = ColorUtils.blendARGB(bg, light, fraction * (dark ? .58f : .40f));
+        // Clean dark matte tonal base (e.g. #26272A -> #2B3325 with lime tint) instead of pale #525253 grey.
+        top = tone(dark ? 0xff27282b : 0xfff3f4f7, ambient, fraction);
+        bottom = tone(dark ? 0xff222326 : 0xffeceef2, ambient, fraction);
     }
 
-    // The gradient and moving reflection are sampled in the same drawPath call.
-    // Local coordinates follow the actual bounds even on fractional-width tabs.
+    // One smooth gradient + wide soft ambient wash (no harsh white plastic bevel stripe or jumping dot).
     Shader surface(float progress, float left, float topY, float width, float height) {
         int intensity = LagramConfig.pearlIntensity;
         if (surfaceIntensity != intensity) {
@@ -104,20 +107,20 @@ public final class PearlAmbient {
             int high = ColorUtils.blendARGB(top, selectedTop, t);
             int low = ColorUtils.blendARGB(bottom, selectedBottom, t);
             int text = pillInk(t);
-            // A white accent needs a darker shoulder to separate the pearl crest.
-            int crest = ColorUtils.blendARGB(high, Color.WHITE, .42f);
+            // Soft optical crown (5x subtler than the old 42% white ridge).
+            int crest = ColorUtils.blendARGB(high, Color.WHITE, t > 0.5f ? .08f : .05f);
             int shoulder = ColorUtils.blendARGB(high, low, .34f);
-            int ray = ColorUtils.blendARGB(light, accent, t * .65f);
+            int ray = ColorUtils.blendARGB(light, accent, t * .60f);
             if (index == 0 || index == STEPS) {
                 crest = contrast(crest, text, 4.65);
-                ray = contrast(ray, text, 5.1);
+                ray = contrast(ray, text, 4.8);
             }
             Shader base = new LinearGradient(0, 0, 0, 1,
                     new int[]{crest, high, shoulder, low},
-                    new float[]{0, .047f, .15f, 1}, Shader.TileMode.CLAMP);
+                    new float[]{0f, .05f, .15f, 1f}, Shader.TileMode.CLAMP);
             if (intensity > 0) {
-                int glow = ColorUtils.setAlphaComponent(ray, Math.round(intensity * (dark ? .68f : .48f)));
-                Shader reflection = new RadialGradient(0, .06f, .93f, glow, glow & 0xffffff, Shader.TileMode.CLAMP);
+                int glow = ColorUtils.setAlphaComponent(ray, Math.round(intensity * (dark ? .22f : .14f)));
+                Shader reflection = new RadialGradient(0, 0f, 1.45f, glow, glow & 0xffffff, Shader.TileMode.CLAMP);
                 shader = new android.graphics.ComposeShader(base, reflection, android.graphics.PorterDuff.Mode.SRC_OVER);
             } else {
                 shader = base;
@@ -125,7 +128,7 @@ public final class PearlAmbient {
             surfaces[index] = shader;
         }
         surfaceMatrix.setScale(width, height);
-        surfaceMatrix.postTranslate(left + width * x, topY);
+        surfaceMatrix.postTranslate(left + width * (.25f + x * .50f), topY);
         shader.setLocalMatrix(surfaceMatrix);
         return shader;
     }
@@ -139,8 +142,8 @@ public final class PearlAmbient {
     }
 
     private int tone(int pearl, int ambient, float fraction) {
-        int base = ColorUtils.blendARGB(pearl, ambient, .43f);
-        return contrast(ColorUtils.blendARGB(base, light, fraction * (dark ? .33f : .28f)), ink, 6.0);
+        int base = ColorUtils.blendARGB(pearl, ambient, .52f);
+        return contrast(ColorUtils.blendARGB(base, light, fraction * (dark ? .44f : .26f)), ink, 6.0);
     }
 
     public static int contrast(int color, int bg, double ratio) {
@@ -191,10 +194,10 @@ public final class PearlAmbient {
         }
 
         public void draw(Canvas canvas, float width, float height, PearlAmbient palette, int alpha) {
-            draw(canvas, width, height, palette.light, alpha, palette.dark ? .00297f : .00189f);
+            draw(canvas, width, height, palette.light, alpha, palette.dark ? .0036f : .0022f);
         }
 
-        /** Separate top and bottom pools keep the list centre quiet while the finger travels. */
+        /** Atmospheric top and bottom ambient accent pools matching the expressive reference design. */
         public void drawScreen(Canvas canvas, View host, Theme.ResourcesProvider provider, int alpha) {
             if (!LagramConfig.isPearlV4DefaultStyle()) return;
             observe(host);
@@ -202,14 +205,14 @@ public final class PearlAmbient {
             if (LagramConfig.pearlIntensity <= 0 || w <= 0 || h <= 0) return;
             PearlAmbient palette = resolve(provider, provider != null ? provider.isDark() : Theme.isCurrentThemeDark());
             prepare(palette.light);
-            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0033f : .0021f);
+            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0048f : .0028f);
             for (int i = 0; i < 2; i++) {
                 boolean topEdge = i == 0;
-                float reach = Math.min(w * .8f, h * .41f);
-                matrix.setScale(w * .94f, reach);
-                matrix.postTranslate(w * (.18f + x * .64f), topEdge ? 0 : h);
+                float reach = Math.min(w * .94f, h * .46f);
+                matrix.setScale(w * 1.04f, reach);
+                matrix.postTranslate(w * (.22f + x * .56f), topEdge ? 0 : h);
                 paint.getShader().setLocalMatrix(matrix);
-                paint.setAlpha(Math.round(alpha * intensity * (.60f + .40f * (topEdge ? 1 - y : y))));
+                paint.setAlpha(Math.min(255, Math.round(alpha * intensity * (.66f + .34f * (topEdge ? 1 - y : y)))));
                 canvas.drawRect(0, topEdge ? 0 : h - reach, w, topEdge ? reach : h, paint);
             }
         }
@@ -217,11 +220,11 @@ public final class PearlAmbient {
         void draw(Canvas canvas, float width, float height, int color, int alpha, float strength) {
             if (LagramConfig.pearlIntensity <= 0 || alpha <= 0 || width <= 0 || height <= 0) return;
             prepare(color);
-            float radius = Math.max(width, height) * .85f;
+            float radius = Math.max(width, height) * .95f;
             matrix.setScale(radius, radius);
             matrix.postTranslate(width * x, height * y);
             paint.getShader().setLocalMatrix(matrix);
-            paint.setAlpha(Math.round(alpha * LagramConfig.pearlIntensity * strength));
+            paint.setAlpha(Math.min(255, Math.round(alpha * LagramConfig.pearlIntensity * strength)));
             canvas.drawRect(0, 0, width, height, paint);
         }
     }

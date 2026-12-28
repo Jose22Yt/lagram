@@ -92,7 +92,6 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         }
         if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
-        if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
         final int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
         if (hasCardColorCache && cachedBgColor == bg && cachedIsDark == isDark

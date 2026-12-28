@@ -31,7 +31,7 @@ public final class LagramReferenceGlass {
 
     private void drawSkin(Canvas canvas, int alpha) {
         skin.setShader(palette.surface(0f, 0, 0, w, h));
-        skin.setAlpha(Math.round(alpha * .78f));
+        skin.setAlpha(Math.round(alpha * (dark ? .68f : .72f)));
         canvas.drawRect(rect, skin);
     }
 
