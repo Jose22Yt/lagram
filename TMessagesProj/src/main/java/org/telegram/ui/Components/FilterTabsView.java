@@ -203,7 +203,17 @@ public class FilterTabsView extends FrameLayout {
         return getLagramTabPaddingWidthDp();
     }
 
+    private boolean referenceFolders() {
+        return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
+                && org.telegram.messenger.LagramConfig.effectiveFolderIndicator() == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
+                && org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_MORPH
+                && org.telegram.messenger.LagramConfig.folderTabsPillLength == org.telegram.messenger.LagramConfig.FOLDER_PILL_LENGTH_LONG
+                && org.telegram.messenger.LagramConfig.folderTabsStyle == org.telegram.messenger.LagramConfig.FOLDER_TABS_TEXT_ONLY
+                && !org.telegram.messenger.LagramConfig.folderTabsCompact;
+    }
+
     private float getLagramTabPaddingWidthDp() {
+        if (referenceFolders()) return 22f;
         if (org.telegram.messenger.LagramConfig.folderTabsCompact) {
             return 24f;
         }
@@ -218,6 +228,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private int getLagramMinTabContentWidth() {
+        if (referenceFolders()) return dp(58);
         if (org.telegram.messenger.LagramConfig.folderTabsStyle == org.telegram.messenger.LagramConfig.FOLDER_TABS_ICON_ONLY) {
             return dp(org.telegram.messenger.LagramConfig.folderTabsCompact ? 34 : 44);
         }
@@ -558,24 +569,53 @@ public class FilterTabsView extends FrameLayout {
             final boolean isPearlFolder = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
             final boolean pearlSolid = isPearlFolder && lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
             final boolean isM3ConnectedFolder = tabDrawsPill(lagramIndMode);
+            float centerShift = 0f;
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
                 final boolean isFirstTab = !tabs.isEmpty() && tabs.get(0) == currentTab;
                 final boolean isLastTab = !tabs.isEmpty() && tabs.get(tabs.size() - 1) == currentTab;
                 final float chipPadX = pearlSolid ? dp(3.5f) : isPearlFolder
-                        ? dp(3f) + dp(3f) * (1f - lagramActiveProgress) : dp(2f);
+                        ? dp(1.5f) + dp(2f) * (1f - lagramActiveProgress) : dp(2f);
                 final boolean compactChip = org.telegram.messenger.LagramConfig.folderTabsCompact;
-                final float baseChipH = Math.min(dp(compactChip ? 30 : 34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
+                final float baseChipH = Math.min(dp(compactChip ? 30 : 42), Math.max(dp(26), getMeasuredHeight() - dp(4)));
                 final float chipH = pearlSolid ? Math.min(dp(compactChip ? 28 : 32), Math.max(dp(24), getMeasuredHeight() - dp(4)))
                         : Math.min(getMeasuredHeight() - dp(2), baseChipH + dp(2) * lagramActiveProgress);
                 final float chipTop = (getMeasuredHeight() - chipH) * 0.5f;
                 rect.set(chipPadX, chipTop, getMeasuredWidth() - chipPadX, chipTop + chipH);
+                if (referenceFolders() && !isEditing && tabs.size() > 1) {
+                    // Share the selected tab's extra width across the strip. Each adjacent pair
+                    // uses the same moving boundary, including during a cancelled swipe.
+                    int pos = idToPosition.get(currentTab.id, -1);
+                    int to = idToPosition.get(id1, -1);
+                    int from = idToPosition.get(id2, -1);
+                    float t = (animatingIndicator || manualScrollingToId != -1) && from >= 0 && from != to
+                            ? Math.max(0f, Math.min(1f, animatingIndicatorProgress)) : 1f;
+                    if (pos >= 0 && to >= 0) {
+                        float before = (pos > to ? t : 0f) + (pos > from ? 1f - t : 0f);
+                        float here = (pos == to ? t : 0f) + (pos == from ? 1f - t : 0f);
+                        float amount = dp(15);
+                        float start = amount * (before - (float) pos / tabs.size());
+                        float end = amount * (before + here - (float) (pos + 1) / tabs.size());
+                        boolean reversed = listView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                        rect.left = dp(1.5f) + (reversed ? -end : start);
+                        rect.right = getMeasuredWidth() - dp(1.5f) + (reversed ? -start : end);
+                        centerShift = rect.centerX() - getMeasuredWidth() * .5f;
+                    }
+                }
                 if (isPearlFolder) {
                     float radius = chipH * .5f;
                     if (org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_SQUIRCLE) {
                         radius = AndroidUtilities.lerp(dp(8), dp(12), lagramActiveProgress);
                     }
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
-                            canvas, this, rect, resourcesProvider, isDarkM3, lagramActiveProgress, 1f, radius);
+                    if (!pearlSolid && org.telegram.messenger.LagramConfig.folderTabsPillShape
+                            == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_MORPH) {
+                        boolean rtl = listView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                                canvas, this, rect, resourcesProvider, isDarkM3, lagramActiveProgress, 1f,
+                                rtl ? isLastTab : isFirstTab, rtl ? isFirstTab : isLastTab, dp(9));
+                    } else {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
+                                canvas, this, rect, resourcesProvider, isDarkM3, lagramActiveProgress, 1f, radius);
+                    }
                 } else {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.primaryContainer(isDarkM3), lagramActiveProgress));
@@ -734,7 +774,7 @@ public class FilterTabsView extends FrameLayout {
 
             tabCounterVisible = (countWidth != 0 && !animateCounterRemove) ? (counterText != null ? 1.0f : editingStartAnimationProgress) : 0;
             tabWidth = currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp(5 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
-            float textX = (getMeasuredWidth() - tabWidth) / 2f;
+            float textX = (getMeasuredWidth() - tabWidth) / 2f + centerShift;
             if (animateTextX) {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
             }
@@ -1032,7 +1072,7 @@ public class FilterTabsView extends FrameLayout {
                     lockDrawableColor = unactiveColor;
                     lockDrawable.setColorFilter(new PorterDuffColorFilter(unactiveColor, PorterDuff.Mode.MULTIPLY));
                 }
-                int iconX = (int) ((getMeasuredWidth() - lockDrawable.getIntrinsicWidth()) / 2f + locIconXOffset);
+                int iconX = (int) ((getMeasuredWidth() - lockDrawable.getIntrinsicWidth()) / 2f + locIconXOffset + centerShift);
                 int iconY = getMeasuredHeight() - dp(12);
                 lockDrawable.setBounds(iconX, iconY, iconX + lockDrawable.getIntrinsicWidth(), iconY + lockDrawable.getIntrinsicHeight());
                 if (progressToLocked != 1f) {
@@ -1609,7 +1649,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
-    public static final int TABS_HEIGHT_DP = 36;
+    public static final int TABS_HEIGHT_DP = 44;
     public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
 
     private UnreadOnlyBanner unreadOnlyBanner;
@@ -2609,7 +2649,7 @@ public class FilterTabsView extends FrameLayout {
             if (firstTab != null) {
                 firstTab.setTitle(formatDefaultAllTitle(false));
                 int tabWidth = firstTab.getWidth(false);
-                firstTab.setTitle(formatDefaultAllTitle(allTabsWidth > width));
+                firstTab.setTitle(formatDefaultAllTitle(referenceFolders() || allTabsWidth > width));
                 int trueTabsWidth = allTabsWidth - tabWidth;
                 trueTabsWidth += firstTab.getWidth(false);
                 int prevWidth = additionalTabWidth;

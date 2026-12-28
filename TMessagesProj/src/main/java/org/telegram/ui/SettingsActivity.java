@@ -321,10 +321,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         search.loadFaqWebPage();
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-        listView.setCaptureSectionsDecoratorAllowed(true);
-        listView.adapter.setApplyBackground(false);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            listView.setSegmentedSections();
+        } else {
+            listView.setCaptureSectionsDecoratorAllowed(true);
+            listView.adapter.setApplyBackground(false);
+            listView.setSections();
+            listView.setSectionsDrawBackground(true);
+        }
         BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), additionNavigationBarHeight);
         listView.setClipToPadding(false);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {

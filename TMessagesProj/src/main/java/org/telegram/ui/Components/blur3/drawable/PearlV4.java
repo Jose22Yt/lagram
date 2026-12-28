@@ -90,6 +90,20 @@ public final class PearlV4 {
 
     public int drawPill(Canvas canvas, View host, RectF bounds, PearlAmbient palette,
                  float progress, float opacity, float radius) {
+        return drawShape(canvas, host, bounds, palette, progress, opacity, radius, true, true, false);
+    }
+
+    private final float[] segmentCorners = new float[8];
+
+    public int drawConnected(Canvas canvas, View host, RectF bounds, Theme.ResourcesProvider provider,
+                             boolean dark, float progress, float opacity, boolean leftEnd, boolean rightEnd,
+                             float innerRadius) {
+        return drawShape(canvas, host, bounds, PearlAmbient.resolve(provider, dark), progress, opacity,
+                innerRadius, leftEnd, rightEnd, true);
+    }
+
+    private int drawShape(Canvas canvas, View host, RectF bounds, PearlAmbient palette, float progress,
+                          float opacity, float radius, boolean leftEnd, boolean rightEnd, boolean connected) {
         float t = Math.max(0f, Math.min(1f, progress));
         int ink = palette.pillInk(t);
         if (bounds.isEmpty() || opacity <= 0) return ink;
@@ -97,7 +111,17 @@ public final class PearlV4 {
         float w = bounds.width(), h = bounds.height();
         float r = radius <= 0 ? Math.min(w, h) * .5f : Math.min(radius, Math.min(w, h) * .5f);
         pillPath.rewind();
-        pillPath.addRoundRect(bounds, r, r, Path.Direction.CW);
+        if (connected) {
+            float outer = Math.min(w, h) * .5f;
+            float inner = r + (outer - r) * t;
+            for (int i = 0; i < 8; i++) {
+                boolean end = (i < 2 || i >= 6) ? leftEnd : rightEnd;
+                segmentCorners[i] = end ? outer : inner;
+            }
+            pillPath.addRoundRect(bounds, segmentCorners, Path.Direction.CW);
+        } else {
+            pillPath.addRoundRect(bounds, r, r, Path.Direction.CW);
+        }
         int save = canvas.save();
         try {
             canvas.clipPath(pillPath);

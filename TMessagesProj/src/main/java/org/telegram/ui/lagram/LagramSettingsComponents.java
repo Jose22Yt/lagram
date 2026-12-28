@@ -670,8 +670,10 @@ public final class LagramSettingsComponents {
                 float padY = dpf2(1.8f) - dpf2(1.4f) * colorP;
                 rect.set(padX, padY, w - padX, h - padY);
                 if (isPearl) {
-                    textColor = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                            canvas, this, rect, resourcesProvider, isDark, colorP, 1f);
+                    textColor = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                            canvas, this, rect, resourcesProvider, isDark, colorP, 1f,
+                            getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? isLast : isFirst,
+                            getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? isFirst : isLast, dp(9));
                 } else if (LagramGraphite.enabled()) {
                     bgPaint.setColor(bgColor);
                     canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, bgPaint);

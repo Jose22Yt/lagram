@@ -1425,6 +1425,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private View pearlPressed;
     private org.telegram.ui.lagram.LagramCardMotion pearlMotion;
     private PearlAmbient.Glow pearlGlow;
+    private boolean pearlScreen;
+
+    public void enablePearlScreen() {
+        pearlScreen = true;
+        if (pearlGlow == null) pearlGlow = new PearlAmbient.Glow();
+        invalidate();
+    }
 
     private void scaleSegment(Canvas canvas, View child) {
         if (child != pearlPressed || pearlMotion == null) return;
@@ -2841,7 +2848,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             itemsEnterAnimator.dispatchDraw();
         }
 
-//        drawSectionsBackgrounds(canvas);
+        if (pearlScreen && !segmentedSections) {
+            pearlGlow.drawScreen(canvas, this, resourcesProvider, 160);
+        }
         if (drawSelection && drawSelectorBehind) {
             drawSelectors2(canvas);
         }
@@ -3931,11 +3940,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private void drawSectionsBackgroundsInternal(Canvas canvas) {
         if (segmentedSections) {
             final boolean isPearl = LagramConfig.isPearlV4DefaultStyle() && sectionBackgroundColorOverride == 0;
-            final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-            if (isPearl) {
-                PearlAmbient.observe(this);
-                if (pearlGlow == null) pearlGlow = new PearlAmbient.Glow();
-            }
+            if (isPearl && pearlGlow == null) pearlGlow = new PearlAmbient.Glow();
             int background = sectionBackgroundColorOverride != 0
                 ? sectionBackgroundColorOverride
                 : resolveSectionCardColor(resourcesProvider);
@@ -3954,7 +3959,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (moving) canvas.restore();
                 }
             }
-            if (isPearl) pearlGlow.draw(canvas, getWidth(), getHeight(), PearlAmbient.resolve(resourcesProvider, isDark), 150);
+            if (isPearl) pearlGlow.drawScreen(canvas, this, resourcesProvider, 180);
             return;
         }
 

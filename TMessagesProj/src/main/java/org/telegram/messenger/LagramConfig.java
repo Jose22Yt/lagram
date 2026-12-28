@@ -700,31 +700,8 @@ public final class LagramConfig {
         setPearlV4StyleEnabled(true);
         setHomeChatMosaicEnabled(true);
         resetHomeChatMosaicDefaults();
-        setMainTabsDockStyle(MAIN_TABS_DOCK_DEFAULT);
-        setMainTabsLabelMode(MAIN_TABS_LABEL_ALWAYS);
-        setMainTabsPillStyle(MAIN_TABS_PILL_M3_EXPRESSIVE);
-        setMainTabsWidthMode(MAIN_TABS_WIDTH_WIDE);
-        setMainTabsItemGapDp(4);
-        setMainTabsSearchOrb(false);
-        mainTabsShowContacts = true; // News occupies the contacts slot when enabled.
-        mainTabsShowCalls = false;
-        mainTabsShowSettings = true;
-        mainTabsShowMusic = false;
-        mainTabsShowProfile = true;
-        mainTabsShowSaved = false;
-        mainTabsShowLagram = false;
-        saveBoolean("mainTabsShowContacts", true);
-        saveBoolean("mainTabsShowCalls", false);
-        saveBoolean("mainTabsShowSettings", true);
-        saveBoolean("mainTabsShowMusic", false);
-        saveBoolean("mainTabsShowProfile", true);
-        saveBoolean("mainTabsShowSaved", false);
-        saveBoolean("mainTabsShowLagram", false);
-        setMainTabsOrder("chats,contacts,settings,profile,calls,music,saved,lagram");
-        setFolderTabsIndicator(FOLDER_INDICATOR_M3_EXPRESSIVE);
-        setFolderTabsPillShape(FOLDER_PILL_SHAPE_MORPH);
-        setFolderTabsPillLength(FOLDER_PILL_LENGTH_LONG);
-        if (folderTabsCompact) toggleFolderTabsCompact();
+        applyMainTabsPreset(MAIN_TABS_PRESET_M3_EXPRESSIVE);
+        applyFolderTabsPreset(FOLDER_PRESET_M3_EXPRESSIVE);
     }
 
     public static void setHomeChatMosaicEnabled(boolean value) {
@@ -1829,12 +1806,13 @@ public final class LagramConfig {
             case FOLDER_PRESET_M3_EXPRESSIVE:
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-                folderTabsCounter = FOLDER_COUNTER_ACCENT;
-                folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
+                folderTabsCounter = FOLDER_COUNTER_NONE;
+                folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
                 folderTabsCompact = false;
                 folderTabsCentered = false;
                 folderTabsGlassEnabled = false;
                 folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+                setFolderTabsPillLength(FOLDER_PILL_LENGTH_LONG);
                 break;
             case FOLDER_PRESET_CHIPS:
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
@@ -1920,7 +1898,7 @@ public final class LagramConfig {
     public static int getCurrentFolderTabsPreset() {
         ensureLoaded();
         if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE && folderTabsContainer == FOLDER_CONTAINER_TRANSPARENT && !folderTabsGlassEnabled) {
-            if (folderTabsCounter == FOLDER_COUNTER_ACCENT && folderTabsStyle == FOLDER_TABS_ICON_AND_TEXT
+            if (folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
                     && !folderTabsCompact && !folderTabsCentered) {
                 return FOLDER_PRESET_M3_EXPRESSIVE;
             }
@@ -1957,10 +1935,11 @@ public final class LagramConfig {
         ensureLoaded();
         if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE
                 && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
-                && mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO
+                && ((mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE && !mainTabsShowMusic && !mainTabsSearchOrb)
+                    || (mainTabsWidthMode == MAIN_TABS_WIDTH_AUTO && mainTabsShowMusic))
                 && mainTabsShowBadge && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
-                && mainTabsShowMusic && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
+                && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
             return MAIN_TABS_PRESET_M3_EXPRESSIVE;
         }
         if (!mainTabsShowBadge) {
@@ -2016,7 +1995,7 @@ public final class LagramConfig {
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
-                mainTabsShowMusic = true;
+                mainTabsShowMusic = false;
                 mainTabsShowProfile = true;
                 mainTabsShowSaved = false;
                 mainTabsShowLagram = false;
@@ -2028,7 +2007,11 @@ public final class LagramConfig {
                 mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
                 mainTabsPillGlass = false;
                 mainTabsPillAccentTint = true;
-                mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
+                mainTabsWidthMode = MAIN_TABS_WIDTH_WIDE;
+                setMainTabsSearchOrb(false);
+                setMainTabsItemGapDp(3);
+                setMainTabsInnerCornerDp(9);
+                setMainTabsOrder("chats,contacts,settings,profile,calls,music,saved,lagram");
                 break;
             case MAIN_TABS_PRESET_EXPANDING:
                 mainTabsShowContacts = true;

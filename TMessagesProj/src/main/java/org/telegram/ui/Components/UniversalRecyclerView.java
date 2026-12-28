@@ -428,6 +428,7 @@ public class UniversalRecyclerView extends RecyclerListView {
     }
 
     public void setSegmentedSections() {
+        if (segmentedSections) return;
         segmentedSections = true;
         adapter.setApplyBackground(false);
         setLegacySections(true);

@@ -51,6 +51,34 @@ public class PearlAmbientTest {
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void connectedEndsAndSelectedCornersUseOneClip() {
+        Bitmap bitmap = Bitmap.createBitmap(220, 100, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        RectF bounds = new RectF(10, 10, 210, 90);
+        try {
+            for (boolean left : new boolean[]{false, true}) {
+                for (boolean right : new boolean[]{false, true}) {
+                    for (float progress : new float[]{0, .25f, .5f, .75f, 1}) {
+                        bitmap.eraseColor(Color.TRANSPARENT);
+                        PearlV4.SHARED.drawConnected(canvas, null, bounds, null, true, progress, 1, left, right, 9);
+                        assertEquals(255, Color.alpha(bitmap.getPixel(110, 50)));
+                        for (int y : new int[]{11, 88}) {
+                            assertEquals(0, Color.alpha(bitmap.getPixel(11, y)));
+                            assertEquals(0, Color.alpha(bitmap.getPixel(208, y)));
+                        }
+                        if (progress == 0 || progress == 1) {
+                            assertEquals(left || progress == 1 ? 0 : 255, Color.alpha(bitmap.getPixel(17, 17)));
+                            assertEquals(right || progress == 1 ? 0 : 255, Color.alpha(bitmap.getPixel(202, 17)));
+                        }
+                    }
+                }
+            }
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void pearlStaysInsideCapsuleThroughoutSelection() {
         Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);

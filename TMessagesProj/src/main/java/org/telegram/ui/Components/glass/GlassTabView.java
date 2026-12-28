@@ -112,6 +112,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         counter.setTextSize(dp(10));
     }
 
+    private boolean pearlLeft, pearlRight;
+
+    public void setPearlEnds(boolean left, boolean right) {
+        if (left == pearlLeft && right == pearlRight) return;
+        pearlLeft = left;
+        pearlRight = right;
+        invalidate();
+    }
+
     private boolean hasVisualWidth;
     private float visualWidth;
     public void setVisualWidth(float width) {
@@ -560,10 +569,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             if (LagramConfig.isPearlV4DefaultStyle()) {
-                float inset = dpf2(3);
-                tmpRectF.set(dpf2(1.5f), inset, viewWidth - dpf2(1.5f), getHeight() - inset);
-                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                        canvas, this, tmpRectF, resourcesProvider, isDark, clampedSel, attachScale);
+                float gap = dpf2(LagramConfig.mainTabsItemGapDp * .5f);
+                tmpRectF.set(gap, dpf2(3), viewWidth - gap, getHeight() - dpf2(3));
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                        canvas, this, tmpRectF, resourcesProvider, isDark, clampedSel, attachScale,
+                        pearlLeft, pearlRight, dpf2(LagramConfig.mainTabsInnerCornerDp));
             } else if (clampedSel > 0.01f) {
                 // Animate only the indicator, never the hit targets or neighboring labels.
                 final float gapX = dpf2(2.5f) + Math.min(viewWidth * 0.2f, dpf2(14f)) * (1f - selectedFactor);

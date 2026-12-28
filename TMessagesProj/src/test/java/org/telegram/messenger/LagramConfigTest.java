@@ -31,6 +31,11 @@ public class LagramConfigTest {
             assertEquals(LagramConfig.MAIN_TABS_LABEL_ALWAYS, LagramConfig.mainTabsLabelMode);
             assertEquals(LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, LagramConfig.mainTabsPillStyle);
             assertFalse(LagramConfig.folderTabsCompact);
+            assertEquals(LagramConfig.FOLDER_TABS_TEXT_ONLY, LagramConfig.folderTabsStyle);
+            assertEquals(LagramConfig.FOLDER_COUNTER_NONE, LagramConfig.folderTabsCounter);
+            assertEquals(LagramConfig.FOLDER_PILL_SHAPE_MORPH, LagramConfig.folderTabsPillShape);
+            assertEquals(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE, LagramConfig.getCurrentMainTabsPreset());
+            assertEquals(LagramConfig.FOLDER_PRESET_M3_EXPRESSIVE, LagramConfig.getCurrentFolderTabsPreset());
             assertEquals(LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE, LagramConfig.effectiveFolderIndicator());
             assertTrue(LagramConfig.mainTabsOrder.startsWith("chats,contacts,settings,profile"));
             assertEquals(4, LagramConfig.getMainTabsVisibleCount());

@@ -7086,6 +7086,7 @@ public class ChatActivity extends BaseFragment implements
         chatLayoutManager.setItemPrefetchEnabled(true);
         chatLayoutManager.setInitialPrefetchItemCount(6);
         chatListView.setLayoutManager(chatLayoutManager);
+        chatListView.enablePearlScreen();
         chatListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
             public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {

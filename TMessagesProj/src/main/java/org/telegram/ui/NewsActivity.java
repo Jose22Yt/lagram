@@ -142,7 +142,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             for (int i = 0; i < 2; i++) {
                 FeedState state = feeds[i];
                 // [NEWS-NEW-POSTS] the island button: white label and arrow on the accent pill
-                int label = getThemedColor(Theme.key_featuredStickers_buttonText);
+                int label = newPostsInk();
                 if (state.newPostsText != null) state.newPostsText.setTextColor(label);
                 if (state.newPostsArrow != null) state.newPostsArrow.setColorFilter(new PorterDuffColorFilter(label, PorterDuff.Mode.SRC_IN));
                 if (state.newPostsContent != null) state.newPostsContent.setBackground(newPostsPillBackground());
@@ -732,6 +732,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         });
         list.setClipToPadding(false);
         list.setPadding(0, getHeaderHeight(), 0, getListBottomPadding(page));
+        list.enablePearlScreen();
         glassEngine.addScrolledView(list);
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -4385,7 +4386,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     /** [NEWS-NEW-POSTS] the island's filled accent pill */
+    private int newPostsInk() {
+        if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return getThemedColor(Theme.key_featuredStickers_buttonText);
+        return org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourceProvider,
+                resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark()).onAccent;
+    }
+
     private android.graphics.drawable.Drawable newPostsPillBackground() {
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+            return new org.telegram.ui.Components.blur3.drawable.PearlV4.OptionBackground(resourceProvider, 0, true);
+        }
         return Theme.createSimpleSelectorRoundRectDrawable(dp(19), getThemedColor(Theme.key_featuredStickers_addButton),
             Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_buttonText), .18f));
     }
@@ -4406,7 +4416,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         pill.setPadding(dp(11), dp(11), dp(11), dp(11));
         ScaleStateListAnimator.apply(pill, .02f, 1.2f);
 
-        int labelColor = getThemedColor(Theme.key_featuredStickers_buttonText);
+        int labelColor = newPostsInk();
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.HORIZONTAL);
         content.setGravity(Gravity.CENTER_VERTICAL);

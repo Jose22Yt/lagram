@@ -332,10 +332,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     }
 
     private void drawAmbient(Canvas canvas, RecyclerView parent) {
-        if (!LagramConfig.isPearlV4DefaultStyle()) return;
-        PearlAmbient.observe(parent);
-        boolean night = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        glow.draw(canvas, parent.getWidth(), parent.getHeight(), PearlAmbient.resolve(resourcesProvider, night), 170);
+        glow.drawScreen(canvas, parent, resourcesProvider, 195);
     }
 
     private static boolean hasSameBlockNeighbour(

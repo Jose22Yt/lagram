@@ -634,7 +634,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         for (int i = 0; i < count; i++) {
             View view = getEntry(i).item.view;
             float progress = view instanceof GlassTabView ? ((GlassTabView) view).getSelectionProgress() : 0f;
-            float weight = 1f + .22f * progress;
+            float weight = 1f + .18f * progress;
             m3TargetWeights[i] = weight;
             m3TabSprings[i].snapTo(weight);
         }
@@ -655,7 +655,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         ensureM3SpringArrays(N);
         final float animScale = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.getAnimationScale(getContext());
         final boolean shouldAnimate = animated && m3SpringsInitialized && animScale > 0.01f;
-        final float activeWeight = isInLongPress ? 1.30f : 1.22f;
+        final float activeWeight = isInLongPress ? 1.26f : 1.18f;
         boolean anyChanged = false;
         for (int a = 0; a < N; a++) {
             final View v = getEntry(a).item.view;
@@ -711,7 +711,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             final float visW = baseW * Math.max(0.70f, m3TabSprings[a].getValue()) * norm;
             view.setTranslationX((padLeft + cursor) - view.getLeft());
             if (view instanceof GlassTabView) {
-                ((GlassTabView) view).setVisualWidth(visW);
+                GlassTabView tab = (GlassTabView) view;
+                tab.setPearlEnds(cursor <= startLeft + .5f, cursor + visW >= startLeft + baseTotalW - .5f);
+                tab.setVisualWidth(visW);
             }
             cursor += visW;
         }

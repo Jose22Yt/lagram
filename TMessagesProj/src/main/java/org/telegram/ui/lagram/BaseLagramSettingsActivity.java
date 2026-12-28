@@ -101,6 +101,7 @@ public abstract class BaseLagramSettingsActivity extends BaseFragment {
         listView.setVerticalScrollBarEnabled(false);
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.setSections();
+        listView.enablePearlScreen();
         listView.setSectionsDrawBackground(true);
         listView.setAdapter(listAdapter = new ListAdapter(context));
         listView.setOnItemClickListener(this::onItemClick);

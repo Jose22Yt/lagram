@@ -147,16 +147,40 @@ public final class PearlAmbient {
         private final Paint paint = new Paint(Paint.DITHER_FLAG);
         private int lastColor;
 
-        public void draw(Canvas canvas, float width, float height, PearlAmbient palette, int alpha) {
-            draw(canvas, width, height, palette.light, alpha, palette.dark ? .00297f : .00189f);
-        }
-
-        void draw(Canvas canvas, float width, float height, int color, int alpha, float strength) {
-            if (LagramConfig.pearlIntensity <= 0 || alpha <= 0 || width <= 0 || height <= 0) return;
+        private void prepare(int color) {
             if (lastColor != color) {
                 lastColor = color;
                 paint.setShader(new RadialGradient(0, 0, 1, lastColor, lastColor & 0xffffff, Shader.TileMode.CLAMP));
             }
+        }
+
+        public void draw(Canvas canvas, float width, float height, PearlAmbient palette, int alpha) {
+            draw(canvas, width, height, palette.light, alpha, palette.dark ? .00297f : .00189f);
+        }
+
+        /** Separate top and bottom pools keep the list centre quiet while the finger travels. */
+        public void drawScreen(Canvas canvas, View host, Theme.ResourcesProvider provider, int alpha) {
+            if (!LagramConfig.isPearlV4DefaultStyle()) return;
+            observe(host);
+            float w = host.getWidth(), h = host.getHeight();
+            if (LagramConfig.pearlIntensity <= 0 || w <= 0 || h <= 0) return;
+            PearlAmbient palette = resolve(provider, provider != null ? provider.isDark() : Theme.isCurrentThemeDark());
+            prepare(palette.light);
+            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0033f : .0021f);
+            for (int i = 0; i < 2; i++) {
+                boolean topEdge = i == 0;
+                float reach = Math.min(w * .8f, h * .41f);
+                matrix.setScale(w * .94f, reach);
+                matrix.postTranslate(w * (.18f + x * .64f), topEdge ? 0 : h);
+                paint.getShader().setLocalMatrix(matrix);
+                paint.setAlpha(Math.round(alpha * intensity * (.60f + .40f * (topEdge ? 1 - y : y))));
+                canvas.drawRect(0, topEdge ? 0 : h - reach, w, topEdge ? reach : h, paint);
+            }
+        }
+
+        void draw(Canvas canvas, float width, float height, int color, int alpha, float strength) {
+            if (LagramConfig.pearlIntensity <= 0 || alpha <= 0 || width <= 0 || height <= 0) return;
+            prepare(color);
             float radius = Math.max(width, height) * .85f;
             matrix.setScale(radius, radius);
             matrix.postTranslate(width * x, height * y);
