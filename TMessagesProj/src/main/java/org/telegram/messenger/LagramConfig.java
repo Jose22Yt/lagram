@@ -2114,7 +2114,7 @@ public final class LagramConfig {
                 mainTabsShowBadge = true;
                 mainTabsShowBottomFade = true;
                 mainTabsBarGlass = false;
-                if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE) {
+                if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS || mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE) {
                     mainTabsPillStyle = MAIN_TABS_PILL_CHIP;
                 }
                 mainTabsPillGlass = false;
@@ -2123,8 +2123,9 @@ public final class LagramConfig {
         }
         mainTabsBarGlass = false;
         mainTabsPillGlass = false;
-        if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS) {
-            mainTabsPillStyle = MAIN_TABS_PILL_M3_EXPRESSIVE;
+        mainTabsPillAccentTint = false;
+        if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE) {
+            mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
         }
         if (ApplicationLoader.applicationContext != null) {
             ApplicationLoader.applicationContext
