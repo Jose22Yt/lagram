@@ -104,6 +104,12 @@ public final class PearlV4 {
                 innerRadius, leftEnd, rightEnd, true);
     }
 
+    public int drawConnected(Canvas canvas, View host, RectF bounds, PearlAmbient palette,
+                             float progress, float opacity, boolean leftEnd, boolean rightEnd,
+                             float innerRadius) {
+        return drawShape(canvas, host, bounds, palette, progress, opacity, innerRadius, leftEnd, rightEnd, true);
+    }
+
     private int drawShape(Canvas canvas, View host, RectF bounds, PearlAmbient palette, float progress,
                           float opacity, float radius, boolean leftEnd, boolean rightEnd, boolean connected) {
         float t = Math.max(0f, Math.min(1f, progress));
@@ -174,6 +180,7 @@ public final class PearlV4 {
 
     public static void clearCache() {
         SHARED.chips.evictAll();
+        PearlAmbient.clearCache();
         LagramMaterial3Expressive.clearCache();
     }
 

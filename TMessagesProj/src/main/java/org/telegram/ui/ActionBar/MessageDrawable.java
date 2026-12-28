@@ -76,8 +76,8 @@ public class MessageDrawable extends Drawable {
                 intensity = LagramConfig.pearlIntensity;
                 int body = tint(colors.light, intensity * .0009f);
                 shader = new LinearGradient(0, 0, 0, 1,
-                        new int[]{tint(Color.WHITE, .23f), tint(Color.WHITE, .055f), body, tint(Color.BLACK, .045f)},
-                        new float[]{0, .05f, .18f, 1}, Shader.TileMode.CLAMP);
+                        new int[]{tint(Color.WHITE, .055f), tint(Color.WHITE, .022f), body, tint(Color.BLACK, .04f)},
+                        new float[]{0f, .18f, .52f, 1f}, Shader.TileMode.CLAMP);
             }
             matrix.setScale(1, Math.min(bounds.height(), dp(64)));
             matrix.postTranslate(0, bounds.top);

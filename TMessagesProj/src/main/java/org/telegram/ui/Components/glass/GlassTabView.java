@@ -514,14 +514,40 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final float tabAlpha = MathUtils.clamp(attachScale, 0f, 1f);
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 boolean segmented = LagramBottomBarStyle.isSegmentedSquircle();
-                if (segmented || (!skipDrawSelector && clampedSel > 0f)) {
-                    float gapX = segmented ? dp(LagramConfig.mainTabsItemGapDp) * .5f : dpf2(3.5f);
-                    float gapY = dpf2(segmented ? 3f : 3.5f);
-                    tmpRectF.set(gapX, gapY, viewWidth - gapX, getHeight() - gapY);
-                    float radius = segmented ? Math.max(1, dp(LagramConfig.mainTabsInnerCornerDp)) : 0;
+                if (segmented) {
+                    if (getParent() instanceof android.view.ViewGroup) {
+                        android.view.ViewGroup p = (android.view.ViewGroup) getParent();
+                        final int childCount = p.getChildCount();
+                        if (childCount != m3CachedParentCount) {
+                            m3CachedParentCount = childCount;
+                            int firstIdx = -1, lastIdx = -1, selfIdx = -1;
+                            for (int i = 0; i < childCount; i++) {
+                                View c = p.getChildAt(i);
+                                if (c.getVisibility() == VISIBLE) {
+                                    if (firstIdx == -1) firstIdx = i;
+                                    lastIdx = i;
+                                }
+                                if (c == this) selfIdx = i;
+                            }
+                            m3CachedIsFirst = (selfIdx == firstIdx);
+                            m3CachedIsLast = (selfIdx == lastIdx);
+                        }
+                    }
+                    final boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                    float gapX = dp(LagramConfig.mainTabsItemGapDp) * .5f;
+                    float gapY = dpf2(3f);
+                    tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                            canvas, this, tmpRectF, LagramBottomBarStyle.pearl(pal), clampedSel, tabAlpha,
+                            rtl ? m3CachedIsLast : m3CachedIsFirst, rtl ? m3CachedIsFirst : m3CachedIsLast,
+                            Math.max(1, dp(LagramConfig.mainTabsInnerCornerDp)));
+                } else if (!skipDrawSelector && clampedSel > 0f) {
+                    float gapX = dpf2(3.5f);
+                    float gapY = dpf2(3.5f);
+                    tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
                             canvas, this, tmpRectF, LagramBottomBarStyle.pearl(pal),
-                            segmented ? clampedSel : 1f, segmented ? tabAlpha : tabAlpha * clampedSel, radius);
+                            1f, tabAlpha * clampedSel, 0);
                 }
             } else if (LagramBottomBarStyle.isSegmentedSquircle()) {
                 if (getParent() instanceof android.view.ViewGroup) {

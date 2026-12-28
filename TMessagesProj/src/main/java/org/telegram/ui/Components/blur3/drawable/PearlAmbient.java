@@ -66,6 +66,11 @@ public final class PearlAmbient {
         return item;
     }
 
+    static void clearCache() {
+        java.util.Arrays.fill(cache, null);
+        next = 0;
+    }
+
     private PearlAmbient(int bg, int color, int amount) {
         background = bg;
         accent = color;

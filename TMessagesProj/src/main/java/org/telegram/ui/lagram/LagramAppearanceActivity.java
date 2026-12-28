@@ -116,6 +116,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         if (subPage == SUB_HOME) {
             pearlPreview = new View(context) {
                 private final android.graphics.RectF bounds = new android.graphics.RectF();
+                private final android.graphics.Path path = new android.graphics.Path();
+                private final float[] radii = new float[8];
+                private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
                 private final android.graphics.Paint label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
                 @Override
@@ -127,13 +130,43 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     label.setTextAlign(android.graphics.Paint.Align.CENTER);
                     label.setTextSize(org.telegram.messenger.AndroidUtilities.dpf2(14f));
                     label.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
+                    final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
+                    final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                     for (int i = 0; i < 2; i++) {
                         boolean left = i == 0;
                         bounds.set(left ? inset : half + gap, inset, left ? half - gap : getWidth() - inset, getHeight() - inset);
-                        label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
-                                canvas, this, bounds, getResourceProvider(), dark, i, 1f, left, !left,
-                                org.telegram.messenger.AndroidUtilities.dpf2(9)));
-                        canvas.drawText(left ? "PearlV4" : "Ambient", bounds.centerX(),
+                        final String text;
+                        if (isPearl) {
+                            label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                                    canvas, this, bounds, getResourceProvider(), dark, i, 1f, left, !left,
+                                    org.telegram.messenger.AndroidUtilities.dpf2(9)));
+                            text = left ? "PearlV4" : "Ambient";
+                        } else if (isM3) {
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
+                                    radii, bounds.height(), left, !left, i, org.telegram.messenger.AndroidUtilities.dpf2(9));
+                            path.rewind();
+                            path.addRoundRect(bounds, radii, android.graphics.Path.Direction.CW);
+                            fill.setColor(left ? m3.surfaceContainerHigh(dark) : m3.primaryContainer(dark));
+                            canvas.drawPath(path, fill);
+                            label.setColor(left ? m3.onSurface(dark) : m3.onPrimaryContainer(dark));
+                            text = left ? "M3E" : "Tonal";
+                        } else {
+                            final int activeFill = org.telegram.ui.ActionBar.Theme.getColor(
+                                    org.telegram.ui.ActionBar.Theme.key_chats_actionBackground, getResourceProvider()) | 0xFF000000;
+                            final int idleFill = dark ? 0xFF1C1C1C : org.telegram.ui.ActionBar.Theme.getColor(
+                                    org.telegram.ui.ActionBar.Theme.key_windowBackgroundGray, getResourceProvider());
+                            fill.setColor(left ? idleFill : activeFill);
+                            final float rad = bounds.height() * 0.5f;
+                            canvas.drawRoundRect(bounds, rad, rad, fill);
+                            final int bgC = left ? idleFill : activeFill;
+                            final int inkC = androidx.core.graphics.ColorUtils.calculateLuminance(bgC) < 0.179
+                                    ? android.graphics.Color.WHITE : android.graphics.Color.BLACK;
+                            label.setColor(inkC);
+                            text = left ? "Oficial" : "Mate";
+                        }
+                        canvas.drawText(text, bounds.centerX(),
                                 bounds.centerY() - (label.ascent() + label.descent()) * .5f, label);
                     }
                 }
@@ -173,6 +206,31 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader("Lagram Next · PearlV4 Ambient"));
+            final int activeStyleIdx = LagramConfig.isMaterialExpressiveEnabled() ? 1
+                    : (LagramConfig.isPearlV4DefaultStyle() ? 0 : 2);
+            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
+                    111,
+                    "Estilo visual",
+                    new String[]{"PearlV4", "M3E", "Oficial"},
+                    activeStyleIdx,
+                    which -> {
+                        if (which == activeStyleIdx) return;
+                        if (which == 0) {
+                            LagramConfig.setPearlV4StyleEnabled(true);
+                        } else if (which == 1) {
+                            LagramConfig.setMaterialExpressiveStyleEnabled(true);
+                        } else {
+                            LagramConfig.setPearlV4StyleEnabled(false);
+                            LagramConfig.setMaterialExpressiveStyleEnabled(false);
+                        }
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
+                        if (pearlPreview != null) pearlPreview.invalidate();
+                        if (listView != null && listView.adapter != null) listView.adapter.update(true);
+                        if (simpleActionBar != null) simpleActionBar.invalidate();
+                        refreshLivePreviews();
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                    }
+            ));
             if (pearlPreview != null) items.add(UItem.asCustom(pearlPreview, 64));
             items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
                     107, "Intensidad ambiental", 0, 100, LagramConfig.pearlIntensity, 65, "%",

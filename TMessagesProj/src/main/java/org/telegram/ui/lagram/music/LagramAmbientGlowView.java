@@ -223,29 +223,63 @@ public final class LagramAmbientGlowView extends View {
         );
     }
 
+    private int currentSurfaceStyle() {
+        if (LagramConfig.isMaterialExpressiveEnabled()) return 1;
+        if (LagramConfig.isPearlV4DefaultStyle()) return 2;
+        return 0;
+    }
+
     private void rebuildBaseShader() {
         int h = Math.max(1, getHeight());
         int top = dark ? 0xFF0C0F16 : 0xFFF5F7FB;
         int bottom = dark ? 0xFF07090D : 0xFFEAEFF6;
-        if (LagramConfig.isPearlV4DefaultStyle()) {
+        final int style = currentSurfaceStyle();
+        if (style == 2) {
             PearlAmbient colors = PearlAmbient.resolve(null, dark);
             top = colors.card;
             bottom = colors.background;
+        } else if (style == 1) {
+            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
+                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+            top = m3.surfaceContainer(dark);
+            bottom = m3.surface(dark);
         }
         basePaint.setShader(new LinearGradient(0, 0, 0, h, top, bottom, Shader.TileMode.CLAMP));
     }
 
-    private int lastTuning, lastAccent;
+    private int lastTuning = -1, lastAccent, lastSurfaceStyle = -1;
+
+    private int resolveStyleAccent(int style) {
+        if (style == 1) {
+            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(dark);
+        }
+        if (style == 2) {
+            return org.telegram.ui.Components.blur3.drawable.PearlV4.ambientAccent(dark);
+        }
+        return 0;
+    }
 
     private void rebuildOrbShaders() {
+        final int style = currentSurfaceStyle();
+        lastSurfaceStyle = style;
         lastTuning = LagramConfig.liquidGlassTuningVersion;
-        lastAccent = org.telegram.ui.Components.blur3.drawable.PearlV4.ambientAccent(dark);
-        final int alpha = Math.round((dark ? 1.77f : 1.35f) * LagramConfig.pearlIntensity);
+        lastAccent = resolveStyleAccent(style);
+        final int alpha;
+        if (style == 2) {
+            alpha = Math.min(220, Math.round((dark ? 1.77f : 1.35f) * LagramConfig.pearlIntensity));
+        } else if (style == 1) {
+            alpha = dark ? 132 : 104;
+        } else {
+            alpha = dark ? 115 : 88;
+        }
         for (int i = 0; i < 4; i++) {
-            int baseColor = ColorUtils.blendARGB(currentColors[i], lastAccent,
-                    LagramConfig.pearlTint * (i == 0 || i == 3 ? .008f : .004f));
-            if (LagramConfig.isPearlV4DefaultStyle()) {
+            int baseColor = currentColors[i];
+            if (style == 2) {
+                baseColor = ColorUtils.blendARGB(baseColor, lastAccent,
+                        LagramConfig.pearlTint * (i == 0 || i == 3 ? .008f : .004f));
                 baseColor = PearlAmbient.contrast(baseColor, PearlAmbient.resolve(null, dark).ink, 4.5);
+            } else if (style == 1) {
+                baseColor = ColorUtils.blendARGB(baseColor, lastAccent, i == 0 || i == 3 ? 0.30f : 0.16f);
             }
             int c0 = ColorUtils.setAlphaComponent(baseColor, alpha);
             int c1 = ColorUtils.setAlphaComponent(baseColor, alpha / 3);
@@ -293,15 +327,16 @@ public final class LagramAmbientGlowView extends View {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
+        final int style = currentSurfaceStyle();
+        final int accentNow = resolveStyleAccent(style);
+        if (lastSurfaceStyle != style || lastTuning != LagramConfig.liquidGlassTuningVersion || lastAccent != accentNow) {
+            rebuildBaseShader();
+            rebuildOrbShaders();
+        }
         canvas.drawRect(0, 0, w, h, basePaint);
 
         if (!isAmbientActive()) {
             return;
-        }
-
-        if (lastTuning != LagramConfig.liquidGlassTuningVersion ||
-                lastAccent != org.telegram.ui.Components.blur3.drawable.PearlV4.ambientAccent(dark)) {
-            rebuildOrbShaders();
         }
         float radius = Math.max(w, h) * 0.62f;
         anchors[0][0] = 0.24f + (float) Math.sin(phase) * 0.14f;

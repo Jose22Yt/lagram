@@ -2492,7 +2492,7 @@ public final class LagramSettingsComponents {
             }
             final boolean isDark = Theme.isCurrentThemeDark();
             final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
-            final int stroke = LagramConfig.isMaterialExpressiveEnabled() ? (isDark ? 0x18FFFFFF : 0x160F172A) : 0;
+            final int stroke = 0;
             if (solidBarBackground == null || lastSolidBgColor != bg || lastSolidStrokeColor != stroke || lastSolidDark != isDark) {
                 lastSolidBgColor = bg;
                 lastSolidStrokeColor = stroke;
@@ -2501,9 +2501,6 @@ public final class LagramSettingsComponents {
                 gd.setShape(GradientDrawable.RECTANGLE);
                 gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
                 gd.setColor(bg);
-                if (stroke != 0) {
-                    gd.setStroke(dp(1), stroke);
-                }
                 int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
                 solidBarBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
             }
