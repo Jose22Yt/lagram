@@ -26,8 +26,6 @@ import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.LagramBubbleMetrics;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
-import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 import org.telegram.ui.lagram.LagramWallpaperBubbleBlur;
@@ -42,52 +40,6 @@ public class MessageDrawable extends Drawable {
     private final LagramBubbleGeometry bubbleGeometry = new LagramBubbleGeometry();
 
     private Shader gradientShader;
-    private PearlBubble pearlBubble;
-
-    // Keep the native tail, grouped corners and actual bubble bounds in a single fill.
-    private final class PearlBubble {
-        private final Paint fill = new Paint();
-        private final Matrix matrix = new Matrix();
-        private final RectF bounds = new RectF();
-        private PearlAmbient palette;
-        private int color, intensity, ink;
-        private Shader shader;
-
-        private int tint(int target, float amount) {
-            double minimum = Math.min(4.5, ColorUtils.calculateContrast(ink, color));
-            while (amount > .001f) {
-                // Float interpolation can truncate 255 to 254. Contrast requires an opaque
-                // background. The drawable's alpha is applied separately by the paint.
-                int candidate = ColorUtils.blendARGB(color, target, amount) | Color.BLACK;
-                if (ColorUtils.calculateContrast(ink, candidate) >= minimum) return candidate;
-                amount *= .5f;
-            }
-            return color;
-        }
-
-        void draw(Canvas canvas, Path path, Paint source, PearlAmbient colors, int text) {
-            path.computeBounds(bounds, true);
-            if (bounds.isEmpty()) return;
-            int base = source.getColor() | Color.BLACK;
-            if (palette != colors || color != base || ink != text || intensity != LagramConfig.pearlIntensity) {
-                palette = colors;
-                color = base;
-                ink = text;
-                intensity = LagramConfig.pearlIntensity;
-                int body = tint(colors.light, intensity * .0009f);
-                shader = new LinearGradient(0, 0, 0, 1,
-                        new int[]{tint(Color.WHITE, .055f), tint(Color.WHITE, .022f), body, tint(Color.BLACK, .04f)},
-                        new float[]{0f, .18f, .52f, 1f}, Shader.TileMode.CLAMP);
-            }
-            matrix.setScale(1, Math.min(bounds.height(), dp(64)));
-            matrix.postTranslate(0, bounds.top);
-            shader.setLocalMatrix(matrix);
-            fill.set(source);
-            fill.setAntiAlias(true);
-            fill.setShader(shader);
-            canvas.drawPath(path, fill);
-        }
-    }
     private int currentBackgroundWidth;
     private int currentBackgroundHeight;
     private int rawTopY;
@@ -135,12 +87,7 @@ public class MessageDrawable extends Drawable {
 
     private RectF rect = new RectF();
     private final RectF m3eRect = new RectF();
-    private final RectF m3eStrokeRect = new RectF();
-    private final Path m3ePath = new Path();
-    private final Path m3eStrokePath = new Path();
     private final float[] m3eRadii = new float[8];
-    private final float[] m3eStrokeRadii = new float[8];
-    private Paint m3eStrokePaint;
     private Matrix matrix = new Matrix();
     private int currentType;
     public boolean isSelected;
@@ -233,28 +180,12 @@ public class MessageDrawable extends Drawable {
         return currentType != TYPE_PREVIEW && overrideColor == null && Theme.isCompactMode(resourcesProvider);
     }
 
-    private boolean isM3eBubbleActive() {
+    private boolean usesExpressiveGeometry() {
         return currentType != TYPE_PREVIEW
                 && overrideColor == null
                 && LagramConfig.isMaterialExpressiveEnabled()
                 && !LagramConfig.glassMessages
                 && !isCompact();
-    }
-
-    private boolean isLocalDark() {
-        return resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-    }
-
-    private int resolveM3eBubbleColor(boolean dark) {
-        int base = isOut
-                ? LagramMaterial3Expressive.SHARED.m3OutBubble(dark)
-                : LagramMaterial3Expressive.SHARED.m3InBubble(dark);
-        if (isSelected) {
-            base = ColorUtils.compositeColors(LagramMaterial3Expressive.SHARED.m3BubbleSelected(dark), base);
-        }
-        return base;
     }
 
     private float getM3eOuterRadiusPx() {
@@ -401,12 +332,6 @@ public class MessageDrawable extends Drawable {
             gradientColor2 = 0;
             gradientColor3 = 0;
             animatedGradient = false;
-        } else if (isM3eBubbleActive()) {
-            color = resolveM3eBubbleColor(isLocalDark());
-            gradientColor1 = 0;
-            gradientColor2 = 0;
-            gradientColor3 = 0;
-            animatedGradient = false;
         } else if (isOut) {
             color = getColor(isSelected ? Theme.key_chat_outBubbleSelected : Theme.key_chat_outBubble);
             gradientColor1 = getCurrentColor(Theme.key_chat_outBubbleGradient1);
@@ -498,6 +423,9 @@ public class MessageDrawable extends Drawable {
             }
             paint.setColor(color);
         }
+        if (alpha != 255 && usesExpressiveGeometry()) {
+            paint.setAlpha(gradientShader != null ? alpha : Math.round(Color.alpha(color) * alpha / 255f));
+        }
         if (gradientShader instanceof BitmapShader) {
             motionBackground[num].setBounds(0, blurredViewTopOffset, backgroundWidth, backgroundHeight - heightOffset);
         }
@@ -574,15 +502,13 @@ public class MessageDrawable extends Drawable {
             color = overrideColor;
         } else if (isOut && isCompact()) {
             color = getCompactOutColor();
-        } else if (isM3eBubbleActive()) {
-            color = resolveM3eBubbleColor(isLocalDark());
         } else if (isSelected) {
             color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
         } else {
             color = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
         }
 
-        boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground && !isCompact() && !isM3eBubbleActive();
+        boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground && !isCompact() && !usesExpressiveGeometry();
         int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
         if (lastDrawWithShadow != drawWithShadow || currentBackgroundDrawableRadius[idx2][idx] != newRad || (drawWithShadow && shadowDrawableColor[idx] != shadowColor) || backgroundDrawableColor[idx2][idx] != color) {
             currentBackgroundDrawableRadius[idx2][idx] = newRad;
@@ -672,7 +598,7 @@ public class MessageDrawable extends Drawable {
 
     public Drawable getShadowDrawable() {
         checkBitmapCacheDensity();
-        if (isCrossfadeBackground || isCompact() || LagramConfig.glassMessages || isM3eBubbleActive()) {
+        if (isCrossfadeBackground || isCompact() || LagramConfig.glassMessages || usesExpressiveGeometry()) {
             return null;
         }
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
@@ -792,43 +718,12 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (isM3eBubbleActive() && !renderingBackgroundCache) {
-            if (bounds.isEmpty()) {
-                return;
-            }
-            final boolean dark = isLocalDark();
-            final Paint p = paintToUse == null ? paint : paintToUse;
-            if (paintToUse == null) {
-                if (gradientShader != null) {
-                    gradientShader = null;
-                    paint.setShader(null);
-                }
-                final int m3Color = resolveM3eBubbleColor(dark);
-                currentColor = m3Color;
-                paint.setColor(m3Color);
-                paint.setAlpha(this.alpha);
-            }
-            final boolean uniform = populateM3eGeometry(bounds);
-            if (m3eRect.width() <= 0f || m3eRect.height() <= 0f) {
-                return;
-            }
-            if (uniform) {
-                final float r = m3eRadii[0];
-                canvas.drawRoundRect(m3eRect, r, r, p);
-            } else {
-                m3ePath.rewind();
-                m3ePath.addRoundRect(m3eRect, m3eRadii, Path.Direction.CW);
-                canvas.drawPath(m3ePath, p);
-            }
-            return;
-        }
         boolean useGlass = LagramConfig.glassMessages && !renderingBackgroundCache;
         // The 40dp nine-patch seed compresses its fixed corners and outer padding
         // below this height. Short bubbles instead reuse their actual cached outline.
-        boolean usePearl = !useGlass && !renderingBackgroundCache
-                && overrideColor == null && paintToUse == null && gradientShader == null && !isCompact()
-                && paint.getStyle() == Paint.Style.FILL && LagramConfig.isPearlV4DefaultStyle();
-        if (!usePearl && !useGlass && bounds.height() >= dp(40) && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        // Expressive bubbles share geometry with makePath(), while setTop() retains
+        // Telegram's incoming/outgoing colors, selection states and gradient shaders.
+        if (!usesExpressiveGeometry() && !useGlass && bounds.height() >= dp(40) && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -850,12 +745,6 @@ public class MessageDrawable extends Drawable {
 
         final Drawable overrideWp = wallpaperOverride;
         wallpaperOverride = null;
-        if (usePearl) {
-            if (pearlBubble == null) pearlBubble = new PearlBubble();
-            pearlBubble.draw(canvas, path, p, PearlAmbient.resolve(resourcesProvider, isLocalDark()),
-                    getColor(isOut ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn));
-            return;
-        }
         boolean ios27Drawn = false;
         if (useGlass && paintToUse == null && overrideColor == null
                 && LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
@@ -1061,7 +950,7 @@ public class MessageDrawable extends Drawable {
 
     private Path obtainPath(PathDrawParams cache) {
         Rect bounds = getBounds();
-        if (isM3eBubbleActive()) {
+        if (usesExpressiveGeometry()) {
             final Path result = cache == null ? path : cache.path;
             populateM3eGeometry(bounds);
             result.rewind();

@@ -115,12 +115,6 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         if (imageView == null) {
             return;
         }
-        if (backgroundDrawable != null && (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())) {
-            boolean night = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            color = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night);
-        }
         appliedIconColor = color;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -232,18 +226,11 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         }
 
         final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-        final boolean night = resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        final int icon = backgroundDrawable != null
-                && (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() || org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle())
-                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(night)
-                : color;
-        if (imageView != null && icon != appliedIconColor) {
+        if (imageView != null && color != appliedIconColor) {
             setIconColor(color);
         }
         int rad = dp(22);
-        int pressedColor = Theme.multAlpha(icon, .15f);
+        int pressedColor = Theme.multAlpha(color, .15f);
         if (getBackground() instanceof RippleDrawable) {
             Theme.setSelectorDrawableColor(getBackground(), pressedColor, true);
         } else {
