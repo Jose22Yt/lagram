@@ -150,8 +150,14 @@ public final class PearlV4 {
                 palette.dark, palette.accent, baseTint, selected ? 255 : effAlpha, pillPaint);
         pillPaint.setColorFilter(null);
         if (selected) {
+            float accentOverlayAlpha = 26f;
+            if (palette.dark) {
+                // Keep light custom accents from washing out the selected pill's light text.
+                double brightAccent = Math.max(0.0, (ColorUtils.calculateLuminance(palette.accent) - .45) / .55);
+                accentOverlayAlpha = 38f - 30f * (float) brightAccent;
+            }
             pillPaint.setColor(palette.accent);
-            pillPaint.setAlpha(Math.round((palette.dark ? 38 : 26) * t));
+            pillPaint.setAlpha(Math.round(accentOverlayAlpha * t));
             canvas.drawRect(bounds, pillPaint);
             pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
             pillPaint.setAlpha(Math.round((palette.dark ? 28 : 16) * t));

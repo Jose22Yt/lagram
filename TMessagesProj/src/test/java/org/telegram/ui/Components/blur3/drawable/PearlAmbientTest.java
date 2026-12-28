@@ -149,7 +149,8 @@ public class PearlAmbientTest {
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void selectedCrestSurvivesThemeAndIntensityChanges() {
-        int previous = LagramConfig.pearlIntensity;
+        int previousIntensity = LagramConfig.pearlIntensity;
+        int previousTint = LagramConfig.pearlTint;
         Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
         RectF bounds = new RectF(8, 8, 232, 88);
@@ -157,22 +158,28 @@ public class PearlAmbientTest {
             for (int bg : new int[]{0xff131419, 0xfff5f3f0}) {
                 for (int accent : new int[]{Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
                         Color.YELLOW, Color.MAGENTA, Color.CYAN, 0xff76cfff, 0xffbba5ff, 0xffb7e66c}) {
-                    PearlAmbient palette = PearlAmbient.palette(bg, accent, 35);
-                    for (int intensity : new int[]{0, 65, 100, 0}) {
-                        LagramConfig.pearlIntensity = intensity;
-                        image.eraseColor(Color.TRANSPARENT);
-                        PearlV4.SHARED.drawPill(canvas, null, bounds, palette, 1, 1, 40);
-                        assertEquals(0, Color.alpha(image.getPixel(10, 10)));
-                        int crest = ColorUtils.compositeColors(image.getPixel(120, 11), bg);
-                        int shoulder = ColorUtils.compositeColors(image.getPixel(120, 20), bg);
-                        assertTrue(ColorUtils.calculateLuminance(crest) > ColorUtils.calculateLuminance(shoulder));
-                        int center = ColorUtils.compositeColors(image.getPixel(120, 48), bg);
-                        assertTrue(ColorUtils.calculateContrast(palette.pillInk(1f), center) >= 4.5);
+                    for (int tint : new int[]{26, 50}) {
+                        LagramConfig.pearlTint = tint;
+                        PearlAmbient palette = PearlAmbient.palette(bg, accent, tint);
+                        for (int intensity : new int[]{0, 65, 100, 0}) {
+                            LagramConfig.pearlIntensity = intensity;
+                            image.eraseColor(Color.TRANSPARENT);
+                            PearlV4.SHARED.drawPill(canvas, null, bounds, palette, 1, 1, 40);
+                            assertEquals(0, Color.alpha(image.getPixel(10, 10)));
+                            int crest = ColorUtils.compositeColors(image.getPixel(120, 11), bg);
+                            int shoulder = ColorUtils.compositeColors(image.getPixel(120, 20), bg);
+                            assertTrue(ColorUtils.calculateLuminance(crest) > ColorUtils.calculateLuminance(shoulder));
+                            int center = ColorUtils.compositeColors(image.getPixel(120, 48), bg);
+                            assertTrue("Selected pill contrast for background " + Integer.toHexString(bg)
+                                    + ", accent " + Integer.toHexString(accent) + ", and tint " + tint,
+                                    ColorUtils.calculateContrast(palette.pillInk(1f), center) >= 4.5);
+                        }
                     }
                 }
             }
         } finally {
-            LagramConfig.pearlIntensity = previous;
+            LagramConfig.pearlIntensity = previousIntensity;
+            LagramConfig.pearlTint = previousTint;
             image.recycle();
         }
     }
