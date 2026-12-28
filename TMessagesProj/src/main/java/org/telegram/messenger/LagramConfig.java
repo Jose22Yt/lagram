@@ -1958,7 +1958,7 @@ public final class LagramConfig {
     public static int getCurrentMainTabsPreset() {
         ensureLoaded();
         if (mainTabsDockStyle != MAIN_TABS_DOCK_DEFAULT) return MAIN_TABS_PRESET_CUSTOM;
-        if (usesConnectedPearlTabs(mainTabsPillStyle, mainTabsLabelMode)
+        if (mainTabsPillStyle == MAIN_TABS_PILL_GLASS
                 && mainTabsLabelMode == MAIN_TABS_LABEL_ALWAYS
                 && mainTabsWidthMode == MAIN_TABS_WIDTH_WIDE && !mainTabsShowMusic && !mainTabsSearchOrb
                 && mainTabsShowBadge && mainTabsShowBottomFade

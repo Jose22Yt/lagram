@@ -181,11 +181,11 @@ public class LagramConfigTest {
 
     @Test
     public void mainBottomBarCustomizationPresetsAndBoundsWork() {
-        assertEquals(4, LagramConfig.getMainTabsVisibleCount());
+        assertEquals(5, LagramConfig.getMainTabsVisibleCount());
         assertTrue(LagramConfig.mainTabsShowLabels);
         assertTrue(LagramConfig.mainTabsShowBadge);
         assertTrue(LagramConfig.mainTabsShowBottomFade);
-        assertEquals(LagramConfig.MAIN_TABS_WIDTH_WIDE, LagramConfig.mainTabsWidthMode);
+        assertEquals(LagramConfig.MAIN_TABS_WIDTH_AUTO, LagramConfig.mainTabsWidthMode);
 
         LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_MINIMAL);
         assertEquals(3, LagramConfig.getMainTabsVisibleCount());
@@ -414,24 +414,24 @@ public class LagramConfigTest {
 
     @Test
     public void bottomSearchOrbAndTopPullToRevealAreMutuallyExclusive() throws Exception {
-        assertFalse(LagramConfig.mainTabsSearchOrb);
+        assertTrue(LagramConfig.mainTabsSearchOrb);
         assertFalse(LagramConfig.mainTabsSearchOrbLeft);
-        assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
-
-        assertTrue(LagramConfig.toggleMainTabsSearchOrb());
         assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
+
         assertFalse(LagramConfig.toggleMainTabsSearchOrb());
         assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
+        assertTrue(LagramConfig.toggleMainTabsSearchOrb());
+        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
 
         assertTrue(LagramConfig.toggleMainTabsSearchOrbLeft());
         JSONObject exported = new JSONObject(LagramConfig.exportToJson());
-        assertFalse(exported.getBoolean("mainTabsSearchOrb"));
+        assertTrue(exported.getBoolean("mainTabsSearchOrb"));
         assertTrue(exported.getBoolean("mainTabsSearchOrbLeft"));
 
         LagramConfig.resetToDefaults();
-        assertFalse(LagramConfig.mainTabsSearchOrb);
+        assertTrue(LagramConfig.mainTabsSearchOrb);
         assertFalse(LagramConfig.mainTabsSearchOrbLeft);
-        assertTrue(LagramConfig.isTopPullToRevealSearchEnabled());
+        assertFalse(LagramConfig.isTopPullToRevealSearchEnabled());
     }
 
     @Test
@@ -528,7 +528,7 @@ public class LagramConfigTest {
         LagramConfig.setFolderTabsPillShape(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE);
         assertEquals(0, LagramConfig.getCurrentFolderTabsPreset());
         LagramConfig.setMainTabsItemGapDp(8);
-        assertEquals(LagramConfig.MAIN_TABS_PRESET_CUSTOM, LagramConfig.getCurrentMainTabsPreset());
+        assertEquals(LagramConfig.MAIN_TABS_PRESET_CLASSIC, LagramConfig.getCurrentMainTabsPreset());
         LagramConfig.applyFolderTabsPreset(LagramConfig.FOLDER_PRESET_MINIMAL);
         assertEquals(LagramConfig.FOLDER_PRESET_MINIMAL, LagramConfig.getCurrentFolderTabsPreset());
         assertEquals(8, LagramConfig.mainTabsItemGapDp);
