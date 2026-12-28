@@ -26,7 +26,10 @@ public final class PearlAmbient {
 
     public final int background, accent, onAccent, card, ink, light, top, bottom;
     final int selectedTop, selectedBottom;
-    private LinearGradient idleGradient, selectedGradient;
+    private static final int STEPS = 48;
+    private final Shader[] surfaces = new Shader[STEPS + 1];
+    private final Matrix surfaceMatrix = new Matrix();
+    private int surfaceIntensity = -1;
     public final boolean dark;
     private final int tint;
 
@@ -84,14 +87,45 @@ public final class PearlAmbient {
         bottom = tone(dark ? 0xff434344 : 0xffeff0f2, ambient, fraction);
     }
 
-    LinearGradient pillGradient(boolean selected) {
-        if (selected) {
-            if (selectedGradient == null) selectedGradient = new LinearGradient(0, 0, 0, 1,
-                    selectedTop, selectedBottom, Shader.TileMode.CLAMP);
-            return selectedGradient;
+    // The gradient and moving reflection are sampled in the same drawPath call.
+    // Local coordinates follow the actual bounds even on fractional-width tabs.
+    Shader surface(float progress, float left, float topY, float width, float height) {
+        int intensity = LagramConfig.pearlIntensity;
+        if (surfaceIntensity != intensity) {
+            java.util.Arrays.fill(surfaces, null);
+            surfaceIntensity = intensity;
         }
-        if (idleGradient == null) idleGradient = new LinearGradient(0, 0, 0, 1, top, bottom, Shader.TileMode.CLAMP);
-        return idleGradient;
+        int index = Math.round(Math.max(0f, Math.min(1f, progress)) * STEPS);
+        Shader shader = surfaces[index];
+        if (shader == null) {
+            float t = (float) index / STEPS;
+            int high = ColorUtils.blendARGB(top, selectedTop, t);
+            int low = ColorUtils.blendARGB(bottom, selectedBottom, t);
+            int text = pillInk(t);
+            // A white accent needs a darker shoulder to separate the pearl crest.
+            int crest = ColorUtils.blendARGB(high, Color.WHITE, .42f);
+            int shoulder = ColorUtils.blendARGB(high, low, .34f);
+            int ray = ColorUtils.blendARGB(light, accent, t * .65f);
+            if (index == 0 || index == STEPS) {
+                crest = contrast(crest, text, 4.65);
+                ray = contrast(ray, text, 5.1);
+            }
+            Shader base = new LinearGradient(0, 0, 0, 1,
+                    new int[]{crest, high, shoulder, low},
+                    new float[]{0, .047f, .15f, 1}, Shader.TileMode.CLAMP);
+            if (intensity > 0) {
+                int glow = ColorUtils.setAlphaComponent(ray, Math.round(intensity * (dark ? .68f : .48f)));
+                Shader reflection = new RadialGradient(0, .06f, .93f, glow, glow & 0xffffff, Shader.TileMode.CLAMP);
+                shader = new android.graphics.ComposeShader(base, reflection, android.graphics.PorterDuff.Mode.SRC_OVER);
+            } else {
+                shader = base;
+            }
+            surfaces[index] = shader;
+        }
+        surfaceMatrix.setScale(width, height);
+        surfaceMatrix.postTranslate(left + width * x, topY);
+        shader.setLocalMatrix(surfaceMatrix);
+        return shader;
     }
 
     public int pillInk(float progress) {

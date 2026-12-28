@@ -20,7 +20,6 @@ public final class LagramReferenceGlass {
         canvas.restoreToCount(save);
     }
 
-    private final PearlAmbient.Glow glow = new PearlAmbient.Glow();
     private PearlAmbient palette;
     private Theme.ResourcesProvider provider;
     private int backgroundHint;
@@ -31,9 +30,9 @@ public final class LagramReferenceGlass {
     }
 
     private void drawSkin(Canvas canvas, int alpha) {
+        skin.setShader(palette.surface(0f, 0, 0, w, h));
         skin.setAlpha(Math.round(alpha * .78f));
         canvas.drawRect(rect, skin);
-        glow.draw(canvas, w, h, palette, alpha);
     }
 
     private final Paint skin = new Paint(Paint.DITHER_FLAG);
@@ -52,16 +51,23 @@ public final class LagramReferenceGlass {
             w = -1;
         }
     }
+    private final float[] corners = new float[8];
+    private boolean asymmetric;
+
+    void setShape(float radius, float[] radii) {
+        setCardRadius(radius);
+        boolean different = radii[0] != radii[2] || radii[0] != radii[4] || radii[0] != radii[6];
+        if (different != asymmetric || (different && !java.util.Arrays.equals(corners, radii))) {
+            asymmetric = different;
+            System.arraycopy(radii, 0, corners, 0, 8);
+            w = -1;
+        }
+    }
+
     private Gpu gpu;
 
     private void prepare(Rect bounds, float scale, boolean night, boolean top) {
-        PearlAmbient colors = PearlAmbient.resolve(provider, night, backgroundHint);
-        if (palette != colors || h != bounds.height()) {
-            palette = colors;
-            // Pearl's vertical light falloff without the bright perimeter.
-            skin.setShader(new LinearGradient(0, 0, 0, Math.max(1, bounds.height()),
-                    colors.top, colors.bottom, Shader.TileMode.CLAMP));
-        }
+        palette = PearlAmbient.resolve(provider, night, backgroundHint);
         if (w == bounds.width() && h == bounds.height() && dark == night && density == scale && preparedCardRadius == cardRadius) return;
         w = bounds.width();
         h = bounds.height();
@@ -75,7 +81,8 @@ public final class LagramReferenceGlass {
         if (cardRadius < 0 && Math.abs(w - h) > scale * 2) radius = Math.min(radius, 26f * scale);
         rect.set(0, 0, w, h);
         clip.rewind();
-        clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        if (asymmetric) clip.addRoundRect(rect, corners, Path.Direction.CW);
+        else clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
     }
 
     @RequiresApi(31)

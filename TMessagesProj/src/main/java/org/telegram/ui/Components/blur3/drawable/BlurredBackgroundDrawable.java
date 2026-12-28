@@ -1024,7 +1024,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private float referenceRadius() {
-        if (referenceCard || referencePanel) {
+        if (referenceCard || referencePanel || labRole == PearlV4.FIELD) {
             return boundProps.radii[0] > 0 ? boundProps.radii[0] : dpf2(26);
         }
         return 0f;
@@ -1200,7 +1200,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur()) {
                 if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
                 referenceGlass.setTheme(labTheme, 0);
-                referenceGlass.setCardRadius(referenceRadius());
+                referenceGlass.setShape(referenceRadius(), boundProps.radii);
                 boolean night = labTheme != null ? labTheme.isDark() : labDark;
                 try {
                     referenceGlass.record(boundProps.boundsWithPadding, dpf2(1), night, headerGlass, glassSource,
@@ -1346,7 +1346,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (!isM3EStyle && usesReferenceGlass()) {
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
             referenceGlass.setTheme(labTheme, 0);
-            referenceGlass.setCardRadius(referenceRadius());
+            referenceGlass.setShape(referenceRadius(), boundProps.radii);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
             Rect box = boundProps.boundsWithPadding;
             boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()

@@ -4,6 +4,8 @@ import android.content.res.AssetManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -73,9 +75,9 @@ public final class PearlV4 {
         if (missing) chips.put(key, chip);
     }
     private final Path pillPath = new Path();
-    private final Paint pillPaint = new Paint(Paint.DITHER_FLAG);
-    private final PearlAmbient.Glow idleGlow = new PearlAmbient.Glow();
-    private final PearlAmbient.Glow activeGlow = new PearlAmbient.Glow();
+    private final PorterDuffColorFilter pressLight = new PorterDuffColorFilter(0x14ffffff, PorterDuff.Mode.SRC_ATOP);
+    private final PorterDuffColorFilter pressDark = new PorterDuffColorFilter(0x14000000, PorterDuff.Mode.SRC_ATOP);
+    private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
 
     public int drawSegment(Canvas canvas, View host, RectF bounds, Theme.ResourcesProvider provider,
                            boolean dark, float progress, float opacity) {
@@ -122,32 +124,13 @@ public final class PearlV4 {
         } else {
             pillPath.addRoundRect(bounds, r, r, Path.Direction.CW);
         }
-        int save = canvas.save();
-        try {
-            canvas.clipPath(pillPath);
-            canvas.translate(bounds.left, bounds.top);
-            if (opacity < 1) canvas.saveLayerAlpha(0, 0, w, h, Math.round(255 * opacity));
-            int unit = canvas.save();
-            canvas.scale(w, h);
-            if (t < 1) {
-                pillPaint.setShader(palette.pillGradient(false));
-                pillPaint.setAlpha(255);
-                canvas.drawRect(0, 0, 1, 1, pillPaint);
-            }
-            if (t > 0) {
-                pillPaint.setShader(palette.pillGradient(true));
-                pillPaint.setAlpha(Math.round(255 * t));
-                canvas.drawRect(0, 0, 1, 1, pillPaint);
-            }
-            canvas.restoreToCount(unit);
-            idleGlow.draw(canvas, w, h, palette, Math.round(255 * (1 - t)));
-            activeGlow.draw(canvas, w, h, palette.selectedTop, Math.round(255 * t), .005f);
-            if (host != null && host.isPressed()) {
-                canvas.drawColor(ColorUtils.setAlphaComponent(ink, 20));
-            }
-        } finally {
-            canvas.restoreToCount(save);
+        pillPaint.setShader(palette.surface(t, bounds.left, bounds.top, w, h));
+        pillPaint.setAlpha(Math.round(255 * Math.min(1f, opacity)));
+        if (host != null && host.isPressed()) {
+            pillPaint.setColorFilter(ink == Color.WHITE ? pressLight : pressDark);
         }
+        canvas.drawPath(pillPath, pillPaint);
+        pillPaint.setColorFilter(null);
         return ink;
     }
 
@@ -395,7 +378,7 @@ public final class PearlV4 {
 
     public void drawLiquidSendBridge(Canvas canvas, RectF pillBody, float pillRadius,
                                      float circleCx, float circleCy, float circleR,
-                                     float kMeta, boolean night, float alpha) {
+                                     float kMeta, boolean night, float alpha, Theme.ResourcesProvider provider) {
         if (canvas == null || pillBody == null || pillBody.isEmpty() || alpha <= 0.001f || circleR < 1f) {
             return;
         }
@@ -410,9 +393,7 @@ public final class PearlV4 {
         if (!LagramConfig.isPearlV4DefaultStyle()) {
             return;
         }
-        final int veilColor = ColorUtils.setAlphaComponent(PearlAmbient.resolve(null, night).card, 148);
-        fillPaint.setColor(veilColor);
-        fillPaint.setAlpha(Math.round(Math.min(230, Color.alpha(veilColor) + 32) * clampedAlpha));
+        PearlAmbient palette = PearlAmbient.resolve(provider, night);
 
         tmpPath.rewind();
         tmpPath.addRoundRect(pillBody, cap, cap, Path.Direction.CW);
@@ -430,8 +411,10 @@ public final class PearlV4 {
             tmpPath.quadTo(midX, botY - pinch, leftX, botY);
             tmpPath.close();
         }
-        canvas.drawPath(tmpPath, fillPaint);
-
+        pillPaint.setShader(palette.surface(0, pillBody.left, pillBody.top,
+                Math.max(pillBody.right, circleCx + circleR) - pillBody.left, pillBody.height()));
+        pillPaint.setAlpha(Math.round(255 * clampedAlpha));
+        canvas.drawPath(tmpPath, pillPaint);
     }
 
     private static Path buildClipPath() {

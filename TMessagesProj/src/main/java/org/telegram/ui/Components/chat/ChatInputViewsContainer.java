@@ -582,7 +582,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     PearlV4.SHARED.drawLiquidSendBridge(
                             canvas, sendLiquidPillRect, dp(20),
                             circleCx, circleCy, circleR,
-                            kMeta, night, (alpha / 255f) * blend
+                            kMeta, night, (alpha / 255f) * blend, pillResourcesProvider
                     );
                 } else {
                     motion.draw(canvas, blurredBackgroundDrawable);

@@ -27,6 +27,7 @@ import org.telegram.messenger.LagramBubbleMetrics;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive;
+import org.telegram.ui.Components.blur3.drawable.PearlAmbient;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 import org.telegram.ui.lagram.LagramWallpaperBubbleBlur;
@@ -41,6 +42,50 @@ public class MessageDrawable extends Drawable {
     private final LagramBubbleGeometry bubbleGeometry = new LagramBubbleGeometry();
 
     private Shader gradientShader;
+    private PearlBubble pearlBubble;
+
+    // Keep the native tail, grouped corners and actual bubble bounds in a single fill.
+    private final class PearlBubble {
+        private final Paint fill = new Paint();
+        private final Matrix matrix = new Matrix();
+        private final RectF bounds = new RectF();
+        private PearlAmbient palette;
+        private int color, intensity, ink;
+        private Shader shader;
+
+        private int tint(int target, float amount) {
+            double minimum = Math.min(4.5, ColorUtils.calculateContrast(ink, color));
+            while (amount > .001f) {
+                int candidate = ColorUtils.blendARGB(color, target, amount);
+                if (ColorUtils.calculateContrast(ink, candidate) >= minimum) return candidate;
+                amount *= .5f;
+            }
+            return color;
+        }
+
+        void draw(Canvas canvas, Path path, Paint source, PearlAmbient colors, int text) {
+            path.computeBounds(bounds, true);
+            if (bounds.isEmpty()) return;
+            int base = source.getColor() | Color.BLACK;
+            if (palette != colors || color != base || ink != text || intensity != LagramConfig.pearlIntensity) {
+                palette = colors;
+                color = base;
+                ink = text;
+                intensity = LagramConfig.pearlIntensity;
+                int body = tint(colors.light, intensity * .0009f);
+                shader = new LinearGradient(0, 0, 0, 1,
+                        new int[]{tint(Color.WHITE, .23f), tint(Color.WHITE, .055f), body, tint(Color.BLACK, .045f)},
+                        new float[]{0, .05f, .18f, 1}, Shader.TileMode.CLAMP);
+            }
+            matrix.setScale(1, Math.min(bounds.height(), dp(64)));
+            matrix.postTranslate(0, bounds.top);
+            shader.setLocalMatrix(matrix);
+            fill.set(source);
+            fill.setAntiAlias(true);
+            fill.setShader(shader);
+            canvas.drawPath(path, fill);
+        }
+    }
     private int currentBackgroundWidth;
     private int currentBackgroundHeight;
     private int rawTopY;
@@ -778,7 +823,10 @@ public class MessageDrawable extends Drawable {
         boolean useGlass = LagramConfig.glassMessages && !renderingBackgroundCache;
         // The 40dp nine-patch seed compresses its fixed corners and outer padding
         // below this height. Short bubbles instead reuse their actual cached outline.
-        if (!useGlass && bounds.height() >= dp(40) && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        boolean usePearl = !useGlass && !renderingBackgroundCache && !isCompact()
+                && overrideColor == null && paintToUse == null && gradientShader == null
+                && paint.getStyle() == Paint.Style.FILL && LagramConfig.isPearlV4DefaultStyle();
+        if (!usePearl && !useGlass && bounds.height() >= dp(40) && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -800,6 +848,12 @@ public class MessageDrawable extends Drawable {
 
         final Drawable overrideWp = wallpaperOverride;
         wallpaperOverride = null;
+        if (usePearl) {
+            if (pearlBubble == null) pearlBubble = new PearlBubble();
+            pearlBubble.draw(canvas, path, p, PearlAmbient.resolve(resourcesProvider, isLocalDark()),
+                    getColor(isOut ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn));
+            return;
+        }
         boolean ios27Drawn = false;
         if (useGlass && paintToUse == null && overrideColor == null
                 && LagramConfig.glassMessagesStyle == LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {

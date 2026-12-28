@@ -332,7 +332,8 @@ public class FilterTabsView extends FrameLayout {
 
     // Selection and idle material share a single animated path owned by TabView.
     private boolean tabDrawsPill(int mode) {
-        if (mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL) {
+        if (mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
+                || mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE) {
             return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
         }
         return mode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE
@@ -553,7 +554,9 @@ public class FilterTabsView extends FrameLayout {
                 }
             }
             final int lagramIndMode = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
-            final boolean isLagramFilledPill = isLagramFilledPillIndicator(lagramIndMode);
+            final boolean pearlOutline = lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE
+                    && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+            final boolean isLagramFilledPill = pearlOutline || isLagramFilledPillIndicator(lagramIndMode);
             final float lagramActiveProgress;
             if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                 lagramActiveProgress = currentTab.id == id1 ? animatingIndicatorProgress : (1f - animatingIndicatorProgress);
@@ -567,7 +570,7 @@ public class FilterTabsView extends FrameLayout {
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final boolean isM3Active = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
             final boolean isPearlFolder = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-            final boolean pearlSolid = isPearlFolder && lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
+            final boolean pearlSolid = pearlOutline || isPearlFolder && lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL;
             final boolean isM3ConnectedFolder = tabDrawsPill(lagramIndMode);
             float centerShift = 0f;
             if (isM3ConnectedFolder && getMeasuredWidth() > dp(8) && getMeasuredHeight() > dp(10)) {
@@ -615,6 +618,16 @@ public class FilterTabsView extends FrameLayout {
                     } else {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
                                 canvas, this, rect, resourcesProvider, isDarkM3, lagramActiveProgress, 1f, radius);
+                        if (pearlOutline && lagramActiveProgress > 0) {
+                            float inset = dp(1.5f) * .5f;
+                            pearlOutlinePaint.setStyle(Paint.Style.STROKE);
+                            pearlOutlinePaint.setStrokeWidth(inset * 2);
+                            pearlOutlinePaint.setColor(org.telegram.ui.Components.blur3.drawable.PearlAmbient
+                                    .resolve(resourcesProvider, isDarkM3).pillInk(lagramActiveProgress));
+                            pearlOutlinePaint.setAlpha(Math.round(100 * lagramActiveProgress));
+                            rect.inset(inset, inset);
+                            canvas.drawRoundRect(rect, radius - inset, radius - inset, pearlOutlinePaint);
+                        }
                     }
                 } else {
                     counterPaint.setStyle(Paint.Style.FILL);
@@ -2186,6 +2199,7 @@ public class FilterTabsView extends FrameLayout {
         }
     }
 
+    private final Paint pearlOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint lagramGlassSheenPaint;
     private android.graphics.LinearGradient lagramGlassSheenShader;
     private int lagramGlassSheenHeight = -1;
@@ -2252,7 +2266,7 @@ public class FilterTabsView extends FrameLayout {
         final int indModeDraw = org.telegram.messenger.LagramConfig.effectiveFolderIndicator();
         final boolean drawSelectorBehind = child == listView && (isLagramFilledPillIndicator(indModeDraw) || indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE);
         if (child == listView) {
-            if (indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE) {
+            if (!tabDrawsPill(indModeDraw) && indModeDraw == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE) {
                 drawLagramInactivePills(canvas);
             }
             if (drawSelectorBehind && !tabDrawsPill(indModeDraw)) {

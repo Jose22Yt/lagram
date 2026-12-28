@@ -8,6 +8,7 @@ import org.robolectric.annotation.GraphicsMode;
 
 import androidx.core.graphics.ColorUtils;
 
+import org.telegram.messenger.LagramConfig;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -133,6 +134,35 @@ public class PearlAmbientTest {
                 }
             }
         } finally {
+            image.recycle();
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void selectedCrestSurvivesThemeAndIntensityChanges() {
+        int previous = LagramConfig.pearlIntensity;
+        Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        RectF bounds = new RectF(8, 8, 232, 88);
+        try {
+            for (int bg : new int[]{0xff131419, 0xfff5f3f0}) {
+                for (int accent : new int[]{Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
+                        Color.YELLOW, Color.MAGENTA, Color.CYAN, 0xff76cfff, 0xffbba5ff, 0xffb7e66c}) {
+                    PearlAmbient palette = PearlAmbient.palette(bg, accent, 35);
+                    for (int intensity : new int[]{0, 65, 100, 0}) {
+                        LagramConfig.pearlIntensity = intensity;
+                        image.eraseColor(Color.TRANSPARENT);
+                        PearlV4.SHARED.drawPill(canvas, null, bounds, palette, 1, 1, 40);
+                        assertEquals(0, Color.alpha(image.getPixel(10, 10)));
+                        int crest = image.getPixel(120, 8);
+                        int shoulder = image.getPixel(120, 20);
+                        assertTrue(ColorUtils.calculateLuminance(crest) > ColorUtils.calculateLuminance(shoulder));
+                        assertTrue(ColorUtils.calculateContrast(palette.onAccent, image.getPixel(120, 48)) >= 4.5);
+                    }
+                }
+            }
+        } finally {
+            LagramConfig.pearlIntensity = previous;
             image.recycle();
         }
     }
