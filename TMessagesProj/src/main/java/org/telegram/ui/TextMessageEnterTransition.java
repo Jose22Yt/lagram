@@ -749,7 +749,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                     Theme.chat_instantViewRectPaint.setColor(getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_outMenu : Theme.key_chat_inMenu));
                     canvas.drawCircle(x + dp(sz / 2), top + dp(2 + sz / 2), dp(sz / 2 - 1), Theme.chat_instantViewRectPaint);
                     messageView.replyTaskCheckbox.setColor(-1, currentMessageObject.isOutOwner() ? Theme.key_chat_outAudioSeekbarFill : Theme.key_chat_inAudioSeekbarFill, Theme.key_checkboxCheck);
-                    messageView.replyTaskCheckbox.setAlpha(progress);
+                    messageView.replyTaskCheckbox.setAlpha(org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(progress));
                     messageView.replyTaskCheckbox.draw(canvas);
                 }
                 if (messageView.isReplyTaskOrPollOption) {

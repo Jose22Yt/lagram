@@ -1,7 +1,6 @@
 package org.telegram.ui.Components.glass;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -266,9 +265,7 @@ public final class LagramBottomBarStyle {
         gd.setShape(GradientDrawable.RECTANGLE);
         gd.setCornerRadius(dp(heightDp / 2f));
         gd.setColor(palette.barBg);
-        if (!LagramConfig.isPearlV4DefaultStyle() && palette.barRim != 0) {
-            gd.setStroke(Math.max(1, dp(1)), palette.barRim);
-        }
+        // Borderless across Official/Mate and M3E; PearlV4 renders its own surface treatment.
         return marginPx > 0 ? new InsetDrawable(gd, marginPx, marginPx, marginPx, marginPx) : gd;
     }
 
@@ -282,9 +279,7 @@ public final class LagramBottomBarStyle {
             gd.setShape(GradientDrawable.OVAL);
         }
         gd.setColor(palette.orbBg);
-        if (!LagramConfig.isPearlV4DefaultStyle() && palette.orbRim != 0) {
-            gd.setStroke(Math.max(1, dp(1)), palette.orbRim);
-        }
+        // Borderless across Official/Mate and M3E; PearlV4 renders its own surface treatment.
         return gd;
     }
 
@@ -306,7 +301,10 @@ public final class LagramBottomBarStyle {
         final float midActiveR = innerR + dp(6);
 
         final float tl, tr, br, bl;
-        if (isFirst) {
+        if (isFirst && isLast) {
+            final float fullR = innerR + (outerPillR - innerR) * t;
+            tl = tr = br = bl = fullR;
+        } else if (isFirst) {
             final float leftR = innerR + (outerPillR - innerR) * t;
             tl = bl = leftR;
             tr = br = innerR;
@@ -325,7 +323,6 @@ public final class LagramBottomBarStyle {
         radii[6] = radii[7] = bl;
 
         final int fillColor = ColorUtils.blendARGB(palette.segInactiveBg, palette.segActiveBg, t);
-        final int rimColor = ColorUtils.blendARGB(palette.segRim, palette.segActiveRim, t);
 
         path.rewind();
         path.addRoundRect(rect, radii, Path.Direction.CW);
@@ -334,14 +331,6 @@ public final class LagramBottomBarStyle {
         fillPaint.setStyle(Paint.Style.FILL);
         fillPaint.setColor(fillColor);
         canvas.drawPath(path, fillPaint);
-
-        if (Color.alpha(rimColor) > 0) {
-            final float strokeW = Math.max(1f, dpf2(1f));
-            strokePaint.setShader(null);
-            strokePaint.setStyle(Paint.Style.STROKE);
-            strokePaint.setStrokeWidth(strokeW);
-            strokePaint.setColor(rimColor);
-            canvas.drawPath(path, strokePaint);
-        }
+        // Borderless across Official/Mate and M3E; PearlV4 uses PearlV4.SHARED.drawConnected instead.
     }
 }

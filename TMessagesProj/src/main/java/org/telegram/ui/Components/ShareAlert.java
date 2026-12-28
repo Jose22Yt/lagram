@@ -888,7 +888,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     top = AndroidUtilities.lerp(top + systemInsets.top, -backgroundPaddingTop, pinAlpha = this.pinnedToTop.set(pinnedToTop));
                 }
 
-                if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final boolean isDarkM3 = resourcesProvider != null
                             ? resourcesProvider.isDark()
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
@@ -996,7 +996,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             public void draw(@NonNull Canvas canvas) {
                 // the sheet's rounded top starts above the header: cut the header's corners along the same curve
                 final android.graphics.Rect b = getBounds();
-                final boolean isM3 = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
+                final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
                 final float r = dp(isM3 ? 28 : 25);
                 final float sheetTop = Math.min(b.top, sheetBackgroundTop - frameLayout.getY());
                 paint.setColor(getThemedColor(Theme.key_dialogBackground));

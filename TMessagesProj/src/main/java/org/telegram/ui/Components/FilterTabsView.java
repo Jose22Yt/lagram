@@ -1809,6 +1809,8 @@ public class FilterTabsView extends FrameLayout {
 
     private int lastAppliedContainerMode = -1;
     private boolean lastAppliedGraphite;
+    private boolean lastAppliedContainerPearl;
+    private boolean lastAppliedContainerM3;
     private int lastAppliedContainerBgColor = 0;
     private int lastAppliedContainerAccent = 0;
     private boolean lastAppliedContainerDark = false;
@@ -1818,13 +1820,18 @@ public class FilterTabsView extends FrameLayout {
     public void applyLagramContainerStyle() {
         org.telegram.messenger.LagramConfig.ensureLoaded();
         final int mode = org.telegram.messenger.LagramConfig.folderTabsContainer;
-        final boolean glassOn = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() || org.telegram.messenger.LagramConfig.folderTabsGlassEnabled;
+        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
+        final boolean isM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
+        final boolean glassOn = isPearl || org.telegram.messenger.LagramConfig.folderTabsGlassEnabled;
         final boolean graphite = LagramGraphite.enabled();
-        final boolean isDark = graphite ? LagramGraphite.dark(resourcesProvider) : Theme.isCurrentThemeDark();
+        final boolean isDark = graphite ? LagramGraphite.dark(resourcesProvider)
+                : (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
         final int bgColor = graphite ? LagramGraphite.surface(isDark) : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final int accent = Theme.getColor(tabLineColorKey, resourcesProvider);
         if (mode == lastAppliedContainerMode
                 && graphite == lastAppliedGraphite
+                && isPearl == lastAppliedContainerPearl
+                && isM3 == lastAppliedContainerM3
                 && glassOn == lastAppliedContainerGlass
                 && isDark == lastAppliedContainerDark
                 && bgColor == lastAppliedContainerBgColor
@@ -1841,6 +1848,8 @@ public class FilterTabsView extends FrameLayout {
         }
         lastAppliedContainerMode = mode;
         lastAppliedGraphite = graphite;
+        lastAppliedContainerPearl = isPearl;
+        lastAppliedContainerM3 = isM3;
         lastAppliedContainerGlass = glassOn;
         lastAppliedContainerDark = isDark;
         lastAppliedContainerBgColor = bgColor;
@@ -1859,7 +1868,7 @@ public class FilterTabsView extends FrameLayout {
                 gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(ColorUtils.setAlphaComponent(accent, isDark ? 34 : 26));
-                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (!isM3 && !isPearl) {
                     gd.setStroke(dp(1), ColorUtils.setAlphaComponent(accent, isDark ? 72 : 56));
                 }
             }
@@ -1874,7 +1883,7 @@ public class FilterTabsView extends FrameLayout {
                 gd.setColor(LagramGraphite.surface(isDark));
             } else {
                 gd.setColor(glassOn ? ColorUtils.setAlphaComponent(bgColor, isDark ? 205 : 225) : bgColor);
-                if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (!isM3 && !isPearl) {
                     gd.setStroke(dp(1), isDark ? (glassOn ? 0x38FFFFFF : 0x1FFFFFFF) : (glassOn ? 0x26000000 : 0x18000000));
                 }
             }
@@ -2496,7 +2505,7 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.setAlpha((int) (glassFillAlpha * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
-                    if (glassOn) {
+                    if (glassOn && !org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
                         if (lagramGlassSheenPaint == null) {
                             lagramGlassSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                             lagramGlassSheenPaint.setStyle(Paint.Style.FILL);

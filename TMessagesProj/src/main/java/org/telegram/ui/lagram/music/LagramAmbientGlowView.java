@@ -63,13 +63,16 @@ public final class LagramAmbientGlowView extends View {
     private long lastTickMs = 0L;
 
     private static boolean isAmbientActive() {
-        return LagramConfig.isMusicAmbientLightEnabled() && LagramConfig.pearlIntensity > 0;
+        if (!LagramConfig.isMusicAmbientLightEnabled()) {
+            return false;
+        }
+        return currentSurfaceStyle() != 2 || LagramConfig.pearlIntensity > 0;
     }
 
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!attached || getVisibility() != VISIBLE) return;
+            if (!attached || !isShown()) return;
             if (!isAmbientActive() || LagramThermalController.isHot()) {
                 return;
             }
@@ -136,6 +139,14 @@ public final class LagramAmbientGlowView extends View {
         targetColors[1] = ColorUtils.blendARGB(accent, dark ? 0xFF1E293B : 0xFFE2E8F0, 0.45f);
         targetColors[2] = ColorUtils.blendARGB(accent, dark ? 0xFF0F172A : 0xFFF1F5F9, 0.65f);
         targetColors[3] = ColorUtils.blendARGB(accent, dark ? 0xFF312E81 : 0xFFCBD5E1, 0.50f);
+        final boolean animate = attached && isShown()
+                && isAmbientActive() && !LagramThermalController.isHot()
+                && org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive
+                        .getAnimationScale(getContext()) > .01f;
+        if (!animate) {
+            System.arraycopy(targetColors, 0, currentColors, 0, 4);
+            rebuildOrbShaders();
+        }
         scheduleTickIfNeeded();
         invalidate();
     }
@@ -223,7 +234,7 @@ public final class LagramAmbientGlowView extends View {
         );
     }
 
-    private int currentSurfaceStyle() {
+    private static int currentSurfaceStyle() {
         if (LagramConfig.isMaterialExpressiveEnabled()) return 1;
         if (LagramConfig.isPearlV4DefaultStyle()) return 2;
         return 0;
@@ -272,12 +283,13 @@ public final class LagramAmbientGlowView extends View {
         } else {
             alpha = dark ? 115 : 88;
         }
+        final PearlAmbient pearlPalette = style == 2 ? PearlAmbient.resolve(null, dark) : null;
         for (int i = 0; i < 4; i++) {
             int baseColor = currentColors[i];
             if (style == 2) {
                 baseColor = ColorUtils.blendARGB(baseColor, lastAccent,
                         LagramConfig.pearlTint * (i == 0 || i == 3 ? .008f : .004f));
-                baseColor = PearlAmbient.contrast(baseColor, PearlAmbient.resolve(null, dark).ink, 4.5);
+                baseColor = PearlAmbient.contrast(baseColor, pearlPalette.ink, 4.5);
             } else if (style == 1) {
                 baseColor = ColorUtils.blendARGB(baseColor, lastAccent, i == 0 || i == 3 ? 0.30f : 0.16f);
             }
@@ -294,7 +306,7 @@ public final class LagramAmbientGlowView extends View {
 
     private void scheduleTickIfNeeded() {
         removeCallbacks(tickRunnable);
-        if (attached && getVisibility() == VISIBLE
+        if (attached && isShown()
                 && isAmbientActive()
                 && !LagramThermalController.isHot()) {
             lastTickMs = SystemClock.uptimeMillis();
@@ -320,6 +332,16 @@ public final class LagramAmbientGlowView extends View {
         attached = false;
         removeCallbacks(tickRunnable);
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE && isShown()) {
+            scheduleTickIfNeeded();
+        } else if (visibility != VISIBLE) {
+            removeCallbacks(tickRunnable);
+        }
     }
 
     @Override

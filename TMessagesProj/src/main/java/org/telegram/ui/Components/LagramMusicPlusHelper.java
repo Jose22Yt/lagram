@@ -1828,8 +1828,11 @@ public final class LagramMusicPlusHelper {
 
             @Override
             public void setAlpha(int alpha) {
-                this.alpha = alpha;
-                invalidateSelf();
+                int clamped = Math.max(0, Math.min(255, alpha));
+                if (this.alpha != clamped) {
+                    this.alpha = clamped;
+                    invalidateSelf();
+                }
             }
 
             @Override
@@ -2001,7 +2004,7 @@ public final class LagramMusicPlusHelper {
             lyricsTrack = msg;
 
             final int gen = requestGeneration.incrementAndGet();
-            boolean isDark = Theme.isCurrentThemeDark();
+            boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             normalTextColor = LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? Color.WHITE : 0xFF121418);
             accentColor = ambientColor != 0
                     ? ColorUtils.blendARGB(ambientColor, isDark ? Color.WHITE : 0xFF000000, isDark ? 0.55f : 0.15f)

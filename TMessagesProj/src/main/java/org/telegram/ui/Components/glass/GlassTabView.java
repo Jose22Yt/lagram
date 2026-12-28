@@ -153,12 +153,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private float lastIconCenterY = -1f;
     private int lastAppliedIconColor = 0;
     private boolean hasAppliedIconColor;
+    private PorterDuffColorFilter cachedIconColorFilter;
+    private int cachedIconFilterColor;
+    private boolean hasCachedIconFilter;
     private final Paint lagramPillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lagramPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.Path m3ConnectedPath = new android.graphics.Path();
     private boolean m3CachedIsFirst = true;
     private boolean m3CachedIsLast = true;
-    private int m3CachedParentCount = -1;
     private float m3CachedWidth = -1f;
     private final float[] m3ConnectedRadii = new float[8];
     private LinearGradient cachedPillGradient;
@@ -492,6 +494,25 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    private void updateSegmentedEdgeFlags() {
+        if (!(getParent() instanceof android.view.ViewGroup)) {
+            return;
+        }
+        final android.view.ViewGroup p = (android.view.ViewGroup) getParent();
+        final int childCount = p.getChildCount();
+        int firstIdx = -1, lastIdx = -1, selfIdx = -1;
+        for (int i = 0; i < childCount; i++) {
+            final View c = p.getChildAt(i);
+            if (c.getVisibility() == VISIBLE) {
+                if (firstIdx == -1) firstIdx = i;
+                lastIdx = i;
+            }
+            if (c == this) selfIdx = i;
+        }
+        m3CachedIsFirst = (selfIdx != -1 && selfIdx == firstIdx);
+        m3CachedIsLast = (selfIdx != -1 && selfIdx == lastIdx);
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
@@ -515,24 +536,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 boolean segmented = LagramBottomBarStyle.isSegmentedSquircle();
                 if (segmented) {
-                    if (getParent() instanceof android.view.ViewGroup) {
-                        android.view.ViewGroup p = (android.view.ViewGroup) getParent();
-                        final int childCount = p.getChildCount();
-                        if (childCount != m3CachedParentCount) {
-                            m3CachedParentCount = childCount;
-                            int firstIdx = -1, lastIdx = -1, selfIdx = -1;
-                            for (int i = 0; i < childCount; i++) {
-                                View c = p.getChildAt(i);
-                                if (c.getVisibility() == VISIBLE) {
-                                    if (firstIdx == -1) firstIdx = i;
-                                    lastIdx = i;
-                                }
-                                if (c == this) selfIdx = i;
-                            }
-                            m3CachedIsFirst = (selfIdx == firstIdx);
-                            m3CachedIsLast = (selfIdx == lastIdx);
-                        }
-                    }
+                    updateSegmentedEdgeFlags();
                     final boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
                     float gapX = dp(LagramConfig.mainTabsItemGapDp) * .5f;
                     float gapY = dpf2(3f);
@@ -550,26 +554,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                             1f, tabAlpha * clampedSel, 0);
                 }
             } else if (LagramBottomBarStyle.isSegmentedSquircle()) {
-                if (getParent() instanceof android.view.ViewGroup) {
-                    android.view.ViewGroup p = (android.view.ViewGroup) getParent();
-                    final int childCount = p.getChildCount();
-                    if (childCount != m3CachedParentCount) {
-                        m3CachedParentCount = childCount;
-                        int firstIdx = -1, lastIdx = -1, selfIdx = -1;
-                        for (int i = 0; i < childCount; i++) {
-                            View c = p.getChildAt(i);
-                            if (c.getVisibility() == VISIBLE) {
-                                if (firstIdx == -1) firstIdx = i;
-                                lastIdx = i;
-                            }
-                            if (c == this) selfIdx = i;
-                        }
-                        m3CachedIsFirst = (selfIdx == firstIdx);
-                        m3CachedIsLast = (selfIdx == lastIdx);
-                    }
-                }
-                final boolean isFirst = m3CachedIsFirst;
-                final boolean isLast = m3CachedIsLast;
+                updateSegmentedEdgeFlags();
+                final boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                final boolean isFirst = rtl ? m3CachedIsLast : m3CachedIsFirst;
+                final boolean isLast = rtl ? m3CachedIsFirst : m3CachedIsLast;
                 final float gapX = dp(LagramConfig.mainTabsItemGapDp) * 0.5f;
                 final float gapY = dpf2(3f);
                 tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
@@ -597,7 +585,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 float gap = dpf2(LagramConfig.mainTabsItemGapDp * .5f);
-                tmpRectF.set(gap, dpf2(3), viewWidth - gap, getHeight() - dpf2(3));
+                float gapY = dpf2(3);
+                tmpRectF.set(gap, gapY, Math.max(gap + 1f, viewWidth - gap), Math.max(gapY + 1f, getHeight() - gapY));
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
                         canvas, this, tmpRectF, resourcesProvider, isDark, clampedSel, attachScale,
                         pearlLeft, pearlRight, dpf2(LagramConfig.mainTabsInnerCornerDp));
@@ -884,12 +873,16 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (!hasAppliedIconColor || lastAppliedIconColor != color) {
             lastAppliedIconColor = color;
             hasAppliedIconColor = true;
-            final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
+            if (!hasCachedIconFilter || cachedIconFilterColor != color || cachedIconColorFilter == null) {
+                cachedIconFilterColor = color;
+                hasCachedIconFilter = true;
+                cachedIconColorFilter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
+            }
             if (backupImageView != null && needUpdateBackupViewColor) {
-                backupImageView.setColorFilter(filter);
+                backupImageView.setColorFilter(cachedIconColorFilter);
                 backupImageView.invalidate();
             }
-            imageView.setColorFilter(filter);
+            imageView.setColorFilter(cachedIconColorFilter);
         }
         textView.setTextColor(colorText);
     }

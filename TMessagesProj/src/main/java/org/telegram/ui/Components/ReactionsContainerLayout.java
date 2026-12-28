@@ -737,7 +737,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             if (type == TYPE_STORY || delegate.drawBackground()) {
                 delegate.drawRoundRect(canvas, rect, radius, getX(), getY(), 255, false);
             } else {
-                if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final boolean isDarkM3 = resourcesProvider != null
                             ? resourcesProvider.isDark()
                             : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

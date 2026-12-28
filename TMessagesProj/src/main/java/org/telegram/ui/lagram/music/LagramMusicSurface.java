@@ -30,7 +30,7 @@ public final class LagramMusicSurface extends Drawable {
 
     private final int mode;
     private boolean dark;
-    private boolean pearlV4;
+    private int surfaceMode = -1;
     private int accentColor = 0xFF60A5FA;
     private boolean active;
     private boolean focused;
@@ -48,13 +48,20 @@ public final class LagramMusicSurface extends Drawable {
         pressPaint.setStyle(Paint.Style.FILL);
     }
 
+    private static int currentSurfaceMode() {
+        if (LagramGraphite.enabled()) return 0;
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return 2;
+        return 1;
+    }
+
     public void setStyle(boolean dark, boolean pearlV4, int accentColor) {
         int opaqueAccent = accentColor | 0xFF000000;
-        if (this.dark == dark && this.pearlV4 == pearlV4 && this.accentColor == opaqueAccent) {
+        int nextSurfaceMode = currentSurfaceMode();
+        if (this.dark == dark && this.surfaceMode == nextSurfaceMode && this.accentColor == opaqueAccent) {
             return;
         }
         this.dark = dark;
-        this.pearlV4 = pearlV4;
+        this.surfaceMode = nextSurfaceMode;
         this.accentColor = opaqueAccent;
         invalidateSelf();
     }
@@ -117,7 +124,7 @@ public final class LagramMusicSurface extends Drawable {
 
     int contentColor(int pearlColor) {
         if (LagramGraphite.enabled()) return LagramGraphite.ink(dark);
-        if (pearlV4) return pearlPalette().pillInk(pearlSelection());
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return pearlPalette().pillInk(pearlSelection());
         if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) return pearlColor;
         LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;
         if (mode == MODE_FLOATING_PILL || (mode == MODE_SEARCH_PILL && !active)) {
@@ -134,13 +141,14 @@ public final class LagramMusicSurface extends Drawable {
         if (b.isEmpty() || effAlpha == 0) return;
         body.set(b);
         float r = Math.min(body.width(), body.height()) * 0.5f;
+        final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
 
         if (LagramGraphite.enabled()) {
             fillPaint.setColor(active || focused || pressed
                     ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
             fillPaint.setAlpha(effAlpha);
             canvas.drawRoundRect(body, r, r, fillPaint);
-        } else if (pearlV4) {
+        } else if (isPearl) {
             android.view.View host = getCallback() instanceof android.view.View ? (android.view.View) getCallback() : null;
             PearlV4.SHARED.drawPill(canvas, host, body, pearlPalette(), pearlSelection(), effAlpha / 255f, r);
         } else {
@@ -162,7 +170,7 @@ public final class LagramMusicSurface extends Drawable {
             }
         }
 
-        if (pressed && !pearlV4) {
+        if (pressed && !isPearl && !LagramGraphite.enabled()) {
             int pCol = contentColor(dark ? Color.WHITE : Color.BLACK);
             pressPaint.setColor(ColorUtils.setAlphaComponent(pCol, (dark ? 30 : 20) * effAlpha / 255));
             canvas.drawRoundRect(body, r, r, pressPaint);

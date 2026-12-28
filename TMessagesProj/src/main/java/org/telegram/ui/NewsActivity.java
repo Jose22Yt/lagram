@@ -16,7 +16,6 @@ import android.graphics.Shader;
 import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.style.ClickableSpan;
 import android.text.style.URLSpan;

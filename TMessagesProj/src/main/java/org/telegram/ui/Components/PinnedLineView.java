@@ -73,7 +73,7 @@ public class PinnedLineView extends View {
     }
 
     public void updateColors() {
-        if (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled) {
+        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             final boolean isDarkM3 = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();

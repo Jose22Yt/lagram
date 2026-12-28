@@ -319,8 +319,11 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             if (scale != 1f) {
                 c.save();
                 c.scale(scale, scale, (left + right) * .5f, (top + bottom) * .5f);
-                float light = (1f - scale) * LagramConfig.pearlIntensity * .04f;
-                rowCardColor = ColorUtils.blendARGB(rowCardColor, accent, light);
+                if (LagramConfig.isPearlV4DefaultStyle()) {
+                    float rawLight = (1f - scale) * LagramConfig.pearlIntensity * .04f;
+                    float light = rawLight > 0f ? Math.min(1f, rawLight) : 0f;
+                    rowCardColor = ColorUtils.blendARGB(rowCardColor, accent, light);
+                }
             }
             drawCardPath(c, left, top, right, bottom, topR, bottomR, rowCardColor, child.getAlpha(),
                     cardPaint, cardPath, cardRect, radii);

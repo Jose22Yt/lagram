@@ -1616,7 +1616,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
         if (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
-            final boolean isDark = Theme.isCurrentThemeDark();
+            final boolean isDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
             final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourceProvider);
             final org.telegram.ui.Components.glass.LagramBottomBarStyle.Palette pal =
                     org.telegram.ui.Components.glass.LagramBottomBarStyle.resolvePalette(
@@ -1641,7 +1641,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            final boolean isDarkM3 = Theme.isCurrentThemeDark();
+            final boolean isDarkM3 = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final int m3Bg = m3.surfaceContainerHigh(isDarkM3);
@@ -1680,7 +1680,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateSearchOrbBackground();
             return;
         }
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
         final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
         final int solidStroke = 0;
         if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsStrokeColor != solidStroke || lastSolidTabsDark != isDark) {
@@ -1705,7 +1705,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         org.telegram.messenger.LagramConfig.ensureLoaded();
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
         final int iconColor;
         if (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()) {
             final int accent = Theme.getColor(Theme.key_glass_tabSelected, resourceProvider);
@@ -1807,7 +1807,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean pillAccentTint = org.telegram.messenger.LagramConfig.mainTabsPillAccentTint;
         final boolean showSearchOrb = org.telegram.messenger.LagramConfig.mainTabsSearchOrb;
         final boolean searchOrbLeft = org.telegram.messenger.LagramConfig.mainTabsSearchOrbLeft;
-        final boolean isDark = Theme.isCurrentThemeDark();
+        final boolean isDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
 
         final int baseConfigHash = (showContacts ? 1 : 0)
                 | (showCalls ? 2 : 0)
@@ -1825,7 +1825,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 | (labelMode << 13)
                 | (widthMode << 16)
                 | (pillStyle << 19)
-                | (org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled ? (1 << 23) : 0)
+                | (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() ? (1 << 23) : 0)
                 | (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() ? (1 << 24) : 0)
                 | (showMusic ? (1 << 25) : 0)
                 | (musicTabShown ? (1 << 26) : 0)
