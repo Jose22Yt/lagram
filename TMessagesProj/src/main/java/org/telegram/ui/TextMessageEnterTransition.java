@@ -252,17 +252,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         int normalLinesCount = 0;
         int rtlLinesCount = 0;
 
-        final int resolvedOutTextColor;
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                && !org.telegram.messenger.LagramConfig.glassMessages
-                && !messageView.isCompactMode()) {
-            final boolean m3eDark = resourcesProvider != null
-                    ? resourcesProvider.isDark()
-                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            resolvedOutTextColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3OutBubble(m3eDark);
-        } else {
-            resolvedOutTextColor = getThemedColor(Theme.key_chat_messageTextOut);
-        }
+        final int resolvedOutTextColor = getThemedColor(Theme.key_chat_messageTextOut);
         if (Math.abs(ColorUtils.calculateLuminance(resolvedOutTextColor) - ColorUtils.calculateLuminance(getThemedColor(Theme.key_chat_messagePanelText))) > 0.2f) {
             crossfade = true;
             changeColor = true;

@@ -341,7 +341,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     LagramConfig.mainTabsDockStyle, LagramConfig.mainTabsDockPalette, accentColor, isDark);
             if (LagramConfig.isPearlV4DefaultStyle()) {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
-                        canvas, host, rect, LagramBottomBarStyle.pearl(pal), 1f, a, radius);
+                        canvas, host, rect, PearlAmbient.resolve(provider, isDark), 1f, a, radius);
                 return;
             }
             fillPaint.setShader(null);
@@ -355,9 +355,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         if (LagramConfig.isPearlV4DefaultStyle()) {
-            boolean active = pillStyle != LagramConfig.MAIN_TABS_PILL_GLASS;
+            // Preserve stored style IDs. Each variant uses the same neutral material.
+            float pearlRadius = pillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE ? Math.min(radius, dp(9)) : radius;
+            // Only the bounds change between a compact chip and a full capsule.
+            float inset = pillStyle == LagramConfig.MAIN_TABS_PILL_CHIP ? Math.min(dp(2), radius * .12f) : 0f;
+            rect.inset(inset, inset);
             org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
-                    canvas, host, rect, provider, isDark, active ? 1f : 0f, a, radius);
+                    canvas, host, rect, provider, isDark, 1f, a, pearlRadius);
+            rect.inset(-inset, -inset);
             return;
         }
         final boolean material = LagramConfig.isMaterialExpressiveEnabled();
@@ -551,8 +556,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final boolean isLagramCustomDock = lagramCustomStyle && LagramBottomBarStyle.isCustomDockActive();
         final boolean isM3Connected = !isLagramCustomDock && lagramCustomStyle
                 && lagramPillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE
-                && (LagramConfig.isMaterialExpressiveEnabled()
-                    || LagramConfig.usesConnectedPearlTabs(lagramPillStyle, lagramLabelMode));
+                && LagramConfig.usesConnectedPearlTabs(lagramPillStyle, lagramLabelMode);
         if (isLagramCustomDock) {
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
@@ -569,7 +573,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     float gapY = dpf2(0f);
                     tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
-                            canvas, this, tmpRectF, LagramBottomBarStyle.pearl(pal), clampedSel, tabAlpha,
+                            canvas, this, tmpRectF, PearlAmbient.resolve(resourcesProvider, isDark), clampedSel, tabAlpha,
                             rtl ? m3CachedIsLast : m3CachedIsFirst, rtl ? m3CachedIsFirst : m3CachedIsLast,
                             Math.max(1, dp(LagramConfig.mainTabsInnerCornerDp)));
                 } else if (!skipDrawSelector && clampedSel > 0f) {
@@ -577,7 +581,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     float gapY = dpf2(3.5f);
                     tmpRectF.set(gapX, gapY, Math.max(gapX + 1f, viewWidth - gapX), Math.max(gapY + 1f, getHeight() - gapY));
                     org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPill(
-                            canvas, this, tmpRectF, LagramBottomBarStyle.pearl(pal),
+                            canvas, this, tmpRectF, PearlAmbient.resolve(resourcesProvider, isDark),
                             1f, tabAlpha * clampedSel, 0);
                 }
             } else if (LagramBottomBarStyle.isSegmentedSquircle()) {
@@ -844,7 +848,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final int idleInk = LagramBottomBarStyle.isSegmentedSquircle() ? pal.segInactiveInk : pal.tabInactiveInk;
             final int activeInk = LagramBottomBarStyle.isSegmentedSquircle() ? pal.segActiveInk : pal.pillActiveInk;
             if (LagramConfig.isPearlV4DefaultStyle()) {
-                PearlAmbient palette = LagramBottomBarStyle.pearl(pal);
+                PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
                 color = LagramBottomBarStyle.isSegmentedSquircle() ? palette.pillInk(sel)
                         : (sel >= .5f ? palette.pillInk(sel) : idleInk);
             } else {
@@ -863,8 +867,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
-            color = lagramPillStyle != LagramConfig.MAIN_TABS_PILL_GLASS
-                    ? palette.pillInk(sel) : palette.ink;
+            color = palette.pillInk(sel);
             colorText = color;
         } else if (isM3) {
             final boolean isDark = resourcesProvider != null

@@ -193,4 +193,34 @@ public class LagramSingleLineBubbleTest {
             }
         }
     }
+
+    @Test public void expressiveGeometryPreservesLocalThemeAcrossSelectionsAndThemeSwitches() {
+        AndroidUtilities.density = 1;
+        LagramConfig.glassMessages = false;
+        final int[] local = {0xff803456};
+        Theme.ResourcesProvider provider = new Theme.ResourcesProvider() {
+            @Override public int getColor(int key) { return local[0]; }
+            @Override public int getCurrentColor(int key) { return 0; }
+            @Override public boolean isCompactMode() { return false; }
+        };
+        Bitmap image = Bitmap.createBitmap(180, 80, Bitmap.Config.ARGB_8888);
+        try {
+            Canvas canvas = new Canvas(image);
+            for (boolean outgoing : new boolean[]{false, true}) {
+                for (boolean selected : new boolean[]{false, true}) {
+                    MessageDrawable bubble = new MessageDrawable(MessageDrawable.TYPE_TEXT, outgoing, selected, provider);
+                    bubble.setBounds(0, 0, 180, 80);
+                    for (int color : new int[]{0xff803456, 0xff8ad1db, 0xff172535}) {
+                        local[0] = color;
+                        image.eraseColor(Color.TRANSPARENT);
+                        bubble.setTop(0, 180, 80, false, false);
+                        bubble.draw(canvas);
+                        assertEquals(color, image.getPixel(90, 40));
+                    }
+                }
+            }
+        } finally {
+            image.recycle();
+        }
+    }
 }

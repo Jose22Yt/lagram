@@ -48,7 +48,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public void getScrimOcclusions(Utilities.Callback<Path> shapes) {
-        if (getBackground() instanceof BlurredBackgroundDrawable) shapes.run(((BlurredBackgroundDrawable) getBackground()).getPath());
+        if (getBackground() instanceof BlurredBackgroundDrawable && !((BlurredBackgroundDrawable) getBackground()).isSegmentSource()) shapes.run(((BlurredBackgroundDrawable) getBackground()).getPath());
     }
 
 

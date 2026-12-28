@@ -14271,9 +14271,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     Theme.chat_msgGameTextPaint.linkColor =
                     Theme.chat_replyTextPaint.linkColor =
                     Theme.chat_quoteTextPaint.linkColor =
-                    Theme.chat_msgTextPaint.linkColor = isM3eBubbleSurfaceActive()
-                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(isM3eLocalDark(), currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
-                            : (currentMessageObject.isOutOwner() ? Theme.getColor(Theme.key_chat_messageLinkOut, resourcesProvider) : quoteLine.getColor());
+                    Theme.chat_msgTextPaint.linkColor = (currentMessageObject.isOutOwner() ? Theme.getColor(Theme.key_chat_messageLinkOut, resourcesProvider) : quoteLine.getColor());
 
                     if (block.quoteCollapse && block.height > block.collapsedHeight) {
                         collapsed = block.collapsed(transitionParams);
@@ -14305,9 +14303,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     Theme.chat_msgGameTextPaint.linkColor =
                     Theme.chat_replyTextPaint.linkColor =
                     Theme.chat_quoteTextPaint.linkColor =
-                    Theme.chat_msgTextPaint.linkColor = isM3eBubbleSurfaceActive()
-                            ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(isM3eLocalDark(), currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
-                            : getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_messageLinkOut : Theme.key_chat_messageLinkIn);
+                    Theme.chat_msgTextPaint.linkColor = getThemedColor(currentMessageObject.isOutOwner() ? Theme.key_chat_messageLinkOut : Theme.key_chat_messageLinkIn);
 
                     if (block.code && block.compactCode) {
                         canvas.save();
@@ -15965,9 +15961,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private int getSelectionOverlayColor() {
-        if (isM3eBubbleSurfaceActive()) {
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3BubbleSelected(isM3eLocalDark());
-        }
         if (resourcesProvider == null) {
             return 0;
         }
@@ -17499,41 +17492,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private Paint selectionOverlayPaint;
-    private PorterDuffColorFilter m3eCheckFilter;
-    private int m3eCheckFilterColor;
-
-    private boolean isM3eBubbleSurfaceActive() {
-        return org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
-                && !org.telegram.messenger.LagramConfig.glassMessages
-                && !isCompactMode()
-                && currentMessageObject != null
-                && !currentMessageObject.shouldDrawWithoutBackground();
-    }
-
-    private boolean isM3eLocalDark() {
-        return resourcesProvider != null
-                ? resourcesProvider.isDark()
-                : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-    }
-
-    private PorterDuffColorFilter getM3eCheckFilter(int color) {
-        if (m3eCheckFilter == null || m3eCheckFilterColor != color) {
-            m3eCheckFilterColor = color;
-            m3eCheckFilter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
-        }
-        return m3eCheckFilter;
-    }
-
     public void setupTextColors() {
-        final boolean m3eActive = isM3eBubbleSurfaceActive();
-        final boolean m3eDark = m3eActive && isM3eLocalDark();
         if (currentMessageObject.isOutOwner()) {
-            final int msgColor = m3eActive
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3OutBubble(m3eDark)
-                    : getThemedColor(Theme.key_chat_messageTextOut);
-            final int linkCol = m3eActive
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(m3eDark, currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
-                    : getThemedColor(Theme.key_chat_messageLinkOut);
+            final int msgColor = getThemedColor(Theme.key_chat_messageTextOut);
+            final int linkCol = getThemedColor(Theme.key_chat_messageLinkOut);
             Theme.chat_msgTextPaint.setColor(msgColor);
             Theme.chat_msgGameTextPaint.setColor(msgColor);
             Theme.chat_msgTextCodePaint.setColor(msgColor);
@@ -17547,12 +17509,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             Theme.chat_msgTextCode2Paint.linkColor =
             Theme.chat_msgTextCode3Paint.linkColor = linkCol;
         } else {
-            final int msgColor = m3eActive
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3InBubble(m3eDark)
-                    : getThemedColor(Theme.key_chat_messageTextIn);
-            final int linkCol = m3eActive
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.bubbleLink(m3eDark, currentMessageObject.isOutOwner(), shouldDrawSelectionOverlay())
-                    : getThemedColor(Theme.key_chat_messageLinkIn);
+            final int msgColor = getThemedColor(Theme.key_chat_messageTextIn);
+            final int linkCol = getThemedColor(Theme.key_chat_messageLinkIn);
             Theme.chat_msgTextPaint.setColor(msgColor);
             Theme.chat_msgGameTextPaint.setColor(msgColor);
             Theme.chat_msgTextCodePaint.setColor(msgColor);
@@ -17608,10 +17566,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else {
                     Theme.chat_timePaint.setColor(getThemedColor(Theme.key_chat_mediaTimeText));
                 }
-            } else if (m3eActive) {
-                Theme.chat_timePaint.setColor(currentMessageObject.isOutOwner()
-                        ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(m3eDark)
-                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3InBubbleMeta(m3eDark));
             } else {
                 if (currentMessageObject.isOutOwner()) {
                     Theme.chat_timePaint.setColor(getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_outTimeSelectedText : Theme.key_chat_outTimeText));
@@ -18448,9 +18402,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (org.telegram.messenger.LagramConfig.glassMessagesStyle == org.telegram.messenger.LagramConfig.BUBBLE_GLASS_STYLE_IOS27_WALLPAPER) {
                 return canDrawBackgroundInParent && currentMessageObject != null && currentMessagesGroup == null;
             }
-            return false;
-        }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
             return false;
         }
         if (canDrawBackgroundInParent && currentMessageObject != null && currentMessageObject.isOutOwner()) {
@@ -20335,15 +20286,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         Theme.chat_replyTextPaint.linkColor = Theme.chat_replyTextPaint.getColor();
                     } else {
                         float blendPressed = replyPressedT;
-                        final boolean m3eReplyOut = isM3eBubbleSurfaceActive();
-                        final boolean m3eReplyOutDark = m3eReplyOut && isM3eLocalDark();
-                        int color = m3eReplyOut
-                                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3OutBubble(m3eReplyOutDark)
-                                : getThemedColor(Theme.key_chat_outReplyMessageText);
+                        int color = getThemedColor(Theme.key_chat_outReplyMessageText);
                         if (!currentMessageObject.forceAvatar && !(currentMessageObject.hasValidReplyMessageObject() && (currentMessageObject.replyMessageObject.contentType != 1 && currentMessageObject.replyMessageObject.type == MessageObject.TYPE_TEXT || !TextUtils.isEmpty(currentMessageObject.replyMessageObject.caption)) && !(MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaGame || MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaInvoice || MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaPoll) || hasReplyQuote)) {
-                            color = m3eReplyOut
-                                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(m3eReplyOutDark)
-                                    : getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_outReplyMediaMessageSelectedText : Theme.key_chat_outReplyMediaMessageText);
+                            color = getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_outReplyMediaMessageSelectedText : Theme.key_chat_outReplyMediaMessageText);
                             blendPressed = .6f + (blendPressed * .4f);
                         }
                         Theme.chat_replyTextPaint.setColor(ColorUtils.blendARGB(color, Theme.adaptHue(color, Theme.chat_replyNamePaint.getColor()), blendPressed));
@@ -20355,15 +20300,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         Theme.chat_replyTextPaint.linkColor = Theme.chat_replyTextPaint.getColor();
                     } else {
                         float blendPressed = replyPressedT;
-                        final boolean m3eReplyIn = isM3eBubbleSurfaceActive();
-                        final boolean m3eReplyInDark = m3eReplyIn && isM3eLocalDark();
-                        int color = m3eReplyIn
-                                ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3InBubble(m3eReplyInDark)
-                                : getThemedColor(Theme.key_chat_inReplyMessageText);
+                        int color = getThemedColor(Theme.key_chat_inReplyMessageText);
                         if (!currentMessageObject.forceAvatar && !(currentMessageObject.hasValidReplyMessageObject() && (currentMessageObject.replyMessageObject.contentType != 1 && currentMessageObject.replyMessageObject.type == MessageObject.TYPE_TEXT || !TextUtils.isEmpty(currentMessageObject.replyMessageObject.caption)) && !(MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaGame || MessageObject.getMedia(currentMessageObject.replyMessageObject.messageOwner) instanceof TLRPC.TL_messageMediaInvoice) || hasReplyQuote)) {
-                            color = m3eReplyIn
-                                    ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3InBubbleMeta(m3eReplyInDark)
-                                    : getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_inReplyMediaMessageSelectedText : Theme.key_chat_inReplyMediaMessageText);
+                            color = getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_inReplyMediaMessageSelectedText : Theme.key_chat_inReplyMediaMessageText);
                             blendPressed = .6f + (blendPressed * .4f);
                         }
                         Theme.chat_replyTextPaint.setColor(ColorUtils.blendARGB(color, Theme.adaptHue(color, Theme.chat_replyNamePaint.getColor()), blendPressed));
@@ -21945,11 +21884,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else {
                     Theme.chat_timePaint.setColor(getThemedColor(Theme.key_chat_mediaTimeText));
                 }
-            } else if (isM3eBubbleSurfaceActive()) {
-                final boolean m3eDark = isM3eLocalDark();
-                Theme.chat_timePaint.setColor(currentMessageObject.isOutOwner()
-                        ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(m3eDark)
-                        : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3InBubbleMeta(m3eDark));
             } else {
                 if (currentMessageObject.isOutOwner()) {
                     Theme.chat_timePaint.setColor(getThemedColor(drawSelectionBackground ? Theme.key_chat_outTimeSelectedText : Theme.key_chat_outTimeText));
@@ -22765,9 +22699,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     drawable.setAlpha((int) (255 * alpha));
                 }
             } else {
-                color = isM3eBubbleSurfaceActive()
-                        ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(isM3eLocalDark())
-                        : getThemedColor(Theme.key_chat_outSentClock);
+                color = getThemedColor(Theme.key_chat_outSentClock);
                 setDrawableBounds(drawable, layoutWidth - dp(18.5f) - drawable.getIntrinsicWidth(), layoutHeight - dp(8.5f) - drawable.getIntrinsicHeight() + timeYOffset);
                 drawable.setAlpha((int) (255 * alpha));
             }
@@ -22840,10 +22772,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     drawable = getThemedDrawable(drawSelectionBackground ? Theme.key_drawable_msgOutCheckSelected : Theme.key_drawable_msgOutCheck);
                     setDrawableBounds(drawable, layoutWidth - dp(18.5f) - drawable.getIntrinsicWidth() + offsetX, layoutHeight - dp(pinnedBottom || pinnedTop ? 9 : 8) - drawable.getIntrinsicHeight() + timeYOffset);
                 }
-                final android.graphics.ColorFilter prevCheck2Filter = isM3eBubbleSurfaceActive() ? drawable.getColorFilter() : null;
-                if (isM3eBubbleSurfaceActive()) {
-                    drawable.setColorFilter(getM3eCheckFilter(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(isM3eLocalDark())));
-                }
                 drawable.setAlpha((int) (255 * alpha));
                 if (useScale) {
                     canvas.save();
@@ -22855,9 +22783,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 if (moveCheck) {
                     canvas.restore();
-                }
-                if (isM3eBubbleSurfaceActive()) {
-                    drawable.setColorFilter(prevCheck2Filter);
                 }
                 drawable.setAlpha(255);
             }
@@ -22879,10 +22804,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 Drawable drawable = getThemedDrawable(drawSelectionBackground ? Theme.key_drawable_msgOutHalfCheckSelected : Theme.key_drawable_msgOutHalfCheck);
                 setDrawableBounds(drawable, layoutWidth - dp(18) - drawable.getIntrinsicWidth(), layoutHeight - dp(pinnedBottom || pinnedTop ? 9 : 8) - drawable.getIntrinsicHeight() + timeYOffset);
-                final android.graphics.ColorFilter prevCheck1Filter = isM3eBubbleSurfaceActive() ? drawable.getColorFilter() : null;
-                if (isM3eBubbleSurfaceActive()) {
-                    drawable.setColorFilter(getM3eCheckFilter(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3OutBubbleMeta(isM3eLocalDark())));
-                }
                 drawable.setAlpha((int) (255 * alpha));
                 if (useScale || moveCheck) {
                     canvas.save();
@@ -22891,9 +22812,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 drawable.draw(canvas);
                 if (useScale || moveCheck) {
                     canvas.restore();
-                }
-                if (isM3eBubbleSurfaceActive()) {
-                    drawable.setColorFilter(prevCheck1Filter);
                 }
                 drawable.setAlpha(255);
             }

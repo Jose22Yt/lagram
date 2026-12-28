@@ -210,10 +210,8 @@ public final class LagramReferenceGlass {
     }
 
     private void drawSkin(Canvas canvas, int alpha, float extraTint) {
-        float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
-        float amt = Math.min(0.50f, baseTint + extraTint);
-        float radius = cardRadius > 0f ? Math.min(Math.min(w, h) * 0.5f, cardRadius) : Math.min(w, h) * 0.5f;
-        drawSdf(canvas, rect, radius, dark, palette.accent, amt, alpha, skin);
+        // Keep the SDF neutral. Chromatic information comes from the local backdrop.
+        drawSdf(canvas, rect, resolvedRadius, dark, 0, 0f, alpha, skin);
         skin.setAlpha(255);
     }
 
@@ -225,6 +223,7 @@ public final class LagramReferenceGlass {
     private boolean dark;
     private float cardRadius = -1f;
     private float preparedCardRadius = -1f;
+    private float resolvedRadius;
 
     // Tall menus may be narrower than their height. Never turn a menu into an oval.
     public void setCardRadius(float radius) {
@@ -259,6 +258,7 @@ public final class LagramReferenceGlass {
         float radius = Math.min(w, h) * .5f;
         if (cardRadius > 0) radius = Math.min(radius, cardRadius);
         if (cardRadius < 0 && Math.abs(w - h) > scale * 2) radius = Math.min(radius, 26f * scale);
+        resolvedRadius = radius;
         rect.set(0, 0, w, h);
         clip.rewind();
         if (asymmetric) clip.addRoundRect(rect, corners, Path.Direction.CW);
@@ -274,6 +274,20 @@ public final class LagramReferenceGlass {
 
     boolean ready() {
         return Build.VERSION.SDK_INT >= 31 && gpu != null && gpu.node.hasDisplayList();
+    }
+
+    // A single recorded strip is reused by every animated child, clipped by its own path.
+    void drawBackdrop(Canvas canvas, float left, float top) {
+        if (Build.VERSION.SDK_INT < 31 || !canvas.isHardwareAccelerated() || !ready()) return;
+        int save = canvas.save();
+        canvas.translate(left - gpu.pad, top - gpu.pad);
+        canvas.scale(Gpu.SAMPLE, Gpu.SAMPLE);
+        canvas.drawRenderNode(gpu.node);
+        canvas.restoreToCount(save);
+    }
+
+    static float diffusionDp(int setting) {
+        return 14f + Math.max(0, Math.min(100, setting)) * .17f;
     }
 
     void discard() {
@@ -297,11 +311,10 @@ public final class LagramReferenceGlass {
                 fallback.draw(c, x, y, x + w, y + h);
                 c.restoreToCount(inner);
             } else if (Build.VERSION.SDK_INT >= 31 && ready()) {
-                c.translate(-gpu.pad, -gpu.pad);
-                c.drawRenderNode(gpu.node);
-                c.translate(gpu.pad, gpu.pad);
+                drawBackdrop(c, 0, 0);
             } else {
-                c.drawColor(Color.argb(dark ? 110 : 120, Color.red(palette.card), Color.green(palette.card), Color.blue(palette.card)));
+                // Menus without a live source retain a dense translucent matte under the SDF.
+                c.drawColor(dark ? 0x99222324 : 0x99e8e8ea);
             }
             drawSkin(c, 255, 0f);
         } finally {
@@ -311,36 +324,45 @@ public final class LagramReferenceGlass {
 
     @RequiresApi(31)
     private static final class Gpu {
+        static final int SAMPLE = 3;
         final RenderNode node = new RenderNode("Lagram Chat Blur");
         int pad;
         float last;
-        int lastBlur = -1;
+        int lastBlur = -1, lastLight = -1, lastChroma = -1;
         boolean night;
         void record(int w, int h, float scale, boolean dark, GlassSource src, float x, float y) {
             int blur = LagramConfig.pearlBlur;
-            if (scale != last || dark != night || lastBlur != blur) {
-                // Android HWUI converts radius to sigma using SkBlurMask.
-                float sigma = blur * .15f * scale / 1.5f;
+            int light = LagramConfig.pearlIntensity;
+            int chroma = LagramConfig.pearlTint;
+            if (scale != last || dark != night || lastBlur != blur || lastLight != light || lastChroma != chroma) {
+                // Record at reduced resolution so a 23 dp footprint stays affordable on dense screens.
+                float sigma = diffusionDp(blur) * scale / SAMPLE;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
-                pad = (int) Math.ceil(sigma * 3);
+                pad = (int) Math.ceil(sigma * 3) * SAMPLE;
                 ColorMatrix matrix = new ColorMatrix();
-                matrix.setSaturation(dark ? 1.30f : 1.08f);
-                ColorMatrixColorFilter filter = new ColorMatrixColorFilter(matrix);
-                RenderEffect effect = blur == 0 ? RenderEffect.createColorFilterEffect(filter)
-                        : RenderEffect.createColorFilterEffect(filter,
-                                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
-                node.setRenderEffect(effect);
+                matrix.setSaturation(1f + chroma * (dark ? .037f : .018f));
+                // Bound luminance even when a white image passes under white labels.
+                float gain = light * (dark ? .0034f : .0045f);
+                float base = dark ? 33f : 208f;
+                matrix.postConcat(new ColorMatrix(new float[]{
+                        gain,0,0,0,base, 0,gain,0,0,base, 0,0,gain,0,base, 0,0,0,1,0}));
+                node.setRenderEffect(RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix),
+                        RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)));
                 lastBlur = blur;
+                lastLight = light;
+                lastChroma = chroma;
                 last = scale;
                 night = dark;
             }
             x -= pad;
             y -= pad;
-            node.setPosition(0, 0, w + 2 * pad, h + 2 * pad);
+            int width = w + 2 * pad, height = h + 2 * pad;
+            node.setPosition(0, 0, (width + SAMPLE - 1) / SAMPLE, (height + SAMPLE - 1) / SAMPLE);
             Canvas c = node.beginRecording();
             try {
+                c.scale(1f / SAMPLE, 1f / SAMPLE);
                 c.translate(-x, -y);
-                src.drawReference(c, x, y, x + node.getWidth(), y + node.getHeight());
+                src.drawReference(c, x, y, x + width, y + height);
             } finally {
                 node.endRecording();
             }

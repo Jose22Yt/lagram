@@ -1891,6 +1891,7 @@ public final class LagramSettingsComponents {
                     .create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourcesProvider));
             background.setRadius(dp(18));
             background.setPadding(dp(6.666f));
+            background.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
             filterTabsView.setBlurredBackground(background);
             rebuildTabs();
         }
@@ -2070,6 +2071,8 @@ public final class LagramSettingsComponents {
             glassBarBackground = glassFactory.create(capsuleRow, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
             glassBarBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
             glassBarBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
+            glassBarBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourcesProvider);
+            glassBarBackground.setReferencePanel();
             capsuleRow.setBackground(glassBarBackground);
             capsuleRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
                 if (pendingDragLayoutSync && draggingTab != null) {
@@ -2448,8 +2451,11 @@ public final class LagramSettingsComponents {
         }
 
         private void updatePreviewBarBackground() {
-            if (LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode)) {
-                capsuleRow.setBackground(null);
+            boolean segments = org.telegram.ui.Components.glass.LagramBottomBarStyle.isSegmentedSquircle()
+                    || LagramConfig.usesConnectedPearlTabs(LagramConfig.mainTabsPillStyle, LagramConfig.mainTabsLabelMode);
+            glassBarBackground.setSegmentSource(segments);
+            if (segments) {
+                capsuleRow.setBackground(glassBarBackground);
                 updatePreviewSearchOrbBackground();
                 return;
             }
