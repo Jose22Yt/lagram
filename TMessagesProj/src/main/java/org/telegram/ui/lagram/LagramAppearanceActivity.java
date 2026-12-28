@@ -33,6 +33,8 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_DYNAMIC_WALLPAPER = 112;
     private boolean pearlChanged;
     private boolean previewSelectedLeft;
+    private float previewProgress;
+    private android.animation.ValueAnimator previewAnimator;
     private View pearlPreview;
 
     private void tunePearl(int intensity, int tint, int blur) {
@@ -49,6 +51,11 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     public void onPause() {
         super.onPause();
+        if (previewAnimator != null) {
+            previewAnimator.cancel();
+            previewAnimator = null;
+            previewProgress = previewSelectedLeft ? 1f : 0f;
+        }
         if (pearlChanged) {
             pearlChanged = false;
             LagramConfig.savePearlAmbient();
@@ -128,6 +135,16 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 private final android.graphics.Paint caption = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
                 @Override
+                protected void onDetachedFromWindow() {
+                    if (previewAnimator != null) {
+                        previewAnimator.cancel();
+                        previewAnimator = null;
+                        previewProgress = previewSelectedLeft ? 1f : 0f;
+                    }
+                    super.onDetachedFromWindow();
+                }
+
+                @Override
                 protected void onDraw(android.graphics.Canvas canvas) {
                     boolean dark = getResourceProvider() != null ? getResourceProvider().isDark() : org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
                     int padH = org.telegram.messenger.AndroidUtilities.dp(14);
@@ -155,7 +172,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     label.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
                     for (int i = 0; i < 2; i++) {
                         boolean left = i == 0;
-                        float sel = (left == previewSelectedLeft) ? 1f : 0f;
+                        float sel = Math.max(0f, Math.min(1f, left ? previewProgress : (1f - previewProgress)));
                         bounds.set(left ? padH : half + gap, topY, left ? half - gap : getWidth() - padH, botY);
                         final String text;
                         if (isPearl) {
@@ -168,15 +185,17 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                                     radii, bounds.height(), left, !left, sel, org.telegram.messenger.AndroidUtilities.dpf2(9));
                             path.rewind();
                             path.addRoundRect(bounds, radii, android.graphics.Path.Direction.CW);
-                            fill.setColor(sel > 0.5f ? m3.primaryContainer(dark) : m3.surfaceContainerHigh(dark));
+                            fill.setColor(androidx.core.graphics.ColorUtils.blendARGB(
+                                    m3.surfaceContainerHigh(dark), m3.primaryContainer(dark), sel));
                             canvas.drawPath(path, fill);
-                            label.setColor(sel > 0.5f ? m3.onPrimaryContainer(dark) : m3.onSurface(dark));
+                            label.setColor(androidx.core.graphics.ColorUtils.blendARGB(
+                                    m3.onSurface(dark), m3.onPrimaryContainer(dark), sel));
                             text = sel > 0.5f ? "Acento" : "Tonal";
                         } else {
                             final int activeFill = org.telegram.ui.ActionBar.Theme.getColor(
                                     org.telegram.ui.ActionBar.Theme.key_chats_actionBackground, getResourceProvider()) | 0xFF000000;
                             final int idleFill = LagramGraphite.surface(dark);
-                            final int bgC = sel > 0.5f ? activeFill : idleFill;
+                            final int bgC = androidx.core.graphics.ColorUtils.blendARGB(idleFill, activeFill, sel);
                             fill.setColor(bgC);
                             final float rad = bounds.height() * 0.5f;
                             canvas.drawRoundRect(bounds, rad, rad, fill);
@@ -190,11 +209,23 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     }
                 }
             };
+            previewProgress = previewSelectedLeft ? 1f : 0f;
             pearlPreview.setClickable(true);
             pearlPreview.setOnClickListener(v -> {
                 previewSelectedLeft = !previewSelectedLeft;
                 org.telegram.messenger.AndroidUtilities.vibrate(v);
-                v.invalidate();
+                if (previewAnimator != null) {
+                    previewAnimator.cancel();
+                }
+                final float target = previewSelectedLeft ? 1f : 0f;
+                previewAnimator = android.animation.ValueAnimator.ofFloat(previewProgress, target);
+                previewAnimator.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
+                previewAnimator.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.controlSpring());
+                previewAnimator.addUpdateListener(a -> {
+                    previewProgress = (float) a.getAnimatedValue();
+                    v.invalidate();
+                });
+                previewAnimator.start();
             });
         }
         View view = super.createView(context);

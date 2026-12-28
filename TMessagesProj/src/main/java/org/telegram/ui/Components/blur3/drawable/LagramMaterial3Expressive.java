@@ -1077,44 +1077,21 @@ public final class LagramMaterial3Expressive {
 
     /**
      * Reads Android system Window / Animator animation scale (cached ~1.2s to avoid per-frame IPC).
-     * Respects Developer Options: 0x disables motion cleanly, 0.5x/1x/1.5x/2x scale durations proportionally.
+     * Lagram-owned animation scale (independent of Android Developer Options scale).
      */
     public static float getAnimationScale(@Nullable Context ctx) {
-        final long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastAnimScaleCheckMs < 1200L) {
-            return cachedAnimScale;
-        }
-        lastAnimScaleCheckMs = now;
-        Context c = ctx != null ? ctx : ApplicationLoader.applicationContext;
-        if (c == null) {
-            cachedAnimScale = 1f;
-            cachedAnimatorDurationScale = 1f;
-            return 1f;
-        }
-        try {
-            android.content.ContentResolver cr = c.getContentResolver();
-            float animScale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    ? android.animation.ValueAnimator.getDurationScale()
-                    : android.provider.Settings.Global.getFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
-            cachedAnimatorDurationScale = Math.max(0f, Math.min(5f, animScale));
-            cachedAnimScale = cachedAnimatorDurationScale;
-        } catch (Throwable ignored) {
-            cachedAnimScale = 1f;
-            cachedAnimatorDurationScale = 1f;
-        }
-        return cachedAnimScale;
+        return LagramMotion.LAGRAM_ANIMATION_SCALE;
     }
 
     /**
-     * Scales a ValueAnimator / ViewPropertyAnimator duration to match Android Window animation scale
-     * without double-scaling when Animator duration scale is also modified.
+     * Returns the Lagram-owned duration without double-scaling by Android Developer Options.
      */
     public static long scaleDuration(long baseMs, @Nullable Context ctx) {
         final float animScale = getAnimationScale(ctx);
         if (animScale <= 0.01f) {
             return 0L;
         }
-        return Math.max(16L, baseMs);
+        return Math.max(16L, Math.round(baseMs * animScale));
     }
 
     /**

@@ -1952,7 +1952,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 window.setDimAmount((float) a.getAnimatedValue());
             }
         });
-        animator.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(CubicBezierInterpolator.EASE_BOTH);
+        animator.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(
+                org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()
+                        ? org.telegram.ui.Components.blur3.drawable.LagramMotion.surfaceEffects()
+                        : CubicBezierInterpolator.EASE_BOTH);
         animator.start();
     }
 
@@ -2033,14 +2036,24 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     }
 
     private AnimatorSet createWindowAnimator(float scale, float alpha) {
-        // decelerate_quint and decelerate_cubic of the system's animations
-        final Interpolator scaleInterpolator = new DecelerateInterpolator(2.5f);
-        final Interpolator alphaInterpolator = new DecelerateInterpolator(1.5f);
+        final boolean expressive = org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive();
+        final boolean entering = alpha > 0.5f;
+        final Interpolator scaleInterpolator = expressive
+                ? (entering ? org.telegram.ui.Components.blur3.drawable.LagramMotion.EXPRESSIVE_DEFAULT_SPATIAL
+                            : org.telegram.ui.Components.blur3.drawable.LagramMotion.EXIT)
+                : new DecelerateInterpolator(2.5f);
+        final Interpolator alphaInterpolator = expressive
+                ? (entering ? org.telegram.ui.Components.blur3.drawable.LagramMotion.surfaceEffects()
+                            : org.telegram.ui.Components.blur3.drawable.LagramMotion.EXIT)
+                : new DecelerateInterpolator(1.5f);
+        final long scaleDuration = expressive && entering
+                ? org.telegram.ui.Components.blur3.drawable.LagramMotion.PANEL_DURATION_MS
+                : WINDOW_ANIMATION_SCALE_DURATION;
         final ArrayList<Animator> animators = new ArrayList<>();
         final ObjectAnimator scaleX = ObjectAnimator.ofFloat(containerView, View.SCALE_X, containerView.getScaleX(), scale);
         final ObjectAnimator scaleY = ObjectAnimator.ofFloat(containerView, View.SCALE_Y, containerView.getScaleY(), scale);
-        scaleX.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(scaleInterpolator);
-        scaleY.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(scaleInterpolator);
+        scaleX.setDuration(scaleDuration).setInterpolator(scaleInterpolator);
+        scaleY.setDuration(scaleDuration).setInterpolator(scaleInterpolator);
         animators.add(scaleX);
         animators.add(scaleY);
         final ObjectAnimator alphaAnimator = ObjectAnimator.ofFloat(windowContentView, View.ALPHA, windowContentView.getAlpha(), alpha);
