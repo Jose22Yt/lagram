@@ -598,13 +598,11 @@ public final class LagramFullPlayerDialog extends Dialog
             bg.setColor(active ? LagramGraphite.selected(dark) : LagramGraphite.surface(dark));
             tv.setBackground(bg);
             tv.setTextColor(active ? LagramGraphite.ink(dark) : LagramGraphite.secondary(dark));
-        } else if (active && LagramConfig.isPearlV4DefaultStyle()) {
+        } else if (LagramConfig.isPearlV4DefaultStyle()) {
             PearlAmbient colors = PearlAmbient.resolve(null, dark);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(AndroidUtilities.dp(18));
-            bg.setColor(colors.accent);
-            tv.setBackground(bg);
-            tv.setTextColor(colors.onAccent);
+            tv.setBackground(new org.telegram.ui.Components.blur3.drawable.PearlV4.OptionBackground(
+                    null, AndroidUtilities.dp(18), active));
+            tv.setTextColor(colors.pillInk(active ? 1f : 0f));
         } else if (active) {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(18));

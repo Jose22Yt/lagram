@@ -346,10 +346,8 @@ public class ProfileActionsView extends View {
         }
 
         final float availWidth = Math.max(0f, getMeasuredWidth() - xpadding * 2f);
-        final boolean pearlCircular = LagramConfig.isPearlV4DefaultStyle() && isCircularButtonsMode();
-        final float connectedGap = LagramConfig.isMaterialExpressiveEnabled()
-                ? dpf2(3f)
-                : (pearlCircular ? dpf2(14f) : dpf2(8f));
+        final boolean pearlCircular = isCircularButtonsMode();
+        final float connectedGap = pearlCircular ? dpf2(12f) : dpf2(3f);
         final float maxSlotDp = pearlCircular ? 48f : 96f;
         final float maxRowW = Math.min(availWidth, dpf2(Math.max(1, activeCount) * maxSlotDp) + connectedGap * Math.max(0, activeCount - 1));
         final float connectedSlotW = Math.max(0f, (maxRowW - connectedGap * Math.max(0, activeCount - 1)) / Math.max(1, activeCount));
@@ -388,8 +386,6 @@ public class ProfileActionsView extends View {
         }
 
         final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
         int pressedIndex = -1;
         float pressedMorphMax = 0f;
@@ -430,47 +426,16 @@ public class ProfileActionsView extends View {
                 continue;
             }
             final float drawAlpha = action.getAlpha() * alphaFraction1;
-            if (!org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled() && !org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                final float r = getRoundRadius();
-                final int prevColor = paint.getColor();
-                final int prevAlpha = paint.getAlpha();
-                if (hasColorById && this.color != 0) {
-                    paint.setColor(officialTonalBase(isDarkM3));
-                    paint.setAlpha(Math.round(255 * drawAlpha));
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
-                } else {
-                    paint.setColor(LagramGraphite.surface(isDarkM3));
-                    paint.setAlpha(Math.round(255 * drawAlpha));
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
-                }
-                paint.setColor(prevColor);
-                paint.setAlpha(prevAlpha);
-            } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                if (glassFactory != null) {
-                    final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
-                    drawGlass(canvas, AndroidUtilities.rectTmp, r, drawAlpha);
-                } else {
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                            canvas, AndroidUtilities.rectTmp, isDarkM3 || overPhoto > 0.35f, drawAlpha);
-                }
+            if (pearlCircular && glassFactory != null) {
+                final float r = Math.min(AndroidUtilities.rectTmp.width(), AndroidUtilities.rectTmp.height()) * 0.5f;
+                drawGlass(canvas, AndroidUtilities.rectTmp, r, drawAlpha);
             } else {
-                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                        m3ConnectedRadii,
-                        AndroidUtilities.rectTmp.height(),
-                        isFirst,
-                        isLast,
-                        pressMorph,
-                        dp(8)
-                );
-                final int baseFill = isFirst ? m3.m3Accent(isDarkM3) : m3.secondaryContainer(isDarkM3);
-                final int photoFill = isFirst ? ColorUtils.setAlphaComponent(m3.m3Accent(true), 230) : 0x5A000000;
-                final int fillColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseFill, photoFill, overPhoto) : baseFill;
-                m3ConnectedPaint.setStyle(Paint.Style.FILL);
-                m3ConnectedPaint.setColor(fillColor);
-                m3ConnectedPaint.setAlpha(Math.round(Color.alpha(fillColor) * drawAlpha));
-                m3ConnectedPath.rewind();
-                m3ConnectedPath.addRoundRect(AndroidUtilities.rectTmp, m3ConnectedRadii, android.graphics.Path.Direction.CW);
-                canvas.drawPath(m3ConnectedPath, m3ConnectedPaint);
+                final float progress = isFirst ? 1f : pressMorph;
+                final boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                        canvas, this, AndroidUtilities.rectTmp, null,
+                        isDarkM3 || overPhoto > 0.35f, progress, drawAlpha,
+                        rtl ? isLast : isFirst, rtl ? isFirst : isLast, dp(8));
             }
         }
         hideUnusedGlass();
@@ -575,19 +540,11 @@ public class ProfileActionsView extends View {
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
         final boolean isFirst = action == firstAction;
-        final int baseIconColor = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSecondaryContainer(isDarkM3);
-        final int photoIconColor = isFirst ? m3.onM3Accent(true) : Color.WHITE;
-        final int textColor;
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            textColor = overPhoto > 0.01f ? ColorUtils.blendARGB(baseIconColor, photoIconColor, overPhoto) : baseIconColor;
-        } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
-            textColor = PearlAmbient.resolve(null, chipDark).ink;
-        } else if (hasColorById && this.color != 0) {
-            textColor = ColorUtils.calculateLuminance(officialTonalBase(isDarkM3)) < 0.179 ? Color.WHITE : Color.BLACK;
-        } else {
-            textColor = LagramGraphite.ink(isDarkM3);
-        }
+        final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
+        final PearlAmbient pearlPal = PearlAmbient.resolve(null, chipDark);
+        final float pressMorph = MathUtils.clamp((1f - action.getScale()) / 0.08f, 0f, 1f);
+        final boolean useGlassCircle = isCircularButtonsMode() && glassFactory != null;
+        final int textColor = useGlassCircle ? pearlPal.ink : pearlPal.pillInk(isFirst ? 1f : pressMorph);
         final float useFilledWhiteIcon = 1f;
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
@@ -665,21 +622,12 @@ public class ProfileActionsView extends View {
         if (action.isLoading) {
             final boolean isDarkM3 = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final float overPhoto = MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0f, 1f);
-            final int loadInk;
-            if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                final boolean isFirst = action == firstAction;
-                final int baseInk = isFirst ? m3.onM3Accent(isDarkM3) : m3.onSecondaryContainer(isDarkM3);
-                final int photoInk = isFirst ? m3.onM3Accent(true) : Color.WHITE;
-                loadInk = overPhoto > 0.01f ? ColorUtils.blendARGB(baseInk, photoInk, overPhoto) : baseInk;
-            } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                loadInk = PearlAmbient.resolve(null, isDarkM3 || overPhoto > 0.35f).ink;
-            } else if (hasColorById && this.color != 0) {
-                loadInk = ColorUtils.calculateLuminance(officialTonalBase(isDarkM3)) < 0.179 ? Color.WHITE : Color.BLACK;
-            } else {
-                loadInk = LagramGraphite.ink(isDarkM3);
-            }
+            final boolean chipDark = isDarkM3 || overPhoto > 0.35f;
+            final PearlAmbient pearlPal = PearlAmbient.resolve(null, chipDark);
+            final boolean isFirst = action == firstAction;
+            final float pressMorph = MathUtils.clamp((1f - action.getScale()) / 0.08f, 0f, 1f);
+            final boolean useGlassCircle = isCircularButtonsMode() && glassFactory != null;
+            final int loadInk = useGlassCircle ? pearlPal.ink : pearlPal.pillInk(isFirst ? 1f : pressMorph);
             if (action.loadingDrawable == null) {
                 action.loadingDrawable = new LoadingDrawable();
                 action.loadingDrawable.setCallback(this);

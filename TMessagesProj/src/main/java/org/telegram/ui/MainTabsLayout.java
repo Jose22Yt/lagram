@@ -676,8 +676,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     next[i] = m3TabSprings[i];
                     nextTargets[i] = m3TargetWeights[i];
                 } else {
-                    next[i] = org.telegram.ui.Components.blur3.drawable.LagramMotion.makeSpring(
-                            org.telegram.ui.Components.blur3.drawable.LagramMotion.TIER_MICRO);
+                    next[i] = new org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.M3ESpring(520f, 0.78f);
                     next[i].snapTo(1f);
                     nextTargets[i] = 1f;
                 }
@@ -794,7 +793,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             view.setTranslationX((padLeft + cursor) - view.getLeft());
             if (view instanceof GlassTabView) {
                 GlassTabView tab = (GlassTabView) view;
-                tab.setPearlEnds(a == 0 || cursor <= startLeft + .5f, a == N - 1 || cursor + visW >= targetEnd - .5f);
+                tab.setPearlEnds(cursor <= startLeft + .5f, cursor + visW >= targetEnd - .5f);
                 tab.setVisualWidth(visW);
             }
             cursor += visW;
@@ -972,11 +971,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             .setStiffness(SpringForce.STIFFNESS_MEDIUM)
             .setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY));
         scaleX.setSpring(new SpringForce(1f)
-            .setStiffness(250)
-            .setDampingRatio(0.25f));
+            .setStiffness(500f)
+            .setDampingRatio(0.65f));
         scaleY.setSpring(new SpringForce(1f)
-            .setStiffness(250)
-            .setDampingRatio(0.25f));
+            .setStiffness(500f)
+            .setDampingRatio(0.65f));
         selectedTabPositionX.setSpring(new SpringForce(1f)
             .setStiffness(SpringForce.STIFFNESS_MEDIUM)
             .setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY));
@@ -1068,7 +1067,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private final BoolAnimator animatorIsScaled = new BoolAnimator(0, (a, factor, c, g) -> {
         setScaleX(lerp(1, 1.019f, factor));
         setScaleY(lerp(1, 1.019f, factor));
-    }, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
+    }, t -> org.telegram.ui.Components.blur3.drawable.LagramMotion.controlSpring().getInterpolation(t),
+            org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
 
     private final ClickHelper clickHelper = new ClickHelper(new ClickHelper.Delegate() {
         @Override
@@ -1355,26 +1355,115 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
         }
         if (draggingTabs) {
-            View target = findChildUnder(this, ev.getX(), ev.getY());
-            if (action != MotionEvent.ACTION_CANCEL && action != MotionEvent.ACTION_POINTER_DOWN
-                    && canDragTo(target) && target != dragTarget) {
-                dragTarget = target;
-                setTabSelected(target, true);
+            final float clampedX = clampXToChildrenCenters(ev.getX(), this);
+            final View target = findNearestDraggableChildByX(clampedX);
+            if (action != MotionEvent.ACTION_CANCEL && action != MotionEvent.ACTION_POINTER_DOWN) {
+                updateDragMorph(clampedX);
+                if (target != null && target != dragTarget) {
+                    dragTarget = target;
+                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                }
             }
             if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP
                     || action == MotionEvent.ACTION_POINTER_DOWN) {
-                View commit = action == MotionEvent.ACTION_UP && target == dragTarget && canDragTo(target) ? target : null;
+                final View commit = action == MotionEvent.ACTION_UP && canDragTo(dragTarget) ? dragTarget : null;
+                final View origin = dragOrigin;
                 draggingTabs = trackingTabs = false;
-                requestDisallowInterceptTouchEvent(false);
-                if (commit == null || commit == dragOrigin || !commit.performClick()) {
-                    if (dragOrigin != null) setTabSelected(dragOrigin, true);
-                }
                 dragTarget = dragOrigin = null;
+                requestDisallowInterceptTouchEvent(false);
+                releaseAllGestureOverrides();
+                if (commit == null || commit == origin || !commit.performClick()) {
+                    if (origin != null) {
+                        setTabSelected(origin, true);
+                    }
+                    updateM3SpringTargets(true);
+                }
             }
             return true;
         }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
+    }
+
+    @Nullable
+    private View findNearestDraggableChildByX(float x) {
+        View best = null;
+        float bestDist = Float.MAX_VALUE;
+        final int N = getEntriesCount();
+        for (int i = 0; i < N; i++) {
+            final ListAnimator.Entry<Holder> entry = getEntry(i);
+            final View v = entry.item.view;
+            if (!(v instanceof GlassTabView) || v.getVisibility() != View.VISIBLE || !canDragTo(v)) {
+                continue;
+            }
+            // Use un-morphed base layout center so animated width changes cannot oscillate.
+            final float dist = Math.abs(entry.getRectF().centerX() - x);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = v;
+            }
+        }
+        return best;
+    }
+
+    private void updateDragMorph(float clampedX) {
+        final int N = getEntriesCount();
+        if (N <= 0) {
+            return;
+        }
+        View leftTab = null;
+        View rightTab = null;
+        float leftCx = -Float.MAX_VALUE;
+        float rightCx = Float.MAX_VALUE;
+        for (int i = 0; i < N; i++) {
+            final ListAnimator.Entry<Holder> entry = getEntry(i);
+            final View v = entry.item.view;
+            if (!(v instanceof GlassTabView) || v.getVisibility() != View.VISIBLE || !canDragTo(v)) {
+                continue;
+            }
+            final float cx = entry.getRectF().centerX();
+            if (cx <= clampedX && cx > leftCx) {
+                leftCx = cx;
+                leftTab = v;
+            }
+            if (cx >= clampedX && cx < rightCx) {
+                rightCx = cx;
+                rightTab = v;
+            }
+        }
+        if (leftTab == null && rightTab == null) {
+            return;
+        }
+        float leftFrac = 0f;
+        float rightFrac = 0f;
+        if (leftTab == null) {
+            leftTab = rightTab;
+            leftFrac = 1f;
+        } else if (rightTab == null || leftTab == rightTab || Math.abs(rightCx - leftCx) < 0.5f) {
+            rightTab = leftTab;
+            leftFrac = 1f;
+        } else {
+            final float raw = Math.max(0f, Math.min(1f, (clampedX - leftCx) / (rightCx - leftCx)));
+            rightFrac = raw;
+            leftFrac = 1f - raw;
+        }
+        for (int i = 0; i < getChildCount(); i++) {
+            final View child = getChildAt(i);
+            if (child instanceof GlassTabView) {
+                final float sel = (child == leftTab) ? leftFrac : (child == rightTab ? rightFrac : 0f);
+                ((GlassTabView) child).setGestureSelectedOverride(sel, true);
+            }
+        }
+        applyGestureWidths();
+    }
+
+    private void releaseAllGestureOverrides() {
+        for (int i = 0; i < getChildCount(); i++) {
+            final View child = getChildAt(i);
+            if (child instanceof GlassTabView) {
+                ((GlassTabView) child).releaseGestureSelectedOverride();
+            }
+        }
     }
 
 

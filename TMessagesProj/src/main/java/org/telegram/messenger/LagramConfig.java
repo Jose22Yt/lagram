@@ -77,7 +77,7 @@ public final class LagramConfig {
     public static boolean materialExpressiveStyleEnabled = false;
     public static boolean pearlV4StyleEnabled = true;
     public static int pearlIntensity = 65;
-    public static int pearlTint = 35;
+    public static int pearlTint = 26;
     public static int pearlBlur = 53;
     public static boolean m3eDynamicWallpaperColor = false;
     public static boolean wavyLoadingEnabled = true;
@@ -386,15 +386,14 @@ public final class LagramConfig {
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", true);
-            // Older installations can have conflicting legacy booleans. Only explicit
-            // choices made after migration override the unified Pearl default.
-            int surface = prefs.getInt("surfaceStyle", SURFACE_PEARL);
-            materialExpressiveStyleEnabled = surface == SURFACE_MATERIAL;
-            pearlV4StyleEnabled = surface != SURFACE_DEFAULT && !materialExpressiveStyleEnabled;
+            // Lagram uses a single native design system fusing PearlV4 surfaces,
+            // Material 3 Expressive geometry/controls/motion, theme/Monet accent, and ambient light.
+            materialExpressiveStyleEnabled = true;
+            pearlV4StyleEnabled = true;
             standardDockLabelMode = clampInt(prefs.getInt("standardDockLabelMode", MAIN_TABS_LABEL_ALWAYS),
                     MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
             pearlIntensity = clampInt(prefs.getInt("pearlIntensity", 65), 0, 100);
-            pearlTint = clampInt(prefs.getInt("pearlTint", 35), 0, 100);
+            pearlTint = clampInt(prefs.getInt("pearlTint", 26), 0, 100);
             pearlBlur = clampInt(prefs.getInt("pearlBlur", 53), 0, 100);
             m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
             // Wavy indicators (Level 1 + Level 2) are native to Lagram and always enabled.
@@ -724,16 +723,16 @@ public final class LagramConfig {
 
     public static boolean isTelegramDefaultStyle() {
         ensureLoaded();
-        return !materialExpressiveStyleEnabled && !pearlV4StyleEnabled;
+        return false;
     }
 
     public static boolean isPearlV4StyleEnabled() {
         ensureLoaded();
-        return pearlV4StyleEnabled && !materialExpressiveStyleEnabled;
+        return true;
     }
 
     public static boolean usesConnectedPearlTabs(int pill, int labels) {
-        return isPearlV4DefaultStyle() && mainTabsDockStyle == MAIN_TABS_DOCK_DEFAULT
+        return mainTabsDockStyle == MAIN_TABS_DOCK_DEFAULT
                 && pill == MAIN_TABS_PILL_M3_EXPRESSIVE && labels != MAIN_TABS_LABEL_ACTIVE_ONLY;
     }
 
@@ -743,28 +742,27 @@ public final class LagramConfig {
 
     public static boolean isMaterialExpressiveEnabled() {
         ensureLoaded();
-        return materialExpressiveStyleEnabled;
+        return true;
     }
 
     private static int currentSurface() {
-        return materialExpressiveStyleEnabled ? SURFACE_MATERIAL : pearlV4StyleEnabled ? SURFACE_PEARL : SURFACE_DEFAULT;
+        return SURFACE_PEARL;
     }
 
     private static void selectSurface(int surface) {
-        materialExpressiveStyleEnabled = surface == SURFACE_MATERIAL;
-        pearlV4StyleEnabled = surface == SURFACE_PEARL;
-        saveInt("surfaceStyle", surface);
+        materialExpressiveStyleEnabled = true;
+        pearlV4StyleEnabled = true;
         invalidateSurfaceStyle();
     }
 
     public static void setMaterialExpressiveStyleEnabled(boolean value) {
         ensureLoaded();
-        if (value || materialExpressiveStyleEnabled) selectSurface(value ? SURFACE_MATERIAL : SURFACE_DEFAULT);
+        selectSurface(SURFACE_PEARL);
     }
 
     public static void setPearlV4StyleEnabled(boolean value) {
         ensureLoaded();
-        if (value || pearlV4StyleEnabled) selectSurface(value ? SURFACE_PEARL : SURFACE_DEFAULT);
+        selectSurface(SURFACE_PEARL);
     }
 
     public static void setPearlAmbient(int intensity, int tint, int blur) {
@@ -791,7 +789,7 @@ public final class LagramConfig {
     }
 
     public static boolean useMaterialWallpaperPalette() {
-        return isMaterialExpressiveEnabled() && m3eDynamicWallpaperColor;
+        return isM3eDynamicWallpaperColorEnabled();
     }
 
     public static boolean isM3eDynamicWallpaperColorEnabled() {
@@ -1740,8 +1738,7 @@ public final class LagramConfig {
     /** Resolve at draw time so toggling Material never overwrites Pearl's saved indicator. */
     public static int effectiveFolderIndicator() {
         ensureLoaded();
-        if (materialExpressiveStyleEnabled) return FOLDER_INDICATOR_M3_EXPRESSIVE;
-        return folderTabsIndicator == FOLDER_INDICATOR_GLASS ? FOLDER_INDICATOR_LINE : folderTabsIndicator;
+        return folderTabsIndicator == FOLDER_INDICATOR_GLASS ? FOLDER_INDICATOR_M3_EXPRESSIVE : folderTabsIndicator;
     }
 
     public static void setFolderTabsIndicator(int mode) {
@@ -2549,7 +2546,6 @@ public final class LagramConfig {
             obj.put("ios27BottomBar", ios27BottomBar);
             obj.put("amoledSettingsBackdrop", amoledSettingsBackdrop);
             obj.put("homeChatMosaicEnabled", homeChatMosaicEnabled);
-            obj.put("surfaceStyle", currentSurface());
             obj.put("standardDockLabelMode", standardDockLabelMode);
             obj.put("pearlIntensity", pearlIntensity);
             obj.put("pearlTint", pearlTint);
@@ -2882,7 +2878,6 @@ public final class LagramConfig {
             if (obj.has("ios27BottomBar")) applied += importBool(obj, editor, "ios27BottomBar");
             if (obj.has("amoledSettingsBackdrop")) applied += importBool(obj, editor, "amoledSettingsBackdrop");
             if (obj.has("homeChatMosaicEnabled")) applied += importBool(obj, editor, "homeChatMosaicEnabled");
-            if (obj.has("surfaceStyle")) applied += importInt(obj, editor, "surfaceStyle", SURFACE_DEFAULT, SURFACE_PEARL);
             if (obj.has("standardDockLabelMode")) applied += importInt(obj, editor, "standardDockLabelMode", MAIN_TABS_LABEL_ACTIVE_ONLY, MAIN_TABS_LABEL_ICONS_ONLY);
             if (obj.has("pearlIntensity")) applied += importInt(obj, editor, "pearlIntensity", 0, 100);
             if (obj.has("pearlTint")) applied += importInt(obj, editor, "pearlTint", 0, 100);
@@ -3080,10 +3075,10 @@ public final class LagramConfig {
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = true;
-        materialExpressiveStyleEnabled = false;
+        materialExpressiveStyleEnabled = true;
         pearlV4StyleEnabled = true;
         pearlIntensity = 65;
-        pearlTint = 35;
+        pearlTint = 26;
         pearlBlur = 53;
         m3eDynamicWallpaperColor = false;
         wavyLoadingEnabled = true;

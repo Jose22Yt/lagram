@@ -152,32 +152,26 @@ public class LagramTelegramGlassTest {
         assertArrayEquals(new float[]{16,16,16,16,16,16,16,16}, radii, 0f);
     }
 
-    @Test public void draggedNavigationPillHasOneTonalFillWithoutGlassOrOutline() {
+    @Test public void draggedNavigationPillUsesUnifiedPearlSurfaceWithoutOutline() {
         Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
-        boolean original = LagramConfig.isMaterialExpressiveEnabled();
         try {
-            LagramConfig.setMaterialExpressiveStyleEnabled(true);
             for (boolean dark : new boolean[]{false, true}) {
                 image.eraseColor(Color.TRANSPARENT);
                 org.telegram.ui.Components.glass.GlassTabView.drawLagramSelectionPill(
                         canvas, new RectF(0, 0, 240, 96), 48, 1f,
                         LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, true, true, Color.RED, Color.BLACK,
                         dark, new android.graphics.Paint(), new android.graphics.Paint(), null);
-                int expected = LagramMaterial3Expressive.SHARED.secondaryContainer(dark);
-                assertEquals(expected, image.getPixel(120, 48));
-                assertEquals(expected, image.getPixel(120, 9));
-                assertEquals(Color.TRANSPARENT, image.getPixel(120, 2));
+                assertEquals(255, Color.alpha(image.getPixel(120, 48)));
+                assertEquals(255, Color.alpha(image.getPixel(120, 9)));
+                assertEquals(Color.TRANSPARENT, image.getPixel(0, 0));
             }
         } finally {
-            LagramConfig.setMaterialExpressiveStyleEnabled(original);
             image.recycle();
         }
     }
 
-    @Test public void graphiteIsFlatAndRestoresAfterBothAlternateStyles() {
-        boolean pearl = LagramConfig.pearlV4StyleEnabled;
-        boolean material = LagramConfig.materialExpressiveStyleEnabled;
+    @Test public void unifiedStyleDisablesGraphiteAndKeepsContrast() {
         Bitmap image = Bitmap.createBitmap(180, 60, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
         LagramMusicSurface pill = new LagramMusicSurface(LagramMusicSurface.MODE_FLOATING_PILL);
@@ -190,76 +184,56 @@ public class LagramTelegramGlassTest {
                 assertTrue(ColorUtils.calculateContrast(ink, surface) >= 4.5);
                 assertTrue(ColorUtils.calculateContrast(ink, LagramGraphite.selected(dark)) >= 4.5);
                 assertTrue(ColorUtils.calculateContrast(LagramGraphite.secondary(dark), surface) >= 4.5);
-                for (int style : new int[]{0, 1, 0, 2, 0}) {
-                    LagramConfig.pearlV4StyleEnabled = style == 1;
-                    LagramConfig.materialExpressiveStyleEnabled = style == 2;
-                    assertEquals(style == 0, LagramGraphite.enabled());
-                    pill.setStyle(dark, style == 1, Color.RED);
-                    image.eraseColor(Color.TRANSPARENT);
-                    pill.draw(canvas);
-                    if (style != 0) continue;
-                    for (boolean card : new boolean[]{true, false}) {
-                        assertEquals(surface, org.telegram.ui.Components.blur3.drawable.color.impl
-                                .BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(dark, card));
-                    }
-                    assertEquals(0, image.getPixel(0, 0));
-                    for (int y = 1; y < 59; y++) assertEquals(surface, image.getPixel(90, y));
-                }
+                assertFalse(LagramGraphite.enabled());
+                pill.setStyle(dark, true, Color.RED);
+                image.eraseColor(Color.TRANSPARENT);
+                pill.draw(canvas);
+                assertEquals(0, image.getPixel(0, 0));
+                assertEquals(255, Color.alpha(image.getPixel(90, 30)));
             }
         } finally {
             image.recycle();
-            LagramConfig.pearlV4StyleEnabled = pearl;
-            LagramConfig.materialExpressiveStyleEnabled = material;
         }
     }
 
-    @Test public void playerHidesPressedOverlayAndRestoresMaterialOrbAcrossModes() {
+    @Test public void playerHidesPressedOverlayAndDrawsUnifiedPearlOrb() {
         LagramMusicSurface orb = new LagramMusicSurface(LagramMusicSurface.MODE_ORB_SECONDARY);
         Bitmap image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
         orb.setBounds(0, 0, 96, 96);
-        boolean original = LagramConfig.isMaterialExpressiveEnabled();
         try {
             for (boolean dark : new boolean[]{false, true}) {
-                for (boolean material : new boolean[]{true, false, true}) {
-                    LagramConfig.setMaterialExpressiveStyleEnabled(material);
-                    orb.setStyle(dark, !material, Color.BLUE);
-                    orb.setActive(true);
-                    orb.setState(new int[]{android.R.attr.state_pressed});
-                    image.eraseColor(Color.TRANSPARENT);
-                    orb.setAlpha(0);
-                    orb.draw(canvas);
-                    assertEquals(Color.TRANSPARENT, image.getPixel(48, 48));
-                    orb.setAlpha(255);
-                    orb.setOpacity(0f);
-                    orb.draw(canvas);
-                    assertEquals(Color.TRANSPARENT, image.getPixel(48, 48));
-                    orb.setOpacity(1f);
-                    orb.setState(new int[0]);
-                    if (material) {
-                        orb.draw(canvas);
-                        assertEquals(LagramMaterial3Expressive.SHARED.primaryContainer(dark), image.getPixel(48, 48));
-                        orb.setActive(false);
-                        orb.draw(canvas);
-                        assertEquals(LagramMaterial3Expressive.SHARED.secondaryContainer(dark), image.getPixel(48, 48));
-                    }
-                }
+                LagramConfig.setMaterialExpressiveStyleEnabled(true);
+                orb.setStyle(dark, true, Color.BLUE);
+                orb.setActive(true);
+                orb.setState(new int[]{android.R.attr.state_pressed});
+                image.eraseColor(Color.TRANSPARENT);
+                orb.setAlpha(0);
+                orb.draw(canvas);
+                assertEquals(Color.TRANSPARENT, image.getPixel(48, 48));
+                orb.setAlpha(255);
+                orb.setOpacity(0f);
+                orb.draw(canvas);
+                assertEquals(Color.TRANSPARENT, image.getPixel(48, 48));
+                orb.setOpacity(1f);
+                orb.setState(new int[0]);
+                orb.draw(canvas);
+                assertEquals(255, Color.alpha(image.getPixel(48, 48)));
+                orb.setActive(false);
+                image.eraseColor(Color.TRANSPARENT);
+                orb.draw(canvas);
+                assertEquals(255, Color.alpha(image.getPixel(48, 48)));
             }
         } finally {
-            LagramConfig.setMaterialExpressiveStyleEnabled(original);
             image.recycle();
         }
     }
 
-    @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {
+    @Test public void searchPillStaysUnifiedPearlAfterLegacyToggles() {
         GlassSourceColor frost = new GlassSourceColor();
         frost.setColor(Color.GREEN);
-        boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
-        boolean originalPearl = org.telegram.messenger.LagramConfig.pearlV4StyleEnabled;
         Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
         try {
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
-            org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = true;
             BlurredBackgroundDrawable field = drawable(frost, frost, frost);
             field.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, null);
             Canvas canvas = new Canvas(image);
@@ -269,21 +243,19 @@ public class LagramTelegramGlassTest {
             assertEquals(255, Color.alpha(reference));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
             image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
+            LagramConfig.setMaterialExpressiveStyleEnabled(false);
             field.draw(canvas);
-            assertNotEquals(reference, image.getPixel(350, 108));
+            assertEquals(reference, image.getPixel(350, 108));
             image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
+            LagramConfig.setPearlV4StyleEnabled(false);
             field.draw(canvas);
             assertEquals(reference, image.getPixel(350, 108));
         } finally {
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = original;
-            org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = originalPearl;
             image.recycle();
         }
     }
 
-    @Test public void nativeDrawableSelectsStaticFrostedAndLiquidSourcesWithCleanNonGlassStates() {
+    @Test public void nativeDrawableRendersUnifiedPearlAcrossGlassPreferences() {
         AndroidUtilities.density = 3;
         GlassSourceColor glass = new GlassSourceColor(), frost = new GlassSourceColor(), plain = new GlassSourceColor();
         glass.setColor(Color.RED); frost.setColor(Color.GREEN); plain.setColor(Color.BLUE);
@@ -294,45 +266,16 @@ public class LagramTelegramGlassTest {
             public int getStrokeColorTop() { return Color.WHITE; }
             public int getStrokeColorBottom() { return Color.WHITE; }
         });
-        boolean prevM3e = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
-        boolean prevPearl = org.telegram.messenger.LagramConfig.pearlV4StyleEnabled;
-        try {
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
-            org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = false;
-            for (boolean blur : new boolean[]{false, true, false}) {
-                for (boolean liquid : new boolean[]{false, true, false}) {
-                    Preferences.blur = blur; Preferences.liquid = liquid;
-                    Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-                    drawable.draw(new Canvas(image));
-                    assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
-                    assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                    // Official default mode renders a solid borderless surface (0 blur, 0 glass, 0 hairline) inside bounds.
-                    int centerPixel = image.getPixel(350, 110);
-                    assertEquals(255, Color.alpha(centerPixel));
-                    assertNotEquals(Color.GREEN, centerPixel);
-                    assertEquals(0, Color.alpha(image.getPixel(47, 108)));
-                    image.recycle();
-                }
+        for (boolean blur : new boolean[]{false, true, false}) {
+            for (boolean liquid : new boolean[]{false, true, false}) {
+                Preferences.blur = blur; Preferences.liquid = liquid;
+                Bitmap image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
+                drawable.draw(new Canvas(image));
+                int centerPixel = image.getPixel(350, 110);
+                assertEquals(255, Color.alpha(centerPixel));
+                assertEquals(0, Color.alpha(image.getPixel(47, 108)));
+                image.recycle();
             }
-            // Transparent colorProvider stays transparent in Official default mode (no unintended solid box).
-            BlurredBackgroundDrawable transparentDrawable = drawable(glass, frost, plain);
-            Bitmap transparentImg = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            transparentDrawable.draw(new Canvas(transparentImg));
-            assertEquals(0, Color.alpha(transparentImg.getPixel(350, 110)));
-            transparentImg.recycle();
-
-            // Verify Material 3 Expressive toggle still renders an opaque tonal surface inside bounds.
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
-            Bitmap m3Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            drawable.draw(new Canvas(m3Image));
-            int m3Center = m3Image.getPixel(350, 110);
-            assertEquals(255, Color.alpha(m3Center));
-            assertNotEquals(Color.GREEN, m3Center);
-            assertEquals(0, Color.alpha(m3Image.getPixel(47, 108)));
-            m3Image.recycle();
-        } finally {
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = prevM3e;
-            org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = prevPearl;
         }
     }
 
@@ -359,29 +302,20 @@ public class LagramTelegramGlassTest {
         assertEquals(0, capture.getRenderNodesCount());
     }
 
-    @Test public void expressiveMotionRestoresPearlAndKeepsEffectsBounded() {
-        boolean saved = LagramConfig.materialExpressiveStyleEnabled;
-        try {
-            for (boolean material : new boolean[]{false, true, false, true}) {
-                LagramConfig.materialExpressiveStyleEnabled = material;
-                assertSame(material ? LagramMotion.EXPRESSIVE_FAST_SPATIAL : LagramMotion.MICRO,
-                        LagramMotion.controlSpring());
-                assertSame(material ? LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS : LagramMotion.ALPHA,
-                        LagramMotion.surfaceEffects());
+    @Test public void expressiveMotionIsAlwaysActiveAndKeepsEffectsBounded() {
+        assertTrue(LagramMotion.expressive());
+        assertSame(LagramMotion.EXPRESSIVE_FAST_SPATIAL, LagramMotion.controlSpring());
+        assertSame(LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS, LagramMotion.surfaceEffects());
+        for (android.view.animation.Interpolator curve : new android.view.animation.Interpolator[]{
+                LagramMotion.EXPRESSIVE_FAST_EFFECTS, LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS,
+                LagramMotion.EXPRESSIVE_SLOW_EFFECTS, LagramMotion.SHEET_ENTER}) {
+            float previous = 0f;
+            for (int i = 0; i <= 100; i++) {
+                float next = curve.getInterpolation(i / 100f);
+                assertTrue(next >= previous && next <= 1f);
+                previous = next;
             }
-            for (android.view.animation.Interpolator curve : new android.view.animation.Interpolator[]{
-                    LagramMotion.EXPRESSIVE_FAST_EFFECTS, LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS,
-                    LagramMotion.EXPRESSIVE_SLOW_EFFECTS, LagramMotion.SHEET_ENTER}) {
-                float previous = 0f;
-                for (int i = 0; i <= 100; i++) {
-                    float next = curve.getInterpolation(i / 100f);
-                    assertTrue(next >= previous && next <= 1f);
-                    previous = next;
-                }
-                assertEquals(1f, previous, 0f);
-            }
-        } finally {
-            LagramConfig.materialExpressiveStyleEnabled = saved;
+            assertEquals(1f, previous, 0f);
         }
     }
 

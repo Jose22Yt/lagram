@@ -465,7 +465,8 @@ public class LagramConfigTest {
             LagramConfig.setMaterialExpressiveStyleEnabled(true);
             LagramConfig.applyMainTabsPreset(LagramConfig.MAIN_TABS_PRESET_M3_EXPRESSIVE);
             assertTrue(LagramConfig.isPearlV4DefaultStyle());
-            assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+            assertTrue(LagramConfig.isMaterialExpressiveEnabled());
+            assertFalse(LagramConfig.isTelegramDefaultStyle());
             assertEquals(4, LagramConfig.getMainTabsVisibleCount());
             assertEquals(90, LagramConfig.pearlIntensity);
             assertEquals(27, LagramConfig.pearlTint);
@@ -474,21 +475,22 @@ public class LagramConfigTest {
     }
 
     @Test
-    public void materialRoundTripPreservesFolderChoiceAndMonetPreference() {
-        LagramConfig.setPearlV4StyleEnabled(false);
+    public void unifiedStylePreservesFolderChoiceAndMonetPreference() {
         LagramConfig.setFolderTabsIndicator(LagramConfig.FOLDER_INDICATOR_DOT);
         LagramConfig.setM3eDynamicWallpaperColor(true);
         for (boolean enabled : new boolean[]{false, true, false, true, false}) {
             LagramConfig.setMaterialExpressiveStyleEnabled(enabled);
-            assertEquals(enabled, LagramConfig.isMaterialExpressiveEnabled());
-            assertFalse(LagramConfig.isPearlV4DefaultStyle());
-            assertEquals(!enabled, LagramConfig.isTelegramDefaultStyle());
-            assertEquals(enabled ? LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE :
-                    LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.effectiveFolderIndicator());
+            LagramConfig.setPearlV4StyleEnabled(enabled);
+            assertTrue(LagramConfig.isMaterialExpressiveEnabled());
+            assertTrue(LagramConfig.isPearlV4DefaultStyle());
+            assertFalse(LagramConfig.isTelegramDefaultStyle());
+            assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.effectiveFolderIndicator());
             assertEquals(LagramConfig.FOLDER_INDICATOR_DOT, LagramConfig.folderTabsIndicator);
-            assertEquals(enabled, LagramConfig.useMaterialWallpaperPalette());
+            assertTrue(LagramConfig.useMaterialWallpaperPalette());
             assertTrue(LagramConfig.isM3eDynamicWallpaperColorEnabled());
         }
+        LagramConfig.setM3eDynamicWallpaperColor(false);
+        assertFalse(LagramConfig.useMaterialWallpaperPalette());
     }
 
     @Test
@@ -500,28 +502,29 @@ public class LagramConfigTest {
         assertEquals(41, exported.getInt("pearlBlur"));
         LagramConfig.resetToDefaults();
         assertEquals(65, LagramConfig.pearlIntensity);
-        assertEquals(35, LagramConfig.pearlTint);
+        assertEquals(26, LagramConfig.pearlTint);
         assertEquals(53, LagramConfig.pearlBlur);
         assertTrue(LagramConfig.isPearlV4StyleEnabled());
         assertFalse(LagramConfig.isTelegramDefaultStyle());
-        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
+        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
     }
 
     @Test
-    public void legacyStyleSettersRemainMutuallyExclusive() {
-        LagramConfig.setPearlV4StyleEnabled(true);
+    public void legacyStyleSettersKeepUnifiedNativeStyle() {
+        LagramConfig.setPearlV4StyleEnabled(false);
         assertTrue(LagramConfig.isPearlV4StyleEnabled());
-        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isTelegramDefaultStyle());
-
-        LagramConfig.setMaterialExpressiveStyleEnabled(true);
         assertTrue(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isPearlV4StyleEnabled());
         assertFalse(LagramConfig.isTelegramDefaultStyle());
 
         LagramConfig.setMaterialExpressiveStyleEnabled(false);
-        assertTrue(LagramConfig.isTelegramDefaultStyle());
-        assertFalse(LagramConfig.isMaterialExpressiveEnabled());
-        assertFalse(LagramConfig.isPearlV4StyleEnabled());
+        assertTrue(LagramConfig.isPearlV4StyleEnabled());
+        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
+        assertFalse(LagramConfig.isTelegramDefaultStyle());
+
+        LagramConfig.setMaterialExpressiveStyleEnabled(true);
+        LagramConfig.setPearlV4StyleEnabled(true);
+        assertTrue(LagramConfig.isPearlV4StyleEnabled());
+        assertTrue(LagramConfig.isMaterialExpressiveEnabled());
+        assertFalse(LagramConfig.isTelegramDefaultStyle());
     }
 }

@@ -2,13 +2,29 @@ package org.telegram.ui.Components.blur3.drawable;
 
 import android.graphics.*;
 import android.os.Build;
+import android.util.LruCache;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.messenger.LagramConfig;
 import androidx.annotation.RequiresApi;
 import org.telegram.utils.glass.source.GlassSource;
 
-/** Cached material for Lagram pills, round buttons and menu cards. Dimensions are physical pixels. */
+/** Cached bit-exact PearlV4 SDF material for Lagram pills, round buttons, docks, and menu cards. */
 public final class LagramReferenceGlass {
+    private static final int ROUNDNESS = 53;
+    private static final int MAX_TEX_W = 420;
+    private static final int MAX_TEX_H = 140;
+    private static final LruCache<String, Bitmap> SDF_CACHE = new LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return value == null ? 0 : value.getByteCount();
+        }
+    };
+    private static int[] scratchPixels = new int[MAX_TEX_W * MAX_TEX_H];
+
+    public static void clearCache() {
+        SDF_CACHE.evictAll();
+    }
+
     /** For surfaces with a flat local background, e.g. queue rows without a capture host. */
     public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha) {
         if (box.isEmpty() || alpha <= 0) return;
@@ -16,7 +32,7 @@ public final class LagramReferenceGlass {
         int save = canvas.save();
         canvas.translate(box.left, box.top);
         canvas.clipPath(clip);
-        drawSkin(canvas, alpha);
+        drawSkin(canvas, alpha, 0f);
         canvas.restoreToCount(save);
     }
 
@@ -29,13 +45,179 @@ public final class LagramReferenceGlass {
         backgroundHint = hint;
     }
 
-    private void drawSkin(Canvas canvas, int alpha) {
-        skin.setShader(palette.surface(0f, 0, 0, w, h));
-        skin.setAlpha(Math.round(alpha * (dark ? .68f : .72f)));
-        canvas.drawRect(rect, skin);
+    private static double gaussian(double x) {
+        return Math.exp(-x * x);
     }
 
-    private final Paint skin = new Paint(Paint.DITHER_FLAG);
+    private static int byteVal(double v) {
+        return Math.max(0, Math.min(255, (int) Math.round(v)));
+    }
+
+    /**
+     * Exact LagramReferenceGlass SDF pixel equation matching the PearlV4 reference HTML:
+     * sculpted upper-left Gaussian specular ridge (bias -0.37, ROUNDNESS 53) and subtle
+     * chromatic body tint preserving the crisp pearl highlight.
+     */
+    static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
+                     double cap, int tr, int tg, int tb, double tintAmount) {
+        return pixel(x, y, width, height, night, circle, cap, cap, tr, tg, tb, tintAmount);
+    }
+
+    static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
+                     double capL, double capR, int tr, int tg, int tb, double tintAmount) {
+        double hw = width * 0.5, hh = height * 0.5;
+        double px = x + 0.5 - hw, py = y + 0.5 - hh;
+        double cap = px < 0.0 ? capL : capR;
+        double rx = Math.min(hw, cap * (circle ? 1.0 : 1.0 + (ROUNDNESS - 50) * 0.016));
+        double ry = Math.min(cap, rx);
+        double dx = Math.max(0.0, Math.abs(px) - (hw - rx)) * (ry / rx);
+        double dy = Math.max(0.0, Math.abs(py) - (hh - ry));
+        double distance = Math.sqrt(dx * dx + dy * dy);
+        double coverage = Math.min(1.0, 0.5 + (ry - distance));
+        if (coverage <= 0.0) return 0;
+
+        double depth = Math.max(0.0, ry - distance) * (62.5 / Math.max(hh, 1.0));
+        double t = (py + hh) / height;
+        double top = py < 0.0 ? dy / Math.max(distance, 0.01) : 0.0;
+        double bias = 1.0 - 0.37 * (px / Math.max(hw, 1.0));
+
+        if (night) {
+            double level = 82.0 - 12.0 * t - 3.0 * t * t;
+            double alpha = 0.625 + 0.075 * t;
+            double spec = 0.0;
+            if (depth <= 22.0) {
+                spec = top * top * bias * (0.73 * gaussian(depth / 2.35) + 0.27 * gaussian(depth / 9.4));
+                double rim = gaussian(depth / 1.8) * (1.0 - top);
+                level += 76.0 * spec + 11.0 * rim - 5.0 * gaussian(depth / 9.0) * (1.0 - top);
+                alpha = 0.625 + 0.155 * Math.min(1.0, spec) + 0.075 * t + 0.05 * rim;
+            }
+            double out = alpha + 0.12 * (1.0 - alpha);
+            double scale = alpha / out;
+            double baseR = level * scale;
+            double baseG = level * scale;
+            double baseB = (level + 1.3) * scale;
+
+            double bodyTint = tintAmount * (1.0 - Math.min(0.85, spec * 0.85));
+            double targetR = baseR * 0.55 + tr * 0.45;
+            double targetG = baseG * 0.55 + tg * 0.45;
+            double targetB = baseB * 0.55 + tb * 0.45;
+
+            return Color.argb(
+                    byteVal(255.0 * coverage * out),
+                    byteVal(baseR + (targetR - baseR) * bodyTint),
+                    byteVal(baseG + (targetG - baseG) * bodyTint),
+                    byteVal(baseB + (targetB - baseB) * bodyTint));
+        }
+
+        double level = 248.0 - 6.0 * t - 2.0 * t * t;
+        double alpha = 0.66 + 0.05 * t;
+        double spec = 0.0;
+        if (depth <= 22.0) {
+            spec = top * top * bias * (0.72 * gaussian((depth - 3.2) / 3.2) + 0.28 * gaussian((depth - 6.0) / 11.0));
+            double edge = gaussian(depth / 1.5);
+            level += 18.0 * spec - 6.0 * gaussian((depth - 2.0) / 9.5) * (1.0 - top)
+                    - 20.0 * edge * (0.62 + 0.38 * (1.0 - top));
+            alpha = 0.66 + 0.18 * Math.min(1.0, spec) + 0.05 * t + 0.10 * edge;
+        }
+        double baseR = level - 0.8;
+        double baseG = level;
+        double baseB = level + 1.5;
+
+        double bodyTint = tintAmount * 0.65 * (1.0 - Math.min(0.85, spec * 0.85));
+        double pastelR = 255.0 * 0.72 + tr * 0.28;
+        double pastelG = 255.0 * 0.72 + tg * 0.28;
+        double pastelB = 255.0 * 0.72 + tb * 0.28;
+
+        return Color.argb(
+                byteVal(255.0 * coverage * alpha),
+                byteVal(baseR + (pastelR - baseR) * bodyTint),
+                byteVal(baseG + (pastelG - baseG) * bodyTint),
+                byteVal(baseB + (pastelB - baseB) * bodyTint));
+    }
+
+    static Bitmap getSdfBitmap(float widthPx, float heightPx, float radiusPx, boolean night,
+                               int accentColor, float tintAmount) {
+        return getSdfBitmap(widthPx, heightPx, radiusPx, radiusPx, night, accentColor, tintAmount);
+    }
+
+    static Bitmap getSdfBitmap(float widthPx, float heightPx, float leftRadiusPx, float rightRadiusPx,
+                               boolean night, int accentColor, float tintAmount) {
+        if (widthPx < 2f || heightPx < 2f) return null;
+        float scale = Math.min(1f, Math.min(MAX_TEX_W / widthPx, MAX_TEX_H / heightPx));
+        int tw = Math.max(8, Math.min(MAX_TEX_W, (Math.round(widthPx * scale) + 7) & ~7));
+        int th = Math.max(8, Math.min(MAX_TEX_H, (Math.round(heightPx * scale) + 7) & ~7));
+        boolean circle = Math.abs(widthPx - heightPx) <= 2f
+                && Math.abs(leftRadiusPx - rightRadiusPx) <= 1f
+                && (leftRadiusPx <= 0f || leftRadiusPx >= Math.min(widthPx, heightPx) * 0.44f);
+        double rawCapL = leftRadiusPx > 0f ? leftRadiusPx * scale : th * 0.5;
+        double rawCapR = rightRadiusPx > 0f ? rightRadiusPx * scale : th * 0.5;
+        double capL = (circle || rawCapL >= th * 0.44)
+                ? th * 0.5
+                : Math.min(th * 0.5, Math.max(4.0, Math.round(rawCapL / 4.0) * 4.0));
+        double capR = (circle || rawCapR >= th * 0.44)
+                ? th * 0.5
+                : Math.min(th * 0.5, Math.max(4.0, Math.round(rawCapR / 4.0) * 4.0));
+        int rgb = accentColor & 0x00FFFFFF;
+        int tintKey = Math.max(0, Math.min(50, (Math.round(tintAmount * 100f) + 1) & ~1));
+        String key = tw + "x" + th + "_" + (night ? 1 : 0) + "_" + (circle ? 1 : 0)
+                + "_" + Math.round(capL) + "_" + Math.round(capR) + "_" + rgb + "_" + tintKey;
+        Bitmap cached = SDF_CACHE.get(key);
+        if (cached != null && !cached.isRecycled()) {
+            return cached;
+        }
+        int tr = (rgb >> 16) & 0xFF;
+        int tg = (rgb >> 8) & 0xFF;
+        int tb = rgb & 0xFF;
+        double amt = tintKey * 0.01;
+        int needed = tw * th;
+        if (scratchPixels.length < needed) {
+            scratchPixels = new int[needed];
+        }
+        int[] buf = scratchPixels;
+        double maxCap = Math.max(capL, capR);
+        int shoulder = Math.min(tw / 2, (int) Math.ceil(maxCap * 1.048) + 1);
+        for (int y = 0; y < th; y++) {
+            boolean flat = y >= th / 2 || y + 0.5 > (th * 0.5) * 22.0 / 62.5;
+            int row = y * tw;
+            for (int x = 0; x < tw; x++) {
+                int color = pixel(x, y, tw, th, night, circle, capL, capR, tr, tg, tb, amt);
+                buf[row + x] = color;
+                if (flat && x == shoulder && tw > 2 * shoulder + 1) {
+                    java.util.Arrays.fill(buf, row + x, row + tw - shoulder, color);
+                    x = tw - shoulder - 1;
+                }
+            }
+        }
+        Bitmap bitmap = Bitmap.createBitmap(buf, tw, th, Bitmap.Config.ARGB_8888);
+        SDF_CACHE.put(key, bitmap);
+        return bitmap;
+    }
+
+    static void drawSdf(Canvas canvas, RectF bounds, float radiusPx, boolean night,
+                        int accentColor, float tintAmount, int alpha, Paint paint) {
+        drawSdf(canvas, bounds, radiusPx, radiusPx, night, accentColor, tintAmount, alpha, paint);
+    }
+
+    static void drawSdf(Canvas canvas, RectF bounds, float leftRadiusPx, float rightRadiusPx, boolean night,
+                        int accentColor, float tintAmount, int alpha, Paint paint) {
+        if (bounds.isEmpty() || alpha <= 0) return;
+        Bitmap sdf = getSdfBitmap(bounds.width(), bounds.height(), leftRadiusPx, rightRadiusPx, night, accentColor, tintAmount);
+        if (sdf == null) return;
+        paint.setShader(null);
+        paint.setFilterBitmap(true);
+        paint.setAlpha(alpha);
+        canvas.drawBitmap(sdf, null, bounds, paint);
+    }
+
+    private void drawSkin(Canvas canvas, int alpha, float extraTint) {
+        float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
+        float amt = Math.min(0.50f, baseTint + extraTint);
+        float radius = cardRadius > 0f ? Math.min(Math.min(w, h) * 0.5f, cardRadius) : Math.min(w, h) * 0.5f;
+        drawSdf(canvas, rect, radius, dark, palette.accent, amt, alpha, skin);
+        skin.setAlpha(255);
+    }
+
+    private final Paint skin = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
     private int w, h;
@@ -74,10 +256,8 @@ public final class LagramReferenceGlass {
         dark = night;
         density = scale;
         preparedCardRadius = cardRadius;
-        // Controls are true capsules at every density. Cards and tall panels opt into a smaller radius.
         float radius = Math.min(w, h) * .5f;
         if (cardRadius > 0) radius = Math.min(radius, cardRadius);
-        // A standalone matte with no explicit role can be a two-row pin/player panel.
         if (cardRadius < 0 && Math.abs(w - h) > scale * 2) radius = Math.min(radius, 26f * scale);
         rect.set(0, 0, w, h);
         clip.rewind();
@@ -87,9 +267,9 @@ public final class LagramReferenceGlass {
 
     @RequiresApi(31)
     void record(Rect b, float scale, boolean night, boolean top, GlassSource source, float dx, float dy) {
-        prepare(b,scale,night,top);
+        prepare(b, scale, night, top);
         if (gpu == null) gpu = new Gpu();
-        gpu.record(w,h,scale,dark,source,b.left+dx,b.top+dy);
+        gpu.record(w, h, scale, dark, source, b.left + dx, b.top + dy);
     }
 
     boolean ready() {
@@ -104,25 +284,26 @@ public final class LagramReferenceGlass {
     void draw(Canvas c, Rect b, float scale, boolean night, boolean top, GlassSource fallback,
               float dx, float dy, int alpha) {
         if (alpha <= 0 || b.isEmpty()) return;
-        prepare(b,scale,night,top);
+        prepare(b, scale, night, top);
         int save = c.save();
         try {
-            c.translate(b.left,b.top);
-            if (alpha < 255) c.saveLayerAlpha(0,0,w,h,alpha);
+            c.translate(b.left, b.top);
+            if (alpha < 255) c.saveLayerAlpha(0, 0, w, h, alpha);
             c.clipPath(clip);
-            c.drawColor(palette.card);
             if (fallback != null) {
                 int inner = c.save();
-                float x = b.left+dx, y = b.top+dy;
-                c.translate(-x,-y);
-                fallback.draw(c,x,y,x+w,y+h);
+                float x = b.left + dx, y = b.top + dy;
+                c.translate(-x, -y);
+                fallback.draw(c, x, y, x + w, y + h);
                 c.restoreToCount(inner);
             } else if (Build.VERSION.SDK_INT >= 31 && ready()) {
-                c.translate(-gpu.pad,-gpu.pad);
+                c.translate(-gpu.pad, -gpu.pad);
                 c.drawRenderNode(gpu.node);
-                c.translate(gpu.pad,gpu.pad);
+                c.translate(gpu.pad, gpu.pad);
+            } else {
+                c.drawColor(Color.argb(dark ? 110 : 120, Color.red(palette.card), Color.green(palette.card), Color.blue(palette.card)));
             }
-            drawSkin(c, 255);
+            drawSkin(c, 255, 0f);
         } finally {
             c.restoreToCount(save);
         }
@@ -135,13 +316,13 @@ public final class LagramReferenceGlass {
         float last;
         int lastBlur = -1;
         boolean night;
-        void record(int w,int h,float scale,boolean dark,GlassSource src,float x,float y) {
+        void record(int w, int h, float scale, boolean dark, GlassSource src, float x, float y) {
             int blur = LagramConfig.pearlBlur;
             if (scale != last || dark != night || lastBlur != blur) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
                 float sigma = blur * .15f * scale / 1.5f;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
-                pad = (int)Math.ceil(sigma * 3);
+                pad = (int) Math.ceil(sigma * 3);
                 ColorMatrix matrix = new ColorMatrix();
                 matrix.setSaturation(dark ? 1.30f : 1.08f);
                 ColorMatrixColorFilter filter = new ColorMatrixColorFilter(matrix);
@@ -155,11 +336,11 @@ public final class LagramReferenceGlass {
             }
             x -= pad;
             y -= pad;
-            node.setPosition(0,0,w+2*pad,h+2*pad);
+            node.setPosition(0, 0, w + 2 * pad, h + 2 * pad);
             Canvas c = node.beginRecording();
             try {
-                c.translate(-x,-y);
-                src.drawReference(c,x,y,x+node.getWidth(),y+node.getHeight());
+                c.translate(-x, -y);
+                src.drawReference(c, x, y, x + node.getWidth(), y + node.getHeight());
             } finally {
                 node.endRecording();
             }

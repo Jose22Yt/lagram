@@ -216,13 +216,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                         : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
                 final float rad = (b - t) / 2f;
                 AndroidUtilities.rectTmp.set(l, t, r, b);
-                if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Search =
-                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                    m3Search.drawSurface(
-                            canvas, AndroidUtilities.rectTmp, rad,
-                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
-                } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
                     if (blurredBackgroundDrawable != null) {
                         int pad = dp(4);
                         blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
@@ -232,8 +226,15 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                             matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
                         }
                         matteBounds.set(l, t, r, b);
+                        matte.setTheme(resourcesProvider, 0);
                         matte.drawMatte(canvas, matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, 255);
                     }
+                } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
+                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3Search =
+                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    m3Search.drawSurface(
+                            canvas, AndroidUtilities.rectTmp, rad,
+                            org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
                 } else if (blurredBackgroundDrawable != null) {
                     int pad = dp(4);
                     blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
@@ -348,38 +349,16 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             }
             bg.setAlpha(255 - blurredBackgroundDrawable.getAlpha());
         }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final int m3OnSurface = m3.onSurface(isDark);
-            final int m3OnSurfaceVariant = m3.onSurfaceVariant(isDark);
-            final int m3Accent = m3.m3Accent(isDark);
-            searchIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
-            closeIcon.setColorFilter(m3OnSurfaceVariant, PorterDuff.Mode.SRC_IN);
-            closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-            editText.setHintTextColor(m3OnSurfaceVariant);
-            editText.setTextColor(m3OnSurface);
-            editText.setCursorColor(m3Accent);
-        } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            final boolean lightInk = isDark;
-            final int studioText = lightInk ? 0xFFF1F5F9 : 0xFF1E293B;
-            final int studioHint = lightInk ? 0xFFBBBCC3 : 0xFF565B5D;
-            searchIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
-            closeIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
-            closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-            editText.setHintTextColor(studioHint);
-            editText.setTextColor(studioText);
-            editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
-        } else {
-            final int nativeText = LagramGraphite.ink(isDark);
-            final int nativeHint = LagramGraphite.secondary(isDark);
-            searchIcon.setColorFilter(nativeText, PorterDuff.Mode.SRC_IN);
-            closeIcon.setColorFilter(nativeText, PorterDuff.Mode.SRC_IN);
-            closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-            editText.setHintTextColor(nativeHint);
-            editText.setTextColor(nativeText);
-            editText.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
-        }
+        final org.telegram.ui.Components.blur3.drawable.PearlAmbient pearlSearch =
+                org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDark);
+        final int studioText = pearlSearch.ink;
+        final int studioHint = isDark ? 0xFFBBBCC3 : 0xFF565B5D;
+        searchIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
+        closeIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
+        closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
+        editText.setHintTextColor(studioHint);
+        editText.setTextColor(studioText);
+        editText.setCursorColor(pearlSearch.accent);
         final float searchIconScale = 1f;
         searchIcon.setScaleX(searchIconScale);
         searchIcon.setScaleY(searchIconScale);
@@ -389,24 +368,12 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             blurredBackgroundDrawable.updateColors();
         }
 
-        final boolean isStudioSearch = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-        final int extraStudioTint = isStudioSearch
-                ? (isDark ? 0xFFBBBCC3 : 0xFF565B5D)
-                : 0;
         for (int i = 0, N = additionalIconsLayout.getChildCount(); i < N; i++) {
             final View view = additionalIconsLayout.getChildAt(i);
             if (view instanceof ActionBarMenuItem) {
                 final ActionBarMenuItem item = (ActionBarMenuItem) view;
                 if (item.getIconView() != null) {
-                    if (isStudioSearch) {
-                        item.getIconView().setColorFilter(extraStudioTint, PorterDuff.Mode.SRC_IN);
-                    } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-                        item.getIconView().setColorFilter(
-                                org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onSurfaceVariant(isDark),
-                                PorterDuff.Mode.SRC_IN);
-                    } else {
-                        item.getIconView().setColorFilter(LagramGraphite.ink(isDark), PorterDuff.Mode.SRC_IN);
-                    }
+                    item.getIconView().setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
                     item.getIconView().setScaleX(searchIconScale);
                     item.getIconView().setScaleY(searchIconScale);
                 }

@@ -1230,10 +1230,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
         for (int index = 0; index < tabs.length; index++) {
+            if (!allow) {
+                tabs[index].releaseGestureSelectedOverride();
+                continue;
+            }
             final int position = indexToPosition(index);
             final boolean mapped = position >= 0 && isTabMappedToPager(index, position);
             final float visibility = mapped ? Math.max(0, 1f - Math.abs(position - animatedPosition)) : 0f;
-            tabs[index].setGestureSelectedOverride(visibility, allow && mapped);
+            tabs[index].setGestureSelectedOverride(visibility, mapped);
         }
         if (allow) tabsView.applyGestureWidths();
         else tabsView.updateM3SpringTargets(true);
@@ -1656,32 +1660,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateSearchOrbBackground();
             return;
         }
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            final boolean isDarkM3 = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
-            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final int m3Bg = m3.surfaceContainerHigh(isDarkM3);
-            final int m3GlowTop = androidx.core.graphics.ColorUtils.blendARGB(m3Bg, m3.m3Accent(isDarkM3), isDarkM3 ? 0.14f : 0.10f);
-            final int m3Stroke = 0;
-            if (solidTabsBackground == null || lastSolidTabsBgColor != m3Bg || lastSolidTabsStrokeColor != m3Stroke || lastSolidTabsDark != isDarkM3) {
-                lastSolidTabsBgColor = m3Bg;
-                lastSolidTabsStrokeColor = m3Stroke;
-                lastSolidTabsDark = isDarkM3;
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{m3GlowTop, m3Bg}
-                );
-                gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-                gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-                int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
-                solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
-            }
-            if (tabsView.getBackground() != solidTabsBackground) {
-                tabsView.setBackground(solidTabsBackground);
-            }
-            updateSearchOrbBackground();
-            return;
-        }
         if (org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(
                 org.telegram.messenger.LagramConfig.mainTabsPillStyle, org.telegram.messenger.LagramConfig.mainTabsLabelMode)) {
             // GlassTabView already paints a complete capsule for each destination.
@@ -1741,27 +1719,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             lastSearchOrbStrokeColor = pal.orbRim;
             lastSearchOrbDark = isDark;
             searchOrbButton.setBackground(searchOrbSolidBackground);
-        } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                    org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-            final int m3Bg = m3.surfaceContainerHigh(isDark);
-            final int m3GlowTop = androidx.core.graphics.ColorUtils.blendARGB(m3Bg, m3.m3Accent(isDark), isDark ? 0.16f : 0.12f);
-            final int m3Stroke = 0;
-            iconColor = m3.onSurfaceVariant(isDark);
-            if (searchOrbSolidBackground == null || lastSearchOrbBgColor != m3Bg || lastSearchOrbStrokeColor != m3Stroke || lastSearchOrbDark != isDark) {
-                lastSearchOrbBgColor = m3Bg;
-                lastSearchOrbStrokeColor = m3Stroke;
-                lastSearchOrbDark = isDark;
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{m3GlowTop, m3Bg}
-                );
-                gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                searchOrbSolidBackground = gd;
-            }
-            if (searchOrbButton.getBackground() != searchOrbSolidBackground) {
-                searchOrbButton.setBackground(searchOrbSolidBackground);
-            }
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle() && searchOrbGlassBackground != null) {
             iconColor = isDark ? 0xFFF1F5F9 : 0xFF1E293B;
             final boolean compactOrb = org.telegram.messenger.LagramConfig.usesConnectedPearlTabs(

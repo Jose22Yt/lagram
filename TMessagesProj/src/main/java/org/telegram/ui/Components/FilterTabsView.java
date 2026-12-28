@@ -557,7 +557,7 @@ public class FilterTabsView extends FrameLayout {
             }
             if (animateToKey < 0) {
                 if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                    textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), animatingIndicatorProgress));
+                    textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(animatingIndicatorProgress)));
                 } else {
                     textPaint.setColor(Theme.getColor(key, resourcesProvider));
                 }
@@ -567,7 +567,7 @@ public class FilterTabsView extends FrameLayout {
                 if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                     int color3 = Theme.getColor(otherKey, resourcesProvider);
                     int color4 = Theme.getColor(animateToOtherKey, resourcesProvider);
-                    textPaint.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(color3, color4, animationValue), ColorUtils.blendARGB(color1, color2, animationValue), animatingIndicatorProgress));
+                    textPaint.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(color3, color4, animationValue), ColorUtils.blendARGB(color1, color2, animationValue), org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(animatingIndicatorProgress)));
                 } else {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
@@ -576,9 +576,20 @@ public class FilterTabsView extends FrameLayout {
             final boolean pearlOutline = lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_OUTLINE
                     && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
             final boolean isLagramFilledPill = pearlOutline || isLagramFilledPillIndicator(lagramIndMode);
+            final float clampedIndProgress = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(animatingIndicatorProgress);
             final float lagramActiveProgress;
-            if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                lagramActiveProgress = currentTab.id == id1 ? animatingIndicatorProgress : (1f - animatingIndicatorProgress);
+            if (folderDragging) {
+                if (currentTab.id == folderDragLeftId && currentTab.id == folderDragRightId) {
+                    lagramActiveProgress = 1f;
+                } else if (currentTab.id == folderDragLeftId) {
+                    lagramActiveProgress = 1f - folderDragFrac;
+                } else if (currentTab.id == folderDragRightId) {
+                    lagramActiveProgress = folderDragFrac;
+                } else {
+                    lagramActiveProgress = 0f;
+                }
+            } else if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                lagramActiveProgress = currentTab.id == id1 ? clampedIndProgress : (1f - clampedIndProgress);
             } else {
                 lagramActiveProgress = currentTab.id == id1 ? 1f : 0f;
             }
@@ -603,10 +614,13 @@ public class FilterTabsView extends FrameLayout {
                     // Share the selected tab's extra width across the strip. Each adjacent pair
                     // uses the same moving boundary, including during a cancelled swipe.
                     int pos = idToPosition.get(currentTab.id, -1);
-                    int to = idToPosition.get(id1, -1);
-                    int from = idToPosition.get(id2, -1);
-                    float t = (animatingIndicator || manualScrollingToId != -1) && from >= 0 && from != to
-                            ? Math.max(0f, Math.min(1f, animatingIndicatorProgress)) : 1f;
+                    int to = folderDragging ? idToPosition.get(folderDragRightId, -1) : idToPosition.get(id1, -1);
+                    int from = folderDragging ? idToPosition.get(folderDragLeftId, -1) : idToPosition.get(id2, -1);
+                    // Allow subtle elastic spatial overshoot on tap settle while keeping colors clamped.
+                    float t = folderDragging
+                            ? (from >= 0 && to >= 0 && from != to ? folderDragFrac : 1f)
+                            : ((animatingIndicator || manualScrollingToId != -1) && from >= 0 && from != to
+                                    ? Math.max(-0.04f, Math.min(1.06f, animatingIndicatorProgress)) : 1f);
                     if (pos >= 0 && to >= 0) {
                         float before = (pos > to ? t : 0f) + (pos > from ? 1f - t : 0f);
                         float here = (pos == to ? t : 0f) + (pos == from ? 1f - t : 0f);
@@ -724,8 +738,7 @@ public class FilterTabsView extends FrameLayout {
                 idleTabInk = LagramGraphite.secondary(isDarkM3);
             } else if (isPearlFolder && isLagramFilledPill) {
                 PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDarkM3);
-                activeTabInk = lagramIndMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
-                        ? palette.ink : palette.onAccent;
+                activeTabInk = palette.pillInk(1f);
                 idleTabInk = palette.ink;
             } else {
                 if (isM3ConnectedFolder) {
@@ -873,7 +886,7 @@ public class FilterTabsView extends FrameLayout {
                     int color1 = Theme.getColor(unreadKey, resourcesProvider);
                     if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
                         int color3 = Theme.getColor(unreadOtherKey, resourcesProvider);
-                        counterPaint.setColor(ColorUtils.blendARGB(color3, color1, animatingIndicatorProgress));
+                        counterPaint.setColor(ColorUtils.blendARGB(color3, color1, clampedIndProgress));
                     } else {
                         counterPaint.setColor(color1);
                     }
@@ -1407,7 +1420,7 @@ public class FilterTabsView extends FrameLayout {
                 animationTime = 1.0f;
             }
             setAnimationIdicatorProgress((org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()
-                    ? org.telegram.ui.Components.blur3.drawable.LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS
+                    ? org.telegram.ui.Components.blur3.drawable.LagramMotion.EXPRESSIVE_DEFAULT_SPATIAL
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE).getInterpolation(animationTime));
             if (animationTime < 1.0f) {
                 postOnAnimation(animationRunnable);
@@ -1924,6 +1937,197 @@ public class FilterTabsView extends FrameLayout {
         requestLayout();
     }
 
+    private boolean folderTracking;
+    private boolean folderDragging;
+    private float folderDownX;
+    private float folderDownY;
+    private int folderDragLeftId = -1;
+    private int folderDragRightId = -1;
+    private float folderDragFrac;
+    private int folderDragTargetPos = -1;
+
+    private boolean canDragFoldersDirectly() {
+        return usesPearlFolderPill()
+                && !isEditing
+                && isEnabled()
+                && delegate != null
+                && delegate.canPerformActions()
+                && tabs.size() >= 2
+                && !listView.canScrollHorizontally(-1)
+                && !listView.canScrollHorizontally(1);
+    }
+
+    private void invalidateVisibleFolderTabs() {
+        for (int i = 0, n = listView.getChildCount(); i < n; i++) {
+            listView.getChildAt(i).invalidate();
+        }
+        listView.invalidate();
+        invalidate();
+    }
+
+    private void updateFolderDrag(float rawX) {
+        final int count = listView.getChildCount();
+        if (count <= 0) {
+            return;
+        }
+        final float listLeft = listView.getLeft() + listView.getTranslationX();
+        final float x = rawX - listLeft;
+        TabView leftTv = null;
+        TabView rightTv = null;
+        float leftCx = -Float.MAX_VALUE;
+        float rightCx = Float.MAX_VALUE;
+        TabView nearest = null;
+        float nearestDist = Float.MAX_VALUE;
+        float minCx = Float.MAX_VALUE;
+        float maxCx = -Float.MAX_VALUE;
+
+        for (int i = 0; i < count; i++) {
+            final View child = listView.getChildAt(i);
+            if (!(child instanceof TabView)) {
+                continue;
+            }
+            final TabView tv = (TabView) child;
+            if (tv.currentTab == null || tv.currentTab.isLocked || tv.getMeasuredWidth() <= 0) {
+                continue;
+            }
+            final float cx = tv.getX() + tv.getMeasuredWidth() * 0.5f;
+            if (cx < minCx) minCx = cx;
+            if (cx > maxCx) maxCx = cx;
+        }
+        if (minCx > maxCx) {
+            return;
+        }
+        final float clampedX = Math.max(minCx, Math.min(maxCx, x));
+        for (int i = 0; i < count; i++) {
+            final View child = listView.getChildAt(i);
+            if (!(child instanceof TabView)) {
+                continue;
+            }
+            final TabView tv = (TabView) child;
+            if (tv.currentTab == null || tv.currentTab.isLocked || tv.getMeasuredWidth() <= 0) {
+                continue;
+            }
+            final float cx = tv.getX() + tv.getMeasuredWidth() * 0.5f;
+            final float dist = Math.abs(cx - clampedX);
+            if (dist < nearestDist) {
+                nearestDist = dist;
+                nearest = tv;
+            }
+            if (cx <= clampedX && cx > leftCx) {
+                leftCx = cx;
+                leftTv = tv;
+            }
+            if (cx >= clampedX && cx < rightCx) {
+                rightCx = cx;
+                rightTv = tv;
+            }
+        }
+        if (leftTv == null && rightTv == null) {
+            return;
+        }
+        if (leftTv == null) {
+            leftTv = rightTv;
+            folderDragFrac = 0f;
+        } else if (rightTv == null || leftTv == rightTv || Math.abs(rightCx - leftCx) < 0.5f) {
+            rightTv = leftTv;
+            folderDragFrac = 1f;
+        } else {
+            folderDragFrac = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01((clampedX - leftCx) / (rightCx - leftCx));
+        }
+        folderDragLeftId = leftTv.currentTab.id;
+        folderDragRightId = rightTv.currentTab.id;
+        if (nearest != null) {
+            final int pos = idToPosition.get(nearest.currentTab.id, -1);
+            if (pos >= 0 && pos != folderDragTargetPos) {
+                folderDragTargetPos = pos;
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            }
+        }
+        invalidateVisibleFolderTabs();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        final int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            folderDownX = ev.getX();
+            folderDownY = ev.getY();
+            folderTracking = ev.getY() <= listView.getBottom() && canDragFoldersDirectly();
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) {
+            folderTracking = false;
+        }
+        if (folderTracking && !folderDragging && action == MotionEvent.ACTION_MOVE) {
+            final float dx = Math.abs(ev.getX() - folderDownX);
+            final float dy = Math.abs(ev.getY() - folderDownY);
+            final int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if (dy > slop && dy > dx) {
+                folderTracking = false;
+            } else if (dx > slop && dx > dy && canDragFoldersDirectly()) {
+                folderDragging = true;
+                folderDragTargetPos = currentPosition;
+                folderDragLeftId = selectedTabId;
+                folderDragRightId = selectedTabId;
+                folderDragFrac = 1f;
+                final MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+            }
+        }
+        if (folderDragging) {
+            if (action != MotionEvent.ACTION_CANCEL && action != MotionEvent.ACTION_POINTER_DOWN) {
+                updateFolderDrag(ev.getX());
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+                final int commitPos = action == MotionEvent.ACTION_UP ? folderDragTargetPos : -1;
+                final int prevLeftId = folderDragLeftId;
+                final int prevRightId = folderDragRightId;
+                final float releaseFrac = folderDragFrac;
+                folderDragging = false;
+                folderTracking = false;
+                folderDragTargetPos = -1;
+                folderDragLeftId = -1;
+                folderDragRightId = -1;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                if (commitPos >= 0 && commitPos < tabs.size()) {
+                    final Tab commitTab = tabs.get(commitPos);
+                    final RecyclerView.ViewHolder vh = listView.findViewHolderForAdapterPosition(commitPos);
+                    if (vh != null && vh.itemView instanceof TabView && org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()) {
+                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.playConnectedTabSpring(listView, vh.itemView, null);
+                    }
+                    if (commitPos != currentPosition && !commitTab.isLocked) {
+                        float startP = 0f;
+                        if (commitTab.id == prevRightId && prevLeftId != prevRightId) {
+                            startP = releaseFrac;
+                        } else if (commitTab.id == prevLeftId && prevLeftId != prevRightId) {
+                            startP = 1f - releaseFrac;
+                        }
+                        scrollToTabFromDrag(commitTab, commitPos, startP);
+                    } else {
+                        invalidateVisibleFolderTabs();
+                    }
+                } else {
+                    invalidateVisibleFolderTabs();
+                }
+            }
+            return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    private void scrollToTabFromDrag(Tab tab, int position, float startProgress) {
+        scrollToTab(tab, position);
+        if (animatingIndicator && startProgress > 0.02f && startProgress < 0.98f) {
+            animationTime = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(startProgress * 0.72f);
+            animatingIndicatorProgress = startProgress;
+        }
+    }
+
     public void scrollToTab(Tab tab, int position) {
         if (tab.isLocked) {
             if (delegate != null) {
@@ -1981,7 +2185,7 @@ public class FilterTabsView extends FrameLayout {
         listView.invalidate();
         invalidate();
         if (delegate != null) {
-            delegate.onPageScrolled(value);
+            delegate.onPageScrolled(org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(value));
         }
     }
 
@@ -2797,6 +3001,11 @@ public class FilterTabsView extends FrameLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         removeCallbacks(animationRunnable);
+        folderTracking = false;
+        folderDragging = false;
+        folderDragTargetPos = -1;
+        folderDragLeftId = -1;
+        folderDragRightId = -1;
         if (animatingIndicator) {
             animatingIndicator = false;
             setEnabled(true);

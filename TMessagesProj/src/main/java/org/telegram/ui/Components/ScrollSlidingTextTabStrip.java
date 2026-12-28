@@ -149,7 +149,9 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                         : (float) org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS;
                 animationTime += dt / (baseDurationMs * animScale);
             }
-            setAnimationIdicatorProgress(org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE.getInterpolation(Math.min(1.0f, animationTime)));
+            setAnimationIdicatorProgress((org.telegram.ui.Components.blur3.drawable.LagramMotion.expressive()
+                    ? org.telegram.ui.Components.blur3.drawable.LagramMotion.EXPRESSIVE_DEFAULT_SPATIAL
+                    : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.EMPHASIZED_DECELERATE).getInterpolation(Math.min(1.0f, animationTime)));
             if (animationTime > 1.0f) {
                 animationTime = 1.0f;
             }
@@ -384,6 +386,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 
     @Keep
     public void setAnimationIdicatorProgress(float value) {
+        final float clamped = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(value);
         animationIdicatorProgress = value;
 
         TextView newTab = (TextView) tabsContainer.getChildAt(currentPosition);
@@ -391,7 +394,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         if (prevTab == null || newTab == null) {
             return;
         }
-        setAnimationProgressInernal(newTab, prevTab, value);
+        setAnimationProgressInernal(newTab, prevTab, clamped);
 
         if (value >= 1f) {
             prevTab.setTag(unactiveTextColorKey);
@@ -399,7 +402,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         }
 
         if (delegate != null) {
-            delegate.onPageScrolled(value);
+            delegate.onPageScrolled(clamped);
         }
     }
 
@@ -566,7 +569,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                     }
                     final float activeProgress;
                     if (m3AnimatingProgress < 1f && (this == m3AnimatingNewTab || this == m3AnimatingPrevTab)) {
-                        activeProgress = this == m3AnimatingNewTab ? m3AnimatingProgress : (1f - m3AnimatingProgress);
+                        final float clampedM3P = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(m3AnimatingProgress);
+                        activeProgress = this == m3AnimatingNewTab ? clampedM3P : (1f - clampedM3P);
                     } else {
                         activeProgress = idx == currentPosition ? 1f : 0f;
                     }
@@ -578,23 +582,13 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                     final float basePillH = Math.min(dp(34), Math.max(dp(26), getHeight() - dp(4)));
                     final float pillH = Math.min(getHeight() - dp(2), basePillH + dp(2) * activeProgress);
                     final float top = (getHeight() - pillH) * 0.5f;
-                    final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-                    final float gapInset = isPearl ? dp(3) : dp(2);
+                    final float gapInset = dp(2.5f);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getWidth() - gapInset), top + pillH);
-                    if (isPearl) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                                canvas, this, m3PillRect, resourcesProvider, isDark, activeProgress, 1f);
-                    } else {
-                        final int fillColor = androidx.core.graphics.ColorUtils.blendARGB(
-                                m3.surfaceContainerHigh(isDark), m3.primaryContainer(isDark), activeProgress);
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                                m3PillRadii, pillH, idx == 0, idx == count - 1, activeProgress, dp(8));
-                        m3PillPath.rewind();
-                        m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
-                        m3PillPaint.setStyle(Paint.Style.FILL);
-                        m3PillPaint.setColor(fillColor);
-                        canvas.drawPath(m3PillPath, m3PillPaint);
-                    }
+                    final boolean rtl = tabsContainer.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                            canvas, this, m3PillRect, resourcesProvider, isDark, activeProgress, 1f,
+                            rtl ? (idx == count - 1) : (idx == 0),
+                            rtl ? (idx == 0) : (idx == count - 1), dp(8));
                 }
                 @Override
                 protected void onDraw(Canvas canvas) {
@@ -703,14 +697,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
         final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-        if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
-            return active ? m3.onSecondaryContainer(isDark) : m3.onSurface(isDark);
-        }
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-            PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
-            return active ? palette.onAccent : palette.ink;
-        }
-        return processColor(Theme.getColor(active ? activeTextColorKey : unactiveTextColorKey, resourcesProvider));
+        final PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
+        return palette.pillInk(active ? 1f : 0f);
     }
 
     public void finishAddingTabs() {

@@ -118,9 +118,9 @@ public final class PearlV4 {
         PearlAmbient.observe(host);
         float w = bounds.width(), h = bounds.height();
         float r = radius <= 0 ? Math.min(w, h) * .5f : Math.min(radius, Math.min(w, h) * .5f);
+        float outer = Math.min(w, h) * .5f;
         pillPath.rewind();
         if (connected) {
-            float outer = Math.min(w, h) * .5f;
             float inner = r + (outer - r) * t;
             for (int i = 0; i < 8; i++) {
                 boolean end = (i < 2 || i >= 6) ? leftEnd : rightEnd;
@@ -130,12 +130,35 @@ public final class PearlV4 {
         } else {
             pillPath.addRoundRect(bounds, r, r, Path.Direction.CW);
         }
-        pillPaint.setShader(palette.surface(t, bounds.left, bounds.top, w, h));
-        pillPaint.setAlpha(Math.round(255 * Math.min(1f, opacity)));
-        if (host != null && host.isPressed()) {
-            pillPaint.setColorFilter(ink == Color.WHITE ? pressLight : pressDark);
+        // Rasterize the SDF texture at constant baseTint & canonical per-side radii so
+        // connected segments fill inner corners completely (never a ball inside a square)
+        // while keeping ~98% LRU cache hits during drags/springs.
+        float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
+        float sdfLeftR = connected ? ((leftEnd || t >= 0.96f) ? outer : r) : r;
+        float sdfRightR = connected ? ((rightEnd || t >= 0.96f) ? outer : r) : r;
+        float effOp = Math.min(1f, opacity);
+        int effAlpha = Math.round(255 * effOp);
+        int save = canvas.save();
+        canvas.clipPath(pillPath);
+        LagramReferenceGlass.drawSdf(canvas, bounds, sdfLeftR, sdfRightR,
+                palette.dark, palette.accent, baseTint, effAlpha, pillPaint);
+        if (t > 0.01f) {
+            pillPaint.setShader(null);
+            pillPaint.setColor(palette.accent);
+            pillPaint.setAlpha(Math.round((palette.dark ? 38 : 26) * t * effOp));
+            canvas.drawRect(bounds, pillPaint);
+            pillPaint.setColor(palette.dark ? 0xFFFFFFFF : 0xFF0F172A);
+            pillPaint.setAlpha(Math.round((palette.dark ? 28 : 16) * t * effOp));
+            canvas.drawRect(bounds, pillPaint);
         }
-        canvas.drawPath(pillPath, pillPaint);
+        if (host != null && host.isPressed()) {
+            pillPaint.setShader(null);
+            pillPaint.setColor(ink == Color.WHITE ? 0x18FFFFFF : 0x14000000);
+            pillPaint.setAlpha(effAlpha);
+            canvas.drawRect(bounds, pillPaint);
+        }
+        canvas.restoreToCount(save);
+        pillPaint.setAlpha(255);
         pillPaint.setColorFilter(null);
         return ink;
     }
@@ -180,6 +203,7 @@ public final class PearlV4 {
 
     public static void clearCache() {
         SHARED.chips.evictAll();
+        LagramReferenceGlass.clearCache();
         PearlAmbient.clearCache();
         LagramMaterial3Expressive.clearCache();
     }
@@ -197,12 +221,6 @@ public final class PearlV4 {
 
     @ColorInt
     public int resolveIconColor(boolean dark) {
-        if (LagramConfig.isMaterialExpressiveEnabled()) {
-            return LagramMaterial3Expressive.SHARED.resolveIconColor(dark);
-        }
-        if (!LagramConfig.isPearlV4DefaultStyle()) {
-            return org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_messagePanelIcons);
-        }
         return PearlAmbient.resolve(null, dark).ink;
     }
 
@@ -344,13 +362,6 @@ public final class PearlV4 {
             return;
         }
         final float cap = Math.min(small * 0.5f, radius > 0f ? radius : small * 0.5f);
-        if (LagramConfig.isMaterialExpressiveEnabled()) {
-            LagramMaterial3Expressive.SHARED.drawSurface(canvas, body, cap, role, night, alpha);
-            return;
-        }
-        if (!LagramConfig.isPearlV4DefaultStyle()) {
-            return;
-        }
         drawChip(canvas, body, night, alpha / 255f, cap);
     }
 
@@ -383,6 +394,8 @@ public final class PearlV4 {
         return baseK * gapScale;
     }
 
+    private final RectF bridgeUnionRect = new RectF();
+
     public void drawLiquidSendBridge(Canvas canvas, RectF pillBody, float pillRadius,
                                      float circleCx, float circleCy, float circleR,
                                      float kMeta, boolean night, float alpha, Theme.ResourcesProvider provider) {
@@ -392,14 +405,6 @@ public final class PearlV4 {
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
         final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
-        if (LagramConfig.isMaterialExpressiveEnabled()) {
-            LagramMaterial3Expressive.SHARED.drawLiquidSendBridge(
-                    canvas, pillBody, cap, circleCx, circleCy, circleR, kMeta, night, clampedAlpha);
-            return;
-        }
-        if (!LagramConfig.isPearlV4DefaultStyle()) {
-            return;
-        }
         PearlAmbient palette = PearlAmbient.resolve(provider, night);
 
         tmpPath.rewind();
@@ -418,10 +423,20 @@ public final class PearlV4 {
             tmpPath.quadTo(midX, botY - pinch, leftX, botY);
             tmpPath.close();
         }
-        pillPaint.setShader(palette.surface(0, pillBody.left, pillBody.top,
-                Math.max(pillBody.right, circleCx + circleR) - pillBody.left, pillBody.height()));
-        pillPaint.setAlpha(Math.round(255 * clampedAlpha));
-        canvas.drawPath(tmpPath, pillPaint);
+        bridgeUnionRect.set(
+                Math.min(pillBody.left, circleCx - circleR),
+                Math.min(pillBody.top, circleCy - circleR),
+                Math.max(pillBody.right, circleCx + circleR),
+                Math.max(pillBody.bottom, circleCy + circleR));
+        float baseTint = Math.min(0.50f, LagramConfig.pearlTint * 0.01f);
+        int effAlpha = Math.round(255 * clampedAlpha);
+        int save = canvas.save();
+        canvas.clipPath(tmpPath);
+        LagramReferenceGlass.drawSdf(canvas, bridgeUnionRect, Math.min(bridgeUnionRect.width(), bridgeUnionRect.height()) * 0.5f,
+                palette.dark, palette.accent, baseTint, effAlpha, pillPaint);
+        canvas.restoreToCount(save);
+        pillPaint.setShader(null);
+        pillPaint.setAlpha(255);
     }
 
     private static Path buildClipPath() {

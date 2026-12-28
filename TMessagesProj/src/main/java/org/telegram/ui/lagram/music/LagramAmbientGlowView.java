@@ -235,8 +235,8 @@ public final class LagramAmbientGlowView extends View {
     }
 
     private static int currentSurfaceStyle() {
-        if (LagramConfig.isMaterialExpressiveEnabled()) return 1;
         if (LagramConfig.isPearlV4DefaultStyle()) return 2;
+        if (LagramConfig.isMaterialExpressiveEnabled()) return 1;
         return 0;
     }
 

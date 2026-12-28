@@ -2476,32 +2476,6 @@ public final class LagramSettingsComponents {
                 updatePreviewSearchOrbBackground();
                 return;
             }
-            if (LagramConfig.isMaterialExpressiveEnabled()) {
-                final boolean isDarkM3 = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                final int m3Bg = m3.surfaceContainerHigh(isDarkM3);
-                final int m3GlowTop = androidx.core.graphics.ColorUtils.blendARGB(m3Bg, m3.m3Accent(isDarkM3), isDarkM3 ? 0.14f : 0.10f);
-                final int m3Stroke = 0;
-                if (solidBarBackground == null || lastSolidBgColor != m3Bg || lastSolidStrokeColor != m3Stroke || lastSolidDark != isDarkM3) {
-                    lastSolidBgColor = m3Bg;
-                    lastSolidStrokeColor = m3Stroke;
-                    lastSolidDark = isDarkM3;
-                    GradientDrawable gd = new GradientDrawable(
-                            GradientDrawable.Orientation.TOP_BOTTOM,
-                            new int[]{m3GlowTop, m3Bg}
-                    );
-                    gd.setShape(GradientDrawable.RECTANGLE);
-                    gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-                    int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
-                    solidBarBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
-                }
-                if (capsuleRow.getBackground() != solidBarBackground) {
-                    capsuleRow.setBackground(solidBarBackground);
-                }
-                updatePreviewSearchOrbBackground();
-                return;
-            }
             if (LagramConfig.isPearlV4DefaultStyle() && glassBarBackground != null) {
                 if (capsuleRow.getBackground() != glassBarBackground) {
                     capsuleRow.setBackground(glassBarBackground);
@@ -2548,27 +2522,6 @@ public final class LagramSettingsComponents {
                 lastOrbSolidStrokeColor = pal.orbRim;
                 lastOrbSolidDark = isDark;
                 searchOrbPreview.setBackground(searchOrbSolidBackground);
-            } else if (LagramConfig.isMaterialExpressiveEnabled()) {
-                final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
-                final int m3Bg = m3.surfaceContainerHigh(isDark);
-                final int m3GlowTop = androidx.core.graphics.ColorUtils.blendARGB(m3Bg, m3.m3Accent(isDark), isDark ? 0.16f : 0.12f);
-                final int m3Stroke = 0;
-                iconColor = m3.onSurfaceVariant(isDark);
-                if (searchOrbSolidBackground == null || lastOrbSolidBgColor != m3Bg || lastOrbSolidStrokeColor != m3Stroke || lastOrbSolidDark != isDark) {
-                    lastOrbSolidBgColor = m3Bg;
-                    lastOrbSolidStrokeColor = m3Stroke;
-                    lastOrbSolidDark = isDark;
-                    GradientDrawable gd = new GradientDrawable(
-                            GradientDrawable.Orientation.TOP_BOTTOM,
-                            new int[]{m3GlowTop, m3Bg}
-                    );
-                    gd.setShape(GradientDrawable.OVAL);
-                    searchOrbSolidBackground = gd;
-                }
-                if (searchOrbPreview.getBackground() != searchOrbSolidBackground) {
-                    searchOrbPreview.setBackground(searchOrbSolidBackground);
-                }
             } else if (LagramConfig.isPearlV4DefaultStyle() && searchOrbGlassBackground != null) {
                 iconColor = isDark ? 0xFFF1F5F9 : 0xFF1E293B;
                 if (searchOrbPreview.getBackground() != searchOrbGlassBackground) {
@@ -2859,7 +2812,7 @@ public final class LagramSettingsComponents {
                 boolean active = i == selectedIndex;
                 final boolean isChip = subtitles.get(i).getVisibility() == GONE;
                 if (pearl != null) {
-                    int ink = active ? pearl.onAccent : pearl.ink;
+                    int ink = pearl.pillInk(active ? 1f : 0f);
                     cards.get(i).setBackground(new PearlV4.OptionBackground(resourcesProvider, isChip ? 0f : dp(18), active));
                     cards.get(i).setSelected(active);
                     titles.get(i).setTextColor(ink);
@@ -3156,7 +3109,7 @@ public final class LagramSettingsComponents {
             row.setMaxWidth(dp(236));
 
             if (pearl != null && isSelected) {
-                row.setTextColor(pearl.onAccent);
+                row.setTextColor(pearl.pillInk(1f));
                 row.setBackground(new PearlV4.OptionBackground(resourcesProvider, 0f, true));
             } else if (isSelected) {
                 GradientDrawable pill = new GradientDrawable();

@@ -4388,7 +4388,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private int newPostsInk() {
         if (!org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return getThemedColor(Theme.key_featuredStickers_buttonText);
         return org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourceProvider,
-                resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark()).onAccent;
+                resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark()).pillInk(1f);
     }
 
     private android.graphics.drawable.Drawable newPostsPillBackground() {

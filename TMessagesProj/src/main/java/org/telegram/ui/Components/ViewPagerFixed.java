@@ -1443,13 +1443,14 @@ public class ViewPagerFixed extends FrameLayout {
                     unreadOtherKey = Theme.key_chats_tabUnreadActiveBackground;
                 }
 
+                final float clampedIndP = org.telegram.ui.Components.blur3.drawable.LagramMotion.clamp01(animatingIndicatorProgress);
                 if (isM3EConnectedTabs()) {
                     final float activeProgress;
                     if (animatingIndicator || manualScrollingToId != -1) {
                         if (currentTab.id == id1) {
-                            activeProgress = animatingIndicatorProgress;
+                            activeProgress = clampedIndP;
                         } else if (currentTab.id == id2) {
-                            activeProgress = 1.0f - animatingIndicatorProgress;
+                            activeProgress = 1.0f - clampedIndP;
                         } else {
                             activeProgress = 0.0f;
                         }
@@ -1464,34 +1465,18 @@ public class ViewPagerFixed extends FrameLayout {
                     final float basePillH = Math.min(dp(34), Math.max(dp(26), getMeasuredHeight() - dp(4)));
                     final float pillH = Math.min(getMeasuredHeight() - dp(2), basePillH + dp(2) * activeProgress);
                     final float top = (getMeasuredHeight() - pillH) / 2f;
-                    final boolean isPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
-                    final float gapInset = isPearl ? dp(3) : dp(2);
+                    final float gapInset = dp(2.5f);
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
-                    if (isPearl) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSegment(
-                                canvas, this, m3PillRect, resourcesProvider, isDark, activeProgress, 1f);
-                    } else {
-                        final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
-                        final boolean isFirst = currentPosition == 0;
-                        final boolean isLast = currentPosition == tabs.size() - 1;
-                        org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                                m3PillRadii, pillH, isFirst, isLast, activeProgress, dp(8));
-                        m3PillPath.rewind();
-                        m3PillPath.addRoundRect(m3PillRect, m3PillRadii, Path.Direction.CW);
-                        m3PillPaint.setStyle(Paint.Style.FILL);
-                        m3PillPaint.setColor(fillColor);
-                        canvas.drawPath(m3PillPath, m3PillPaint);
-                    }
-                    if (isPearl) {
-                        PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDark);
-                        textPaint.setColor(palette.pillInk(activeProgress));
-                    } else {
-                        textPaint.setColor(ColorUtils.blendARGB(m3.onSurface(isDark), m3.onM3Accent(isDark), activeProgress));
-                    }
+                    final boolean isFirst = currentPosition == 0;
+                    final boolean isLast = currentPosition == tabs.size() - 1;
+                    final boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                    textPaint.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                            canvas, this, m3PillRect, resourcesProvider, isDark, activeProgress, 1f,
+                            rtl ? isLast : isFirst, rtl ? isFirst : isLast, dp(8)));
                 } else if (selectorType == 9) {
                     textPaint.setColor(Theme.getColor(unactiveTextColorKey, resourcesProvider));
                 } else if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                    textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), animatingIndicatorProgress));
+                    textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), clampedIndP));
                 } else {
                     textPaint.setColor(Theme.getColor(key, resourcesProvider));
                 }
@@ -1539,7 +1524,7 @@ public class ViewPagerFixed extends FrameLayout {
                     if (isM3EConnectedTabs()) {
                         final float m3ActP;
                         if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                            m3ActP = currentTab.id == id1 ? animatingIndicatorProgress : (1.0f - animatingIndicatorProgress);
+                            m3ActP = currentTab.id == id1 ? clampedIndP : (1.0f - clampedIndP);
                         } else {
                             m3ActP = currentTab.id == id1 ? 1.0f : 0.0f;
                         }

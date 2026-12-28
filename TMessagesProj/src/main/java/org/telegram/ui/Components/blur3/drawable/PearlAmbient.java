@@ -84,29 +84,55 @@ public final class PearlAmbient {
         accent = color;
         tint = amount;
         dark = ColorUtils.calculateLuminance(bg) < .179;
-        ink = dark ? Color.WHITE : Color.BLACK;
+        ink = dark ? 0xFFF3F6FB : 0xFF111827;
         onAccent = ColorUtils.calculateLuminance(color) < .179 ? Color.WHITE : Color.BLACK;
-        // Keep the active accent vibrant and faithful to the theme (zero muddy wash-out).
         int base = contrast(color, onAccent, 4.9);
         selectedTop = contrast(
                 ColorUtils.calculateLuminance(base) > 0.92
                         ? ColorUtils.blendARGB(base, Color.BLACK, .04f)
                         : ColorUtils.blendARGB(base, Color.WHITE, .04f),
                 onAccent, 4.65);
-        selectedBottom = contrast(ColorUtils.blendARGB(base, Color.BLACK, .10f), onAccent, 4.65);
+        selectedBottom = contrast(ColorUtils.blendARGB(base, Color.BLACK, .12f), onAccent, 4.65);
         int ray = contrast(color, bg, dark ? 3.2 : 2.3);
         light = contrast(ray, ink, dark ? 3.4 : 4.2);
-        float fraction = Math.max(0, Math.min(100, amount)) * .01f;
-        // Deep OLED-friendly card surface bathed gently in the theme accent (zero washed-out grey).
-        int neutral = ColorUtils.blendARGB(bg, Color.WHITE, dark ? .040f : .62f);
-        card = contrast(ColorUtils.blendARGB(neutral, light, fraction * (dark ? .34f : .22f)), ink, 5.8);
-        int ambient = ColorUtils.blendARGB(bg, light, fraction * (dark ? .62f : .42f));
-        // Clean tonal neutral clearly separated from cards even at low tint (20%), fused with ambient accent.
-        top = tone(dark ? 0xff2c2f34 : 0xfff3f4f7, ambient, fraction);
-        bottom = tone(dark ? 0xff24262b : 0xffeceef2, ambient, fraction);
+        // Subtle SDF body tint (0..0.50, default 0.26 = 26% matching PearlV4 SDF HTML).
+        float fraction = Math.max(0f, Math.min(0.50f, amount * .01f));
+        int cr = Color.red(color), cg = Color.green(color), cb = Color.blue(color);
+        if (dark) {
+            // Exact neutral PearlV4 night body L=82 -> 67 softly tinted at 0.45 * fraction.
+            double tAmt = fraction;
+            double bTop = 82.0 * 0.72, bBot = 67.0 * 0.76;
+            top = Color.rgb(
+                    clampByte((float) (bTop + ((bTop * 0.55 + cr * 0.45) - bTop) * tAmt)),
+                    clampByte((float) (bTop + ((bTop * 0.55 + cg * 0.45) - bTop) * tAmt)),
+                    clampByte((float) ((bTop + 1.0) + (((bTop + 1.0) * 0.55 + cb * 0.45) - (bTop + 1.0)) * tAmt)));
+            bottom = Color.rgb(
+                    clampByte((float) (bBot + ((bBot * 0.55 + cr * 0.45) - bBot) * tAmt)),
+                    clampByte((float) (bBot + ((bBot * 0.55 + cg * 0.45) - bBot) * tAmt)),
+                    clampByte((float) ((bBot + 1.0) + (((bBot + 1.0) * 0.55 + cb * 0.45) - (bBot + 1.0)) * tAmt)));
+            int neutral = ColorUtils.blendARGB(bg, Color.WHITE, .04f);
+            card = contrast(ColorUtils.blendARGB(neutral, color, fraction * .18f), ink, 5.8);
+        } else {
+            double tAmt = fraction * 0.65;
+            double bTop = 248.0, bBot = 240.0;
+            top = Color.rgb(
+                    clampByte((float) ((bTop - 0.8) + ((255 * 0.72 + cr * 0.28) - (bTop - 0.8)) * tAmt)),
+                    clampByte((float) (bTop + ((255 * 0.72 + cg * 0.28) - bTop) * tAmt)),
+                    clampByte((float) ((bTop + 1.5) + ((255 * 0.72 + cb * 0.28) - (bTop + 1.5)) * tAmt)));
+            bottom = Color.rgb(
+                    clampByte((float) ((bBot - 0.8) + ((255 * 0.72 + cr * 0.28) - (bBot - 0.8)) * tAmt)),
+                    clampByte((float) (bBot + ((255 * 0.72 + cg * 0.28) - bBot) * tAmt)),
+                    clampByte((float) ((bBot + 1.5) + ((255 * 0.72 + cb * 0.28) - (bBot + 1.5)) * tAmt)));
+            int neutral = ColorUtils.blendARGB(bg, Color.WHITE, .70f);
+            card = contrast(ColorUtils.blendARGB(neutral, color, fraction * .14f), ink, 5.8);
+        }
     }
 
-    // One smooth gradient + wide soft ambient wash (no harsh white plastic bevel stripe or jumping dot).
+    private static int clampByte(float v) {
+        return Math.max(0, Math.min(255, Math.round(v)));
+    }
+
+    // Fallback shader matching the sculpted graphite/pearl SDF tone for non-bitmap callers.
     Shader surface(float progress, float left, float topY, float width, float height) {
         int intensity = LagramConfig.pearlIntensity;
         if (surfaceIntensity != intensity) {
@@ -117,23 +143,16 @@ public final class PearlAmbient {
         Shader shader = surfaces[index];
         if (shader == null) {
             float t = (float) index / STEPS;
-            int high = ColorUtils.blendARGB(top, selectedTop, t);
-            int low = ColorUtils.blendARGB(bottom, selectedBottom, t);
-            int text = pillInk(t);
-            // Soft optical crown (still far below the old harsh white ridge).
-            int crest = ColorUtils.blendARGB(high, Color.WHITE, t > 0.5f ? .08f : .05f);
-            int shoulder = ColorUtils.blendARGB(high, low, .34f);
-            int ray = ColorUtils.blendARGB(light, accent, t * .60f);
-            if (index == 0 || index == STEPS) {
-                crest = contrast(crest, text, 4.65);
-                ray = contrast(ray, text, 4.8);
-            }
+            int high = ColorUtils.blendARGB(top, ColorUtils.blendARGB(top, accent, dark ? .30f : .18f), t);
+            int low = ColorUtils.blendARGB(bottom, ColorUtils.blendARGB(bottom, accent, dark ? .30f : .18f), t);
+            int crest = ColorUtils.blendARGB(high, Color.WHITE, dark ? .20f : .10f);
             Shader base = new LinearGradient(0, 0, 0, 1,
-                    new int[]{crest, high, shoulder, low},
-                    new float[]{0f, .05f, .15f, 1f}, Shader.TileMode.CLAMP);
+                    new int[]{crest, high, low},
+                    new float[]{0f, .14f, 1f}, Shader.TileMode.CLAMP);
             if (intensity > 0) {
-                int glow = ColorUtils.setAlphaComponent(ray, Math.round(intensity * (dark ? .34f : .20f)));
-                Shader reflection = new RadialGradient(0, 0f, 1.45f, glow, glow & 0xffffff, Shader.TileMode.CLAMP);
+                int specAlpha = Math.min(72, Math.round(intensity * (dark ? .72f : .50f)));
+                int glow = ColorUtils.setAlphaComponent(Color.WHITE, specAlpha);
+                Shader reflection = new RadialGradient(0f, 0f, 1.1f, glow, glow & 0xffffff, Shader.TileMode.CLAMP);
                 shader = new android.graphics.ComposeShader(base, reflection, android.graphics.PorterDuff.Mode.SRC_OVER);
             } else {
                 shader = base;
@@ -141,22 +160,13 @@ public final class PearlAmbient {
             surfaces[index] = shader;
         }
         surfaceMatrix.setScale(width, height);
-        surfaceMatrix.postTranslate(left + width * (.25f + x * .50f), topY);
+        surfaceMatrix.postTranslate(left + width * (.16f + x * .30f), topY);
         shader.setLocalMatrix(surfaceMatrix);
         return shader;
     }
 
     public int pillInk(float progress) {
-        if (progress <= 0 || ink == onAccent) return ink;
-        if (progress >= 1) return onAccent;
-        int middle = ColorUtils.blendARGB(ColorUtils.blendARGB(top, bottom, .5f),
-                ColorUtils.blendARGB(selectedTop, selectedBottom, .5f), progress);
-        return ColorUtils.calculateLuminance(middle) < .179 ? Color.WHITE : Color.BLACK;
-    }
-
-    private int tone(int pearl, int ambient, float fraction) {
-        int base = ColorUtils.blendARGB(pearl, ambient, .52f);
-        return contrast(ColorUtils.blendARGB(base, light, fraction * (dark ? .44f : .26f)), ink, 6.0);
+        return ink;
     }
 
     public static int contrast(int color, int bg, double ratio) {
@@ -207,26 +217,30 @@ public final class PearlAmbient {
         }
 
         public void draw(Canvas canvas, float width, float height, PearlAmbient palette, int alpha) {
-            draw(canvas, width, height, palette.light, alpha, palette.dark ? .0036f : .0022f);
+            draw(canvas, width, height, palette.accent, alpha, palette.dark ? .0038f : .0024f);
         }
 
-        /** Atmospheric top and bottom ambient accent pools matching the expressive reference design. */
+        /** Atmospheric diagonal ambient accent pools matching the chromatic PearlV4 reference. */
         public void drawScreen(Canvas canvas, View host, Theme.ResourcesProvider provider, int alpha) {
             if (!LagramConfig.isPearlV4DefaultStyle()) return;
             observe(host);
             float w = host.getWidth(), h = host.getHeight();
             if (LagramConfig.pearlIntensity <= 0 || w <= 0 || h <= 0) return;
             PearlAmbient palette = resolve(provider, provider != null ? provider.isDark() : Theme.isCurrentThemeDark());
-            prepare(palette.light);
-            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0048f : .0028f);
+            prepare(palette.accent);
+            float intensity = LagramConfig.pearlIntensity * (palette.dark ? .0036f : .0022f);
             for (int i = 0; i < 2; i++) {
-                boolean topEdge = i == 0;
-                float reach = Math.min(w * .94f, h * .46f);
-                matrix.setScale(w * 1.04f, reach);
-                matrix.postTranslate(w * (.22f + x * .56f), topEdge ? 0 : h);
+                boolean topLeft = i == 0;
+                float cx = w * (topLeft ? (.18f + x * .08f) : (.78f + x * .08f));
+                float cy = h * (topLeft ? (.16f + y * .06f) : (.76f + y * .06f));
+                float rx = w * (topLeft ? .78f : .82f);
+                float ry = h * (topLeft ? .48f : .52f);
+                matrix.setScale(rx, ry);
+                matrix.postTranslate(cx, cy);
                 paint.getShader().setLocalMatrix(matrix);
-                paint.setAlpha(Math.min(255, Math.round(alpha * intensity * (.66f + .34f * (topEdge ? 1 - y : y)))));
-                canvas.drawRect(0, topEdge ? 0 : h - reach, w, topEdge ? reach : h, paint);
+                float poolBias = topLeft ? .95f : .88f;
+                paint.setAlpha(Math.min(255, Math.round(alpha * intensity * poolBias)));
+                canvas.drawRect(0, 0, w, h, paint);
             }
         }
 

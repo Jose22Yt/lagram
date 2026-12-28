@@ -154,16 +154,13 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     float botY = getHeight() - padB;
                     float half = getWidth() * .5f;
                     float gap = org.telegram.messenger.AndroidUtilities.dpf2(2f);
-                    final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-                    final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
-                    final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
-                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
+                    final boolean isDarkPreview = dark;
 
                     caption.setTextAlign(android.graphics.Paint.Align.CENTER);
                     caption.setTextSize(org.telegram.messenger.AndroidUtilities.dpf2(10.5f));
                     caption.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
                     caption.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-                            dark ? android.graphics.Color.WHITE : android.graphics.Color.BLACK, 130));
+                            isDarkPreview ? android.graphics.Color.WHITE : android.graphics.Color.BLACK, 130));
                     canvas.drawText("VISTA PREVIA · TOCA PARA PROBAR", getWidth() * .5f,
                             org.telegram.messenger.AndroidUtilities.dp(11), caption);
 
@@ -174,36 +171,10 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                         boolean left = i == 0;
                         float sel = Math.max(0f, Math.min(1f, left ? previewProgress : (1f - previewProgress)));
                         bounds.set(left ? padH : half + gap, topY, left ? half - gap : getWidth() - padH, botY);
-                        final String text;
-                        if (isPearl) {
-                            label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
-                                    canvas, this, bounds, getResourceProvider(), dark, sel, 1f, left, !left,
-                                    org.telegram.messenger.AndroidUtilities.dpf2(9)));
-                            text = sel > 0.5f ? "Activa" : "Inactiva";
-                        } else if (isM3) {
-                            org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.fillConnectedGroupRadii(
-                                    radii, bounds.height(), left, !left, sel, org.telegram.messenger.AndroidUtilities.dpf2(9));
-                            path.rewind();
-                            path.addRoundRect(bounds, radii, android.graphics.Path.Direction.CW);
-                            fill.setColor(androidx.core.graphics.ColorUtils.blendARGB(
-                                    m3.surfaceContainerHigh(dark), m3.primaryContainer(dark), sel));
-                            canvas.drawPath(path, fill);
-                            label.setColor(androidx.core.graphics.ColorUtils.blendARGB(
-                                    m3.onSurface(dark), m3.onPrimaryContainer(dark), sel));
-                            text = sel > 0.5f ? "Acento" : "Tonal";
-                        } else {
-                            final int activeFill = org.telegram.ui.ActionBar.Theme.getColor(
-                                    org.telegram.ui.ActionBar.Theme.key_chats_actionBackground, getResourceProvider()) | 0xFF000000;
-                            final int idleFill = LagramGraphite.surface(dark);
-                            final int bgC = androidx.core.graphics.ColorUtils.blendARGB(idleFill, activeFill, sel);
-                            fill.setColor(bgC);
-                            final float rad = bounds.height() * 0.5f;
-                            canvas.drawRoundRect(bounds, rad, rad, fill);
-                            final int inkC = androidx.core.graphics.ColorUtils.calculateLuminance(bgC) < 0.179
-                                    ? android.graphics.Color.WHITE : android.graphics.Color.BLACK;
-                            label.setColor(inkC);
-                            text = sel > 0.5f ? "Activa" : "Mate";
-                        }
+                        label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
+                                canvas, this, bounds, getResourceProvider(), isDarkPreview, sel, 1f, left, !left,
+                                org.telegram.messenger.AndroidUtilities.dpf2(9)));
+                        final String text = sel > 0.5f ? "Activa" : "Inactiva";
                         canvas.drawText(text, bounds.centerX(),
                                 bounds.centerY() - (label.ascent() + label.descent()) * .5f, label);
                     }
@@ -261,75 +232,27 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            final int activeStyleIdx = LagramConfig.isMaterialExpressiveEnabled() ? 1
-                    : (LagramConfig.isPearlV4DefaultStyle() ? 0 : 2);
-            final String modeHeader = activeStyleIdx == 0 ? "Lagram Next · PearlV4 Ambient"
-                    : (activeStyleIdx == 1 ? "Lagram Next · Material 3 Expressive"
-                    : "Lagram Next · Oficial · Mate");
-            items.add(UItem.asHeader(modeHeader));
-            items.add(LagramSettingsComponents.SegmentedPillCell.Factory.of(
-                    111,
-                    "Estilo visual",
-                    new String[]{"PearlV4", "M3E", "Oficial"},
-                    activeStyleIdx,
-                    which -> {
-                        final int liveIdx = LagramConfig.isMaterialExpressiveEnabled() ? 1
-                                : (LagramConfig.isPearlV4DefaultStyle() ? 0 : 2);
-                        if (which == liveIdx) return;
-                        if (pearlChanged) {
-                            pearlChanged = false;
-                            LagramConfig.savePearlAmbient();
-                        }
-                        if (which == 0) {
-                            LagramConfig.setPearlV4StyleEnabled(true);
-                        } else if (which == 1) {
-                            LagramConfig.setMaterialExpressiveStyleEnabled(true);
-                        } else if (LagramConfig.isPearlV4DefaultStyle()) {
-                            LagramConfig.setPearlV4StyleEnabled(false);
-                        } else {
-                            LagramConfig.setMaterialExpressiveStyleEnabled(false);
-                        }
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-                        applyLagramBackdrop();
-                        if (pearlPreview != null) pearlPreview.invalidate();
-                        if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                        if (listView != null) {
-                            listView.invalidateViews();
-                            listView.invalidate();
-                        }
-                        if (simpleActionBar != null) simpleActionBar.invalidate();
-                        refreshLivePreviews();
-                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                    }
-            ));
+            items.add(UItem.asHeader("Lagram Next · PearlV4 Ambient"));
             if (pearlPreview != null) items.add(UItem.asCustom(pearlPreview, 74));
-            if (activeStyleIdx == 0) {
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    107, "Intensidad ambiental", 0, 100, LagramConfig.pearlIntensity, 65, "%",
+                    v -> tunePearl(v, LagramConfig.pearlTint, LagramConfig.pearlBlur)));
+            items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
+                    108, "Tinte del tema", 0, 100, LagramConfig.pearlTint, 26, "%",
+                    v -> tunePearl(LagramConfig.pearlIntensity, v, LagramConfig.pearlBlur)));
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
                 items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                        107, "Intensidad ambiental", 0, 100, LagramConfig.pearlIntensity, 65, "%",
-                        v -> tunePearl(v, LagramConfig.pearlTint, LagramConfig.pearlBlur)));
-                items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                        108, "Tinte del tema", 0, 100, LagramConfig.pearlTint, 35, "%",
-                        v -> tunePearl(LagramConfig.pearlIntensity, v, LagramConfig.pearlBlur)));
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
-                    items.add(LagramSettingsComponents.InlineSliderCell.Factory.of(
-                            109, "Desenfoque del fondo", 0, 100, LagramConfig.pearlBlur, 53, "%",
-                            v -> tunePearl(LagramConfig.pearlIntensity, LagramConfig.pearlTint, v)));
-                }
-            }
-            if ((activeStyleIdx == 0 || activeStyleIdx == 1) && android.os.Build.VERSION.SDK_INT >= 31) {
+                        109, "Desenfoque del fondo", 0, 100, LagramConfig.pearlBlur, 53, "%",
+                        v -> tunePearl(LagramConfig.pearlIntensity, LagramConfig.pearlTint, v)));
                 items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
                         ID_DYNAMIC_WALLPAPER,
                         R.drawable.msg_theme,
                         "Color dinámico del fondo (Monet)",
-                        "Fusiona el acento del fondo de pantalla con el estilo activo",
+                        "Fusiona el acento del fondo de pantalla con PearlV4 Ambient",
                         LagramConfig.isM3eDynamicWallpaperColorEnabled()
                 ));
             }
-            items.add(UItem.asShadow(activeStyleIdx == 0
-                    ? "PearlV4 fusionado con elevación tonal y luz ambiental adaptable al acento."
-                    : (activeStyleIdx == 1
-                        ? "Superficies tonales Material 3 Expressive sin bordes ni desenfoque, adaptadas al acento."
-                        : "Controles planos mate sin bordes, cristal ni desenfoque.")));
+            items.add(UItem.asShadow("Estilo nativo único: PearlV4 con geometría y animaciones Material 3 Expressive, acento del tema y luz ambiental."));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -351,9 +274,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    activeStyleIdx == 0 ? "Vista previa real, cápsulas PearlV4 Ambient, contadores y formato"
-                            : (activeStyleIdx == 1 ? "Vista previa real, cápsulas Material 3 Expressive, contadores y formato"
-                            : "Vista previa real, cápsulas Oficial · Mate, contadores y formato"),
+                    "Vista previa real, cápsulas PearlV4 Ambient, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));

@@ -54,22 +54,16 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final boolean isDark = resourcesProvider != null
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        if (!LagramConfig.isMaterialExpressiveEnabled()) {
-            final int cardColor = resolveCardColor(resourcesProvider);
-            return ColorUtils.blendARGB(cardColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.035f : 0.025f);
-        }
-        return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.pinnedColor(isDark);
+        final int cardColor = resolveCardColor(resourcesProvider);
+        return ColorUtils.blendARGB(cardColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.035f : 0.025f);
     }
 
     public static int resolveUnreadCardColor(@Nullable Theme.ResourcesProvider resourcesProvider) {
         final boolean isDark = resourcesProvider != null
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        if (!LagramConfig.isMaterialExpressiveEnabled()) {
-            final int cardColor = resolveCardColor(resourcesProvider);
-            return ColorUtils.blendARGB(cardColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.055f : 0.04f);
-        }
-        return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.unreadColor(isDark);
+        final int cardColor = resolveCardColor(resourcesProvider);
+        return ColorUtils.blendARGB(cardColor, isDark ? 0xFFFFFFFF : 0xFF000000, isDark ? 0.055f : 0.04f);
     }
 
     public static boolean isActive() {
@@ -87,9 +81,6 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final boolean isDark = resourcesProvider != null
                 ? resourcesProvider.isDark()
                 : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-        if (LagramConfig.isMaterialExpressiveEnabled()) {
-            return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
-        }
         if (LagramConfig.isPearlV4DefaultStyle()) return PearlAmbient.resolve(resourcesProvider, isDark).card;
         if (LagramGraphite.enabled()) return LagramGraphite.surface(isDark);
         final int grayBg = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
