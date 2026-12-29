@@ -279,30 +279,7 @@ public final class LagramAmbientGlowView extends View {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
+        // Clean dark/light backdrop only; ambient glow is permanently disabled in Lagram.
         canvas.drawRect(0, 0, w, h, basePaint);
-
-        // Ambient glow permanently disabled per Lagram design policy.
-        return;
-
-        float radius = Math.max(w, h) * 0.62f;
-        float[][] anchors = {
-                {0.24f + (float) Math.sin(phase) * 0.14f, 0.22f + (float) Math.cos(phase * 0.8f) * 0.10f},
-                {0.78f + (float) Math.cos(phase * 0.9f) * 0.14f, 0.28f + (float) Math.sin(phase * 0.7f) * 0.12f},
-                {0.28f + (float) Math.cos(phase * 0.65f) * 0.16f, 0.74f + (float) Math.sin(phase * 0.85f) * 0.10f},
-                {0.74f + (float) Math.sin(phase * 0.75f) * 0.14f, 0.78f + (float) Math.cos(phase * 0.6f) * 0.12f}
-        };
-
-        for (int i = 0; i < 4; i++) {
-            float cx = w * anchors[i][0];
-            float cy = h * anchors[i][1];
-            orbMatrices[i].reset();
-            orbMatrices[i].setScale(radius, radius);
-            orbMatrices[i].postTranslate(cx, cy);
-            Shader s = orbPaints[i].getShader();
-            if (s != null) {
-                s.setLocalMatrix(orbMatrices[i]);
-            }
-            canvas.drawCircle(cx, cy, radius, orbPaints[i]);
-        }
     }
 }
