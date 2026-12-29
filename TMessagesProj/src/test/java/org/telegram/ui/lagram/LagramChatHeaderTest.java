@@ -35,9 +35,10 @@ public class LagramChatHeaderTest {
         boolean material = LagramConfig.materialExpressiveStyleEnabled;
         float previousDensity = AndroidUtilities.density;
         try {
+            // PearlV4 is Lagram's irreplaceable native style; Graphite/M3E flags never override it.
             LagramConfig.pearlV4StyleEnabled = false;
             LagramConfig.materialExpressiveStyleEnabled = false;
-            checkBadge(true);
+            checkBadge(false);
             LagramConfig.pearlV4StyleEnabled = true;
             checkBadge(false);
             LagramConfig.pearlV4StyleEnabled = false;

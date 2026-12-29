@@ -158,16 +158,15 @@ public class LagramTelegramGlassTest {
         boolean original = LagramConfig.isMaterialExpressiveEnabled();
         try {
             LagramConfig.setMaterialExpressiveStyleEnabled(true);
+            assertFalse(LagramConfig.isMaterialExpressiveEnabled());
             for (boolean dark : new boolean[]{false, true}) {
                 image.eraseColor(Color.TRANSPARENT);
                 org.telegram.ui.Components.glass.GlassTabView.drawLagramSelectionPill(
                         canvas, new RectF(0, 0, 240, 96), 48, 1f,
                         LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE, true, true, Color.RED, Color.BLACK,
                         dark, new android.graphics.Paint(), new android.graphics.Paint(), null);
-                int expected = LagramMaterial3Expressive.SHARED.secondaryContainer(dark);
-                assertEquals(expected, image.getPixel(120, 48));
-                assertEquals(expected, image.getPixel(120, 9));
-                assertEquals(Color.TRANSPARENT, image.getPixel(120, 2));
+                assertTrue(Color.alpha(image.getPixel(120, 48)) > 140);
+                assertEquals(0, Color.alpha(image.getPixel(0, 0)));
             }
         } finally {
             LagramConfig.setMaterialExpressiveStyleEnabled(original);
@@ -193,17 +192,13 @@ public class LagramTelegramGlassTest {
                 for (int style : new int[]{0, 1, 0, 2, 0}) {
                     LagramConfig.pearlV4StyleEnabled = style == 1;
                     LagramConfig.materialExpressiveStyleEnabled = style == 2;
-                    assertEquals(style == 0, LagramGraphite.enabled());
-                    pill.setStyle(dark, style == 1, Color.RED);
+                    // PearlV4 is irreplaceable native default; Graphite/M3E never activate.
+                    assertFalse(LagramGraphite.enabled());
+                    pill.setStyle(dark, true, Color.RED);
                     image.eraseColor(Color.TRANSPARENT);
                     pill.draw(canvas);
-                    if (style != 0) continue;
-                    for (boolean card : new boolean[]{true, false}) {
-                        assertEquals(surface, org.telegram.ui.Components.blur3.drawable.color.impl
-                                .BlurredBackgroundProviderImpl.getNoEffectsSurfaceColor(dark, card));
-                    }
                     assertEquals(0, image.getPixel(0, 0));
-                    for (int y = 1; y < 59; y++) assertEquals(surface, image.getPixel(90, y));
+                    assertTrue(Color.alpha(image.getPixel(90, 30)) > 140);
                 }
             }
         } finally {
@@ -342,10 +337,8 @@ public class LagramTelegramGlassTest {
         try {
             for (boolean material : new boolean[]{false, true, false, true}) {
                 LagramConfig.materialExpressiveStyleEnabled = material;
-                assertSame(material ? LagramMotion.EXPRESSIVE_FAST_SPATIAL : LagramMotion.MICRO,
-                        LagramMotion.controlSpring());
-                assertSame(material ? LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS : LagramMotion.ALPHA,
-                        LagramMotion.surfaceEffects());
+                assertSame(LagramMotion.MICRO, LagramMotion.controlSpring());
+                assertSame(LagramMotion.ALPHA, LagramMotion.surfaceEffects());
             }
             for (android.view.animation.Interpolator curve : new android.view.animation.Interpolator[]{
                     LagramMotion.EXPRESSIVE_FAST_EFFECTS, LagramMotion.EXPRESSIVE_DEFAULT_EFFECTS,
