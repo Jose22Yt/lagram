@@ -4047,10 +4047,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
         }
-        if (isPearl && (topRadius > 0 || bottomRadius > 0)) {
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                    canvas, rect, topRadius, bottomRadius, baseColor, isDark, effAlpha);
-        }
     }
 
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {

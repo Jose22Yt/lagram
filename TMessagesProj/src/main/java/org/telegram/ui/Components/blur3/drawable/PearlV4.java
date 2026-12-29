@@ -461,18 +461,8 @@ public final class PearlV4 {
      */
     public void drawCardRim(Canvas canvas, RectF body, float topRadius, float bottomRadius,
                             int bgColorHint, boolean night, float alphaFrac) {
-        if (canvas == null || body == null || body.isEmpty() || alphaFrac <= 0.01f) {
-            return;
-        }
-        ensureAdaptivePalette(bgColorHint, night);
-        final float clamped = Math.max(0f, Math.min(1f, alphaFrac));
-        if (Math.abs(topRadius - bottomRadius) < 0.5f) {
-            drawContinuousRim(canvas, body, null, topRadius, cardRimC0, cardRimC1, cardRimC2, cardRimC3, clamped);
-        } else {
-            tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = topRadius;
-            tmpRadii[4] = tmpRadii[5] = tmpRadii[6] = tmpRadii[7] = bottomRadius;
-            drawContinuousRim(canvas, body, tmpRadii, topRadius, cardRimC0, cardRimC1, cardRimC2, cardRimC3, clamped);
-        }
+        // Segments and scrollable list cards must never carry bevel/rim effects;
+        // PearlV4 specular bevel is strictly for floating pills, orbs, and popups.
     }
 
     /**

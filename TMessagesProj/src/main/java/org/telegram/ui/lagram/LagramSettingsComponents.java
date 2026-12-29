@@ -2842,7 +2842,7 @@ public final class LagramSettingsComponents {
                     gd.setCornerRadii(selectionRadii);
                 }
                 gd.setColor(active ? activeFill : idleFill);
-                final int strokeColor = isPearl ? (isDark ? 0x3BFFFFFF : 0x260F172A) : m3.hairlineColor(isDark);
+                final int strokeColor = isPearl ? 0 : m3.hairlineColor(isDark);
                 if (strokeColor != 0) {
                     gd.setStroke(Math.max(1, dp(1f)), strokeColor);
                 } else {
