@@ -870,7 +870,9 @@ public class ImageLoader {
         if (file == null) {
             return "";
         }
-        try (GZIPInputStream gis = new GZIPInputStream(new FileInputStream(file)); BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(gis, "UTF-8"))) {
+        try (FileInputStream raw = new FileInputStream(file);
+             GZIPInputStream gis = new GZIPInputStream(raw);
+             BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(gis, "UTF-8"))) {
             String line;
             while ((line = bufferedReader.readLine()) != null) {
                 outStr.append(line);

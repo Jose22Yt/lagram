@@ -1188,8 +1188,13 @@ public class FileLoader extends BaseController {
         final CountDownLatch semaphore = new CountDownLatch(1);
         final FileLoadOperation[] result = new FileLoadOperation[1];
         fileLoaderQueue.postRunnable(() -> {
-            result[0] = loadFileInternal(document, null, null, document == null && location != null ? location.location : null, location, parentObject, document == null && location != null ? "mp4" : null, document == null && location != null ? location.currentSize : 0, loadingPriority, stream, offset, priority, cacheType);
-            semaphore.countDown();
+            try {
+                result[0] = loadFileInternal(document, null, null, document == null && location != null ? location.location : null, location, parentObject, document == null && location != null ? "mp4" : null, document == null && location != null ? location.currentSize : 0, loadingPriority, stream, offset, priority, cacheType);
+            } catch (RuntimeException failure) {
+                FileLog.e(failure);
+            } finally {
+                semaphore.countDown();
+            }
         });
         awaitFileLoadOperation(semaphore, true);
         return result[0];
@@ -1784,20 +1789,17 @@ public class FileLoader extends BaseController {
     }
 
     public static boolean copyFile(InputStream sourceFile, File destFile, int maxSize) throws IOException {
-        FileOutputStream out = new FileOutputStream(destFile);
-        byte[] buf = new byte[4096];
-        int len;
-        int totalLen = 0;
-        while ((len = sourceFile.read(buf)) > 0) {
-            Thread.yield();
-            out.write(buf, 0, len);
-            totalLen += len;
-            if (maxSize > 0 && totalLen >= maxSize) {
-                break;
+        try (FileOutputStream out = new FileOutputStream(destFile)) {
+            byte[] buf = new byte[16384];
+            int remaining = maxSize;
+            while (maxSize <= 0 || remaining > 0) {
+                int n = sourceFile.read(buf, 0, maxSize > 0 ? Math.min(remaining, buf.length) : buf.length);
+                if (n == -1) break;
+                out.write(buf, 0, n);
+                if (maxSize > 0) remaining -= n;
             }
+            out.getFD().sync();
         }
-        out.getFD().sync();
-        out.close();
         return true;
     }
 

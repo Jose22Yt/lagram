@@ -1336,9 +1336,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
             Rect box = boundProps.boundsWithPadding;
+            boolean deferred = org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
             boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
-                    && getGlassSettings().isBlurEnabled && glassSource != null
-                    && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
+                    && getGlassSettings().isBlurEnabled && glassSource != null && !deferred;
             if (live) {
                 if (!referenceGlassRecordedByEngine || !referenceGlass.ready()) {
                     try {
@@ -1353,7 +1353,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 referenceGlass.discard();
             }
             referenceGlassRecordedByEngine = false;
-            referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
+            referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live || deferred ? null : drawn,
                     getSourceOffsetX(), getSourceOffsetY(), getAlpha());
             return;
         }

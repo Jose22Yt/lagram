@@ -20,7 +20,13 @@ public final class LagramReferenceGlass {
     private final RectF rect = new RectF();
     private final Path clip = new Path();
     private Bitmap matte;
-    private int[] pixelBuf;
+    // Upload in strips. A cached surface retains only its bitmap, not an ARGB copy.
+    private static final ThreadLocal<int[]> PIXELS = ThreadLocal.withInitial(() -> new int[32768]);
+
+    void releaseTexture() {
+        matte = null;
+        w = -1;
+    }
     private int w, h;
     private float density;
     private boolean dark;
@@ -237,29 +243,27 @@ public final class LagramReferenceGlass {
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
         int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
         double cap = circle ? th * .5 : Math.min(th * .5, (double) limit * ratio);
-        int total = tw * th;
-        int[] colors = pixelBuf;
-        if (colors == null || colors.length < total) {
-            colors = pixelBuf = new int[total];
+        int[] colors = PIXELS.get();
+        int rows = colors.length / tw;
+        if (matte == null || matte.isRecycled() || matte.getWidth() != tw || matte.getHeight() != th) {
+            matte = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
         }
         int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * 1.048));
         for (int y = 0; y < th; y++) {
+            int row = y % rows;
             // Only the upper reflection has horizontal bias across the straight run.
             boolean flat = y >= th / 2 || y + .5 > cap * 22 / 62.5;
             for (int x = 0; x < tw; x++) {
                 int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active);
-                colors[y * tw + x] = color;
+                colors[row * tw + x] = color;
                 if (flat && x == shoulder && tw > 2 * shoulder + 1) {
-                    java.util.Arrays.fill(colors, y * tw + x, (y + 1) * tw - shoulder, color);
+                    java.util.Arrays.fill(colors, row * tw + x, (row + 1) * tw - shoulder, color);
                     x = tw - shoulder - 1;
                 }
             }
-        }
-        if (matte != null && !matte.isRecycled() && matte.isMutable() && matte.getWidth() == tw && matte.getHeight() == th) {
-            matte.setPixels(colors, 0, tw, 0, 0, tw, th);
-        } else {
-            matte = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
-            matte.setPixels(colors, 0, tw, 0, 0, tw, th);
+            if (row + 1 == rows || y + 1 == th) {
+                matte.setPixels(colors, 0, tw, 0, y - row, tw, row + 1);
+            }
         }
     }
 
@@ -308,6 +312,22 @@ public final class LagramReferenceGlass {
 
     @RequiresApi(31)
     private static final class Gpu {
+        // RenderEffect is immutable. Only the capture node belongs to a specific view.
+        private static final RenderEffect[] effects = new RenderEffect[2];
+        private static final float[] radii = new float[2];
+
+        private static synchronized RenderEffect effectFor(float radius, boolean dark) {
+            int slot = dark ? 1 : 0;
+            if (effects[slot] == null || radii[slot] != radius) {
+                RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
+                ColorMatrix matrix = new ColorMatrix();
+                matrix.setSaturation(dark ? 1.30f : 1.08f);
+                effects[slot] = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
+                radii[slot] = radius;
+            }
+            return effects[slot];
+        }
+
         final RenderNode node = new RenderNode("Lagram Chat Blur");
         int pad;
         float last;
@@ -318,11 +338,7 @@ public final class LagramReferenceGlass {
                 float sigma = BLUR * .15f * scale / 1.5f;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
                 pad = (int) Math.ceil(sigma * 3);
-                RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
-                ColorMatrix matrix = new ColorMatrix();
-                matrix.setSaturation(dark ? 1.30f : 1.08f);
-                RenderEffect effect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix), blur);
-                node.setRenderEffect(effect);
+                node.setRenderEffect(effectFor(radius, dark));
                 last = scale;
                 night = dark;
             }

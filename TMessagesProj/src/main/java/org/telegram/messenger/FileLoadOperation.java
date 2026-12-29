@@ -268,7 +268,7 @@ public class FileLoadOperation {
     private File cacheFileFinal;
     private File cacheIvTemp;
     private File cacheFileParts;
-    private boolean cacheFileFinalReady;
+    private volatile boolean cacheFileFinalReady;
 
     private String ext;
     private RandomAccessFile fileOutputStream;
@@ -867,7 +867,7 @@ public class FileLoadOperation {
                 return;
             }
             if (BuildVars.LOGS_ENABLED) {
-                FileLog.e("FileLoadOperation " + getFileName() + " removing stream listener " + operation);
+                FileLog.d("FileLoadOperation removing stream listener");
             }
             streamListeners.remove(operation);
 //            if (!isStory && streamListeners.isEmpty()) {
@@ -1696,7 +1696,8 @@ public class FileLoadOperation {
                 if (cacheFileTempLocal != null) {
                     if (ungzip) {
                         try {
-                            try (GZIPInputStream gzipInputStream = new GZIPInputStream(new FileInputStream(cacheFileTempLocal))) {
+                            try (FileInputStream raw = new FileInputStream(cacheFileTempLocal);
+                                 GZIPInputStream gzipInputStream = new GZIPInputStream(raw)) {
                                 FileLoader.copyFile(gzipInputStream, cacheFileGzipTemp, 1024 * 1024 * 2);
                             }
                             cacheFileTempLocal.delete();

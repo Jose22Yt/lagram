@@ -6382,7 +6382,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private static void writeMotionPhoto(File photoFile, File videoFile, OutputStream out, boolean[] cancelled) throws IOException {
         final long videoLength = videoFile.length();
         final String xmp = buildMotionPhotoXmp(videoLength);
-        final byte[] xmpHeader = "http://ns.adobe.com/xap/1.0/ ".getBytes("UTF-8");
+        final byte[] xmpHeader = "http://ns.adobe.com/xap/1.0/\0".getBytes("UTF-8");
         final byte[] xmpBytes = xmp.getBytes("UTF-8");
         final int segLen = xmpHeader.length + xmpBytes.length + 2;
         if (segLen > 65535) {
@@ -6504,10 +6504,18 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
             Uri dstUri = ApplicationLoader.applicationContext.getContentResolver().insert(uriToInsert, contentValues);
             if (dstUri != null) {
-                FileInputStream fileInputStream = new FileInputStream(sourceFile);
-                OutputStream outputStream = ApplicationLoader.applicationContext.getContentResolver().openOutputStream(dstUri);
-                AndroidUtilities.copyFile(fileInputStream, outputStream);
-                fileInputStream.close();
+                try (FileInputStream input = new FileInputStream(sourceFile)) {
+                    OutputStream output = ApplicationLoader.applicationContext.getContentResolver().openOutputStream(dstUri);
+                    if (output == null) throw new java.io.IOException("MediaStore output unavailable");
+                    AndroidUtilities.copyFile(input, output);
+                } catch (Exception failure) {
+                    try {
+                        ApplicationLoader.applicationContext.getContentResolver().delete(dstUri, null, null);
+                    } catch (Exception cleanup) {
+                        failure.addSuppressed(cleanup);
+                    }
+                    throw failure;
+                }
             }
             return dstUri;
         } catch (Exception e) {

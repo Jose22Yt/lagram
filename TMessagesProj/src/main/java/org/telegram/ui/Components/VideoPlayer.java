@@ -181,10 +181,10 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     private boolean videoPlayerReady;
     private boolean audioPlayerReady;
-    private boolean mixedPlayWhenReady;
+    private volatile boolean mixedPlayWhenReady;
 
     private VideoPlayerDelegate delegate;
-    private AudioVisualizerDelegate audioVisualizerDelegate;
+    private volatile AudioVisualizerDelegate audioVisualizerDelegate;
     private int lastReportedPlaybackState;
     private boolean lastReportedPlayWhenReady;
 
@@ -1350,6 +1350,8 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     public void releasePlayer(boolean async) {
         activePlayers.remove(playerId);
+        audioVisualizerDelegate = null;
+        audioUpdateHandler.removeCallbacksAndMessages(null);
         if (player != null) {
             player.release();
             player = null;
@@ -1862,64 +1864,59 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     private class VisualizerBufferSink implements TeeAudioProcessor.AudioBufferSink {
 
         private final int BUFFER_SIZE = 1024;
-        private final int MAX_BUFFER_SIZE = BUFFER_SIZE * 8;
-        FourierTransform.FFT fft = new FourierTransform.FFT(BUFFER_SIZE, 48000);
-        float[] real = new float[BUFFER_SIZE];
-        ByteBuffer byteBuffer;
-        int position = 0;
+        private final FourierTransform.FFT fft = new FourierTransform.FFT(BUFFER_SIZE, 48000);
+        private final float[] real = new float[BUFFER_SIZE];
+        // The transform takes 1024 signed PCM samples, not 1024 bytes.
+        private final ByteBuffer samples = ByteBuffer.allocate(BUFFER_SIZE * 2).order(ByteOrder.nativeOrder());
+        private long nextUpdate;
+        private boolean pcm16 = true;
 
-        public VisualizerBufferSink() {
-            byteBuffer = ByteBuffer.allocateDirect(MAX_BUFFER_SIZE);
-            byteBuffer.position(0);
-        }
 
         @Override
         public void flush(int sampleRateHz, int channelCount, int encoding) {
-
+            samples.clear();
+            pcm16 = encoding == C.ENCODING_PCM_16BIT;
+            nextUpdate = 0;
+            audioUpdateHandler.removeCallbacksAndMessages(null);
         }
-
-
-        long lastUpdateTime;
 
         @Override
         public void handleBuffer(ByteBuffer buffer) {
-            if (audioVisualizerDelegate == null) {
-                return;
-            }
-            if (buffer == AudioProcessor.EMPTY_BUFFER || !mixedPlayWhenReady) {
+            final AudioVisualizerDelegate target = audioVisualizerDelegate;
+            if (target == null || !pcm16) return;
+            if (!mixedPlayWhenReady || buffer == AudioProcessor.EMPTY_BUFFER) {
+                samples.clear();
+                audioUpdateHandler.removeCallbacksAndMessages(null);
                 audioUpdateHandler.postDelayed(() -> {
-                    audioUpdateHandler.removeCallbacksAndMessages(null);
-                    audioVisualizerDelegate.onVisualizerUpdate(false, true, null);
+                    if (target == audioVisualizerDelegate && !mixedPlayWhenReady) {
+                        target.onVisualizerUpdate(false, true, null);
+                    }
                 }, 80);
                 return;
             }
-
-            if (!audioVisualizerDelegate.needUpdate()) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now < nextUpdate) return;
+            if (!target.needUpdate()) {
+                samples.clear();
+                nextUpdate = now + 64;
                 return;
             }
-
-            int len = buffer.limit();
-            if (len > MAX_BUFFER_SIZE) {
-                audioUpdateHandler.removeCallbacksAndMessages(null);
-                audioVisualizerDelegate.onVisualizerUpdate(false, true, null);
-                return;
-//                len = MAX_BUFFER_SIZE;
-//                byte[] bytes = new byte[BUFFER_SIZE];
-//                buffer.get(bytes);
-//                byteBuffer.put(bytes, 0, BUFFER_SIZE);
-            } else {
-                byteBuffer.put(buffer);
+            // Sample only the window needed for this UI tick, even for large decoder buffers.
+            int limit = buffer.limit();
+            try {
+                buffer.limit(buffer.position() + Math.min(samples.remaining(), buffer.remaining()));
+                samples.put(buffer);
+            } finally {
+                buffer.limit(limit);
             }
-            position += len;
-
-            if (position >= BUFFER_SIZE) {
-                len = BUFFER_SIZE;
-                byteBuffer.position(0);
+            if (!samples.hasRemaining()) {
+                nextUpdate = now + 64;
+                int len = BUFFER_SIZE;
+                samples.flip();
                 for (int i = 0; i < len; i++) {
-                    real[i] = (byteBuffer.getShort()) / 32768.0F;
+                    real[i] = samples.getShort() / 32768.0F;
                 }
-                byteBuffer.rewind();
-                position = 0;
+                samples.clear();
 
                 fft.forward(real);
                 float sum = 0;
@@ -1959,14 +1956,11 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
                     }
                 }
 
-                int updateInterval = 64;
-
-                if (System.currentTimeMillis() - lastUpdateTime < updateInterval) {
-                    return;
-                }
-                lastUpdateTime = System.currentTimeMillis();
-
-                audioUpdateHandler.postDelayed(() -> audioVisualizerDelegate.onVisualizerUpdate(true, true, partsAmplitude), 130);
+                audioUpdateHandler.postDelayed(() -> {
+                    if (target == audioVisualizerDelegate && mixedPlayWhenReady) {
+                        target.onVisualizerUpdate(true, true, partsAmplitude);
+                    }
+                }, 130);
             }
         }
     }

@@ -145,6 +145,7 @@ public final class PearlV4 {
 
     public static void clearCache() {
         SHARED.chips.evictAll();
+        SHARED.menu.releaseTexture();
         SHARED.invalidateCache();
     }
 

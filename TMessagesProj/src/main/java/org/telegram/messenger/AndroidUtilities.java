@@ -3004,7 +3004,9 @@ public class AndroidUtilities {
         final WindowManager wm = window.getWindowManager();
         if (wm == null) return;
         WindowManager.LayoutParams params = window.getAttributes();
+        if (Math.abs(params.preferredRefreshRate - rate) <= 0.2f) return;
         params.preferredRefreshRate = rate;
+        if (!window.getDecorView().isAttachedToWindow()) return;
         try {
             wm.updateViewLayout(window.getDecorView(), params);
         } catch (Exception e) {
@@ -4317,13 +4319,14 @@ public class AndroidUtilities {
     }
 
     public static boolean copyFile(InputStream sourceFile, OutputStream out) throws IOException {
-        byte[] buf = new byte[4096];
-        int len;
-        while ((len = sourceFile.read(buf)) > 0) {
-            Thread.yield();
-            out.write(buf, 0, len);
+        // This overload owns the output, while the caller owns the input.
+        try (OutputStream destination = out) {
+            byte[] buf = new byte[16384];
+            int len;
+            while ((len = sourceFile.read(buf)) != -1) {
+                destination.write(buf, 0, len);
+            }
         }
-        out.close();
         return true;
     }
 

@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Cold-start accelerator for Lagram:
  * 1) Background Linux page-cache prefetch of SharedPreferences and cache4.db head pages during attachBaseContext().
  * 2) Frame 0-1 GPU blur deferral gate (solid PearlV4 on Frame 0, live backdrop blur on Frame 2) to eliminate
- *    RenderThread postAndWait shader-compilation stalls during initial draw, with a 180 ms hard safety watchdog.
+ *    RenderThread postAndWait shader-compilation stalls during initial draw, with a safety watchdog.
  * 3) Autonomous VSYNC SplashScreen exit dissolve (125 ms, immune to Android 0x animator duration scale).
  */
 public final class LagramBootOptimizer {
@@ -83,7 +83,7 @@ public final class LagramBootOptimizer {
 
     private static void prefetchCriticalFiles(@NonNull File dataDir) {
         try {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         } catch (Throwable ignore) {
         }
         final byte[] buf = new byte[PREFETCH_BUFFER_BYTES];
@@ -102,12 +102,12 @@ public final class LagramBootOptimizer {
     }
 
     private static void prefetchFile(@NonNull File file, int maxBytes, @NonNull byte[] buf) {
-        if (!file.isFile()) {
+        if (coldStartConsumed.get() || !file.isFile()) {
             return;
         }
         int remaining = maxBytes;
         try (FileInputStream fis = new FileInputStream(file)) {
-            while (remaining > 0) {
+            while (remaining > 0 && !coldStartConsumed.get()) {
                 final int toRead = Math.min(buf.length, remaining);
                 final int read = fis.read(buf, 0, toRead);
                 if (read <= 0) {
@@ -121,7 +121,7 @@ public final class LagramBootOptimizer {
 
     /**
      * Arms the one-shot Frame 0-1 GPU blur deferral gate on cold launch and schedules unlock on Frame 2
-     * (plus reportFullyDrawn()), backed by a 180 ms hard watchdog.
+     * (plus reportFullyDrawn()), backed by a safety watchdog.
      */
     public static void onLaunchActivityColdStart(@NonNull Activity activity, @NonNull View rootView) {
         if (!coldStartConsumed.compareAndSet(false, true)) {
@@ -145,7 +145,12 @@ public final class LagramBootOptimizer {
             }
             unlockFirstFrameBlur(activity);
         };
-        h.postDelayed(watchdog, BLUR_DEFER_WATCHDOG_MS);
+        // A busy onCreate can consume the entire timeout before the first traversal.
+        h.post(() -> {
+            if (deferFirstFrameBlur) {
+                h.postDelayed(watchdog, BLUR_DEFER_WATCHDOG_MS);
+            }
+        });
 
         final ViewTreeObserver vto = rootView.getViewTreeObserver();
         if (vto != null && vto.isAlive()) {
