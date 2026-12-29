@@ -56,11 +56,12 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         void onCardClicked();
     }
 
-    private static final int CARD_HEIGHT_DP = 118;
-    private static final float CARD_RADIUS_DP = 18f;
-    private static final int COVER_SIZE_DP = 44;
-    private static final float COVER_RADIUS_DP = 11f;
-    private static final int PLAY_BTN_SIZE_DP = 38;
+    private static final int CARD_HEIGHT_DP = 88;
+    private static final int SIDE_MARGIN_DP = 12;
+    private static final float CARD_RADIUS_DP = 20f;
+    private static final int COVER_SIZE_DP = 40;
+    private static final float COVER_RADIUS_DP = 10f;
+    private static final int PLAY_BTN_SIZE_DP = 34;
 
     private final ImageReceiver backdropImage = new ImageReceiver(this);
     private final ImageReceiver coverImage = new ImageReceiver(this);
@@ -166,10 +167,10 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         if (TextUtils.isEmpty(badgeLabel)) {
             badgeLabel = "Profile Music";
         }
-        badgeText = new Text(badgeLabel, 10.5f, AndroidUtilities.bold());
-        titleText = new Text("", 14.5f, AndroidUtilities.bold());
-        artistText = new Text("", 12f);
-        timeText = new Text("", 10.5f, AndroidUtilities.bold());
+        badgeText = new Text(badgeLabel, 9.5f, AndroidUtilities.bold());
+        titleText = new Text("", 13.5f, AndroidUtilities.bold());
+        artistText = new Text("", 11.5f);
+        timeText = new Text("", 9.5f, AndroidUtilities.bold());
     }
 
     public void setDelegate(@Nullable Delegate delegate) {
@@ -215,10 +216,10 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
             durationSec = 0;
             backdropImage.clearImage();
             coverImage.clearImage();
-            titleText = new Text("", 14.5f, AndroidUtilities.bold());
-            artistText = new Text("", 12f);
+            titleText = new Text("", 13.5f, AndroidUtilities.bold());
+            artistText = new Text("", 11.5f);
             lastTimeLabel = "";
-            timeText = new Text("", 10.5f, AndroidUtilities.bold());
+            timeText = new Text("", 9.5f, AndroidUtilities.bold());
             updatePlaybackState();
             invalidate();
             return;
@@ -245,8 +246,8 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         }
         durationSec = dur;
 
-        titleText = new Text(rawTitle, 14.5f, AndroidUtilities.bold());
-        artistText = new Text(rawAuthor, 12f);
+        titleText = new Text(rawTitle, 13.5f, AndroidUtilities.bold());
+        artistText = new Text(rawAuthor, 11.5f);
         setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + rawAuthor + " — " + rawTitle);
 
         if (changed) {
@@ -363,7 +364,7 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
     private void updateTimeLabel(@NonNull String label) {
         if (!TextUtils.equals(lastTimeLabel, label)) {
             lastTimeLabel = label;
-            timeText = new Text(label, 10.5f, AndroidUtilities.bold());
+            timeText = new Text(label, 9.5f, AndroidUtilities.bold());
         }
     }
 
@@ -487,9 +488,14 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
             return;
         }
 
-        ensureShaders(w, h);
+        final float sideMargin = dp(SIDE_MARGIN_DP);
+        final float cardLeft = sideMargin;
+        final float cardRight = Math.max(cardLeft + dp(40), w - sideMargin);
+        final float cardW = cardRight - cardLeft;
+
+        ensureShaders(Math.round(cardW), h);
         final float radius = dp(CARD_RADIUS_DP);
-        cardRect.set(0f, 0f, w, h);
+        cardRect.set(cardLeft, 0f, cardRight, h);
 
         final float cardScale = cardBounce.getScale(0.015f);
         canvas.save();
@@ -505,34 +511,37 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         // 1. Background layer: real album cover (from document.thumbs or playing AudioInfo) or tonal profile gradient
         Bitmap id3Fallback = (!hasEmbeddedThumb || !backdropImage.hasBitmapImage()) ? getPlayingAudioCoverFallback() : null;
         if (hasEmbeddedThumb && backdropImage.hasBitmapImage()) {
-            backdropImage.setImageCoords(0f, 0f, w, h);
+            backdropImage.setImageCoords(cardRect.left, cardRect.top, cardRect.width(), cardRect.height());
             backdropImage.draw(canvas);
         } else if (id3Fallback != null) {
             drawBitmapCenterCrop(canvas, id3Fallback, cardRect);
         } else {
-            canvas.drawRect(cardRect, fallbackBgPaint);
+            canvas.save();
+            canvas.translate(cardRect.left, cardRect.top);
+            canvas.drawRect(0f, 0f, cardRect.width(), cardRect.height(), fallbackBgPaint);
+            canvas.restore();
         }
 
         // 2. Cinematic vertical readability scrim
         canvas.drawRect(cardRect, scrimPaint);
 
-        // 3. Top row: left "Profile Music" glass pill with 3 equalizer bars + right duration pill
-        final float padH = dp(12);
-        final float topY = dp(10);
-        final float pillH = dp(22);
+        // 3. Top row: compact left "Profile Music" glass pill + right duration pill
+        final float padH = dp(10);
+        final float topY = dp(8);
+        final float pillH = dp(19);
 
-        final float eqWidth = dp(11);
-        final float badgeW = dp(10) + eqWidth + dp(6) + badgeText.getWidth() + dp(10);
-        badgeRect.set(padH, topY, padH + badgeW, topY + pillH);
+        final float eqWidth = dp(9.5f);
+        final float badgeW = dp(8) + eqWidth + dp(5) + badgeText.getWidth() + dp(8);
+        badgeRect.set(cardLeft + padH, topY, cardLeft + padH + badgeW, topY + pillH);
         canvas.drawRoundRect(badgeRect, pillH * 0.5f, pillH * 0.5f, pillBgPaint);
         canvas.drawRoundRect(badgeRect, pillH * 0.5f, pillH * 0.5f, pillRimPaint);
 
         // Equalizer bars inside badge
-        final float eqLeft = badgeRect.left + dp(9);
-        final float eqBottom = badgeRect.bottom - dp(6);
-        final float eqMaxH = dp(10);
-        final float barW = dpf2(2f);
-        final float barGap = dpf2(2.2f);
+        final float eqLeft = badgeRect.left + dp(7.5f);
+        final float eqBottom = badgeRect.bottom - dp(5);
+        final float eqMaxH = dp(8.5f);
+        final float barW = dpf2(1.8f);
+        final float barGap = dpf2(2.0f);
         final long nowMs = isPlayingThis ? SystemClock.uptimeMillis() : 0L;
         for (int i = 0; i < 3; i++) {
             float frac;
@@ -542,25 +551,25 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
             } else {
                 frac = i == 1 ? 0.92f : (i == 0 ? 0.58f : 0.72f);
             }
-            float bh = Math.max(dpf2(2.5f), eqMaxH * frac);
+            float bh = Math.max(dpf2(2.2f), eqMaxH * frac);
             float bx = eqLeft + i * (barW + barGap);
             eqBarRect.set(bx, eqBottom - bh, bx + barW, eqBottom);
             canvas.drawRoundRect(eqBarRect, barW * 0.5f, barW * 0.5f, eqBarPaint);
         }
-        badgeText.draw(canvas, eqLeft + eqWidth + dp(5), badgeRect.centerY(), Color.WHITE, 0.95f);
+        badgeText.draw(canvas, eqLeft + eqWidth + dp(4.5f), badgeRect.centerY(), Color.WHITE, 0.95f);
 
         if (!TextUtils.isEmpty(lastTimeLabel)) {
-            float tw = timeText.getWidth() + dp(16);
-            timeRect.set(w - padH - tw, topY, w - padH, topY + pillH);
+            float tw = timeText.getWidth() + dp(14);
+            timeRect.set(cardRight - padH - tw, topY, cardRight - padH, topY + pillH);
             canvas.drawRoundRect(timeRect, pillH * 0.5f, pillH * 0.5f, pillBgPaint);
             canvas.drawRoundRect(timeRect, pillH * 0.5f, pillH * 0.5f, pillRimPaint);
-            timeText.draw(canvas, timeRect.left + dp(8), timeRect.centerY(), Color.WHITE, 0.92f);
+            timeText.draw(canvas, timeRect.left + dp(7), timeRect.centerY(), Color.WHITE, 0.92f);
         }
 
-        // 4. Bottom row: 44dp square cover + title/artist + 38dp white Play/Pause orb
+        // 4. Bottom row: compact 40dp square cover + title/artist + 34dp white Play/Pause orb
         final float coverSz = dp(COVER_SIZE_DP);
-        final float coverTop = h - dp(12) - coverSz;
-        coverRect.set(padH, coverTop, padH + coverSz, coverTop + coverSz);
+        final float coverTop = h - dp(10) - coverSz;
+        coverRect.set(cardLeft + padH, coverTop, cardLeft + padH + coverSz, coverTop + coverSz);
 
         final float coverRadius = dp(COVER_RADIUS_DP);
         if (hasEmbeddedThumb && coverImage.hasBitmapImage()) {
@@ -575,7 +584,7 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
             canvas.restore();
         } else {
             canvas.drawRoundRect(coverRect, coverRadius, coverRadius, coverFallbackPaint);
-            int iconSz = dp(20);
+            int iconSz = dp(18);
             int icLeft = Math.round(coverRect.centerX() - iconSz * 0.5f);
             int icTop = Math.round(coverRect.centerY() - iconSz * 0.5f);
             musicNoteIcon.setBounds(icLeft, icTop, icLeft + iconSz, icTop + iconSz);
@@ -586,14 +595,14 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         // Play/Pause button on right
         final float playSz = dp(PLAY_BTN_SIZE_DP);
         final float playCy = coverRect.centerY();
-        playBtnRect.set(w - padH - playSz, playCy - playSz * 0.5f, w - padH, playCy + playSz * 0.5f);
+        playBtnRect.set(cardRight - padH - playSz, playCy - playSz * 0.5f, cardRight - padH, playCy + playSz * 0.5f);
 
-        final float textLeft = coverRect.right + dp(11);
+        final float textLeft = coverRect.right + dp(10);
         final float textMaxW = Math.max(dp(40), playBtnRect.left - dp(10) - textLeft);
         titleText.ellipsize(textMaxW);
         artistText.ellipsize(textMaxW);
-        titleText.draw(canvas, textLeft, coverRect.top + dp(14.5f), Color.WHITE, 1f);
-        artistText.draw(canvas, textLeft, coverRect.top + dp(31.5f), Color.WHITE, 0.80f);
+        titleText.draw(canvas, textLeft, coverRect.top + dp(13f), Color.WHITE, 1f);
+        artistText.draw(canvas, textLeft, coverRect.top + dp(28.5f), Color.WHITE, 0.80f);
 
         final float pScale = playBounce.getScale(0.08f);
         canvas.save();
@@ -602,18 +611,18 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         }
         canvas.drawOval(playBtnRect, playBtnPaint);
         if (isPlayingThis) {
-            float bw = dpf2(3.4f);
-            float bh = dpf2(12.5f);
-            float gap = dpf2(3.6f);
+            float bw = dpf2(3.0f);
+            float bh = dpf2(11.5f);
+            float gap = dpf2(3.2f);
             float cx = playBtnRect.centerX();
             float cy = playBtnRect.centerY();
-            canvas.drawRoundRect(cx - gap * 0.5f - bw, cy - bh * 0.5f, cx - gap * 0.5f, cy + bh * 0.5f, dpf2(1.2f), dpf2(1.2f), playIconPaint);
-            canvas.drawRoundRect(cx + gap * 0.5f, cy - bh * 0.5f, cx + gap * 0.5f + bw, cy + bh * 0.5f, dpf2(1.2f), dpf2(1.2f), playIconPaint);
+            canvas.drawRoundRect(cx - gap * 0.5f - bw, cy - bh * 0.5f, cx - gap * 0.5f, cy + bh * 0.5f, dpf2(1.1f), dpf2(1.1f), playIconPaint);
+            canvas.drawRoundRect(cx + gap * 0.5f, cy - bh * 0.5f, cx + gap * 0.5f + bw, cy + bh * 0.5f, dpf2(1.1f), dpf2(1.1f), playIconPaint);
         } else {
-            float cx = playBtnRect.centerX() + dpf2(1.2f);
+            float cx = playBtnRect.centerX() + dpf2(1.1f);
             float cy = playBtnRect.centerY();
-            float triH = dpf2(6.5f);
-            float triW = dpf2(10.5f);
+            float triH = dpf2(5.8f);
+            float triW = dpf2(9.4f);
             playTrianglePath.rewind();
             playTrianglePath.moveTo(cx - triW * 0.48f, cy - triH);
             playTrianglePath.lineTo(cx + triW * 0.56f, cy);
@@ -624,11 +633,11 @@ public class LagramProfileMusicCardCell extends View implements NotificationCent
         canvas.restore();
 
         // 5. Bottom edge progress bar
-        final float progH = dpf2(3.5f);
-        progressTrackRect.set(0f, h - progH, w, h);
+        final float progH = dpf2(3f);
+        progressTrackRect.set(cardLeft, h - progH, cardRight, h);
         canvas.drawRect(progressTrackRect, progressTrackPaint);
         if (isCurrentTrack && currentProgress > 0.001f) {
-            progressFillRect.set(0f, h - progH, w * currentProgress, h);
+            progressFillRect.set(cardLeft, h - progH, cardLeft + cardW * currentProgress, h);
             canvas.drawRect(progressFillRect, progressFillPaint);
         }
 
