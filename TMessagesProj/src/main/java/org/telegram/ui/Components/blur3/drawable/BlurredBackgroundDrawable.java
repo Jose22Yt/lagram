@@ -1051,13 +1051,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         invalidateSelf();
     }
 
+    private boolean hasAnyRadius() {
+        return boundProps.radii[0] > 0f || boundProps.radii[2] > 0f
+                || boundProps.radii[4] > 0f || boundProps.radii[6] > 0f;
+    }
+
     private boolean labEnabled() {
         return org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                && labRole != 0
                 && colorProvider != null
                 && !boundProps.hasArrow()
-                && boundProps.radiiAreSame
-                && boundProps.radii[0] > 0f
+                && hasAnyRadius()
                 && (rim == null || !rim.hasRing());
     }
 
@@ -1316,7 +1319,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (restoreLabBg) {
             backgroundColor = Color.TRANSPARENT;
         }
-        if (isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        if (isPearlV4Style && labEnabled() && !boundProps.body.isEmpty()) {
             final boolean isDarkPearl = labTheme != null
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : labDark);
