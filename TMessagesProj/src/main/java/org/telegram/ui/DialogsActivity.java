@@ -552,7 +552,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (!dialogsItemAnimator.isRunning()) {
                 listView.setItemAnimator(null);
             }
-            AndroidUtilities.runOnUIThread(updateListRunnable, 36);
+            // Post outside layout, but don't debounce the first populated frame.
+            boolean firstPage = folderId == 0 && communityId == 0 && !onlySelect
+                    && dialogsType == DIALOGS_TYPE_DEFAULT && dialogsAdapter.getDialogsCount() == 0;
+            AndroidUtilities.runOnUIThread(updateListRunnable, firstPage ? 0 : 36);
         }
     }
 
@@ -1800,6 +1803,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             super(context);
             parentPage = page;
             additionalClipBottom = dp(200);
+        }
+
+        @Override
+        public boolean emptyViewIsVisible() {
+            if (super.emptyViewIsVisible()) return true;
+            // The bottom spacer alone must not hide the initial loading skeleton.
+            return parentPage != null && parentPage.dialogsType == DIALOGS_TYPE_DEFAULT
+                    && folderId == 0 && communityId == 0 && !onlySelect
+                    && !isFastScrollAnimationRunning()
+                    && getAdapter() instanceof DialogsAdapter
+                    && getAdapter().getItemCount() == 1
+                    && getAdapter().getItemViewType(0) == DialogsAdapter.VIEW_TYPE_LAST_EMPTY;
         }
 
         public void prepareSelectorForAnimation() {
@@ -7335,6 +7350,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
+        recoverEmptyHome();
         updateUnreadOnlyBanner(false);
         if (commentView != null) {
             commentView.onResume();
@@ -8131,6 +8147,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             }
+        }
+    }
+
+    private void recoverEmptyHome() {
+        // A previous load may have been rejected during reset or failed while paused.
+        // Recover on resume or reconnect, independent of scroll events and the process-wide startup flag.
+        if (!isPaused && viewPages != null && viewPages.length > 0 && folderId == 0 && communityId == 0
+                && !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT
+                && getUserConfig().isClientActivated() && !getMessagesController().isLoadingDialogs(0)
+                && !getMessagesController().isServerDialogsEndReached(0)
+                && getMessagesController().getDialogs(0).isEmpty()) {
+            getMessagesController().loadDialogs(0, 0, 30, !getMessagesController().isDialogsEndReached(0));
         }
     }
 
@@ -11196,6 +11224,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int state = AccountInstance.getInstance(account).getConnectionsManager().getConnectionState();
             if (currentConnectionState != state) {
                 currentConnectionState = state;
+                if (state == ConnectionsManager.ConnectionStateConnected && account == currentAccount) {
+                    recoverEmptyHome();
+                }
                 updateProxyButton(true, false);
             }
         } else if (id == NotificationCenter.onDownloadingFilesChanged) {

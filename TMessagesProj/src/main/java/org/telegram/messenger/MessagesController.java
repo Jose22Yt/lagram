@@ -10649,6 +10649,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void loadDialogs(final int folderId, int offset, int count, boolean fromCache, Runnable onEmptyCallback) {
+        loadDialogs(folderId, offset, count, fromCache, onEmptyCallback, true);
+    }
+
+    private void loadDialogs(final int folderId, int offset, int count, boolean fromCache,
+                             Runnable onEmptyCallback, boolean allowRetry) {
         if (loadingDialogs.get(folderId) || resetingDialogs) {
             return;
         }
@@ -10733,6 +10738,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     req.offset_peer = new TLRPC.TL_inputPeerEmpty();
                 }
             }
+            final long ownerId = getUserConfig().getClientUserId();
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (error == null) {
                     TLRPC.messages_Dialogs dialogsRes = (TLRPC.messages_Dialogs) response;
@@ -10740,6 +10746,20 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (onEmptyCallback != null && dialogsRes.dialogs.isEmpty()) {
                         AndroidUtilities.runOnUIThread(onEmptyCallback);
                     }
+                } else {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (ownerId != getUserConfig().getClientUserId()) return;
+                        loadingDialogs.put(folderId, false);
+                        // Avoid triggering a reload loop through dialogsNeedReload on failure.
+                        if (allowRetry && folderId == 0 && error.code >= 500 && getDialogs(0).isEmpty()) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (ownerId == getUserConfig().getClientUserId() && getUserConfig().isClientActivated()
+                                        && !isServerDialogsEndReached(0) && getDialogs(0).isEmpty()) {
+                                    loadDialogs(0, offset, count, false, onEmptyCallback, false);
+                                }
+                            }, 1500);
+                        }
+                    });
                 }
             });
         }

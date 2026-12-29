@@ -420,7 +420,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         if (UserConfig.getInstance(currentAccount).isClientActivated()) {
-            // Start reading the first 100 cached chats on storageQueue in parallel with Theme & UI inflation.
+            // Start reading the first 30 cached chats on storageQueue in parallel with Theme & UI inflation.
             DialogsActivity.loadDialogs(AccountInstance.getInstance(currentAccount));
         }
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -699,10 +699,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         MediaController.getInstance().setBaseActivity(this, true);
         ApplicationLoader.startAppCenter(this);
 
-        // Hold the first frame (and Android 12+ splash exit) until the initial 30 cached chats are
-        // loaded from SQLite (capped at 250 ms) so cold start opens directly to the populated chat list
-        // instead of flashing an empty black screen.
-        final View contentRoot = findViewById(android.R.id.content);
+        // Draw the home screen immediately. DialogsRecyclerView handles a pending cache read.
         final boolean openingRootDialogs = actionBarLayout == null || actionBarLayout.getFragmentStack().size() <= 1;
         if (!openingRootDialogs) {
             // Launching directly into a chat/secondary fragment (notification, shortcut, share intent):
@@ -717,63 +714,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 Theme.createCommonChatResources();
                 Theme.loadWallpaper(true);
             }, 350);
-        }
-        if (contentRoot != null
-                && openingRootDialogs
-                && !SharedConfig.appLocked
-                && UserConfig.getInstance(currentAccount).isClientActivated()
-                && !MessagesController.getInstance(currentAccount).dialogsLoaded) {
-            final int accountToWait = currentAccount;
-            final long waitUntil = SystemClock.uptimeMillis() + 250L;
-            final ViewTreeObserver vto = contentRoot.getViewTreeObserver();
-            final boolean[] released = new boolean[1];
-            final NotificationCenter.NotificationCenterDelegate[] dialogsObserverHolder = new NotificationCenter.NotificationCenterDelegate[1];
-            final Runnable safetyRelease = () -> {
-                if (isFinishing() || isDestroyed()) {
-                    released[0] = true;
-                    if (dialogsObserverHolder[0] != null) {
-                        NotificationCenter.getInstance(accountToWait).removeObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
-                    }
-                    return;
-                }
-                contentRoot.requestLayout();
-                contentRoot.invalidate();
-            };
-            dialogsObserverHolder[0] = (id, account, args) -> {
-                if (released[0] || id != NotificationCenter.dialogsNeedReload) {
-                    return;
-                }
-                final MessagesController mc = MessagesController.getInstance(accountToWait);
-                if (mc.dialogsLoaded || mc.isDialogsEndReached(0)) {
-                    NotificationCenter.getInstance(accountToWait).removeObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
-                    contentRoot.requestLayout();
-                    contentRoot.invalidate();
-                }
-            };
-            NotificationCenter.getInstance(accountToWait).addObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
-            vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    final MessagesController mc = MessagesController.getInstance(accountToWait);
-                    final boolean ready = mc.dialogsLoaded
-                            || mc.isDialogsEndReached(0)
-                            || (actionBarLayout != null && actionBarLayout.getFragmentStack().size() > 1)
-                            || SystemClock.uptimeMillis() >= waitUntil
-                            || isFinishing();
-                    if (!ready) {
-                        return false;
-                    }
-                    released[0] = true;
-                    contentRoot.removeCallbacks(safetyRelease);
-                    NotificationCenter.getInstance(accountToWait).removeObserver(dialogsObserverHolder[0], NotificationCenter.dialogsNeedReload);
-                    final ViewTreeObserver currentVto = contentRoot.getViewTreeObserver();
-                    if (currentVto.isAlive()) {
-                        currentVto.removeOnPreDrawListener(this);
-                    }
-                    return true;
-                }
-            });
-            contentRoot.postDelayed(safetyRelease, 270L);
         }
 
         // A locked app still prepares its key immediately. Without a passcode,
