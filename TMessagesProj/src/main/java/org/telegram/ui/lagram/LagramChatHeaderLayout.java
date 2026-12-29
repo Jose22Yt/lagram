@@ -21,7 +21,7 @@ public final class LagramChatHeaderLayout {
 
     // Reserve space for the back counter, title, avatar and overflow menu.
     public static int shortcuts(int widthDp, boolean integrated, int requested, int priority) {
-        int available = widthDp - (integrated ? 190 : 236);
+        int available = widthDp - (integrated ? 222 : 246);
         int capacity = Math.max(1, Math.min(3, available / (integrated ? 38 : 48)));
         int visible = Integer.bitCount(priority) == 1 ? requested & priority & (CALL | VIDEO | SEARCH) : 0;
         for (int bit = CALL; bit <= SEARCH && Integer.bitCount(visible) < capacity; bit <<= 1) {

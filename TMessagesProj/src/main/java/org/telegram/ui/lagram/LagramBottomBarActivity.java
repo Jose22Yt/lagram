@@ -27,7 +27,8 @@ public class LagramBottomBarActivity extends CarbonEditor {
         option("carbonTabHeight", carbonTabHeight, 48);
         option("carbonTabIcon", carbonTabIcon, 24);
         choice("chats","Chats",R.drawable.msg_discussion);
-        choice("contacts",getMessagesController().newsFeedAllowed() ? "Noticias" : "Contactos",R.drawable.msg_contacts);
+        boolean news = getMessagesController().newsFeedAllowed();
+        choice("contacts",news ? "Noticias" : "Contactos",news ? R.drawable.tabs_news_24 : R.drawable.msg_contacts);
         choice("settings","Ajustes",R.drawable.msg_settings);
         choice("calls","Llamadas",R.drawable.msg_calls);
         choice("music","Música",R.drawable.msg_played);

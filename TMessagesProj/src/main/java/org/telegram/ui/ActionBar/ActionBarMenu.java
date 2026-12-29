@@ -703,10 +703,6 @@ public class ActionBarMenu extends LinearLayout {
         requestLayout();
     }
 
-    private boolean hasCompactQuickCall() {
-        return compactChatHeaderCallItem != null && compactChatHeaderCallItem.getVisibility() == View.VISIBLE;
-    }
-
     private int getCompactChatHeaderWidth() {
         return dp(org.telegram.ui.lagram.LagramChatHeaderLayout.compactWidth(this, compactChatHeaderCallItem));
     }

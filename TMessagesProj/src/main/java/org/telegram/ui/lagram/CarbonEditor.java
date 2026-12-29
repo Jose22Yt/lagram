@@ -602,12 +602,22 @@ abstract class CarbonEditor extends BaseFragment {
             if (image) {
                 View glyph = dock && ("profile".equals(id) && flag("carbonProfilePhoto") || ("settings".equals(id) && flag("mainTabsSettingsAvatar")))
                         ? avatar(getUserConfig().getCurrentUser(),30) : icon(icons.get(i), color);
-                chip.addView(glyph,size,size);
+                if (dock && "chats".equals(id) && flag("mainTabsShowBadge") && unread(id)>0) {
+                    FrameLayout stack = new FrameLayout(context);
+                    stack.addView(glyph,new FrameLayout.LayoutParams(size,size,Gravity.START|Gravity.CENTER_VERTICAL));
+                    int unread = unread(id);
+                    TextView counter = text(unread>99 ? "99+" : Integer.toString(unread),10,active && solid ? accent : onAccent,true);
+                    counter.setGravity(Gravity.CENTER);
+                    counter.setBackground(round(active && solid ? onAccent : accent,12));
+                    int badgeWidth = dp(unread>99 ? 26 : 20);
+                    stack.addView(counter,new FrameLayout.LayoutParams(badgeWidth,dp(15),Gravity.END|Gravity.TOP));
+                    chip.addView(stack,size+badgeWidth/2,Math.min(dp(height),size+dp(10)));
+                } else chip.addView(glyph,size,size);
             }
             if (dock ? style==1 || active && style==0 : style!=1)
                 chip.addView(text((image ? " " : "") + names.get(i),dock ? 12 : number("carbonFolderText"),color,true));
             int count = unread(id);
-            if (count>0 && chip.getOrientation()==LinearLayout.HORIZONTAL && (dock ? id.equals("chats") && flag("mainTabsShowBadge") : number("folderTabsCounter")!=3)) {
+            if (!dock && count>0 && chip.getOrientation()==LinearLayout.HORIZONTAL && number("folderTabsCounter")!=3) {
                 String badge = !dock && number("folderTabsCounter")==2 ? "•" :
                         count>99 && flag("folderTabsAbbreviateCount") ? "99+" : Integer.toString(count);
                 chip.addView(text("  "+badge,11,color,true));
