@@ -135,7 +135,7 @@ public final class LagramMusicSurface extends Drawable {
             if (active || focused || mode == MODE_ORB_PRIMARY) {
                 PearlV4.SHARED.drawActivePill(canvas, body, dark, effAlpha / 255f, r);
             } else if (mode == MODE_SEARCH_PILL) {
-                PearlV4.SHARED.drawLiquidRimOverlay(canvas, body, null, 0, PearlV4.FIELD, dark, effAlpha);
+                PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f, r);
             } else {
                 PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f, r);
             }

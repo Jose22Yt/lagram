@@ -328,7 +328,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         if (LagramConfig.isPearlV4DefaultStyle()
                 && (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS)) {
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(canvas, rect, isDark, a, radius);
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSelectedTabPill(canvas, rect, isDark, a, radius);
             return;
         }
         final boolean material = LagramConfig.isMaterialExpressiveEnabled();
@@ -803,8 +803,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final boolean isDark = resourcesProvider != null
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
-            final boolean pearlLightInk = isDark;
-            final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(pearlLightInk);
+            final int activeInk = org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass.resolveAccentInkColor(isDark);
             color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
             colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
         } else {

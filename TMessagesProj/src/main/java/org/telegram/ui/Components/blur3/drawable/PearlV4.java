@@ -57,24 +57,30 @@ public final class PearlV4 {
     }
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, false);
+        drawRealPearlChip(canvas, body, night, opacity, customRadius, false, false);
     }
 
     public void drawActivePill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, true);
+        drawRealPearlChip(canvas, body, night, opacity, customRadius, true, false);
+    }
+
+    /** Selected navigation tab pill (active folder tab & active bottom-bar tab) with current theme accent. */
+    public void drawSelectedTabPill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
+        drawRealPearlChip(canvas, body, night, opacity, customRadius, true, true);
     }
 
     private void drawRealPearlChip(Canvas canvas, RectF body, boolean night, float opacity,
-                                   float customRadius, boolean active) {
+                                   float customRadius, boolean active, boolean useAccent) {
         if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
         int width = Math.max(1, Math.round(body.width()));
         int height = Math.max(1, Math.round(body.height()));
         int radPx = customRadius > 0f ? Math.max(2, Math.min(254, (Math.round(customRadius) + 1) & ~1)) : 0;
-        int tintHash = LagramReferenceGlass.resolveThemeTintColor(night) & 0xFFF;
+        int tintHash = useAccent ? (LagramReferenceGlass.resolveThemeAccentColor(night) & 0xFFF) : 0;
         long key = ((long) (width & 0x3FFF) << 42)
                 | ((long) (height & 0x3FFF) << 28)
                 | ((long) (radPx & 0xFF) << 20)
-                | ((long) tintHash << 2)
+                | ((long) tintHash << 3)
+                | (useAccent ? 4L : 0L)
                 | (active ? 2L : 0L)
                 | (night ? 1L : 0L);
         LagramReferenceGlass chip = chips.get(key);
@@ -88,7 +94,7 @@ public final class PearlV4 {
         canvas.translate(body.left, body.top);
         canvas.scale(body.width() / width, body.height() / height);
         chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night,
-                Math.min(255, Math.round(255f * Math.max(0f, Math.min(1f, opacity)))), active);
+                Math.min(255, Math.round(255f * Math.max(0f, Math.min(1f, opacity)))), active, useAccent);
         canvas.restoreToCount(save);
         if (missing && chip.textureBytes() > 0) chips.put(key, chip);
     }

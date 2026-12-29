@@ -563,7 +563,7 @@ public class FilterTabsView extends FrameLayout {
                                 canvas, rect, isDarkM3, (1f - lagramActiveProgress) * 0.85f, pearlRadius);
                     }
                     if (lagramActiveProgress > 0.01f) {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSelectedTabPill(
                                 canvas, rect, isDarkM3, lagramActiveProgress, pearlRadius);
                     }
                 } else {
@@ -647,9 +647,8 @@ public class FilterTabsView extends FrameLayout {
                 }
                 idleTabInk = LagramGraphite.secondary(isDarkM3);
             } else if (isPearlFolder && isLagramFilledPill) {
-                final boolean pearlLightInk = isDarkM3;
-                activeTabInk = m3.m3Accent(pearlLightInk);
-                idleTabInk = pearlLightInk ? 0xFFE6EAF0 : 0xFF1A1E24;
+                activeTabInk = org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass.resolveAccentInkColor(isDarkM3);
+                idleTabInk = isDarkM3 ? 0xFFE6EAF0 : 0xFF1A1E24;
             } else {
                 if (isM3ConnectedFolder) {
                     activeTabInk = m3.onSecondaryContainer(isDarkM3);
@@ -2418,7 +2417,7 @@ public class FilterTabsView extends FrameLayout {
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     final float pearlSelRad = org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE
                             ? 0f : resolveLagramPillRadius(pillH, true);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSelectedTabPill(
                             canvas, AndroidUtilities.rectTmp, resourcesProvider != null
                                     ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(), listView.getAlpha(), pearlSelRad);
                 } else if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS) {

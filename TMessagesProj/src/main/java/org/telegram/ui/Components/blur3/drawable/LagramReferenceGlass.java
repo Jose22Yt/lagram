@@ -3,14 +3,14 @@ package org.telegram.ui.Components.blur3.drawable;
 import android.graphics.*;
 import android.os.Build;
 import androidx.annotation.RequiresApi;
-import androidx.core.graphics.ColorUtils;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.utils.glass.source.GlassSource;
 
 /**
  * Real PearlV4 optical crystal material for Lagram pills, round orbs, and floating popups.
- * Uses asymmetric Gaussian upper specular reflection + lower rim + GPU blur(53) + sat(1.30x),
- * automatically adapting its crystal body hue across neutral and chromatic themes.
+ * Base surfaces (pills, orbs, dock, search, chat, player, popups) always render pure dark/light PearlV4.
+ * Selected navigation tabs (active folder tab + active bottom-bar tab) apply the current theme accent
+ * through the exact PearlV4 optical specular/rim pipeline without altering bevel geometry or translucency.
  */
 public final class LagramReferenceGlass {
     private static final int BLUR = 53;
@@ -33,42 +33,58 @@ public final class LagramReferenceGlass {
 
     private static final ThreadLocal<float[]> HSV_TMP = ThreadLocal.withInitial(() -> new float[3]);
 
-    /** Resolves current theme tint color (0 for neutral Blanco/Negro/Gris; chromatic RGB for Rojo/Azul/Verde/Amarillo/Marrón/Morado). */
+    /** Base PearlV4 surfaces are always pure neutral dark/light crystal (0 = no tint). */
     public static int resolveThemeTintColor(boolean night) {
+        return 0;
+    }
+
+    /**
+     * Resolves the current theme's accent color for selected tabs (active folder + active bottom-bar tab).
+     * Returns 0 on pure grayscale/neutral accents so they fall back to pure neutral PearlV4.
+     */
+    public static int resolveThemeAccentColor(boolean night) {
         try {
             if (Theme.getCurrentTheme() == null) return 0;
-            final int bg = Theme.getColor(Theme.key_windowBackgroundWhite) | 0xFF000000;
-            final float[] hsv = HSV_TMP.get();
-            Color.colorToHSV(bg, hsv);
-            if (hsv[1] < 0.14f) {
-                return 0; // Neutral theme (Blanco, Negro OLED, Gris) -> pure authentic crystal PearlV4
-            }
             final int accent = Theme.getColor(Theme.key_chats_actionBackground) | 0xFF000000;
+            final float[] hsv = HSV_TMP.get();
             Color.colorToHSV(accent, hsv);
-            if (hsv[1] >= 0.18f) {
-                return ColorUtils.blendARGB(bg, accent, night ? 0.52f : 0.45f) | 0xFF000000;
+            if (hsv[1] < 0.12f) {
+                return 0;
             }
-            return bg;
+            return accent;
         } catch (Throwable ignored) {
             return 0;
         }
     }
 
-    private static int resolveBackingColor(boolean night, boolean isCard, int tintColor) {
-        final int base = isCard ? (night ? 0xff16161a : 0xfffafafa)
+    /** High-contrast ink color (white vs dark slate) for labels/icons on top of an accent-tinted PearlV4 tab. */
+    public static int resolveAccentInkColor(boolean night) {
+        final int accent = resolveThemeAccentColor(night);
+        if (accent == 0) {
+            return night ? 0xFFF8FAFC : 0xFF0F172A;
+        }
+        final double lum = 0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent);
+        return lum > 186.0 ? 0xFF0F172A : Color.WHITE;
+    }
+
+    private static int resolveBackingColor(boolean night, boolean isCard) {
+        return isCard ? (night ? 0xff16161a : 0xfffafafa)
                 : (night ? 0xff14151a : 0xfff2f4f7);
-        if (tintColor == 0) return base;
-        return ColorUtils.blendARGB(base, tintColor, night ? 0.24f : 0.10f) | 0xFF000000;
     }
 
     /** For surfaces with a flat local background, e.g. chips, folder pills, music controls. */
     public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha) {
-        drawMatte(canvas, box, density, night, alpha, false);
+        drawMatte(canvas, box, density, night, alpha, false, false);
     }
 
     public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha, boolean active) {
+        drawMatte(canvas, box, density, night, alpha, active, false);
+    }
+
+    public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha,
+                          boolean active, boolean useAccent) {
         if (box.isEmpty() || alpha <= 0) return;
-        final int tint = resolveThemeTintColor(night);
+        final int tint = useAccent ? resolveThemeAccentColor(night) : 0;
         prepare(box, density, night, false, tint, active);
         int save = canvas.save();
         canvas.translate(box.left, box.top);
@@ -121,53 +137,74 @@ public final class LagramReferenceGlass {
         final double tG = hasTint ? Color.green(tintColor) : 0;
         final double tB = hasTint ? Color.blue(tintColor) : 0;
 
-        double level, alpha;
         if (night) {
-            level = (active ? 98 : 82) - 12 * t - 3 * t * t;
-            alpha = (active ? .72 : .625) + .075 * t;
-            double specAdd = 0, rimAdd = 0;
+            double spec = 0, rim = 0, innerGauss = 0;
             if (depth <= 22) {
-                double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
-                double rim = gaussian(depth / 1.8) * (1 - top);
-                specAdd = 76 * spec;
-                rimAdd = 11 * rim - 5 * gaussian(depth / 9) * (1 - top);
-                alpha = (active ? .72 : .625) + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
+                spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
+                rim = gaussian(depth / 1.8) * (1 - top);
+                innerGauss = gaussian(depth / 9) * (1 - top);
             }
-            double out = alpha + .12 * (1 - alpha);
-            double scale = alpha / out;
+            double specAdd = 76 * spec;
+            double rimAdd = 11 * rim - 5 * innerGauss;
+
             if (!hasTint) {
+                // 100% unmodified authentic dark PearlV4 for all base pills, orbs, dock, chat, player & popups
+                double level = (active ? 94 : 82) - 12 * t - 3 * t * t;
+                double alpha = (active ? .70 : .625) + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
+                double out = alpha + .12 * (1 - alpha);
+                double scale = alpha / out;
                 double total = level + specAdd + rimAdd;
                 int gray = byteValue(total * scale);
                 return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((total + 1.3) * scale));
             }
-            // Chromatic dark PearlV4: infuse hue into crystal body, keep upper specular highlight pearlescent white
-            double bodyWeight = active ? 0.34 : 0.26;
-            double r = (level * (1 - bodyWeight) + tR * 0.48 * bodyWeight) + specAdd + rimAdd;
-            double g = (level * (1 - bodyWeight) + tG * 0.48 * bodyWeight) + specAdd + rimAdd;
-            double b = ((level + 1.3) * (1 - bodyWeight) + tB * 0.48 * bodyWeight) + specAdd + rimAdd;
-            return Color.argb(byteValue(255 * coverage * out), byteValue(r * scale), byteValue(g * scale), byteValue(b * scale));
+
+            // Selected tab vivid accent crystal with exact PearlV4 optics (zero channel clipping)
+            double vCurve = (92 - 12 * t - 3 * t * t) / 92.0;
+            double bodyR = tR * 0.78 * vCurve;
+            double bodyG = tG * 0.78 * vCurve;
+            double bodyB = tB * 0.78 * vCurve;
+            double alpha = .68 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
+            double out = alpha + .12 * (1 - alpha);
+            double scale = alpha / out;
+            return Color.argb(
+                    byteValue(255 * coverage * out),
+                    byteValue((bodyR + specAdd + rimAdd) * scale),
+                    byteValue((bodyG + specAdd + rimAdd) * scale),
+                    byteValue((bodyB + specAdd + rimAdd) * scale)
+            );
         }
 
-        level = (active ? 252 : 248) - 6 * t - 2 * t * t;
-        alpha = (active ? .76 : .66) + .05 * t;
-        double specAdd = 0, rimMod = 0;
+        double spec = 0, edge = 0, innerGauss = 0;
         if (depth <= 22) {
-            double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
-            double edge = gaussian(depth / 1.5);
-            specAdd = 18 * spec;
-            rimMod = -6 * gaussian((depth - 2) / 9.5) * (1 - top) - 20 * edge * (.62 + .38 * (1 - top));
-            alpha = (active ? .76 : .66) + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
+            spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
+            edge = gaussian(depth / 1.5);
+            innerGauss = gaussian((depth - 2) / 9.5) * (1 - top);
         }
+        double rimMod = -6 * innerGauss - 20 * edge * (.62 + .38 * (1 - top));
+
         if (!hasTint) {
+            // 100% unmodified authentic light PearlV4
+            double level = 248 - 6 * t - 2 * t * t;
+            double specAdd = 18 * spec;
+            double alpha = .66 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
             double total = level + specAdd + rimMod;
             return Color.argb(byteValue(255 * coverage * alpha), byteValue(total - .8),
                     byteValue(total), byteValue(total + 1.5));
         }
-        double bodyWeight = active ? 0.18 : 0.12;
-        double r = ((level - .8) * (1 - bodyWeight) + tR * bodyWeight) + specAdd + rimMod;
-        double g = (level * (1 - bodyWeight) + tG * bodyWeight) + specAdd + rimMod;
-        double b = ((level + 1.5) * (1 - bodyWeight) + tB * bodyWeight) + specAdd + rimMod;
-        return Color.argb(byteValue(255 * coverage * alpha), byteValue(r), byteValue(g), byteValue(b));
+
+        // Selected tab vivid accent crystal in light mode with exact PearlV4 optics
+        double vCurve = (248 - 6 * t - 2 * t * t) / 248.0;
+        double bodyR = tR * 0.86 * vCurve;
+        double bodyG = tG * 0.86 * vCurve;
+        double bodyB = tB * 0.86 * vCurve;
+        double specAdd = 34 * spec;
+        double alpha = .78 + .16 * Math.min(1, spec) + .04 * t + .08 * edge;
+        return Color.argb(
+                byteValue(255 * coverage * alpha),
+                byteValue(bodyR + specAdd + rimMod),
+                byteValue(bodyG + specAdd + rimMod),
+                byteValue(bodyB + specAdd + rimMod)
+        );
     }
 
     private static int byteValue(double v) {
@@ -186,7 +223,7 @@ public final class LagramReferenceGlass {
         preparedCardRadius = cardRadius;
         preparedTintColor = tintColor;
         preparedActive = active;
-        backingColor = resolveBackingColor(night, cardRadius > 0, tintColor);
+        backingColor = resolveBackingColor(night, cardRadius > 0);
 
         boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
         // Keep space for the text when a pin and the player share a tall panel.
@@ -228,8 +265,7 @@ public final class LagramReferenceGlass {
 
     @RequiresApi(31)
     void record(Rect b, float scale, boolean night, boolean top, GlassSource source, float dx, float dy) {
-        final int tint = resolveThemeTintColor(night);
-        prepare(b, scale, night, top, tint, false);
+        prepare(b, scale, night, top, 0, false);
         if (gpu == null) gpu = new Gpu();
         gpu.record(w, h, scale, dark, source, b.left + dx, b.top + dy);
     }
@@ -246,8 +282,7 @@ public final class LagramReferenceGlass {
     void draw(Canvas c, Rect b, float scale, boolean night, boolean top, GlassSource fallback,
               float dx, float dy, int alpha) {
         if (alpha <= 0 || b.isEmpty()) return;
-        final int tint = resolveThemeTintColor(night);
-        prepare(b, scale, night, top, tint, false);
+        prepare(b, scale, night, top, 0, false);
         int save = c.save();
         try {
             c.translate(b.left, b.top);
