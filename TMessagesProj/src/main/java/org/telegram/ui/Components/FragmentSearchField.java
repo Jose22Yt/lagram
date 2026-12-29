@@ -188,8 +188,6 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
-    private final android.graphics.Rect matteBounds = new android.graphics.Rect();
-    private org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass matte;
     private int lastGlassGen = -1;
     private boolean lastIsM3 = org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
     private boolean lastIsPearl = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle();
@@ -228,11 +226,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                         blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
                         blurredBackgroundDrawable.draw(canvas);
                     } else {
-                        if (matte == null) {
-                            matte = new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
-                        }
-                        matteBounds.set(l, t, r, b);
-                        matte.drawMatte(canvas, matteBounds, org.telegram.messenger.AndroidUtilities.density, isDark, 255);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
+                                canvas, AndroidUtilities.rectTmp, null, 0,
+                                org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
                     }
                 } else if (blurredBackgroundDrawable != null) {
                     int pad = dp(4);
@@ -362,7 +358,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             editText.setCursorColor(m3Accent);
         } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
             final boolean lightInk = isDark;
-            final int studioText = lightInk ? 0xFFF1F5F9 : 0xFF1E293B;
+            final int studioText = org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark);
             final int studioHint = lightInk ? 0xFFBBBCC3 : 0xFF565B5D;
             searchIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);
             closeIcon.setColorFilter(studioHint, PorterDuff.Mode.SRC_IN);

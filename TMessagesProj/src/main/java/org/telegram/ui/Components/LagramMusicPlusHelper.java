@@ -71,7 +71,6 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.PearlV4;
-import org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.lagram.LagramGlassContrastPolicy;
 import org.telegram.utils.glass.GlassCaptureSourceCanvas;
@@ -157,7 +156,6 @@ public final class LagramMusicPlusHelper {
     public static final class LagramGlassDrawable extends Drawable {
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final LagramReferenceGlass matte = new LagramReferenceGlass();
         private final boolean isCircle;
         private final float radiusPx;
         private int drawAlpha = 255;
@@ -1778,7 +1776,6 @@ public final class LagramMusicPlusHelper {
 
         private final class QueuePillDrawable extends Drawable {
             private final RectF body = new RectF();
-            private final LagramReferenceGlass matte = new LagramReferenceGlass();
             private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private boolean dark;
             private boolean active;
