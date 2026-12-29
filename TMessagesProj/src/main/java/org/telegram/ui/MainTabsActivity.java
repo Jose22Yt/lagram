@@ -1678,15 +1678,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         final boolean isDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
         final int bg = LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
-        final int solidStroke = 0;
+        final int solidStroke = org.telegram.messenger.LagramConfig.carbonDockShape;
         if (solidTabsBackground == null || lastSolidTabsBgColor != bg || lastSolidTabsStrokeColor != solidStroke || lastSolidTabsDark != isDark) {
             lastSolidTabsBgColor = bg;
             lastSolidTabsStrokeColor = solidStroke;
             lastSolidTabsDark = isDark;
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-            gd.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
-            gd.setColor(bg);
+            gd.setCornerRadius(dp(solidStroke == 1 ? 17 : DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+            gd.setColor(solidStroke == 2 ? android.graphics.Color.TRANSPARENT : bg);
             int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
             solidTabsBackground = new android.graphics.drawable.InsetDrawable(gd, inset, inset, inset, inset);
         }
@@ -1822,6 +1822,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 ^ (org.telegram.messenger.LagramConfig.mainTabsDockPalette * 257)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsSettingsAvatar ? 521 : 0)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsInnerCornerDp * 709)
+                ^ (org.telegram.messenger.LagramConfig.carbonDockShape * 307)
+                ^ (org.telegram.messenger.LagramConfig.carbonProfilePhoto ? 673 : 0)
                 ^ (org.telegram.messenger.LagramConfig.carbonTabHeight * 193)
                 ^ (org.telegram.messenger.LagramConfig.carbonTabIcon * 211)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsItemGapDp * 911)
@@ -1863,6 +1865,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (tab != null) {
                 tab.applyLagramStyle(labelMode, pillStyle, pillGlass, pillAccentTint, dense);
             }
+        }
+        if (tabs[INDEX_PROFILE] != null) {
+            tabs[INDEX_PROFILE].setCarbonProfilePhoto(org.telegram.messenger.LagramConfig.carbonProfilePhoto);
         }
         if (tabs[INDEX_SETTINGS] != null) {
             tabs[INDEX_SETTINGS].setLagramSettingsAvatarMode(

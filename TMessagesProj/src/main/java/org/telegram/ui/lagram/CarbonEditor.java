@@ -484,7 +484,7 @@ abstract class CarbonEditor extends BaseFragment {
         int gap = dp(number(dock ? "mainTabsItemGapDp" : "carbonFolderGap"));
         boolean vertical = !dock && number("folderTabsStyle")==3;
         int height = vertical ? number("carbonFolderIcon")+number("carbonFolderText")+16 : dock ? number("carbonTabHeight") : flag("folderTabsCompact") ? 32 : 40;
-        if (dock) bar.setBackground(round(surface, 50));
+        if (dock && number("carbonDockShape")!=2) bar.setBackground(round(surface, number("carbonDockShape")==1 ? 17 : 50));
         bar.setPadding(dp(5),dp(5),dp(5),dp(5));
         host.addView(bar);
         preview.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -513,14 +513,15 @@ abstract class CarbonEditor extends BaseFragment {
             int padding = dp(dock ? new int[]{10,6,15}[number("mainTabsWidthMode")] : new int[]{11,17,7}[number("folderTabsPillLength")]);
             chip.setPadding(padding,0,padding,0);
             GradientDrawable bg = round(active && solid ? accent : surface,
-                    !dock && number("folderTabsPillShape")==2 ? 10 : 40);
+                    dock && number("carbonDockShape")==1 ? 13 : !dock && number("folderTabsPillShape")==2 ? 10 : 40);
+            if (dock && !active && number("carbonDockShape")!=2) bg.setColor(0);
             if (active && mode==(dock ? 2 : 4)) bg.setStroke(dp(2),accent);
             if (!dock && mode!=1 && mode!=4) bg.setColor(0);
             chip.setBackground(bg);
             int size = dp(number(dock ? "carbonTabIcon" : "carbonFolderIcon"));
             boolean image = dock || style!=2;
             if (image) {
-                View glyph = dock && ("profile".equals(id) || ("settings".equals(id) && flag("mainTabsSettingsAvatar")))
+                View glyph = dock && ("profile".equals(id) && flag("carbonProfilePhoto") || ("settings".equals(id) && flag("mainTabsSettingsAvatar")))
                         ? avatar(getUserConfig().getCurrentUser(),30) : icon(icons.get(i), color);
                 chip.addView(glyph,size,size);
             }

@@ -334,6 +334,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             return;
         }
         final float a = Math.max(0f, Math.min(1f, alpha));
+        if (LagramConfig.carbonDockShape == 1) radius = Math.min(radius, dp(13));
         if (LagramBottomBarStyle.isCustomDockActive()) {
             if (LagramBottomBarStyle.isSegmentedSquircle()) {
                 return;
@@ -1192,6 +1193,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
         tab.applyColors();
         return tab;
+    }
+
+    public void setCarbonProfilePhoto(boolean photo) {
+        if (backupImageView == null) return;
+        backupImageView.setVisibility(photo ? VISIBLE : GONE);
+        imageView.setVisibility(photo ? GONE : VISIBLE);
+        if (!photo) imageView.setImageResource(R.drawable.msg_contact);
+        hasAppliedIconColor = false;
+        applyColors();
     }
 
     public void updateUserAvatar(int currentAccount) {

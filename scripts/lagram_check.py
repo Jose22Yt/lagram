@@ -183,18 +183,20 @@ def check_lagram_glass_controls() -> None:
         return
     text = page.read_text(encoding="utf-8")
     before = len(ERRORS)
-    if "public static boolean materialExpressiveStyleEnabled = false;" not in cfg:
-        fail("LagramConfig must default materialExpressiveStyleEnabled to false (unified PearlV4 renderer)")
-    if "public static boolean pearlV4StyleEnabled = true;" not in cfg:
-        fail("LagramConfig must default pearlV4StyleEnabled to true (unified PearlV4 renderer)")
+    for flag in ("materialExpressiveStyleEnabled", "pearlV4StyleEnabled",
+                 "m3eDynamicWallpaperColor", "musicAmbientLightEnabled"):
+        if f"public static boolean {flag} = false;" not in cfg:
+            fail(f"Flat Lagram must default {flag} to false")
+    if "applyPearlReferenceLayout();" in cfg:
+        fail("Legacy layout must not overwrite user preferences on startup or reset")
     for binding in ["RealChatMessagesPreviewCell", "CompactDropdownCell", "setMessageTickStyle",
                     "toggleShowBubbleTails", "SharedConfig.bubbleRadius"]:
         if binding not in text:
-            fail(f"Lagram M3E bubble control missing: {binding}")
+            fail(f"Lagram bubble control missing: {binding}")
     if "new LagramBubblesActivity()" not in (ui / "LagramAppearanceActivity.java").read_text(encoding="utf-8"):
         fail("Lagram bubbles page is not reachable from Appearance")
     if len(ERRORS) == before:
-        ok("Lagram native Material 3 Expressive controls and real preview verified")
+        ok("Lagram flat defaults, bubble controls and preview bindings verified")
 
 
 def check_native_glass_composition() -> None:

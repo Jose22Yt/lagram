@@ -1701,6 +1701,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_attach = 14;
     private final static int chat_menu_search = -1;
     private final static int chat_menu_options = -2;
+    private static final int edit_carbon_header = 8138;
     private final static int clear_history = 15;
     private final static int delete_chat = 16;
     private final static int share_contact = 17;
@@ -4208,6 +4209,8 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/help", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == bot_settings) {
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                } else if (id == edit_carbon_header) {
+                    presentFragment(new org.telegram.ui.lagram.LagramChatHeaderActivity(dialog_id));
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -4626,6 +4629,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
+            headerItem.lazilyAddSubItem(edit_carbon_header, R.drawable.msg_edit, "Editar cabecera");
             headerItem.lazilyAddSubItem(chat_menu_topics_panel, R.drawable.menu_sidebar_right, getString(R.string.Topics)).setVisibility(View.GONE);
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
@@ -13797,6 +13801,8 @@ public class ChatActivity extends BaseFragment implements
                 lagramQuickCallItem.setVisibility(showQuickCall ? View.VISIBLE : View.GONE);
             }
             lagramSeparatedChatHeader = enabled;
+            if (enabled) headerItem.hideSubItem(edit_carbon_header);
+            else headerItem.showSubItem(edit_carbon_header);
 
             updateTopicsPanelItem();
             headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);

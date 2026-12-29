@@ -12,6 +12,8 @@ public class LagramBottomBarActivity extends CarbonEditor {
     String[] pages() { return new String[]{"Estilo", "Pestañas", "Ajustes"}; }
 
     void load() {
+        option("carbonDockShape",carbonDockShape,0);
+        option("carbonProfilePhoto",carbonProfilePhoto,true);
         option("mainTabsLabelMode", mainTabsLabelMode, 0);
         option("mainTabsPillStyle", mainTabsPillStyle, 0);
         option("mainTabsWidthMode", mainTabsWidthMode, 0);
@@ -46,10 +48,11 @@ public class LagramBottomBarActivity extends CarbonEditor {
 
     void fill() {
         if (section==0) {
-            heading("Estilo rápido");
+            heading("Estilo de barra");
             presets(new String[]{"Estándar","Expandible","Clásico","Minimalista","Solo iconos","Completo"},
-                    new String[]{"mainTabsLabelMode","mainTabsWidthMode","mainTabsPillStyle"},
-                    new int[][]{{0,0,0},{0,2,3},{1,0,1},{2,1,4},{2,0,0},{1,2,3}});
+                    new String[]{"mainTabsLabelMode","mainTabsWidthMode","mainTabsPillStyle","carbonDockShape"},
+                    new int[][]{{0,0,0,0},{0,2,3,0},{1,0,1,1},{2,1,4,2},{2,0,0,0},{1,2,3,1}});
+            select("Cápsula","carbonDockShape","Redonda","Suave","Separada");
             select("Etiquetas","mainTabsLabelMode","Solo activa","Siempre","Solo iconos");
             select("Selección","mainTabsPillStyle","Píldora","Compacta","Contorno","Sólida","Texto");
             select("Ancho","mainTabsWidthMode","Automático","Compacto","Amplio");
@@ -61,6 +64,7 @@ public class LagramBottomBarActivity extends CarbonEditor {
         else {
             heading("Contenido");
             toggle("Contador de no leídos","mainTabsShowBadge");
+            toggle("Foto en Perfil","carbonProfilePhoto");
             toggle("Avatar en Ajustes","mainTabsSettingsAvatar");
             toggle("Degradado inferior","mainTabsShowBottomFade");
             toggle("Botón de búsqueda","mainTabsSearchOrb");

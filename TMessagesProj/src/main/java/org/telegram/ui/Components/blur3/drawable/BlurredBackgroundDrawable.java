@@ -1067,6 +1067,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     && boundProps.radii[0] >= Math.min(boundProps.body.height(), boundProps.body.width()) * .35f);
     }
     private boolean headerGlass;
+    private boolean carbonTitleTint;
+    public void setCarbonTitleTint(boolean enabled) {
+        carbonTitleTint = enabled;
+    }
 
     public void setHeaderGlass(boolean header) {
         if (headerGlass != header) {
@@ -1300,7 +1304,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             final boolean isDarkSolid = labTheme != null
                     ? labTheme.isDark()
                     : isDarkGlassSurface();
-            final int solidColor = LagramGraphite.surface(isDarkSolid);
+            final int solidColor = carbonTitleTint ? LagramGraphite.accent(labTheme) : LagramGraphite.surface(isDarkSolid);
             final int a = getAlpha();
             if (a > 0) {
                 if (officialSolidPaint == null) {

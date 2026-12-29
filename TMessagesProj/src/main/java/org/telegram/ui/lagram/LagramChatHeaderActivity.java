@@ -20,6 +20,9 @@ public class LagramChatHeaderActivity extends CarbonEditor {
     String[] pages() { return new String[]{"Estilo", "Contenido", "Accesos"}; }
 
     void load() {
+        option("carbonHeaderGap",carbonHeaderGap,6);
+        option("carbonHeaderTint",carbonHeaderTint,false);
+        option("carbonAlignment",carbonAlignment,0);
         option("carbonHeader", carbonHeader, 0);
         option("carbonTitle", carbonTitle, 16);
         option("carbonSubtitle", carbonSubtitle, 12);
@@ -32,6 +35,7 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         option("chatHeaderOnlineDot", chatHeaderOnlineDot, true);
         option("chatHeaderUnreadCounter", chatHeaderUnreadCounter, true);
         option("shortcut",carbonSearch ? 3 : carbonVideo ? 2 : chatHeaderQuickCall ? 1 : 0,0);
+        if (dialog!=0) return;
         for (TLRPC.Dialog d : getMessagesController().getDialogs(0)) {
             if (DialogObject.isUserDialog(d.id) || DialogObject.isChatDialog(d.id)) {
                 dialog = d.id;
@@ -41,6 +45,9 @@ public class LagramChatHeaderActivity extends CarbonEditor {
     }
 
     private long dialog;
+
+    public LagramChatHeaderActivity() {}
+    public LagramChatHeaderActivity(long dialogId) { dialog=dialogId; }
     private boolean integrated() { return number("carbonHeader")==0 || number("carbonHeader")==4; }
 
     private void pickChat() {
@@ -79,12 +86,15 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         }
         bar.addView(back,dp(back.getChildCount()>1 ? 66 : 44),dp(44));
         int style=number("carbonHeader");
-        boolean center=integrated() || style==5;
+        boolean center=number("carbonAlignment")==0;
+        boolean tint=flag("carbonHeaderTint");
         LinearLayout space=line();
-        space.setGravity(Gravity.CENTER);
+        space.setGravity(center ? Gravity.CENTER : Gravity.START|Gravity.CENTER_VERTICAL);
+        int gap=dp(number("carbonHeaderGap"));
+        space.setPadding(gap,0,gap,0);
         bar.addView(space,flex(54));
         LinearLayout pill=line();
-        pill.setBackground(round(surface,40));
+        pill.setBackground(round(tint ? accent : surface,40));
         pill.setPadding(dp(5),0,dp(5),0);
         pill.setOnClickListener(v -> pickChat());
         space.addView(pill,style==1 ? MATCH_PARENT : WRAP_CONTENT,dp(style==3 ? 42 : 48));
@@ -103,13 +113,13 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         LinearLayout labels=column();
         labels.setGravity(Gravity.CENTER_VERTICAL);
         labels.setPadding(dp(7),0,dp(7),0);
-        TextView title=text(name,number("carbonTitle"),ink,flag("carbonBold"));
+        TextView title=text(name,number("carbonTitle"),tint ? onAccent : ink,flag("carbonBold"));
         if (!flag("carbonBold")) title.setTypeface(android.graphics.Typeface.DEFAULT);
         int align=center ? Gravity.CENTER : Gravity.START;
         title.setGravity(align);
         labels.addView(title,MATCH_PARENT,WRAP_CONTENT);
         if (number("chatHeaderSubtitleMode")==0 || number("chatHeaderSubtitleMode")==1 && online) {
-            TextView detail=text(status,number("carbonSubtitle"),flag("carbonStatusAccent") ? accent : muted,false);
+            TextView detail=text(status,number("carbonSubtitle"),tint ? onAccent : flag("carbonStatusAccent") ? accent : muted,false);
             detail.setGravity(align);
             labels.addView(detail,MATCH_PARENT,WRAP_CONTENT);
         }
@@ -130,7 +140,10 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         if (section==0) {
             heading("Estilo rápido");
             presets(STYLES,
-                    new String[]{"carbonHeader"},new int[][]{{0},{1},{2},{3},{4},{5}});
+                    new String[]{"carbonHeader","carbonAlignment","carbonHeaderGap"},
+                    new int[][]{{0,0,6},{1,1,6},{2,1,6},{3,1,4},{4,0,10},{5,0,6}});
+            select("Alineación","carbonAlignment","Centrada","Izquierda");
+            slider("Separación","carbonHeaderGap",4,14);
             row("Cambiar chat de vista previa  ›").setOnClickListener(v -> pickChat());
             slider("Avatar","carbonAvatar",30,40);
             select("Forma del avatar","carbonAvatarShape","Circular","Redondeada","Cuadrada");
@@ -139,7 +152,9 @@ public class LagramChatHeaderActivity extends CarbonEditor {
             heading("Nombre y estado");
             select("Subtítulo","chatHeaderSubtitleMode","Completo","Solo en línea","Oculto");
             toggle("Nombre en negrita","carbonBold");
-            toggle("Estado con acento","carbonStatusAccent");
+            toggle("Acento en la píldora","carbonHeaderTint");
+            if (!flag("carbonHeaderTint") && number("chatHeaderSubtitleMode")!=2)
+                toggle("Estado con acento","carbonStatusAccent");
             toggle("Indicador en línea","chatHeaderOnlineDot");
             slider("Nombre","carbonTitle",14,19);
             slider("Subtítulo","carbonSubtitle",10,14);

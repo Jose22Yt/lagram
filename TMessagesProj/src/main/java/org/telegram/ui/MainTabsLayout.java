@@ -888,6 +888,18 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (lagramCustomLayout && LagramConfig.carbonDockShape == 2) {
+            float gap = dp(LagramConfig.mainTabsItemGapDp) * .5f;
+            float half = Math.min(getHeight() * .5f, dp(LagramConfig.carbonTabHeight) * .5f);
+            float y = getHeight() * .5f;
+            android.graphics.Paint paint = Theme.fillingPaint(org.telegram.ui.lagram.LagramGraphite.surface(
+                    org.telegram.ui.lagram.LagramGraphite.dark(resourcesProvider)));
+            for (int i=0;i<getChildCount();i++) {
+                View tab = getChildAt(i);
+                if (!isViewVisible(tab)) continue;
+                canvas.drawRoundRect(tab.getX()+gap,y-half,tab.getX()+tab.getWidth()-gap,y+half,half,half,paint);
+            }
+        }
         if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);

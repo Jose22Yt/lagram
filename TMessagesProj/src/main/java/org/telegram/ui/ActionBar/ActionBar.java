@@ -2435,6 +2435,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         invalidate();
     }
 
+    private int carbonExtraGap() {
+        if (chatAvatarContainer == null || !chatAvatarContainer.usesCarbonHeader() || isSearchFieldVisible || actionModeVisible) return 0;
+        return dp(org.telegram.messenger.LagramConfig.carbonHeaderGap) - dp(6);
+    }
+
     private int chatHeaderBackExtraWidth() {
         return !isSearchFieldVisible && !actionModeVisible ? chatHeaderBadge.getExtraWidth() : 0;
     }
@@ -2449,9 +2454,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
         final int rightOffset = hasAvatar ? menuWidthWithPadding : Math.max(menuWidthWithPadding, p + s);
         final int leftDefault = (hasAvatar ? (hasBackButton ? s + p : 0) : (s + p)) + chatHeaderBackExtraWidth();
-        final int rightDefault = getMeasuredWidth() - rightOffset;
+        final int rightDefault = getMeasuredWidth() - rightOffset - carbonExtraGap() * 2;
         final int widthDefault = separatedChatHeader && !isSearchFieldVisible && !actionModeVisible
-                ? org.telegram.ui.lagram.LagramChatHeaderLayout.maxAvailablePillWidth(getMeasuredWidth(), leftDefault, rightOffset)
+                ? org.telegram.ui.lagram.LagramChatHeaderLayout.maxAvailablePillWidth(getMeasuredWidth(), leftDefault + carbonExtraGap(), rightOffset + carbonExtraGap())
                 : (rightDefault - leftDefault);
         return Math.max(separatedChatHeader ? 0 : dp(72), widthDefault - p * 2);
     }
@@ -2597,6 +2602,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final float headerExpandFactor = Math.max(searchFactor, actionModeFactor);
 
         if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
+            glassDrawable.setCarbonTitleTint(chatAvatarContainer != null && chatAvatarContainer.usesCarbonHeader()
+                    && org.telegram.messenger.LagramConfig.carbonHeaderTint && !isSearchFieldVisible && !actionModeVisible);
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
@@ -2608,22 +2615,23 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
                 final int rightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, p + s), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
 
-                final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue()) + chatHeaderBackExtraWidth();
-                final int rightDefault = getWidth() - rightOffset;
+                final int leftDefault = carbonExtraGap() + lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue()) + chatHeaderBackExtraWidth();
+                final int rightDefault = getWidth() - rightOffset - carbonExtraGap();
                 final int widthDefault = rightDefault - leftDefault;
                 final int left, right;
                 if (chatAvatarContainer != null) {
                     final float expandFactor = headerExpandFactor;
                     if (separatedChatHeader) {
-                        final int maxAvailableWidth = org.telegram.ui.lagram.LagramChatHeaderLayout.maxAvailablePillWidth(getWidth(), leftDefault, rightOffset);
+                        final int maxAvailableWidth = org.telegram.ui.lagram.LagramChatHeaderLayout.maxAvailablePillWidth(getWidth(), leftDefault, rightOffset + carbonExtraGap());
                         final int collapsedWidth = Math.min(maxAvailableWidth, (int) animatorAvatarContainerWidth.getFactor() + p * 2);
                         final int width = lerp(collapsedWidth, widthDefault, expandFactor);
-                        left = org.telegram.ui.lagram.LagramChatHeaderLayout.centeredPillLeft(getWidth(), leftDefault, rightOffset, width, expandFactor);
+                        left = org.telegram.messenger.LagramConfig.carbonAlignment==1 ? leftDefault :
+                                org.telegram.ui.lagram.LagramChatHeaderLayout.centeredPillLeft(getWidth(), leftDefault, rightOffset + carbonExtraGap(), width, expandFactor);
                         right = left + width;
                     } else {
-                        int style = org.telegram.messenger.LagramConfig.carbonHeader;
+                        int style = chatAvatarContainer.usesCarbonHeader() ? org.telegram.messenger.LagramConfig.carbonHeader : 5;
                         final int width = style == 1 ? widthDefault : lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, expandFactor);
-                        left = style == 5 ? (rightDefault + leftDefault - width) / 2 : leftDefault;
+                        left = !chatAvatarContainer.usesCarbonHeader() || org.telegram.messenger.LagramConfig.carbonAlignment==0 ? (rightDefault + leftDefault - width) / 2 : leftDefault;
                         right = left + width;
                     }
 
