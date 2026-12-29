@@ -48,7 +48,13 @@ public class LagramTelegramGlassTest {
     @Implements(value=AndroidUtilities.class, isInAndroidSdk=false)
     public static class Display { @Implementation protected static void __staticInitializer__() {} }
     @Implements(value=Theme.class, isInAndroidSdk=false)
-    public static class Palette { @Implementation protected static void __staticInitializer__() {} }
+    public static class Palette {
+        static int accent = 0xff70bcff;
+        @Implementation protected static void __staticInitializer__() {}
+        @Implementation protected static int getColor(int key, Theme.ResourcesProvider provider) {
+            return key == Theme.key_chats_actionBackground ? accent : Color.GRAY;
+        }
+    }
     @Implements(value=LiteMode.class, isInAndroidSdk=false)
     public static class Preferences {
         static boolean blur, liquid, powerSaver;
@@ -152,17 +158,18 @@ public class LagramTelegramGlassTest {
         assertArrayEquals(new float[]{16,16,16,16,16,16,16,16}, radii, 0f);
     }
 
-    @Test public void draggedNavigationPillUsesUnifiedPearlSurfaceWithoutOutline() {
+    @Test public void draggedNavigationPillFollowsThemeAccentWithoutOutline() {
         Bitmap image = Bitmap.createBitmap(240, 96, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(image);
         try {
             for (boolean dark : new boolean[]{false, true}) {
                 image.eraseColor(Color.TRANSPARENT);
+                Palette.accent = dark ? 0xff70bcff : 0xff7b26db;
                 org.telegram.ui.Components.glass.GlassTabView.drawLagramSelectionPill(
                         canvas, new RectF(0, 0, 240, 96), 48, 1f,
                         LagramConfig.MAIN_TABS_PILL_GLASS, false, false, Color.RED, Color.BLACK,
                         dark, new android.graphics.Paint(), new android.graphics.Paint(), null);
-                assertEquals(255, Color.alpha(image.getPixel(120, 48)));
+                assertEquals(Palette.accent, image.getPixel(120, 48));
                 assertEquals(255, Color.alpha(image.getPixel(120, 9)));
                 assertEquals(Color.TRANSPARENT, image.getPixel(0, 0));
             }
