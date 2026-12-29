@@ -46,6 +46,8 @@ public class LagramConfigTest {
         assertEquals(1, LagramConfig.chatHeaderStyle);
         assertTrue(LagramConfig.chatHeaderUnreadCounter);
         LagramConfig.setChatHeaderStyle(99);
+        assertEquals(0, LagramConfig.carbonHeader);
+        assertEquals(0, LagramConfig.carbonAlignment);
         assertEquals(1, LagramConfig.chatHeaderStyle);
         LagramConfig.toggleChatHeaderUnreadCounter();
         JSONObject exported = new JSONObject(LagramConfig.exportToJson());
@@ -55,6 +57,8 @@ public class LagramConfigTest {
         assertEquals(1, LagramConfig.chatHeaderStyle);
         assertFalse(LagramConfig.chatHeaderUnreadCounter);
         LagramConfig.setChatHeaderStyle(-1);
+        assertEquals(1, LagramConfig.carbonHeader);
+        assertEquals(1, LagramConfig.carbonAlignment);
         assertEquals(0, LagramConfig.chatHeaderStyle);
         LagramConfig.resetToDefaults();
         assertEquals(1, LagramConfig.chatHeaderStyle);

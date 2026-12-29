@@ -138,12 +138,12 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_CHAT_HEADER, R.drawable.msg_discussion,
                     LocaleController.getString(R.string.LagramChatHeaderTitle),
                     LocaleController.getString(R.string.LagramChatHeaderSummary),
-                    LagramChatHeaderActivity.styleName()));
+                    LocaleController.getString(LagramConfig.chatHeaderStyle == 1 ? R.string.LagramChatHeaderSeparated : R.string.LagramChatHeaderClassic)));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Orden, iconos y contadores",
+                    "Cápsulas, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));
@@ -151,7 +151,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_BOTTOM_BAR,
                     R.drawable.msg_list,
                     "Barra inferior",
-                    "Orden, tamaño y accesos rápidos",
+                    "Píldora de selección y pestañas",
                     LagramConfig.getMainTabsVisibleCount() + " pestañas"
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(

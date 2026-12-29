@@ -168,7 +168,9 @@ public final class LagramConfig {
     public static final int MAIN_TABS_PRESET_ICONS_ONLY = 2;
     public static final int MAIN_TABS_PRESET_FULL = 3;
     public static final int MAIN_TABS_PRESET_EXPANDING = 4;
-    public static final int MAIN_TABS_PRESET_M3_EXPRESSIVE = 5;
+    public static final int MAIN_TABS_PRESET_STANDARD = 5;
+    // Keep the original numeric ID for settings backups and existing callers.
+    public static final int MAIN_TABS_PRESET_M3_EXPRESSIVE = MAIN_TABS_PRESET_STANDARD;
 
     public static boolean mainTabsShowContacts = false;
     public static boolean mainTabsShowCalls = false;
@@ -285,7 +287,9 @@ public final class LagramConfig {
     public static final int FOLDER_PRESET_ICONS_ONLY = 5;
     public static final int FOLDER_PRESET_LINE = 6;
     public static final int FOLDER_PRESET_OUTLINE = 7;
-    public static final int FOLDER_PRESET_M3_EXPRESSIVE = 8;
+    public static final int FOLDER_PRESET_STANDARD = 8;
+    // Keep the original numeric ID for settings backups and existing callers.
+    public static final int FOLDER_PRESET_M3_EXPRESSIVE = FOLDER_PRESET_STANDARD;
 
     public static final int FOLDER_PILL_LENGTH_LONG = 0;
     public static final int FOLDER_PILL_LENGTH_XL = 1;
@@ -1874,20 +1878,19 @@ public final class LagramConfig {
     public static void applyFolderTabsPreset(int preset) {
         ensureLoaded();
         switch (preset) {
-            case FOLDER_PRESET_M3_EXPRESSIVE:
-                if (!isPearlV4DefaultStyle()) setPearlV4StyleEnabled(true);
-                folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+            case FOLDER_PRESET_STANDARD:
+                folderTabsIndicator = FOLDER_INDICATOR_PILL;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
                 folderTabsCounter = FOLDER_COUNTER_NONE;
                 folderTabsStyle = FOLDER_TABS_TEXT_ONLY;
                 folderTabsCompact = false;
                 folderTabsCentered = false;
                 folderTabsGlassEnabled = false;
-                folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+                folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
                 setFolderTabsPillLength(FOLDER_PILL_LENGTH_LONG);
                 break;
             case FOLDER_PRESET_CHIPS:
-                folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
+                folderTabsIndicator = FOLDER_INDICATOR_PILL;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
                 folderTabsCounter = FOLDER_COUNTER_ACCENT;
                 folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
@@ -1975,7 +1978,7 @@ public final class LagramConfig {
             if (folderTabsCounter == FOLDER_COUNTER_NONE && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
                     && folderTabsPillShape == FOLDER_PILL_SHAPE_CAPSULE && folderTabsPillLength == FOLDER_PILL_LENGTH_LONG
                     && !folderTabsCompact && !folderTabsCentered) {
-                return FOLDER_PRESET_M3_EXPRESSIVE;
+                return FOLDER_PRESET_STANDARD;
             }
             if (folderTabsCounter == FOLDER_COUNTER_COMPACT && folderTabsStyle == FOLDER_TABS_TEXT_ONLY
                     && folderTabsCompact && !folderTabsCentered) {
@@ -2015,7 +2018,7 @@ public final class LagramConfig {
                 && mainTabsShowBadge && mainTabsShowBottomFade
                 && mainTabsShowContacts && !mainTabsShowCalls && mainTabsShowSettings
                 && mainTabsShowProfile && !mainTabsShowSaved && !mainTabsShowLagram) {
-            return MAIN_TABS_PRESET_M3_EXPRESSIVE;
+            return MAIN_TABS_PRESET_STANDARD;
         }
         if (!mainTabsShowBadge) {
             return MAIN_TABS_PRESET_CUSTOM;
@@ -2066,7 +2069,7 @@ public final class LagramConfig {
             saveInt("mainTabsDockStyle", mainTabsDockStyle);
         }
         switch (preset) {
-            case MAIN_TABS_PRESET_M3_EXPRESSIVE:
+            case MAIN_TABS_PRESET_STANDARD:
                 mainTabsShowContacts = true;
                 mainTabsShowCalls = false;
                 mainTabsShowSettings = true;
@@ -2565,7 +2568,15 @@ public final class LagramConfig {
     public static void setChatHeaderStyle(int value) {
         ensureLoaded();
         chatHeaderStyle = Math.max(0, Math.min(1, value));
-        saveInt("chatHeaderStyle", chatHeaderStyle);
+        carbonHeader = chatHeaderStyle == 1 ? 0 : 1;
+        carbonAlignment = carbonHeader;
+        if (ApplicationLoader.applicationContext != null) {
+            ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putInt("chatHeaderStyle", chatHeaderStyle)
+                    .putInt("carbonHeader", carbonHeader)
+                    .putInt("carbonAlignment", carbonAlignment)
+                    .apply();
+        }
     }
 
     public static void toggleChatHeaderUnreadCounter() {

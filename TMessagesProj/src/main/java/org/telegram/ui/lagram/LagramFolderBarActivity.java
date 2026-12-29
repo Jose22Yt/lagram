@@ -1,87 +1,363 @@
 package org.telegram.ui.lagram;
 
-import android.text.TextUtils;
-import android.view.View;
-import android.widget.LinearLayout;
-import java.util.ArrayList;
-import org.telegram.messenger.*;
-import org.telegram.ui.Components.FilterTabsView;
-import org.telegram.ui.FiltersSetupActivity;
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.LagramConfig.*;
-import static android.view.ViewGroup.LayoutParams.*;
 
-public class LagramFolderBarActivity extends CarbonEditor {
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+
+import java.util.ArrayList;
+
+/**
+ * Top Folder Bar customizer:
+ * - Sticky live FilterTabsView preview pinned below SimpleActionBar while scrolling
+ * - Horizontal quick preset chips + 4 clean grouped sections (Apariencia, Forma y barra, Contadores, Comportamiento)
+ * - Conditional counter sub-options hidden automatically when counters are set to Oculto
+ */
+public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
+
+    private static final int ID_PRESET_CAROUSEL = 2;
+    private static final int ID_DROP_INDICATOR = 3;
+    private static final int ID_DROP_CONTAINER = 4;
+    private static final int ID_DROP_COUNTER = 5;
+    private static final int ID_DROP_FORMAT = 6;
+    private static final int ID_COMPACT = 9;
+    private static final int ID_HIDE_ALL = 10;
+    private static final int ID_REMEMBER_LAST = 11;
+    private static final int ID_ABBREVIATE = 12;
+    private static final int ID_CENTERED = 13;
+    private static final int ID_IDLE_COUNTER_ACCENT = 15;
+    private static final int ID_DROP_LENGTH = 16;
+    private static final int ID_DROP_SHAPE = 17;
+    private static final int ID_DROP_HARMONY = 18;
+
+    private static final int STICKY_PREVIEW_HEIGHT_DP = 155;
+
+    private static final int[] PRESET_IDS = new int[]{
+            LagramConfig.FOLDER_PRESET_STANDARD,
+            LagramConfig.FOLDER_PRESET_MINIMAL,
+            LagramConfig.FOLDER_PRESET_ICON_TEXT,
+            LagramConfig.FOLDER_PRESET_ICONS_ONLY
+    };
+
+    private static final String[] PRESET_OPTIONS = new String[]{
+            "Estándar",
+            "Minimalista",
+            "Icono + Texto",
+            "Solo iconos"
+    };
+
+    private static final int[] LENGTH_VALUES = new int[]{
+            LagramConfig.FOLDER_PILL_LENGTH_LONG,
+            LagramConfig.FOLDER_PILL_LENGTH_XL,
+            LagramConfig.FOLDER_PILL_LENGTH_SHORT
+    };
+
+    private static final String[] LENGTH_OPTIONS = new String[]{
+            "Larga (Recomendada)",
+            "Extra larga",
+            "Corta"
+    };
+
+    private static final int[] COUNTER_VALUES = new int[]{
+            LagramConfig.FOLDER_COUNTER_PILL,
+            LagramConfig.FOLDER_COUNTER_OUTLINE,
+            LagramConfig.FOLDER_COUNTER_FLOATING,
+            LagramConfig.FOLDER_COUNTER_TEXT,
+            LagramConfig.FOLDER_COUNTER_DOT,
+            LagramConfig.FOLDER_COUNTER_NONE
+    };
+
+    private static final String[] COUNTER_OPTIONS = new String[]{
+            "Píldora",
+            "Contorno",
+            "Flotante",
+            "Texto",
+            "Punto",
+            "Oculto"
+    };
+
+    private static final String[] FORMAT_OPTIONS = new String[]{
+            "Icono + Texto",
+            "Iconos",
+            "Texto",
+            "Icono arriba"
+    };
+
+    private boolean orderOnly;
+
     public LagramFolderBarActivity() {}
-    public LagramFolderBarActivity(int page) { section = page; }
+    public LagramFolderBarActivity(int page) { orderOnly = page == 1; }
 
-    String title() { return "Carpetas"; }
-    String[] pages() { return new String[]{"Estilo", "Orden", "Ajustes"}; }
-
-    void load() {
-        option("folderTabsStyle", folderTabsStyle, 0);
-        option("folderTabsIndicator", folderTabsIndicator, 1);
-        option("folderTabsCounter", folderTabsCounter, FOLDER_COUNTER_PILL);
-        option("folderTabsCompact", folderTabsCompact, false);
-        option("folderTabsCentered", folderTabsCentered, false);
-        option("folderTabsAbbreviateCount", folderTabsAbbreviateCount, true);
-        option("folderTabsPillLength", folderTabsPillLength, 0);
-        option("folderTabsPillShape", folderTabsPillShape, 0);
-        option("rememberLastFolder", rememberLastFolder, false);
-        option("carbonFolderGap", carbonFolderGap, 6);
-        option("carbonFolderIcon", carbonFolderIcon, 18);
-        option("carbonFolderText", carbonFolderText, 14);
-        orderKey = carbonFoldersKey(currentAccount);
-        ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
-        for (MessagesController.DialogFilter f : filters)
-            choice(CarbonFolders.key(f),f.isDefault() ? "Todos" : f.name,FilterTabsView.resolveLagramFolderIconRes(f,f.isDefault()));
+    private void fillOrder(ArrayList<UItem> items) {
+        ArrayList<org.telegram.messenger.MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
         ArrayList<String> visible = new ArrayList<>();
-        for (int i : CarbonFolders.visible(filters,currentAccount)) visible.add(ids.get(i));
-        defaults.putString(orderKey,TextUtils.join(",",ids));
-        draft.putString(orderKey,TextUtils.join(",",visible));
+        ArrayList<String> hidden = new ArrayList<>();
+        for (int index : CarbonFolders.visible(filters,currentAccount)) visible.add(CarbonFolders.key(filters.get(index)));
+        for (org.telegram.messenger.MessagesController.DialogFilter filter : filters) {
+            String id = CarbonFolders.key(filter);
+            if (!visible.contains(id)) hidden.add(id);
+        }
+        items.add(UItem.asHeader("Orden de las carpetas"));
+        String[] positions = new String[visible.size()];
+        for (int i=0; i<positions.length; i++) positions[i] = String.valueOf(i+1);
+        for (int i=0; i<filters.size(); i++) {
+            org.telegram.messenger.MessagesController.DialogFilter filter = filters.get(i);
+            String id = CarbonFolders.key(filter);
+            int position = visible.indexOf(id);
+            if (position < 0) continue;
+            items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(100+i,
+                    R.drawable.tabs_reorder, filter.isDefault() ? "Todos" : filter.name, positions, position, which -> {
+                        if (position == which || which<0 || which>=visible.size()) return;
+                        visible.remove(id);
+                        visible.add(which,id);
+                        hidden.remove("0");
+                        saveOrder(android.text.TextUtils.join(",",visible)+"|"+android.text.TextUtils.join(",",hidden));
+                    }));
+        }
+        items.add(UItem.asButton(99, R.drawable.tabs_reorder, "Usar el orden y las carpetas de Telegram"));
+        items.add(UItem.asShadow(null));
     }
 
-    void drawPreview() {
-        if (ids.isEmpty()) preview.addView(text("   Crea una carpeta para verla aquí",14,muted,false),MATCH_PARENT,dp(48));
-        else strip(false);
+    private void saveOrder(String order) {
+        android.os.Bundle changes = new android.os.Bundle();
+        changes.putString(LagramConfig.carbonFoldersKey(currentAccount), order);
+        LagramConfig.saveCarbonSettings(changes);
+        refreshLivePreview();
     }
 
-    void fill() {
-        if (section==0) {
-            heading("Estilo rápido");
-            presets(new String[]{"Estándar","Minimalista","Iconos","Compacto","Texto","Vertical"},
-                    new String[]{"folderTabsStyle","folderTabsIndicator","folderTabsPillLength"},
-                    new int[][]{{0,1,0},{2,3,0},{1,1,0},{0,1,2},{2,1,0},{3,1,0}});
-            select("Contenido","folderTabsStyle","Icono y texto","Iconos","Texto","Icono arriba");
-            String[] indicators = {"Píldora","Línea","Texto","Contorno","Punto"};
-            selectOffset("Selección","folderTabsIndicator",1,indicators);
-            select("Forma","folderTabsPillShape","Cápsula","Adaptable","Redondeada");
-            select("Longitud","folderTabsPillLength","Normal","Amplia","Corta");
-            toggle("Compactas","folderTabsCompact");
-            slider("Separación","carbonFolderGap",2,14);
-            slider("Iconos","carbonFolderIcon",15,24);
-            slider("Texto","carbonFolderText",12,17);
-        } else if (section==1) {
-            if (!ids.isEmpty()) orderRows(null);
-            heading("Telegram");
-            row("Administrar carpetas  ›").setOnClickListener(v -> presentFragment(new FiltersSetupActivity()));
-            hint("El orden y la visibilidad se guardan en este dispositivo. Ocultar una carpeta conserva sus chats.");
-        } else {
-            heading("Contadores");
-            select("Formato","folderTabsCounter","Píldora","Flotante","Punto","Oculto","Texto","Acento","Contorno");
-            toggle("Abreviar cantidades","folderTabsAbbreviateCount");
-            heading("Navegación");
-            toggle("Centrar carpetas","folderTabsCentered");
-            toggle("Recordar la última carpeta","rememberLastFolder");
+    private FrameLayout stickyPreviewContainer;
+    private LagramSettingsComponents.RealFolderTabsPreviewCell stickyPreviewCell;
+
+    @Override
+    protected CharSequence getTitle() {
+        return "Carpetas superiores";
+    }
+
+    @Override
+    public View createView(Context context) {
+        LagramConfig.ensureLoaded();
+        View view = super.createView(context);
+        listView.setSegmentedSections();
+        return view;
+    }
+
+    @Override
+    protected void onViewCreated(View view) {
+        super.onViewCreated(view);
+        if (view instanceof FrameLayout) {
+            final Context context = view.getContext();
+            stickyPreviewContainer = new FrameLayout(context);
+            stickyPreviewContainer.setBackgroundColor(getSimpleGlassBackgroundColor());
+            stickyPreviewContainer.setClickable(true);
+
+            stickyPreviewCell = new LagramSettingsComponents.RealFolderTabsPreviewCell(context, resourceProvider);
+            stickyPreviewCell.setNeedDivider(true);
+            stickyPreviewContainer.addView(
+                    stickyPreviewCell,
+                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP)
+            );
+
+            ((FrameLayout) view).addView(
+                    stickyPreviewContainer,
+                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP)
+            );
+            updateStickyPreviewLayout();
         }
     }
 
-    void save() {
-        ArrayList<String> hidden = new ArrayList<>(ids);
-        hidden.removeAll(order());
-        if (!ids.isEmpty()) draft.putString(orderKey,order().equals(ids) ? "" : draft.getString(orderKey)+"|"+TextUtils.join(",",hidden));
-        draft.putBoolean("hideAllChatsFolder",false);
-        saveCarbonSettings(draft);
+    @Override
+    protected void applyLagramBackdrop() {
+        super.applyLagramBackdrop();
+        if (stickyPreviewContainer != null) {
+            stickyPreviewContainer.setBackgroundColor(getSimpleGlassBackgroundColor());
+        }
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        super.onInsets(left, top, right, bottom);
+        updateStickyPreviewLayout();
+    }
+
+    private int getHeaderTopInset() {
+        if (simpleActionBar != null && simpleActionBar.getOccupyStatusBar()) {
+            return Math.max(mSystemInsets.top, AndroidUtilities.statusBarHeight);
+        }
+        return mSystemInsets.top;
+    }
+
+    private void updateStickyPreviewLayout() {
+        final int topInset = getHeaderTopInset();
+        final int actionBarH = ActionBar.getCurrentActionBarHeight();
+        final int headerBottom = topInset + actionBarH;
+        if (stickyPreviewContainer != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) stickyPreviewContainer.getLayoutParams();
+            if (lp != null && lp.topMargin != headerBottom) {
+                lp.topMargin = headerBottom;
+                stickyPreviewContainer.setLayoutParams(lp);
+            }
+        }
+        if (listView != null) {
+            BaseFragmentSimpleGlass.setListViewParams(
+                    listView,
+                    topInset,
+                    mSystemInsets.bottom,
+                    actionBarH + dp(STICKY_PREVIEW_HEIGHT_DP),
+                    0
+            );
+        }
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        stickyPreviewCell = null;
+        stickyPreviewContainer = null;
+        super.onFragmentDestroy();
+    }
+
+    private void refreshLivePreview() {
+        if (stickyPreviewCell != null) {
+            stickyPreviewCell.rebuildTabs();
+        }
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogFiltersUpdated);
+    }
+
+    private static int indexOf(int[] values, int target, int fallback) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == target) return i;
+        }
+        return fallback;
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        LagramConfig.ensureLoaded();
+
+        if (orderOnly) { fillOrder(items); return; }
+        int activePreset = LagramConfig.getCurrentFolderTabsPreset();
+        int presetIdx = indexOf(PRESET_IDS, activePreset, -1);
+
+        items.add(UItem.asHeader("Estilo rápido"));
+        items.add(LagramSettingsComponents.PresetCarouselCell.Factory.of(
+                ID_PRESET_CAROUSEL,
+                PRESET_OPTIONS,
+                null,
+                presetIdx,
+                which -> {
+                    if (which >= 0 && which < PRESET_IDS.length) {
+                        LagramConfig.applyFolderTabsPreset(PRESET_IDS[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+        items.add(UItem.asShadow(null));
+
+
+
+        items.add(UItem.asHeader("Forma y barra"));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_LENGTH,
+                R.drawable.msg_folders,
+                "Largo de píldoras",
+                LENGTH_OPTIONS,
+                indexOf(LENGTH_VALUES, LagramConfig.folderTabsPillLength, 0),
+                which -> {
+                    if (which >= 0 && which < LENGTH_VALUES.length) {
+                        LagramConfig.setFolderTabsPillLength(LENGTH_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+
+        items.add(UItem.asCheck(ID_COMPACT, "Densidad compacta").setChecked(LagramConfig.folderTabsCompact));
+        items.add(UItem.asCheck(ID_CENTERED, "Centrar pestañas").setChecked(LagramConfig.folderTabsCentered));
+        items.add(UItem.asShadow(null));
+
+        items.add(UItem.asHeader("Contadores"));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_COUNTER,
+                R.drawable.msg_notifications,
+                "Estilo de contador",
+                COUNTER_OPTIONS,
+                indexOf(COUNTER_VALUES, LagramConfig.folderTabsCounter, 0),
+                which -> {
+                    if (which >= 0 && which < COUNTER_VALUES.length) {
+                        LagramConfig.setFolderTabsCounter(COUNTER_VALUES[which]);
+                        refreshLivePreview();
+                    }
+                }
+        ));
+        if (LagramConfig.folderTabsCounter != LagramConfig.FOLDER_COUNTER_NONE) {
+            items.add(UItem.asCheck(ID_ABBREVIATE, "Abreviar contadores (99+)")
+                    .setChecked(LagramConfig.folderTabsAbbreviateCount));
+        }
+        items.add(UItem.asShadow(null));
+
+        items.add(UItem.asHeader("Comportamiento"));
+        items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
+                ID_DROP_FORMAT,
+                R.drawable.msg_folders,
+                "Formato de pestaña",
+                FORMAT_OPTIONS,
+                Math.max(0, Math.min(FORMAT_OPTIONS.length - 1, LagramConfig.folderTabsStyle)),
+                which -> {
+                    LagramConfig.setFolderTabsStyle(which);
+                    refreshLivePreview();
+                }
+        ));
+        items.add(UItem.asCheck(ID_HIDE_ALL, "Ocultar pestaña «Todos»").setChecked(LagramConfig.hideAllChatsFolder));
+        items.add(UItem.asCheck(ID_REMEMBER_LAST, "Recordar última carpeta").setChecked(LagramConfig.rememberLastFolder));
+        items.add(UItem.asShadow(null));
+    }
+
+    @Override
+    protected void onClick(UItem item, View view, int position, float x, float y) {
+        switch (item.id) {
+            case 99: saveOrder(""); return;
+            case ID_IDLE_COUNTER_ACCENT:
+                LagramConfig.toggleFolderTabsIdleCounterAccent();
+                break;
+            case ID_COMPACT:
+                LagramConfig.toggleFolderTabsCompact();
+                break;
+            case ID_HIDE_ALL:
+                LagramConfig.toggleHideAllChatsFolder();
+                break;
+            case ID_REMEMBER_LAST:
+                item.checked = LagramConfig.toggleRememberLastFolder();
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+                return;
+            case ID_ABBREVIATE:
+                LagramConfig.toggleFolderTabsAbbreviateCount();
+                break;
+            case ID_CENTERED:
+                LagramConfig.toggleFolderTabsCentered();
+                break;
+            default:
+                return;
+        }
+        refreshLivePreview();
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
     }
 }

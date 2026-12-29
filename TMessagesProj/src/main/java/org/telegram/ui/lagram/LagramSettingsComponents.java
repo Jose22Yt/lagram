@@ -659,9 +659,9 @@ public final class LagramSettingsComponents {
                         org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
                 final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
                 final int unselectedBg = isM3 ? m3.secondaryContainer(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
-                final int selectedBg = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.selected(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6));
+                final int selectedBg = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.accent(resourcesProvider) : (isDark ? 0xFF353942 : 0xFFDADEE6));
                 final int unselectedText = isM3 ? m3.onSecondaryContainer(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFB8BDC7 : 0xFF5A606B));
-                final int selectedText = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
+                final int selectedText = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.onAccent(selectedBg) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
                 final float colorP = Math.max(0f, Math.min(1f, progress));
                 int bgColor = ColorUtils.blendARGB(unselectedBg, selectedBg, colorP);
                 int textColor = ColorUtils.blendARGB(unselectedText, selectedText, colorP);
@@ -1911,7 +1911,7 @@ public final class LagramSettingsComponents {
             filterTabsView.resetTabId();
             filterTabsView.removeTabs();
             ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
-            filterTabsView.addLagramFolders(filters);
+            filterTabsView.addLagramFolders(filters, currentAccount);
             if (filters.isEmpty()) {
                 filterTabsView.addTab(0, 0, LocaleController.getString(R.string.FilterAllChats), null, false, true, false);
             }
@@ -2098,6 +2098,21 @@ public final class LagramSettingsComponents {
             searchOrbPreview.setBackground(searchOrbGlassBackground);
 
             previewDockRow = new android.view.ViewGroup(context) {
+                private final android.graphics.Paint dockPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+                @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+                    if (LagramGraphite.enabled() && searchOrbPreview.getVisibility() == VISIBLE) {
+                        int inset = dp(DialogsActivity.MAIN_TABS_MARGIN);
+                        int left = Math.min(searchOrbPreview.getLeft(), capsuleRow.getLeft() + inset);
+                        int right = Math.max(searchOrbPreview.getRight(), capsuleRow.getRight() - inset);
+                        float radius = searchOrbPreview.getHeight() / 2f;
+                        dockPaint.setColor(LagramGraphite.surface(LagramGraphite.dark(resourcesProvider)));
+                        canvas.drawRoundRect(left, searchOrbPreview.getTop(), right, searchOrbPreview.getBottom(),
+                                radius, radius, dockPaint);
+                    }
+                    super.dispatchDraw(canvas);
+                }
+
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                     final int parentW = MeasureSpec.getSize(widthMeasureSpec);
@@ -2107,7 +2122,7 @@ public final class LagramSettingsComponents {
                     if (showOrb) {
                         final int orbSize = dp(DialogsActivity.MAIN_TABS_HEIGHT);
                         final int sideSafe = dp(6);
-                        final int visualGap = dp(8);
+                        final int visualGap = LagramGraphite.enabled() ? 0 : dp(8);
                         searchOrbPreview.measure(
                                 MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY),
                                 MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY)
@@ -2140,7 +2155,7 @@ public final class LagramSettingsComponents {
                         return;
                     }
                     final int orbSize = searchOrbPreview.getMeasuredWidth();
-                    final int visualGap = dp(8);
+                    final int visualGap = LagramGraphite.enabled() ? 0 : dp(8);
                     final int sideSafe = dp(6);
                     final int barVisibleW = Math.max(0, barOuterW - inset * 2);
                     final int totalVisibleW = barVisibleW + visualGap + orbSize;
@@ -2807,8 +2822,8 @@ public final class LagramSettingsComponents {
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-            final int activeFill = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.selected(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6));
-            final int activeInk = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
+            final int activeFill = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.accent(resourcesProvider) : (isDark ? 0xFF353942 : 0xFFDADEE6));
+            final int activeInk = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.onAccent(activeFill) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
             final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
             final int idleInk = isM3 ? m3.onSurface(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E));
             final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77));
