@@ -133,7 +133,7 @@ public class GlassCaptureSourceCanvas {
     private boolean allowDownsample;
     private boolean rawGlassRequested;
     private int lastThermalGen = -1;
-    private int glassDownsample = 2;
+    private int glassDownsample = GLASS_DOWNSAMPLE;
     private int frostedGlassDownsample = FROSTED_GLASS_DOWNSAMPLE;
     private int normalizationDownsample = FROSTED_GLASS_DOWNSAMPLE;
 
@@ -649,8 +649,8 @@ public class GlassCaptureSourceCanvas {
                 lastNodeGlassW = glassWidth;
                 lastNodeGlassH = glassHeight;
                 renderNode.setPosition(0, 0, glassWidth, glassHeight);
+                rawReference.setPosition(0, 0, glassWidth, glassHeight);
             }
-            rawReference.setPosition(0, 0, glassWidth, glassHeight);
             RecordingCanvas raw = rawReference.beginRecording();
             try {
                 raw.scale(1f / glassDownsample, 1f / glassDownsample);

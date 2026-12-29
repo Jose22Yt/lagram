@@ -1283,7 +1283,7 @@ public final class LagramSettingsComponents {
             FocusBackdropBlurSource() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     blurNode = new RenderNode("FocusPreviewBlurBackdrop");
-                    float radius = dp(18f);
+                    float radius = Math.max(0.5f, dp(18f) / 4f);
                     blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
                 }
             }
@@ -1319,12 +1319,21 @@ public final class LagramSettingsComponents {
                         cachedW = w;
                         cachedH = h;
                         lastDark = dark;
-                        blurNode.setPosition(0, 0, w, h);
+                        int scaledW = Math.max(1, (w + 3) / 4);
+                        int scaledH = Math.max(1, (h + 3) / 4);
+                        blurNode.setPosition(0, 0, scaledW, scaledH);
                         Canvas c = blurNode.beginRecording();
-                        drawRawBackdrop(c, w, h);
-                        blurNode.endRecording();
+                        try {
+                            c.scale(0.25f, 0.25f);
+                            drawRawBackdrop(c, w, h);
+                        } finally {
+                            blurNode.endRecording();
+                        }
                     }
+                    canvas.save();
+                    canvas.scale(4f, 4f);
                     canvas.drawRenderNode(blurNode);
+                    canvas.restore();
                 } else {
                     int base = dark ? 0xFF1D2229 : 0xFFF2F5FA;
                     scrimGlassPaint.setColor(base);

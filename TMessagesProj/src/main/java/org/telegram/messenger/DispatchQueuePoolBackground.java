@@ -11,6 +11,7 @@ import java.util.ArrayList;
 
 public class DispatchQueuePoolBackground {
 
+    private final Object poolLock = new Object();
     private ArrayList<DispatchQueue> queues = new ArrayList<>(10);
     private SparseIntArray busyQueuesMap = new SparseIntArray();
     private ArrayList<DispatchQueue> busyQueues = new ArrayList<>(10);
@@ -29,23 +30,34 @@ public class DispatchQueuePoolBackground {
     private Runnable cleanupRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!queues.isEmpty()) {
-                long currentTime = SystemClock.elapsedRealtime();
-                for (int a = 0; a < queues.size(); a++) {
-                    DispatchQueue queue = queues.get(a);
-                    if (queue.getLastTaskTime() < currentTime - 30000) {
-                        queue.recycle();
-                        queues.remove(a);
-                        createdCount--;
-                        a--;
+            ArrayList<DispatchQueue> toRecycle = null;
+            boolean reschedule;
+            synchronized (poolLock) {
+                if (!queues.isEmpty()) {
+                    long currentTime = SystemClock.elapsedRealtime();
+                    for (int a = 0; a < queues.size(); a++) {
+                        DispatchQueue queue = queues.get(a);
+                        if (queue.getLastTaskTime() < currentTime - 30000) {
+                            if (toRecycle == null) {
+                                toRecycle = new ArrayList<>(4);
+                            }
+                            toRecycle.add(queue);
+                            queues.remove(a);
+                            createdCount--;
+                            a--;
+                        }
                     }
                 }
+                reschedule = !queues.isEmpty() || !busyQueues.isEmpty();
+                cleanupScheduled = reschedule;
             }
-            if (!queues.isEmpty() || !busyQueues.isEmpty()) {
+            if (toRecycle != null) {
+                for (int a = 0, n = toRecycle.size(); a < n; a++) {
+                    toRecycle.get(a).recycle();
+                }
+            }
+            if (reschedule) {
                 Utilities.globalQueue.postRunnable(this, 30000);
-                cleanupScheduled = true;
-            } else {
-                cleanupScheduled = false;
             }
         }
     };
@@ -56,48 +68,56 @@ public class DispatchQueuePoolBackground {
     }
 
     private void execute(ArrayList<Runnable> runnables) {
+        boolean scheduleCleanup = false;
+        final int targetPriority = HwEmojis.isHwEnabled() ? Thread.MIN_PRIORITY : Thread.NORM_PRIORITY;
         for (int i = 0; i < runnables.size(); i++) {
             Runnable runnable = runnables.get(i);
             if (runnable == null) {
                 continue;
             }
-            DispatchQueue queue;
-            if (!busyQueues.isEmpty() && (totalTasksCount / 2 <= busyQueues.size() || queues.isEmpty() && createdCount >= maxCount)) {
-                queue = busyQueues.remove(0);
-            } else if (queues.isEmpty()) {
-                queue = new DispatchQueue(THREAD_PREFIX + guid + "_" + Utilities.random.nextInt());
-                queue.setPriority(Thread.MAX_PRIORITY);
-                createdCount++;
-            } else {
-                queue = queues.remove(0);
+            final DispatchQueue queue;
+            synchronized (poolLock) {
+                if (!busyQueues.isEmpty() && (totalTasksCount / 2 <= busyQueues.size() || queues.isEmpty() && createdCount >= maxCount)) {
+                    queue = busyQueues.remove(0);
+                } else if (queues.isEmpty()) {
+                    queue = new DispatchQueue(THREAD_PREFIX + guid + "_" + Utilities.random.nextInt());
+                    queue.setPriority(targetPriority);
+                    createdCount++;
+                } else {
+                    queue = queues.remove(0);
+                }
+                if (!cleanupScheduled) {
+                    cleanupScheduled = true;
+                    scheduleCleanup = true;
+                }
+                totalTasksCount++;
+                busyQueues.add(queue);
+                int count = busyQueuesMap.get(queue.index, 0);
+                busyQueuesMap.put(queue.index, count + 1);
             }
-            if (!cleanupScheduled) {
-                Utilities.globalQueue.postRunnable(cleanupRunnable, 30000);
-                cleanupScheduled = true;
-            }
-            totalTasksCount++;
-            busyQueues.add(queue);
-            int count = busyQueuesMap.get(queue.index, 0);
-            busyQueuesMap.put(queue.index, count + 1);
-            if(HwEmojis.isHwEnabled()) {
-                queue.setPriority(Thread.MIN_PRIORITY);
-            } else if (queue.getPriority() != Thread.MAX_PRIORITY) {
-                queue.setPriority(Thread.MAX_PRIORITY);
+            if (queue.getPriority() != targetPriority) {
+                queue.setPriority(targetPriority);
             }
             queue.postRunnable(() -> {
-                runnable.run();
-                Utilities.globalQueue.postRunnable(() -> {
-                    totalTasksCount--;
-                    int remainingTasksCount = busyQueuesMap.get(queue.index) - 1;
-                    if (remainingTasksCount == 0) {
-                        busyQueuesMap.delete(queue.index);
-                        busyQueues.remove(queue);
-                        queues.add(queue);
-                    } else {
-                        busyQueuesMap.put(queue.index, remainingTasksCount);
+                try {
+                    runnable.run();
+                } finally {
+                    synchronized (poolLock) {
+                        totalTasksCount--;
+                        int remainingTasksCount = busyQueuesMap.get(queue.index) - 1;
+                        if (remainingTasksCount <= 0) {
+                            busyQueuesMap.delete(queue.index);
+                            busyQueues.remove(queue);
+                            queues.add(queue);
+                        } else {
+                            busyQueuesMap.put(queue.index, remainingTasksCount);
+                        }
                     }
-                });
+                }
             });
+        }
+        if (scheduleCleanup) {
+            Utilities.globalQueue.postRunnable(cleanupRunnable, 30000);
         }
     }
 

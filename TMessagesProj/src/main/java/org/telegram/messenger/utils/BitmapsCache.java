@@ -51,7 +51,7 @@ public class BitmapsCache {
     byte[] bufferTmp;
 
     private final static int N = Utilities.clamp(Runtime.getRuntime().availableProcessors() - 2, 6, 1);
-    private static ThreadPoolExecutor bitmapCompressExecutor;
+    private static volatile ThreadPoolExecutor bitmapCompressExecutor;
     private final Object mutex = new Object();
     private int frameIndex;
     boolean error;
@@ -90,7 +90,13 @@ public class BitmapsCache {
         compressQuality = options.compressQuality;
         fileName = sourceFile.getName();
         if (bitmapCompressExecutor == null) {
-            bitmapCompressExecutor = new ThreadPoolExecutor(N, N, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+            synchronized (BitmapsCache.class) {
+                if (bitmapCompressExecutor == null) {
+                    ThreadPoolExecutor executor = new ThreadPoolExecutor(N, N, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+                    executor.allowCoreThreadTimeOut(true);
+                    bitmapCompressExecutor = executor;
+                }
+            }
         }
 
         File fileTmo = new File(FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE), "acache");
@@ -157,7 +163,8 @@ public class BitmapsCache {
         if (cache.recycled) {
             return;
         }
-        BitmapsCache toClose = null;
+        BitmapsCache firstToClose = null;
+        ArrayList<BitmapsCache> extraToClose = null;
         synchronized (openCachedFiles) {
             if (cache.recycled) {
                 return;
@@ -169,14 +176,25 @@ public class BitmapsCache {
                     BitmapsCache candidate = it.next();
                     if (candidate != cache) {
                         it.remove();
-                        toClose = candidate;
-                        break;
+                        if (firstToClose == null) {
+                            firstToClose = candidate;
+                        } else {
+                            if (extraToClose == null) {
+                                extraToClose = new ArrayList<>(2);
+                            }
+                            extraToClose.add(candidate);
+                        }
                     }
                 }
             }
         }
-        if (toClose != null) {
-            toClose.closeCachedFile();
+        if (firstToClose != null) {
+            firstToClose.closeCachedFile();
+        }
+        if (extraToClose != null) {
+            for (int i = 0, n = extraToClose.size(); i < n; i++) {
+                extraToClose.get(i).closeCachedFile();
+            }
         }
     }
 

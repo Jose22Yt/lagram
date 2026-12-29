@@ -1270,6 +1270,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        if (getAlpha() <= 0) {
+            return;
+        }
         checkThemeColors();
         checkGlassSettings();
         if (boundProps.boundsWithPadding.isEmpty()) {

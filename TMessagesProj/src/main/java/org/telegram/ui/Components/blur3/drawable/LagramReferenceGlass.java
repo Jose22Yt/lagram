@@ -24,6 +24,7 @@ public final class LagramReferenceGlass {
     private static final ThreadLocal<int[]> PIXELS = ThreadLocal.withInitial(() -> new int[32768]);
 
     void releaseTexture() {
+        discard();
         matte = null;
         w = -1;
     }
@@ -300,9 +301,9 @@ public final class LagramReferenceGlass {
                 fallback.draw(c, x, y, x + w, y + h);
                 c.restoreToCount(inner);
             } else if (Build.VERSION.SDK_INT >= 31 && ready()) {
-                c.translate(-gpu.pad, -gpu.pad);
+                c.translate(-gpu.padPx, -gpu.padPx);
                 c.drawRenderNode(gpu.node);
-                c.translate(gpu.pad, gpu.pad);
+                c.translate(gpu.padPx, gpu.padPx);
             }
             c.drawBitmap(matte, null, rect, skin);
         } finally {
@@ -312,13 +313,16 @@ public final class LagramReferenceGlass {
 
     @RequiresApi(31)
     private static final class Gpu {
-        // RenderEffect is immutable. Only the capture node belongs to a specific view.
-        private static final RenderEffect[] effects = new RenderEffect[2];
-        private static final float[] radii = new float[2];
+        // RenderEffect is immutable. Cache across dark/light x thermal blur scales (4x/6x/8x) so
+        // switching views or thermal tiers never recompiles identical blur shaders.
+        private static final int EFFECT_SLOTS = 8;
+        private static final RenderEffect[] effects = new RenderEffect[EFFECT_SLOTS];
+        private static final float[] radii = new float[EFFECT_SLOTS];
 
-        private static synchronized RenderEffect effectFor(float radius, boolean dark) {
-            int slot = dark ? 1 : 0;
-            if (effects[slot] == null || radii[slot] != radius) {
+        private static synchronized RenderEffect effectFor(float radius, boolean dark, int ds) {
+            final int tierSlot = ds >= 8 ? 2 : (ds >= 6 ? 1 : (ds >= 4 ? 0 : 3));
+            final int slot = (dark ? 4 : 0) + tierSlot;
+            if (effects[slot] == null || Math.abs(radii[slot] - radius) > 0.01f) {
                 RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
                 ColorMatrix matrix = new ColorMatrix();
                 matrix.setSaturation(dark ? 1.30f : 1.08f);
@@ -330,25 +334,47 @@ public final class LagramReferenceGlass {
 
         final RenderNode node = new RenderNode("Lagram Chat Blur");
         int pad;
+        int padPx;
         float last;
+        int lastDs = -1;
+        int lastNw = -1;
+        int lastNh = -1;
         boolean night;
+
         void record(int w, int h, float scale, boolean dark, GlassSource src, float x, float y) {
-            if (scale != last || dark != night) {
+            final int ds = Math.min(w, h) < 8 ? 1 : Math.max(1, org.telegram.messenger.LagramThermalController.getBlurScale());
+            if (scale != last || dark != night || ds != lastDs) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
-                float sigma = BLUR * .15f * scale / 1.5f;
+                // Downsampling by ds (4x/6x/8x) cuts Vulkan Scratch Surface VRAM by ds^2 with identical smooth blur.
+                float sigma = BLUR * .15f * scale / 1.5f / ds;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
                 pad = (int) Math.ceil(sigma * 3);
-                node.setRenderEffect(effectFor(radius, dark));
+                padPx = pad * ds;
+                node.setRenderEffect(effectFor(radius, dark, ds));
                 last = scale;
                 night = dark;
+                lastDs = ds;
+                node.setPivotX(0f);
+                node.setPivotY(0f);
+                node.setScaleX(ds);
+                node.setScaleY(ds);
             }
-            x -= pad;
-            y -= pad;
-            node.setPosition(0, 0, w + 2 * pad, h + 2 * pad);
+            final int nw = Math.max(1, (int) Math.ceil(w / (float) ds)) + 2 * pad;
+            final int nh = Math.max(1, (int) Math.ceil(h / (float) ds)) + 2 * pad;
+            if (nw != lastNw || nh != lastNh) {
+                lastNw = nw;
+                lastNh = nh;
+                node.setPosition(0, 0, nw, nh);
+            }
+            final float originX = x - padPx;
+            final float originY = y - padPx;
             Canvas c = node.beginRecording();
             try {
-                c.translate(-x, -y);
-                src.drawReference(c, x, y, x + node.getWidth(), y + node.getHeight());
+                if (ds != 1) {
+                    c.scale(1f / ds, 1f / ds);
+                }
+                c.translate(-originX, -originY);
+                src.drawReference(c, originX, originY, originX + nw * ds, originY + nh * ds);
             } finally {
                 node.endRecording();
             }
