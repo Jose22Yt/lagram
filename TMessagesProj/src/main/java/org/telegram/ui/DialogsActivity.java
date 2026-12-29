@@ -425,6 +425,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public class ViewPage extends FrameLayout {
+        private boolean loadCheckQueued;
         public int pageAdditionalOffset;
         public DialogsRecyclerView listView;
         public RecyclerListViewScroller scroller;
@@ -4623,6 +4624,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
+                    final boolean hiddenArchive = hasHiddenArchive();
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
                     View firstVisibleChild = null;
@@ -4647,7 +4649,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (initialDialogsType != DIALOGS_TYPE_WIDGET && wasManualScroll && childCount > 0) {
                         if (firstVisiblePosition != RecyclerView.NO_POSITION) {
-                            if (!hasHiddenArchive() || firstVisibleChild != null) {
+                            if (!hiddenArchive || firstVisibleChild != null) {
                                 int firstViewTop = firstVisibleChild != null ? firstVisibleChild.getTop() : 0;
                                 boolean goingDown;
                                 boolean changed = true;
@@ -4658,7 +4660,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 } else {
                                     goingDown = firstVisiblePosition > prevPosition;
                                 }
-                                if (changed && scrollUpdated && (goingDown || scrollingManually)) {
+                                if (changed && scrollUpdated && (goingDown || scrollingManually) && goingDown != floatingButtonHidden) {
                                     hideFloatingButton(goingDown);
                                 }
                                 prevPosition = firstVisiblePosition;
@@ -4668,7 +4670,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
                     if (!hasStories && recyclerView == viewPages[0].listView && !searching && actionBar != null && !actionBar.isActionModeShowed() && !disableActionBarScrolling && !rightSlidingDialogContainer.hasFragment()) {
-                        if (dy > 0 && hasHiddenArchive() && viewPages[0].dialogsType == DIALOGS_TYPE_DEFAULT) {
+                        if (dy > 0 && hiddenArchive && viewPages[0].dialogsType == DIALOGS_TYPE_DEFAULT) {
                             View child = recyclerView.getChildAt(0);
                             if (child != null) {
                                 RecyclerView.ViewHolder holder = recyclerView.getChildViewHolder(child);
@@ -4709,7 +4711,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         dialogStoriesCell.getPremiumHint().hide();
                     }
 
-                    final int topIndex = hasHiddenArchive() ? 1 : 0;
+                    final int topIndex = hiddenArchive ? 1 : 0;
                     final View topChild = viewPage.listView.getChildAt(topIndex);
                     final int firstViewTop = topChild != null ? topChild.getTop() : 0;
                     final boolean shadowVisible = !(firstVisiblePosition <= topIndex && (firstViewTop - scrollYOffset + dp(5)) >= viewPage.listView.getPaddingTop());
@@ -8140,15 +8142,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (tabsAnimationInProgress || startedTracking || filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && filterTabsView.isAnimatingIndicator()) {
             return;
         }
-        int visibleItemCount = Math.abs(lastVisibleItem - firstVisibleItem) + 1;
+        int visibleItemCount = firstVisibleItem == RecyclerView.NO_POSITION || lastVisibleItem == RecyclerView.NO_POSITION
+                ? 0 : Math.abs(lastVisibleItem - firstVisibleItem) + 1;
         if (lastVisibleItem != RecyclerView.NO_POSITION) {
             RecyclerView.ViewHolder holder = viewPage.listView.findViewHolderForAdapterPosition(lastVisibleItem);
-            if (floatingForceVisible = holder != null && holder.getItemViewType() == 11) {
+            floatingForceVisible = holder != null && holder.getItemViewType() == 11;
+            if (floatingForceVisible && floatingButtonHidden) {
                 hideFloatingButton(false);
             }
         } else {
             floatingForceVisible = false;
         }
+        if (viewPage.loadCheckQueued) return;
+        final MessagesController controller = getMessagesController();
         boolean loadArchived = false;
         boolean loadArchivedFromCache = false;
         boolean load = false;
@@ -8157,7 +8163,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
             if (viewPage.selectedType >= 0 && viewPage.selectedType < dialogFilters.size()) {
                 MessagesController.DialogFilter filter = dialogFilters.get(viewPage.selectedType);
-                if ((filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) == 0) {
+                if ((filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) == 0 && !controller.isLoadingDialogs(1)) {
                     if (visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, 1, dialogsListFrozen).size() - 10 ||
                             visibleItemCount == 0 && !getMessagesController().isDialogsEndReached(1)) {
                         loadArchivedFromCache = !getMessagesController().isDialogsEndReached(1);
@@ -8168,8 +8174,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, folderId, dialogsListFrozen).size() - 10 ||
-                visibleItemCount == 0 && (viewPage.dialogsType == 7 || viewPage.dialogsType == 8 || isPageUnreadOnly(viewPage)) && !getMessagesController().isDialogsEndReached(folderId)) {
+        if (!controller.isLoadingDialogs(folderId) && (!controller.isDialogsEndReached(folderId) || !controller.isServerDialogsEndReached(folderId))
+                && (visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, folderId, dialogsListFrozen).size() - 10 ||
+                visibleItemCount == 0 && (viewPage.dialogsType == 7 || viewPage.dialogsType == 8 || isPageUnreadOnly(viewPage)) && !getMessagesController().isDialogsEndReached(folderId))) {
             loadFromCache = !getMessagesController().isDialogsEndReached(folderId);
             if (loadFromCache || !getMessagesController().isServerDialogsEndReached(folderId)) {
                 load = true;
@@ -8181,11 +8188,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             boolean loadArchivedFinal = loadArchived;
             boolean loadArchivedFromCacheFinal = loadArchivedFromCache;
             boolean isFolderTab = viewPage.dialogsType == DIALOGS_TYPE_FOLDER1 || viewPage.dialogsType == DIALOGS_TYPE_FOLDER2;
+            viewPage.loadCheckQueued = true;
+            final int requestedFolder = folderId;
             AndroidUtilities.runOnUIThread(() -> {
-                if (loadFinal) {
+                viewPage.loadCheckQueued = false;
+                if (fragmentView == null || folderId != requestedFolder || controller != getMessagesController()) return;
+                if (loadFinal && !controller.isLoadingDialogs(folderId)) {
                     getMessagesController().loadDialogs(folderId, -1, loadFromCacheFinal && isFolderTab ? 500 : 100, loadFromCacheFinal);
                 }
-                if (loadArchivedFinal) {
+                if (loadArchivedFinal && !controller.isLoadingDialogs(1)) {
                     getMessagesController().loadDialogs(1, -1, 100, loadArchivedFromCacheFinal);
                 }
             });

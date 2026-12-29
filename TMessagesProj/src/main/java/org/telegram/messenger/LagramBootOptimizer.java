@@ -26,12 +26,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 1) Background Linux page-cache prefetch of SharedPreferences and cache4.db head pages during attachBaseContext().
  * 2) Frame 0-1 GPU blur deferral gate (solid PearlV4 on Frame 0, live backdrop blur on Frame 2) to eliminate
  *    RenderThread postAndWait shader-compilation stalls during initial draw, with a safety watchdog.
- * 3) Autonomous VSYNC SplashScreen exit dissolve (125 ms, immune to Android 0x animator duration scale).
+ * 3) Autonomous VSYNC SplashScreen exit dissolve (90 ms, respects disabled animations).
  */
 public final class LagramBootOptimizer {
 
     private static final long BLUR_DEFER_WATCHDOG_MS = 340L;
-    private static final long SPLASH_EXIT_DURATION_MS = 125L;
+    private static final long SPLASH_EXIT_DURATION_MS = 90L;
     private static final int PREFETCH_BUFFER_BYTES = 64 * 1024;
     private static final int CACHE_DB_PREFETCH_BYTES = 3 * 1024 * 1024;
     private static final int CACHE_WAL_PREFETCH_BYTES = 1024 * 1024;
@@ -225,7 +225,7 @@ public final class LagramBootOptimizer {
     }
 
     /**
-     * Installs the autonomous 125 ms VSYNC dissolve + subtle 1.00 -> 1.045 scale lift on Android 12+,
+     * Installs the autonomous 90 ms VSYNC dissolve + subtle 1.00 -> 1.045 scale lift on Android 12+,
      * isolating {@link SplashScreenView} in an inner helper so ART verification stays clean on API 23-30.
      */
     public static void installSplashExit(@NonNull Activity activity) {
@@ -244,18 +244,16 @@ public final class LagramBootOptimizer {
         try {
             final long startMs = SystemClock.uptimeMillis();
             final boolean[] finished = new boolean[1];
-            final int prevLayer = splashScreenView.getLayerType();
-            splashScreenView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                splashScreenView.remove();
+                return;
+            }
 
             final Runnable cleanup = () -> {
                 if (finished[0]) {
                     return;
                 }
                 finished[0] = true;
-                try {
-                    splashScreenView.setLayerType(prevLayer, null);
-                } catch (Throwable ignore) {
-                }
                 try {
                     splashScreenView.remove();
                 } catch (Throwable ignore) {

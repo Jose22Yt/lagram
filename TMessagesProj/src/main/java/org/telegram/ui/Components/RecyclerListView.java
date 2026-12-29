@@ -1166,6 +1166,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 private void onPressItem(View cv, MotionEvent e) {
                     if (cv != null && (onItemClickListener != null || onItemClickListenerExtended != null)) {
+                        // A diff can detach or move the pressed row between DOWN and UP.
+                        if (instantClick && (cv.getParent() != RecyclerListView.this
+                                || currentChildPosition == NO_POSITION
+                                || (useLayoutPositionOnClick ? getChildLayoutPosition(cv) : getChildAdapterPosition(cv)) != currentChildPosition)) {
+                            cancelClickRunnables(true);
+                            return;
+                        }
                         final float x = e.getX();
                         final float y = e.getY();
                         onChildPressed(cv, x, y, true);
