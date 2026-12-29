@@ -1178,11 +1178,26 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
             return;
         }
-        final boolean needsRecord = boundProps.hasArrow() || !org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled();
-        if (needsRecord && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
-            final boolean isPearlLive = org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
-                    && !boundProps.hasArrow() && getGlassSettings().isBlurEnabled;
-            final boolean restoreLabBg = !isPearlLive && labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
+        if (Build.VERSION.SDK_INT >= 31 && usesReferenceGlass()) {
+            if (getGlassSettings().isBlurEnabled && glassSource != null
+                    && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur()) {
+                if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+                referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
+                boolean night = labTheme != null ? labTheme.isDark() : labDark;
+                try {
+                    referenceGlass.record(boundProps.boundsWithPadding, dpf2(1), night, headerGlass, glassSource,
+                            getSourceOffsetX(), getSourceOffsetY());
+                    referenceGlassRecordedByEngine = true;
+                } catch (RuntimeException failedCapture) {
+                    referenceGlass.discard();
+                    referenceGlassRecordedByEngine = false;
+                }
+            } else if (referenceGlass != null) {
+                referenceGlass.discard();
+                referenceGlassRecordedByEngine = false;
+            }
+        } else if (resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+            final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
             if (restoreLabBg) {
                 backgroundColor = labFallbackBackgroundColor;
             }
@@ -1308,10 +1323,34 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // M3E and Graphite return above. PearlV4 draws live backdrop blur + adaptive veil + 155-deg specular rim
-        // across all pills, orbs, floating panels, and player controls.
-        final boolean isPearlLive = isPearlV4Style && !boundProps.hasArrow() && getGlassSettings().isBlurEnabled;
-        final boolean restoreLabBg = !isPearlLive && labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
+        // Real PearlV4 Multicolor (LagramReferenceGlass) applies natively across pills, orbs, floating panels, and popups.
+        if (isPearlV4Style && usesReferenceGlass()) {
+            if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
+            referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
+            boolean night = labTheme != null ? labTheme.isDark() : labDark;
+            Rect box = boundProps.boundsWithPadding;
+            boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
+                    && getGlassSettings().isBlurEnabled && glassSource != null
+                    && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
+            if (live) {
+                if (!referenceGlassRecordedByEngine || !referenceGlass.ready()) {
+                    try {
+                        referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
+                                getSourceOffsetX(), getSourceOffsetY());
+                    } catch (RuntimeException failedCapture) {
+                        referenceGlass.discard();
+                        live = false;
+                    }
+                }
+            } else {
+                referenceGlass.discard();
+            }
+            referenceGlassRecordedByEngine = false;
+            referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
+                    getSourceOffsetX(), getSourceOffsetY(), getAlpha());
+            return;
+        }
+        final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
         if (restoreLabBg) {
             backgroundColor = labFallbackBackgroundColor;
         }
@@ -1319,13 +1358,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (restoreLabBg) {
             backgroundColor = Color.TRANSPARENT;
         }
-        if (isPearlV4Style && labEnabled() && !boundProps.body.isEmpty()) {
-            final boolean isDarkPearl = labTheme != null
-                    ? labTheme.isDark()
-                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : labDark);
-            PearlV4.SHARED.drawLiquidRimOverlay(
-                    canvas, boundProps.body, boundProps.radii, 0, labRole, isDarkPearl, getAlpha());
-        } else if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        if (!isM3EStyle && !isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkBorder = labTheme != null
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());

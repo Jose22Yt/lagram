@@ -95,7 +95,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS = new String[]{
-            "Material 3 Expressive (Por defecto)",
+            "PearlV4 (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -104,7 +104,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS_CUSTOM = new String[]{
-            "Material 3 Expressive (Por defecto)",
+            "PearlV4 (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",

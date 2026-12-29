@@ -42,33 +42,55 @@ public final class PearlV4 {
     private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] tmpHsvBg = new float[3];
     private final float[] tmpHsvAccent = new float[3];
+    private final Rect localBounds = new Rect();
+    private final LagramReferenceGlass menu = new LagramReferenceGlass();
+    // Shared UI-thread cache for real PearlV4 multicolor chips and active pills.
+    private final android.util.LruCache<Long, LagramReferenceGlass> chips =
+            new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
+                @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
+                    return value.textureBytes();
+                }
+            };
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity) {
         drawChip(canvas, body, night, opacity, 0f);
     }
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
-        ensureAdaptivePalette(0, night);
-        final float clamped = Math.max(0f, Math.min(1f, opacity));
-        final float small = Math.min(body.width(), body.height());
-        final float radius = customRadius > 0f ? Math.min(small * 0.5f, customRadius) : small * 0.5f;
-        fillPaint.setColor(veilColor);
-        fillPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(veilColor) * clamped))));
-        canvas.drawRoundRect(body, radius, radius, fillPaint);
-        drawContinuousRim(canvas, body, null, radius, rimC0, rimC1, rimC2, rimC3, clamped);
+        drawRealPearlChip(canvas, body, night, opacity, customRadius, false);
     }
 
     public void drawActivePill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
+        drawRealPearlChip(canvas, body, night, opacity, customRadius, true);
+    }
+
+    private void drawRealPearlChip(Canvas canvas, RectF body, boolean night, float opacity,
+                                   float customRadius, boolean active) {
         if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
-        ensureAdaptivePalette(0, night);
-        final float clamped = Math.max(0f, Math.min(1f, opacity));
-        final float small = Math.min(body.width(), body.height());
-        final float radius = customRadius > 0f ? Math.min(small * 0.5f, customRadius) : small * 0.5f;
-        fillPaint.setColor(activePillColor);
-        fillPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(activePillColor) * clamped))));
-        canvas.drawRoundRect(body, radius, radius, fillPaint);
-        drawContinuousRim(canvas, body, null, radius, rimC0, rimC1, rimC2, rimC3, clamped);
+        int width = Math.max(1, Math.round(body.width()));
+        int height = Math.max(1, Math.round(body.height()));
+        int radPx = customRadius > 0f ? Math.max(2, Math.min(254, (Math.round(customRadius) + 1) & ~1)) : 0;
+        int tintHash = LagramReferenceGlass.resolveThemeTintColor(night) & 0xFFF;
+        long key = ((long) (width & 0x3FFF) << 42)
+                | ((long) (height & 0x3FFF) << 28)
+                | ((long) (radPx & 0xFF) << 20)
+                | ((long) tintHash << 2)
+                | (active ? 2L : 0L)
+                | (night ? 1L : 0L);
+        LagramReferenceGlass chip = chips.get(key);
+        boolean missing = chip == null;
+        if (missing) {
+            chip = new LagramReferenceGlass();
+            if (radPx > 0) chip.setCardRadius(radPx);
+        }
+        localBounds.set(0, 0, width, height);
+        int save = canvas.save();
+        canvas.translate(body.left, body.top);
+        canvas.scale(body.width() / width, body.height() / height);
+        chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night,
+                Math.min(255, Math.round(255f * Math.max(0f, Math.min(1f, opacity)))), active);
+        canvas.restoreToCount(save);
+        if (missing && chip.textureBytes() > 0) chips.put(key, chip);
     }
     private final RectF strokeRect = new RectF();
     private final RectF popupRect = new RectF();
@@ -116,8 +138,8 @@ public final class PearlV4 {
     private int iconColor;
 
     public static void clearCache() {
+        SHARED.chips.evictAll();
         SHARED.invalidateCache();
-        LagramMaterial3Expressive.clearCache();
     }
 
     private void invalidateCache() {
@@ -481,13 +503,9 @@ public final class PearlV4 {
         if (popupRect.width() < 4f || popupRect.height() < 4f) {
             return false;
         }
-        ensureAdaptivePalette(bgColorHint, night);
-        final float aFrac = Math.max(0f, Math.min(1f, alpha / 255f));
-        final float radius = Math.min(AndroidUtilities.dpf2(22f), Math.min(popupRect.width(), popupRect.height()) * 0.5f);
-        fillPaint.setColor(popupFillColor);
-        fillPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(popupFillColor) * aFrac))));
-        canvas.drawRoundRect(popupRect, radius, radius, fillPaint);
-        drawContinuousRim(canvas, popupRect, null, radius, rimC0, rimC1, rimC2, rimC3, aFrac);
+        popupRect.round(localBounds);
+        menu.setCardRadius(AndroidUtilities.dpf2(22f));
+        menu.draw(canvas, localBounds, AndroidUtilities.density, night, false, null, 0f, 0f, alpha);
         return true;
     }
 

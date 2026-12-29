@@ -72,7 +72,7 @@ public final class LagramConfig {
     public static boolean amoledSettingsBackdrop = true;
     public static boolean homeChatMosaicEnabled = false;
     public static boolean materialExpressiveStyleEnabled = false;
-    public static boolean pearlV4StyleEnabled = false;
+    public static boolean pearlV4StyleEnabled = true;
     public static boolean m3eDynamicWallpaperColor = false;
     public static boolean wavyLoadingEnabled = true;
     public static boolean wavyLoadingDownloads = true;
@@ -381,10 +381,10 @@ public final class LagramConfig {
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
-            pearlV4StyleEnabled = prefs.getBoolean("pearlV4StyleEnabled", false);
-            if (materialExpressiveStyleEnabled && pearlV4StyleEnabled) {
-                pearlV4StyleEnabled = false;
-            }
+            // PearlV4 Real Multicolor is Lagram's irreplaceable native style; Material 3 Expressive is eradicated.
+            pearlV4StyleEnabled = prefs.getBoolean("pearlV4StyleEnabled", true);
+            materialExpressiveStyleEnabled = false;
+            pearlV4StyleEnabled = true;
             m3eDynamicWallpaperColor = prefs.getBoolean("m3eDynamicWallpaperColor", false);
             // Wavy indicators (Level 1 + Level 2) are native to Lagram and always enabled.
             wavyLoadingEnabled = true;
@@ -691,43 +691,37 @@ public final class LagramConfig {
     }
 
     public static boolean isTelegramDefaultStyle() {
-        ensureLoaded();
-        return !materialExpressiveStyleEnabled && !pearlV4StyleEnabled;
+        return false;
     }
 
     public static boolean isPearlV4StyleEnabled() {
         ensureLoaded();
-        return pearlV4StyleEnabled && !materialExpressiveStyleEnabled;
+        return true;
     }
 
     public static boolean isPearlV4DefaultStyle() {
-        return isPearlV4StyleEnabled();
+        return true;
     }
 
     public static boolean isMaterialExpressiveEnabled() {
-        ensureLoaded();
-        return materialExpressiveStyleEnabled;
+        return false;
     }
 
     public static void setMaterialExpressiveStyleEnabled(boolean value) {
         ensureLoaded();
-        materialExpressiveStyleEnabled = value;
-        if (value && pearlV4StyleEnabled) {
-            pearlV4StyleEnabled = false;
-            saveBoolean("pearlV4StyleEnabled", false);
-        }
-        saveBoolean("materialExpressiveStyleEnabled", materialExpressiveStyleEnabled);
+        materialExpressiveStyleEnabled = false;
+        pearlV4StyleEnabled = true;
+        saveBoolean("materialExpressiveStyleEnabled", false);
+        saveBoolean("pearlV4StyleEnabled", true);
         invalidateSurfaceStyle();
     }
 
     public static void setPearlV4StyleEnabled(boolean value) {
         ensureLoaded();
-        pearlV4StyleEnabled = value;
-        if (value && materialExpressiveStyleEnabled) {
-            materialExpressiveStyleEnabled = false;
-            saveBoolean("materialExpressiveStyleEnabled", false);
-        }
-        saveBoolean("pearlV4StyleEnabled", pearlV4StyleEnabled);
+        materialExpressiveStyleEnabled = false;
+        pearlV4StyleEnabled = true;
+        saveBoolean("materialExpressiveStyleEnabled", false);
+        saveBoolean("pearlV4StyleEnabled", true);
         invalidateSurfaceStyle();
     }
 
@@ -3005,7 +2999,7 @@ public final class LagramConfig {
         amoledSettingsBackdrop = true;
         homeChatMosaicEnabled = false;
         materialExpressiveStyleEnabled = false;
-        pearlV4StyleEnabled = false;
+        pearlV4StyleEnabled = true;
         m3eDynamicWallpaperColor = false;
         wavyLoadingEnabled = true;
         wavyLoadingDownloads = true;

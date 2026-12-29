@@ -128,28 +128,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         LagramConfig.ensureLoaded();
 
         if (subPage == SUB_HOME) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.LagramUiStyleHeader)));
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_M3E_STYLE, R.drawable.msg_theme,
-                    "Material 3 Expressive",
-                    LocaleController.getString(R.string.LagramPearlV4StyleSummary),
-                    LagramConfig.materialExpressiveStyleEnabled
-            ));
-            if (LagramConfig.materialExpressiveStyleEnabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                        ID_M3E_DYNAMIC_COLOR, R.drawable.msg_palette,
-                        LocaleController.getString(R.string.LagramSystemPalette),
-                        LocaleController.getString(R.string.LagramSystemPaletteHint),
-                        LagramConfig.m3eDynamicWallpaperColor
-                ));
-            }
-            items.add(LagramSettingsComponents.IconSwitchCell.Factory.of(
-                    ID_PEARL_V4_STYLE, R.drawable.msg_photo_blur,
-                    LocaleController.getString(R.string.LagramPearlV4ModeTitle),
-                    LocaleController.getString(R.string.LagramPearlV4ModeSummary),
-                    LagramConfig.isPearlV4StyleEnabled()
-            ));
-            items.add(UItem.asShadow(LocaleController.getString(R.string.LagramUiStyleFooter)));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -167,7 +145,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Vista previa real, cápsulas Material 3 Expressive, contadores y formato",
+                    "Vista previa real, cápsulas PearlV4, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));

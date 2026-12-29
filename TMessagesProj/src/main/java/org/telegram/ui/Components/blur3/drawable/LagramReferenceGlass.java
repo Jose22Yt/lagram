@@ -3,14 +3,73 @@ package org.telegram.ui.Components.blur3.drawable;
 import android.graphics.*;
 import android.os.Build;
 import androidx.annotation.RequiresApi;
+import androidx.core.graphics.ColorUtils;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.utils.glass.source.GlassSource;
 
-/** Cached material for Lagram pills, round buttons and menu cards. Dimensions are physical pixels. */
+/**
+ * Real PearlV4 optical crystal material for Lagram pills, round orbs, and floating popups.
+ * Uses asymmetric Gaussian upper specular reflection + lower rim + GPU blur(53) + sat(1.30x),
+ * automatically adapting its crystal body hue across neutral and chromatic themes.
+ */
 public final class LagramReferenceGlass {
-    /** For surfaces with a flat local background, e.g. queue rows without a capture host. */
+    private static final int BLUR = 53;
+    private static final int ROUNDNESS = 53;
+
+    private final Paint skin = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF rect = new RectF();
+    private final Path clip = new Path();
+    private Bitmap matte;
+    private int[] pixelBuf;
+    private int w, h;
+    private float density;
+    private boolean dark;
+    private float cardRadius;
+    private float preparedCardRadius = -1f;
+    private int preparedTintColor;
+    private boolean preparedActive;
+    private int backingColor = 0xff14151a;
+    private Gpu gpu;
+
+    private static final ThreadLocal<float[]> HSV_TMP = ThreadLocal.withInitial(() -> new float[3]);
+
+    /** Resolves current theme tint color (0 for neutral Blanco/Negro/Gris; chromatic RGB for Rojo/Azul/Verde/Amarillo/Marrón/Morado). */
+    public static int resolveThemeTintColor(boolean night) {
+        try {
+            if (Theme.getCurrentTheme() == null) return 0;
+            final int bg = Theme.getColor(Theme.key_windowBackgroundWhite) | 0xFF000000;
+            final float[] hsv = HSV_TMP.get();
+            Color.colorToHSV(bg, hsv);
+            if (hsv[1] < 0.14f) {
+                return 0; // Neutral theme (Blanco, Negro OLED, Gris) -> pure authentic crystal PearlV4
+            }
+            final int accent = Theme.getColor(Theme.key_chats_actionBackground) | 0xFF000000;
+            Color.colorToHSV(accent, hsv);
+            if (hsv[1] >= 0.18f) {
+                return ColorUtils.blendARGB(bg, accent, night ? 0.52f : 0.45f) | 0xFF000000;
+            }
+            return bg;
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private static int resolveBackingColor(boolean night, boolean isCard, int tintColor) {
+        final int base = isCard ? (night ? 0xff16161a : 0xfffafafa)
+                : (night ? 0xff14151a : 0xfff2f4f7);
+        if (tintColor == 0) return base;
+        return ColorUtils.blendARGB(base, tintColor, night ? 0.24f : 0.10f) | 0xFF000000;
+    }
+
+    /** For surfaces with a flat local background, e.g. chips, folder pills, music controls. */
     public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha) {
+        drawMatte(canvas, box, density, night, alpha, false);
+    }
+
+    public void drawMatte(Canvas canvas, Rect box, float density, boolean night, int alpha, boolean active) {
         if (box.isEmpty() || alpha <= 0) return;
-        prepare(box, density, night, false);
+        final int tint = resolveThemeTintColor(night);
+        prepare(box, density, night, false, tint, active);
         int save = canvas.save();
         canvas.translate(box.left, box.top);
         canvas.clipPath(clip);
@@ -20,22 +79,9 @@ public final class LagramReferenceGlass {
         canvas.restoreToCount(save);
     }
 
-    private static final int BLUR = 53;
-    private static final int ROUNDNESS = 53;
-    private final Paint skin = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private final RectF rect = new RectF();
-    private final Path clip = new Path();
-    private Bitmap matte;
-    private int[] pixelBuf;
-
     int textureBytes() {
         return matte == null ? 0 : matte.getByteCount();
     }
-    private int w, h;
-    private float density;
-    private boolean dark;
-    private float cardRadius;
-    private float preparedCardRadius = -1f;
 
     // Tall menus may be narrower than their height. Never turn a menu into an oval.
     void setCardRadius(float radius) {
@@ -44,18 +90,18 @@ public final class LagramReferenceGlass {
             w = -1;
         }
     }
-    private Gpu gpu;
 
     // Style 06 samples pixel centres. PearlV4 is asymmetric on both axes.
     static int pixel(int x, int y, int width, int height, boolean night, boolean circle) {
-        return pixel(x, y, width, height, night, circle, height * .5);
+        return pixel(x, y, width, height, night, circle, height * .5, 0, false);
     }
 
     private static double gaussian(double x) {
         return Math.exp(-x * x);
     }
 
-    private static int pixel(int x, int y, int width, int height, boolean night, boolean circle, double cap) {
+    private static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
+                             double cap, int tintColor, boolean active) {
         double hw = width * .5, hh = height * .5;
         double rx = Math.min(hw, cap * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016));
         double ry = Math.min(cap, rx);
@@ -69,45 +115,79 @@ public final class LagramReferenceGlass {
         double t = (py + hh) / height;
         double top = py < 0 ? dy / Math.max(distance, .01) : 0;
         double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
+
+        final boolean hasTint = tintColor != 0;
+        final double tR = hasTint ? Color.red(tintColor) : 0;
+        final double tG = hasTint ? Color.green(tintColor) : 0;
+        final double tB = hasTint ? Color.blue(tintColor) : 0;
+
         double level, alpha;
         if (night) {
-            level = 82 - 12 * t - 3 * t * t;
-            alpha = .625 + .075 * t;
+            level = (active ? 98 : 82) - 12 * t - 3 * t * t;
+            alpha = (active ? .72 : .625) + .075 * t;
+            double specAdd = 0, rimAdd = 0;
             if (depth <= 22) {
                 double spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
                 double rim = gaussian(depth / 1.8) * (1 - top);
-                level += 76 * spec + 11 * rim - 5 * gaussian(depth / 9) * (1 - top);
-                alpha = .625 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
+                specAdd = 76 * spec;
+                rimAdd = 11 * rim - 5 * gaussian(depth / 9) * (1 - top);
+                alpha = (active ? .72 : .625) + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
             }
             double out = alpha + .12 * (1 - alpha);
             double scale = alpha / out;
-            int gray = byteValue(level * scale);
-            return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((level + 1.3) * scale));
+            if (!hasTint) {
+                double total = level + specAdd + rimAdd;
+                int gray = byteValue(total * scale);
+                return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((total + 1.3) * scale));
+            }
+            // Chromatic dark PearlV4: infuse hue into crystal body, keep upper specular highlight pearlescent white
+            double bodyWeight = active ? 0.34 : 0.26;
+            double r = (level * (1 - bodyWeight) + tR * 0.48 * bodyWeight) + specAdd + rimAdd;
+            double g = (level * (1 - bodyWeight) + tG * 0.48 * bodyWeight) + specAdd + rimAdd;
+            double b = ((level + 1.3) * (1 - bodyWeight) + tB * 0.48 * bodyWeight) + specAdd + rimAdd;
+            return Color.argb(byteValue(255 * coverage * out), byteValue(r * scale), byteValue(g * scale), byteValue(b * scale));
         }
-        level = 248 - 6 * t - 2 * t * t;
-        alpha = .66 + .05 * t;
+
+        level = (active ? 252 : 248) - 6 * t - 2 * t * t;
+        alpha = (active ? .76 : .66) + .05 * t;
+        double specAdd = 0, rimMod = 0;
         if (depth <= 22) {
             double spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
             double edge = gaussian(depth / 1.5);
-            level += 18 * spec - 6 * gaussian((depth - 2) / 9.5) * (1 - top)
-                    - 20 * edge * (.62 + .38 * (1 - top));
-            alpha = .66 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
+            specAdd = 18 * spec;
+            rimMod = -6 * gaussian((depth - 2) / 9.5) * (1 - top) - 20 * edge * (.62 + .38 * (1 - top));
+            alpha = (active ? .76 : .66) + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
         }
-        return Color.argb(byteValue(255 * coverage * alpha), byteValue(level - .8),
-                byteValue(level), byteValue(level + 1.5));
+        if (!hasTint) {
+            double total = level + specAdd + rimMod;
+            return Color.argb(byteValue(255 * coverage * alpha), byteValue(total - .8),
+                    byteValue(total), byteValue(total + 1.5));
+        }
+        double bodyWeight = active ? 0.18 : 0.12;
+        double r = ((level - .8) * (1 - bodyWeight) + tR * bodyWeight) + specAdd + rimMod;
+        double g = (level * (1 - bodyWeight) + tG * bodyWeight) + specAdd + rimMod;
+        double b = ((level + 1.5) * (1 - bodyWeight) + tB * bodyWeight) + specAdd + rimMod;
+        return Color.argb(byteValue(255 * coverage * alpha), byteValue(r), byteValue(g), byteValue(b));
     }
 
     private static int byteValue(double v) {
-        return Math.max(0, Math.min(255, (int)Math.round(v)));
+        return Math.max(0, Math.min(255, (int) Math.round(v)));
     }
 
-    private void prepare(Rect bounds, float scale, boolean night, boolean top) {
-        if (w == bounds.width() && h == bounds.height() && dark == night && density == scale && preparedCardRadius == cardRadius) return;
+    private void prepare(Rect bounds, float scale, boolean night, boolean top, int tintColor, boolean active) {
+        if (w == bounds.width() && h == bounds.height() && dark == night && density == scale
+                && preparedCardRadius == cardRadius && preparedTintColor == tintColor && preparedActive == active) {
+            return;
+        }
         w = bounds.width();
         h = bounds.height();
         dark = night;
         density = scale;
         preparedCardRadius = cardRadius;
+        preparedTintColor = tintColor;
+        preparedActive = active;
+        backingColor = resolveBackingColor(night, cardRadius > 0, tintColor);
+
         boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
         // Keep space for the text when a pin and the player share a tall panel.
         float limit = cardRadius > 0 ? cardRadius : 26f * scale;
@@ -119,18 +199,18 @@ public final class LagramReferenceGlass {
         // Cap the texture size for expanded multiline fields and menus.
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
         int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
-        double cap = circle ? th * .5 : Math.min(th * .5, (double)limit * ratio);
+        double cap = circle ? th * .5 : Math.min(th * .5, (double) limit * ratio);
         int total = tw * th;
         int[] colors = pixelBuf;
         if (colors == null || colors.length < total) {
             colors = pixelBuf = new int[total];
         }
-        int shoulder = Math.min(tw / 2, (int)Math.ceil(cap * 1.048));
+        int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * 1.048));
         for (int y = 0; y < th; y++) {
             // Only the upper reflection has horizontal bias across the straight run.
             boolean flat = y >= th / 2 || y + .5 > cap * 22 / 62.5;
             for (int x = 0; x < tw; x++) {
-                int color = pixel(x, y, tw, th, night, circle, cap);
+                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active);
                 colors[y * tw + x] = color;
                 if (flat && x == shoulder && tw > 2 * shoulder + 1) {
                     java.util.Arrays.fill(colors, y * tw + x, (y + 1) * tw - shoulder, color);
@@ -148,9 +228,10 @@ public final class LagramReferenceGlass {
 
     @RequiresApi(31)
     void record(Rect b, float scale, boolean night, boolean top, GlassSource source, float dx, float dy) {
-        prepare(b,scale,night,top);
+        final int tint = resolveThemeTintColor(night);
+        prepare(b, scale, night, top, tint, false);
         if (gpu == null) gpu = new Gpu();
-        gpu.record(w,h,scale,dark,source,b.left+dx,b.top+dy);
+        gpu.record(w, h, scale, dark, source, b.left + dx, b.top + dy);
     }
 
     boolean ready() {
@@ -165,24 +246,24 @@ public final class LagramReferenceGlass {
     void draw(Canvas c, Rect b, float scale, boolean night, boolean top, GlassSource fallback,
               float dx, float dy, int alpha) {
         if (alpha <= 0 || b.isEmpty()) return;
-        prepare(b,scale,night,top);
+        final int tint = resolveThemeTintColor(night);
+        prepare(b, scale, night, top, tint, false);
         int save = c.save();
         try {
-            c.translate(b.left,b.top);
-            if (alpha < 255) c.saveLayerAlpha(0,0,w,h,alpha);
+            c.translate(b.left, b.top);
+            if (alpha < 255) c.saveLayerAlpha(0, 0, w, h, alpha);
             c.clipPath(clip);
-            c.drawColor(cardRadius > 0 ? (dark ? 0xff16161a : 0xfffafafa)
-                    : (dark ? 0xff14151a : 0xfff2f4f7));
+            c.drawColor(backingColor);
             if (fallback != null) {
                 int inner = c.save();
-                float x = b.left+dx, y = b.top+dy;
-                c.translate(-x,-y);
-                fallback.draw(c,x,y,x+w,y+h);
+                float x = b.left + dx, y = b.top + dy;
+                c.translate(-x, -y);
+                fallback.draw(c, x, y, x + w, y + h);
                 c.restoreToCount(inner);
             } else if (Build.VERSION.SDK_INT >= 31 && ready()) {
-                c.translate(-gpu.pad,-gpu.pad);
+                c.translate(-gpu.pad, -gpu.pad);
                 c.drawRenderNode(gpu.node);
-                c.translate(gpu.pad,gpu.pad);
+                c.translate(gpu.pad, gpu.pad);
             }
             c.drawBitmap(matte, null, rect, skin);
         } finally {
@@ -196,12 +277,12 @@ public final class LagramReferenceGlass {
         int pad;
         float last;
         boolean night;
-        void record(int w,int h,float scale,boolean dark,GlassSource src,float x,float y) {
+        void record(int w, int h, float scale, boolean dark, GlassSource src, float x, float y) {
             if (scale != last || dark != night) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
                 float sigma = BLUR * .15f * scale / 1.5f;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
-                pad = (int)Math.ceil(sigma * 3);
+                pad = (int) Math.ceil(sigma * 3);
                 RenderEffect blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
                 ColorMatrix matrix = new ColorMatrix();
                 matrix.setSaturation(dark ? 1.30f : 1.08f);
@@ -212,11 +293,11 @@ public final class LagramReferenceGlass {
             }
             x -= pad;
             y -= pad;
-            node.setPosition(0,0,w+2*pad,h+2*pad);
+            node.setPosition(0, 0, w + 2 * pad, h + 2 * pad);
             Canvas c = node.beginRecording();
             try {
-                c.translate(-x,-y);
-                src.drawReference(c,x,y,x+node.getWidth(),y+node.getHeight());
+                c.translate(-x, -y);
+                src.drawReference(c, x, y, x + node.getWidth(), y + node.getHeight());
             } finally {
                 node.endRecording();
             }

@@ -142,7 +142,7 @@ public class LagramBubblesActivity extends LagramUniversalSettingsFragment {
         items.add(UItem.asShadow(null));
 
         // 2. Estilo y acabado Material 3 Expressive
-        items.add(UItem.asHeader("Burbujas Material 3 Expressive"));
+        items.add(UItem.asHeader("Estilo y acabado de burbujas"));
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 TICK_DROP,
                 R.drawable.msg_check_s,

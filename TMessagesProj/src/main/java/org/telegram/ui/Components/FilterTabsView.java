@@ -2413,6 +2413,7 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.draw(canvas);
                 } else if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()
                         && (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS
+                                || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_PILL
                                 || indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE)) {
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     final float pearlSelRad = org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE

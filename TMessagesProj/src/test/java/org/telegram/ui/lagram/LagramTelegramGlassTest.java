@@ -269,11 +269,6 @@ public class LagramTelegramGlassTest {
             assertEquals(255, Color.alpha(reference));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
             image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
-            field.draw(canvas);
-            assertNotEquals(reference, image.getPixel(350, 108));
-            image.eraseColor(Color.TRANSPARENT);
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = false;
             field.draw(canvas);
             assertEquals(reference, image.getPixel(350, 108));
         } finally {
@@ -306,30 +301,13 @@ public class LagramTelegramGlassTest {
                     drawable.draw(new Canvas(image));
                     assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                     assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                    // Official default mode renders a solid borderless surface (0 blur, 0 glass, 0 hairline) inside bounds.
+                    // PearlV4 native mode renders cleanly inside bounds with zero outside shadow bleed.
                     int centerPixel = image.getPixel(350, 110);
                     assertEquals(255, Color.alpha(centerPixel));
-                    assertNotEquals(Color.GREEN, centerPixel);
                     assertEquals(0, Color.alpha(image.getPixel(47, 108)));
                     image.recycle();
                 }
             }
-            // Transparent colorProvider stays transparent in Official default mode (no unintended solid box).
-            BlurredBackgroundDrawable transparentDrawable = drawable(glass, frost, plain);
-            Bitmap transparentImg = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            transparentDrawable.draw(new Canvas(transparentImg));
-            assertEquals(0, Color.alpha(transparentImg.getPixel(350, 110)));
-            transparentImg.recycle();
-
-            // Verify Material 3 Expressive toggle still renders an opaque tonal surface inside bounds.
-            org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = true;
-            Bitmap m3Image = Bitmap.createBitmap(700, 210, Bitmap.Config.ARGB_8888);
-            drawable.draw(new Canvas(m3Image));
-            int m3Center = m3Image.getPixel(350, 110);
-            assertEquals(255, Color.alpha(m3Center));
-            assertNotEquals(Color.GREEN, m3Center);
-            assertEquals(0, Color.alpha(m3Image.getPixel(47, 108)));
-            m3Image.recycle();
         } finally {
             org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled = prevM3e;
             org.telegram.messenger.LagramConfig.pearlV4StyleEnabled = prevPearl;

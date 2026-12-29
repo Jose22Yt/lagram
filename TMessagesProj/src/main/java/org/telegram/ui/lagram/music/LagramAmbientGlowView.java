@@ -281,9 +281,8 @@ public final class LagramAmbientGlowView extends View {
         if (w <= 0 || h <= 0) return;
         canvas.drawRect(0, 0, w, h, basePaint);
 
-        if (!isAmbientActive()) {
-            return;
-        }
+        // Ambient glow permanently disabled per Lagram design policy.
+        return;
 
         float radius = Math.max(w, h) * 0.62f;
         float[][] anchors = {
