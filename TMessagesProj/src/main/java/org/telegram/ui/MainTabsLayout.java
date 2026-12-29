@@ -270,11 +270,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             if (activeIdx >= 0 && getChildAt(activeIdx) instanceof GlassTabView) {
                 GlassTabView activeTab = (GlassTabView) getChildAt(activeIdx);
                 float textW = activeTab.measureActiveHorizontalTextWidth(activeTextSizeDp);
-                int iconPx = dp(dense ? 19 : 21);
+                int iconPx = dp(Math.min(dense ? 21 : 28, LagramConfig.carbonTabIcon));
                 int gapPx = dp(dense ? 4.5f : 6.0f);
                 int hPadPx = dp(dense ? 9 : (compact || lagramHasSearchOrb ? 10 : 13));
                 activeW = (int) Math.ceil(hPadPx * 2 + iconPx + gapPx + textW);
-                int maxActiveAllowed = Math.max(dp(60), maxTotalWidthForTabs - inactiveCount * minInactiveSlot);
+                int maxActiveAllowed = Math.min(maxTotalWidthForTabs, Math.max(dp(60), maxTotalWidthForTabs - inactiveCount * minInactiveSlot));
                 activeW = Math.min(activeW, maxActiveAllowed);
             }
 
@@ -891,11 +891,13 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
-            final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+            final float available = getHeight() - getPaddingTop() - getPaddingBottom();
+            final float sHeight = lagramCustomLayout ? Math.min(available,dp(LagramConfig.carbonTabHeight)) : available;
             customSelectorRect.set(
                     x - sWidth / 2f, (getHeight() - sHeight) / 2f,
                     x + sWidth / 2f, (getHeight() + sHeight) / 2f
             );
+            if (lagramCustomLayout) customSelectorRect.inset(dp(LagramConfig.mainTabsItemGapDp) * .5f, 0);
             final float r = sHeight / 2f;
             if (lagramCustomLayout && (org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive() || LagramConfig.isMaterialExpressiveEnabled() || LagramConfig.isPearlV4DefaultStyle() || lagramPillStyle != LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE)) {
                 final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();

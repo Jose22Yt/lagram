@@ -208,7 +208,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final int iconColor = isPearl
                     ? org.telegram.ui.Components.blur3.drawable.PearlAmbient.resolve(resourcesProvider, isDark).ink
-                    : (isM3 ? m3.onPrimaryContainer(isDark) : LagramGraphite.ink(isDark));
+                    : (isM3 ? m3.onPrimaryContainer(isDark) : LagramGraphite.onAccent(LagramGraphite.accent(null)));
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
@@ -220,7 +220,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             progressView.setProgressColor(iconColor);
             final int color = isPearl
                     ? android.graphics.Color.TRANSPARENT
-                    : (isM3 ? m3.primaryContainer(isDark) : LagramGraphite.surface(isDark));
+                    : (isM3 ? m3.primaryContainer(isDark) : LagramGraphite.accent(null));
             final int pressedColor = isPearl
                     ? (isDark ? 0x24FFFFFF : 0x1E000000)
                     : (isM3

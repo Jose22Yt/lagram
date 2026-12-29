@@ -92,7 +92,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public int getStableId(int selectedType) {
-        return positionToStableId.get(selectedType, -1);
+        return positionToStableId.get(idToPosition.get(selectedType, -1), -1);
     }
 
     public boolean selectTabWithStableId(int stableId) {
@@ -130,6 +130,7 @@ public class FilterTabsView extends FrameLayout {
         public int id;
         public CharSequence title;
         public int titleWidth;
+        int verticalIcon;
         public int counter;
         public boolean isDefault;
         public boolean isLocked;
@@ -206,14 +207,17 @@ public class FilterTabsView extends FrameLayout {
     public static final int BAR_PAD_V_DP = 4;
 
     public static int getLagramFolderGapDp() {
-        return Math.max(2, Math.min(6, org.telegram.messenger.LagramConfig.mainTabsItemGapDp));
+        return LagramConfig.carbonFolderGap;
     }
 
     public static int getLagramEffectiveTabsHeightDp() {
+        if (LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_VERTICAL) return getLagramChipHeightDp()+6;
         return org.telegram.messenger.LagramConfig.folderTabsCompact ? (TABS_HEIGHT_DP - 4) : TABS_HEIGHT_DP;
     }
 
     public static int getLagramChipHeightDp() {
+        if (LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_VERTICAL)
+            return LagramConfig.carbonFolderIcon + LagramConfig.carbonFolderText + (LagramConfig.folderTabsCompact ? 10 : 16);
         return org.telegram.messenger.LagramConfig.folderTabsCompact ? 28 : 32;
     }
 
@@ -376,6 +380,7 @@ public class FilterTabsView extends FrameLayout {
 
         public ValueAnimator changeAnimator;
         private Tab currentTab;
+        private android.graphics.drawable.Drawable verticalIcon;
         private int textHeight;
         private int tabWidth;
         private float tabCounterVisible;
@@ -454,6 +459,8 @@ public class FilterTabsView extends FrameLayout {
             setScaleX(1f);
             setScaleY(1f);
             currentTab = tab;
+            currentText = null;
+            verticalIcon = tab.verticalIcon == 0 ? null : getResources().getDrawable(tab.verticalIcon).mutate();
             currentPosition = position;
             setContentDescription(tab.title);
             requestLayout();
@@ -727,7 +734,8 @@ public class FilterTabsView extends FrameLayout {
             final int activeTabInk;
             final int idleTabInk;
             if (!isM3Active && !isPearlFolder) {
-                activeTabInk = LagramGraphite.ink(isDarkM3);
+                activeTabInk = hasOpaqueActivePill ? LagramGraphite.onAccent(LagramGraphite.accent(resourcesProvider))
+                        : LagramGraphite.accent(resourcesProvider);
                 idleTabInk = LagramGraphite.secondary(isDarkM3);
             } else if (isPearlFolder && isLagramFilledPill) {
                 PearlAmbient palette = PearlAmbient.resolve(resourcesProvider, isDarkM3);
@@ -824,6 +832,16 @@ public class FilterTabsView extends FrameLayout {
             }
 
 
+            if (verticalIcon != null) {
+                int size = dp(LagramConfig.carbonFolderIcon);
+                int x = Math.round(textX + (currentTab.titleWidth-size)*.5f);
+                int y = (getMeasuredHeight()-size-textHeight)/2;
+                verticalIcon.setBounds(x,y,x+size,y+size);
+                verticalIcon.setTint(textPaint.getColor());
+                verticalIcon.draw(canvas);
+                canvas.save();
+                canvas.translate(0,size*.5f);
+            }
             float titleOffsetX = 0;
             if (animateTextChange) {
                 titleOffsetX = titleXOffset * (animateTextChangeOut ? changeProgress : 1f - changeProgress);
@@ -864,6 +882,7 @@ public class FilterTabsView extends FrameLayout {
                 }
             }
 
+            if (verticalIcon != null) canvas.restore();
             if (animateCounterEnter || counterText != null || showRemove && (isEditing || editingStartAnimationProgress != 0)) {
                 if (aBackgroundColorKey < 0) {
                     textCounterPaint.setColor(Theme.getColor(backgroundColorKey, resourcesProvider));
@@ -2199,6 +2218,7 @@ public class FilterTabsView extends FrameLayout {
     public void removeTabs() {
         tabs.clear();
         positionToId.clear();
+        positionToStableId.clear();
         idToPosition.clear();
         positionToWidth.clear();
         positionToCount.clear();
@@ -2221,7 +2241,7 @@ public class FilterTabsView extends FrameLayout {
         return title;
     }
 
-    private static int resolveLagramFolderIconRes(MessagesController.DialogFilter filter, boolean isDefault) {
+    public static int resolveLagramFolderIconRes(MessagesController.DialogFilter filter, boolean isDefault) {
         if (isDefault || filter == null) {
             return R.drawable.msg_discussion;
         }
@@ -2271,13 +2291,13 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private CharSequence buildLagramFolderTitle(int iconRes, CharSequence baseTitle, int tabStyle) {
-        if (tabStyle == LagramConfig.FOLDER_TABS_TEXT_ONLY) {
+        if (tabStyle == LagramConfig.FOLDER_TABS_TEXT_ONLY || tabStyle == LagramConfig.FOLDER_TABS_VERTICAL) {
             return baseTitle;
         }
         final boolean iconOnly = tabStyle == LagramConfig.FOLDER_TABS_ICON_ONLY;
         final SpannableStringBuilder sb = new SpannableStringBuilder(" ");
         final ColoredImageSpan span = new ColoredImageSpan(iconRes, ColoredImageSpan.ALIGN_CENTER);
-        span.setSize(dp(iconOnly ? 19 : 17));
+        span.setSize(dp(LagramConfig.carbonFolderIcon));
         span.setTranslateY(dp(0.5f));
         sb.setSpan(span, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!iconOnly) {
@@ -2288,14 +2308,17 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public void addLagramFolders(ArrayList<MessagesController.DialogFilter> filters) {
+        addLagramFolders(filters, org.telegram.messenger.UserConfig.selectedAccount);
+    }
+
+    public void addLagramFolders(ArrayList<MessagesController.DialogFilter> filters, int account) {
         LagramConfig.ensureLoaded();
+        cachedAllTitleStyle = -1;
+        textPaint.setTextSize(dpf2(LagramConfig.carbonFolderText));
         int tabStyle = LagramConfig.folderTabsStyle;
-        for (int a = 0, N = filters.size(); a < N; a++) {
+        for (int a : org.telegram.ui.lagram.CarbonFolders.visible(filters, account)) {
             final MessagesController.DialogFilter filter = filters.get(a);
             if (filter.isDefault()) {
-                if (LagramConfig.hideAllChatsFolder && N > 1) {
-                    continue;
-                }
                 CharSequence baseTitle = LocaleController.getString(R.string.FilterAllChats);
                 CharSequence title = buildLagramFolderTitle(resolveLagramFolderIconRes(filter, true), baseTitle, tabStyle);
                 addTab(a, 0, title, false, true, filter.locked);
@@ -2304,6 +2327,8 @@ public class FilterTabsView extends FrameLayout {
                 CharSequence title = buildLagramFolderTitle(resolveLagramFolderIconRes(filter, false), baseTitle, tabStyle);
                 addTab(a, filter.localId, title, filter.title_noanimate, false, filter.locked);
             }
+            if (tabStyle == LagramConfig.FOLDER_TABS_VERTICAL)
+                tabs.get(tabs.size()-1).verticalIcon = resolveLagramFolderIconRes(filter,filter.isDefault());
         }
     }
 
@@ -2664,7 +2689,7 @@ public class FilterTabsView extends FrameLayout {
                 final int maxPillH = Math.max(dp(24), listView.getMeasuredHeight() - dp(4));
                 final int pillH = Math.min(dp(getLagramChipHeightDp()), maxPillH);
                 final int y = listView.getTop() + (listView.getMeasuredHeight() - pillH) / 2;
-                final int accentColor = Theme.getColor(tabLineColorKey, resourcesProvider);
+                final int accentColor = LagramGraphite.accent(resourcesProvider);
 
                 if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_LINE) {
                     final int lineH = dp(3);
@@ -2690,7 +2715,7 @@ public class FilterTabsView extends FrameLayout {
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (34 * listView.getAlpha()));
                     selectorDrawable.draw(canvas);
-                    if (!org.telegram.messenger.LagramConfig.isTelegramDefaultStyle()) {
+                    {
                         if (glassPillRimPaint == null) {
                             glassPillRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                             glassPillRimPaint.setStyle(Paint.Style.STROKE);
@@ -2705,7 +2730,7 @@ public class FilterTabsView extends FrameLayout {
                         && indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_M3_EXPRESSIVE) {
                     final float radius = resolveLagramPillRadius(pillH, true);
                     final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-                    selectorDrawable.setColor(LagramGraphite.selected(isDark));
+                    selectorDrawable.setColor(LagramGraphite.accent(resourcesProvider));
                     selectorDrawable.setCornerRadius(radius);
                     selectorDrawable.setBounds(pillLeft, y, pillRight, y + pillH);
                     selectorDrawable.setAlpha((int) (255 * listView.getAlpha()));
@@ -2762,7 +2787,7 @@ public class FilterTabsView extends FrameLayout {
                     final float radius = resolveLagramPillRadius(pillH, true);
                     final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                     final int fillColor = org.telegram.ui.lagram.LagramGraphite.enabled()
-                            ? org.telegram.ui.lagram.LagramGraphite.selected(isDark)
+                            ? LagramGraphite.accent(resourcesProvider)
                             : (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()
                                     ? org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.m3Accent(isDark)
                                     : accentColor);

@@ -20,7 +20,6 @@ import org.json.JSONObject;
 public final class LagramConfig {
     private static final String PREFS_NAME = "lagram_config";
     private static volatile boolean loaded;
-    private static boolean applyingInitialStyle;
     private static final int SURFACE_DEFAULT = 0, SURFACE_MATERIAL = 1, SURFACE_PEARL = 2;
     private static int standardDockLabelMode = LagramConfig.MAIN_TABS_LABEL_ALWAYS;
 
@@ -52,6 +51,7 @@ public final class LagramConfig {
     public static final int FOLDER_TABS_ICON_AND_TEXT = 0;
     public static final int FOLDER_TABS_ICON_ONLY = 1;
     public static final int FOLDER_TABS_TEXT_ONLY = 2;
+    public static final int FOLDER_TABS_VERTICAL = 3;
 
     // Delete message effects
     public static final int DELETE_EFFECT_DEFAULT = 0;
@@ -73,17 +73,17 @@ public final class LagramConfig {
     // Appearance & UI
     public static boolean ios27BottomBar = true;
     public static boolean amoledSettingsBackdrop = true;
-    public static boolean homeChatMosaicEnabled = true;
+    public static boolean homeChatMosaicEnabled = false;
     public static boolean materialExpressiveStyleEnabled = false;
-    public static boolean pearlV4StyleEnabled = true;
-    public static int pearlIntensity = 65;
-    public static int pearlTint = 26;
-    public static int pearlBlur = 53;
+    public static boolean pearlV4StyleEnabled = false;
+    public static int pearlIntensity = 0;
+    public static int pearlTint = 0;
+    public static int pearlBlur = 0;
     public static boolean m3eDynamicWallpaperColor = false;
     public static boolean wavyLoadingEnabled = true;
     public static boolean wavyLoadingDownloads = true;
     public static boolean wavyMusicSeekBar = true;
-    public static boolean musicAmbientLightEnabled = true;
+    public static boolean musicAmbientLightEnabled = false;
     public static boolean wavyLoadingExtended = true;
     public static int homeChatMosaicGapDp = 4;
     public static int homeChatMosaicOuterRadiusDp = 26;
@@ -170,7 +170,7 @@ public final class LagramConfig {
     public static final int MAIN_TABS_PRESET_EXPANDING = 4;
     public static final int MAIN_TABS_PRESET_M3_EXPRESSIVE = 5;
 
-    public static boolean mainTabsShowContacts = true;
+    public static boolean mainTabsShowContacts = false;
     public static boolean mainTabsShowCalls = false;
     public static boolean mainTabsShowSettings = true;
     public static boolean mainTabsShowMusic = true;
@@ -183,6 +183,21 @@ public final class LagramConfig {
     public static final int CHAT_HEADER_SUBTITLE_FULL = 0;
     public static final int CHAT_HEADER_SUBTITLE_ONLINE_ONLY = 1;
     public static final int CHAT_HEADER_SUBTITLE_HIDDEN = 2;
+    public static int carbonFolderGap = 6;
+    public static int carbonFolderIcon = 18;
+    public static int carbonFolderText = 14;
+    public static int carbonTabIcon = 24;
+    public static int carbonTabHeight = 48;
+    public static int carbonHeader = 0;
+    public static int carbonTitle = 16;
+    public static int carbonSubtitle = 12;
+    public static int carbonAvatar = 38;
+    public static int carbonAvatarShape = 0;
+    public static boolean carbonBold = true;
+    public static boolean carbonRing = false;
+    public static boolean carbonStatusAccent = true;
+    public static boolean carbonVideo = false;
+    public static boolean carbonSearch = false;
     public static int chatHeaderStyle = 1;
     public static boolean chatHeaderUnreadCounter = true;
     public static int chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
@@ -215,10 +230,10 @@ public final class LagramConfig {
     public static boolean chatHeaderOnlineDot = true;
 
     public static boolean mainTabsShowLabels = true;
-    public static int mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
+    public static int mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
     public static boolean mainTabsShowBadge = true;
     public static boolean mainTabsShowBottomFade = true;
-    public static boolean mainTabsSearchOrb = true;
+    public static boolean mainTabsSearchOrb = false;
     public static boolean mainTabsSearchOrbLeft = false;
     public static int mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
     public static boolean mainTabsBarGlass = false;
@@ -227,9 +242,9 @@ public final class LagramConfig {
     public static boolean mainTabsPillAccentTint = false;
     public static int mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
     public static int mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
-    public static boolean mainTabsSettingsAvatar = true;
+    public static boolean mainTabsSettingsAvatar = false;
     public static int mainTabsInnerCornerDp = 7;
-    public static int mainTabsItemGapDp = 4;
+    public static int mainTabsItemGapDp = 3;
     public static int mainTabsBottomMarginDp = 16;
 
     // Top Folder Tabs customization
@@ -377,7 +392,7 @@ public final class LagramConfig {
             return;
         }
         synchronized (LagramConfig.class) {
-            if (loaded || applyingInitialStyle) {
+            if (loaded) {
                 return;
             }
             final SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -385,7 +400,7 @@ public final class LagramConfig {
             // Appearance
             ios27BottomBar = prefs.getBoolean("ios27BottomBar", true);
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
-            homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", true);
+            homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             // Pure Telegram-style Lagram visual baseline: no Material 3 Expressive,
             // no PearlV4 SDF, no ambient light glow, no Monet accent tint, no segmented bars.
             materialExpressiveStyleEnabled = false;
@@ -445,12 +460,12 @@ public final class LagramConfig {
             glassMessagesStyle = clampInt(prefs.getInt("glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC), BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
             messageTickStyle = clampInt(prefs.getInt("messageTickStyle", TICK_STYLE_DEFAULT), TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
             chatEdgeBlur = prefs.getBoolean("chatEdgeBlur", true);
-            folderTabsStyle = prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT);
+            folderTabsStyle = clampInt(prefs.getInt("folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT), 0, FOLDER_TABS_VERTICAL);
             showFolderCounters = prefs.getBoolean("showFolderCounters", true);
             rememberLastFolder = prefs.getBoolean("rememberLastFolder", false);
 
             // Main Bottom Navigation Bar
-            mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", true);
+            mainTabsShowContacts = prefs.getBoolean("mainTabsShowContacts", false);
             mainTabsShowCalls = prefs.getBoolean("mainTabsShowCalls", false);
             mainTabsShowSettings = prefs.getBoolean("mainTabsShowSettings", true);
             mainTabsShowMusic = prefs.getBoolean("mainTabsShowMusic", true);
@@ -459,6 +474,21 @@ public final class LagramConfig {
             mainTabsShowLagram = prefs.getBoolean("mainTabsShowLagram", false);
             mainTabsOrder = sanitizeMainTabsOrder(prefs.getString("mainTabsOrder", MAIN_TABS_ORDER_DEFAULT));
             chatHeaderStyle = Math.max(0, Math.min(1, prefs.getInt("chatHeaderStyle", 1)));
+            carbonFolderGap = clampInt(prefs.getInt("carbonFolderGap", 6), 2, 14);
+            carbonFolderIcon = clampInt(prefs.getInt("carbonFolderIcon", 18), 15, 24);
+            carbonFolderText = clampInt(prefs.getInt("carbonFolderText", 14), 12, 17);
+            carbonTabIcon = clampInt(prefs.getInt("carbonTabIcon", 24), 18, 28);
+            carbonTabHeight = clampInt(prefs.getInt("carbonTabHeight", 48), 42, 54);
+            carbonHeader = clampInt(prefs.getInt("carbonHeader", chatHeaderStyle == 1 ? 0 : 1), 0, 5);
+            carbonTitle = clampInt(prefs.getInt("carbonTitle", 16), 14, 19);
+            carbonSubtitle = clampInt(prefs.getInt("carbonSubtitle", 12), 10, 14);
+            carbonAvatar = clampInt(prefs.getInt("carbonAvatar", 38), 30, 40);
+            carbonAvatarShape = clampInt(prefs.getInt("carbonAvatarShape", 0), 0, 2);
+            carbonBold = prefs.getBoolean("carbonBold", true);
+            carbonRing = prefs.getBoolean("carbonRing", false);
+            carbonStatusAccent = prefs.getBoolean("carbonStatusAccent", true);
+            carbonVideo = prefs.getBoolean("carbonVideo", false);
+            carbonSearch = prefs.getBoolean("carbonSearch", false);
             chatHeaderUnreadCounter = prefs.getBoolean("chatHeaderUnreadCounter", true);
             chatHeaderSubtitleMode = Math.max(0, Math.min(2, prefs.getInt("chatHeaderSubtitleMode", CHAT_HEADER_SUBTITLE_FULL)));
             chatHeaderQuickCall = prefs.getBoolean("chatHeaderQuickCall", false);
@@ -506,36 +536,35 @@ public final class LagramConfig {
             }
             mainTabsShowBadge = prefs.getBoolean("mainTabsShowBadge", true);
             mainTabsShowBottomFade = prefs.getBoolean("mainTabsShowBottomFade", true);
-            mainTabsSearchOrb = prefs.getBoolean("mainTabsSearchOrb", true);
+            mainTabsSearchOrb = prefs.getBoolean("mainTabsSearchOrb", false);
             mainTabsSearchOrbLeft = prefs.getBoolean("mainTabsSearchOrbLeft", false);
             mainTabsWidthMode = clampInt(prefs.getInt("mainTabsWidthMode", MAIN_TABS_WIDTH_AUTO), MAIN_TABS_WIDTH_AUTO, MAIN_TABS_WIDTH_WIDE);
             mainTabsBarGlass = prefs.getBoolean("mainTabsBarGlass", false);
-            mainTabsPillStyle = clampInt(prefs.getInt("mainTabsPillStyle", MAIN_TABS_PILL_M3_EXPRESSIVE), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
+            mainTabsPillStyle = clampInt(prefs.getInt("mainTabsPillStyle", MAIN_TABS_PILL_GLASS), MAIN_TABS_PILL_GLASS, MAIN_TABS_PILL_M3_EXPRESSIVE);
             mainTabsPillGlass = prefs.getBoolean("mainTabsPillGlass", false);
             mainTabsPillAccentTint = prefs.getBoolean("mainTabsPillAccentTint", true);
             mainTabsDockStyle = clampInt(prefs.getInt("mainTabsDockStyle", MAIN_TABS_DOCK_DEFAULT), MAIN_TABS_DOCK_DEFAULT, MAIN_TABS_DOCK_DARK_CAPSULE);
             mainTabsDockPalette = clampInt(prefs.getInt("mainTabsDockPalette", MAIN_TABS_PALETTE_AUTO), MAIN_TABS_PALETTE_AUTO, MAIN_TABS_PALETTE_GRAPHITE);
-            mainTabsSettingsAvatar = prefs.getBoolean("mainTabsSettingsAvatar", true);
+            mainTabsSettingsAvatar = prefs.getBoolean("mainTabsSettingsAvatar", false);
             mainTabsInnerCornerDp = clampInt(prefs.getInt("mainTabsInnerCornerDp", 7), 4, 16);
-            mainTabsItemGapDp = clampInt(prefs.getInt("mainTabsItemGapDp", 4), 2, 10);
+            mainTabsItemGapDp = clampInt(prefs.getInt("mainTabsItemGapDp", 3), 2, 10);
             mainTabsBottomMarginDp = clampInt(prefs.getInt("mainTabsBottomMarginDp", 16), 8, 28);
-            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_M3_EXPRESSIVE), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_M3_EXPRESSIVE);
+            folderTabsIndicator = clampInt(prefs.getInt("folderTabsIndicator", FOLDER_INDICATOR_PILL), FOLDER_INDICATOR_GLASS, FOLDER_INDICATOR_M3_EXPRESSIVE);
             folderTabsContainer = clampInt(prefs.getInt("folderTabsContainer", FOLDER_CONTAINER_TRANSPARENT), FOLDER_CONTAINER_GLASS, FOLDER_CONTAINER_TINTED);
-            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_ACCENT), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
+            folderTabsCounter = clampInt(prefs.getInt("folderTabsCounter", FOLDER_COUNTER_PILL), FOLDER_COUNTER_PILL, FOLDER_COUNTER_OUTLINE);
             folderTabsCompact = prefs.getBoolean("folderTabsCompact", false);
             folderTabsCentered = prefs.getBoolean("folderTabsCentered", false);
             folderTabsGlassEnabled = prefs.getBoolean("folderTabsGlassEnabled", false);
             folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", true);
             folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
             folderTabsPillLength = clampInt(prefs.getInt("folderTabsPillLength", FOLDER_PILL_LENGTH_LONG), FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT);
-            folderTabsPillShape = clampInt(prefs.getInt("folderTabsPillShape", FOLDER_PILL_SHAPE_MORPH), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
+            folderTabsPillShape = clampInt(prefs.getInt("folderTabsPillShape", FOLDER_PILL_SHAPE_CAPSULE), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
             // Override any legacy M3E/Pearl segmented/accent-tint saved flags to clean Telegram-style flat bars.
             mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
-            mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
+            if (mainTabsPillStyle == MAIN_TABS_PILL_M3_EXPRESSIVE) mainTabsPillStyle = MAIN_TABS_PILL_GLASS;
             mainTabsBarGlass = false;
             mainTabsPillGlass = false;
             mainTabsPillAccentTint = false;
-            folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
             folderTabsGlassEnabled = false;
             folderTabsGlassAccentTint = false;
             if (folderTabsIndicator == FOLDER_INDICATOR_M3_EXPRESSIVE || folderTabsIndicator == FOLDER_INDICATOR_GLASS) {
@@ -573,9 +602,6 @@ public final class LagramConfig {
             folderTabsGlassEnabled = false;
             folderTabsGlassAccentTint = false;
             folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
-            if (folderTabsCounter == FOLDER_COUNTER_GLASS || folderTabsCounter == FOLDER_COUNTER_ACCENT) {
-                folderTabsCounter = FOLDER_COUNTER_PILL;
-            }
             folderTabsCounterHarmony = clampInt(prefs.getInt("folderTabsCounterHarmony", FOLDER_HARMONY_DEEP), FOLDER_HARMONY_DEEP, FOLDER_HARMONY_ANALOG);
             prefs.getBoolean("folderTabsIdleCounterAccent", false);
             folderTabsIdleCounterAccent = false;
@@ -644,19 +670,32 @@ public final class LagramConfig {
             allowScreenshots = prefs.getBoolean("allowScreenshots", false);
             bypassNoForwards = prefs.getBoolean("bypassNoForwards", false);
 
-            // Run once after preference loading so existing installations receive the
-            // complete composition, instead of retaining an incompatible legacy dock.
-            if (!migPrefs.getBoolean("pearl_reference_layout_v2", false)) {
-                applyingInitialStyle = true;
-                try {
-                    applyPearlReferenceLayout();
-                    migPrefs.edit().putBoolean("pearl_reference_layout_v2", true).apply();
-                } finally {
-                    applyingInitialStyle = false;
-                }
-            }
             loaded = true;
         }
+    }
+
+    /** Commit only the active editor, then publish a coherent snapshot. */
+    public static synchronized void saveCarbonSettings(android.os.Bundle changes) {
+        SharedPreferences.Editor editor = ApplicationLoader.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit();
+        for (String key : changes.keySet()) {
+            Object value = changes.get(key);
+            if (value instanceof Integer) editor.putInt(key, (Integer) value);
+            else if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+            else if (value instanceof String) editor.putString(key, (String) value);
+        }
+        editor.apply();
+        loaded = false;
+        ensureLoaded();
+    }
+
+    public static String carbonFoldersKey(int account) {
+        return "carbonFolders_" + UserConfig.getInstance(account).getClientUserId();
+    }
+
+    public static String carbonFolders(int account) {
+        return ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(carbonFoldersKey(account), "");
     }
 
     private static void saveBoolean(String key, boolean value) {
@@ -1733,7 +1772,7 @@ public final class LagramConfig {
     /** Clean non-segmented Telegram capsule folders without M3E or Glass. */
     public static int effectiveFolderIndicator() {
         ensureLoaded();
-        if (folderTabsIndicator == FOLDER_INDICATOR_LINE
+        if (folderTabsIndicator == FOLDER_INDICATOR_OUTLINE || folderTabsIndicator == FOLDER_INDICATOR_LINE
                 || folderTabsIndicator == FOLDER_INDICATOR_DOT
                 || folderTabsIndicator == FOLDER_INDICATOR_TEXT) {
             return folderTabsIndicator;
@@ -2601,6 +2640,21 @@ public final class LagramConfig {
             obj.put("mainTabsShowSaved", mainTabsShowSaved);
             obj.put("mainTabsShowLagram", mainTabsShowLagram);
             obj.put("mainTabsOrder", mainTabsOrder);
+            obj.put("carbonFolderGap", carbonFolderGap);
+            obj.put("carbonFolderIcon", carbonFolderIcon);
+            obj.put("carbonFolderText", carbonFolderText);
+            obj.put("carbonTabIcon", carbonTabIcon);
+            obj.put("carbonTabHeight", carbonTabHeight);
+            obj.put("carbonHeader", carbonHeader);
+            obj.put("carbonTitle", carbonTitle);
+            obj.put("carbonSubtitle", carbonSubtitle);
+            obj.put("carbonAvatar", carbonAvatar);
+            obj.put("carbonAvatarShape", carbonAvatarShape);
+            obj.put("carbonBold", carbonBold);
+            obj.put("carbonRing", carbonRing);
+            obj.put("carbonStatusAccent", carbonStatusAccent);
+            obj.put("carbonVideo", carbonVideo);
+            obj.put("carbonSearch", carbonSearch);
             obj.put("chatHeaderStyle", chatHeaderStyle);
             obj.put("chatHeaderUnreadCounter", chatHeaderUnreadCounter);
             obj.put("chatHeaderSubtitleMode", chatHeaderSubtitleMode);
@@ -2922,7 +2976,7 @@ public final class LagramConfig {
             if (obj.has("glassMessagesStyle")) applied += importInt(obj, editor, "glassMessagesStyle", BUBBLE_GLASS_STYLE_CLASSIC, BUBBLE_GLASS_STYLE_IOS27_WALLPAPER);
             if (obj.has("messageTickStyle")) applied += importInt(obj, editor, "messageTickStyle", TICK_STYLE_DEFAULT, TICK_STYLE_CRYSTAL);
             if (obj.has("chatEdgeBlur")) applied += importBool(obj, editor, "chatEdgeBlur");
-            if (obj.has("folderTabsStyle")) applied += importInt(obj, editor, "folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_TEXT_ONLY);
+            if (obj.has("folderTabsStyle")) applied += importInt(obj, editor, "folderTabsStyle", FOLDER_TABS_ICON_AND_TEXT, FOLDER_TABS_VERTICAL);
             if (obj.has("showFolderCounters")) applied += importBool(obj, editor, "showFolderCounters");
             if (obj.has("rememberLastFolder")) applied += importBool(obj, editor, "rememberLastFolder");
             if (obj.has("mainTabsShowContacts")) applied += importBool(obj, editor, "mainTabsShowContacts");
@@ -2933,6 +2987,21 @@ public final class LagramConfig {
             if (obj.has("mainTabsShowSaved")) applied += importBool(obj, editor, "mainTabsShowSaved");
             if (obj.has("mainTabsShowLagram")) applied += importBool(obj, editor, "mainTabsShowLagram");
             if (obj.has("mainTabsOrder")) applied += importString(obj, editor, "mainTabsOrder");
+            if (obj.has("carbonFolderGap")) applied += importInt(obj, editor, "carbonFolderGap", 2, 14);
+            if (obj.has("carbonFolderIcon")) applied += importInt(obj, editor, "carbonFolderIcon", 15, 24);
+            if (obj.has("carbonFolderText")) applied += importInt(obj, editor, "carbonFolderText", 12, 17);
+            if (obj.has("carbonTabIcon")) applied += importInt(obj, editor, "carbonTabIcon", 18, 28);
+            if (obj.has("carbonTabHeight")) applied += importInt(obj, editor, "carbonTabHeight", 42, 54);
+            if (obj.has("carbonHeader")) applied += importInt(obj, editor, "carbonHeader", 0, 5);
+            if (obj.has("carbonTitle")) applied += importInt(obj, editor, "carbonTitle", 14, 19);
+            if (obj.has("carbonSubtitle")) applied += importInt(obj, editor, "carbonSubtitle", 10, 14);
+            if (obj.has("carbonAvatar")) applied += importInt(obj, editor, "carbonAvatar", 30, 40);
+            if (obj.has("carbonAvatarShape")) applied += importInt(obj, editor, "carbonAvatarShape", 0, 2);
+            if (obj.has("carbonBold")) applied += importBool(obj, editor, "carbonBold");
+            if (obj.has("carbonRing")) applied += importBool(obj, editor, "carbonRing");
+            if (obj.has("carbonStatusAccent")) applied += importBool(obj, editor, "carbonStatusAccent");
+            if (obj.has("carbonVideo")) applied += importBool(obj, editor, "carbonVideo");
+            if (obj.has("carbonSearch")) applied += importBool(obj, editor, "carbonSearch");
             if (obj.has("chatHeaderStyle")) applied += importInt(obj, editor, "chatHeaderStyle", 0, 1);
             if (obj.has("chatHeaderUnreadCounter")) applied += importBool(obj, editor, "chatHeaderUnreadCounter");
             if (obj.has("chatHeaderSubtitleMode")) applied += importInt(obj, editor, "chatHeaderSubtitleMode", 0, 2);
@@ -3069,6 +3138,21 @@ public final class LagramConfig {
     }
 
     private static void resetFieldsToDefaults() {
+        carbonFolderGap = 6;
+        carbonFolderIcon = 18;
+        carbonFolderText = 14;
+        carbonTabIcon = 24;
+        carbonTabHeight = 48;
+        carbonHeader = 0;
+        carbonTitle = 16;
+        carbonSubtitle = 12;
+        carbonAvatar = 38;
+        carbonAvatarShape = 0;
+        carbonBold = true;
+        carbonRing = false;
+        carbonStatusAccent = true;
+        carbonVideo = false;
+        carbonSearch = false;
         chatHeaderStyle = 1;
         chatHeaderUnreadCounter = true;
         chatHeaderSubtitleMode = CHAT_HEADER_SUBTITLE_FULL;
@@ -3076,7 +3160,7 @@ public final class LagramConfig {
         chatHeaderOnlineDot = true;
         ios27BottomBar = true;
         amoledSettingsBackdrop = true;
-        homeChatMosaicEnabled = true;
+        homeChatMosaicEnabled = false;
         materialExpressiveStyleEnabled = false;
         pearlV4StyleEnabled = false;
         pearlIntensity = 0;
@@ -3128,7 +3212,7 @@ public final class LagramConfig {
         folderTabsStyle = FOLDER_TABS_ICON_AND_TEXT;
         showFolderCounters = true;
         rememberLastFolder = false;
-        mainTabsShowContacts = true;
+        mainTabsShowContacts = false;
         mainTabsShowCalls = false;
         mainTabsShowSettings = true;
         mainTabsShowMusic = true;
@@ -3139,10 +3223,10 @@ public final class LagramConfig {
         cachedMainTabsOrderSource = null;
         cachedMainTabsOrderList = null;
         mainTabsShowLabels = true;
-        mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
+        mainTabsLabelMode = MAIN_TABS_LABEL_ACTIVE_ONLY;
         mainTabsShowBadge = true;
         mainTabsShowBottomFade = true;
-        mainTabsSearchOrb = true;
+        mainTabsSearchOrb = false;
         mainTabsSearchOrbLeft = false;
         mainTabsWidthMode = MAIN_TABS_WIDTH_AUTO;
         mainTabsBarGlass = false;
@@ -3151,9 +3235,9 @@ public final class LagramConfig {
         mainTabsPillAccentTint = false;
         mainTabsDockStyle = MAIN_TABS_DOCK_DEFAULT;
         mainTabsDockPalette = MAIN_TABS_PALETTE_AUTO;
-        mainTabsSettingsAvatar = true;
+        mainTabsSettingsAvatar = false;
         mainTabsInnerCornerDp = 7;
-        mainTabsItemGapDp = 4;
+        mainTabsItemGapDp = 3;
         mainTabsBottomMarginDp = 16;
         folderTabsIndicator = FOLDER_INDICATOR_PILL;
         folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
@@ -3247,7 +3331,6 @@ public final class LagramConfig {
         standardDockLabelMode = MAIN_TABS_LABEL_ALWAYS;
         loaded = false;
         ensureLoaded();
-        applyPearlReferenceLayout();
     }
 
     public static CharSequence withNewBadge(CharSequence title) {

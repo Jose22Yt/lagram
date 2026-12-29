@@ -7747,15 +7747,18 @@ public class Theme {
         if (dialogs_namePaint == null) {
             Resources resources = context.getResources();
 
+            final Typeface dialogTitleTypeface = SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? AndroidUtilities.bold()
+                    : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD);
             dialogs_namePaint = new TextPaint[2];
             dialogs_nameEncryptedPaint = new TextPaint[2];
             dialogs_messagePaint = new TextPaint[2];
             dialogs_messagePrintingPaint = new TextPaint[2];
             for (int a = 0; a < 2; a++) {
                 dialogs_namePaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
-                dialogs_namePaint[a].setTypeface(AndroidUtilities.bold());
+                dialogs_namePaint[a].setTypeface(dialogTitleTypeface);
                 dialogs_nameEncryptedPaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
-                dialogs_nameEncryptedPaint[a].setTypeface(AndroidUtilities.bold());
+                dialogs_nameEncryptedPaint[a].setTypeface(dialogTitleTypeface);
                 dialogs_messagePaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
                 dialogs_messagePrintingPaint[a] = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
             }

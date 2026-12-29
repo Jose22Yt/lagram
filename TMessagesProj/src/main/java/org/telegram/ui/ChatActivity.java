@@ -4500,9 +4500,12 @@ public class ChatActivity extends BaseFragment implements
             if (currentUser != null && !UserObject.isUserSelf(currentUser) && !currentUser.bot
                     && !UserObject.isReplyUser(currentUser) && !UserObject.isDeleted(currentUser)
                     && !UserObject.isAnonymous(currentUser)) {
-                lagramQuickCallItem = menu.addItem(call, R.drawable.msg_calls);
-                lagramQuickCallItem.setContentDescription(LocaleController.getString(R.string.Call));
-                lagramQuickCallItem.setVisibility(org.telegram.messenger.LagramConfig.chatHeaderQuickCall ? View.VISIBLE : View.GONE);
+                lagramPeerCanCall = true;
+            }
+            if (lagramPeerCanCall || searchIconItem != null) {
+                lagramQuickCallItem = menu.addItem(-8137, R.drawable.msg_calls);
+                lagramQuickCallItem.setVisibility(View.GONE);
+                lagramQuickCallItem.setOnClickListener(v -> actionBar.createMenu().onItemClick(lagramShortcutId));
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
@@ -13764,6 +13767,8 @@ public class ChatActivity extends BaseFragment implements
     private boolean lagramHeaderApplied;
     private boolean lagramHeaderLastQuickCall;
     private ActionBarMenuItem lagramQuickCallItem;
+    private boolean lagramPeerCanCall;
+    private int lagramShortcutId;
 
     private void applyLagramChatHeader() {
         if (actionBar == null || avatarContainer == null || headerItem == null
@@ -13771,8 +13776,17 @@ public class ChatActivity extends BaseFragment implements
         org.telegram.messenger.LagramConfig.ensureLoaded();
         boolean enabled = org.telegram.messenger.LagramConfig.chatHeaderStyle == 1
                 && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
-        boolean showQuickCall = lagramQuickCallItem != null && org.telegram.messenger.LagramConfig.chatHeaderQuickCall
+        boolean canCall = lagramPeerCanCall && userInfo != null && userInfo.phone_calls_available;
+        boolean quickSearch = org.telegram.messenger.LagramConfig.carbonSearch && searchIconItem != null;
+        boolean videoShortcut = org.telegram.messenger.LagramConfig.carbonVideo && canCall && userInfo.video_calls_available;
+        lagramShortcutId = quickSearch ? search : videoShortcut ? video_call : call;
+        boolean showQuickCall = lagramQuickCallItem != null
+                && (quickSearch || videoShortcut || canCall && org.telegram.messenger.LagramConfig.chatHeaderQuickCall)
                 && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
+        if (showQuickCall) {
+            lagramQuickCallItem.setIcon(quickSearch ? R.drawable.msg_search : videoShortcut ? R.drawable.msg_videocall : R.drawable.msg_calls);
+            lagramQuickCallItem.setContentDescription(LocaleController.getString(quickSearch ? R.string.Search : videoShortcut ? R.string.VideoCall : R.string.Call));
+        }
         boolean layoutChanged = !lagramHeaderApplied
                 || lagramSeparatedChatHeader != enabled
                 || lagramHeaderLastQuickCall != showQuickCall;
@@ -13783,18 +13797,19 @@ public class ChatActivity extends BaseFragment implements
                 lagramQuickCallItem.setVisibility(showQuickCall ? View.VISIBLE : View.GONE);
             }
             lagramSeparatedChatHeader = enabled;
-            avatarContainer.setSeparatedAvatar(enabled, headerItem, enabled && showQuickCall);
+
             updateTopicsPanelItem();
             headerItem.getIconView().setVisibility(enabled ? View.GONE : View.VISIBLE);
             actionBar.createMenu().setCompactChatHeaderItem(enabled ? headerItem : null, enabled && showQuickCall ? lagramQuickCallItem : null);
         }
+        avatarContainer.setSeparatedAvatar(enabled, headerItem, enabled && showQuickCall);
         avatarContainer.applyLagramHeaderSettings();
         updateLagramChatHeaderCounter();
     }
 
     private void updateLagramChatHeaderCounter() {
         if (actionBar == null) return;
-        int count = lagramSeparatedChatHeader && org.telegram.messenger.LagramConfig.chatHeaderUnreadCounter
+        int count = lagramHeaderApplied && !inBubbleMode && !isInPreviewMode() && org.telegram.messenger.LagramConfig.chatHeaderUnreadCounter
                 ? org.telegram.ui.lagram.LagramChatHeaderCounter.get(currentAccount, dialogFolderId, dialogFilterId) : 0;
         actionBar.setSeparatedChatHeader(lagramSeparatedChatHeader, count);
     }
@@ -19811,7 +19826,8 @@ public class ChatActivity extends BaseFragment implements
                 }*/ else {
                     showSearchAsIcon = false;
                 }
-                if (showSearchAsIcon || showAudioCallAsIcon || UserObject.isBotForumWithEditableTopics(currentUser)) {
+                if (lagramHeaderLastQuickCall) showSearchAsIcon = false;
+                if (showSearchAsIcon || showAudioCallAsIcon || lagramHeaderLastQuickCall || UserObject.isBotForumWithEditableTopics(currentUser)) {
                     if (avatarContainer != null && avatarContainer.getLayoutParams() != null) {
                         // a saved chat has no menu button, but may have the sidebar's button next to the search
                         final boolean oneIcon = chatMode == MODE_SAVED && (topicsPanelItem == null || topicsPanelItem.getVisibility() != View.VISIBLE);
@@ -19838,7 +19854,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (!actionBar.isSearchFieldVisible() && audioCallIconItem != null) {
-                    audioCallIconItem.setVisibility((showAudioCallAsIcon && !showSearchAsIcon) ? View.VISIBLE : View.GONE);
+                    audioCallIconItem.setVisibility((!lagramHeaderLastQuickCall && showAudioCallAsIcon && !showSearchAsIcon) ? View.VISIBLE : View.GONE);
                 }
                 if (headerItem != null) {
                     TLRPC.UserFull userInfo = getCurrentUserInfo();
@@ -25612,6 +25628,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (headerItem != null) {
                     showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
+                    applyLagramChatHeader();
                     if (userInfo.phone_calls_available) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {

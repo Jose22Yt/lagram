@@ -175,6 +175,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         lagramPillGlass = pillGlass;
         lagramPillAccentTint = pillAccentTint;
         lagramDense = dense;
+        setAttachScale(attachScale);
 
         if (labelMode == LagramConfig.MAIN_TABS_LABEL_ICONS_ONLY) {
             if (textView.getVisibility() != GONE) {
@@ -186,7 +187,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             }
             if (labelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
                 textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                textView.setEllipsize(null);
+                textView.setEllipsize(TextUtils.TruncateAt.END);
             } else {
                 textView.setGravity(Gravity.CENTER);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
@@ -260,10 +261,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             lastIconCenterY = centerY;
         } else if (lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             final float sel = isSelectedAnimator.getFloatValue();
-            final float iconSize = dp(lagramDense ? 19 : 21);
+            final float iconSize = dp(Math.min(lagramDense ? 21 : 28, LagramConfig.carbonTabIcon));
             final float gap = dp(lagramDense ? 5 : 6.5f);
             final float textSizeDp = lagramDense ? 11.5f : 12.5f;
-            final float textW = measureActiveHorizontalTextWidth(textSizeDp);
+            final float textW = Math.min(measureActiveHorizontalTextWidth(textSizeDp), Math.max(0, vw-iconSize-gap-dp(10)));
             final float rowW = iconSize + gap + textW;
 
             final float selectedIconCenterX = (vw - rowW) / 2f + iconSize / 2f;
@@ -374,9 +375,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             }
         } else if (isTelegramDefault && pillStyle != LagramConfig.MAIN_TABS_PILL_SOLID) {
             fillPaint.setShader(null);
-            fillPaint.setColor(LagramGraphite.selected(isDark));
+            if (pillStyle == LagramConfig.MAIN_TABS_PILL_TEXT) return;
+            boolean outline = pillStyle == LagramConfig.MAIN_TABS_PILL_OUTLINE;
+            float inset = outline ? dp(1) : pillStyle == LagramConfig.MAIN_TABS_PILL_CHIP ? dp(3) : 0;
+            fillPaint.setColor(LagramGraphite.accent(provider));
+            fillPaint.setStyle(outline ? Paint.Style.STROKE : Paint.Style.FILL);
+            if (outline) fillPaint.setStrokeWidth(dp(1.5f));
             fillPaint.setAlpha(Math.round(255f * a));
-            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            canvas.drawRoundRect(rect.left+inset, rect.top+inset, rect.right-inset, rect.bottom-inset, radius, radius, fillPaint);
+            fillPaint.setStyle(Paint.Style.FILL);
             fillPaint.setAlpha(255);
             return;
         } else if (isTelegramDefault) {
@@ -385,7 +392,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final int resolvedAccent = !material && accentColor != 0 ? accentColor : m3.m3Accent(isDark);
         if (pillStyle == LagramConfig.MAIN_TABS_PILL_SOLID) {
             fillPaint.setShader(null);
-            fillPaint.setColor(isTelegramDefault ? LagramGraphite.selected(isDark) : m3.m3Accent(isDark));
+            fillPaint.setColor(isTelegramDefault ? LagramGraphite.accent(provider) : m3.m3Accent(isDark));
             fillPaint.setAlpha(Math.round(255f * a));
             canvas.drawRoundRect(rect, radius, radius, fillPaint);
             fillPaint.setAlpha(255);
@@ -637,8 +644,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             }
         } else if (clampedSel > 0f && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(clampedSel);
-            final float pillInset = lagramCustomStyle ? dpf2(2.5f) : 0f;
+            final float pillInset = lagramCustomStyle ? dpf2(LagramConfig.mainTabsItemGapDp * .5f) : 0f;
             tmpRectF.set(pillInset, pillInset, Math.max(pillInset + 1f, viewWidth - pillInset), Math.max(pillInset + 1f, getHeight() - pillInset));
+            if (lagramCustomStyle) {
+                float vertical = Math.max(0, (getHeight() - dp(LagramConfig.carbonTabHeight)) * .5f);
+                tmpRectF.top = vertical;
+                tmpRectF.bottom = getHeight() - vertical;
+            }
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             final float s = lerp(0.82f, 1f, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
             canvas.save();
@@ -665,7 +677,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             } else {
                 final boolean isDarkTab = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 if (LagramGraphite.enabled()) {
-                    paintCounterBackground.setColor(Theme.multAlpha(LagramGraphite.selected(isDarkTab), alpha));
+                    paintCounterBackground.setColor(Theme.multAlpha(LagramGraphite.accent(null), alpha));
                     canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
                 } else if (LagramConfig.isMaterialExpressiveEnabled()) {
                     paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
@@ -856,10 +868,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             }
             colorText = color;
         } else if (LagramGraphite.enabled() && lagramCustomStyle
-                && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_SOLID
-                && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_TEXT) {
+                && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_SOLID) {
             boolean dark = LagramGraphite.dark(resourcesProvider);
-            color = ColorUtils.blendARGB(LagramGraphite.secondary(dark), LagramGraphite.ink(dark), sel);
+            int active = LagramGraphite.accent(resourcesProvider);
+            if (lagramPillStyle != LagramConfig.MAIN_TABS_PILL_TEXT && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_OUTLINE)
+                active = LagramGraphite.onAccent(active);
+            color = ColorUtils.blendARGB(LagramGraphite.secondary(dark), active, sel);
             colorText = color;
         } else if (lagramCustomStyle && LagramConfig.isPearlV4DefaultStyle()
                 && lagramPillStyle != LagramConfig.MAIN_TABS_PILL_TEXT) {
@@ -894,7 +908,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                     ? resourcesProvider.isDark()
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.isCurrentThemeDarkSafe();
             final int activeInk = LagramGraphite.enabled()
-                    ? LagramGraphite.ink(isDark)
+                    ? LagramGraphite.onAccent(LagramGraphite.accent(null))
                     : org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.onM3Accent(isDark);
             color = ColorUtils.blendARGB(colorDefault, activeInk, sel);
             colorText = ColorUtils.blendARGB(colorDefault, activeInk, sel);
@@ -1289,8 +1303,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setAttachScale(float scale) {
         textView.setScaleX(scale);
         textView.setScaleY(scale);
-        imageView.setScaleX(scale);
-        imageView.setScaleY(scale);
+        float iconScale = scale * (lagramCustomStyle ? LagramConfig.carbonTabIcon / 24f : 1f);
+        imageView.setScaleX(iconScale);
+        imageView.setScaleY(iconScale);
         if (backupImageView != null) {
             backupImageView.setScaleX(scale);
             backupImageView.setScaleY(scale);
@@ -1306,6 +1321,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec);
         } else {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+        if (lagramCustomStyle && lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
+            int maxLabel = Math.max(0, getMeasuredWidth() - dp(Math.min(lagramDense ? 21 : 28, LagramConfig.carbonTabIcon) + 17));
+            if (textView.getMeasuredWidth() > maxLabel)
+                textView.measure(MeasureSpec.makeMeasureSpec(maxLabel, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(textView.getMeasuredHeight(), MeasureSpec.EXACTLY));
         }
     }
 

@@ -2402,7 +2402,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private int separatedChatHeaderUnread = -1;
 
     public void setSeparatedChatHeader(boolean enabled, int unreadChats) {
-        unreadChats = enabled ? Math.max(0, unreadChats) : 0;
+        unreadChats = Math.max(0, unreadChats);
         if (separatedChatHeader == enabled && separatedChatHeaderUnread == unreadChats) return;
         separatedChatHeader = enabled;
         separatedChatHeaderUnread = unreadChats;
@@ -2436,7 +2436,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private int chatHeaderBackExtraWidth() {
-        return separatedChatHeader && !isSearchFieldVisible && !actionModeVisible ? chatHeaderBadge.getExtraWidth() : 0;
+        return !isSearchFieldVisible && !actionModeVisible ? chatHeaderBadge.getExtraWidth() : 0;
     }
 
     private int getMaxAvatarContainerInnerWidth() {
@@ -2621,8 +2621,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         left = org.telegram.ui.lagram.LagramChatHeaderLayout.centeredPillLeft(getWidth(), leftDefault, rightOffset, width, expandFactor);
                         right = left + width;
                     } else {
-                        final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, expandFactor);
-                        left = (rightDefault + leftDefault - width) / 2;
+                        int style = org.telegram.messenger.LagramConfig.carbonHeader;
+                        final int width = style == 1 ? widthDefault : lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, expandFactor);
+                        left = style == 5 ? (rightDefault + leftDefault - width) / 2 : leftDefault;
                         right = left + width;
                     }
 
@@ -2637,7 +2638,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     right = rightDefault;
                 }
 
-                glassDrawable.setBounds(left, t, right, b);
+                int inset = chatAvatarContainer != null && org.telegram.messenger.LagramConfig.carbonHeader == 3 ? dp(2) : 0;
+                glassDrawable.setBounds(left, t + inset, right, b - inset);
                 if (!doNotDrawCenterGlass) {
                     pillMotion.draw(canvas, glassDrawable);
                 }

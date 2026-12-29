@@ -178,8 +178,12 @@ public class LagramTelegramGlassTest {
         pill.setBounds(0, 0, 180, 60);
         try {
             for (boolean dark : new boolean[]{true, false, true}) {
-                int surface = dark ? 0xFF37383A : 0xFFE6E7E9;
-                int ink = dark ? 0xFFE6E7E9 : 0xFF37383A;
+                int surface = dark ? 0xFF202020 : 0xFFF7F7F7;
+                assertEquals(surface, LagramGraphite.surface(dark));
+                for (int accent : new int[]{Color.RED, Color.BLUE, Color.YELLOW, Color.WHITE, Color.BLACK, 0xff70bcff}) {
+                    assertTrue(ColorUtils.calculateContrast(LagramGraphite.onAccent(accent), accent) >= 4.5);
+                }
+                int ink = dark ? 0xFFF7F7F7 : 0xFF171717;
                 assertEquals(ink, LagramGraphite.ink(dark));
                 assertTrue(ColorUtils.calculateContrast(ink, surface) >= 4.5);
                 assertTrue(ColorUtils.calculateContrast(ink, LagramGraphite.selected(dark)) >= 4.5);

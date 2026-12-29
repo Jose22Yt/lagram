@@ -1577,7 +1577,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private void checkUi_tabsPosition() {
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
-        final int normalY = -(updateLayoutHeight);
+        final int normalY = -updateLayoutHeight - dp(org.telegram.messenger.LagramConfig.mainTabsBottomMarginDp - DialogsActivity.MAIN_TABS_MARGIN);
         final int hiddenY = normalY + dp(40);
 
         final float factor = animatorTabsVisible.getFloatValue();
@@ -1822,6 +1822,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 ^ (org.telegram.messenger.LagramConfig.mainTabsDockPalette * 257)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsSettingsAvatar ? 521 : 0)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsInnerCornerDp * 709)
+                ^ (org.telegram.messenger.LagramConfig.carbonTabHeight * 193)
+                ^ (org.telegram.messenger.LagramConfig.carbonTabIcon * 211)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsItemGapDp * 911)
                 ^ (org.telegram.messenger.LagramConfig.mainTabsBottomMarginDp * 1031)
                 ^ (org.telegram.messenger.LagramConfig.homeChatMosaicSideMarginDp * 1151);
@@ -1864,8 +1866,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (tabs[INDEX_SETTINGS] != null) {
             tabs[INDEX_SETTINGS].setLagramSettingsAvatarMode(
-                    org.telegram.messenger.LagramConfig.mainTabsSettingsAvatar
-                            && org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive(),
+                    org.telegram.messenger.LagramConfig.mainTabsSettingsAvatar,
                     currentAccount
             );
         }
@@ -1881,6 +1882,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         blur3_updateFragmentsGlass();
         tabsView.applyLagramConfig(labelMode, widthMode, pillStyle, pillGlass, pillAccentTint, showSearchOrb);
         tabsView.setMaxWidth(MainTabsLayout.getLagramMaxWidth(visibleCount, labelMode, widthMode, showSearchOrb));
+        if (updateLayoutWrapper != null) checkUi_tabsPosition();
         tabsView.requestLayout();
         if (tabsDockRow != null) {
             tabsDockRow.requestLayout();

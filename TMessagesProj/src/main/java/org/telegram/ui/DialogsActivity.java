@@ -2988,8 +2988,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             BirthdayController.getInstance(currentAccount).check();
         }, 450);
-        additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
-        additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
+        updateCarbonBottomInset();
 
         return true;
     }
@@ -3912,8 +3911,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 }
                             })
                             .addIf(getMessagesController().getDialogFilters().size() > 1, R.drawable.tabs_reorder, LocaleController.getString(R.string.FilterReorder), () -> {
-                                filterTabsView.setIsEditing(true);
-                                showDoneItem(true);
+                                presentFragment(new org.telegram.ui.lagram.LagramFolderBarActivity(1));
                             })
                             .add(R.drawable.msg_edit, defaultTab ? LocaleController.getString(R.string.FilterEditAll) : LocaleController.getString(R.string.FilterEdit), () -> {
                                 presentFragment(defaultTab ? new FiltersSetupActivity() : new FilterCreateActivity(dialogFilter));
@@ -6945,8 +6943,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         int index = filterTabsView.getTabsCount() - 1;
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
-        for (int i = 0; i < filters.size(); ++i) {
-            if (filters.get(i).id == fid) {
+        for (int i = 0; i < filterTabsView.getTabsCount(); ++i) {
+            int original = filterTabsView.getTab(i).id;
+            if (original < filters.size() && filters.get(original).id == fid) {
                 index = i;
                 break;
             }
@@ -7056,7 +7055,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 filterTabsView.removeTabs();
                 LagramConfig.ensureLoaded();
-                filterTabsView.addLagramFolders(filters);
+                filterTabsView.addLagramFolders(filters, currentAccount);
                 filterTabsView.applyLagramContainerStyle();
                 if (stableId >= 0) {
                     if (selectWithStableId) {
@@ -7072,6 +7071,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (filterTabsView.getStableId(viewPages[0].selectedType) != stableId) {
                         updateCurrentTab = true;
                         viewPages[0].selectedType = id;
+                    }
+                }
+                if (filterTabsView.getTabsCount() > 0 && (!filterTabsView.hasTab(viewPages[0].selectedType)
+                        || filterTabsView.isLocked(viewPages[0].selectedType))) {
+                    for (int pos=0; pos<filterTabsView.getTabsCount(); pos++) {
+                        int tabId = filterTabsView.getTab(pos).id;
+                        if (filterTabsView.isLocked(tabId)) continue;
+                        filterTabsView.selectTabWithStableId(filterTabsView.getStableId(tabId));
+                        viewPages[0].selectedType = tabId;
+                        updateCurrentTab = true;
+                        break;
                     }
                 }
                 for (int a = 0; a < viewPages.length; a++) {
@@ -7255,6 +7265,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         listViews.moved();
     }
 
+    private void updateCarbonBottomInset() {
+        LagramConfig.ensureLoaded();
+        additionNavigationBarHeight = hasMainTabs ? dp(MAIN_TABS_HEIGHT + MAIN_TABS_MARGIN + LagramConfig.mainTabsBottomMarginDp) : 0;
+        additionFloatingButtonOffset = hasMainTabs ? dp(MAIN_TABS_HEIGHT + LagramConfig.mainTabsBottomMarginDp) : 0;
+    }
+
     private int lastLagramFolderConfigHash = Integer.MIN_VALUE;
     private int lastLagramHomeMosaicHash = Integer.MIN_VALUE;
     private Runnable delayedEmojiStickersCheckRunnable;
@@ -7262,10 +7278,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        updateCarbonBottomInset();
         refreshLagramSearchBarMode();
         if (filterTabsView != null) {
             LagramConfig.ensureLoaded();
-            final int fHash = (LagramConfig.folderTabsStyle & 7)
+            int fHash = (LagramConfig.folderTabsStyle & 7)
                     | ((LagramConfig.effectiveFolderIndicator() & 7) << 3)
                     | ((LagramConfig.folderTabsContainer & 7) << 6)
                     | ((LagramConfig.folderTabsCounter & 7) << 9)
@@ -7281,6 +7298,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     | (LagramConfig.folderTabsIdleCounterAccent ? (1 << 24) : 0)
                     | (LagramConfig.isMaterialExpressiveEnabled() ? (1 << 25) : 0)
                     | (LagramConfig.isPearlV4DefaultStyle() ? (1 << 26) : 0);
+            fHash = java.util.Objects.hash(fHash, LagramConfig.carbonFolders(currentAccount),
+                    LagramConfig.carbonFolderGap, LagramConfig.carbonFolderIcon, LagramConfig.carbonFolderText);
             if (lastLagramFolderConfigHash != Integer.MIN_VALUE && lastLagramFolderConfigHash != fHash) {
                 updateFilterTabs(true, false);
             } else {
@@ -14629,7 +14648,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || lagramBootPendingPositions) {
             lagramBootPendingPositions = false;
             final int additionalList = dp(48);
-            final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
+            final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(LagramConfig.mainTabsBottomMarginDp);
             final int mainTabTop = mainTabBottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);
 
             final int actionBarHeight = actionBar.getMeasuredHeight()

@@ -29,40 +29,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
     private static final int ID_NAV_HOME_MOSAIC = 106;
-    private static final int ID_PEARL_LAYOUT = 110;
-    private static final int ID_DYNAMIC_WALLPAPER = 112;
-    private boolean pearlChanged;
-    private boolean previewSelectedLeft;
-    private float previewProgress;
-    private android.animation.ValueAnimator previewAnimator;
-    private View pearlPreview;
-
-    private void tunePearl(int intensity, int tint, int blur) {
-        LagramConfig.setPearlAmbient(intensity, tint, blur);
-        pearlChanged = true;
-        if (pearlPreview != null) pearlPreview.invalidate();
-        if (listView != null) {
-            listView.invalidateViews();
-            listView.invalidate();
-        }
-        if (simpleActionBar != null) simpleActionBar.invalidate();
-    }
-
-    @Override
-    public void onPause() {
-        super.onPause();
-        if (previewAnimator != null) {
-            previewAnimator.cancel();
-            previewAnimator = null;
-            previewProgress = previewSelectedLeft ? 1f : 0f;
-        }
-        if (pearlChanged) {
-            pearlChanged = false;
-            LagramConfig.savePearlAmbient();
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-        }
-    }
-
     private static final int ID_TABS_PRESET = 60;
     private static final int ID_TABS_SHOW_LABELS = 61;
     private static final int ID_TABS_SHOW_BADGE = 62;
@@ -125,80 +91,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     public View createView(Context context) {
         LagramConfig.ensureLoaded();
-        if (subPage == SUB_HOME && LagramConfig.isPearlV4DefaultStyle()) {
-            pearlPreview = new View(context) {
-                private final android.graphics.RectF bounds = new android.graphics.RectF();
-                private final android.graphics.Path path = new android.graphics.Path();
-                private final float[] radii = new float[8];
-                private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                private final android.graphics.Paint label = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                private final android.graphics.Paint caption = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-                @Override
-                protected void onDetachedFromWindow() {
-                    if (previewAnimator != null) {
-                        previewAnimator.cancel();
-                        previewAnimator = null;
-                        previewProgress = previewSelectedLeft ? 1f : 0f;
-                    }
-                    super.onDetachedFromWindow();
-                }
-
-                @Override
-                protected void onDraw(android.graphics.Canvas canvas) {
-                    boolean dark = getResourceProvider() != null ? getResourceProvider().isDark() : org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
-                    int padH = org.telegram.messenger.AndroidUtilities.dp(14);
-                    int capH = org.telegram.messenger.AndroidUtilities.dp(14);
-                    int padB = org.telegram.messenger.AndroidUtilities.dp(10);
-                    float topY = capH + org.telegram.messenger.AndroidUtilities.dp(4);
-                    float botY = getHeight() - padB;
-                    float half = getWidth() * .5f;
-                    float gap = org.telegram.messenger.AndroidUtilities.dpf2(2f);
-                    final boolean isDarkPreview = dark;
-
-                    caption.setTextAlign(android.graphics.Paint.Align.CENTER);
-                    caption.setTextSize(org.telegram.messenger.AndroidUtilities.dpf2(10.5f));
-                    caption.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
-                    caption.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-                            isDarkPreview ? android.graphics.Color.WHITE : android.graphics.Color.BLACK, 130));
-                    canvas.drawText("VISTA PREVIA · TOCA PARA PROBAR", getWidth() * .5f,
-                            org.telegram.messenger.AndroidUtilities.dp(11), caption);
-
-                    label.setTextAlign(android.graphics.Paint.Align.CENTER);
-                    label.setTextSize(org.telegram.messenger.AndroidUtilities.dpf2(13.5f));
-                    label.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
-                    for (int i = 0; i < 2; i++) {
-                        boolean left = i == 0;
-                        float sel = Math.max(0f, Math.min(1f, left ? previewProgress : (1f - previewProgress)));
-                        bounds.set(left ? padH : half + gap, topY, left ? half - gap : getWidth() - padH, botY);
-                        label.setColor(org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawConnected(
-                                canvas, this, bounds, getResourceProvider(), isDarkPreview, sel, 1f, left, !left,
-                                org.telegram.messenger.AndroidUtilities.dpf2(9)));
-                        final String text = sel > 0.5f ? "Activa" : "Inactiva";
-                        canvas.drawText(text, bounds.centerX(),
-                                bounds.centerY() - (label.ascent() + label.descent()) * .5f, label);
-                    }
-                }
-            };
-            previewProgress = previewSelectedLeft ? 1f : 0f;
-            pearlPreview.setClickable(true);
-            pearlPreview.setOnClickListener(v -> {
-                previewSelectedLeft = !previewSelectedLeft;
-                org.telegram.messenger.AndroidUtilities.vibrate(v);
-                if (previewAnimator != null) {
-                    previewAnimator.cancel();
-                }
-                final float target = previewSelectedLeft ? 1f : 0f;
-                previewAnimator = android.animation.ValueAnimator.ofFloat(previewProgress, target);
-                previewAnimator.setDuration(org.telegram.ui.Components.blur3.drawable.LagramMotion.MICRO_DURATION_MS);
-                previewAnimator.setInterpolator(org.telegram.ui.Components.blur3.drawable.LagramMotion.controlSpring());
-                previewAnimator.addUpdateListener(a -> {
-                    previewProgress = (float) a.getAnimatedValue();
-                    v.invalidate();
-                });
-                previewAnimator.start();
-            });
-        }
         View view = super.createView(context);
         listView.setSegmentedSections();
         return view;
@@ -233,7 +125,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
 
         if (subPage == SUB_HOME) {
             items.add(UItem.asHeader("Estilo visual"));
-            items.add(UItem.asShadow("Estilo nativo plano de Telegram: píldoras, bolitas y tarjetas sólidas sin Material 3 Expressive, segmentos, acento del tema ni luz ambiental."));
+            items.add(UItem.asShadow("Las pestañas seleccionadas usan el acento de tu tema. Las demás superficies se adaptan al modo claro u oscuro."));
 
             items.add(UItem.asHeader("Interfaz principal"));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -246,12 +138,12 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_CHAT_HEADER, R.drawable.msg_discussion,
                     LocaleController.getString(R.string.LagramChatHeaderTitle),
                     LocaleController.getString(R.string.LagramChatHeaderSummary),
-                    LocaleController.getString(LagramConfig.chatHeaderStyle == 1 ? R.string.LagramChatHeaderSeparated : R.string.LagramChatHeaderClassic)));
+                    LagramChatHeaderActivity.styleName()));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Cápsulas limpias, contadores y formato",
+                    "Orden, iconos y contadores",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));
@@ -259,7 +151,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_BOTTOM_BAR,
                     R.drawable.msg_list,
                     "Barra inferior",
-                    "Píldora plana de selección y pestañas",
+                    "Orden, tamaño y accesos rápidos",
                     LagramConfig.getMainTabsVisibleCount() + " pestañas"
             ));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
@@ -547,25 +439,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                 return;
             case ID_NAV_BOTTOM_BAR:
                 presentFragment(new LagramBottomBarActivity());
-                return;
-            case ID_DYNAMIC_WALLPAPER:
-                LagramConfig.setM3eDynamicWallpaperColor(!LagramConfig.isM3eDynamicWallpaperColorEnabled());
-                org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();
-                if (pearlPreview != null) pearlPreview.invalidate();
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
-                if (listView != null) {
-                    listView.invalidateViews();
-                    listView.invalidate();
-                }
-                if (simpleActionBar != null) simpleActionBar.invalidate();
-                refreshLivePreviews();
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                return;
-            case ID_PEARL_LAYOUT:
-                LagramConfig.applyPearlReferenceLayout();
-                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                if (listView != null && listView.adapter != null) listView.adapter.update(true);
                 return;
             case ID_NAV_HOME_MOSAIC:
                 presentFragment(new LagramHomeMosaicActivity());

@@ -18,6 +18,8 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
+import org.telegram.messenger.LagramConfig;
+import org.telegram.ui.lagram.LagramGraphite;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
@@ -84,6 +86,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public boolean allowDrawStories;
     private Integer storiesForceState;
     private int avatarSizeInDp = 42;
+    private final Paint carbonRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean carbonDuo() { return lagramHeaderSettingsApplied && !separatedAvatar && LagramConfig.carbonHeader==2 && hasVisibleAvatar(); }
+    private int carbonRadius() { return dp(LagramConfig.carbonAvatarShape==0 ? 24 : LagramConfig.carbonAvatarShape==1 ? 11 : 0); }
     public BackupImageView avatarImageView;
     private boolean avatarImageIsHidden;
     private SimpleTextView titleTextView;
@@ -239,6 +244,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     StoriesUtilities.drawAvatarWithStory(dialogId, canvas, imageReceiver, params);
                 } else {
                     super.onDraw(canvas);
+                }
+                if (lagramHeaderSettingsApplied && LagramConfig.carbonRing) {
+                    carbonRingPaint.setStyle(Paint.Style.STROKE);
+                    carbonRingPaint.setStrokeWidth(dp(2));
+                    carbonRingPaint.setColor(LagramGraphite.accent(resourcesProvider));
+                    int pad = dp(1);
+                    canvas.drawRoundRect(pad,pad,getWidth()-pad,getHeight()-pad,carbonRadius(),carbonRadius(),carbonRingPaint);
                 }
                 if (org.telegram.messenger.LagramConfig.chatHeaderOnlineDot && lagramUserOnline && getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
                     if (lagramOnlineDotPaint == null) {
@@ -716,7 +728,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         final int textEnd = glassMode
                 ? Math.min(width, leftPadding - dp(3) + cardWidth) - dp(GLASS_TEXT_END_PADDING_DP)
                 : width - dp(8);
-        final int subtitleAvailableWidth = Math.max(glassMode ? 0 : dp(40), textEnd - textStart);
+        final int subtitleAvailableWidth = Math.max(glassMode ? 0 : dp(40), textEnd - textStart - (carbonDuo() ? dp(47) : 0));
         final int titleAvailableWidth = glassMode ? subtitleAvailableWidth
                 : Math.max(dp(40), textEnd - textStart - (hasOutsideTitleBadge() ? dp(12) : 0));
         if (avatarImageView.getParent() == this) {
@@ -863,10 +875,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         final int actionBarHeight = ActionBar.getCurrentActionBarHeight();
-        final int viewTop = (actionBarHeight - avatarImageView.getMeasuredHeight() - 2) / 2 + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
+        final int viewTop = (actionBarHeight - (lagramHeaderSettingsApplied ? dp(42) : avatarImageView.getMeasuredHeight()+2)) / 2 + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
         final int subtitleTop = viewTop + dp(glassMode ? 22.5f : 24);
 
-        if (avatarImageView.getParent() == this) avatarImageView.layout(1 + leftPadding, 1 + viewTop, 1 + leftPadding + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
+        if (avatarImageView.getParent() == this) {
+            int x = carbonDuo() ? leftPadding + Math.min(getVisualWidth(),maxGlassWidth>0 ? maxGlassWidth : getWidth()) - dp(47) : leftPadding + 1;
+            int y = viewTop + (lagramHeaderSettingsApplied ? (dp(42)-avatarImageView.getMeasuredHeight())/2 : 1);
+            avatarImageView.layout(x,y,x+avatarImageView.getMeasuredWidth(),y+avatarImageView.getMeasuredHeight());
+        }
         final int l = getTextStart();
         SimpleTextView titleTextLargerCopyView = this.titleTextLargerCopyView.get();
         final int titleTopOffset = dp(glassMode ? 4f : 1.66f);
@@ -1403,7 +1419,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             useOnlineColor = true;
             setTypingAnimation(true);
         }
-        lastSubtitleColorKey = useOnlineColor ? Theme.key_chat_status : Theme.key_actionBarDefaultSubtitle;
+        lastSubtitleColorKey = lagramHeaderSettingsApplied
+                ? (LagramConfig.carbonStatusAccent ? Theme.key_chats_actionBackground : Theme.key_actionBarDefaultSubtitle)
+                : useOnlineColor ? Theme.key_chat_status : Theme.key_actionBarDefaultSubtitle;
         if (lastSubtitle == null) {
             if (subtitleTextView != null) {
                 subtitleTextView.setText(newSubtitle);
@@ -1904,6 +1922,22 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void applyLagramHeaderSettings() {
+        if (titleTextView != null) {
+            titleTextView.setTextSizePx(dp(LagramConfig.carbonTitle));
+            titleTextView.setTypeface(LagramConfig.carbonBold ? AndroidUtilities.bold() : android.graphics.Typeface.DEFAULT);
+            titleTextView.setGravity(separatedAvatar || LagramConfig.carbonHeader==5 ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
+        }
+        int statusKey = LagramConfig.carbonStatusAccent ? Theme.key_chats_actionBackground : Theme.key_actionBarDefaultSubtitle;
+        if (subtitleTextView!=null) {
+            subtitleTextView.setTextSizePx(dp(LagramConfig.carbonSubtitle));
+            if (overrideSubtitleColor==null) ThemeBind.textColor(subtitleTextView,statusKey,resourcesProvider);
+        }
+        if (animatedSubtitleTextView!=null) {
+            animatedSubtitleTextView.setTextSize(dp(LagramConfig.carbonSubtitle));
+            if (overrideSubtitleColor==null) ThemeBind.textColor(animatedSubtitleTextView,statusKey,resourcesProvider);
+        }
+        avatarSizeInDp = LagramConfig.carbonAvatar;
+        if (avatarImageView!=null) avatarImageView.setRoundRadius(carbonRadius());
         final int subtitleMode = org.telegram.messenger.LagramConfig.chatHeaderSubtitleMode;
         final boolean onlineDot = org.telegram.messenger.LagramConfig.chatHeaderOnlineDot;
         final boolean visChanged = applyLagramSubtitleVisibility();
@@ -1962,9 +1996,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public void setSeparatedAvatar(boolean enabled, FrameLayout menuItem, boolean compactWithCall) {
         final boolean targetCompactCall = enabled && compactWithCall;
         final int avatarSizeDp = targetCompactCall
-                ? org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_WITH_CALL_SIZE_DP
-                : org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_SIZE_DP;
-        if (separatedAvatar == enabled && lagramCompactWithCall == targetCompactCall) return;
+                ? Math.min(LagramConfig.carbonAvatar, org.telegram.ui.lagram.LagramChatHeaderLayout.SEPARATED_AVATAR_WITH_CALL_SIZE_DP)
+                : LagramConfig.carbonAvatar;
+        if (separatedAvatar == enabled && lagramCompactWithCall == targetCompactCall) {
+            if (enabled) avatarPlacement.apply(avatarImageView, this, menuItem, true, avatarSizeDp);
+            return;
+        }
         separatedAvatar = enabled;
         lagramCompactWithCall = targetCompactCall;
         avatarPlacement.apply(avatarImageView, this, menuItem, enabled, avatarSizeDp);
@@ -2043,7 +2080,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private int getTextStart() {
-        return leftPadding + (hasVisibleAvatar() ? dp(glassMode ? 47 : 55) : dp(glassMode ? 12 : 1)) + rightAvatarPadding;
+        return leftPadding + (hasVisibleAvatar() && !carbonDuo() ? dp(glassMode ? 47 : 55) : dp(glassMode ? 12 : 1)) + rightAvatarPadding;
     }
 
     private boolean hasOutsideTitleBadge() {
@@ -2082,7 +2119,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                         animatedSubtitleTextView.getDrawable().getWidth(),
                         animatedSubtitleTextView.getDrawable().getCurrentWidth()));
             }
-            return dp(3) + getTextStart() - leftPadding + dp(GLASS_TEXT_END_PADDING_DP)
+            return dp(3) + getTextStart() - leftPadding + dp(GLASS_TEXT_END_PADDING_DP) + (carbonDuo() ? dp(47) : 0)
                     + Math.max(dp(GLASS_MIN_TEXT_WIDTH_DP), (int) Math.ceil(glassContentWidth));
         }
 

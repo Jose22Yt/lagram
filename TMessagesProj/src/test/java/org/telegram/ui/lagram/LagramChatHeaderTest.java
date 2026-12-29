@@ -71,7 +71,7 @@ public class LagramChatHeaderTest {
                             }
                         }
                     } catch (Throwable ignored) {}
-                    int expected = graphite ? (dark ? 0xFFE6E7E9 : 0xFF37383A)
+                    int expected = graphite ? (dark ? 0xFFF7F7F7 : 0xFF171717)
                             : (dark ? Color.WHITE : expectedLight);
                     assertEquals(expected, pixel);
                     for (int y = 0; y < bitmap.getHeight(); y++) {

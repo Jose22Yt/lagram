@@ -45,7 +45,7 @@ public abstract class LagramUniversalSettingsFragment extends UniversalFragment 
         if (LagramConfig.amoledSettingsBackdrop && Theme.isCurrentThemeDark()) {
             return 0xFF000000;
         }
-        return super.getSimpleGlassBackgroundColor();
+        return LagramGraphite.enabled() ? LagramGraphite.backdrop() : super.getSimpleGlassBackgroundColor();
     }
 
     protected void applyLagramBackdrop() {
