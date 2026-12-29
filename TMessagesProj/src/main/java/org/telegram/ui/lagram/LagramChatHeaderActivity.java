@@ -79,10 +79,11 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         back.setBackground(round(surface,40));
         back.addView(icon(R.drawable.ic_ab_back,ink),dp(24),dp(24));
         if (flag("chatHeaderUnreadCounter") && MessagesStorage.getInstance(currentAccount).getMainUnreadCount()>0) {
-            TextView count=text(String.valueOf(MessagesStorage.getInstance(currentAccount).getMainUnreadCount()),12,surface,true);
+            int unread = MessagesStorage.getInstance(currentAccount).getMainUnreadCount();
+            TextView count=text(unread>999 ? "999+" : String.valueOf(unread),12,surface,true);
             count.setBackground(round(ink,16));
             count.setGravity(Gravity.CENTER);
-            back.addView(count,dp(28),dp(21));
+            back.addView(count,dp(unread>999 ? 38 : 28),dp(21));
         }
         bar.addView(back,dp(back.getChildCount()>1 ? 66 : 44),dp(44));
         int style=number("carbonHeader");
@@ -119,7 +120,7 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         title.setGravity(align);
         labels.addView(title,MATCH_PARENT,WRAP_CONTENT);
         if (number("chatHeaderSubtitleMode")==0 || number("chatHeaderSubtitleMode")==1 && online) {
-            TextView detail=text(status,number("carbonSubtitle"),tint ? onAccent : flag("carbonStatusAccent") ? accent : muted,false);
+            TextView detail=text(status,number("carbonSubtitle"),tint ? onAccent : flag("carbonStatusAccent") ? linkColor(accent,ink,surface) : muted,false);
             detail.setGravity(align);
             labels.addView(detail,MATCH_PARENT,WRAP_CONTENT);
         }

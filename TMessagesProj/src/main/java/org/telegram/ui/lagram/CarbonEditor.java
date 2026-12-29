@@ -97,6 +97,14 @@ abstract class CarbonEditor extends BaseFragment {
         if (root != null) render();
     }
 
+    static int linkColor(int accent, int ink, int background) {
+        for (int i=0; i<10; i++) {
+            int color=ColorUtils.blendARGB(accent,ink,i/10f);
+            if (ColorUtils.calculateContrast(color,background)>=4.5) return color;
+        }
+        return ink;
+    }
+
     private void render() {
         boolean dark = LagramGraphite.dark(getResourceProvider());
         surface = LagramGraphite.surface(dark);
@@ -109,10 +117,10 @@ abstract class CarbonEditor extends BaseFragment {
         root.setBackgroundColor(backdrop);
         LinearLayout top = line();
         top.addView(button("Cancelar", muted, () -> finishFragment()), dp(76), dp(48));
-        TextView heading = text(title(), 18, ink, true);
+        TextView heading = text(title(), context.getResources().getConfiguration().screenWidthDp < 350 ? 16 : 18, ink, true);
         heading.setGravity(Gravity.CENTER);
         top.addView(heading, flex(48));
-        int link = ColorUtils.blendARGB(accent, ink, .28f);
+        int link = linkColor(accent,ink,backdrop);
         top.addView(button("Guardar", link, () -> {
             save();
             finishFragment();
@@ -270,7 +278,7 @@ abstract class CarbonEditor extends BaseFragment {
     void select(String label, String key, String... options) {
         int value = Math.max(0, Math.min(number(key), options.length - 1));
         LinearLayout r = row(label);
-        TextView v = text(options[value] + "  ⌄", 14, ColorUtils.blendARGB(accent, ink, .32f), false);
+        TextView v = text(options[value] + "  ⌄", 14, linkColor(accent,ink,surface), false);
         v.setMaxWidth(dp(147));
         r.addView(v);
         r.setOnClickListener(x -> menu(label, options, i -> {
@@ -291,8 +299,8 @@ abstract class CarbonEditor extends BaseFragment {
         Switch sw = new Switch(context);
         sw.setChecked(flag(key));
         sw.setContentDescription(label);
-        if (sw.getTrackDrawable()!=null) sw.getTrackDrawable().mutate().setTint(flag(key) ? accent : muted);
-        if (sw.getThumbDrawable()!=null) sw.getThumbDrawable().mutate().setTint(flag(key) ? onAccent : surface);
+        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(flag(key) ? accent : muted));
+        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(flag(key) ? onAccent : ink));
         sw.setOnCheckedChangeListener((button, value) -> {
             remember();
             draft.putBoolean(key, value);
@@ -310,7 +318,7 @@ abstract class CarbonEditor extends BaseFragment {
         seek.setProgress(number(key) - min);
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
         seek.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
-        r.addView(seek, new LinearLayout.LayoutParams(0, dp(45), 1.4f));
+        r.addView(seek, new LinearLayout.LayoutParams(0, dp(45), 1.12f));
         TextView t = text(number(key) + " dp", 13, muted, false);
         r.addView(t, dp(42), dp(44));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -349,7 +357,7 @@ abstract class CarbonEditor extends BaseFragment {
                 update();
             });
             cell.addView(new Miniature(context, i), dp(76), dp(29));
-            TextView caption = text(labels[i], 13, ink, active);
+            TextView caption = text(labels[i], 13, active ? linkColor(accent,ink,surface) : ink, active);
             caption.setGravity(Gravity.CENTER);
             cell.addView(caption, MATCH_PARENT, dp(25));
             LinearLayout.LayoutParams p = flex(72);
