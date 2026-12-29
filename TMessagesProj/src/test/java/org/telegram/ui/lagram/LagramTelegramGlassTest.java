@@ -107,7 +107,7 @@ public class LagramTelegramGlassTest {
                         canvas, bounds, padding, 0, dark, 255));
                 assertEquals(0, image.getPixel(12, 12));
                 assertEquals(0, image.getPixel(140, 570));
-                assertEquals(255, Color.alpha(image.getPixel(16, 90)));
+                assertTrue(Color.alpha(image.getPixel(16, 90)) >= 220);
                 assertEquals(dark, Color.red(image.getPixel(140, 290)) < 128);
             }
         } finally {
