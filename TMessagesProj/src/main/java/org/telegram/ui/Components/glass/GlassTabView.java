@@ -328,7 +328,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
         if (LagramConfig.isPearlV4DefaultStyle()
                 && (pillStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE || pillStyle == LagramConfig.MAIN_TABS_PILL_GLASS)) {
-            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, rect, isDark, a);
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(canvas, rect, isDark, a, radius);
             return;
         }
         final boolean material = LagramConfig.isMaterialExpressiveEnabled();

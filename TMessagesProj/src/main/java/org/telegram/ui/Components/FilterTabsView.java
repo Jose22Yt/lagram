@@ -558,8 +558,14 @@ public class FilterTabsView extends FrameLayout {
                                 ? 0f
                                 : AndroidUtilities.lerp(dp(8), chipH * 0.5f, lagramActiveProgress);
                     }
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                            canvas, rect, isDarkM3, .68f + .32f * lagramActiveProgress, pearlRadius);
+                    if (lagramActiveProgress < 0.99f) {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                                canvas, rect, isDarkM3, (1f - lagramActiveProgress) * 0.85f, pearlRadius);
+                    }
+                    if (lagramActiveProgress > 0.01f) {
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(
+                                canvas, rect, isDarkM3, lagramActiveProgress, pearlRadius);
+                    }
                 } else {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setColor(ColorUtils.blendARGB(m3.surfaceContainerHigh(isDarkM3), m3.primaryContainer(isDarkM3), lagramActiveProgress));
@@ -2411,7 +2417,7 @@ public class FilterTabsView extends FrameLayout {
                     AndroidUtilities.rectTmp.set(pillLeft, y, pillRight, y + pillH);
                     final float pearlSelRad = org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE
                             ? 0f : resolveLagramPillRadius(pillH, true);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(
                             canvas, AndroidUtilities.rectTmp, resourcesProvider != null
                                     ? resourcesProvider.isDark() : Theme.isCurrentThemeDark(), listView.getAlpha(), pearlSelRad);
                 } else if (indMode == org.telegram.messenger.LagramConfig.FOLDER_INDICATOR_GLASS) {

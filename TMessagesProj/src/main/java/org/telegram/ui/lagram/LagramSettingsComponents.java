@@ -651,12 +651,8 @@ public final class LagramSettingsComponents {
                                 canvas, rect, isDark, 1f - colorP);
                     }
                     if (colorP > 0.01f) {
-                        bgPaint.setColor(selectedBg);
-                        bgPaint.setAlpha(Math.round(255f * colorP));
-                        canvas.drawRoundRect(rect, pillR, pillR, bgPaint);
-                        bgPaint.setAlpha(255);
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
-                                canvas, rect, pillR, pillR, selectedBg, true, colorP);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawActivePill(
+                                canvas, rect, isDark, colorP, pillR);
                     }
                 } else if (LagramGraphite.enabled()) {
                     bgPaint.setColor(bgColor);
@@ -2814,9 +2810,16 @@ public final class LagramSettingsComponents {
             final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                     org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
             final boolean isM3 = LagramConfig.isMaterialExpressiveEnabled();
-            final int activeFill = isM3 ? m3.m3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.selected(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6));
-            final int activeInk = isM3 ? m3.onM3Accent(isDark) : (LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E));
-            final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark) : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5));
+            final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+            final int activeFill = isM3 ? m3.m3Accent(isDark)
+                    : (isPearl ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveActivePillColor(0, isDark)
+                    : (LagramGraphite.enabled() ? LagramGraphite.selected(isDark) : (isDark ? 0xFF353942 : 0xFFDADEE6)));
+            final int activeInk = isM3 ? m3.onM3Accent(isDark)
+                    : (isPearl ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveIconColor(isDark)
+                    : (LagramGraphite.enabled() ? LagramGraphite.ink(isDark) : (isDark ? 0xFFFFFFFF : 0xFF1A1B1E)));
+            final int idleFill = isM3 ? m3.surfaceContainerHigh(isDark)
+                    : (isPearl ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(0, isDark)
+                    : (LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFEFF1F5)));
             final int idleInk = isM3 ? m3.onSurface(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFECEEF2 : 0xFF1A1B1E));
             final int subInk = isM3 ? m3.onSurfaceVariant(isDark) : (LagramGraphite.enabled() ? LagramGraphite.secondary(isDark) : (isDark ? 0xFFA2A8B4 : 0xFF666C77));
             final int cardCount = cards.size();
@@ -2839,7 +2842,7 @@ public final class LagramSettingsComponents {
                     gd.setCornerRadii(selectionRadii);
                 }
                 gd.setColor(active ? activeFill : idleFill);
-                final int strokeColor = m3.hairlineColor(isDark);
+                final int strokeColor = isPearl ? (isDark ? 0x3BFFFFFF : 0x260F172A) : m3.hairlineColor(isDark);
                 if (strokeColor != 0) {
                     gd.setStroke(Math.max(1, dp(1f)), strokeColor);
                 } else {
@@ -3073,14 +3076,28 @@ public final class LagramSettingsComponents {
         card.setMinimumWidth(dp(196));
         card.setPadding(dp(6), dp(6), dp(6), dp(6));
 
-        final GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setShape(GradientDrawable.RECTANGLE);
-        cardBg.setCornerRadius(dp(22));
-        cardBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFFFFFFF));
-        if (!LagramConfig.isTelegramDefaultStyle()) {
-            cardBg.setStroke(dp(1), isDark ? 0x1AFFFFFF : 0x160F172A);
+        final boolean isPearlPopup = LagramConfig.isPearlV4DefaultStyle();
+        if (isPearlPopup) {
+            card.setBackground(new android.graphics.drawable.Drawable() {
+                @Override
+                public void draw(@NonNull Canvas canvas) {
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawPopupBackground(
+                            canvas, getBounds(), null, 0, isDark, 255);
+                }
+                @Override public void setAlpha(int alpha) {}
+                @Override public void setColorFilter(@androidx.annotation.Nullable android.graphics.ColorFilter colorFilter) {}
+                @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+            });
+        } else {
+            final GradientDrawable cardBg = new GradientDrawable();
+            cardBg.setShape(GradientDrawable.RECTANGLE);
+            cardBg.setCornerRadius(dp(22));
+            cardBg.setColor(LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : (isDark ? 0xFF1C1C1C : 0xFFFFFFFF));
+            if (!LagramConfig.isTelegramDefaultStyle()) {
+                cardBg.setStroke(dp(1), isDark ? 0x1AFFFFFF : 0x160F172A);
+            }
+            card.setBackground(cardBg);
         }
-        card.setBackground(cardBg);
         card.setElevation(dp(12));
         card.setClipToOutline(true);
 
@@ -3089,7 +3106,9 @@ public final class LagramSettingsComponents {
 
         final int textColor = LagramGraphite.ink(resourcesProvider);
         final int accentColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider);
-        final int activePillBg = ColorUtils.setAlphaComponent(accentColor, isDark ? 44 : 28);
+        final int activePillBg = isPearlPopup
+                ? org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveActivePillColor(0, isDark)
+                : ColorUtils.setAlphaComponent(accentColor, isDark ? 44 : 28);
 
         final PopupWindow[] popupHolder = new PopupWindow[1];
 

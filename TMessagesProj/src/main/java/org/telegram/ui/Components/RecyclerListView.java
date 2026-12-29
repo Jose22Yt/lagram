@@ -3699,6 +3699,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (LagramConfig.isMaterialExpressiveEnabled()) {
             return org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED.cardColor(isDark);
         }
+        if (LagramConfig.isPearlV4DefaultStyle()) {
+            final int bgHint = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+            return org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.resolveCardFillColor(bgHint, isDark);
+        }
         return LagramGraphite.enabled() ? LagramGraphite.surface(isDark) : resolveSectionCardColorLegacy(resourcesProvider);
     }
 
@@ -4024,14 +4028,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     private static void drawFrostedSectionShape(Canvas canvas, RectF rect, float topRadius, float bottomRadius, int baseColor, float alpha) {
-        final boolean blurActive = !LagramGraphite.enabled()
+        final boolean isPearl = LagramConfig.isPearlV4DefaultStyle();
+        final boolean blurActive = !LagramGraphite.enabled() && !isPearl
                 && org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings().isBlurEnabled
                 && (topRadius > 0 || bottomRadius > 0);
         final boolean isDark = Theme.isCurrentThemeDark();
         final float effAlpha = blurActive ? (alpha * (isDark ? 0.84f : 0.90f)) : alpha;
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(baseColor, effAlpha));
-        final boolean isPearl = false;
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
@@ -4042,6 +4046,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+        }
+        if (isPearl && (topRadius > 0 || bottomRadius > 0)) {
+            org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawCardRim(
+                    canvas, rect, topRadius, bottomRadius, baseColor, isDark, effAlpha);
         }
     }
 

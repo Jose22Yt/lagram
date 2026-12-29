@@ -132,22 +132,12 @@ public final class LagramMusicSurface extends Drawable {
             fillPaint.setAlpha(effAlpha);
             canvas.drawRoundRect(body, r, r, fillPaint);
         } else if (pearlV4) {
-            if (mode == MODE_FLOATING_PILL) {
-                int baseFill = dark ? 0xE6141923 : 0xF2FFFFFF;
-                fillPaint.setColor(ColorUtils.setAlphaComponent(baseFill, Math.round(Color.alpha(baseFill) * (effAlpha / 255f))));
-                canvas.drawRoundRect(body, r, r, fillPaint);
-            }
-            PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f);
-            if (active || focused) {
-                float bw = AndroidUtilities.dpf2(1.25f);
-                borderPaint.setStrokeWidth(bw);
-                int ba = focused ? (dark ? 185 : 175) : (dark ? 150 : 140);
-                borderPaint.setColor(ColorUtils.setAlphaComponent(accentColor, (ba * effAlpha) / 255));
-                float half = bw * 0.5f;
-                canvas.drawRoundRect(
-                        body.left + half, body.top + half, body.right - half, body.bottom - half,
-                        Math.max(0f, r - half), Math.max(0f, r - half), borderPaint
-                );
+            if (active || focused || mode == MODE_ORB_PRIMARY) {
+                PearlV4.SHARED.drawActivePill(canvas, body, dark, effAlpha / 255f, r);
+            } else if (mode == MODE_SEARCH_PILL) {
+                PearlV4.SHARED.drawLiquidRimOverlay(canvas, body, null, 0, PearlV4.FIELD, dark, effAlpha);
+            } else {
+                PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f, r);
             }
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;

@@ -40,39 +40,35 @@ public final class PearlV4 {
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Rect localBounds = new Rect();
-    private final LagramReferenceGlass menu = new LagramReferenceGlass();
-    // Shared UI-thread cache for tab and profile chips. Limit by byte count, not view count.
-    private final android.util.LruCache<Long, LagramReferenceGlass> chips =
-            new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
-                @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
-                    return value.textureBytes();
-                }
-            };
+    private final float[] tmpHsvBg = new float[3];
+    private final float[] tmpHsvAccent = new float[3];
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity) {
         drawChip(canvas, body, night, opacity, 0f);
     }
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        if (body == null || body.isEmpty() || opacity <= 0f) return;
-        int width = Math.max(1, Math.round(body.width()));
-        int height = Math.max(1, Math.round(body.height()));
-        int radPx = customRadius > 0f ? Math.max(2, Math.min(254, (Math.round(customRadius) + 1) & ~1)) : 0;
-        long key = ((long) (width & 0xFFFF) << 40) | ((long) (height & 0xFFFF) << 24) | ((long) (radPx & 0xFFFF) << 1) | (night ? 1L : 0L);
-        LagramReferenceGlass chip = chips.get(key);
-        boolean missing = chip == null;
-        if (missing) {
-            chip = new LagramReferenceGlass();
-            if (radPx > 0) chip.setCardRadius(radPx);
-        }
-        localBounds.set(0, 0, width, height);
-        int save = canvas.save();
-        canvas.translate(body.left, body.top);
-        canvas.scale(body.width() / width, body.height() / height);
-        chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night, Math.min(255, Math.round(255 * opacity)));
-        canvas.restoreToCount(save);
-        if (missing && chip.textureBytes() > 0) chips.put(key, chip);
+        if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
+        ensureAdaptivePalette(0, night);
+        final float clamped = Math.max(0f, Math.min(1f, opacity));
+        final float small = Math.min(body.width(), body.height());
+        final float radius = customRadius > 0f ? Math.min(small * 0.5f, customRadius) : small * 0.5f;
+        fillPaint.setColor(veilColor);
+        fillPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(veilColor) * clamped))));
+        canvas.drawRoundRect(body, radius, radius, fillPaint);
+        drawContinuousRim(canvas, body, null, radius, rimC0, rimC1, rimC2, rimC3, clamped);
+    }
+
+    public void drawActivePill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
+        if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
+        ensureAdaptivePalette(0, night);
+        final float clamped = Math.max(0f, Math.min(1f, opacity));
+        final float small = Math.min(body.width(), body.height());
+        final float radius = customRadius > 0f ? Math.min(small * 0.5f, customRadius) : small * 0.5f;
+        fillPaint.setColor(activePillColor);
+        fillPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(activePillColor) * clamped))));
+        canvas.drawRoundRect(body, radius, radius, fillPaint);
+        drawContinuousRim(canvas, body, null, radius, rimC0, rimC1, rimC2, rimC3, clamped);
     }
     private final RectF strokeRect = new RectF();
     private final RectF popupRect = new RectF();
@@ -98,6 +94,7 @@ public final class PearlV4 {
     private final int[] palLastUsed = new int[PALETTE_CACHE_SIZE];
     private final int[] palVeil = new int[PALETTE_CACHE_SIZE];
     private final int[] palPopup = new int[PALETTE_CACHE_SIZE];
+    private final int[] palActivePill = new int[PALETTE_CACHE_SIZE];
     private final int[] palCard = new int[PALETTE_CACHE_SIZE];
     private final int[] palRim0 = new int[PALETTE_CACHE_SIZE];
     private final int[] palRim1 = new int[PALETTE_CACHE_SIZE];
@@ -112,13 +109,13 @@ public final class PearlV4 {
 
     private int veilColor;
     private int popupFillColor;
+    private int activePillColor;
     private int cardFillColor;
     private int rimC0, rimC1, rimC2, rimC3;
     private int cardRimC0, cardRimC1, cardRimC2, cardRimC3;
     private int iconColor;
 
     public static void clearCache() {
-        SHARED.chips.evictAll();
         SHARED.invalidateCache();
         LagramMaterial3Expressive.clearCache();
     }
@@ -157,6 +154,7 @@ public final class PearlV4 {
         palLastUsed[slot] = ++palTick;
         veilColor = palVeil[slot];
         popupFillColor = palPopup[slot];
+        activePillColor = palActivePill[slot];
         cardFillColor = palCard[slot];
         rimC0 = palRim0[slot];
         rimC1 = palRim1[slot];
@@ -197,55 +195,69 @@ public final class PearlV4 {
         final int r = Color.red(baseBg);
         final int g = Color.green(baseBg);
         final int b = Color.blue(baseBg);
+        Color.colorToHSV(baseBg, tmpHsvBg);
+        Color.colorToHSV(accent, tmpHsvAccent);
+        final boolean isChromatic = tmpHsvBg[1] >= 0.14f;
 
         if (lightSurface) {
             final int pr = Math.min(255, Math.round(r * 0.86f + 255f * 0.14f));
             final int pg = Math.min(255, Math.round(g * 0.86f + 255f * 0.14f));
             final int pb = Math.min(255, Math.round(b * 0.84f + 255f * 0.16f));
-            veilColor = Color.argb(148, pr, pg, pb);
-            popupFillColor = Color.argb(238, pr, pg, pb);
-            // 100% opaque composited card surface so DialogCell avatar/online cutouts and elevated buttons never bleed
+            final int baseVeil = Color.rgb(pr, pg, pb);
+            final int veilRgb = isChromatic ? ColorUtils.blendARGB(baseVeil, accent, 0.12f) : baseVeil;
+            veilColor = ColorUtils.setAlphaComponent(veilRgb, 148);
+            popupFillColor = ColorUtils.setAlphaComponent(veilRgb, 238);
+            final int activeRgb = ColorUtils.blendARGB(Color.WHITE, accent, isChromatic ? 0.22f : 0.14f);
+            activePillColor = ColorUtils.setAlphaComponent(activeRgb, 219);
+            // 100% opaque composited card surface so DialogCell avatar/online cutouts never bleed
             cardFillColor = lum > 0.90
-                    ? 0xFFF3F6FB
-                    : (ColorUtils.blendARGB(baseBg, Color.rgb(Math.min(255, pr + 6), Math.min(255, pg + 6), Math.min(255, pb + 6)), 0.86f) | 0xFF000000);
+                    ? 0xFFFFFFFF
+                    : (ColorUtils.blendARGB(baseBg, Color.WHITE, 0.78f) | 0xFF000000);
 
+            // Exact 155-deg specular rim stops [0%, 28%, 58%, 100%]
             rimC0 = 0xF5FFFFFF;
-            rimC1 = 0x80FFFFFF;
+            rimC1 = 0x85FFFFFF;
             rimC2 = 0x100F172A;
-            rimC3 = 0x240F172A;
+            rimC3 = 0x260F172A;
 
             cardRimC0 = 0xE6FFFFFF;
-            cardRimC1 = 0x66FFFFFF;
-            cardRimC2 = 0x0C0F172A;
-            cardRimC3 = 0x1A0F172A;
+            cardRimC1 = 0x6BFFFFFF;
+            cardRimC2 = 0x0D0F172A;
+            cardRimC3 = 0x1C0F172A;
 
-            iconColor = 0xFF1E293B;
+            iconColor = 0xFF0F172A;
         } else {
             final boolean isPureOled = lum < 0.012;
-            final int baseR = isPureOled ? 30 : Math.min(255, r + 18);
-            final int baseG = isPureOled ? 34 : Math.min(255, g + 18);
-            final int baseB = isPureOled ? 38 : Math.min(255, b + 20);
-            final int tinted = ColorUtils.blendARGB(Color.rgb(baseR, baseG, baseB), accent, isPureOled ? 0.05f : 0.12f);
-            final int tr = Color.red(tinted);
-            final int tg = Color.green(tinted);
-            final int tb = Color.blue(tinted);
+            final int baseR = isPureOled ? 30 : Math.min(255, r + 20);
+            final int baseG = isPureOled ? 34 : Math.min(255, g + 21);
+            final int baseB = isPureOled ? 38 : Math.min(255, b + 23);
+            final int lifted = Color.rgb(baseR, baseG, baseB);
+            final float tintWeight = isPureOled ? 0.05f : (isChromatic ? 0.24f : 0.06f);
+            final int veilRgb = ColorUtils.blendARGB(lifted, accent, tintWeight);
 
-            veilColor = Color.argb(118, tr, tg, tb);
-            popupFillColor = Color.argb(232, tr, tg, tb);
-            // 100% opaque composited card surface over baseBg (never transparent alpha=112)
+            veilColor = ColorUtils.setAlphaComponent(veilRgb, 118);
+            popupFillColor = ColorUtils.setAlphaComponent(veilRgb, 232);
+            final int activeRgb = isPureOled
+                    ? Color.rgb(48, 53, 62)
+                    : (isChromatic
+                            ? ColorUtils.blendARGB(veilRgb, accent, 0.34f)
+                            : ColorUtils.blendARGB(veilRgb, Color.WHITE, 0.14f));
+            activePillColor = ColorUtils.setAlphaComponent(activeRgb, 184);
+            // 100% opaque composited card surface over baseBg
             cardFillColor = isPureOled
                     ? 0xFF16181B
-                    : (ColorUtils.blendARGB(baseBg, tinted, 0.48f) | 0xFF000000);
+                    : (ColorUtils.blendARGB(baseBg, veilRgb, 0.50f) | 0xFF000000);
 
-            rimC0 = 0x5CFFFFFF;
-            rimC1 = 0x24FFFFFF;
+            // Exact 155-deg specular rim stops [0%, 28%, 58%, 100%]
+            rimC0 = 0x61FFFFFF;
+            rimC1 = 0x26FFFFFF;
             rimC2 = 0x08FFFFFF;
-            rimC3 = 0x17FFFFFF;
+            rimC3 = 0x1AFFFFFF;
 
-            cardRimC0 = 0x38FFFFFF;
-            cardRimC1 = 0x14FFFFFF;
+            cardRimC0 = 0x3BFFFFFF;
+            cardRimC1 = 0x17FFFFFF;
             cardRimC2 = 0x05FFFFFF;
-            cardRimC3 = 0x10FFFFFF;
+            cardRimC3 = 0x12FFFFFF;
 
             iconColor = 0xFFF1F5F9;
         }
@@ -257,6 +269,7 @@ public final class PearlV4 {
         palLastUsed[evictSlot] = ++palTick;
         palVeil[evictSlot] = veilColor;
         palPopup[evictSlot] = popupFillColor;
+        palActivePill[evictSlot] = activePillColor;
         palCard[evictSlot] = cardFillColor;
         palRim0[evictSlot] = rimC0;
         palRim1[evictSlot] = rimC1;
@@ -285,6 +298,24 @@ public final class PearlV4 {
     public int resolveCardFillColor(int bgColorHint, boolean dark) {
         ensureAdaptivePalette(bgColorHint, dark);
         return cardFillColor;
+    }
+
+    @ColorInt
+    public int resolveVeilColor(int bgColorHint, boolean dark) {
+        ensureAdaptivePalette(bgColorHint, dark);
+        return veilColor;
+    }
+
+    @ColorInt
+    public int resolvePopupFillColor(int bgColorHint, boolean dark) {
+        ensureAdaptivePalette(bgColorHint, dark);
+        return popupFillColor;
+    }
+
+    @ColorInt
+    public int resolveActivePillColor(int bgColorHint, boolean dark) {
+        ensureAdaptivePalette(bgColorHint, dark);
+        return activePillColor;
     }
 
     private LinearGradient getOrCreateRimGradient(float w, float h, int c0, int c1, int c2, int c3) {
@@ -430,7 +461,18 @@ public final class PearlV4 {
      */
     public void drawCardRim(Canvas canvas, RectF body, float topRadius, float bottomRadius,
                             int bgColorHint, boolean night, float alphaFrac) {
-        // Scrollable chat/settings list cards must never carry glass or marked borders.
+        if (canvas == null || body == null || body.isEmpty() || alphaFrac <= 0.01f) {
+            return;
+        }
+        ensureAdaptivePalette(bgColorHint, night);
+        final float clamped = Math.max(0f, Math.min(1f, alphaFrac));
+        if (Math.abs(topRadius - bottomRadius) < 0.5f) {
+            drawContinuousRim(canvas, body, null, topRadius, cardRimC0, cardRimC1, cardRimC2, cardRimC3, clamped);
+        } else {
+            tmpRadii[0] = tmpRadii[1] = tmpRadii[2] = tmpRadii[3] = topRadius;
+            tmpRadii[4] = tmpRadii[5] = tmpRadii[6] = tmpRadii[7] = bottomRadius;
+            drawContinuousRim(canvas, body, tmpRadii, topRadius, cardRimC0, cardRimC1, cardRimC2, cardRimC3, clamped);
+        }
     }
 
     /**
@@ -449,9 +491,13 @@ public final class PearlV4 {
         if (popupRect.width() < 4f || popupRect.height() < 4f) {
             return false;
         }
-        popupRect.round(localBounds);
-        menu.setCardRadius(AndroidUtilities.dpf2(22f));
-        menu.draw(canvas, localBounds, AndroidUtilities.density, night, false, null, 0f, 0f, alpha);
+        ensureAdaptivePalette(bgColorHint, night);
+        final float aFrac = Math.max(0f, Math.min(1f, alpha / 255f));
+        final float radius = Math.min(AndroidUtilities.dpf2(22f), Math.min(popupRect.width(), popupRect.height()) * 0.5f);
+        fillPaint.setColor(popupFillColor);
+        fillPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Color.alpha(popupFillColor) * aFrac))));
+        canvas.drawRoundRect(popupRect, radius, radius, fillPaint);
+        drawContinuousRim(canvas, popupRect, null, radius, rimC0, rimC1, rimC2, rimC3, aFrac);
         return true;
     }
 

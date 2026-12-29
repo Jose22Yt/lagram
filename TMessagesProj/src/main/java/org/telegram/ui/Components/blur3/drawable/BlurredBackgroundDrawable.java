@@ -1329,33 +1329,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // M3E returns above. PearlV4 (7235c08) applies across pills, orbs, panels, and option cards.
-        if (!isM3EStyle && usesReferenceGlass()) {
-            if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
-            referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
-            boolean night = labTheme != null ? labTheme.isDark() : labDark;
-            Rect box = boundProps.boundsWithPadding;
-            boolean live = Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
-                    && getGlassSettings().isBlurEnabled && glassSource != null
-                    && !org.telegram.messenger.LagramBootOptimizer.isDeferringFirstFrameBlur();
-            if (live) {
-                if (!referenceGlassRecordedByEngine || !referenceGlass.ready()) {
-                    try {
-                        referenceGlass.record(box, dpf2(1), night, headerGlass, glassSource,
-                                getSourceOffsetX(), getSourceOffsetY());
-                    } catch (RuntimeException failedCapture) {
-                        referenceGlass.discard();
-                        live = false;
-                    }
-                }
-            } else {
-                referenceGlass.discard();
-            }
-            referenceGlassRecordedByEngine = false;
-            referenceGlass.draw(canvas, box, dpf2(1), night, headerGlass, live ? null : drawn,
-                    getSourceOffsetX(), getSourceOffsetY(), getAlpha());
-            return;
-        }
+        // M3E and Graphite return above. PearlV4 draws live backdrop blur + adaptive veil + 155-deg specular rim
+        // across all pills, orbs, floating panels, and player controls.
         final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
         if (restoreLabBg) {
             backgroundColor = labFallbackBackgroundColor;
@@ -1364,7 +1339,13 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         if (restoreLabBg) {
             backgroundColor = Color.TRANSPARENT;
         }
-        if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+        if (isPearlV4Style && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
+            final boolean isDarkPearl = labTheme != null
+                    ? labTheme.isDark()
+                    : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : labDark);
+            PearlV4.SHARED.drawLiquidRimOverlay(
+                    canvas, boundProps.body, boundProps.radii, backgroundColor, labRole, isDarkPearl, getAlpha());
+        } else if (!isM3EStyle && !boundProps.hasArrow() && !boundProps.body.isEmpty()) {
             final boolean isDarkBorder = labTheme != null
                     ? labTheme.isDark()
                     : (Color.alpha(backgroundColor) > 0 ? isDarkGlassSurface() : LagramMaterial3Expressive.isCurrentThemeDarkSafe());

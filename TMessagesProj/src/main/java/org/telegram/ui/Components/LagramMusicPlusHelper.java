@@ -178,13 +178,13 @@ public final class LagramMusicPlusHelper {
         public void draw(@NonNull Canvas canvas) {
             Rect b = getBounds();
             if (b.isEmpty() || drawAlpha <= 0) return;
-            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                matte.drawMatte(canvas, b, AndroidUtilities.density, isDarkSurface, drawAlpha);
-                return;
-            }
             rect.set(b);
             final float r = isCircle ? Math.min(rect.width(), rect.height()) / 2f
                     : Math.min(radiusPx, Math.min(rect.width(), rect.height()) / 2f);
+            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                PearlV4.SHARED.drawChip(canvas, rect, isDarkSurface, drawAlpha / 255f, r);
+                return;
+            }
             final int fillColor;
             if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                 fillColor = org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED
@@ -1799,7 +1799,12 @@ public final class LagramMusicPlusHelper {
                 body.set(b);
                 float radius = body.height() * 0.5f;
                 if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                    matte.drawMatte(canvas, b, AndroidUtilities.density, dark, alpha);
+                    if (active) {
+                        PearlV4.SHARED.drawActivePill(canvas, body, dark, alpha / 255f, radius);
+                    } else {
+                        PearlV4.SHARED.drawChip(canvas, body, dark, alpha / 255f, radius);
+                    }
+                    return;
                 } else if (org.telegram.messenger.LagramConfig.isMaterialExpressiveEnabled()) {
                     final org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive m3 =
                             org.telegram.ui.Components.blur3.drawable.LagramMaterial3Expressive.SHARED;
