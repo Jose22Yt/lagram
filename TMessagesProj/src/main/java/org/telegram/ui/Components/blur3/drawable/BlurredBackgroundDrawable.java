@@ -1019,7 +1019,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean usesReferenceGlass() {
-        return false;
+        if (!labEnabled() || boundProps.body.isEmpty()) {
+            return false;
+        }
+        return referencePanel || referenceCard || labRole == PearlV4.FIELD
+                || (Math.abs(boundProps.body.width() - boundProps.body.height()) <= dp(2)
+                    && boundProps.body.height() <= dp(96) && boundProps.radii[0] >= boundProps.body.height() * .45f)
+                || (boundProps.body.height() <= dp(68)
+                    && boundProps.radii[0] >= Math.min(boundProps.body.height(), boundProps.body.width()) * .35f);
     }
     private boolean headerGlass;
 

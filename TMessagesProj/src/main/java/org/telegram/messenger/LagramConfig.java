@@ -77,7 +77,7 @@ public final class LagramConfig {
     public static boolean wavyLoadingEnabled = true;
     public static boolean wavyLoadingDownloads = true;
     public static boolean wavyMusicSeekBar = true;
-    public static boolean musicAmbientLightEnabled = true;
+    public static boolean musicAmbientLightEnabled = false;
     public static boolean wavyLoadingExtended = true;
     public static int homeChatMosaicGapDp = 1;
     public static int homeChatMosaicOuterRadiusDp = 29;
@@ -390,7 +390,8 @@ public final class LagramConfig {
             wavyLoadingEnabled = true;
             wavyLoadingDownloads = true;
             wavyMusicSeekBar = true;
-            musicAmbientLightEnabled = prefs.getBoolean("musicAmbientLightEnabled", true);
+            prefs.getBoolean("musicAmbientLightEnabled", false);
+            musicAmbientLightEnabled = false;
             wavyLoadingExtended = true;
             homeChatMosaicGapDp = clampInt(prefs.getInt("homeChatMosaicGapDp", 1), 0, 14);
             homeChatMosaicOuterRadiusDp = clampInt(prefs.getInt("homeChatMosaicOuterRadiusDp", 29), 6, 32);
@@ -783,13 +784,13 @@ public final class LagramConfig {
 
     public static boolean isMusicAmbientLightEnabled() {
         ensureLoaded();
-        return musicAmbientLightEnabled;
+        return false;
     }
 
     public static void setMusicAmbientLightEnabled(boolean value) {
         ensureLoaded();
-        musicAmbientLightEnabled = value;
-        saveBoolean("musicAmbientLightEnabled", musicAmbientLightEnabled);
+        musicAmbientLightEnabled = false;
+        saveBoolean("musicAmbientLightEnabled", false);
     }
 
     public static boolean isWavyLoadingExtendedEnabled() {
@@ -3004,7 +3005,7 @@ public final class LagramConfig {
         wavyLoadingEnabled = true;
         wavyLoadingDownloads = true;
         wavyMusicSeekBar = true;
-        musicAmbientLightEnabled = true;
+        musicAmbientLightEnabled = false;
         wavyLoadingExtended = true;
         homeChatMosaicGapDp = 1;
         homeChatMosaicOuterRadiusDp = 29;

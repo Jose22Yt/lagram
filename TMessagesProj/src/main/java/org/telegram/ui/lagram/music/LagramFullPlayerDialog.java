@@ -791,7 +791,6 @@ public final class LagramFullPlayerDialog extends Dialog
             menu.getMenu().add(0, 6, 5, LocaleController.getString(R.string.VideoPlayerChromecast));
             menu.getMenu().add(0, 7, 6, LocaleController.getString(R.string.LagramMusicGoToChat));
         }
-        menu.getMenu().add(0, 8, 7, LocaleController.getString(R.string.LagramMusicAmbientLight));
         if (t != null) {
             menu.getMenu().add(0, 9, 8, LocaleController.getString(R.string.LagramMusicAddToPlaylist));
         }

@@ -226,9 +226,8 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                         blurredBackgroundDrawable.setBounds(l - pad, t - pad, r + pad, b + pad);
                         blurredBackgroundDrawable.draw(canvas);
                     } else {
-                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawLiquidRimOverlay(
-                                canvas, AndroidUtilities.rectTmp, null, 0,
-                                org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, isDark, 255);
+                        org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
+                                canvas, AndroidUtilities.rectTmp, isDark, 1f, rad);
                     }
                 } else if (blurredBackgroundDrawable != null) {
                     int pad = dp(4);

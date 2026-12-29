@@ -450,18 +450,6 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         boolean checkChanged = false;
         boolean newVal = false;
         switch (item.id) {
-            case ID_M3E_STYLE:
-                LagramConfig.setMaterialExpressiveStyleEnabled(!LagramConfig.materialExpressiveStyleEnabled);
-                refreshSurfaceStyle();
-                return;
-            case ID_PEARL_V4_STYLE:
-                LagramConfig.setPearlV4StyleEnabled(!LagramConfig.isPearlV4StyleEnabled());
-                refreshSurfaceStyle();
-                return;
-            case ID_M3E_DYNAMIC_COLOR:
-                LagramConfig.setM3eDynamicWallpaperColor(!LagramConfig.m3eDynamicWallpaperColor);
-                refreshSurfaceStyle();
-                return;
             case ID_TABS_SHOW_LABELS:
                 newVal = LagramConfig.toggleMainTabsShowLabels();
                 checkChanged = true;

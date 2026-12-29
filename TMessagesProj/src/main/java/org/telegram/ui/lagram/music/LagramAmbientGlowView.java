@@ -61,7 +61,7 @@ public final class LagramAmbientGlowView extends View {
     private long lastTickMs = 0L;
 
     private static boolean isAmbientActive() {
-        return LagramConfig.isMusicAmbientLightEnabled() || LagramConfig.isMaterialExpressiveEnabled();
+        return false;
     }
 
     private final Runnable tickRunnable = new Runnable() {

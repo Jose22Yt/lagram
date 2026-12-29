@@ -142,7 +142,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     private static final String[] PILL_STYLE_OPTIONS = new String[]{
             "Cápsula Tonal (Sec. Container + 1dp)",
             "Chip tonal M3E",
-            "Contorno expresivo",
+            "Contorno limpio",
             "Acento sólido",
             "Minimal (solo texto)"
     };
