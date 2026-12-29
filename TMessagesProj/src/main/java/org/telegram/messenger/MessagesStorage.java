@@ -17960,7 +17960,7 @@ public class MessagesStorage extends BaseController {
                 usersToLoad.add(getUserConfig().getClientUserId());
                 ArrayList<Long> chatsToLoad = new ArrayList<>();
                 ArrayList<Integer> encryptedToLoad = new ArrayList<>();
-                ArrayList<Long> loadedDialogs = new ArrayList<>();
+                HashSet<Long> loadedDialogs = new HashSet<>();
                 ArrayList<Long> emojiToLoad = new ArrayList<>();
                 LongSparseArray<SparseArray<ArrayList<TLRPC.Message>>> replyMessageOwners = new LongSparseArray<>();
                 LongSparseArray<ArrayList<Integer>> dialogReplyMessagesIds = new LongSparseArray<>();
@@ -18120,22 +18120,15 @@ public class MessagesStorage extends BaseController {
                             }
                         }
                         cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, mid, send_state, date, replydata, group_id FROM messages_v2 WHERE %s ORDER BY date DESC", whereClause));
-                        int COUNT = 0;
+                        LongSparseArray<TLRPC.Dialog> groupedDialogs = new LongSparseArray<>(dialogs.dialogs.size());
+                        for (TLRPC.Dialog d : dialogs.dialogs) {
+                            if (d != null) groupedDialogs.put(d.id, d);
+                        }
                         while (cursor.next()) {
-                            COUNT++;
                             long did = cursor.longValue(0);
+                            TLRPC.Dialog dialog = groupedDialogs.get(did);
+                            if (dialog == null) continue;
                             NativeByteBuffer data = cursor.byteBufferValue(1);
-                            TLRPC.Dialog dialog = null;
-                            for (int i = 0; i < dialogs.dialogs.size(); ++i) {
-                                TLRPC.Dialog d = dialogs.dialogs.get(i);
-                                if (d != null && d.id == did) {
-                                    dialog = d;
-                                    break;
-                                }
-                            }
-                            if (dialog == null) {
-                                continue;
-                            }
                             if (data != null) {
                                 TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                                 if (message != null) {
@@ -18179,6 +18172,7 @@ public class MessagesStorage extends BaseController {
                             }
                         }
                         cursor.dispose();
+                        cursor = null;
                     }
                 }
 
@@ -18189,7 +18183,7 @@ public class MessagesStorage extends BaseController {
 
                     for (int i = 0; i < draftsDialogIds.length; i++) {
                         long dialogId = draftsDialogIds[i];
-                        if (DialogObject.isEncryptedDialog(dialogId)) {
+                        if (dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) {
                             continue;
                         }
                         if (dialogId > 0) {
@@ -18243,11 +18237,9 @@ public class MessagesStorage extends BaseController {
                 ArrayList<TLRPC.UserFull> fullUsers = null;
                 if (!dialogUsers.isEmpty()) {
                     HashSet<Long> fullUsersToLoad = new HashSet<>();
-                    for (Long did : dialogUsers) {
-                        for (int i = 0; i < dialogs.users.size(); i++) {
-                            if (dialogs.users.get(i).id == did && dialogs.users.get(i).premium) {
-                                fullUsersToLoad.add(did);
-                            }
+                    for (TLRPC.User user : dialogs.users) {
+                        if (user.premium && dialogUsers.contains(user.id)) {
+                            fullUsersToLoad.add(user.id);
                         }
                     }
                     if (!fullUsersToLoad.isEmpty()) {
@@ -18282,7 +18274,7 @@ public class MessagesStorage extends BaseController {
         if (loadDraftsPeersAndFolders && folderId == 0 && offset == 0) {
             final boolean postToQueue;
             synchronized (initialDialogsLock) {
-                if (!databaseCreated && pendingInitialDialogsRunnable == null) {
+                if (!databaseCreated && openSync.getCount() != 0 && pendingInitialDialogsRunnable == null) {
                     pendingInitialDialogsRunnable = loadDialogsRunnable;
                     postToQueue = false;
                 } else {

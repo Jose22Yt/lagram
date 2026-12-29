@@ -10644,16 +10644,36 @@ public class MessagesController extends BaseController implements NotificationCe
         return folderCreated == null ? 0 : (folderCreated[0] ? 2 : 1);
     }
 
+    // Read enough rows for the viewport, plus pinned/archive rows and a scroll buffer.
+    public void loadInitialDialogs() {
+        int rowHeight = Math.max(1, AndroidUtilities.dp(70));
+        int rows = (AndroidUtilities.displaySize.y + rowHeight - 1) / rowHeight;
+        int firstPage = Math.max(16, Math.min(30, rows + 5));
+        loadDialogs(0, 0, firstPage, !isDialogsEndReached(0));
+    }
+
+    private void scheduleHomePrefetch(int firstPage) {
+        final long userId = getUserConfig().getClientUserId();
+        // Let the adapter submit the first screen before requesting the remaining cache rows.
+        android.view.Choreographer.getInstance().postFrameCallback(frame ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (userId == 0 || userId != getUserConfig().getClientUserId()
+                            || isLoadingDialogs(0) || isDialogsEndReached(0)
+                            || nextDialogsCacheOffset.get(0) != firstPage) return;
+                    loadDialogs(0, -1, 100 - firstPage, true);
+                }));
+    }
+
     public void loadDialogs(final int folderId, int offset, int count, boolean fromCache) {
         loadDialogs(folderId, offset, count, fromCache, null);
     }
 
     public void loadDialogs(final int folderId, int offset, int count, boolean fromCache, Runnable onEmptyCallback) {
-        loadDialogs(folderId, offset, count, fromCache, onEmptyCallback, true);
+        loadDialogs(folderId, offset, count, fromCache, onEmptyCallback, true, false);
     }
 
     private void loadDialogs(final int folderId, int offset, int count, boolean fromCache,
-                             Runnable onEmptyCallback, boolean allowRetry) {
+                             Runnable onEmptyCallback, boolean allowRetry, boolean restartFromHead) {
         if (loadingDialogs.get(folderId) || resetingDialogs) {
             return;
         }
@@ -10673,7 +10693,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 req.folder_id = folderId;
             }
             long[] dialogsLoadOffset = getUserConfig().getDialogLoadOffsets(folderId);
-            if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1) {
+            if (restartFromHead) {
+                // A failed local read cannot establish that the server has no newer chats.
+                req.offset_peer = new TLRPC.TL_inputPeerEmpty();
+            } else if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1) {
                 if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] == Integer.MAX_VALUE) {
                     dialogsEndReached.put(folderId, true);
                     serverDialogsEndReached.put(folderId, true);
@@ -10755,7 +10778,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             AndroidUtilities.runOnUIThread(() -> {
                                 if (ownerId == getUserConfig().getClientUserId() && getUserConfig().isClientActivated()
                                         && !isServerDialogsEndReached(0) && getDialogs(0).isEmpty()) {
-                                    loadDialogs(0, offset, count, false, onEmptyCallback, false);
+                                    loadDialogs(0, offset, count, false, onEmptyCallback, false, restartFromHead);
                                 }
                             }, 1500);
                         }
@@ -11541,6 +11564,11 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (resetEnd) {
                         dialogsEndReached.put(folderId, false);
                         serverDialogsEndReached.put(folderId, false);
+                        if (folderId == 0 && getDialogs(0).isEmpty() && getUserConfig().isClientActivated()) {
+                            // Don't spin on a broken SQLite page or wait for a scroll on an empty screen.
+                            loadDialogs(0, 0, 30, false, null, true, true);
+                            return;
+                        }
                     } else if (dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] == Integer.MAX_VALUE) {
                         // nothing to load, otherwise sortDialogs hides every new dialog of an empty account
                         if (folderId == 0) {
@@ -11579,10 +11607,6 @@ public class MessagesController extends BaseController implements NotificationCe
             } else {
                 enc_chats_dict = null;
             }
-            if (loadType == DIALOGS_LOAD_TYPE_CACHE) {
-                nextDialogsCacheOffset.put(folderId, offset + count);
-            }
-
             TLRPC.Message lastMessage = null;
             ArrayList<MessageObject> newMessages = new ArrayList<>();
             for (int a = 0; a < dialogsRes.messages.size(); a++) {
@@ -11809,6 +11833,10 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
                 if (!migrate && loadType != DIALOGS_LOAD_TYPE_UNKNOWN && loadType != DIALOGS_LOAD_TYPE_CHANNEL && loadType != DIALOGS_LOAD_TYPE_FILTER_CACHE) {
+                    // All other readers/writers of this pagination cursor are on the UI thread.
+                    if (loadType == DIALOGS_LOAD_TYPE_CACHE) {
+                        nextDialogsCacheOffset.put(folderId, offset + count);
+                    }
                     loadingDialogs.put(folderId, false);
                 }
                 boolean added = false;
@@ -11986,6 +12014,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
 
+                if (!migrate && loadType == DIALOGS_LOAD_TYPE_CACHE && folderId == 0
+                        && offset == 0 && count > 0 && count <= 30) {
+                    scheduleHomePrefetch(count);
+                }
                 if (migrate) {
                     getUserConfig().migrateOffsetId = offset;
                     getUserConfig().saveConfig(false);

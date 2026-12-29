@@ -3014,27 +3014,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         int currentAccount = accountInstance.getCurrentAccount();
         if (!dialogsLoaded[currentAccount]) {
             MessagesController messagesController = accountInstance.getMessagesController();
-            // Load the first 30 cached dialogs immediately (pinned + archive + full first screen) so cold start renders 3-4x faster.
-            messagesController.loadDialogs(0, 0, 30, true);
+            messagesController.loadInitialDialogs();
             dialogsLoaded[currentAccount] = true;
-            final int[] followUpDelaysMs = {250, 450, 800};
-            final Runnable[] followUpLoader = new Runnable[1];
-            final int[] attempt = new int[1];
-            followUpLoader[0] = () -> {
-                if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
-                    return;
-                }
-                if (messagesController.isDialogsEndReached(0)) {
-                    return;
-                }
-                if (messagesController.dialogsLoaded && !messagesController.isLoadingDialogs(0)) {
-                    messagesController.loadDialogs(0, 30, 70, true);
-                } else if (attempt[0] + 1 < followUpDelaysMs.length) {
-                    attempt[0]++;
-                    AndroidUtilities.runOnUIThread(followUpLoader[0], followUpDelaysMs[attempt[0]]);
-                }
-            };
-            AndroidUtilities.runOnUIThread(followUpLoader[0], followUpDelaysMs[0]);
             AndroidUtilities.runOnUIThread(() -> {
                 if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
                     return;
@@ -8158,7 +8139,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 && getUserConfig().isClientActivated() && !getMessagesController().isLoadingDialogs(0)
                 && !getMessagesController().isServerDialogsEndReached(0)
                 && getMessagesController().getDialogs(0).isEmpty()) {
-            getMessagesController().loadDialogs(0, 0, 30, !getMessagesController().isDialogsEndReached(0));
+            getMessagesController().loadInitialDialogs();
         }
     }
 
