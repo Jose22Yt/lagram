@@ -203,4 +203,33 @@ public class LagramChatHeaderTest {
         assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, call.getImportantForAccessibility());
         assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, search.getImportantForAccessibility());
     }
+
+    @Test public void shortcutsRespectWidthAndLastEnabledAction() {
+        for (int mask = 1; mask <= 7; mask++) {
+            for (int priority : new int[]{1,2,4}) {
+                int visible = LagramChatHeaderLayout.shortcuts(320, false, mask, priority);
+                assertEquals(1, Integer.bitCount(visible));
+                assertEquals(mask & priority, visible & priority);
+                assertEquals(visible, visible & mask);
+                assertEquals(mask, LagramChatHeaderLayout.shortcuts(430,true,mask,priority));
+            }
+        }
+    }
+
+    @Test public void groupedActionsFitInsideMeasuredMenu() {
+        AndroidUtilities.density = 2;
+        FrameLayout menu = new FrameLayout(RuntimeEnvironment.getApplication());
+        View avatar = new View(menu.getContext());
+        for (int k = 0; k < 3; k++) {
+            View action = new View(menu.getContext());
+            action.setTag(LagramChatHeaderLayout.FIRST_SHORTCUT_ID-k);
+            menu.addView(action);
+        }
+        menu.addView(avatar);
+        View primary = menu.getChildAt(0);
+        LagramChatHeaderLayout.measureCompactMenu(menu, avatar, primary, 100);
+        LagramChatHeaderLayout.layoutCompactMenu(menu, avatar, primary, 100);
+        for (int i=1; i<4; i++) assertTrue(menu.getChildAt(i-1).getRight() <= menu.getChildAt(i).getLeft());
+        assertTrue(avatar.getRight() <= 2 * LagramChatHeaderLayout.compactWidth(menu,primary));
+    }
 }

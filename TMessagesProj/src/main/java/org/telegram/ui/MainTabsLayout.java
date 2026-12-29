@@ -271,7 +271,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 GlassTabView activeTab = (GlassTabView) getChildAt(activeIdx);
                 float textW = activeTab.measureActiveHorizontalTextWidth(activeTextSizeDp);
                 int iconPx = dp(Math.min(dense ? 21 : 28, LagramConfig.carbonTabIcon));
-                int gapPx = dp(dense ? 4.5f : 6.0f);
+                int gapPx = dp(dense ? 5 : 6.5f) + (LagramConfig.mainTabsShowBadge ? dp(7) : 0);
                 int hPadPx = dp(dense ? 9 : (compact || lagramHasSearchOrb ? 10 : 13));
                 activeW = (int) Math.ceil(hPadPx * 2 + iconPx + gapPx + textW);
                 int maxActiveAllowed = Math.min(maxTotalWidthForTabs, Math.max(dp(60), maxTotalWidthForTabs - inactiveCount * minInactiveSlot));

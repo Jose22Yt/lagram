@@ -16,6 +16,36 @@ public final class LagramChatHeaderLayout {
 
     private LagramChatHeaderLayout() {}
 
+    public static final int CALL = 1, VIDEO = 2, SEARCH = 4;
+    public static final int FIRST_SHORTCUT_ID = -8137;
+
+    // Reserve space for the back counter, title, avatar and overflow menu.
+    public static int shortcuts(int widthDp, boolean integrated, int requested, int priority) {
+        int available = widthDp - (integrated ? 190 : 236);
+        int capacity = Math.max(1, Math.min(3, available / (integrated ? 38 : 48)));
+        int visible = Integer.bitCount(priority) == 1 ? requested & priority & (CALL | VIDEO | SEARCH) : 0;
+        for (int bit = CALL; bit <= SEARCH && Integer.bitCount(visible) < capacity; bit <<= 1) {
+            visible |= requested & bit;
+        }
+        return visible;
+    }
+
+    private static boolean shortcut(View child, View primary) {
+        if (child.getVisibility() != View.VISIBLE) return false;
+        if (child == primary) return true;
+        if (!(child.getTag() instanceof Integer)) return false;
+        int id = (Integer) child.getTag();
+        return id <= FIRST_SHORTCUT_ID && id >= FIRST_SHORTCUT_ID - 2;
+    }
+
+    public static int compactWidth(ViewGroup menu, View primary) {
+        int count = 0;
+        for (int i = 0; i < menu.getChildCount(); i++) {
+            if (shortcut(menu.getChildAt(i), primary)) count++;
+        }
+        return COMPACT_MENU_WIDTH_DP + 38 * count;
+    }
+
     public static final class AvatarPlacement {
         private ViewGroup.LayoutParams originalParams;
         private int originalIndex, originalAccessibility;
@@ -71,7 +101,7 @@ public final class LagramChatHeaderLayout {
             final boolean keepCall = quickCallItem != null && quickCallItem.getVisibility() == View.VISIBLE;
             for (int i = 0; i < menu.getChildCount(); i++) {
                 View child = menu.getChildAt(i);
-                final boolean visibleInCompact = child == peerItem || (keepCall && child == quickCallItem);
+                final boolean visibleInCompact = child == peerItem || (keepCall && shortcut(child, quickCallItem));
                 if (compact && !visibleInCompact) {
                     if (!accessibility.containsKey(child)) accessibility.put(child, child.getImportantForAccessibility());
                     if (child.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) {
@@ -97,7 +127,7 @@ public final class LagramChatHeaderLayout {
             View child = menu.getChildAt(i);
             final int w;
             final int h;
-            if (hasCall && child == quickCallItem) {
+            if (hasCall && shortcut(child, quickCallItem)) {
                 w = AndroidUtilities.dp(38);
                 h = height;
             } else if (child == peerItem) {
@@ -120,18 +150,20 @@ public final class LagramChatHeaderLayout {
 
     public static void layoutCompactMenu(ViewGroup menu, View peerItem, View quickCallItem, int height) {
         final boolean hasCall = quickCallItem != null && quickCallItem.getVisibility() == View.VISIBLE;
+        int x = AndroidUtilities.dp(2);
         for (int i = 0; i < menu.getChildCount(); i++) {
             View child = menu.getChildAt(i);
             if (hasCall) {
-                if (child == quickCallItem) {
-                    child.layout(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(44), height);
+                if (shortcut(child, quickCallItem)) {
+                    child.layout(x, 0, x + AndroidUtilities.dp(38), height);
+                    x += AndroidUtilities.dp(38);
                 } else if (child == peerItem) {
-                    child.layout(AndroidUtilities.dp(44), 0, AndroidUtilities.dp(86), height);
+                    child.layout(x, 0, x + AndroidUtilities.dp(42), height);
                 } else {
                     child.layout(0, 0, 0, 0);
                 }
             } else {
-                if (child == peerItem) child.layout(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(48), height);
+                if (child == peerItem) child.layout(0, 0, AndroidUtilities.dp(44), height);
                 else child.layout(0, 0, 0, 0);
             }
         }

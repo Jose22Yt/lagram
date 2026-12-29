@@ -262,7 +262,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         } else if (lagramLabelMode == LagramConfig.MAIN_TABS_LABEL_ACTIVE_ONLY) {
             final float sel = isSelectedAnimator.getFloatValue();
             final float iconSize = dp(Math.min(lagramDense ? 21 : 28, LagramConfig.carbonTabIcon));
-            final float gap = dp(lagramDense ? 5 : 6.5f);
+            final float gap = dp(lagramDense ? 5 : 6.5f) + dp(7) * (usePremiumCounter ? 1f : isHasCounterAnimator.getFloatValue());
             final float textSizeDp = lagramDense ? 11.5f : 12.5f;
             final float textW = Math.min(measureActiveHorizontalTextWidth(textSizeDp), Math.max(0, vw-iconSize-gap-dp(10)));
             final float rowW = iconSize + gap + textW;
@@ -282,9 +282,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             lastIconCenterY = centerY;
 
             final float targetTextLeft = (vw - rowW) / 2f + iconSize + gap;
-            final float textTx = targetTextLeft - dp(4) * (1f - sel);
+            // FrameLayout already centered the measured label. Translate from its actual origin.
+            final float textTx = targetTextLeft - textView.getLeft() - dp(4) * (1f - sel);
             final float textH = textView.getMeasuredHeight() > 0 ? textView.getMeasuredHeight() : dp(15);
-            final float textTy = centerY - (dpf2(28.33f) + textH / 2f);
+            final float textTy = centerY - textView.getTop() - textH / 2f;
             textView.setTranslationX(textTx);
             textView.setTranslationY(textTy);
             textView.setAlpha(MathUtils.clamp((sel - 0.15f) / 0.85f, 0f, 1f));

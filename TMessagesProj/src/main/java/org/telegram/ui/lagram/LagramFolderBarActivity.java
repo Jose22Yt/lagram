@@ -54,13 +54,7 @@ public class LagramFolderBarActivity extends CarbonEditor {
                     new int[][]{{0,1,0},{2,3,0},{1,1,0},{0,1,2},{2,1,0},{3,1,0}});
             select("Contenido","folderTabsStyle","Icono y texto","Iconos","Texto","Icono arriba");
             String[] indicators = {"Píldora","Línea","Texto","Contorno","Punto"};
-            LinearLayout indicator = row("Selección");
-            indicator.addView(text(indicators[Math.max(0,number("folderTabsIndicator")-1)] + "  ⌄",14,accent,false));
-            indicator.setOnClickListener(v -> menu("Selección", indicators, i -> {
-                remember();
-                draft.putInt("folderTabsIndicator",i+1);
-                update();
-            }));
+            selectOffset("Selección","folderTabsIndicator",1,indicators);
             select("Forma","folderTabsPillShape","Cápsula","Adaptable","Redondeada");
             select("Longitud","folderTabsPillLength","Normal","Amplia","Corta");
             toggle("Compactas","folderTabsCompact");

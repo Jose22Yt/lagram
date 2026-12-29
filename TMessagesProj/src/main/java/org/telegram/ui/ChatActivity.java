@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import org.telegram.ui.lagram.LagramChatHeaderLayout;
+
 import org.telegram.ui.lagram.LagramGraphite;
 
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
@@ -4506,9 +4508,17 @@ public class ChatActivity extends BaseFragment implements
                 lagramPeerCanCall = true;
             }
             if (lagramPeerCanCall || searchIconItem != null) {
-                lagramQuickCallItem = menu.addItem(-8137, R.drawable.msg_calls);
-                lagramQuickCallItem.setVisibility(View.GONE);
-                lagramQuickCallItem.setOnClickListener(v -> actionBar.createMenu().onItemClick(lagramShortcutId));
+                int[] actions = {call, video_call, search};
+                int[] icons = {R.drawable.msg_calls, R.drawable.msg_videocall, R.drawable.msg_search};
+                int[] labels = {R.string.Call, R.string.VideoCall, R.string.Search};
+                for (int k = 0; k < actions.length; k++) {
+                    final int action = actions[k];
+                    ActionBarMenuItem item = menu.addItem(LagramChatHeaderLayout.FIRST_SHORTCUT_ID - k, icons[k]);
+                    item.setVisibility(View.GONE);
+                    item.setContentDescription(LocaleController.getString(labels[k]));
+                    item.setOnClickListener(v -> actionBar.createMenu().onItemClick(action));
+                    lagramShortcuts[k] = item;
+                }
             }
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
@@ -13770,9 +13780,10 @@ public class ChatActivity extends BaseFragment implements
     private boolean lagramSeparatedChatHeader;
     private boolean lagramHeaderApplied;
     private boolean lagramHeaderLastQuickCall;
-    private ActionBarMenuItem lagramQuickCallItem;
+    private final ActionBarMenuItem[] lagramShortcuts = new ActionBarMenuItem[3];
+    private int lagramVisibleShortcuts;
+    private int lagramWidthDp;
     private boolean lagramPeerCanCall;
-    private int lagramShortcutId;
 
     private void applyLagramChatHeader() {
         if (actionBar == null || avatarContainer == null || headerItem == null
@@ -13783,22 +13794,26 @@ public class ChatActivity extends BaseFragment implements
         boolean canCall = lagramPeerCanCall && userInfo != null && userInfo.phone_calls_available;
         boolean quickSearch = org.telegram.messenger.LagramConfig.carbonSearch && searchIconItem != null;
         boolean videoShortcut = org.telegram.messenger.LagramConfig.carbonVideo && canCall && userInfo.video_calls_available;
-        lagramShortcutId = quickSearch ? search : videoShortcut ? video_call : call;
-        boolean showQuickCall = lagramQuickCallItem != null
-                && (quickSearch || videoShortcut || canCall && org.telegram.messenger.LagramConfig.chatHeaderQuickCall)
-                && !isInPreviewMode() && !inBubbleMode && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS);
-        if (showQuickCall) {
-            lagramQuickCallItem.setIcon(quickSearch ? R.drawable.msg_search : videoShortcut ? R.drawable.msg_videocall : R.drawable.msg_calls);
-            lagramQuickCallItem.setContentDescription(LocaleController.getString(quickSearch ? R.string.Search : videoShortcut ? R.string.VideoCall : R.string.Call));
-        }
-        boolean layoutChanged = !lagramHeaderApplied
-                || lagramSeparatedChatHeader != enabled
-                || lagramHeaderLastQuickCall != showQuickCall;
+        int requested = (quickSearch ? LagramChatHeaderLayout.SEARCH : 0)
+                | (videoShortcut ? LagramChatHeaderLayout.VIDEO : 0)
+                | (canCall && org.telegram.messenger.LagramConfig.chatHeaderQuickCall ? LagramChatHeaderLayout.CALL : 0);
+        int visible = lagramShortcuts[0] != null && !isInPreviewMode() && !inBubbleMode
+                && (chatMode == MODE_DEFAULT || chatMode == MODE_SUGGESTIONS)
+                ? LagramChatHeaderLayout.shortcuts(lagramWidthDp, enabled, requested, org.telegram.messenger.LagramConfig.carbonShortcutPriority) : 0;
+        boolean showQuickCall = visible != 0;
+        boolean layoutChanged = !lagramHeaderApplied || lagramSeparatedChatHeader != enabled
+                || lagramVisibleShortcuts != visible;
         lagramHeaderApplied = true;
         lagramHeaderLastQuickCall = showQuickCall;
+        lagramVisibleShortcuts = visible;
         if (layoutChanged) {
-            if (lagramQuickCallItem != null) {
-                lagramQuickCallItem.setVisibility(showQuickCall ? View.VISIBLE : View.GONE);
+            ActionBarMenuItem lagramQuickCallItem = null;
+            for (int k = 0; k < lagramShortcuts.length; k++) {
+                ActionBarMenuItem item = lagramShortcuts[k];
+                if (item == null) continue;
+                boolean active = (visible & (1 << k)) != 0;
+                item.setVisibility(active ? View.VISIBLE : View.GONE);
+                if (active) lagramQuickCallItem = item;
             }
             lagramSeparatedChatHeader = enabled;
             if (enabled) headerItem.hideSubItem(edit_carbon_header);
@@ -19808,6 +19823,11 @@ public class ChatActivity extends BaseFragment implements
             final int allHeight = MeasureSpec.getSize(heightMeasureSpec);
 
             final int widthSize = allWidth - insetSystemLeft - insetSystemRight;
+            int widthDp = Math.round(widthSize / AndroidUtilities.density);
+            if (widthDp != lagramWidthDp) {
+                lagramWidthDp = widthDp;
+                applyLagramChatHeader();
+            }
             final int widthMeasureSpec = MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY);
 
             int heightSize = allHeight;
@@ -19832,12 +19852,15 @@ public class ChatActivity extends BaseFragment implements
                 }*/ else {
                     showSearchAsIcon = false;
                 }
-                if (lagramHeaderLastQuickCall) showSearchAsIcon = false;
-                if (showSearchAsIcon || showAudioCallAsIcon || lagramHeaderLastQuickCall || UserObject.isBotForumWithEditableTopics(currentUser)) {
+                boolean showNativeCall = showAudioCallAsIcon && !lagramHeaderLastQuickCall && !lagramSeparatedChatHeader;
+                if (lagramHeaderLastQuickCall || lagramSeparatedChatHeader) {
+                    showSearchAsIcon = false;
+                }
+                if (showSearchAsIcon || showNativeCall || lagramHeaderLastQuickCall || UserObject.isBotForumWithEditableTopics(currentUser)) {
                     if (avatarContainer != null && avatarContainer.getLayoutParams() != null) {
                         // a saved chat has no menu button, but may have the sidebar's button next to the search
                         final boolean oneIcon = chatMode == MODE_SAVED && (topicsPanelItem == null || topicsPanelItem.getVisibility() != View.VISIBLE);
-                        ((ViewGroup.MarginLayoutParams) avatarContainer.getLayoutParams()).rightMargin = AndroidUtilities.dp(oneIcon ? 52 : 92);
+                        ((ViewGroup.MarginLayoutParams) avatarContainer.getLayoutParams()).rightMargin = AndroidUtilities.dp(lagramHeaderLastQuickCall ? 52 + Integer.bitCount(lagramVisibleShortcuts) * (lagramSeparatedChatHeader ? 38 : 48) : oneIcon ? 52 : 92);
                     }
                 } else {
                     if (avatarContainer != null && avatarContainer.getLayoutParams() != null) {
@@ -19860,11 +19883,11 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (!actionBar.isSearchFieldVisible() && audioCallIconItem != null) {
-                    audioCallIconItem.setVisibility((!lagramHeaderLastQuickCall && showAudioCallAsIcon && !showSearchAsIcon) ? View.VISIBLE : View.GONE);
+                    audioCallIconItem.setVisibility((!lagramHeaderLastQuickCall && showNativeCall && !showSearchAsIcon) ? View.VISIBLE : View.GONE);
                 }
                 if (headerItem != null) {
                     TLRPC.UserFull userInfo = getCurrentUserInfo();
-                    if (showAudioCallAsIcon) {
+                    if (showNativeCall) {
                         headerItem.hideSubItem(call);
                     } else if (userInfo != null && userInfo.phone_calls_available) {
                         headerItem.showSubItem(call, true);

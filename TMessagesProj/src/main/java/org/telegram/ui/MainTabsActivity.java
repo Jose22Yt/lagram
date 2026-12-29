@@ -623,6 +623,22 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         searchOrbGlassBackground.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL, resourceProvider);
 
         tabsDockRow = new ViewGroup(context) {
+            private final android.graphics.Paint dockPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+                if (searchOrbButton.getVisibility() == VISIBLE && tabsView.getVisibility() == VISIBLE
+                        && org.telegram.ui.lagram.LagramGraphite.enabled()) {
+                    float h = searchOrbButton.getHeight();
+                    float top = searchOrbButton.getTop();
+                    float left = Math.min(searchOrbButton.getLeft(), tabsView.getLeft()+dp(DialogsActivity.MAIN_TABS_MARGIN));
+                    float right = Math.max(searchOrbButton.getRight(), tabsView.getRight()-dp(DialogsActivity.MAIN_TABS_MARGIN));
+                    dockPaint.setColor(org.telegram.ui.lagram.LagramGraphite.surface(org.telegram.ui.lagram.LagramGraphite.dark(resourceProvider)));
+                    dockPaint.setAlpha(Math.round(255 * Math.min(tabsView.getAlpha(),searchOrbButton.getAlpha())));
+                    canvas.drawRoundRect(left,top,right,top+h,h/2,h/2,dockPaint);
+                }
+                super.dispatchDraw(canvas);
+            }
+
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 final int parentW = MeasureSpec.getSize(widthMeasureSpec);
@@ -639,7 +655,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 final boolean showOrb = searchOrbButton != null && searchOrbButton.getVisibility() != View.GONE;
                 if (showOrb) {
                     final int orbSize = dp(compactDock ? MainTabsLayout.CONNECTED_BAR_HEIGHT_DP : DialogsActivity.MAIN_TABS_HEIGHT);
-                    final int visualGap = dp(compactDock ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
+                    final int visualGap = org.telegram.ui.lagram.LagramGraphite.enabled() ? 0 : dp(compactDock ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
                     searchOrbButton.measure(
                             MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY),
                             MeasureSpec.makeMeasureSpec(orbSize, MeasureSpec.EXACTLY)
@@ -681,7 +697,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     return;
                 }
                 final int orbSize = searchOrbButton.getMeasuredWidth();
-                final int visualGap = dp(compactDock ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
+                final int visualGap = org.telegram.ui.lagram.LagramGraphite.enabled() ? 0 : dp(compactDock ? Math.max(4, org.telegram.messenger.LagramConfig.mainTabsItemGapDp + 2) : 10);
                 final int sideSafe = dp(MainTabsLayout.getConnectedOuterSideMarginDp());
                 final int barVisibleW = Math.max(0, barOuterW - edgeInset * 2);
                 final int totalVisibleW = barVisibleW + visualGap + orbSize;

@@ -14,7 +14,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.AlertDialog;
+
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -249,7 +249,9 @@ abstract class CarbonEditor extends BaseFragment {
     }
     void heading(String title) {
         group = null;
-        content.addView(text(title, 17, ink, true), MATCH_PARENT, dp(46));
+        TextView heading = text(title, 15, muted, false);
+        heading.setPadding(dp(14), 0, 0, 0);
+        content.addView(heading, MATCH_PARENT, dp(42));
     }
     void hint(String label) {
         TextView t = text(label, 13, muted, false);
@@ -259,7 +261,7 @@ abstract class CarbonEditor extends BaseFragment {
     LinearLayout row(String label) {
         if (group == null) {
             group = column();
-            group.setBackground(round(surface, 20));
+            group.setBackground(round(surface, 23));
             group.setClipToOutline(true);
             content.addView(group, margins(0, 3, 8));
         } else {
@@ -271,28 +273,91 @@ abstract class CarbonEditor extends BaseFragment {
         }
         LinearLayout r = line();
         r.setPadding(dp(14), 0, dp(12), 0);
-        group.addView(r, MATCH_PARENT, dp(53));
-        if (label != null) r.addView(text(label, 15, ink, false), flex(52));
+        group.addView(r, MATCH_PARENT, dp(56));
+        if (label != null) {
+            int glyph = R.drawable.msg_photo_settings;
+            if (label.startsWith("Llamada")) glyph = R.drawable.msg_calls;
+            else if (label.startsWith("Video")) glyph = R.drawable.msg_videocall;
+            else if (label.contains("usca")) glyph = R.drawable.msg_search;
+            else if (label.contains("vatar") || label.contains("erfil")) glyph = R.drawable.msg_contacts;
+            else if (label.contains("leídos") || label.contains("ontador")) glyph = R.drawable.msg_message;
+            else if (label.contains("cento") || label.contains("Fondo")) glyph = R.drawable.msg_palette;
+            else if (label.contains("arpeta")) glyph = R.drawable.msg_folders;
+            else if (label.contains("orma") || label.contains("ncho")) glyph = R.drawable.msg_photo_cropfix;
+            else if (label.contains("ombre") || label.contains("tiquetas") || label.contains("título")) glyph = R.drawable.msg_photo_text_regular;
+            else if (label.contains("lineación") || label.contains("ontenido")) glyph = R.drawable.msg_reorder;
+            r.addView(icon(glyph, ink), dp(20), dp(20));
+            TextView title = text(label, 15, ink, false);
+            title.setTypeface(android.graphics.Typeface.DEFAULT);
+            title.setPadding(dp(10),0,dp(3),0);
+            title.setSingleLine(false);
+            title.setMaxLines(2);
+            r.addView(title, flex(52));
+        }
         return r;
     }
     void select(String label, String key, String... options) {
-        int value = Math.max(0, Math.min(number(key), options.length - 1));
+        selectOffset(label, key, 0, options);
+    }
+    void selectOffset(String label, String key, int offset, String... options) {
+        int value = Math.max(0, Math.min(number(key) - offset, options.length - 1));
         LinearLayout r = row(label);
-        TextView v = text(options[value] + "  ⌄", 14, linkColor(accent,ink,surface), false);
-        v.setMaxWidth(dp(147));
+        TextView v = text(options[value], 14, muted, false);
+        v.setMaxWidth(dp(124));
+        v.setTypeface(android.graphics.Typeface.DEFAULT);
         r.addView(v);
-        r.setOnClickListener(x -> menu(label, options, i -> {
+        TextView arrows = text("⌃\n⌄", 12, muted, true);
+        arrows.setSingleLine(false);
+        arrows.setGravity(Gravity.CENTER);
+        r.addView(arrows,dp(22),dp(36));
+        r.setOnClickListener(x -> menu(x, value, options, i -> {
             remember();
-            draft.putInt(key, i);
+            draft.putInt(key, i + offset);
             update();
         }));
     }
     interface Pick { void pick(int i); }
-    void menu(String title, String[] choices, Pick listener) {
-        AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
-        b.setTitle(title);
-        b.setItems(choices, (dialog, which) -> listener.pick(which));
-        showDialog(b.create());
+    private PopupWindow popup;
+
+    @Override public void onPause() {
+        if (popup != null) popup.dismiss();
+        super.onPause();
+    }
+
+    void menu(View anchor, int selectedIndex, String[] choices, Pick listener) {
+        if (popup != null) popup.dismiss();
+        LinearLayout items = column();
+        items.setPadding(dp(6),dp(6),dp(6),dp(6));
+        ScrollView panel = new ScrollView(context);
+        panel.addView(items);
+        int width = dp(122);
+        for (int i = 0; i < choices.length; i++) {
+            final int index = i;
+            TextView item = text(choices[i],16,ink,false);
+            item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(15),0,dp(15),0);
+            item.setSelected(i == selectedIndex);
+            item.setTypeface(android.graphics.Typeface.DEFAULT);
+            if (item.isSelected()) item.setBackground(round(ColorUtils.blendARGB(surface,0xff000000,
+                    ColorUtils.calculateLuminance(surface) < 0.5f ? .35f : .08f),28));
+            width = Math.max(width, (int)Math.ceil(item.getPaint().measureText(choices[i])) + dp(46));
+            items.addView(item,MATCH_PARENT,dp(47));
+            item.setOnClickListener(v -> { popup.dismiss(); listener.pick(index); });
+        }
+        int height = Math.min(dp(47 * choices.length + 12), root.getHeight()/2);
+        popup = new PopupWindow(panel,Math.min(width,root.getWidth()-dp(32)),height,true);
+        popup.setBackgroundDrawable(round(surface,24));
+        popup.setElevation(dp(12));
+        popup.setOutsideTouchable(true);
+        popup.setOnDismissListener(() -> popup = null);
+        int[] pos = new int[2];
+        anchor.getLocationInWindow(pos);
+        int[] origin = new int[2];
+        root.getLocationInWindow(origin);
+        int y = pos[1]+anchor.getHeight()-dp(5);
+        if (y+height > origin[1]+root.getHeight()) y = pos[1]-height+dp(5);
+        popup.showAtLocation(root, Gravity.TOP|Gravity.LEFT, pos[0]+anchor.getWidth()-popup.getWidth()-dp(12), Math.max(origin[1],y));
+        panel.post(() -> panel.scrollTo(0,Math.max(0,dp(47*selectedIndex)-height/2)));
     }
     void toggle(String label, String key) {
         LinearLayout r = row(label);
@@ -304,6 +369,11 @@ abstract class CarbonEditor extends BaseFragment {
         sw.setOnCheckedChangeListener((button, value) -> {
             remember();
             draft.putBoolean(key, value);
+            if (value) {
+                if ("chatHeaderQuickCall".equals(key)) draft.putInt("carbonShortcutPriority",1);
+                if ("carbonVideo".equals(key)) draft.putInt("carbonShortcutPriority",2);
+                if ("carbonSearch".equals(key)) draft.putInt("carbonShortcutPriority",4);
+            }
             update();
         });
         r.addView(sw);
@@ -424,7 +494,7 @@ abstract class CarbonEditor extends BaseFragment {
             name.setOnClickListener(v -> {
                 String[] positions = new String[list.size()];
                 for (int i=0; i<list.size(); i++) positions[i] = (i+1) + " · " + names.get(ids.indexOf(list.get(i)));
-                menu(names.get(index), positions, i -> {
+                menu(r, list.indexOf(id), positions, i -> {
                     list.remove(id);
                     list.add(i, id);
                     changeOrder(list);
@@ -500,6 +570,7 @@ abstract class CarbonEditor extends BaseFragment {
         stage.setGravity(Gravity.CENTER);
         preview.addView(stage, margins(8,0,dock ? number("mainTabsBottomMarginDp")-8 : 0));
         boolean orb = dock && flag("mainTabsSearchOrb");
+        if (orb) stage.setBackground(round(surface,50));
         ImageView search = icon(R.drawable.msg_search, ink);
         search.setBackground(round(surface,30));
         search.setPadding(dp(10),dp(10),dp(10),dp(10));

@@ -190,6 +190,7 @@ public final class LagramConfig {
     public static int carbonDockShape = 0;
     public static boolean carbonProfilePhoto = true;
     public static int carbonHeaderGap = 6;
+    public static int carbonShortcutPriority = 0;
     public static int carbonAlignment = 0;
     public static boolean carbonHeaderTint = false;
     public static int carbonTabHeight = 48;
@@ -486,6 +487,7 @@ public final class LagramConfig {
             carbonDockShape = clampInt(prefs.getInt("carbonDockShape", 0), 0, 2);
             carbonProfilePhoto = prefs.getBoolean("carbonProfilePhoto", true);
             carbonHeaderGap = clampInt(prefs.getInt("carbonHeaderGap", 6), 4, 14);
+            carbonShortcutPriority = clampInt(prefs.getInt("carbonShortcutPriority", 0), 0, 4);
             carbonAlignment = clampInt(prefs.getInt("carbonAlignment", 0), 0, 1);
             carbonHeaderTint = prefs.getBoolean("carbonHeaderTint", false);
             carbonTabHeight = clampInt(prefs.getInt("carbonTabHeight", 48), 42, 54);
@@ -2657,6 +2659,7 @@ public final class LagramConfig {
             obj.put("carbonDockShape", carbonDockShape);
             obj.put("carbonProfilePhoto", carbonProfilePhoto);
             obj.put("carbonHeaderGap", carbonHeaderGap);
+            obj.put("carbonShortcutPriority", carbonShortcutPriority);
             obj.put("carbonAlignment", carbonAlignment);
             obj.put("carbonHeaderTint", carbonHeaderTint);
             obj.put("carbonTabHeight", carbonTabHeight);
@@ -3009,6 +3012,7 @@ public final class LagramConfig {
             if (obj.has("carbonDockShape")) applied += importInt(obj, editor, "carbonDockShape", 0, 2);
             if (obj.has("carbonProfilePhoto")) applied += importBool(obj, editor, "carbonProfilePhoto");
             if (obj.has("carbonHeaderGap")) applied += importInt(obj, editor, "carbonHeaderGap", 4, 14);
+            if (obj.has("carbonShortcutPriority")) applied += importInt(obj, editor, "carbonShortcutPriority", 0, 4);
             if (obj.has("carbonAlignment")) applied += importInt(obj, editor, "carbonAlignment", 0, 1);
             if (obj.has("carbonHeaderTint")) applied += importBool(obj, editor, "carbonHeaderTint");
             if (obj.has("carbonTabHeight")) applied += importInt(obj, editor, "carbonTabHeight", 42, 54);
@@ -3165,6 +3169,7 @@ public final class LagramConfig {
         carbonDockShape = 0;
         carbonProfilePhoto = true;
         carbonHeaderGap = 6;
+        carbonShortcutPriority = 0;
         carbonAlignment = 0;
         carbonHeaderTint = false;
         carbonTabHeight = 48;

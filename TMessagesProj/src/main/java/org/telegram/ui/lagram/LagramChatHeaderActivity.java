@@ -34,7 +34,10 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         option("chatHeaderSubtitleMode", chatHeaderSubtitleMode, 0);
         option("chatHeaderOnlineDot", chatHeaderOnlineDot, true);
         option("chatHeaderUnreadCounter", chatHeaderUnreadCounter, true);
-        option("shortcut",carbonSearch ? 3 : carbonVideo ? 2 : chatHeaderQuickCall ? 1 : 0,0);
+        option("chatHeaderQuickCall",chatHeaderQuickCall,false);
+        option("carbonVideo",carbonVideo,false);
+        option("carbonSearch",carbonSearch,false);
+        option("carbonShortcutPriority",carbonShortcutPriority,0);
         if (dialog!=0) return;
         for (TLRPC.Dialog d : getMessagesController().getDialogs(0)) {
             if (DialogObject.isUserDialog(d.id) || DialogObject.isChatDialog(d.id)) {
@@ -99,7 +102,12 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         pill.setPadding(dp(5),0,dp(5),0);
         pill.setOnClickListener(v -> pickChat());
         space.addView(pill,style==1 ? MATCH_PARENT : WRAP_CONTENT,dp(style==3 ? 42 : 48));
-        int size=dp(integrated() && number("shortcut")!=0 ? Math.min(34,number("carbonAvatar")) : number("carbonAvatar"));
+        int requested = (flag("chatHeaderQuickCall") ? 1 : 0) | (flag("carbonVideo") ? 2 : 0) | (flag("carbonSearch") ? 4 : 0);
+        if (chat != null || user != null && (user.bot || user.deleted || user.self)) requested &= 4;
+        int width = preview.getWidth() > 0 ? preview.getWidth() : context.getResources().getDisplayMetrics().widthPixels;
+        int visible = LagramChatHeaderLayout.shortcuts(Math.round(width / context.getResources().getDisplayMetrics().density),
+                integrated(), requested, number("carbonShortcutPriority"));
+        int size=dp(integrated() && visible!=0 ? Math.min(34,number("carbonAvatar")) : number("carbonAvatar"));
         int radius=new int[]{24,11,0}[number("carbonAvatarShape")];
         android.widget.FrameLayout photo=new android.widget.FrameLayout(context);
         int border=flag("carbonRing") ? dp(2) : 0;
@@ -126,15 +134,24 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         }
         pill.addView(labels,new LinearLayout.LayoutParams(WRAP_CONTENT,MATCH_PARENT,1));
         if (style==2) pill.addView(photo,size,size);
-        int shortcut=number("shortcut");
-        if (shortcut>0) bar.addView(icon(new int[]{0,R.drawable.msg_calls,R.drawable.msg_videocall,R.drawable.msg_search}[shortcut],ink),dp(32),dp(30));
-        if (integrated()) bar.addView(photo,size,size);
+        LinearLayout actions = line();
+        actions.setGravity(Gravity.CENTER);
+        actions.setBackground(round(surface, 40));
+        actions.setPadding(dp(4),0,dp(4),0);
+        int[] icons = {R.drawable.msg_calls, R.drawable.msg_videocall, R.drawable.msg_search};
+        for (int k = 0; k < icons.length; k++) {
+            if ((visible & (1 << k)) == 0) continue;
+            View item = icon(icons[k], ink);
+            item.setPadding(dp(8),dp(8),dp(8),dp(8));
+            actions.addView(item,dp(38),dp(38));
+        }
+        if (integrated()) actions.addView(photo,size,size);
         else {
             View menu=icon(R.drawable.ic_ab_other,ink);
-            menu.setBackground(round(surface,32));
-            menu.setPadding(dp(9),dp(9),dp(9),dp(9));
-            bar.addView(menu,dp(44),dp(44));
+            menu.setPadding(dp(8),dp(8),dp(8),dp(8));
+            actions.addView(menu,dp(38),dp(38));
         }
+        bar.addView(actions, WRAP_CONTENT, dp(46));
     }
 
     void fill() {
@@ -162,18 +179,17 @@ public class LagramChatHeaderActivity extends CarbonEditor {
         } else {
             heading("Navegación");
             toggle("No leídos al retroceder","chatHeaderUnreadCounter");
-            select("Acceso rápido","shortcut","Ninguno","Llamada","Videollamada","Buscar");
+            heading("Accesos rápidos");
+            toggle("Llamada rápida","chatHeaderQuickCall");
+            toggle("Videollamada","carbonVideo");
+            toggle("Buscar mensajes","carbonSearch");
             hint(integrated() ? "Toca el avatar para abrir el menú." : "El menú está en los tres puntos.");
-            hint("Las llamadas dependen de los permisos del contacto.");
+            hint("Los accesos que no caben quedan en el menú. Las llamadas dependen de los permisos del contacto.");
         }
     }
 
     void save() {
         draft.putInt("chatHeaderStyle",integrated() ? 1 : 0);
-        draft.putBoolean("chatHeaderQuickCall",number("shortcut")==1);
-        draft.putBoolean("carbonVideo",number("shortcut")==2);
-        draft.putBoolean("carbonSearch",number("shortcut")==3);
-        draft.remove("shortcut");
         saveCarbonSettings(draft);
     }
 }
