@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -69,6 +70,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     private int preferredOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
     private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private boolean orientationSaved;
+    private int previousCutoutMode = -1;
 
     public LagramFwGameFragment(long peerUserId) {
         this(peerUserId, 0);
@@ -179,6 +181,15 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             if (window == null) {
                 return;
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                WindowManager.LayoutParams lp = window.getAttributes();
+                if (previousCutoutMode == -1) {
+                    previousCutoutMode = lp.layoutInDisplayCutoutMode;
+                }
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                window.setAttributes(lp);
+            }
+            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 WindowInsetsController controller = window.getInsetsController();
                 if (controller != null) {
@@ -210,6 +221,13 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             Window window = act.getWindow();
             if (window == null) {
                 return;
+            }
+            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && previousCutoutMode != -1) {
+                WindowManager.LayoutParams lp = window.getAttributes();
+                lp.layoutInDisplayCutoutMode = previousCutoutMode;
+                window.setAttributes(lp);
+                previousCutoutMode = -1;
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 WindowInsetsController controller = window.getInsetsController();
@@ -431,8 +449,22 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     }
 
     @Override
+    public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationEnd(isOpen, backward);
+        if (isOpen && !closing) {
+            enterImmersiveMode();
+            if (webView != null && pageReady) {
+                webView.postDelayed(this::pushInsetsToWeb, 60);
+            }
+        }
+    }
+
+    @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (!closing) {
+            enterImmersiveMode();
+        }
         if (webView != null && pageReady && !closing) {
             webView.postDelayed(this::pushInsetsToWeb, 80);
         }
