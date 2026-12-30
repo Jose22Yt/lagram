@@ -1,0 +1,113 @@
+"""Run with Python Playwright and Chromium. Virtual vsync measures work, not real FPS."""
+from pathlib import Path
+from shutil import which
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1] / "client"
+
+
+def serve(route):
+    asset = ROOT / urlsplit(route.request.url).path.lstrip("/")
+    if ROOT not in asset.resolve().parents or not asset.is_file():
+        return route.abort()
+    if asset.name == "main.js":
+        return route.fulfill(content_type="application/javascript", body=asset.read_text() +
+                             "\nObject.assign(window,{state,renderer,net,loadLevel});")
+    route.fulfill(path=asset)
+
+
+CLOCK = """
+window.LagramFwBridge = {getContextInfo: () => JSON.stringify({
+  myUserId:1, peerUserId:2, myName:'Lucas', peerName:'María'
+})};
+let frames = new Map(), id = 0, t = 0;
+window.requestAnimationFrame = f => { frames.set(++id,f); return id; };
+window.cancelAnimationFrame = i => frames.delete(i);
+performance.now = () => t;
+window.advance = (hz,s) => {
+  let calls = 0;
+  window.draws = window.builds = 0;
+  for (let i=0; i<hz*s; i++) {
+    t += 1000/hz;
+    const pending = [...frames.values()];
+    frames.clear();
+    for (const cb of pending) { calls++; cb(t); }
+  }
+  return [calls,draws,builds];
+};
+"""
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=which("chromium"))
+    page = browser.new_page(viewport={"width": 800, "height": 360}, device_scale_factor=2)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", serve)
+    page.add_init_script(CLOCK)
+    page.goto("http://localhost:8319/index.html")
+    page.wait_for_function("window.state?.world != null", polling=50)
+    js = page.evaluate
+    js("""() => {
+      for (const [method,key] of [['render','draws'],['_buildTerrainCache','builds']]) {
+        const original = renderer[method];
+        renderer[method] = function(...args) { window[key]++; return original.apply(this,args); };
+      }
+    }""")
+    assert js("advance(120,2)")[1:] == [1, 1]
+    assert js("advance(120,2)") == [0, 0, 0]
+    js("document.getElementById('btn-practice').click();advance(90,3)")
+    assert js("advance(120,3)")[1] <= 31
+    stationary = js("""() => {
+      const q = state.world.players.water;
+      let n = 0;
+      for (let i=0;i<5;i++) {
+        net.handlers.onMessage({...q,type:'player_state',role:'water',seq:i+1});
+        n += advance(120,.9)[1];
+      }
+      return n;
+    }""")
+    assert 40 <= stationary <= 46, stationary
+    for hz in (60, 90, 120, 144):
+        page.keyboard.down("ArrowRight")
+        count = js(f"advance({hz},2)")[1]
+        assert 118 <= count <= 122, (hz, count)
+        page.keyboard.up("ArrowRight")
+    js("__fwThermal(true)")
+    page.keyboard.down("ArrowLeft")
+    assert 58 <= js("advance(120,2)")[1] <= 62
+    assert js("renderer.view.dpr") <= 1
+    js("__fwThermal(false);advance(60,1)")
+    assert js("__fwOnPause();dispatchEvent(new Event('online'));advance(120,1)") == [0,0,0]
+    assert js("__fwOnResume();advance(60,1)")[2] == 0
+    page.keyboard.up("ArrowLeft")
+    for width, height in [(320,640), (360,760), (412,915), (844,390), (1280,800)]:
+        page.set_viewport_size({"width": width, "height": height})
+        js("dispatchEvent(new Event('resize'));advance(60,1)")
+        page.wait_for_timeout(200)
+        assert js("advance(60,1)")[2] == 0
+        assert js("""() => [...document.querySelectorAll('.hud-top button')].every(btn=>{
+          const r=btn.getBoundingClientRect();
+          return r.left>=0 && r.right<=innerWidth && btn.contains(document.elementFromPoint(
+            r.left+r.width/2, r.top+r.height/2));
+        })"""), width
+        assert js("renderer.canvas.getContext('2d').getImageData(0,0,1,1).data[2] > 0")
+    assert js("""() => {
+      let pings = 0;
+      net.ctx.serverUrl = "ws://localhost:8319";
+      net.ws = {readyState: WebSocket.OPEN, send: s => { if (s === "ping") pings++; }};
+      dispatchEvent(new Event("online"));
+      net.ws = null;
+      return pings;
+    }""") == 1
+    js("document.getElementById('btn-levels').click();advance(60,1)")
+    assert js("advance(60,1)") == [0,0,0]
+    assert js("__fwHandleBack();advance(60,1)")[1] > 0
+    js("""() => {
+      for (const level of state.levels) { loadLevel(level.n); advance(60,.05); }
+    }""")
+    assert js("__fwBeforeClose();__fwOnResume();advance(120,1)") == [0,0,0]
+    assert not errors, errors
+    print("Passed cadence, thermal, lifecycle, HUD, rotation and", js("state.levels.length"), "levels")
+    browser.close()

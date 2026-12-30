@@ -857,3 +857,39 @@ html, body {
   pointer-events: none;
   white-space: nowrap;
 }
+
+/* Keep every action tappable even with three-digit levels and a visible RTT. */
+@media (max-width: 540px) {
+  .hud-top { justify-content: flex-start; gap: 5px; }
+  .hud-actions .status-pill { padding: 0 7px; }
+  .status-pill span, .zoom-pill span { display: none; }
+  .zoom-pill, .hud-top .icon-btn { width: 34px; height: 34px; padding: 0; flex-shrink: 0; }
+  .level-pill { gap: 4px; padding: 0 7px; font-size: 12px; }
+  .hud-actions { display: contents; }
+  .hud-actions > * { pointer-events: auto; }
+  .hud-top { flex-wrap: nowrap; }
+  .hud-top .level-pill { position: absolute; top: 42px; left: 0; }
+  .hud-top .status-pill { margin-right: auto; min-width: 24px; }
+  .role-banner { left: auto; right: calc(10px + var(--safe-r)); max-width: 46vw; }
+  .role-banner .role-pill { flex-shrink: 0; }
+  .role-banner .conn-pill { white-space: nowrap; }
+}
+@media (max-width: 455px) {
+  .role-banner .conn-pill { position: absolute; top: 36px; right: 0; }
+}
+html[data-theme="light"] .pill { background: var(--surface-strong); }
+html[data-theme="light"] .ready-chip { color: #04533b; }
+html[data-theme="light"] .role-card:not(.selected) { background: #e4ebf3; }
+html[data-theme="light"] .lock-chip, html[data-theme="light"] .conn-pill, html[data-theme="light"] .ping-text.mid { color: #804500; }
+html[data-theme="light"] .ping-text.good { color: #056247; }
+html[data-theme="light"] .ping-text.bad { color: #a11b21; }
+#partner-status-text { overflow: hidden; text-overflow: ellipsis; }
+.status-dot, .ping-text { flex-shrink: 0; }
+.card, .quick-chat-panel { max-height: calc(100% - 36px - var(--safe-t) - var(--safe-b)); overflow-y: auto; touch-action: pan-y; }
+.quick-chat-panel { max-height: calc(100% - 138px - var(--safe-t) - var(--safe-b)); }
+@media (max-width: 350px) {
+  .hud-top { gap: 3px; }
+  .hud-top .ping-text { display: none; }
+  .touch-controls { left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); }
+  .dpad-group { gap: 10px; }
+}

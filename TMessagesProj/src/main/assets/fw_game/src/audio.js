@@ -6,42 +6,54 @@ export class SoundFX {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.paused = false;
+    this.silenceTimer = null;
   }
 
   unlock() {
-    if (!this.enabled) return;
+    if (!this.enabled || this.paused) return;
     if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
+      this._sleepAfterSilence();
     }
     if (this.ctx && this.ctx.state === "suspended") {
+      this._sleepAfterSilence();
       this.ctx.resume().catch(() => {});
     }
   }
 
+  _sleepAfterSilence() {
+    clearTimeout(this.silenceTimer);
+    this.silenceTimer = setTimeout(() => {
+      if (this.ctx?.state === "running") this.ctx.suspend().catch(() => {});
+    }, 2000);
+  }
+
   suspend() {
-    if (this.ctx && this.ctx.state === "running") {
+    this.paused = true;
+    clearTimeout(this.silenceTimer);
+    if (this.ctx) {
       this.ctx.suspend().catch(() => {});
     }
   }
 
   resume() {
-    if (this.enabled && this.ctx && this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => {});
-    }
+    this.paused = false;
   }
 
   setEnabled(on) {
     this.enabled = Boolean(on);
-    if (!this.enabled) {
-      this.suspend();
-    } else {
-      this.resume();
+    if (!this.enabled && this.ctx) {
+      clearTimeout(this.silenceTimer);
+      this.ctx.suspend().catch(() => {});
     }
   }
 
   _tone(freq, endFreq, dur, type = "sine", vol = 0.08, delay = 0) {
-    if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+    if (!this.enabled || this.paused || !this.ctx) return;
+    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+    this._sleepAfterSilence();
     const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();

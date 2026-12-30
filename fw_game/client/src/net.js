@@ -40,7 +40,7 @@ export class GameNetClient {
   }
 
   connect() {
-    if (this.disposed || !this.ctx.serverUrl) return;
+    if (this.paused || this.disposed || !this.ctx.serverUrl) return;
     this._clearTimers();
     try {
       const ws = new WebSocket(this._buildWsUrl());
@@ -170,10 +170,10 @@ export class GameNetClient {
   }
 
   reconnectNow() {
-    if (this.disposed || !this.ctx.serverUrl) return;
+    if (this.paused || this.disposed || !this.ctx.serverUrl) return;
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       if (this.ws.readyState === WebSocket.OPEN) {
-        this._sendPing(ws);
+        this._sendPing(this.ws);
       }
       return;
     }

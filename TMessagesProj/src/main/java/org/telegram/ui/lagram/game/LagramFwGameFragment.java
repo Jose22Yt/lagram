@@ -9,6 +9,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -66,6 +67,43 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     private int insetRight;
     private int insetBottom;
     private boolean pageReady;
+    private boolean gamePaused;
+    private Runnable detachThermal;
+    private boolean thermalLimited;
+
+    // Register only for a visible game. Android delivers changes on the main thread.
+    @android.annotation.TargetApi(29)
+    private void watchThermal() {
+        if (detachThermal != null || webView == null || gamePaused || closing) return;
+        PowerManager power = (PowerManager) webView.getContext().getSystemService(Context.POWER_SERVICE);
+        if (power == null) return;
+        PowerManager.OnThermalStatusChangedListener listener = status -> {
+            if (gamePaused || closing || webView == null || !pageReady) return;
+            // Hysteresis avoids repeatedly reallocating the canvas near the threshold.
+            boolean limited = status >= PowerManager.THERMAL_STATUS_MODERATE
+                    || (thermalLimited && status == PowerManager.THERMAL_STATUS_LIGHT);
+            if (thermalLimited == limited) return;
+            webView.evaluateJavascript("window.__fwThermal && window.__fwThermal(" + limited + ");", null);
+            thermalLimited = limited;
+        };
+        try {
+            power.addThermalStatusListener(listener);
+            detachThermal = () -> power.removeThermalStatusListener(listener);
+        } catch (RuntimeException ignored) {
+            // Some devices do not expose thermal notifications.
+        }
+    }
+
+    private void stopThermal() {
+        if (detachThermal == null) return;
+        try {
+            detachThermal.run();
+        } catch (RuntimeException ignored) {
+            // Service unavailable during teardown.
+        }
+        detachThermal = null;
+    }
+
     private boolean closing;
     private int preferredOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
     private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
@@ -252,7 +290,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
 
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(BG_COLOR);
-        root.setKeepScreenOn(true);
+        root.setKeepScreenOn(!gamePaused);
         root.setHapticFeedbackEnabled(true);
         fragmentView = root;
 
@@ -329,6 +367,11 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                 if (!closing && url != null && url.startsWith("https://" + VIRTUAL_HOST)) {
                     pageReady = true;
                     pushInsetsToWeb();
+                    if (gamePaused) {
+                        view.evaluateJavascript("window.__fwOnPause && window.__fwOnPause();", null);
+                    } else if (Build.VERSION.SDK_INT >= 29) {
+                        watchThermal();
+                    }
                 }
             }
 
@@ -505,8 +548,10 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         applyGameOrientation();
         enterImmersiveMode();
         if (webView != null) {
+            gamePaused = false;
+            if (fragmentView != null) fragmentView.setKeepScreenOn(true);
             webView.onResume();
-            webView.resumeTimers();
+            if (pageReady && Build.VERSION.SDK_INT >= 29) watchThermal();
             if (pageReady) {
                 try {
                     webView.evaluateJavascript("window.__fwOnResume && window.__fwOnResume();", null);
@@ -520,6 +565,9 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
 
     @Override
     public void onPause() {
+        gamePaused = true;
+        stopThermal();
+        if (fragmentView != null) fragmentView.setKeepScreenOn(false);
         if (webView != null) {
             if (pageReady) {
                 try {
@@ -537,6 +585,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     public void onFragmentDestroy() {
         closing = true;
         pageReady = false;
+        stopThermal();
         exitImmersiveMode();
         restoreOrientation();
         if (fragmentView != null) {

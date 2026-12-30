@@ -167,21 +167,26 @@ export class GameRenderer {
   }
 
   resize(world) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const vv = window.visualViewport;
     const vw = Math.max(180, Math.round(vv ? vv.width : window.innerWidth));
     const vh = Math.max(180, Math.round(vv ? vv.height : window.innerHeight));
 
-    this.canvas.width = Math.max(1, Math.round(vw * dpr));
-    this.canvas.height = Math.max(1, Math.round(vh * dpr));
-    this.canvas.style.width = `${vw}px`;
-    this.canvas.style.height = `${vh}px`;
+    // Bound full-screen fill cost on high-density phones and tablets.
+    const dpr = Math.min(window.devicePixelRatio || 1, this.limited ? 1 : 1.5, Math.sqrt((this.limited ? 400000 : 720000) / (vw * vh)));
+    const width = Math.round(vw * dpr), height = Math.round(vh * dpr);
+    const changed = this.canvas.width !== width || this.canvas.height !== height;
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
+    if (this.view.vw !== vw || this.view.vh !== vh || !this.canvas.style.width) {
+      this.canvas.style.width = `${vw}px`;
+      this.canvas.style.height = `${vh}px`;
+    }
 
     const safe = this._readSafeInsets();
     const isLandscape = vw > vh;
 
     // Maximize playfield cleanly while keeping top HUD clear
-    const padTop = safe.top + (isLandscape ? 44 : 66);
+    const padTop = safe.top + (vw <= 455 ? 120 : vw <= 540 ? 88 : isLandscape ? 44 : 84);
     const padBottom = safe.bottom + (isLandscape ? 8 : 112);
     const padLeft = safe.left + (isLandscape ? 16 : 8);
     const padRight = safe.right + (isLandscape ? 16 : 8);
@@ -190,6 +195,7 @@ export class GameRenderer {
     const availH = Math.max(120, vh - padTop - padBottom);
     const baseScale = Math.min(availW / world.w, availH / world.h);
 
+    const old = this.view;
     this.view = {
       baseScale,
       dpr,
@@ -201,7 +207,11 @@ export class GameRenderer {
       padLeft,
       padRight,
     };
-    this.cachedTilePx = 0;
+    if (changed || Object.keys(this.view).some(key => this.view[key] !== old[key])) {
+      this.invalidBackdrop = true;
+      return true;
+    }
+    return false;
   }
 
   spawnBurst(wx, wy, color, count = 10, speed = 4.0) {
@@ -379,9 +389,7 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Outer viewport backdrop
-    ctx.fillStyle = "#0b0f17";
-    ctx.fillRect(0, 0, vw, vh);
+
 
     const offX = viewCenterX - this.cam.x * scale;
     const offY = viewCenterY - this.cam.y * scale;
@@ -391,6 +399,17 @@ export class GameRenderer {
     const clipY = Math.max(padTop, offY);
     const clipW = Math.max(0, Math.min(padLeft + availW, offX + fieldW) - clipX);
     const clipH = Math.max(0, Math.min(padTop + availH, offY + fieldH) - clipY);
+    // A canvas retains its margins. Repaint them only when the field moves.
+    if (this.invalidBackdrop || this.left !== clipX || this.top !== clipY ||
+        this.fieldWidth !== clipW || this.fieldHeight !== clipH) {
+      ctx.fillStyle = "#0b0f17";
+      ctx.fillRect(0, 0, vw, vh);
+      this.invalidBackdrop = false;
+      this.left = clipX;
+      this.top = clipY;
+      this.fieldWidth = clipW;
+      this.fieldHeight = clipH;
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(clipX, clipY, clipW, clipH);

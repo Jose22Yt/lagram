@@ -153,6 +153,11 @@ export function createWorld(level) {
     rot: 0,
   }));
 
+  // Collision order stays constant. Live references track doors and pushed objects.
+  for (const m of movables) m.w = m.h = m.size;
+  const terrainSolids = blocks.concat(doors);
+  const playerSolids = terrainSolids.concat(movables);
+
   const makePlayer = (role) => {
     const sp = level.spawn[role];
     return {
@@ -181,6 +186,8 @@ export function createWorld(level) {
     w: level.w || 32,
     h: level.h || 32,
     blocks,
+    terrainSolids,
+    playerSolids,
     slopes,
     fluids: level.fluids,
     hangs: level.hangs || [],
@@ -295,13 +302,6 @@ function satBoxVsTriangle(cx, cy, hw, hh, sl) {
   }
 
   return { nx: bestNx, ny: bestNy, depth: minOverlap };
-}
-
-function gatherSolids(world) {
-  const solids = [];
-  for (const b of world.blocks) solids.push(b);
-  for (const d of world.doors) solids.push(d);
-  return solids;
 }
 
 export function isColorActive(world, color) {
@@ -520,7 +520,7 @@ export function stepLocalPlayer(world, role, input, dt, events) {
 
   p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
 
-  const solids = gatherSolids(world);
+  const solids = world.playerSolids;
   // Treat movables as pushable solid blocks for the local player
   for (const m of world.movables) {
     const overlapY = Math.abs(p.y - m.y) < (p.h + m.size) * 0.45;
@@ -531,7 +531,6 @@ export function stepLocalPlayer(world, role, input, dt, events) {
         m.vx = targetDir * (m.k === "ball" ? 4.4 : 2.9);
       }
     }
-    solids.push({ x: m.x, y: m.y, w: m.size, h: m.size });
   }
 
   moveAndCollideBody(p, p.w, p.h, world, dt, solids, true);
@@ -584,7 +583,7 @@ export function stepLocalPlayer(world, role, input, dt, events) {
 }
 
 export function stepMovables(world, dt) {
-  const solids = gatherSolids(world);
+  const solids = world.terrainSolids;
   for (const m of world.movables) {
     m.vy = Math.min(MAX_FALL, m.vy + GRAVITY * dt);
     const prevX = m.x;
@@ -605,6 +604,7 @@ export function stepMovables(world, dt) {
  * preventing 60 Hz overwrite bouncing between interpolated partner positions.
  */
 export function stepPlates(world, events, myRole = null) {
+  if (!world.plates.length) return;
   const localPlayers = myRole
     ? [world.players[myRole]]
     : [world.players.fire, world.players.water];

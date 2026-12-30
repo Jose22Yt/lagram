@@ -66,7 +66,8 @@ const state = {
   pendingSwapFrom: null, // { fromUserId, fromName, wantRole }
   swapPending: false,
   lastNetSend: 0,
-  lastSentSig: "",
+  lastSentX: NaN,
+  lastSentY: NaN,
   lastDirSent: 1,
   lastGroundSent: false,
   lastGateSent: false,
@@ -96,7 +97,7 @@ const controls = createControls({
   btnLeft: $("btn-left"),
   btnRight: $("btn-right"),
   btnJump: $("btn-jump"),
-  onInteract: () => sfx.unlock(),
+  onInteract: () => { markActive(); sfx.unlock(); },
   isBlocked: isOverlayBlocking,
 });
 
@@ -173,10 +174,7 @@ function updateHud() {
     ? state.partnerName.split(" ")[0]
     : "Esperando";
 
-  $("conn-badge").textContent =
-    !state.serverConnected && /127\.0\.0\.1|localhost/i.test(ctx.serverUrl || "")
-      ? "Servidor local offline (usa wss:// para online global)"
-      : "Reconectando al servidor…";
+  $("conn-badge").textContent = ctx.serverUrl ? "Reconectando…" : "Sin conexión";
   $("conn-badge").classList.toggle("hidden", state.serverConnected);
   updatePingUi();
 
@@ -256,6 +254,7 @@ function updateHud() {
     controls.reset();
   }
   updateSwapBanner();
+  requestTick();
 }
 
 function loadLevel(levelNum, serverState = null) {
@@ -266,6 +265,7 @@ function loadLevel(levelNum, serverState = null) {
   state.completedSent = false;
   state.remoteTarget = null;
   state.lastRemoteSeq = -1;
+  state.lastSentX = state.lastSentY = NaN;
   state.movableTargets.clear();
   state.movingMovables.clear();
   state.lastActivityAt = performance.now();
@@ -430,7 +430,8 @@ function sendPlayerState(me, now) {
   state.lastDirSent = me.dir;
   state.lastGroundSent = me.onGround;
   state.lastGateSent = me.atGate;
-  state.lastSentSig = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.atGate}`;
+  state.lastSentX = Math.round(me.x * 100);
+  state.lastSentY = Math.round(me.y * 100);
   net.send({
     type: "player_state",
     seq: state.seq,
@@ -582,6 +583,7 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "quick_chat": {
+        markActive();
         renderer.showBubble(msg.role, msg.emoji, msg.text, 2800);
         sfx.chatPop();
         if (msg.userId !== ctx.myUserId) {
@@ -590,12 +592,16 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "player_state": {
-        state.lastActivityAt = performance.now();
         const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
         if (seq > 0 && seq <= state.lastRemoteSeq) return;
         if (seq > 0) state.lastRemoteSeq = seq;
         const role = msg.role === "water" ? "water" : "fire";
         if (role !== state.myRole && state.world) {
+          // Stationary heartbeats keep the connection alive, not the GPU.
+          const peer = state.world.players[role];
+          if (Math.abs(msg.x - peer.x) > .015 || Math.abs(msg.y - peer.y) > .015 ||
+              Math.abs(msg.vx) > .05 || Math.abs(msg.vy) > .05 || msg.dir !== peer.dir ||
+              msg.atGate !== peer.atGate) markActive();
           state.remoteTarget = {
             role,
             x: msg.x,
@@ -810,8 +816,8 @@ $("btn-restart").addEventListener("click", () => {
 });
 
 $("btn-sound").addEventListener("click", () => {
-  sfx.unlock();
   sfx.setEnabled(!sfx.enabled);
+  if (sfx.enabled) sfx.unlock();
   saveLocalCache("muted", !sfx.enabled);
   updateSoundIcon();
 });
@@ -853,6 +859,7 @@ $("btn-replay-level").addEventListener("click", () => {
 });
 
 function updateZoomUi(zoomVal) {
+  markActive();
   const label = zoomVal <= 1.04 ? "1×" : `${zoomVal.toFixed(1)}×`;
   const zEl = $("zoom-label");
   if (zEl) zEl.textContent = label;
@@ -878,6 +885,12 @@ $("btn-rotate").addEventListener("click", () => {
 
 // Zero-conflict canvas pinch-to-zoom & pan (ONLY reacts on #game-canvas, never on controls!)
 const canvasEl = $("game-canvas");
+canvasEl.addEventListener("contextrestored", () => {
+  renderer.invalidBackdrop = true;
+  renderer.terrainCache = null;
+  state.needsStaticFrame = true;
+  requestTick();
+});
 const canvasPtrs = new Map();
 let lastPinchDist = null;
 let lastPanMid = null;
@@ -924,6 +937,7 @@ canvasEl.addEventListener("pointermove", (e) => {
       lastPanMid = { x: m.midX, y: m.midY };
     }
   } else if (canvasPtrs.size === 1 && renderer.getZoom() > 1.05 && lastPanMid) {
+    markActive();
     renderer.panByScreenPixels(e.clientX - lastPanMid.x, e.clientY - lastPanMid.y);
     lastPanMid = { x: e.clientX, y: e.clientY };
   }
@@ -944,13 +958,16 @@ canvasEl.addEventListener("wheel", (e) => {
   updateZoomUi(next);
 }, { passive: false });
 
+let resizeTimer;
 function handleViewportResize() {
-  if (!state.world) return;
-  renderer.resize(state.world);
-  state.needsStaticFrame = true;
-  // Second pass after mobile rotation animation settles insets
-  setTimeout(() => {
-    if (state.world) renderer.resize(state.world);
+  if (!state.world || loopPaused) return;
+  // Window, visualViewport and Android insets often change in the same frame.
+  resizePending = true;
+  requestTick();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizePending = true;
+    requestTick();
   }, 160);
 }
 
@@ -963,42 +980,63 @@ if (window.visualViewport) {
 // Native Android / background lifecycle hooks (zero background CPU, instant resume reconnect, clean close)
 let rafId = 0;
 let loopPaused = false;
+let nativePaused = false;
+window.__fwThermal = (limited) => {
+  if (!!renderer.limited === limited) return;
+  renderer.limited = limited;
+  nextFrame = 0;
+  handleViewportResize();
+};
+let closed = false;
+let resizePending = false;
+let ticking = false;
+
+function requestTick() {
+  if (!loopPaused && !ticking && !rafId && state.world) rafId = requestAnimationFrame(tick);
+}
+
+function markActive() {
+  const now = performance.now();
+  if (now - state.lastActivityAt > IDLE_AFTER_MS) nextFrame = 0;
+  state.lastActivityAt = now;
+  requestTick();
+}
 
 function stopLoop() {
   loopPaused = true;
+  lastFrame = null;
+  nextFrame = lastDraw = acc = 0;
+  clearTimeout(resizeTimer);
   if (rafId) {
     cancelAnimationFrame(rafId);
     rafId = 0;
   }
 }
 
-function startLoop() {
-  if (!loopPaused && rafId) return;
-  loopPaused = false;
-  lastFrame = performance.now();
-  acc = 0;
-  if (!rafId) {
-    rafId = requestAnimationFrame(tick);
+function syncLifecycle() {
+  if (closed) return;
+  if (nativePaused || document.hidden) {
+    if (loopPaused) return;
+    stopLoop();
+    net.pause();
+    sfx.suspend();
+    controls.reset();
+    canvasPtrs.clear();
+    lastPinchDist = lastPanMid = null;
+  } else if (loopPaused) {
+    loopPaused = false;
+    if (state.world) {
+      handleViewportResize();
+      net.resume();
+      sfx.resume();
+      markActive();
+    }
   }
 }
-
-window.__fwOnPause = () => {
-  stopLoop();
-  net.pause();
-  sfx.suspend();
-  controls.reset();
-  canvasPtrs.clear();
-  lastPinchDist = null;
-  lastPanMid = null;
-};
-window.__fwOnResume = () => {
-  handleViewportResize();
-  net.resume();
-  sfx.resume();
-  state.lastActivityAt = performance.now();
-  startLoop();
-};
+window.__fwOnPause = () => { nativePaused = true; syncLifecycle(); };
+window.__fwOnResume = () => { nativePaused = false; syncLifecycle(); };
 window.__fwBeforeClose = () => {
+  closed = true;
   stopLoop();
   sfx.suspend();
   controls.reset();
@@ -1016,13 +1054,7 @@ window.__fwHandleBack = () => {
   }
   return false;
 };
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    window.__fwOnPause();
-  } else {
-    window.__fwOnResume();
-  }
-});
+document.addEventListener("visibilitychange", syncLifecycle);
 window.addEventListener("pagehide", () => {
   window.__fwBeforeClose();
 });
@@ -1065,31 +1097,46 @@ const physicsEvents = {
     if (state.serverConnected) {
       net.send({ type: "player_died", reason });
     } else {
-      setTimeout(() => loadLevel(state.levelNum), 550);
+      const attempt = state.world;
+      setTimeout(() => {
+        if (!closed && state.world === attempt && !state.serverConnected) loadLevel(state.levelNum);
+      }, 550);
     }
   },
 };
 
-// Thermal-friendly 60 Hz fixed-timestep loop (strict 60 FPS cap on 90/120 Hz screens, 0 GPU idle when paused)
+// Carry fractional deadlines across refreshes (90 Hz used to lock at 45 fps).
 const FIXED_DT = 1 / 60;
-const ACTIVE_RENDER_MS = 15.8; // Strict 60 FPS cap on 90/120 Hz screens
-const IDLE_RENDER_MS = 32.5;   // Smooth 30 FPS eco cadence when standing still thinking
-const IDLE_AFTER_MS = 1500;
-let lastFrame = performance.now();
-let lastRenderAt = 0;
+const IDLE_AFTER_MS = 1000;
+let lastFrame = null;
+let nextFrame = 0;
+let lastDraw = 0;
 let acc = 0;
 
 function tick(now) {
-  const isIdle = now - state.lastActivityAt > IDLE_AFTER_MS;
-  const minFrameMs = isIdle ? IDLE_RENDER_MS : ACTIVE_RENDER_MS;
-  if (lastRenderAt > 0 && now - lastRenderAt < minFrameMs) {
-    rafId = loopPaused ? 0 : requestAnimationFrame(tick);
-    return;
+  rafId = 0;
+  if (loopPaused) return;
+  ticking = true;
+  const again = advanceFrame(now);
+  ticking = false;
+  if (again) requestTick();
+  else {
+    lastFrame = null;
+    nextFrame = lastDraw = acc = 0;
   }
+}
 
-  const frameDt = Math.min(0.05, Math.max(0.0001, (now - lastFrame) / 1000));
+function advanceFrame(now) {
+  if (resizePending) {
+    resizePending = false;
+    if (renderer.resize(state.world)) state.needsStaticFrame = true;
+  }
+  const idle = now - state.lastActivityAt > IDLE_AFTER_MS;
+  const interval = 1000 / (idle || renderer.limited ? 30 : 60);
+  if (!state.needsStaticFrame && now + .5 < nextFrame) return true;
+  nextFrame = (Math.abs(nextFrame - now) < interval ? nextFrame : now) + interval;
+  const frameDt = lastFrame === null ? FIXED_DT : Math.min(.05, Math.max(0, (now - lastFrame) / 1000));
   lastFrame = now;
-
   const w = state.world;
   if (w) {
     const paused =
@@ -1101,7 +1148,7 @@ function tick(now) {
       acc = 0;
       if (state.needsStaticFrame) {
         state.needsStaticFrame = false;
-        lastRenderAt = now;
+
         renderer.render(w, now / 1000, FIXED_DT, {
           myRole: state.myRole,
           myName: ctx.myName,
@@ -1109,14 +1156,12 @@ function tick(now) {
           partnerOnline: state.partnerOnline,
         });
       }
-      rafId = loopPaused ? 0 : requestAnimationFrame(tick);
-      return;
+      return false; // HUD changes or a resize wake the static scene.
     }
 
-    lastRenderAt = now;
     acc += frameDt;
 
-    while (acc >= FIXED_DT) {
+    while (acc + 1e-9 >= FIXED_DT) {
       acc -= FIXED_DT;
       {
         w.elapsedMs += FIXED_DT * 1000;
@@ -1193,7 +1238,8 @@ function tick(now) {
       const meNow = w.players[state.myRole];
       if (
         (meNow && (Math.abs(meNow.vx) > 0.05 || Math.abs(meNow.vy) > 0.05)) ||
-        renderer.particles.length > 0 ||
+        renderer.particles.length > 0 || renderer.cam.zoom !== renderer.cam.targetZoom ||
+        w.movables.some(m => Math.abs(m.vx) > .05 || Math.abs(m.vy) > .05) ||
         w.doors.some((d) => Math.abs(d.dx) > 0.001 || Math.abs(d.dy) > 0.001)
       ) {
         state.lastActivityAt = now;
@@ -1203,13 +1249,15 @@ function tick(now) {
     // 20 Hz state sync (lower 4G/5G radio heat) + instant edge triggers + final rest packet for movables
     if (state.serverConnected && !paused) {
       const me = w.players[state.myRole];
-      const sig = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.atGate}`;
       const edgeChanged =
         me.dir !== state.lastDirSent ||
         me.onGround !== state.lastGroundSent ||
         me.atGate !== state.lastGateSent;
       const elapsed = now - state.lastNetSend;
-      if ((edgeChanged && elapsed >= 12) || (elapsed >= 50 && (sig !== state.lastSentSig || elapsed >= 900))) {
+      const due = elapsed >= 49.5;
+      const moved = state.lastSentX !== Math.round(me.x * 100) ||
+                    state.lastSentY !== Math.round(me.y * 100);
+      if ((edgeChanged && elapsed >= 12) || (due && (moved || elapsed >= 900))) {
         sendPlayerState(me, now);
         for (const m of w.movables) {
           const moving = Math.abs(m.vx) > 0.05 || (state.myRole === "fire" && Math.abs(m.vy) > 0.05);
@@ -1238,7 +1286,13 @@ function tick(now) {
       }
     }
 
-    renderer.render(w, now / 1000, frameDt, {
+    // Keep simulation and networking live. Only decorative animation needs redrawing at rest.
+    if (!state.needsStaticFrame && now - state.lastActivityAt > IDLE_AFTER_MS &&
+        now - lastDraw < 99.5) return true;
+    state.needsStaticFrame = false;
+    const drawDt = lastDraw ? Math.min(.12, (now - lastDraw) / 1000) : frameDt;
+    lastDraw = now;
+    renderer.render(w, now / 1000, drawDt, {
       myRole: state.myRole,
       myName: ctx.myName,
       peerName: state.partnerName,
@@ -1246,7 +1300,7 @@ function tick(now) {
     });
   }
 
-  rafId = loopPaused ? 0 : requestAnimationFrame(tick);
+  return true;
 }
 
 async function boot() {
@@ -1264,9 +1318,11 @@ async function boot() {
     ctx.requestedLevel && ctx.requestedLevel <= (state.progress.unlockedLevel || 1)
       ? ctx.requestedLevel
       : state.progress.lastLevel || state.progress.unlockedLevel || 1;
+  if (closed) return;
+  syncLifecycle();
   loadLevel(startLv);
-  net.connect();
-  startLoop();
+  if (!loopPaused) net.resume();
+  requestTick();
 }
 
 boot();
