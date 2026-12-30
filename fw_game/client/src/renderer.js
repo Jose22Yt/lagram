@@ -26,14 +26,6 @@ export const MIN_ZOOM = 1.0;
 export const MAX_ZOOM = 3.0;
 const MAX_PARTICLES = 36;
 
-function safeShortName(label) {
-  if (!label) return "";
-  const first = String(label).trim().split(/\s+/)[0] || "";
-  // Slice by Unicode code points (never mid-surrogate pair)
-  const chars = Array.from(first);
-  return chars.length > 11 ? `${chars.slice(0, 10).join("")}…` : chars.join("");
-}
-
 function makeGlowSprite(innerColor, midColor) {
   const c = document.createElement("canvas");
   c.width = 64;
@@ -66,7 +58,6 @@ export class GameRenderer {
       a: 0.1 + Math.random() * 0.18,
     }));
     this.bubbles = { fire: null, water: null };
-    this.nameCache = new Map();
     this.view = {
       baseScale: 16,
       dpr: 1,
@@ -582,9 +573,8 @@ export class GameRenderer {
     for (const role of order) {
       const p = world.players[role];
       const isMe = role === meta.myRole;
-      const label = isMe ? meta.myName : meta.peerName;
       const alpha = !isMe && !meta.partnerOnline ? 0.38 : 1;
-      this._drawCharacter(ctx, p, label, timeSec, alpha, scale);
+      this._drawCharacter(ctx, p, timeSec, alpha);
     }
 
     // Floating quick-chat speech bubbles
@@ -713,7 +703,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawCharacter(ctx, p, label, timeSec, alpha, scale) {
+  _drawCharacter(ctx, p, timeSec, alpha) {
     if (p.dead) return;
     const isFire = p.role === "fire";
     const speedRatio = Math.min(1, Math.abs(p.vx) / 5.5);
@@ -905,50 +895,6 @@ export class GameRenderer {
     }
 
     ctx.restore();
-
-    // Pre-cached screen-space Unicode name tag (zero per-frame text rasterization!)
-    const short = safeShortName(label);
-    if (short) {
-      const sprite = this._getNameSprite(short, isFire);
-      const inv = 1 / Math.max(8, scale);
-      const sw = sprite.logicalW * inv;
-      const sh = sprite.logicalH * inv;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(sprite.canvas, p.x - sw * 0.5, p.y - 1.02 - sh, sw, sh);
-      ctx.restore();
-    }
-  }
-
-  _getNameSprite(text, isFire) {
-    const key = `${isFire ? "f" : "w"}:${text}`;
-    let entry = this.nameCache.get(key);
-    if (entry) return entry;
-    if (this.nameCache.size > 16) this.nameCache.clear();
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', sans-serif";
-    const tmp = document.createElement("canvas");
-    const tg = tmp.getContext("2d");
-    tg.font = font;
-    const logicalW = Math.ceil(Math.min(130, tg.measureText(text).width + 10));
-    const logicalH = 16;
-    tmp.width = Math.max(2, Math.ceil(logicalW * dpr));
-    tmp.height = Math.max(2, Math.ceil(logicalH * dpr));
-    tg.scale(dpr, dpr);
-    tg.font = font;
-    tg.textAlign = "center";
-    tg.textBaseline = "bottom";
-    tg.lineWidth = 3;
-    tg.lineJoin = "round";
-    tg.strokeStyle = "rgba(8, 12, 20, 0.86)";
-    tg.strokeText(text, logicalW * 0.5, logicalH - 2);
-    tg.fillStyle = isFire ? "#fed7aa" : "#bae6fd";
-    tg.fillText(text, logicalW * 0.5, logicalH - 2);
-
-    entry = { canvas: tmp, logicalW, logicalH };
-    this.nameCache.set(key, entry);
-    return entry;
   }
 
   _drawSpeechBubble(ctx, wx, wy, role, bubble, nowMs, scale) {

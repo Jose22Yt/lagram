@@ -181,7 +181,7 @@ function updateHud() {
   dot.classList.toggle("online", state.partnerOnline);
   dot.classList.toggle("offline", !state.partnerOnline);
   $("partner-status-text").textContent = state.partnerOnline
-    ? state.partnerName.split(" ")[0]
+    ? T("En línea", "Online")
     : T("Esperando", "Waiting");
 
   $("conn-badge").textContent = ctx.serverUrl ? T("Reconectando…", "Reconnecting…") : T("Sin conexión", "Offline");
