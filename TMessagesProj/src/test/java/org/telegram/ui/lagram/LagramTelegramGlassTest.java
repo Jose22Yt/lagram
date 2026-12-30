@@ -117,6 +117,44 @@ public class LagramTelegramGlassTest {
         }
     }
 
+    @Test public void filoCapsuleAndOrbFollowTheSameMaskAtMultipleDensities() {
+        org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass glass =
+                new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+        for (int size : new int[]{38, 86, 115}) {
+            for (int width : new int[]{size, size == 115 ? 853 : size * 6}) {
+                Bitmap image = Bitmap.createBitmap(width, size, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(image);
+                for (boolean dark : new boolean[]{true, false}) {
+                    image.eraseColor(Color.TRANSPARENT);
+                    glass.drawMatte(canvas, new android.graphics.Rect(0, 0, width, size), size / 38f, dark, 255);
+                    int cx = width / 2, cy = size / 2;
+                    int center = image.getPixel(cx, cy);
+                    assertEquals(0, image.getPixel(0, 0));
+                    assertTrue(Color.alpha(image.getPixel(1, cy)) > 120);
+                    assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(center));
+                    if (dark) assertTrue(Color.red(image.getPixel(cx, size - 1)) > Color.red(center));
+                    else assertTrue(Color.red(image.getPixel(cx, size - 1)) < Color.red(center));
+                    assertTrue(Math.abs(Color.red(image.getPixel(1, cy)) - Color.red(center)) <= 2);
+                    int[] pixels = new int[width * size];
+                    image.getPixels(pixels, 0, width, 0, 0, width, size);
+                    for (int y = 0; y < size; y++) {
+                        int first = 0;
+                        while (first < cx && Color.alpha(pixels[y * width + first]) < 90) first++;
+                        double normal = (y + .5 - size * .5) / (size * .5);
+                        double radius = size * (width == size ? .5 : .55);
+                        double expected = radius * (1 - Math.sqrt(1 - normal * normal));
+                        assertEquals("row " + y + " of " + size, expected, first, 2.5);
+                        for (int x = 0; x < cx; x++) {
+                            assertEquals(Color.alpha(pixels[y * width + x]),
+                                    Color.alpha(pixels[y * width + width - 1 - x]));
+                        }
+                    }
+                }
+                image.recycle();
+            }
+        }
+    }
+
     @Test public void pinAndPlayerKeepMatteAcrossBothThemes() {
         org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass material =
                 new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();

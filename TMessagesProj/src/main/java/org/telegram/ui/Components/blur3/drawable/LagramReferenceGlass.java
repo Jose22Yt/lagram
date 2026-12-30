@@ -14,7 +14,13 @@ import org.telegram.utils.glass.source.GlassSource;
  */
 public final class LagramReferenceGlass {
     private static final int BLUR = 53;
-    private static final int ROUNDNESS = 53;
+    // Style 60: half-height vertical radius, 55% horizontal sweep. Never stretch an orb.
+    static final float CAP_RATIO = 1.10f;
+    static final float RIM_DP = .72f;
+
+    static float radiusX(float width, float radius) {
+        return Math.min(width * .5f, radius * CAP_RATIO);
+    }
 
     private final Paint skin = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
@@ -95,7 +101,8 @@ public final class LagramReferenceGlass {
         prepare(box, density, night, false, tint, active);
         int save = canvas.save();
         canvas.translate(box.left, box.top);
-        canvas.clipPath(clip);
+        // The matte already includes antialiased coverage. Clipping it again squares
+        // the edge alpha and introduces left/right rasterization differences.
         skin.setAlpha(alpha);
         canvas.drawBitmap(matte, null, rect, skin);
         skin.setAlpha(255);
@@ -114,9 +121,9 @@ public final class LagramReferenceGlass {
         }
     }
 
-    // Style 06 samples pixel centres. PearlV4 is asymmetric on both axes.
+    // Sample at pixel centres, including fractional edge coverage.
     static int pixel(int x, int y, int width, int height, boolean night, boolean circle) {
-        return pixel(x, y, width, height, night, circle, height * .5, 0, false);
+        return pixel(x, y, width, height, night, circle, height * .5, 0, false, RIM_DP);
     }
 
     private static double gaussian(double x) {
@@ -124,9 +131,9 @@ public final class LagramReferenceGlass {
     }
 
     private static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
-                             double cap, int tintColor, boolean active) {
+                             double cap, int tintColor, boolean active, double rimWidth) {
         double hw = width * .5, hh = height * .5;
-        double rx = Math.min(hw, cap * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016));
+        double rx = Math.min(hw, cap * (circle ? 1 : rimWidth > 0 ? CAP_RATIO : 1.048));
         double ry = Math.min(cap, rx);
         double px = x + .5 - hw, py = y + .5 - hh;
         double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx);
@@ -143,6 +150,33 @@ public final class LagramReferenceGlass {
         final double tR = hasTint ? Color.red(tintColor) : 0;
         final double tG = hasTint ? Color.green(tintColor) : 0;
         final double tB = hasTint ? Color.blue(tintColor) : 0;
+
+        if (rimWidth > 0) {
+            // Match the vertical mask on the inset stroke. The side walls fade to zero.
+            double pole = Math.max(0, (Math.abs(py) / hh - .16) / .84);
+            double inset = Math.max(0, ry - distance);
+            double edge = 0;
+            if (pole > 0 && inset < 5 * rimWidth) {
+                double line = Math.max(0, Math.min(1, rimWidth + .5 - inset));
+                double soft = gaussian(inset / (2.1 * rimWidth));
+                double opacity = night ? (py < 0 ? .19 : .23) : (py < 0 ? .94 : .18);
+                edge = pole * pole * (opacity * line + (1 - line) * .054 * soft);
+            }
+            // Retain the existing PearlV4 body, blur transmission and selected theme tint.
+            double level = night ? (active ? 94 : 82) - 12*t - 3*t*t : 248 - 6*t - 2*t*t;
+            double tintScale = night ? .78 * (92 - 12*t - 3*t*t) / 92 : .86 * level / 248;
+            double alpha = night ? (hasTint ? .68 : active ? .70 : .625) + .075*t
+                    : hasTint ? .78 + .04*t : .66 + .05*t;
+            double base = night ? alpha + .12 * (1 - alpha) : alpha;
+            double out = base + edge * (1 - base);
+            double weight = alpha * (1 - edge) / out;
+            double gleam = edge / out;
+            boolean shade = !night && py >= 0;
+            return Color.argb(byteValue(255 * coverage * out),
+                    byteValue((hasTint ? tR*tintScale : night ? level : level-.8) * weight + (shade ? 43 : 255)*gleam),
+                    byteValue((hasTint ? tG*tintScale : level) * weight + (shade ? 53 : 255)*gleam),
+                    byteValue((hasTint ? tB*tintScale : level+(night ? 1.3 : 1.5)) * weight + (shade ? 70 : 255)*gleam));
+        }
 
         if (night) {
             double spec = 0, rim = 0, innerGauss = 0;
@@ -232,11 +266,13 @@ public final class LagramReferenceGlass {
         preparedActive = active;
         backingColor = resolveBackingColor(night, cardRadius > 0);
 
-        boolean circle = cardRadius == 0 && Math.abs(w - h) <= scale * 2 / 1.5f;
+        boolean capsule = w >= h - scale && (cardRadius > 0 ? cardRadius >= h * .5f - 1f : h <= 68f * scale);
+        boolean circle = Math.abs(w - h) <= scale * 2 / 1.5f && (cardRadius == 0 || capsule);
+        boolean filo = capsule || circle;
         // Keep space for the text when a pin and the player share a tall panel.
-        float limit = cardRadius > 0 ? cardRadius : 26f * scale;
+        float limit = filo ? h * .5f : cardRadius > 0 ? cardRadius : 26f * scale;
         float ry = circle ? h / 2f : Math.min(h / 2f, limit);
-        float rx = Math.min(w / 2f, ry * (circle ? 1 : 1 + (ROUNDNESS - 50) * .016f));
+        float rx = circle ? Math.min(w / 2f, ry) : filo ? radiusX(w, ry) : Math.min(w / 2f, ry * 1.048f);
         rect.set(0, 0, w, h);
         clip.rewind();
         clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
@@ -249,13 +285,14 @@ public final class LagramReferenceGlass {
         if (matte == null || matte.isRecycled() || matte.getWidth() != tw || matte.getHeight() != th) {
             matte = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
         }
-        int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * 1.048));
+        double rimWidth = filo ? Math.max(1, RIM_DP * scale) * ratio : 0;
+        int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * (filo ? CAP_RATIO : 1.048)));
         for (int y = 0; y < th; y++) {
             int row = y % rows;
             // Only the upper reflection has horizontal bias across the straight run.
-            boolean flat = y >= th / 2 || y + .5 > cap * 22 / 62.5;
+            boolean flat = filo || y >= th / 2 || y + .5 > cap * 22 / 62.5;
             for (int x = 0; x < tw; x++) {
-                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active);
+                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, rimWidth);
                 colors[row * tw + x] = color;
                 if (flat && x == shoulder && tw > 2 * shoulder + 1) {
                     java.util.Arrays.fill(colors, row * tw + x, (row + 1) * tw - shoulder, color);
