@@ -337,6 +337,15 @@ export function stepDoors(world, dt) {
   }
 }
 
+// A seam in a tiled wall is not a step. Check headroom before raising the body.
+function canStepOnto(x, w, h, step, solids) {
+  const y = step.y - (step.h + h) * 0.5;
+  for (const s of solids) {
+    if (s !== step && aabbOverlap(x, y, w - 2 * EPS, h - 2 * EPS, s.x, s.y, s.w, s.h)) return false;
+  }
+  return true;
+}
+
 function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
   const hw = w * 0.5;
   const hh = h * 0.5;
@@ -348,20 +357,20 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
   body.x += body.vx * dt;
   for (let i = 0; i < solids.length; i++) {
     const s = solids[i];
-    if (!aabbOverlap(body.x, body.y, w, h, s.x, s.y, s.w, s.h)) continue;
-    const overlapX = (w + s.w) * 0.5 - Math.abs(body.x - s.x);
+    if (!aabbOverlap(body.x, body.y, w - 2 * EPS, h, s.x, s.y, s.w, s.h)) continue;
     const overlapY = (h + s.h) * 0.5 - Math.abs(body.y - s.y);
     // Skip only if body was strictly above or below this block before horizontal move
     if (Math.abs(prevY - s.y) >= (h + s.h) * 0.5 - 0.025) {
       continue;
     }
     // Allow small step-up onto door edges / floor seams when walking on ground
-    if (allowStepUp && body.onGround && overlapY < 0.24 && body.y < s.y) {
+    if (allowStepUp && body.onGround && overlapY < 0.24 && body.y < s.y &&
+        canStepOnto(body.x, w, h, s, solids)) {
       body.y -= overlapY;
       continue;
     }
-    if (body.x < s.x) body.x -= overlapX;
-    else body.x += overlapX;
+    if (body.x < s.x) body.x = s.x - (w + s.w) * 0.5;
+    else body.x = s.x + (w + s.w) * 0.5;
     body.vx = 0;
   }
 
@@ -374,8 +383,11 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
 
   for (let i = 0; i < solids.length; i++) {
     const s = solids[i];
-    if (!aabbOverlap(body.x, body.y, w, h, s.x, s.y, s.w, s.h)) continue;
+    // A flush wall contact can round a few ulps inside a tile. Resolving it
+    // vertically would eject the body through successive rows of wall.
+    if (Math.abs(body.x - s.x) >= (w + s.w) * 0.5 - EPS) continue;
     const overlapY = (h + s.h) * 0.5 - Math.abs(body.y - s.y);
+    if (overlapY <= 0) continue;
     if (body.y < s.y) {
       body.y -= overlapY;
       if (body.vy >= 0) {
