@@ -21,6 +21,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
+import org.telegram.messenger.LagramHomeLoad;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -111,7 +112,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             VIEW_TYPE_GRAY_SECTION = 20,
             VIEW_TYPE_FORWARD_TO_STORIES_CELL = 21,
             VIEW_TYPE_HEADER_3 = 22,
-            VIEW_TYPE_DIALOG_COMMUNITY = 23;
+            VIEW_TYPE_DIALOG_COMMUNITY = 23,
+            VIEW_TYPE_HOME_LOADING = 24;
 
     private Context mContext;
     private ArchiveHintCell archiveHintCell;
@@ -218,6 +220,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     public int getDialogsType() {
         return dialogsType;
+    }
+
+    public boolean hasHomePlaceholder() {
+        return itemInternals.size() == 1 && itemInternals.get(0).viewType == VIEW_TYPE_HOME_LOADING;
     }
 
     public int getDialogsCount() {
@@ -640,7 +646,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public boolean isEnabled(RecyclerView.ViewHolder holder) {
         int viewType = holder.getItemViewType();
-        return viewType != VIEW_TYPE_FLICKER && viewType != VIEW_TYPE_EMPTY && viewType != VIEW_TYPE_DIVIDER &&
+        return viewType != VIEW_TYPE_HOME_LOADING && viewType != VIEW_TYPE_FLICKER && viewType != VIEW_TYPE_EMPTY && viewType != VIEW_TYPE_DIVIDER &&
                 viewType != VIEW_TYPE_SHADOW && viewType != VIEW_TYPE_HEADER &&
                 viewType != VIEW_TYPE_LAST_EMPTY && viewType != VIEW_TYPE_NEW_CHAT_HINT && viewType != VIEW_TYPE_CONTACTS_FLICKER &&
                 viewType != VIEW_TYPE_REQUIREMENTS && viewType != VIEW_TYPE_REQUIRED_EMPTY && viewType != VIEW_TYPE_STORIES && viewType != VIEW_TYPE_ARCHIVE_FULLSCREEN && viewType != VIEW_TYPE_GRAY_SECTION;
@@ -716,6 +722,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 break;
             case VIEW_TYPE_REQUIREMENTS:
                 view = new RequestPeerRequirementsCell(mContext);
+                break;
+            case VIEW_TYPE_HOME_LOADING:
+                view = new HomeLoadingCell(mContext);
                 break;
             case VIEW_TYPE_FLICKER:
             case VIEW_TYPE_CONTACTS_FLICKER:
@@ -939,6 +948,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
         switch (holder.getItemViewType()) {
+            case VIEW_TYPE_HOME_LOADING:
+                ((HomeLoadingCell) holder.itemView).bind(MessagesController.getInstance(currentAccount));
+                break;
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
                 TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
 
@@ -1701,6 +1713,13 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
         dialogsCount = array.size();
         isEmpty = false;
+        if (dialogsCount == 0 && LagramHomeLoad.showPlaceholder(
+                folderId == 0 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !isOnlySelect && requestPeerType == null,
+                forceShowEmptyCell || isUnreadOnlyList() || collapsedView || isTransitionSupport,
+                dialogsCount, messagesController.isDialogsEndReached(0), messagesController.isServerDialogsEndReached(0))) {
+            itemInternals.add(new ItemInternal(VIEW_TYPE_HOME_LOADING));
+            return;
+        }
         if (dialogsCount == 0 && parentFragment.isArchive()) {
             itemInternals.add(new ItemInternal(VIEW_TYPE_ARCHIVE_FULLSCREEN));
             return;

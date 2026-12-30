@@ -22,4 +22,25 @@ public class LagramHomeLoadTest {
             assertFalse(LagramHomeLoad.shouldRestart(0, 0, cursor, 30, false));
         }
     }
+
+    @Test public void loadingUntilBothSourcesFinish() {
+        assertTrue(LagramHomeLoad.showPlaceholder(true, false, 0, false, false));
+        assertTrue(LagramHomeLoad.showPlaceholder(true, false, 0, true, false));
+        assertTrue(LagramHomeLoad.showPlaceholder(true, false, 0, false, true));
+        assertFalse(LagramHomeLoad.showPlaceholder(true, false, 0, true, true));
+    }
+
+    @Test public void neverCoverChatsOrFilteredViews() {
+        assertFalse(LagramHomeLoad.showPlaceholder(true, false, 1, false, false));
+        assertFalse(LagramHomeLoad.showPlaceholder(false, false, 0, false, false));
+        assertFalse(LagramHomeLoad.showPlaceholder(true, true, 0, false, false));
+    }
+
+    @Test public void transientErrorRetriesOnlyOnceOnEmptyHome() {
+        assertTrue(LagramHomeLoad.shouldRetry(0, true, 503, true));
+        assertFalse(LagramHomeLoad.shouldRetry(0, true, 503, false));
+        assertFalse(LagramHomeLoad.shouldRetry(0, true, 429, true));
+        assertFalse(LagramHomeLoad.shouldRetry(1, true, 503, true));
+        assertFalse(LagramHomeLoad.shouldRetry(0, false, 503, true));
+    }
 }

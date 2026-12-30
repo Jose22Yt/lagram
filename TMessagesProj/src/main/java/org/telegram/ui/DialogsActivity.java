@@ -497,7 +497,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         Runnable updateListRunnable = () -> {
             boolean home = dialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0 && communityId == 0 && !onlySelect;
             if (home && dialogsAdapter.getDialogsCount() == 0 && dialogsAdapter.getItemCount() == 1
-                    && dialogsAdapter.getItemViewType(0) == DialogsAdapter.VIEW_TYPE_LAST_EMPTY
+                    && (dialogsAdapter.hasHomePlaceholder() || dialogsAdapter.getItemViewType(0) == DialogsAdapter.VIEW_TYPE_LAST_EMPTY)
                     && !listView.isComputingLayout()) {
                 // No chat position or animation to preserve on the first delivery.
                 dialogsAdapter.notifyDataSetChanged();
@@ -564,7 +564,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             // Post outside layout, but don't debounce the first populated frame.
             boolean firstPage = folderId == 0 && communityId == 0 && !onlySelect
                     && dialogsType == DIALOGS_TYPE_DEFAULT && dialogsAdapter.getDialogsCount() == 0;
-            AndroidUtilities.runOnUIThread(updateListRunnable, firstPage ? 0 : 36);
+            if (firstPage && dialogsAdapter.hasHomePlaceholder() && !listView.isComputingLayout()
+                    && !getMessagesController().getDialogs(0).isEmpty()) {
+                updateListRunnable.run();
+            } else {
+                AndroidUtilities.runOnUIThread(updateListRunnable, firstPage ? 0 : 36);
+            }
         }
     }
 
@@ -2931,6 +2936,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 observersGroup.add(NotificationCenter.dialogsUnreadCounterChanged);
             }
             observersGroup
+                .add(NotificationCenter.homeFirstPageChanged)
                 .add(NotificationCenter.dialogsNeedReload)
                 .add(NotificationCenter.dialogFiltersUpdated)
                 .add(NotificationCenter.dialogFiltersUnreadOnlyChanged)
@@ -8190,7 +8196,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             floatingForceVisible = false;
         }
-        if (viewPage.loadCheckQueued) return;
+        // The loading row is not a chat at the end of a page. Let the controller
+        // own startup and retries, including when RecyclerView lays out after a failure.
+        if (viewPage.loadCheckQueued || viewPage.dialogsAdapter != null && viewPage.dialogsAdapter.hasHomePlaceholder()) return;
         final MessagesController controller = getMessagesController();
         boolean loadArchived = false;
         boolean loadArchivedFromCache = false;
@@ -11057,6 +11065,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.callTabsVisibleToggled) {
             refreshLagramSearchBarMode();
+            return;
+        }
+        if (id == NotificationCenter.homeFirstPageChanged) {
+            if (!isPaused && !dialogsListFrozen && viewPages != null && viewPages.length > 0) {
+                ViewPage page = viewPages[0];
+                if (page != null && page.dialogsAdapter != null && page.dialogsAdapter.hasHomePlaceholder()) {
+                    page.updateList(false);
+                }
+            }
             return;
         }
         if (id == NotificationCenter.dialogsNeedReload) {

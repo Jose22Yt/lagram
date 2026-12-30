@@ -352,6 +352,19 @@ public class MessagesController extends BaseController implements NotificationCe
     public boolean dialogsLoaded;
     public boolean dialogsSortDirty;
     private SparseIntArray nextDialogsCacheOffset = new SparseIntArray();
+    private boolean homeLoadFailed;
+    private int homeLoadGeneration;
+
+    public boolean didHomeLoadFail() {
+        return homeLoadFailed;
+    }
+
+    public void retryHomeLoad() {
+        if (homeLoadFailed && getUserConfig().isClientActivated() && getDialogs(0).isEmpty()) {
+            loadInitialDialogs();
+        }
+    }
+
     private SparseBooleanArray loadingDialogs = new SparseBooleanArray();
     private SparseBooleanArray dialogsEndReached = new SparseBooleanArray();
     private SparseBooleanArray serverDialogsEndReached = new SparseBooleanArray();
@@ -4581,6 +4594,8 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogsLoaded = false;
         dialogsSortDirty = false;
         nextDialogsCacheOffset.clear();
+        homeLoadFailed = false;
+        homeLoadGeneration++;
         loadingDialogs.clear();
         dialogsEndReached.clear();
         serverDialogsEndReached.clear();
@@ -10677,6 +10692,10 @@ public class MessagesController extends BaseController implements NotificationCe
         if (loadingDialogs.get(folderId) || resetingDialogs) {
             return;
         }
+        if (folderId == 0) {
+            homeLoadGeneration++;
+            homeLoadFailed = false;
+        }
         loadingDialogs.put(folderId, true);
         // A continuation already has its loading footer. Notify once when rows arrive.
         if (!fromCache || offset == 0 || folderId != 0 || getDialogs(0).isEmpty()) {
@@ -10783,13 +10802,17 @@ public class MessagesController extends BaseController implements NotificationCe
                         if (ownerId != getUserConfig().getClientUserId()) return;
                         loadingDialogs.put(folderId, false);
                         // Avoid triggering a reload loop through dialogsNeedReload on failure.
-                        if (allowRetry && folderId == 0 && error.code >= 500 && getDialogs(0).isEmpty()) {
+                        if (LagramHomeLoad.shouldRetry(folderId, getDialogs(folderId).isEmpty(), error.code, allowRetry)) {
+                            int generation = homeLoadGeneration;
                             AndroidUtilities.runOnUIThread(() -> {
-                                if (ownerId == getUserConfig().getClientUserId() && getUserConfig().isClientActivated()
+                                if (generation == homeLoadGeneration && ownerId == getUserConfig().getClientUserId() && getUserConfig().isClientActivated()
                                         && !isServerDialogsEndReached(0) && getDialogs(0).isEmpty()) {
                                     loadDialogs(0, offset, count, false, onEmptyCallback, false, restartFromHead);
                                 }
                             }, 1500);
+                        } else if (folderId == 0 && getDialogs(0).isEmpty()) {
+                            homeLoadFailed = true;
+                            getNotificationCenter().postNotificationName(NotificationCenter.homeFirstPageChanged);
                         }
                     });
                 }
@@ -11322,7 +11345,11 @@ public class MessagesController extends BaseController implements NotificationCe
 
                 int totalDialogsLoadCount = getUserConfig().getTotalDialogsCount(0);
                 long[] dialogsLoadOffset = getUserConfig().getDialogLoadOffsets(0);
-                if (totalDialogsLoadCount < 400 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
+                if (getDialogs(0).isEmpty() && getUserConfig().isClientActivated()) {
+                    // A reset can finish before a single visible row exists. Resolve the
+                    // server cursor even if pagination cannot be driven by scrolling.
+                    loadInitialDialogs();
+                } else if (totalDialogsLoadCount < 400 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
                     loadDialogs(0, 0, 100, false);
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
@@ -11994,6 +12021,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
 
+                boolean firstHomePage = folderId == 0 && !migrate && getDialogs(0).isEmpty();
                 allDialogs.clear();
                 for (int a = 0, size = dialogs_dict.size(); a < size; a++) {
                     TLRPC.Dialog dialog = dialogs_dict.valueAt(a);
@@ -12026,11 +12054,21 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (!fromCache && !migrate && totalDialogsLoadCount < 400 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
                     loadDialogs(folderId, 0, 100, false);
                 }
+                // Navigation may defer general refreshes. Only wake an empty home, never
+                // bypass animation locks for existing rows or other subscribers.
+                if (firstHomePage && !getDialogs(0).isEmpty() && getNotificationCenter().isAnimationInProgress()) {
+                    getNotificationCenter().postNotificationNameInternal(NotificationCenter.homeFirstPageChanged, true);
+                }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
 
-                if (!migrate && loadType == DIALOGS_LOAD_TYPE_CACHE && folderId == 0
-                        && offset == 0 && count > 0 && count <= 30) {
-                    scheduleHomePrefetch(count);
+                if (!migrate && loadType == DIALOGS_LOAD_TYPE_CACHE && folderId == 0 && count > 0) {
+                    if (getDialogs(0).isEmpty() && getUserConfig().isClientActivated()) {
+                        // Local rows may all be excluded by sortDialogs. Read the next
+                        // slice immediately instead of waiting for a nonexistent scroll.
+                        loadDialogs(0, -1, 100, true);
+                    } else if (offset == 0 && count <= 30) {
+                        scheduleHomePrefetch(count);
+                    }
                 }
                 if (migrate) {
                     getUserConfig().migrateOffsetId = offset;
