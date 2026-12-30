@@ -5,7 +5,12 @@ public final class LagramHomeLoad {
 
     public static boolean showPlaceholder(boolean home, boolean filtered, int rows,
                                           boolean cacheEnd, boolean serverEnd) {
-        return home && !filtered && rows == 0 && !(cacheEnd && serverEnd);
+        return home && !filtered && needsRecovery(false, rows, cacheEnd, serverEnd);
+    }
+
+    // Resume and reconnect must agree with the adapter about unfinished sources.
+    public static boolean needsRecovery(boolean loading, int rows, boolean cacheEnd, boolean serverEnd) {
+        return !loading && rows == 0 && !(cacheEnd && serverEnd);
     }
 
     static boolean shouldRetry(int folder, boolean empty, int error, boolean allowRetry) {

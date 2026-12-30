@@ -641,7 +641,12 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "movable_state": {
-        state.lastActivityAt = performance.now();
+        const body = state.world?.movables.find(m => m.id === msg.id);
+        if (!body) break;
+        // Repeated rest packets should not wake the renderer. Keep the final stop
+        // packet for reconciliation when a previously moving object settles.
+        if (Math.abs(body.x - msg.x) > .015 || Math.abs(body.y - msg.y) > .015 ||
+            Math.abs(msg.vx) > .05 || Math.abs(msg.vy) > .05) markActive();
         state.movableTargets.set(msg.id, {
           x: msg.x,
           y: msg.y,
@@ -1005,8 +1010,9 @@ if (window.visualViewport) {
 let rafId = 0;
 let loopPaused = false;
 let nativePaused = false;
-window.__fwThermal = (limited) => {
-  if (!!renderer.limited === limited) return;
+window.__fwThermal = (limited, warm = limited) => {
+  if (!!renderer.limited === limited && !!renderer.warm === warm) return;
+  renderer.warm = warm;
   renderer.limited = limited;
   nextFrame = 0;
   handleViewportResize();

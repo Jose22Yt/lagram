@@ -69,6 +69,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     private boolean gamePaused;
     private Runnable detachThermal;
     private boolean thermalLimited;
+    private boolean thermalWarm;
 
     // Register only for a visible game. Android delivers changes on the main thread.
     @android.annotation.TargetApi(29)
@@ -81,8 +82,10 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             // Hysteresis avoids repeatedly reallocating the canvas near the threshold.
             boolean limited = status >= PowerManager.THERMAL_STATUS_MODERATE
                     || (thermalLimited && status == PowerManager.THERMAL_STATUS_LIGHT);
-            if (thermalLimited == limited) return;
-            webView.evaluateJavascript("window.__fwThermal && window.__fwThermal(" + limited + ");", null);
+            boolean warm = status >= PowerManager.THERMAL_STATUS_LIGHT;
+            if (thermalLimited == limited && thermalWarm == warm) return;
+            webView.evaluateJavascript("window.__fwThermal && window.__fwThermal(" + limited + "," + warm + ");", null);
+            thermalWarm = warm;
             thermalLimited = limited;
         };
         try {

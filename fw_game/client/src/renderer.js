@@ -374,7 +374,10 @@ export class GameRenderer {
     const vh = Math.max(180, Math.round(vv ? vv.height : window.innerHeight));
 
     // Bound full-screen fill cost on high-density phones and tablets.
-    const dpr = Math.min(window.devicePixelRatio || 1, this.limited ? 1 : 1.5, Math.sqrt((this.limited ? 400000 : 720000) / (vw * vh)));
+    // Reduce fill cost at Android LIGHT while keeping input and motion at 60 Hz.
+    const budget = this.limited ? 400000 : this.warm ? 520000 : 720000;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.limited ? 1 : this.warm ? 1.25 : 1.5,
+      Math.sqrt(budget / (vw * vh)));
     const width = Math.round(vw * dpr), height = Math.round(vh * dpr);
     const changed = this.canvas.width !== width || this.canvas.height !== height;
     if (this.canvas.width !== width) this.canvas.width = width;

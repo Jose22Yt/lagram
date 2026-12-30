@@ -36,6 +36,14 @@ public class LagramHomeLoadTest {
         assertFalse(LagramHomeLoad.showPlaceholder(true, true, 0, false, false));
     }
 
+    @Test public void resumeRecoversUnfinishedCacheEvenIfServerHasFinished() {
+        assertTrue(LagramHomeLoad.needsRecovery(false, 0, false, true));
+        assertTrue(LagramHomeLoad.needsRecovery(false, 0, true, false));
+        assertFalse(LagramHomeLoad.needsRecovery(true, 0, false, true));
+        assertFalse(LagramHomeLoad.needsRecovery(false, 1, false, true));
+        assertFalse(LagramHomeLoad.needsRecovery(false, 0, true, true));
+    }
+
     @Test public void transientErrorRetriesOnlyOnceOnEmptyHome() {
         assertTrue(LagramHomeLoad.shouldRetry(0, true, 503, true));
         assertFalse(LagramHomeLoad.shouldRetry(0, true, 503, false));

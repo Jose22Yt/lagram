@@ -69,11 +69,26 @@ with sync_playwright() as pw:
       return n;
     }""")
     assert 40 <= stationary <= 46, stationary
+    stationary_objects = js("""() => {
+      const m = state.world.movables[0];
+      let draws = 0;
+      for (let i=0; i<5; i++) {
+        net.handlers.onMessage({...m, type:'movable_state', vx:0, vy:0});
+        draws += advance(120,.9)[1];
+      }
+      return draws;
+    }""")
+    assert 40 <= stationary_objects <= 46, stationary_objects
     for hz in (60, 90, 120, 144):
         page.keyboard.down("ArrowRight")
         count = js(f"advance({hz},2)")[1]
         assert 118 <= count <= 122, (hz, count)
         page.keyboard.up("ArrowRight")
+    js("__fwThermal(false,true)")
+    page.keyboard.down("ArrowRight")
+    assert 118 <= js("advance(120,2)")[1] <= 122
+    assert js("renderer.view.dpr") <= 1.25
+    page.keyboard.up("ArrowRight")
     js("__fwThermal(true)")
     page.keyboard.down("ArrowLeft")
     assert 58 <= js("advance(120,2)")[1] <= 62

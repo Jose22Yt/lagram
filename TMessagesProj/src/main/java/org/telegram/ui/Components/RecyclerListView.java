@@ -1134,7 +1134,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (row == null || row.getParent() != this || adapter == null
                 || position < 0 || position >= adapter.getItemCount()) return false;
         int current = useLayoutPositionOnClick ? getChildLayoutPosition(row) : getChildAdapterPosition(row);
-        return current == position && (id == NO_ID || getChildItemId(row) == id);
+        // Before the next layout the holder can still carry the previous chat ID.
+        return current == position && (id == NO_ID || (getChildItemId(row) == id
+                && (!adapter.hasStableIds() || adapter.getItemId(position) == id)));
     }
 
     private final class PendingClick implements Runnable {

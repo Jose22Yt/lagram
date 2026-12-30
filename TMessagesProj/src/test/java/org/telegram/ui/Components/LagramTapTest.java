@@ -92,6 +92,21 @@ public class LagramTapTest {
         idle(500);
         assertEquals(0, clicks);
     }
+    @Test public void replacementAtSamePositionCannotReceivePendingTap() {
+        long[] first = {10};
+        Rows rows = new Rows() {
+            @Override public long getItemId(int p) { return p == 0 ? first[0] : super.getItemId(p); }
+        };
+        list.setAdapter(rows);
+        int size = View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY);
+        list.measure(size, size);
+        list.layout(0, 0, 300, 300);
+        tap();
+        first[0] = 42;
+        rows.notifyItemChanged(0);
+        idle(500);
+        assertEquals(0, clicks);
+    }
     @Test public void delayedClickDeliveredOnce() {
         tap();
         idle(500);

@@ -280,6 +280,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private void onBoundPropsChanged() {
+        recordedFrost = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.onBoundPropsChanged();
         }
@@ -287,6 +288,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     protected void onSourceOffsetChange(float sourceOffsetX, float sourceOffsetY) {
+        recordedFrost = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.invalidate();
         }
@@ -996,6 +998,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     /* Liquid glass and the glass settings */
 
     private LagramReferenceGlass referenceGlass;
+    private GlassSourceRenderNode recordedFrost;
+    private long recordedFrostLayout;
+
+    // Plain-color backdrops (the chat list) draw stable child render nodes. Their
+    // pixels update in place while scrolling. Wallpaper and wrapped sources can
+    // change independently of the tile layout and still require a redraw.
+    private boolean reusableFrost(GlassSourceRenderNode node) {
+        return node.isReusableNoiseSuppressorSource()
+                && (node.underSource == null || node.underSource instanceof GlassSourceColor);
+    }
     private boolean referencePanel;
     private boolean referenceCard;
 
@@ -1108,6 +1120,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     @Override
     protected void onGlassSettingsChanged(GlassSettings glassSettings) {
+        recordedFrost = null;
         glassSettingsGeneration = GlassEngine.getGlassSettingsGenerationId();
         implInvalidated = true;
         // the tint depends on them too
@@ -1189,8 +1202,12 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
         if (usesReferenceGlass() && hasFrostedCapture()) {
-            // Rebind when the engine moves or replaces the shared capture tiles.
-            invalidateSelf();
+            if (recordedFrost == null || recordedFrost != frostedSource
+                    || !reusableFrost(recordedFrost)
+                    || recordedFrostLayout != recordedFrost.getNoiseSuppressorReuseVersion()
+                    || !recordedFrost.checkNoiseSuppressorDisplayLists()) {
+                invalidateSelf();
+            }
         } else if (!usesReferenceGlass() && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
             if (restoreLabBg) {
@@ -1212,6 +1229,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /** Records the glass again on its next draw, e.g. when what is behind it changed without a scroll. */
     public void invalidateDisplayList() {
+        recordedFrost = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.invalidate();
         }
@@ -1226,6 +1244,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /** Releases GPU display lists when this drawable is temporarily unused (e.g. hidden side pills in channels/bots). */
     public void discardDisplayList() {
+        recordedFrost = null;
         if (renderNodeImpl != null) {
             renderNodeImpl.discard();
         }
@@ -1320,7 +1339,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             if (canvas.isHardwareAccelerated() && hasFrostedCapture()) {
                 referenceGlass.drawFrosted(canvas, boundProps.boundsWithPadding, dpf2(1), night,
                         getAlpha(), frostedSource, getSourceOffsetX(), getSourceOffsetY());
+                if (frostedSource instanceof GlassSourceRenderNode && reusableFrost((GlassSourceRenderNode) frostedSource)) {
+                    recordedFrost = (GlassSourceRenderNode) frostedSource;
+                    recordedFrostLayout = recordedFrost.getNoiseSuppressorReuseVersion();
+                } else {
+                    recordedFrost = null;
+                }
             } else {
+                recordedFrost = null;
                 referenceGlass.drawMatte(canvas, boundProps.boundsWithPadding, dpf2(1), night, getAlpha());
             }
             return;

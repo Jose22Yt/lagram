@@ -8169,10 +8169,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         // Recover on resume or reconnect, independent of scroll events and the process-wide startup flag.
         if (!isPaused && viewPages != null && viewPages.length > 0 && folderId == 0 && communityId == 0
                 && !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT
-                && getUserConfig().isClientActivated() && !getMessagesController().isLoadingDialogs(0)
-                && !getMessagesController().isServerDialogsEndReached(0)
-                && getMessagesController().getDialogs(0).isEmpty()) {
-            getMessagesController().loadInitialDialogs();
+                && getUserConfig().isClientActivated()) {
+            MessagesController controller = getMessagesController();
+            if (org.telegram.messenger.LagramHomeLoad.needsRecovery(controller.isLoadingDialogs(0),
+                    controller.getDialogs(0).size(), controller.isDialogsEndReached(0),
+                    controller.isServerDialogsEndReached(0))) {
+                controller.loadInitialDialogs();
+            }
         }
     }
 
