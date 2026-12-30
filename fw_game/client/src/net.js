@@ -19,6 +19,7 @@ export class GameNetClient {
     this.pingTimer = null;
     this.rttMs = null;
     this.lastPongAt = 0;
+    this.paused = false;
     this._onBrowserOnline = () => this.reconnectNow();
     window.addEventListener("online", this._onBrowserOnline);
   }
@@ -57,21 +58,7 @@ export class GameNetClient {
           requestedLevel: this.ctx.requestedLevel,
         });
         this.handlers.onConnectionChange?.(true);
-        this.send({ type: "ping", t: performance.now() });
-        this.pingTimer = setInterval(() => {
-          if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
-          // Detect silent half-open TCP drops (common on mobile network handoff)
-          if (performance.now() - this.lastPongAt > PONG_TIMEOUT_MS) {
-            try {
-              ws.close(4000, "Pong timeout");
-            } catch {
-              // ignore
-            }
-            this._handleDrop(ws);
-            return;
-          }
-          this.send({ type: "ping", t: performance.now() });
-        }, PING_INTERVAL_MS);
+        this._startPingLoop(ws);
       });
 
       ws.addEventListener("message", (ev) => {
@@ -118,13 +105,50 @@ export class GameNetClient {
     if (was) {
       this.handlers.onConnectionChange?.(false);
     }
-    if (!this.disposed && !this.retryTimer) {
+    if (!this.disposed && !this.paused && !this.retryTimer) {
       const wait = this.retryMs;
       this.retryMs = Math.min(6000, Math.round(this.retryMs * 1.5));
       this.retryTimer = setTimeout(() => {
         this.retryTimer = null;
         this.connect();
       }, wait);
+    }
+  }
+
+  _startPingLoop(ws) {
+    if (this.paused || this.disposed || !ws || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    this.lastPongAt = performance.now();
+    this.send({ type: "ping", t: performance.now() });
+    this.pingTimer = setInterval(() => {
+      if (this.paused || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+      if (performance.now() - this.lastPongAt > PONG_TIMEOUT_MS) {
+        try {
+          ws.close(4000, "Pong timeout");
+        } catch {
+          // ignore
+        }
+        this._handleDrop(ws);
+        return;
+      }
+      this.send({ type: "ping", t: performance.now() });
+    }, PING_INTERVAL_MS);
+  }
+
+  pause() {
+    this.paused = true;
+    this._clearTimers();
+  }
+
+  resume() {
+    this.paused = false;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this._startPingLoop(this.ws);
+    } else {
+      this.reconnectNow();
     }
   }
 

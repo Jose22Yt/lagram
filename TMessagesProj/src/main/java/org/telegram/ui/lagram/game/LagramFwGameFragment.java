@@ -280,7 +280,6 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         settings.setLoadWithOverviewMode(false);
         settings.setUseWideViewPort(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        settings.setRenderPriority(WebSettings.RenderPriority.HIGH);
         settings.setMixedContentMode(
                 serverUrl.startsWith("ws://")
                         ? WebSettings.MIXED_CONTENT_ALWAYS_ALLOW

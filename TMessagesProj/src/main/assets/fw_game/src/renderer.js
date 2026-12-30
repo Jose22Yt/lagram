@@ -66,6 +66,7 @@ export class GameRenderer {
       a: 0.1 + Math.random() * 0.18,
     }));
     this.bubbles = { fire: null, water: null };
+    this.nameCache = new Map();
     this.view = {
       baseScale: 16,
       dpr: 1,
@@ -166,7 +167,7 @@ export class GameRenderer {
   }
 
   resize(world) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const vv = window.visualViewport;
     const vw = Math.max(180, Math.round(vv ? vv.width : window.innerWidth));
     const vh = Math.max(180, Math.round(vv ? vv.height : window.innerHeight));
@@ -229,7 +230,7 @@ export class GameRenderer {
     const c = document.createElement("canvas");
     c.width = Math.ceil(world.w * s);
     c.height = Math.ceil(world.h * s);
-    const g = c.getContext("2d");
+    const g = c.getContext("2d", { alpha: false });
 
     const bgGrad = g.createLinearGradient(0, 0, 0, c.height);
     bgGrad.addColorStop(0, "#1c222d");
@@ -390,10 +391,9 @@ export class GameRenderer {
     const clipY = Math.max(padTop, offY);
     const clipW = Math.max(0, Math.min(padLeft + availW, offX + fieldW) - clipX);
     const clipH = Math.max(0, Math.min(padTop + availH, offY + fieldH) - clipY);
-    const rad = Math.min(16, Math.max(8, baseScale * 0.8));
-
     ctx.save();
-    roundRectPath(ctx, clipX, clipY, clipW, clipH, rad);
+    ctx.beginPath();
+    ctx.rect(clipX, clipY, clipW, clipH);
     ctx.clip();
 
     // Cached static terrain
@@ -603,11 +603,10 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // Crisp playfield border
-    roundRectPath(ctx, clipX, clipY, clipW, clipH, rad);
+    // Crisp playfield border (no rounded path tessellation)
     ctx.strokeStyle = "rgba(255,255,255,0.11)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.strokeRect(clipX + 0.5, clipY + 0.5, Math.max(0, clipW - 1), Math.max(0, clipH - 1));
 
     ctx.restore();
   }
@@ -852,25 +851,49 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // Screen-space crisp Unicode name tag (drawn un-scaled in real px so no tofu boxes!)
+    // Pre-cached screen-space Unicode name tag (zero per-frame text rasterization!)
     const short = safeShortName(label);
     if (short) {
-      ctx.save();
+      const sprite = this._getNameSprite(short, isFire);
       const inv = 1 / Math.max(8, scale);
+      const sw = sprite.logicalW * inv;
+      const sh = sprite.logicalH * inv;
+      ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(p.x, p.y - 1.02);
-      ctx.scale(inv, inv);
-      ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
-      ctx.lineWidth = 3;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "rgba(8, 12, 20, 0.85)";
-      ctx.strokeText(short, 0, 0);
-      ctx.fillStyle = isFire ? "#fed7aa" : "#bae6fd";
-      ctx.fillText(short, 0, 0);
+      ctx.drawImage(sprite.canvas, p.x - sw * 0.5, p.y - 1.02 - sh, sw, sh);
       ctx.restore();
     }
+  }
+
+  _getNameSprite(text, isFire) {
+    const key = `${isFire ? "f" : "w"}:${text}`;
+    let entry = this.nameCache.get(key);
+    if (entry) return entry;
+    if (this.nameCache.size > 16) this.nameCache.clear();
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', sans-serif";
+    const tmp = document.createElement("canvas");
+    const tg = tmp.getContext("2d");
+    tg.font = font;
+    const logicalW = Math.ceil(Math.min(130, tg.measureText(text).width + 10));
+    const logicalH = 16;
+    tmp.width = Math.max(2, Math.ceil(logicalW * dpr));
+    tmp.height = Math.max(2, Math.ceil(logicalH * dpr));
+    tg.scale(dpr, dpr);
+    tg.font = font;
+    tg.textAlign = "center";
+    tg.textBaseline = "bottom";
+    tg.lineWidth = 3;
+    tg.lineJoin = "round";
+    tg.strokeStyle = "rgba(8, 12, 20, 0.86)";
+    tg.strokeText(text, logicalW * 0.5, logicalH - 2);
+    tg.fillStyle = isFire ? "#fed7aa" : "#bae6fd";
+    tg.fillText(text, logicalW * 0.5, logicalH - 2);
+
+    entry = { canvas: tmp, logicalW, logicalH };
+    this.nameCache.set(key, entry);
+    return entry;
   }
 
   _drawSpeechBubble(ctx, wx, wy, role, bubble, nowMs, scale) {

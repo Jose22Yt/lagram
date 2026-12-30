@@ -142,12 +142,10 @@ html, body {
 
 .gem-dot.fire {
   background: var(--fire);
-  box-shadow: 0 0 8px var(--fire-glow);
 }
 
 .gem-dot.water {
   background: var(--water);
-  box-shadow: 0 0 8px var(--water-glow);
 }
 
 .status-pill {
@@ -169,7 +167,6 @@ html, body {
 
 .status-dot.online {
   background: var(--ok);
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
 }
 
 .status-dot.offline {
@@ -194,12 +191,10 @@ html, body {
 
 .role-pill.fire {
   border-color: rgba(255, 107, 53, 0.5);
-  box-shadow: 0 4px 14px var(--fire-glow);
 }
 
 .role-pill.water {
   border-color: rgba(44, 181, 255, 0.5);
-  box-shadow: 0 4px 14px var(--water-glow);
 }
 
 .conn-pill {
@@ -287,9 +282,7 @@ html, body {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(8, 12, 20, 0.56);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(8, 12, 20, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -305,7 +298,6 @@ html, body {
   border-radius: 24px;
   padding: 22px;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
 }
 
 .card.wide {
@@ -357,12 +349,10 @@ html, body {
 
 .avatar.fire {
   background: linear-gradient(135deg, #ff9233, #ef4444);
-  box-shadow: 0 6px 20px var(--fire-glow);
 }
 
 .avatar.water {
   background: linear-gradient(135deg, #38bdf8, #2563eb);
-  box-shadow: 0 6px 20px var(--water-glow);
 }
 
 .pair-plus {
@@ -471,13 +461,11 @@ html, body {
 .role-card.selected.fire {
   border-color: var(--fire);
   background: linear-gradient(180deg, rgba(255, 107, 53, 0.24), rgba(239, 68, 68, 0.1));
-  box-shadow: 0 10px 26px var(--fire-glow);
 }
 
 .role-card.selected.water {
   border-color: var(--water);
   background: linear-gradient(180deg, rgba(44, 181, 255, 0.24), rgba(37, 99, 235, 0.1));
-  box-shadow: 0 10px 26px var(--water-glow);
 }
 
 .role-emoji {
@@ -575,7 +563,6 @@ html, body {
   border-radius: 16px;
   background: var(--surface-strong);
   border: 1px solid rgba(251, 191, 36, 0.5);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   font-size: 12.5px;
   font-weight: 600;
   z-index: 55;
@@ -750,9 +737,6 @@ html, body {
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 12px;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
   z-index: 35;
 }
 
@@ -867,7 +851,6 @@ html, body {
   padding: 8px 16px;
   font-size: 12.5px;
   font-weight: 600;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   z-index: 60;
   pointer-events: none;
   white-space: nowrap;

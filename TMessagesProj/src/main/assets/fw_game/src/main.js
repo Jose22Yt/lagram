@@ -78,6 +78,7 @@ const state = {
   movableTargets: new Map(),
   rttMs: null,
   toastTimer: null,
+  needsStaticFrame: true,
 };
 
 function isOverlayBlocking() {
@@ -270,6 +271,7 @@ function loadLevel(levelNum, serverState = null) {
   persistProgress();
   renderer.resetCamera(state.world);
   renderer.resize(state.world);
+  state.needsStaticFrame = true;
   $("overlay-victory").classList.add("hidden");
   updateHud();
 }
@@ -922,6 +924,7 @@ canvasEl.addEventListener("wheel", (e) => {
 function handleViewportResize() {
   if (!state.world) return;
   renderer.resize(state.world);
+  state.needsStaticFrame = true;
   // Second pass after mobile rotation animation settles insets
   setTimeout(() => {
     if (state.world) renderer.resize(state.world);
@@ -958,6 +961,7 @@ function startLoop() {
 
 window.__fwOnPause = () => {
   stopLoop();
+  net.pause();
   controls.reset();
   canvasPtrs.clear();
   lastPinchDist = null;
@@ -965,7 +969,7 @@ window.__fwOnPause = () => {
 };
 window.__fwOnResume = () => {
   handleViewportResize();
-  net.reconnectNow();
+  net.resume();
   startLoop();
 };
 window.__fwBeforeClose = () => {
@@ -1039,15 +1043,22 @@ const physicsEvents = {
   },
 };
 
-// Smooth 60 Hz fixed-timestep loop with frame-rate independent remote interpolation
+// Thermal-friendly 60 Hz fixed-timestep loop (strict 60 FPS cap on 90/120 Hz screens, 0 GPU idle when paused)
 const FIXED_DT = 1 / 60;
+const MIN_RENDER_MS = 15.8; // Caps 90/120 Hz displays to crisp 60 FPS
 let lastFrame = performance.now();
+let lastRenderAt = 0;
 let acc = 0;
 
 function tick(now) {
+  // Skip intermediate half-frames on 90/120 Hz displays to halve GPU heat
+  if (lastRenderAt > 0 && now - lastRenderAt < MIN_RENDER_MS) {
+    rafId = loopPaused ? 0 : requestAnimationFrame(tick);
+    return;
+  }
+
   const frameDt = Math.min(0.05, Math.max(0.0001, (now - lastFrame) / 1000));
   lastFrame = now;
-  acc += frameDt;
 
   const w = state.world;
   if (w) {
@@ -1056,9 +1067,28 @@ function tick(now) {
       !$("overlay-levels").classList.contains("hidden") ||
       isLobbyVisible();
 
+    if (paused) {
+      acc = 0;
+      if (state.needsStaticFrame) {
+        state.needsStaticFrame = false;
+        lastRenderAt = now;
+        renderer.render(w, now / 1000, FIXED_DT, {
+          myRole: state.myRole,
+          myName: ctx.myName,
+          peerName: state.partnerName,
+          partnerOnline: state.partnerOnline,
+        });
+      }
+      rafId = loopPaused ? 0 : requestAnimationFrame(tick);
+      return;
+    }
+
+    lastRenderAt = now;
+    acc += frameDt;
+
     while (acc >= FIXED_DT) {
       acc -= FIXED_DT;
-      if (!paused) {
+      {
         w.elapsedMs += FIXED_DT * 1000;
         const inp = controls.getInput();
         stepDoors(w, FIXED_DT);
