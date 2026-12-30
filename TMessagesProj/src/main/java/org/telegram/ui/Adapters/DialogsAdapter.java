@@ -138,7 +138,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     RecyclerListView recyclerListView;
     private PullForegroundDrawable pullForegroundDrawable;
     ArrayList<ItemInternal> itemInternals = new ArrayList<>();
-    ArrayList<ItemInternal> oldItems = new ArrayList<>();
 
     private Drawable arrowDrawable;
 
@@ -545,6 +544,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         hasHints = folderId == 0 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !isOnlySelect && !MessagesController.getInstance(currentAccount).hintDialogs.isEmpty();
     }
 
+    private int diffGeneration;
     boolean isCalculatingDiff;
     boolean updateListPending;
     private final static boolean ALLOW_UPDATE_IN_BACKGROUND = BuildVars.DEBUG_PRIVATE_VERSION;
@@ -555,10 +555,11 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             return;
         }
         isCalculatingDiff = true;
-        oldItems = new ArrayList<>();
-        oldItems.addAll(itemInternals);
+        final int generation = ++diffGeneration;
+        final ArrayList<ItemInternal> oldItems = itemInternals;
+        final ArrayList<ItemInternal> newItems = new ArrayList<>(oldItems.size() + 8);
+        itemInternals = newItems;
         updateItemList();
-        ArrayList<ItemInternal> newItems = new ArrayList<>(itemInternals);
         itemInternals = oldItems;
 
         DiffUtil.Callback callback = new DiffUtil.Callback() {
@@ -594,7 +595,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             Utilities.searchQueue.postRunnable(() -> {
                 DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!isCalculatingDiff) {
+                    if (!isCalculatingDiff || generation != diffGeneration) {
                         return;
                     }
                     isCalculatingDiff = false;
@@ -616,6 +617,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public void notifyDataSetChanged() {
         if (isCalculatingDiff) {
+            ++diffGeneration;
+            updateListPending = false;
             itemInternals = new ArrayList<>();
         }
         isCalculatingDiff = false;

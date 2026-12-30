@@ -69,7 +69,7 @@ public class DispatchQueuePoolBackground {
 
     private void execute(ArrayList<Runnable> runnables) {
         boolean scheduleCleanup = false;
-        final int targetPriority = HwEmojis.isHwEnabled() ? Thread.MIN_PRIORITY : Thread.NORM_PRIORITY;
+        final int targetPriority = HwEmojis.isHwEnabled() ? Thread.MIN_PRIORITY : Thread.NORM_PRIORITY + 1;
         for (int i = 0; i < runnables.size(); i++) {
             Runnable runnable = runnables.get(i);
             if (runnable == null) {

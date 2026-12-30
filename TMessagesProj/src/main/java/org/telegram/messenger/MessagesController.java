@@ -10678,7 +10678,10 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         loadingDialogs.put(folderId, true);
-        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        // A continuation already has its loading footer. Notify once when rows arrive.
+        if (!fromCache || offset == 0 || folderId != 0 || getDialogs(0).isEmpty()) {
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+        }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("folderId = " + folderId + " load cacheOffset = " + offset + " count = " + count + " cache = " + fromCache);
         }
@@ -10763,8 +10766,14 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             final long ownerId = getUserConfig().getClientUserId();
             getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (ownerId != getUserConfig().getClientUserId()) return;
                 if (error == null) {
                     TLRPC.messages_Dialogs dialogsRes = (TLRPC.messages_Dialogs) response;
+                    if (restartFromHead) {
+                        // Only discard a stale cursor after the server supplied the replacement page.
+                        getUserConfig().setDialogsLoadOffset(folderId, 0, 0, 0, 0, 0, 0);
+                        getUserConfig().setTotalDialogsCount(folderId, 0);
+                    }
                     processLoadedDialogs(dialogsRes, null, null, folderId, 0, count, 0, false, false, false);
                     if (onEmptyCallback != null && dialogsRes.dialogs.isEmpty()) {
                         AndroidUtilities.runOnUIThread(onEmptyCallback);
@@ -11561,7 +11570,12 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
                     loadingDialogs.put(folderId, false);
-                    if (resetEnd) {
+                    // A restored preferences file can outlive the actual SQLite rows.
+                    // Never page past the newest chats on an empty initial read.
+                    boolean staleCursor = LagramHomeLoad.shouldRestart(folderId, offset,
+                            dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId],
+                            getUserConfig().getTotalDialogsCount(folderId), getDialogs(folderId).isEmpty());
+                    if (resetEnd || staleCursor) {
                         dialogsEndReached.put(folderId, false);
                         serverDialogsEndReached.put(folderId, false);
                         if (folderId == 0 && getDialogs(0).isEmpty() && getUserConfig().isClientActivated()) {

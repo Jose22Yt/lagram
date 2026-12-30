@@ -342,10 +342,11 @@ public final class LagramReferenceGlass {
         boolean night;
 
         void record(int w, int h, float scale, boolean dark, GlassSource src, float x, float y) {
-            final int ds = Math.min(w, h) < 8 ? 1 : Math.max(1, org.telegram.messenger.LagramThermalController.getBlurScale());
+            // Keep at least twelve samples across a small control, even at high thermal tiers.
+            final int ds = LagramRenderScale.choose(w, h, org.telegram.messenger.LagramThermalController.getBlurScale());
             if (scale != last || dark != night || ds != lastDs) {
                 // Android HWUI converts radius to sigma using SkBlurMask.
-                // Downsampling by ds (4x/6x/8x) cuts Vulkan Scratch Surface VRAM by ds^2 with identical smooth blur.
+                // Scale the Gaussian sigma before converting back to HWUI radius.
                 float sigma = BLUR * .15f * scale / 1.5f / ds;
                 float radius = Math.max(.01f, (sigma - .5f) / .57735027f);
                 pad = (int) Math.ceil(sigma * 3);

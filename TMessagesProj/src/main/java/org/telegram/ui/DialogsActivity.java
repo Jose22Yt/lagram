@@ -495,7 +495,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         };
 
         Runnable updateListRunnable = () -> {
-            dialogsAdapter.updateList(saveScrollPositionRunnable);
+            boolean home = dialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0 && communityId == 0 && !onlySelect;
+            if (home && dialogsAdapter.getDialogsCount() == 0 && dialogsAdapter.getItemCount() == 1
+                    && dialogsAdapter.getItemViewType(0) == DialogsAdapter.VIEW_TYPE_LAST_EMPTY
+                    && !listView.isComputingLayout()) {
+                // No chat position or animation to preserve on the first delivery.
+                dialogsAdapter.notifyDataSetChanged();
+            } else {
+                dialogsAdapter.updateList(saveScrollPositionRunnable);
+            }
+            if (home) listView.checkIfEmpty();
             invalidateScrollY = true;
             listView.updateDialogsOnNextDraw = true;
             updating = false;
@@ -1825,7 +1834,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         protected boolean updateEmptyViewAnimated() {
-            return true;
+            // Never fade the startup placeholder through a blank background.
+            return parentPage == null || parentPage.dialogsType != DIALOGS_TYPE_DEFAULT
+                    || folderId != 0 || communityId != 0 || onlySelect;
         }
 
         public void setViewsOffset(float viewOffset) {
@@ -4482,8 +4493,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.listView.setVerticalScrollbarPosition(LocaleController.isRTL ? RecyclerListView.SCROLLBAR_POSITION_LEFT : RecyclerListView.SCROLLBAR_POSITION_RIGHT);
             viewPage.addView(viewPage.listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             viewPage.listView.setOnItemClickListener((view, position, x, y) -> {
-                if (view instanceof GraySectionCell)
+                if (view instanceof GraySectionCell || position < 0 || position >= viewPage.dialogsAdapter.getItemCount()) {
                     return;
+                }
+                if (view instanceof DialogCell) {
+                    // A live reorder may have rebound this position during a tap.
+                    Object row = viewPage.dialogsAdapter.getItem(position);
+                    if (row instanceof TLRPC.Dialog && ((TLRPC.Dialog) row).id != ((DialogCell) view).getDialogId()) {
+                        return;
+                    }
+                }
                 if (view instanceof DialogCell && ((DialogCell) view).isBlocked()) {
                     showPremiumBlockedToast(view, ((DialogCell) view).getDialogId());
                     return;
@@ -4624,6 +4643,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
                     View firstVisibleChild = null;
+                    View lastVisibleChild = null;
                     final int childCount = recyclerView.getChildCount();
                     for (int i = 0; i < childCount; i++) {
                         final View child = recyclerView.getChildAt(i);
@@ -4631,6 +4651,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         if (position >= 0) {
                             if (lastVisiblePosition == -1 || position > lastVisiblePosition) {
                                 lastVisiblePosition = position;
+                                lastVisibleChild = child;
                             }
                             if (firstVisiblePosition == -1 || position < firstVisiblePosition) {
                                 firstVisiblePosition = position;
@@ -4638,7 +4659,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                     }
-                    checkListLoad(viewPage, firstVisiblePosition, lastVisiblePosition);
+                    checkListLoad(viewPage, firstVisiblePosition, lastVisiblePosition, lastVisibleChild);
                     invalidateScrollY = true;
                     if (fragmentView != null) {
                         fragmentView.invalidate();
@@ -7327,7 +7348,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (viewPages != null) {
             for (int a = 0; a < viewPages.length; a++) {
                 if (forceNotifyAllPages || viewPages[a].getVisibility() == View.VISIBLE) {
-                    viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                    ViewPage page = viewPages[a];
+                    if (page.updating) {
+                        AndroidUtilities.cancelRunOnUIThread(page.updateListRunnable);
+                        page.updating = false;
+                    }
+                    page.dialogsAdapter.notifyDataSetChanged();
+                    if (page.listView != null) page.listView.checkIfEmpty();
                 }
             }
         }
@@ -8144,17 +8171,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkListLoad(ViewPage viewPage) {
-        checkListLoad(viewPage, viewPage.layoutManager.findFirstVisibleItemPosition(), viewPage.layoutManager.findLastVisibleItemPosition());
+        checkListLoad(viewPage, viewPage.layoutManager.findFirstVisibleItemPosition(), viewPage.layoutManager.findLastVisibleItemPosition(), null);
     }
 
-    private void checkListLoad(ViewPage viewPage, int firstVisibleItem, int lastVisibleItem) {
+    private void checkListLoad(ViewPage viewPage, int firstVisibleItem, int lastVisibleItem, View lastChild) {
         if (tabsAnimationInProgress || startedTracking || filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && filterTabsView.isAnimatingIndicator()) {
             return;
         }
         int visibleItemCount = firstVisibleItem == RecyclerView.NO_POSITION || lastVisibleItem == RecyclerView.NO_POSITION
                 ? 0 : Math.abs(lastVisibleItem - firstVisibleItem) + 1;
         if (lastVisibleItem != RecyclerView.NO_POSITION) {
-            RecyclerView.ViewHolder holder = viewPage.listView.findViewHolderForAdapterPosition(lastVisibleItem);
+            RecyclerView.ViewHolder holder = lastChild != null ? viewPage.listView.getChildViewHolder(lastChild)
+                    : viewPage.listView.findViewHolderForAdapterPosition(lastVisibleItem);
             floatingForceVisible = holder != null && holder.getItemViewType() == 11;
             if (floatingForceVisible && floatingButtonHidden) {
                 hideFloatingButton(false);

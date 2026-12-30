@@ -17930,6 +17930,23 @@ public class MessagesStorage extends BaseController {
         }
     }
 
+    // A malformed preview must not discard the other dialogs in the page.
+    private TLRPC.Message readDialogPreview(NativeByteBuffer data) {
+        if (data == null) return null;
+        try {
+            TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+            if (message != null) {
+                message.readAttachPath(data, getUserConfig().clientUserId);
+            }
+            return message;
+        } catch (RuntimeException malformed) {
+            FileLog.e(malformed, false);
+            return null;
+        } finally {
+            data.reuse();
+        }
+    }
+
     public void getDialogs(int folderId, int offset, int count, boolean loadDraftsPeersAndFolders) {
         long[] draftsDialogIds;
         if (loadDraftsPeersAndFolders) {
@@ -18042,46 +18059,34 @@ public class MessagesStorage extends BaseController {
                             loadedDialogs.add(dialogId);
                         }
 
-                        NativeByteBuffer data = cursor.byteBufferValue(4);
-                        if (data != null) {
-                            TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                            if (message != null) {
-                                message.readAttachPath(data, getUserConfig().clientUserId);
-                                data.reuse();
-                                MessageObject.setUnreadFlags(message, cursor.intValue(5));
-                                message.id = cursor.intValue(6);
-                                int date = cursor.intValue(9);
-                                if (date != 0) {
-                                    dialog.last_message_date = date;
-                                }
-                                message.send_state = cursor.intValue(7);
-                                message.dialog_id = dialog.id;
-                                dialogs.messages.add(message);
+                        TLRPC.Message message = readDialogPreview(cursor.byteBufferValue(4));
+                        if (message != null) {
+                            MessageObject.setUnreadFlags(message, cursor.intValue(5));
+                            message.id = cursor.intValue(6);
+                            int date = cursor.intValue(9);
+                            if (date != 0) {
+                                dialog.last_message_date = date;
+                            }
+                            message.send_state = cursor.intValue(7);
+                            message.dialog_id = dialog.id;
+                            dialogs.messages.add(message);
 
-                                addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, emojiToLoad);
+                            addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, emojiToLoad);
 
-                                try {
-                                    if (message.reply_to != null && message.reply_to.reply_to_msg_id != 0 && isMessageActionTypeWithReply(message.action)) {
-                                        if (!cursor.isNull(13)) {
-                                            NativeByteBuffer data2 = cursor.byteBufferValue(13);
-                                            if (data2 != null) {
-                                                message.replyMessage = TLRPC.Message.TLdeserialize(data2, data2.readInt32(false), false);
-                                                message.replyMessage.readAttachPath(data2, getUserConfig().clientUserId);
-                                                data2.reuse();
-                                                if (message.replyMessage != null) {
-                                                    addUsersAndChatsFromMessage(message.replyMessage, usersToLoad, chatsToLoad, emojiToLoad);
-                                                }
-                                            }
-                                        }
-                                        if (message.replyMessage == null) {
-                                            addReplyMessages(message, replyMessageOwners, dialogReplyMessagesIds);
+                            try {
+                                if (message.reply_to != null && message.reply_to.reply_to_msg_id != 0 && isMessageActionTypeWithReply(message.action)) {
+                                    if (!cursor.isNull(13)) {
+                                        message.replyMessage = readDialogPreview(cursor.byteBufferValue(13));
+                                        if (message.replyMessage != null) {
+                                            addUsersAndChatsFromMessage(message.replyMessage, usersToLoad, chatsToLoad, emojiToLoad);
                                         }
                                     }
-                                } catch (Exception e) {
-                                    checkSQLException(e);
+                                    if (message.replyMessage == null) {
+                                        addReplyMessages(message, replyMessageOwners, dialogReplyMessagesIds);
+                                    }
                                 }
-                            } else {
-                                data.reuse();
+                            } catch (Exception e) {
+                                checkSQLException(e);
                             }
                         }
 
@@ -18119,7 +18124,7 @@ public class MessagesStorage extends BaseController {
                                 whereClause.append(" OR ");
                             }
                         }
-                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, mid, send_state, date, replydata, group_id FROM messages_v2 WHERE %s ORDER BY date DESC", whereClause));
+                        cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, data, read_state, mid, send_state, date, replydata FROM messages_v2 WHERE %s ORDER BY date DESC", whereClause));
                         LongSparseArray<TLRPC.Dialog> groupedDialogs = new LongSparseArray<>(dialogs.dialogs.size());
                         for (TLRPC.Dialog d : dialogs.dialogs) {
                             if (d != null) groupedDialogs.put(d.id, d);
@@ -18128,46 +18133,34 @@ public class MessagesStorage extends BaseController {
                             long did = cursor.longValue(0);
                             TLRPC.Dialog dialog = groupedDialogs.get(did);
                             if (dialog == null) continue;
-                            NativeByteBuffer data = cursor.byteBufferValue(1);
-                            if (data != null) {
-                                TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                                if (message != null) {
-                                    message.readAttachPath(data, getUserConfig().clientUserId);
-                                    data.reuse();
-                                    MessageObject.setUnreadFlags(message, cursor.intValue(2));
-                                    message.id = cursor.intValue(3);
-                                    int date = cursor.intValue(5);
-                                    if (date != 0) {
-                                        dialog.last_message_date = date;
-                                    }
-                                    message.send_state = cursor.intValue(4);
-                                    message.dialog_id = did;
-                                    dialogs.messages.add(message);
+                            TLRPC.Message message = readDialogPreview(cursor.byteBufferValue(1));
+                            if (message != null) {
+                                MessageObject.setUnreadFlags(message, cursor.intValue(2));
+                                message.id = cursor.intValue(3);
+                                int date = cursor.intValue(5);
+                                if (date != 0) {
+                                    dialog.last_message_date = date;
+                                }
+                                message.send_state = cursor.intValue(4);
+                                message.dialog_id = did;
+                                dialogs.messages.add(message);
 
-                                    addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
+                                addUsersAndChatsFromMessage(message, usersToLoad, chatsToLoad, null);
 
-                                    try {
-                                        if (message.reply_to != null && message.reply_to.reply_to_msg_id != 0 && isMessageActionTypeWithReply(message.action)) {
-                                            if (!cursor.isNull(7)) {
-                                                NativeByteBuffer data2 = cursor.byteBufferValue(7);
-                                                if (data2 != null) {
-                                                    message.replyMessage = TLRPC.Message.TLdeserialize(data2, data2.readInt32(false), false);
-                                                    message.replyMessage.readAttachPath(data2, getUserConfig().clientUserId);
-                                                    data2.reuse();
-                                                    if (message.replyMessage != null) {
-                                                        addUsersAndChatsFromMessage(message.replyMessage, usersToLoad, chatsToLoad, null);
-                                                    }
-                                                }
-                                            }
-                                            if (message.replyMessage == null) {
-                                                addReplyMessages(message, replyMessageOwners, dialogReplyMessagesIds);
+                                try {
+                                    if (message.reply_to != null && message.reply_to.reply_to_msg_id != 0 && isMessageActionTypeWithReply(message.action)) {
+                                        if (!cursor.isNull(6)) {
+                                            message.replyMessage = readDialogPreview(cursor.byteBufferValue(6));
+                                            if (message.replyMessage != null) {
+                                                addUsersAndChatsFromMessage(message.replyMessage, usersToLoad, chatsToLoad, null);
                                             }
                                         }
-                                    } catch (Exception e) {
-                                        checkSQLException(e);
+                                        if (message.replyMessage == null) {
+                                            addReplyMessages(message, replyMessageOwners, dialogReplyMessagesIds);
+                                        }
                                     }
-                                } else {
-                                    data.reuse();
+                                } catch (Exception e) {
+                                    checkSQLException(e);
                                 }
                             }
                         }

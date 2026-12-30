@@ -1283,7 +1283,7 @@ public final class LagramSettingsComponents {
             FocusBackdropBlurSource() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     blurNode = new RenderNode("FocusPreviewBlurBackdrop");
-                    float radius = Math.max(0.5f, dp(18f) / 4f);
+                    float radius = org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor.downscaleRadius(dp(18f), 4f);
                     blurNode.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
                 }
             }
@@ -1330,10 +1330,14 @@ public final class LagramSettingsComponents {
                             blurNode.endRecording();
                         }
                     }
-                    canvas.save();
-                    canvas.scale(4f, 4f);
-                    canvas.drawRenderNode(blurNode);
-                    canvas.restore();
+                    int save = canvas.save();
+                    try {
+                        canvas.clipRect(0, 0, w, h);
+                        canvas.scale(4f, 4f);
+                        canvas.drawRenderNode(blurNode);
+                    } finally {
+                        canvas.restoreToCount(save);
+                    }
                 } else {
                     int base = dark ? 0xFF1D2229 : 0xFFF2F5FA;
                     scrimGlassPaint.setColor(base);

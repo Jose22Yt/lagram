@@ -8786,7 +8786,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        // ApplicationLoader handles hidden/critical trims once per process.
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             trimLagramMemoryCaches();
         }
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
@@ -8804,7 +8805,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     public void onLowMemory() {
         super.onLowMemory();
-        trimLagramMemoryCaches();
         if (actionBarLayout != null) {
             actionBarLayout.onLowMemory();
             if (AndroidUtilities.isTablet()) {

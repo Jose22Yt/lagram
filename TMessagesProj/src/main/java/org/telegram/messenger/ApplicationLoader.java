@@ -430,6 +430,9 @@ public class ApplicationLoader extends Application {
             public void onActivityStarted(Activity activity) {
                 boolean wasInBackground = isBackground();
                 super.onActivityStarted(activity);
+                if (applicationHandler != null) {
+                    applicationHandler.removeCallbacks(trimHiddenUi);
+                }
                 if (wasInBackground) {
                     Utilities.globalQueue.postRunnable(() -> ensureCurrentNetworkGet(true));
                     SimBindController.onAppForeground();
@@ -506,6 +509,14 @@ public class ApplicationLoader extends Application {
         }
     }
 
+    // UI_HIDDEN is also delivered for short switches to the camera or file picker.
+    private final Runnable trimHiddenUi = () -> {
+        ForegroundDetector detector = ForegroundDetector.getInstance();
+        if (detector == null || detector.isBackground()) {
+            trimLagramCaches(true, false);
+        }
+    };
+
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
@@ -515,6 +526,17 @@ public class ApplicationLoader extends Application {
         }
         final boolean uiHidden = level >= TRIM_MEMORY_UI_HIDDEN;
         final boolean backgroundOrCritical = level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_CRITICAL;
+        if (applicationHandler != null && (uiHidden || backgroundOrCritical)) {
+            applicationHandler.removeCallbacks(trimHiddenUi);
+            if (level == TRIM_MEMORY_UI_HIDDEN) {
+                applicationHandler.postDelayed(trimHiddenUi, 5000L);
+                return;
+            }
+        }
+        trimLagramCaches(uiHidden, backgroundOrCritical);
+    }
+
+    private void trimLagramCaches(boolean uiHidden, boolean backgroundOrCritical) {
         if (uiHidden || backgroundOrCritical) {
             try {
                 org.telegram.ui.Components.blur3.drawable.PearlV4.clearCache();

@@ -23,7 +23,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -46,8 +45,8 @@ public class BitmapsCache {
     ArrayList<FrameOffset> frameOffsets = new ArrayList<>();
 
     final boolean useSharedBuffers;
-    final static ConcurrentHashMap<Thread, byte[]> sharedBuffers = new ConcurrentHashMap<>();
-    static volatile boolean cleanupScheduled;
+    // A worker reuses its decode buffer until DispatchQueuePoolBackground retires it.
+    private static final ThreadLocal<byte[]> sharedBuffers = new ThreadLocal<>();
     byte[] bufferTmp;
 
     private final static int N = Utilities.clamp(Runtime.getRuntime().availableProcessors() - 2, 6, 1);
@@ -63,21 +62,6 @@ public class BitmapsCache {
     private int tryCount;
 
     public AtomicBoolean cancelled = new AtomicBoolean(false);
-    private Runnable cleanupSharedBuffers = new Runnable() {
-        @Override
-        public void run() {
-            for (Thread thread : sharedBuffers.keySet()) {
-                if (!thread.isAlive()) {
-                    sharedBuffers.remove(thread);
-                }
-            }
-            if (!sharedBuffers.isEmpty()) {
-                AndroidUtilities.runOnUIThread(cleanupSharedBuffers, 5000);
-            } else {
-                cleanupScheduled = false;
-            }
-        }
-    };
 
     public BitmapsCache(File sourceFile, Cacheable source, CacheOptions options, int w, int h, boolean noLimit) {
         this(sourceFile, source, options, w, h, noLimit, 0);
@@ -159,42 +143,29 @@ public class BitmapsCache {
     private static final int MAX_OPEN_CACHED_FILES = 12;
     private static final LinkedHashMap<BitmapsCache, Boolean> openCachedFiles = new LinkedHashMap<>(16, 0.75f, true);
 
-    private static void trackOpenCachedFile(BitmapsCache cache) {
-        if (cache.recycled) {
-            return;
-        }
-        BitmapsCache firstToClose = null;
-        ArrayList<BitmapsCache> extraToClose = null;
+    // Lock order: owner mutex, then registry. Never take a second owner lock here.
+    private BitmapsCache trackOpenCachedFileLocked() {
         synchronized (openCachedFiles) {
-            if (cache.recycled) {
-                return;
+            openCachedFiles.put(this, Boolean.TRUE);
+            if (openCachedFiles.size() <= MAX_OPEN_CACHED_FILES) {
+                return null;
             }
-            openCachedFiles.put(cache, Boolean.TRUE);
-            if (openCachedFiles.size() > MAX_OPEN_CACHED_FILES) {
-                Iterator<BitmapsCache> it = openCachedFiles.keySet().iterator();
-                while (it.hasNext() && openCachedFiles.size() > MAX_OPEN_CACHED_FILES) {
-                    BitmapsCache candidate = it.next();
-                    if (candidate != cache) {
-                        it.remove();
-                        if (firstToClose == null) {
-                            firstToClose = candidate;
-                        } else {
-                            if (extraToClose == null) {
-                                extraToClose = new ArrayList<>(2);
-                            }
-                            extraToClose.add(candidate);
-                        }
-                    }
+            Iterator<BitmapsCache> it = openCachedFiles.keySet().iterator();
+            BitmapsCache oldest = it.next();
+            it.remove();
+            return oldest;
+        }
+    }
+
+    private void closeIfStillEvicted() {
+        synchronized (mutex) {
+            synchronized (openCachedFiles) {
+                // A reader may have reclaimed the file after eviction.
+                if (openCachedFiles.containsKey(this)) {
+                    return;
                 }
             }
-        }
-        if (firstToClose != null) {
-            firstToClose.closeCachedFile();
-        }
-        if (extraToClose != null) {
-            for (int i = 0, n = extraToClose.size(); i < n; i++) {
-                extraToClose.get(i).closeCachedFile();
-            }
+            closeCachedFileLocked();
         }
     }
 
@@ -523,7 +494,7 @@ public class BitmapsCache {
                 return FRAME_RESULT_NO_FRAME;
             }
             byte[] bufferTmp;
-            boolean trackOpened = false;
+            BitmapsCache evicted = null;
             synchronized (mutex) {
                 if (!cacheCreated || cachedFile == null) {
                     randomAccessFile = new RandomAccessFile(file, "r");
@@ -566,17 +537,18 @@ public class BitmapsCache {
                         closeCachedFileLocked();
                     }
                     cachedFile = randomAccessFile;
-                    trackOpened = true;
+                    evicted = trackOpenCachedFileLocked();
                 } else {
                     if (cachedFile == randomAccessFile) {
                         cachedFile = null;
+                        untrackOpenCachedFile(this);
                     }
                     randomAccessFile.close();
                     randomAccessFile = null;
                 }
             }
-            if (trackOpened) {
-                trackOpenCachedFile(this);
+            if (evicted != null) {
+                evicted.closeIfStillEvicted();
             }
 
             if (options == null) {
@@ -592,11 +564,17 @@ public class BitmapsCache {
             } else {
                 options.inBitmap = bitmap;
             }
-            BitmapFactory.decodeByteArray(bufferTmp, 0, selectedFrame.frameSize, options);
-            if (singleChannel) {
-                Utilities.extractAlpha(tmpRgbaBitmap, bitmap);
+            try {
+                if (BitmapFactory.decodeByteArray(bufferTmp, 0, selectedFrame.frameSize, options) == null) {
+                    throw new IOException("Invalid cached animation frame");
+                }
+                if (singleChannel) {
+                    Utilities.extractAlpha(tmpRgbaBitmap, bitmap);
+                }
+                tryCount = 0;
+            } finally {
+                options.inBitmap = null;
             }
-            options.inBitmap = null;
             return FRAME_RESULT_OK;
         } catch (FileNotFoundException e) {
 
@@ -609,14 +587,16 @@ public class BitmapsCache {
         }
 
         if (randomAccessFile != null) {
-            if (randomAccessFile != cachedFile) {
-                try {
-                    randomAccessFile.close();
-                } catch (IOException e) {
-                    e.printStackTrace();
+            synchronized (mutex) {
+                if (randomAccessFile != cachedFile) {
+                    try {
+                        randomAccessFile.close();
+                    } catch (IOException e) {
+                        FileLog.e(e, false);
+                    }
+                } else if (error) {
+                    closeCachedFile();
                 }
-            } else if (error) {
-                closeCachedFile();
             }
         }
 
@@ -638,9 +618,9 @@ public class BitmapsCache {
 
     private void closeCachedFile() {
         synchronized (mutex) {
+            untrackOpenCachedFile(this);
             closeCachedFileLocked();
         }
-        untrackOpenCachedFile(this);
     }
 
     @Override
@@ -656,7 +636,7 @@ public class BitmapsCache {
         boolean useSharedBuffers = this.useSharedBuffers && Thread.currentThread().getName().startsWith(DispatchQueuePoolBackground.THREAD_PREFIX);
         byte[] bufferTmp;
         if (useSharedBuffers) {
-            bufferTmp = sharedBuffers.get(Thread.currentThread());
+            bufferTmp = sharedBuffers.get();
         } else {
             bufferTmp = this.bufferTmp;
         }
@@ -664,11 +644,7 @@ public class BitmapsCache {
         if (bufferTmp == null || bufferTmp.length < selectedFrame.frameSize) {
             bufferTmp = new byte[(int) (selectedFrame.frameSize * 1.3f)];
             if (useSharedBuffers) {
-                sharedBuffers.put(Thread.currentThread(), bufferTmp);
-                if (!cleanupScheduled) {
-                    cleanupScheduled = true;
-                    AndroidUtilities.runOnUIThread(cleanupSharedBuffers, 5000);
-                }
+                sharedBuffers.set(bufferTmp);
             } else {
                 this.bufferTmp = bufferTmp;
             }
