@@ -786,7 +786,7 @@ export class PairRoom extends DurableObject {
         if (rt.plates[String(id)] === active) return;
         rt.plates[String(id)] = active;
         this._saveRuntime(rt);
-        this._broadcast({ type: "plate_updated", id, active });
+        this._broadcast({ type: "plate_updated", id, active, by: userId });
         break;
       }
 
@@ -823,7 +823,7 @@ export class PairRoom extends DurableObject {
       }
 
       case "level_complete": {
-        if (rt.completedAttemptId === rt.attemptId) return;
+        if (!other || rt.completedAttemptId === rt.attemptId) return;
         const now = Date.now();
         const timeMs = Math.max(100, Number(msg.timeMs) || now - rt.startedAt);
         const meta = META_BY_LEVEL.get(rt.level);

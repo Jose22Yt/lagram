@@ -1,6 +1,11 @@
 /**
  * Deterministic fixed-timestep 2D platformer physics for Fire & Water.
  * Coordinates are in level grid units: X in [0..32] right, Y in [0..32] down.
+ *
+ * - Full Triangle-vs-AABB SAT collision for ALL slopes (floor ramps, ceilings, overhangs, vertical backs)
+ * - Smooth walkable ramp snapping when approaching floor ramps from above
+ * - Automatic sub-stepping to prevent tunneling through thin floors or moving doors
+ * - Local/remote split plate authority to eliminate multiplayer plate bouncing
  */
 
 export const GRAVITY = 28.0;
@@ -15,49 +20,83 @@ export const COYOTE_TIME = 0.11;
 export const JUMP_BUFFER = 0.12;
 export const DOOR_SPEED = 3.2;
 
-export function createWorld(level) {
-  const blocks = level.blocks.map(([x, y, w, h, variant]) => ({ x, y, w, h, variant }));
-  const slopes = level.slopes.map((s) => ({
+const MAX_SUBSTEP_DIST = 0.24;
+const EPS = 1e-5;
+
+function buildSlopeMeta(s) {
+  const verts = s.pts.map(([dx, dy]) => [s.x + dx, s.y + dy]);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let cx = 0, cy = 0;
+  for (const [vx, vy] of verts) {
+    if (vx < minX) minX = vx;
+    if (vy < minY) minY = vy;
+    if (vx > maxX) maxX = vx;
+    if (vy > maxY) maxY = vy;
+    cx += vx;
+    cy += vy;
+  }
+  cx /= verts.length;
+  cy /= verts.length;
+
+  // Precompute outward unit edge normals for fast zero-allocation SAT
+  const axes = [];
+  for (let i = 0; i < verts.length; i++) {
+    const a = verts[i];
+    const b = verts[(i + 1) % verts.length];
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const len = Math.hypot(ex, ey);
+    if (len < EPS) continue;
+    let nx = -ey / len;
+    let ny = ex / len;
+    // Ensure normal points outward (away from triangle centroid)
+    const mx = (a[0] + b[0]) * 0.5;
+    const my = (a[1] + b[1]) * 0.5;
+    if (nx * (mx - cx) + ny * (my - cy) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    axes.push([nx, ny]);
+  }
+
+  // Detect upward-facing walkable hypotenuse (floor ramp)
+  let isFloorRamp = false;
+  let rampL = null;
+  let rampR = null;
+  const minXs = verts.filter((v) => Math.abs(v[0] - minX) < 0.05);
+  const maxXs = verts.filter((v) => Math.abs(v[0] - maxX) < 0.05);
+  if (minXs.length >= 1 && maxXs.length >= 1) {
+    const topL = minXs.reduce((a, b) => (a[1] < b[1] ? a : b));
+    const topR = maxXs.reduce((a, b) => (a[1] < b[1] ? a : b));
+    const midY = (topL[1] + topR[1]) * 0.5;
+    if (midY <= cy + 0.05 && Math.abs(topL[1] - topR[1]) > 0.2) {
+      isFloorRamp = true;
+      rampL = topL;
+      rampR = topR;
+    }
+  }
+
+  return {
     x: s.x,
     y: s.y,
     w: s.w,
     h: s.h,
     rz: s.rz,
-    // Convert local vertices to world space once
-    verts: s.pts.map(([dx, dy]) => [s.x + dx, s.y + dy]),
-  }));
+    verts,
+    axes,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    isFloorRamp,
+    rampL,
+    rampR,
+  };
+}
 
-  // Precompute bbox for fast slope culling
-  for (const sl of slopes) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const [vx, vy] of sl.verts) {
-      if (vx < minX) minX = vx;
-      if (vy < minY) minY = vy;
-      if (vx > maxX) maxX = vx;
-      if (vy > maxY) maxY = vy;
-    }
-    sl.minX = minX;
-    sl.minY = minY;
-    sl.maxX = maxX;
-    sl.maxY = maxY;
-    // Detect upward-facing walkable hypotenuse (two endpoints spanning left-to-right near top/bottom)
-    const sorted = [...sl.verts].sort((a, b) => a[0] - b[0]);
-    const thirdY = (sl.verts[0][1] + sl.verts[1][1] + sl.verts[2][1]) / 3;
-    // If centroid is below line connecting left-most & right-most top vertices, it's a floor ramp!
-    sl.isFloorRamp = false;
-    const minXs = sl.verts.filter((v) => Math.abs(v[0] - minX) < 0.05);
-    const maxXs = sl.verts.filter((v) => Math.abs(v[0] - maxX) < 0.05);
-    if (minXs.length >= 1 && maxXs.length >= 1) {
-      const topL = minXs.reduce((a, b) => (a[1] < b[1] ? a : b));
-      const topR = maxXs.reduce((a, b) => (a[1] < b[1] ? a : b));
-      const midY = (topL[1] + topR[1]) / 2;
-      if (midY <= thirdY + 0.05 && Math.abs(topL[1] - topR[1]) > 0.2) {
-        sl.isFloorRamp = true;
-        sl.rampL = topL;
-        sl.rampR = topR;
-      }
-    }
-  }
+export function createWorld(level) {
+  const blocks = level.blocks.map(([x, y, w, h, variant]) => ({ x, y, w, h, variant }));
+  const slopes = level.slopes.map(buildSlopeMeta);
 
   const doors = level.doors.map((d) => ({
     id: d.id,
@@ -90,6 +129,8 @@ export function createWorld(level) {
     y: p.y,
     c: p.c,
     active: false,
+    localActive: false,
+    remoteActive: false,
   }));
 
   const diamonds = level.diamonds.map((d) => ({
@@ -175,8 +216,85 @@ function aabbOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
 function slopeSurfaceY(sl, px) {
   if (!sl.isFloorRamp) return null;
   if (px < sl.rampL[0] - 0.02 || px > sl.rampR[0] + 0.02) return null;
-  const t = Math.max(0, Math.min(1, (px - sl.rampL[0]) / (sl.rampR[0] - sl.rampL[0])));
+  const span = sl.rampR[0] - sl.rampL[0];
+  if (Math.abs(span) < EPS) return null;
+  const t = Math.max(0, Math.min(1, (px - sl.rampL[0]) / span));
   return sl.rampL[1] + (sl.rampR[1] - sl.rampL[1]) * t;
+}
+
+/**
+ * Exact 2D SAT between axis-aligned box (cx, cy, hw, hh) and triangle sl.
+ * Returns { nx, ny, depth } pointing from triangle -> box (direction to push box out), or null.
+ */
+function satBoxVsTriangle(cx, cy, hw, hh, sl) {
+  // Fast bbox reject
+  if (cx + hw <= sl.minX || cx - hw >= sl.maxX || cy + hh <= sl.minY || cy - hh >= sl.maxY) {
+    return null;
+  }
+
+  let minOverlap = Infinity;
+  let bestNx = 0;
+  let bestNy = 0;
+
+  // Test box X axis (1, 0)
+  {
+    const overlap = Math.min(cx + hw, sl.maxX) - Math.max(cx - hw, sl.minX);
+    if (overlap <= 0) return null;
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      bestNx = cx < (sl.minX + sl.maxX) * 0.5 ? -1 : 1;
+      bestNy = 0;
+    }
+  }
+  // Test box Y axis (0, 1)
+  {
+    const overlap = Math.min(cy + hh, sl.maxY) - Math.max(cy - hh, sl.minY);
+    if (overlap <= 0) return null;
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      bestNx = 0;
+      bestNy = cy < (sl.minY + sl.maxY) * 0.5 ? -1 : 1;
+    }
+  }
+
+  // Test triangle edge normals
+  const verts = sl.verts;
+  const axes = sl.axes;
+  for (let i = 0; i < axes.length; i++) {
+    const nx = axes[i][0];
+    const ny = axes[i][1];
+
+    // Project box onto axis
+    const cProj = cx * nx + cy * ny;
+    const rProj = hw * Math.abs(nx) + hh * Math.abs(ny);
+    const bMin = cProj - rProj;
+    const bMax = cProj + rProj;
+
+    // Project triangle onto axis
+    let tMin = Infinity;
+    let tMax = -Infinity;
+    for (let j = 0; j < verts.length; j++) {
+      const p = verts[j][0] * nx + verts[j][1] * ny;
+      if (p < tMin) tMin = p;
+      if (p > tMax) tMax = p;
+    }
+
+    const overlap = Math.min(bMax, tMax) - Math.max(bMin, tMin);
+    if (overlap <= 0) return null;
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      const tMid = (tMin + tMax) * 0.5;
+      if (cProj < tMid) {
+        bestNx = -nx;
+        bestNy = -ny;
+      } else {
+        bestNx = nx;
+        bestNy = ny;
+      }
+    }
+  }
+
+  return { nx: bestNx, ny: bestNy, depth: minOverlap };
 }
 
 function gatherSolids(world) {
@@ -219,28 +337,26 @@ export function stepDoors(world, dt) {
   }
 }
 
-function moveAndCollideBody(body, w, h, world, dt, solids, allowStepUp = true) {
-  // Carry rider with moving door underneath
-  if (body.ridingDoor) {
-    body.x += body.ridingDoor.dx;
-    body.y += body.ridingDoor.dy;
-    body.ridingDoor = null;
-  }
-
-  // Horizontal move (resolve only genuine side collisions, never ceiling/floor overlaps)
+function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
   const prevX = body.x;
+  const prevY = body.y;
+  const prevBottom = prevY + hh;
+
+  // 1. Horizontal move against blocks/doors/movables
   body.x += body.vx * dt;
-  for (const s of solids) {
+  for (let i = 0; i < solids.length; i++) {
+    const s = solids[i];
     if (!aabbOverlap(body.x, body.y, w, h, s.x, s.y, s.w, s.h)) continue;
     const overlapX = (w + s.w) * 0.5 - Math.abs(body.x - s.x);
     const overlapY = (h + s.h) * 0.5 - Math.abs(body.y - s.y);
-    // If body was already horizontally inside this block (ceiling/floor), let vertical pass handle it
-    const wasInsideX = Math.abs(prevX - s.x) < (w + s.w) * 0.5 - 0.08;
-    if (wasInsideX && overlapY < overlapX) {
+    // Skip only if body was strictly above or below this block before horizontal move
+    if (Math.abs(prevY - s.y) >= (h + s.h) * 0.5 - 0.025) {
       continue;
     }
-    // Allow tiny step-up onto door edges
-    if (allowStepUp && body.onGround && overlapY < 0.28 && body.y < s.y) {
+    // Allow small step-up onto door edges / floor seams when walking on ground
+    if (allowStepUp && body.onGround && overlapY < 0.24 && body.y < s.y) {
       body.y -= overlapY;
       continue;
     }
@@ -250,20 +366,21 @@ function moveAndCollideBody(body, w, h, world, dt, solids, allowStepUp = true) {
   }
 
   // World horizontal clamp
-  body.x = Math.max(w * 0.5, Math.min(world.w - w * 0.5, body.x));
+  body.x = Math.max(hw, Math.min(world.w - hw, body.x));
 
-  // Vertical move
+  // 2. Vertical move against blocks/doors/movables
   body.y += body.vy * dt;
-  body.onGround = false;
+  let grounded = false;
 
-  for (const s of solids) {
+  for (let i = 0; i < solids.length; i++) {
+    const s = solids[i];
     if (!aabbOverlap(body.x, body.y, w, h, s.x, s.y, s.w, s.h)) continue;
     const overlapY = (h + s.h) * 0.5 - Math.abs(body.y - s.y);
     if (body.y < s.y) {
       body.y -= overlapY;
       if (body.vy >= 0) {
         body.vy = 0;
-        body.onGround = true;
+        grounded = true;
         if ("dx" in s) body.ridingDoor = s;
       }
     } else {
@@ -272,32 +389,89 @@ function moveAndCollideBody(body, w, h, world, dt, solids, allowStepUp = true) {
     }
   }
 
-  // Floor slope ramps (smooth climbing and descending!)
-  const footXLeft = body.x - w * 0.25;
-  const footXRight = body.x + w * 0.25;
-  const bottom = body.y + h * 0.5;
-  for (const sl of world.slopes) {
-    if (!sl.isFloorRamp) continue;
-    if (body.x + w * 0.45 < sl.minX || body.x - w * 0.45 > sl.maxX) continue;
-    if (bottom < sl.minY - 0.1 || body.y - h * 0.5 > sl.maxY + 0.1) continue;
+  // 3. Smooth upward walkable ramp snap for floor ramps (only when approaching from above)
+  const footXLeft = body.x - w * 0.28;
+  const footXRight = body.x + w * 0.28;
+  const bottom = body.y + hh;
+  const snappedSlopes = [];
 
-    // Sample the highest walkable surface under the body's foot span
+  for (let i = 0; i < world.slopes.length; i++) {
+    const sl = world.slopes[i];
+    if (!sl.isFloorRamp) continue;
+    if (body.x + hw < sl.minX || body.x - hw > sl.maxX) continue;
+    if (bottom < sl.minY - 0.15 || body.y - hh > sl.maxY + 0.15) continue;
+
     let surfY = null;
     for (const sx of [footXLeft, body.x, footXRight]) {
       const sy = slopeSurfaceY(sl, sx);
       if (sy !== null && (surfY === null || sy < surfY)) surfY = sy;
     }
-    if (surfY !== null && bottom >= surfY - 0.05 && bottom <= surfY + 0.65 && body.vy >= -0.5) {
-      body.y = surfY - h * 0.5;
+    if (
+      surfY !== null &&
+      prevBottom <= surfY + 0.34 &&
+      bottom >= surfY - 0.04 &&
+      bottom <= surfY + 0.52 &&
+      body.vy >= -0.35
+    ) {
+      body.y = surfY - hh;
       body.vy = 0;
-      body.onGround = true;
+      grounded = true;
+      snappedSlopes.push(sl);
     }
   }
 
-  // World bounds safety
-  if (body.y > world.h + 2) {
-    body.y = world.h - 2;
-    body.vy = 0;
+  // 4. Full SAT solid collision against ALL slopes (ceilings, overhangs, undersides, vertical backs)
+  for (let i = 0; i < world.slopes.length; i++) {
+    const sl = world.slopes[i];
+    if (snappedSlopes.includes(sl)) continue;
+    const hit = satBoxVsTriangle(body.x, body.y, hw, hh, sl);
+    if (!hit) continue;
+
+    body.x += hit.nx * hit.depth;
+    body.y += hit.ny * hit.depth;
+
+    if (hit.ny < -0.5) {
+      if (body.vy > 0) body.vy = 0;
+      grounded = true;
+    } else if (hit.ny > 0.5) {
+      if (body.vy < 0) body.vy = 0;
+    }
+    if (Math.abs(hit.nx) > 0.5) {
+      if ((hit.nx > 0 && body.vx < 0) || (hit.nx < 0 && body.vx > 0)) {
+        body.vx = 0;
+      }
+    }
+  }
+
+  // Re-clamp horizontal bounds after SAT resolution
+  body.x = Math.max(hw, Math.min(world.w - hw, body.x));
+
+  // World vertical safety clamp
+  if (body.y < hh) {
+    body.y = hh;
+    if (body.vy < 0) body.vy = 0;
+  } else if (body.y > world.h - hh) {
+    body.y = world.h - hh;
+    if (body.vy > 0) body.vy = 0;
+    grounded = true;
+  }
+
+  body.onGround = grounded;
+}
+
+function moveAndCollideBody(body, w, h, world, dt, solids, allowStepUp = true) {
+  // Carry rider with moving door underneath
+  if (body.ridingDoor) {
+    body.x += body.ridingDoor.dx;
+    body.y += body.ridingDoor.dy;
+    body.ridingDoor = null;
+  }
+
+  const moveDist = Math.max(Math.abs(body.vx * dt), Math.abs(body.vy * dt));
+  const steps = moveDist > MAX_SUBSTEP_DIST ? Math.min(4, Math.ceil(moveDist / MAX_SUBSTEP_DIST)) : 1;
+  const subDt = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    moveAndCollideSubstep(body, w, h, world, subDt, solids, allowStepUp);
   }
 }
 
@@ -425,27 +599,42 @@ export function stepMovables(world, dt) {
   }
 }
 
-export function stepPlates(world, events) {
-  const players = [world.players.fire, world.players.water];
+/**
+ * Local-authoritative pressure plate evaluation:
+ * Each client only detects its own player (+ movables) and combines with remoteActive,
+ * preventing 60 Hz overwrite bouncing between interpolated partner positions.
+ */
+export function stepPlates(world, events, myRole = null) {
+  const localPlayers = myRole
+    ? [world.players[myRole]]
+    : [world.players.fire, world.players.water];
+
   for (const pl of world.plates) {
-    let pressed = false;
-    for (const p of players) {
-      if (!p.dead && aabbOverlap(p.x, p.y + p.h * 0.25, p.w, p.h * 0.55, pl.x, pl.y, 1.85, 0.65)) {
-        pressed = true;
+    let localPressed = false;
+    for (const p of localPlayers) {
+      if (p && !p.dead && aabbOverlap(p.x, p.y + p.h * 0.25, p.w, p.h * 0.55, pl.x, pl.y, 1.85, 0.65)) {
+        localPressed = true;
         break;
       }
     }
-    if (!pressed) {
+    if (!localPressed) {
       for (const m of world.movables) {
         if (aabbOverlap(m.x, m.y, m.size, m.size, pl.x, pl.y, 1.85, 0.72)) {
-          pressed = true;
+          localPressed = true;
           break;
         }
       }
     }
-    if (pressed !== pl.active) {
-      pl.active = pressed;
-      events.onPlate?.(pl.id, pressed);
+
+    const prevLocal = Boolean(pl.localActive);
+    pl.localActive = localPressed;
+    const combined = Boolean(pl.localActive || pl.remoteActive);
+
+    if (localPressed !== prevLocal) {
+      pl.active = combined;
+      events.onPlate?.(pl.id, combined);
+    } else {
+      pl.active = combined;
     }
   }
 }

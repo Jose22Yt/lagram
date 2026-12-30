@@ -94,11 +94,16 @@ public class LagramFwGameBridge {
             if (v == null || !v.isAttachedToWindow()) {
                 return;
             }
-            int feedback = "heavy".equals(kind)
-                    ? HapticFeedbackConstants.LONG_PRESS
-                    : HapticFeedbackConstants.KEYBOARD_TAP;
+            int feedback;
+            if ("heavy".equals(kind)) {
+                feedback = HapticFeedbackConstants.LONG_PRESS;
+            } else if ("medium".equals(kind)) {
+                feedback = HapticFeedbackConstants.VIRTUAL_KEY;
+            } else {
+                feedback = HapticFeedbackConstants.KEYBOARD_TAP;
+            }
             try {
-                v.performHapticFeedback(feedback);
+                v.performHapticFeedback(feedback, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
             } catch (Exception ignore) {
                 // ignore devices without vibrator
             }

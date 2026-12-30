@@ -78,9 +78,14 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
     if (!activePointers.has(e.pointerId)) return;
     const prev = activePointers.get(e.pointerId);
     if (prev === "left" || prev === "right") {
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      const next = hitAction(under);
-      if (next === "left" || next === "right") {
+      const rL = btnLeft.getBoundingClientRect();
+      const rR = btnRight.getBoundingClientRect();
+      const pad = 20;
+      const inBandY = e.clientY >= Math.min(rL.top, rR.top) - pad && e.clientY <= Math.max(rL.bottom, rR.bottom) + pad;
+      const inBandX = e.clientX >= rL.left - pad && e.clientX <= rR.right + pad;
+      if (inBandX && inBandY) {
+        const midX = (rL.right + rR.left) * 0.5;
+        const next = e.clientX < midX ? "left" : "right";
         if (next !== prev) {
           activePointers.set(e.pointerId, next);
           haptic("light");

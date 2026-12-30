@@ -12,6 +12,9 @@ import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -122,6 +125,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             return;
         }
         closing = true;
+        exitImmersiveMode();
         restoreOrientation();
         if (webView != null && pageReady) {
             try {
@@ -163,6 +167,62 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         }
     }
 
+    private void enterImmersiveMode() {
+        Activity act = getParentActivity();
+        if (act == null || closing) {
+            return;
+        }
+        try {
+            Window window = act.getWindow();
+            if (window == null) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                }
+            } else {
+                View decor = window.getDecorView();
+                decor.setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                );
+            }
+        } catch (Throwable ignore) {
+            // ignore on restricted windows
+        }
+    }
+
+    private void exitImmersiveMode() {
+        Activity act = getParentActivity();
+        if (act == null) {
+            return;
+        }
+        try {
+            Window window = act.getWindow();
+            if (window == null) {
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                }
+            } else {
+                View decor = window.getDecorView();
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            }
+        } catch (Throwable ignore) {
+            // ignore
+        }
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     public View createView(Context context) {
@@ -173,6 +233,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(BG_COLOR);
         root.setKeepScreenOn(true);
+        root.setHapticFeedbackEnabled(true);
         fragmentView = root;
 
         TLRPC.User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
@@ -218,7 +279,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         settings.setDisplayZoomControls(false);
         settings.setLoadWithOverviewMode(false);
         settings.setUseWideViewPort(false);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setRenderPriority(WebSettings.RenderPriority.HIGH);
         settings.setMixedContentMode(
                 serverUrl.startsWith("ws://")
@@ -277,7 +338,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
 
         bridge = new LagramFwGameBridge(
                 context,
-                webView,
+                root,
                 this,
                 myId,
                 myName,
@@ -291,6 +352,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
 
         root.addView(webView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         applyGameOrientation();
+        enterImmersiveMode();
         webView.loadUrl(START_URL);
         return fragmentView;
     }
@@ -308,7 +370,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             String mime = guessMime(rel);
             String encoding = isBinaryMime(mime) ? null : "utf-8";
             Map<String, String> headers = new HashMap<>();
-            headers.put("Cache-Control", "public, max-age=31536000, immutable");
+            headers.put("Cache-Control", "no-store");
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
@@ -378,6 +440,18 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     @Override
     public boolean onBackPressed(boolean invoked) {
         if (invoked) {
+            if (webView != null && pageReady && !closing) {
+                try {
+                    webView.evaluateJavascript("window.__fwHandleBack ? window.__fwHandleBack() : false;", val -> {
+                        if (!"true".equals(val)) {
+                            closeSafely();
+                        }
+                    });
+                    return false;
+                } catch (Throwable ignore) {
+                    // fall through to closeSafely
+                }
+            }
             closeSafely();
             return false;
         }
@@ -396,6 +470,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             return;
         }
         applyGameOrientation();
+        enterImmersiveMode();
         if (webView != null) {
             webView.onResume();
             webView.resumeTimers();
@@ -422,7 +497,6 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             }
             webView.onPause();
         }
-        restoreOrientation();
         super.onPause();
     }
 
@@ -430,6 +504,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     public void onFragmentDestroy() {
         closing = true;
         pageReady = false;
+        exitImmersiveMode();
         restoreOrientation();
         if (fragmentView != null) {
             fragmentView.removeCallbacks(resetInviteCooldown);

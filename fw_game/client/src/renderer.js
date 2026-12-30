@@ -1,44 +1,69 @@
 /**
- * Crisp DPR-scaled Canvas 2D renderer with:
- * - Offscreen static terrain cache (60/120 Hz friendly)
- * - Automatic Portrait / Landscape viewport fitting (never clips or overlaps HUD)
- * - Smooth Camera Follow + Zoom (full-level overview, follow 1.7x, close 2.3x, pinch 1x..3x)
- * - Clamped camera bounds so zero empty void shows outside the 32x32 temple when zoomed in
- * - Floating quick-chat speech bubbles scaled cleanly in screen pixels at any zoom
+ * Ultra-lightweight DPR-scaled Canvas 2D renderer for Fire & Water:
+ * - Offscreen static terrain cache (zero per-frame brick redraws)
+ * - Pre-baked radial aura sprites (zero per-frame gradient allocations)
+ * - Expressive, ground-anchored Fireboy & Watergirl vector sprites
+ * - Screen-space Unicode-safe name tags (never splits surrogate pairs or draws 0.42px glyphs)
+ * - Smooth Camera Follow + Zoom (1x overview, 1.75x follow, 2.4x close, pinch 1x..3x)
  */
 
 const DOOR_COLORS = {
-  blue:   { fill: "#2563eb", hi: "#60a5fa", glow: "rgba(59,130,246,0.45)" },
-  green:  { fill: "#16a34a", hi: "#4ade80", glow: "rgba(34,197,94,0.45)" },
-  purple: { fill: "#7c3aed", hi: "#c084fc", glow: "rgba(168,85,247,0.45)" },
-  red:    { fill: "#dc2626", hi: "#f87171", glow: "rgba(239,68,68,0.45)" },
-  white:  { fill: "#cbd5e1", hi: "#f8fafc", glow: "rgba(241,245,249,0.45)" },
-  yellow: { fill: "#ca8a04", hi: "#facc15", glow: "rgba(250,204,21,0.45)" },
+  blue:   { fill: "#2563eb", hi: "#60a5fa" },
+  green:  { fill: "#16a34a", hi: "#4ade80" },
+  purple: { fill: "#7c3aed", hi: "#c084fc" },
+  red:    { fill: "#dc2626", hi: "#f87171" },
+  white:  { fill: "#cbd5e1", hi: "#f8fafc" },
+  yellow: { fill: "#ca8a04", hi: "#facc15" },
 };
 
 const FLUID_COLORS = {
-  fire:  { top: "#ffae42", body: "#e83b1c", glow: "rgba(255,107,53,0.42)" },
-  water: { top: "#7dd3fc", body: "#0284c7", glow: "rgba(44,181,255,0.42)" },
-  acid:  { top: "#bef264", body: "#4d7c0f", glow: "rgba(132,204,22,0.42)" },
+  fire:  { top: "#ffae42", body: "#e83b1c", glow: "rgba(255,107,53,0.34)" },
+  water: { top: "#7dd3fc", body: "#0284c7", glow: "rgba(44,181,255,0.34)" },
+  acid:  { top: "#bef264", body: "#4d7c0f", glow: "rgba(132,204,22,0.34)" },
 };
 
 export const MIN_ZOOM = 1.0;
 export const MAX_ZOOM = 3.0;
+const MAX_PARTICLES = 36;
+
+function safeShortName(label) {
+  if (!label) return "";
+  const first = String(label).trim().split(/\s+/)[0] || "";
+  // Slice by Unicode code points (never mid-surrogate pair)
+  const chars = Array.from(first);
+  return chars.length > 11 ? `${chars.slice(0, 10).join("")}…` : chars.join("");
+}
+
+function makeGlowSprite(innerColor, midColor) {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(0.5, midColor);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return c;
+}
 
 export class GameRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
+    this.ctx = canvas.getContext("2d", { alpha: false });
     this.terrainCache = null;
     this.cachedLevelNum = -1;
     this.cachedTilePx = 0;
+    this.fireGlowSprite = makeGlowSprite("rgba(255, 132, 56, 0.34)", "rgba(255, 92, 36, 0.12)");
+    this.waterGlowSprite = makeGlowSprite("rgba(56, 189, 248, 0.34)", "rgba(14, 165, 233, 0.12)");
     this.particles = [];
-    this.motes = Array.from({ length: 28 }, () => ({
+    this.motes = Array.from({ length: 14 }, () => ({
       x: Math.random() * 32,
       y: Math.random() * 32,
-      r: 0.04 + Math.random() * 0.08,
-      vy: -0.25 - Math.random() * 0.4,
-      a: 0.12 + Math.random() * 0.25,
+      s: 0.08 + Math.random() * 0.09,
+      vy: -0.22 - Math.random() * 0.32,
+      a: 0.1 + Math.random() * 0.18,
     }));
     this.bubbles = { fire: null, water: null };
     this.view = {
@@ -47,8 +72,8 @@ export class GameRenderer {
       vw: 320,
       vh: 480,
       isLandscape: false,
-      padTop: 72,
-      padBottom: 94,
+      padTop: 52,
+      padBottom: 14,
       padLeft: 8,
       padRight: 8,
     };
@@ -59,7 +84,7 @@ export class GameRenderer {
       y: 16,
       manualPanX: 0,
       manualPanY: 0,
-      mode: "fit", // 'fit' | 'follow' | 'close'
+      mode: "fit",
     };
   }
 
@@ -154,11 +179,11 @@ export class GameRenderer {
     const safe = this._readSafeInsets();
     const isLandscape = vw > vh;
 
-    // Smart adaptive margins: maximize visible chamber in BOTH portrait and landscape!
-    const padTop = safe.top + (isLandscape ? 46 : 74);
-    const padBottom = safe.bottom + (isLandscape ? 12 : 94);
-    const padLeft = safe.left + (isLandscape ? 78 : 8);
-    const padRight = safe.right + (isLandscape ? 78 : 8);
+    // Maximize playfield cleanly while keeping top HUD clear
+    const padTop = safe.top + (isLandscape ? 44 : 66);
+    const padBottom = safe.bottom + (isLandscape ? 8 : 112);
+    const padLeft = safe.left + (isLandscape ? 16 : 8);
+    const padRight = safe.right + (isLandscape ? 16 : 8);
 
     const availW = Math.max(120, vw - padLeft - padRight);
     const availH = Math.max(120, vh - padTop - padBottom);
@@ -175,28 +200,32 @@ export class GameRenderer {
       padLeft,
       padRight,
     };
-    this.cachedTilePx = 0; // force crisp terrain cache rebuild for new resolution
+    this.cachedTilePx = 0;
   }
 
-  spawnBurst(wx, wy, color, count = 12, speed = 4.2) {
-    for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
-      const spd = speed * (0.4 + Math.random() * 0.8);
+  spawnBurst(wx, wy, color, count = 10, speed = 4.0) {
+    const n = Math.min(count, 14);
+    for (let i = 0; i < n; i++) {
+      if (this.particles.length >= MAX_PARTICLES) {
+        this.particles.shift();
+      }
+      const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
+      const spd = speed * (0.4 + Math.random() * 0.75);
       this.particles.push({
         x: wx,
         y: wy,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 1.2,
-        life: 0.35 + Math.random() * 0.35,
-        maxLife: 0.7,
-        r: 0.08 + Math.random() * 0.1,
+        vy: Math.sin(ang) * spd - 1.1,
+        life: 0.3 + Math.random() * 0.28,
+        maxLife: 0.58,
+        r: 0.08 + Math.random() * 0.08,
         color,
       });
     }
   }
 
   _buildTerrainCache(world, targetTilePx) {
-    const s = Math.max(8, Math.min(48, Math.round(targetTilePx)));
+    const s = Math.max(8, Math.min(44, Math.round(targetTilePx)));
     const c = document.createElement("canvas");
     c.width = Math.ceil(world.w * s);
     c.height = Math.ceil(world.h * s);
@@ -212,21 +241,19 @@ export class GameRenderer {
     // Subtle stone masonry lines
     g.strokeStyle = "rgba(255,255,255,0.032)";
     g.lineWidth = Math.max(1, s * 0.04);
+    g.beginPath();
     for (let row = 0; row < world.h; row++) {
       const yy = row * s;
-      g.beginPath();
       g.moveTo(0, yy);
       g.lineTo(c.width, yy);
-      g.stroke();
       const offset = row % 2 === 0 ? 0 : s;
       for (let col = -1; col < world.w; col += 2) {
         const xx = col * s + offset;
-        g.beginPath();
         g.moveTo(xx, yy);
         g.lineTo(xx, yy + s);
-        g.stroke();
       }
     }
+    g.stroke();
 
     for (const h of world.hangs) {
       g.fillStyle = "rgba(71, 85, 105, 0.35)";
@@ -301,7 +328,6 @@ export class GameRenderer {
     const ctx = this.ctx;
     const { baseScale, dpr, vw, vh, padTop, padBottom, padLeft, padRight } = this.view;
 
-    // Smooth camera zoom interpolation (frame-rate independent)
     const zk = 1 - Math.exp(-10 * dt);
     this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * zk;
     if (Math.abs(this.cam.zoom - this.cam.targetZoom) < 0.002) {
@@ -314,7 +340,6 @@ export class GameRenderer {
     const viewCenterX = padLeft + availW * 0.5;
     const viewCenterY = padTop + availH * 0.5;
 
-    // Camera target: full-level center at 1x, follow local player smoothly when zoomed in
     let targetX = world.w * 0.5;
     let targetY = world.h * 0.5;
     if (this.cam.zoom > 1.04) {
@@ -323,7 +348,6 @@ export class GameRenderer {
         targetX = me.x + this.cam.manualPanX;
         targetY = me.y + this.cam.manualPanY;
       }
-      // Clamp camera cleanly inside level walls so zero empty gap appears on edges
       const halfVisW = Math.min(world.w * 0.5, (availW * 0.5) / scale);
       const halfVisH = Math.min(world.h * 0.5, (availH * 0.5) / scale);
       const clampedX = Math.max(halfVisW, Math.min(world.w - halfVisW, targetX));
@@ -341,8 +365,7 @@ export class GameRenderer {
     this.cam.x += (targetX - this.cam.x) * ck;
     this.cam.y += (targetY - this.cam.y) * ck;
 
-    // Rebuild terrain cache when zoom tier changes significantly (sharp at 2x/3x without rebuilding every frame)
-    const desiredTilePx = Math.max(8, Math.min(48, Math.ceil(baseScale * Math.max(1, this.cam.targetZoom) * dpr)));
+    const desiredTilePx = Math.max(8, Math.min(44, Math.ceil(baseScale * Math.max(1, this.cam.targetZoom) * dpr)));
     if (
       !this.terrainCache ||
       this.cachedLevelNum !== world.level.n ||
@@ -359,7 +382,6 @@ export class GameRenderer {
     ctx.fillStyle = "#0b0f17";
     ctx.fillRect(0, 0, vw, vh);
 
-    // Compute playfield screen rectangle
     const offX = viewCenterX - this.cam.x * scale;
     const offY = viewCenterY - this.cam.y * scale;
     const fieldW = world.w * scale;
@@ -368,7 +390,7 @@ export class GameRenderer {
     const clipY = Math.max(padTop, offY);
     const clipW = Math.max(0, Math.min(padLeft + availW, offX + fieldW) - clipX);
     const clipH = Math.max(0, Math.min(padTop + availH, offY + fieldH) - clipY);
-    const rad = Math.min(18, Math.max(10, baseScale * 0.9));
+    const rad = Math.min(16, Math.max(8, baseScale * 0.8));
 
     ctx.save();
     roundRectPath(ctx, clipX, clipY, clipW, clipH, rad);
@@ -381,21 +403,21 @@ export class GameRenderer {
     ctx.translate(offX, offY);
     ctx.scale(scale, scale);
 
-    // Ambient floating dust motes
-    for (const m of this.motes) {
+    // Lightweight floating dust motes
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
       m.y += m.vy * dt;
       if (m.y < 0) {
         m.y = world.h;
         m.x = Math.random() * world.w;
       }
       ctx.fillStyle = `rgba(255,244,214,${m.a})`;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(m.x, m.y, m.s, m.s);
     }
 
     // Door rails
-    for (const d of world.doors) {
+    for (let i = 0; i < world.doors.length; i++) {
+      const d = world.doors[i];
       const col = DOOR_COLORS[d.c] || DOOR_COLORS.white;
       ctx.save();
       ctx.strokeStyle = col.hi;
@@ -414,7 +436,8 @@ export class GameRenderer {
     this._drawGate(ctx, world.gates.water[0], world.gates.water[1], "water", world.players.water.atGate, timeSec);
 
     // Fluids
-    for (const f of world.fluids) {
+    for (let i = 0; i < world.fluids.length; i++) {
+      const f = world.fluids[i];
       const col = FLUID_COLORS[f.t];
       const wave = Math.sin(timeSec * 4.2 + f.x * 1.3) * 0.055;
       ctx.fillStyle = col.body;
@@ -422,11 +445,12 @@ export class GameRenderer {
       ctx.fillStyle = col.top;
       ctx.fillRect(f.x - 0.5, f.y - 0.22 + wave, 1.02, 0.14);
       ctx.fillStyle = col.glow;
-      ctx.fillRect(f.x - 0.5, f.y - 0.52 + wave, 1.02, 0.34);
+      ctx.fillRect(f.x - 0.5, f.y - 0.48 + wave, 1.02, 0.3);
     }
 
     // Pressure plates
-    for (const pl of world.plates) {
+    for (let i = 0; i < world.plates.length; i++) {
+      const pl = world.plates[i];
       const col = DOOR_COLORS[pl.c] || DOOR_COLORS.white;
       const drop = pl.active ? 0.14 : 0;
       ctx.fillStyle = "#1e293b";
@@ -436,7 +460,8 @@ export class GameRenderer {
     }
 
     // Levers
-    for (const l of world.levers) {
+    for (let i = 0; i < world.levers.length; i++) {
+      const l = world.levers[i];
       const col = DOOR_COLORS[l.c] || DOOR_COLORS.white;
       ctx.fillStyle = "#334155";
       ctx.fillRect(l.x - 0.34, l.y + 0.26, 0.68, 0.24);
@@ -454,7 +479,8 @@ export class GameRenderer {
     }
 
     // Moving doors / platforms
-    for (const d of world.doors) {
+    for (let i = 0; i < world.doors.length; i++) {
+      const d = world.doors[i];
       const col = DOOR_COLORS[d.c] || DOOR_COLORS.white;
       const bx = d.x - d.w * 0.5;
       const by = d.y - d.h * 0.5;
@@ -471,23 +497,25 @@ export class GameRenderer {
     }
 
     // Movable crates & stone balls
-    for (const m of world.movables) {
+    for (let i = 0; i < world.movables.length; i++) {
+      const m = world.movables[i];
       ctx.save();
       ctx.translate(m.x, m.y);
       if (m.k === "ball") {
         ctx.rotate(m.rot);
-        const bg = ctx.createRadialGradient(-0.14, -0.14, 0.08, 0, 0, m.size * 0.5);
-        bg.addColorStop(0, "#94a3b8");
-        bg.addColorStop(1, "#334155");
-        ctx.fillStyle = bg;
+        ctx.fillStyle = "#475569";
         ctx.beginPath();
         ctx.arc(0, 0, m.size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath();
+        ctx.arc(-0.12, -0.12, m.size * 0.26, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = "rgba(255,255,255,0.22)";
         ctx.lineWidth = 0.07;
         ctx.beginPath();
-        ctx.moveTo(-0.28, 0);
-        ctx.lineTo(0.28, 0);
+        ctx.moveTo(-0.26, 0);
+        ctx.lineTo(0.26, 0);
         ctx.stroke();
       } else {
         const hs = m.size * 0.5;
@@ -508,21 +536,19 @@ export class GameRenderer {
     }
 
     // Diamonds
-    for (const dm of world.diamonds) {
+    for (let i = 0; i < world.diamonds.length; i++) {
+      const dm = world.diamonds[i];
       if (dm.collected) continue;
-      const bob = Math.sin(timeSec * 3.8 + dm.id * 1.1) * 0.09;
+      const bob = Math.sin(timeSec * 3.8 + dm.id * 1.1) * 0.08;
       const isFire = dm.t === "fire";
       ctx.save();
       ctx.translate(dm.x, dm.y + bob);
-      ctx.fillStyle = isFire ? "rgba(255,107,53,0.28)" : "rgba(44,181,255,0.28)";
-      ctx.beginPath();
-      ctx.arc(0, 0, 0.48, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(isFire ? this.fireGlowSprite : this.waterGlowSprite, -0.62, -0.62, 1.24, 1.24);
       ctx.beginPath();
       ctx.moveTo(0, -0.34);
-      ctx.lineTo(0.28, 0);
+      ctx.lineTo(0.27, 0);
       ctx.lineTo(0, 0.34);
-      ctx.lineTo(-0.28, 0);
+      ctx.lineTo(-0.27, 0);
       ctx.closePath();
       ctx.fillStyle = isFire ? "#ff5722" : "#00b0ff";
       ctx.fill();
@@ -538,8 +564,8 @@ export class GameRenderer {
       const p = world.players[role];
       const isMe = role === meta.myRole;
       const label = isMe ? meta.myName : meta.peerName;
-      const alpha = !isMe && !meta.partnerOnline ? 0.35 : 1;
-      this._drawCharacter(ctx, p, label, timeSec, alpha);
+      const alpha = !isMe && !meta.partnerOnline ? 0.38 : 1;
+      this._drawCharacter(ctx, p, label, timeSec, alpha, scale);
     }
 
     // Floating quick-chat speech bubbles
@@ -553,7 +579,7 @@ export class GameRenderer {
       }
       const p = world.players[role];
       if (p && !p.dead) {
-        this._drawSpeechBubble(ctx, p.x, p.y - 1.48, role, b, nowMs, scale);
+        this._drawSpeechBubble(ctx, p.x, p.y - 1.55, role, b, nowMs, scale);
       }
     }
 
@@ -571,18 +597,16 @@ export class GameRenderer {
       const a = Math.max(0, pt.life / pt.maxLife);
       ctx.globalAlpha = a;
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(pt.x - pt.r, pt.y - pt.r, pt.r * 2, pt.r * 2);
       ctx.globalAlpha = 1;
     }
 
     ctx.restore();
 
-    // Subtle crisp frame border
+    // Crisp playfield border
     roundRectPath(ctx, clipX, clipY, clipW, clipH, rad);
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = "rgba(255,255,255,0.11)";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     ctx.restore();
@@ -592,13 +616,13 @@ export class GameRenderer {
     const isFire = role === "fire";
     const color = isFire ? "#ff6b35" : "#2cb5ff";
     const inner = active ? (isFire ? "#ffd166" : "#a5f3fc") : "#111827";
-    const pulse = active ? 0.25 + 0.15 * Math.sin(timeSec * 7) : 0.1;
+    const pulse = active ? 0.25 + 0.14 * Math.sin(timeSec * 7) : 0.1;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.fillStyle = isFire ? `rgba(255,107,53,${pulse})` : `rgba(44,181,255,${pulse})`;
     ctx.beginPath();
-    ctx.arc(0, 0, 1.15, 0, Math.PI * 2);
+    ctx.arc(0, 0, 1.12, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#334155";
@@ -635,88 +659,218 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawCharacter(ctx, p, label, timeSec, alpha) {
+  _drawCharacter(ctx, p, label, timeSec, alpha, scale) {
     if (p.dead) return;
     const isFire = p.role === "fire";
-    const bodyCol = isFire ? "#e63946" : "#0ea5e9";
-    const headCol = isFire ? "#ff7b29" : "#38bdf8";
-    const glow = isFire ? "rgba(255,107,53,0.28)" : "rgba(44,181,255,0.28)";
-    const bob = p.onGround ? Math.abs(Math.sin(p.anim)) * 0.06 * Math.min(1, Math.abs(p.vx) / 3) : 0;
+    const speedRatio = Math.min(1, Math.abs(p.vx) / 5.5);
+    const runPhase = p.anim;
+    const bob = p.onGround ? Math.abs(Math.sin(runPhase)) * 0.055 * speedRatio : 0;
+    const footY = p.h * 0.5; // +0.53 (exact bottom of hitbox)
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(p.x, p.y - bob);
+    // Anchor at feet so tilt/squash never clips into the ground
+    ctx.translate(p.x, p.y + footY);
 
-    ctx.fillStyle = glow;
+    // Subtle ground contact shadow
+    if (p.onGround) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+      ctx.beginPath();
+      ctx.ellipse(0, -0.02, 0.34, 0.07, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft radial aura (pre-baked sprite, zero gradient cost)
+    ctx.drawImage(
+      isFire ? this.fireGlowSprite : this.waterGlowSprite,
+      -0.95,
+      -1.45,
+      1.9,
+      1.7
+    );
+
+    // Subtle jump stretch / lean
+    const airStretchY = !p.onGround ? Math.max(-0.07, Math.min(0.08, -p.vy * 0.007)) : 0;
+    const sx = 1 - airStretchY * 0.5;
+    const sy = 1 + airStretchY;
+    ctx.translate(0, -bob);
+    ctx.scale(sx, sy);
+    ctx.rotate(Math.max(-0.11, Math.min(0.11, p.vx * 0.015)));
+
+    const bodyDark = isFire ? "#c81e32" : "#0284c7";
+    const bodyMain = isFire ? "#ef4444" : "#0ea5e9";
+    const headMain = isFire ? "#ff7a29" : "#38bdf8";
+    const accentHi = isFire ? "#fde047" : "#bae6fd";
+
+    const stride = p.onGround
+      ? Math.sin(runPhase) * 0.15 * speedRatio
+      : p.dir * 0.09;
+    const liftL = p.onGround ? Math.max(0, Math.sin(runPhase)) * 0.08 * speedRatio : 0.06;
+    const liftR = p.onGround ? Math.max(0, -Math.sin(runPhase)) * 0.08 * speedRatio : 0.02;
+
+    // Back arm
+    ctx.strokeStyle = bodyDark;
+    ctx.lineWidth = 0.11;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(0, -0.08, 0.72, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-0.14 * p.dir, -0.52);
+    ctx.lineTo(-0.27 * p.dir - stride * 0.6, !p.onGround ? -0.68 : -0.34);
+    ctx.stroke();
 
-    ctx.rotate(Math.max(-0.14, Math.min(0.14, p.vx * 0.018)));
-
-    const stride = p.onGround ? Math.sin(p.anim) * 0.14 * Math.min(1, Math.abs(p.vx) / 3) : 0.08;
-    ctx.fillStyle = bodyCol;
-    ctx.fillRect(-0.2 + stride, 0.21, 0.16, 0.32);
-    ctx.fillRect(0.05 - stride, 0.21, 0.16, 0.32);
-
-    roundRectPath(ctx, -0.26, -0.08, 0.52, 0.44, 0.14);
-    ctx.fillStyle = bodyCol;
-    ctx.fill();
-
-    ctx.fillStyle = headCol;
+    // Legs (rounded capsules ending cleanly at y = 0)
+    ctx.strokeStyle = bodyDark;
+    ctx.lineWidth = 0.135;
     ctx.beginPath();
-    ctx.arc(0, -0.32, 0.34, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-0.11, -0.32);
+    ctx.lineTo(-0.13 + stride, -0.06 - liftL);
+    ctx.stroke();
 
-    const sway = Math.sin(timeSec * 9 + (isFire ? 0 : 1.5)) * 0.06;
+    ctx.strokeStyle = bodyMain;
+    ctx.beginPath();
+    ctx.moveTo(0.11, -0.32);
+    ctx.lineTo(0.13 - stride, -0.06 - liftR);
+    ctx.stroke();
+
+    // Sleek tapered torso
+    ctx.fillStyle = bodyMain;
     ctx.beginPath();
     if (isFire) {
-      ctx.moveTo(-0.28, -0.45);
-      ctx.quadraticCurveTo(-0.12 + sway, -0.95, 0.05 + sway, -0.82);
-      ctx.quadraticCurveTo(0.24 - sway, -0.98, 0.28, -0.45);
+      ctx.moveTo(-0.22, -0.6);
+      ctx.lineTo(0.22, -0.6);
+      ctx.quadraticCurveTo(0.24, -0.36, 0.17, -0.26);
+      ctx.lineTo(-0.17, -0.26);
+      ctx.quadraticCurveTo(-0.24, -0.36, -0.22, -0.6);
     } else {
-      ctx.moveTo(-0.26, -0.46);
-      ctx.quadraticCurveTo(sway, -0.92, 0.26, -0.46);
+      // Slightly flared water tunic silhouette
+      ctx.moveTo(-0.18, -0.6);
+      ctx.lineTo(0.18, -0.6);
+      ctx.quadraticCurveTo(0.25, -0.34, 0.23, -0.25);
+      ctx.lineTo(-0.23, -0.25);
+      ctx.quadraticCurveTo(-0.25, -0.34, -0.18, -0.6);
     }
     ctx.closePath();
-    ctx.fillStyle = isFire ? "#ffd166" : "#bae6fd";
     ctx.fill();
 
-    const ex = p.dir * 0.07;
-    if (!p.blinking) {
-      ctx.fillStyle = "#fff";
+    // Subtle chest highlight
+    ctx.fillStyle = isFire ? "rgba(255, 209, 102, 0.28)" : "rgba(186, 230, 253, 0.3)";
+    ctx.beginPath();
+    ctx.ellipse(p.dir * 0.04, -0.45, 0.09, 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front arm
+    ctx.strokeStyle = headMain;
+    ctx.lineWidth = 0.11;
+    ctx.beginPath();
+    ctx.moveTo(0.14 * p.dir, -0.52);
+    ctx.lineTo(0.28 * p.dir + stride * 0.6, !p.onGround ? -0.72 : -0.34);
+    ctx.stroke();
+
+    // Animated elemental hair / crest behind & atop head
+    const sway = Math.sin(timeSec * 10 + (isFire ? 0 : 1.7)) * 0.065 - p.vx * 0.014;
+    if (isFire) {
+      // Outer crimson-orange 3-tongue flame crest
+      ctx.fillStyle = "#ff5a1f";
       ctx.beginPath();
-      ctx.arc(-0.1 + ex, -0.33, 0.085, 0, Math.PI * 2);
-      ctx.arc(0.11 + ex, -0.33, 0.085, 0, Math.PI * 2);
+      ctx.moveTo(-0.28, -0.84);
+      ctx.quadraticCurveTo(-0.32 + sway, -1.24, -0.12 + sway * 0.8, -1.16);
+      ctx.quadraticCurveTo(0.0 + sway * 1.2, -1.44, 0.12 + sway * 0.7, -1.15);
+      ctx.quadraticCurveTo(0.32 + sway * 0.6, -1.24, 0.28, -0.84);
+      ctx.closePath();
       ctx.fill();
+
+      // Inner bright golden flame tongue
+      ctx.fillStyle = accentHi;
+      ctx.beginPath();
+      ctx.moveTo(-0.15, -0.9);
+      ctx.quadraticCurveTo(-0.04 + sway, -1.28, 0.03 + sway, -1.22);
+      ctx.quadraticCurveTo(0.14 + sway * 0.7, -1.12, 0.15, -0.9);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Flowing water-droplet crest + side wave ponytail
+      ctx.fillStyle = "#0ea5e9";
+      ctx.beginPath();
+      ctx.moveTo(-0.28, -0.84);
+      ctx.quadraticCurveTo(-0.24 + sway * 0.6, -1.2, -0.02 + sway, -1.36);
+      ctx.quadraticCurveTo(0.24 + sway * 0.5, -1.18, 0.28, -0.84);
+      ctx.closePath();
+      ctx.fill();
+
+      // Trailing water droplet ponytail
+      const tailX = -p.dir * 0.34 + sway * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-p.dir * 0.2, -0.86);
+      ctx.quadraticCurveTo(tailX * 1.25, -0.96, tailX, -0.66);
+      ctx.quadraticCurveTo(-p.dir * 0.22, -0.7, -p.dir * 0.18, -0.82);
+      ctx.fill();
+
+      // Glossy aqua sheen
+      ctx.fillStyle = accentHi;
+      ctx.beginPath();
+      ctx.ellipse(-0.04 + sway * 0.4, -1.12, 0.06, 0.11, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Head
+    ctx.fillStyle = headMain;
+    ctx.beginPath();
+    ctx.arc(0, -0.82, 0.29, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive eyes (looking in movement direction)
+    const ex = p.dir * 0.075;
+    const ey = -0.83;
+    if (!p.blinking) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(-0.095 + ex, ey, 0.072, 0.088, 0, 0, Math.PI * 2);
+      ctx.ellipse(0.095 + ex, ey, 0.072, 0.088, 0, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(-0.08 + ex + p.dir * 0.02, -0.33, 0.042, 0, Math.PI * 2);
-      ctx.arc(0.13 + ex + p.dir * 0.02, -0.33, 0.042, 0, Math.PI * 2);
+      ctx.arc(-0.08 + ex + p.dir * 0.02, ey + 0.005, 0.04, 0, Math.PI * 2);
+      ctx.arc(0.11 + ex + p.dir * 0.02, ey + 0.005, 0.04, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny specular eye glint
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-0.095 + ex + p.dir * 0.02, ey - 0.02, 0.016, 0, Math.PI * 2);
+      ctx.arc(0.095 + ex + p.dir * 0.02, ey - 0.02, 0.016, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 0.05;
+      ctx.lineWidth = 0.045;
       ctx.beginPath();
-      ctx.moveTo(-0.16 + ex, -0.33);
-      ctx.lineTo(-0.04 + ex, -0.33);
-      ctx.moveTo(0.05 + ex, -0.33);
-      ctx.lineTo(0.17 + ex, -0.33);
+      ctx.moveTo(-0.15 + ex, ey);
+      ctx.lineTo(-0.04 + ex, ey);
+      ctx.moveTo(0.04 + ex, ey);
+      ctx.lineTo(0.15 + ex, ey);
       ctx.stroke();
     }
 
-    if (label) {
-      const short = label.split(" ")[0].slice(0, 10);
-      ctx.font = "600 0.42px sans-serif";
+    ctx.restore();
+
+    // Screen-space crisp Unicode name tag (drawn un-scaled in real px so no tofu boxes!)
+    const short = safeShortName(label);
+    if (short) {
+      ctx.save();
+      const inv = 1 / Math.max(8, scale);
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y - 1.02);
+      ctx.scale(inv, inv);
+      ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
-      ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fillText(short, 0.03, -0.96);
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(8, 12, 20, 0.85)";
+      ctx.strokeText(short, 0, 0);
       ctx.fillStyle = isFire ? "#fed7aa" : "#bae6fd";
-      ctx.fillText(short, 0, -0.99);
+      ctx.fillText(short, 0, 0);
+      ctx.restore();
     }
-
-    ctx.restore();
   }
 
   _drawSpeechBubble(ctx, wx, wy, role, bubble, nowMs, scale) {
@@ -734,7 +888,7 @@ export class GameRenderer {
     ctx.translate(wx, wy);
     ctx.scale(inv * s, inv * s);
 
-    ctx.font = "700 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.font = "700 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', sans-serif";
     const textW = ctx.measureText(label).width;
     const bw = Math.min(176, textW + 20);
     const bh = 26;

@@ -286,7 +286,10 @@ function applyRoomState(rs) {
   if (rs.plates) {
     for (const [id, active] of Object.entries(rs.plates)) {
       const pl = w.plates.find((p) => p.id === Number(id));
-      if (pl) pl.active = Boolean(active);
+      if (pl) {
+        pl.remoteActive = Boolean(active);
+        pl.active = Boolean(pl.localActive || pl.remoteActive);
+      }
     }
   }
   if (Array.isArray(rs.collectedDiamonds)) {
@@ -556,6 +559,7 @@ const net = new GameNetClient(ctx, {
       case "level_loaded": {
         if (msg.phase) state.phase = msg.phase;
         if (Array.isArray(msg.ready)) state.readyIds = new Set(msg.ready);
+        if (Number.isInteger(msg.state?.attemptId)) state.lastAttemptId = msg.state.attemptId;
         loadLevel(msg.level, msg.state);
         break;
       }
@@ -608,10 +612,15 @@ const net = new GameNetClient(ctx, {
       }
       case "plate_updated": {
         if (!state.world) break;
+        if (msg.by && msg.by === ctx.myUserId) break;
         const pl = state.world.plates.find((p) => p.id === msg.id);
-        if (pl && pl.active !== msg.active) {
-          pl.active = msg.active;
-          sfx.plate();
+        if (pl) {
+          const prevActive = pl.active;
+          pl.remoteActive = Boolean(msg.active);
+          pl.active = Boolean(pl.localActive || pl.remoteActive);
+          if (pl.active !== prevActive) {
+            sfx.plate();
+          }
         }
         break;
       }
@@ -629,6 +638,7 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "level_reset": {
+        if (Number.isInteger(msg.attemptId)) state.lastAttemptId = msg.attemptId;
         if (msg.reason !== "manual") {
           sfx.death();
           haptic("heavy");
@@ -831,7 +841,7 @@ function handleZoomCycle() {
 }
 
 $("btn-zoom").addEventListener("click", handleZoomCycle);
-$("btn-zoom-pad").addEventListener("click", handleZoomCycle);
+$("btn-zoom-pad")?.addEventListener("click", handleZoomCycle);
 
 $("btn-rotate").addEventListener("click", () => {
   haptic("light");
@@ -924,22 +934,56 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", handleViewportResize);
 }
 
-// Native Android / background lifecycle hooks (clean pause, instant resume reconnect, clean close)
+// Native Android / background lifecycle hooks (zero background CPU, instant resume reconnect, clean close)
+let rafId = 0;
+let loopPaused = false;
+
+function stopLoop() {
+  loopPaused = true;
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+}
+
+function startLoop() {
+  if (!loopPaused && rafId) return;
+  loopPaused = false;
+  lastFrame = performance.now();
+  acc = 0;
+  if (!rafId) {
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
 window.__fwOnPause = () => {
+  stopLoop();
   controls.reset();
   canvasPtrs.clear();
   lastPinchDist = null;
   lastPanMid = null;
 };
 window.__fwOnResume = () => {
-  lastFrame = performance.now();
-  acc = 0;
   handleViewportResize();
   net.reconnectNow();
+  startLoop();
 };
 window.__fwBeforeClose = () => {
+  stopLoop();
   controls.reset();
   net.dispose();
+};
+window.__fwHandleBack = () => {
+  if (!$("overlay-levels").classList.contains("hidden")) {
+    $("overlay-levels").classList.add("hidden");
+    updateHud();
+    return true;
+  }
+  if (!$("quick-chat-panel").classList.contains("hidden")) {
+    $("quick-chat-panel").classList.add("hidden");
+    return true;
+  }
+  return false;
 };
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -1020,7 +1064,7 @@ function tick(now) {
         stepDoors(w, FIXED_DT);
         stepMovables(w, FIXED_DT);
         stepLocalPlayer(w, state.myRole, inp, FIXED_DT, physicsEvents);
-        stepPlates(w, physicsEvents);
+        stepPlates(w, physicsEvents, state.myRole);
 
         if (
           !state.completedSent &&
@@ -1115,7 +1159,7 @@ function tick(now) {
     });
   }
 
-  requestAnimationFrame(tick);
+  rafId = loopPaused ? 0 : requestAnimationFrame(tick);
 }
 
 async function boot() {
@@ -1135,7 +1179,7 @@ async function boot() {
       : state.progress.lastLevel || state.progress.unlockedLevel || 1;
   loadLevel(startLv);
   net.connect();
-  requestAnimationFrame(tick);
+  startLoop();
 }
 
 boot();
