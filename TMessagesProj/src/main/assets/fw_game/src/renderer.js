@@ -40,6 +40,186 @@ function makeGlowSprite(innerColor, midColor) {
   return c;
 }
 
+function makeFloorGlowSprite(innerColor, midColor) {
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 48;
+  const g = c.getContext("2d");
+  g.save();
+  g.translate(48, 24);
+  g.scale(1, 0.42);
+  const grad = g.createRadialGradient(0, 0, 4, 0, 0, 42);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(0.55, midColor);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(0, 0, 42, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  return c;
+}
+
+/**
+ * Offscreen pre-baked Minimalist Fire Spirit head (Estilo 2 — no scarf, exact reference curves).
+ * Logical space mapped to world units: x in [-0.7, 0.7] (cx = 84), y in [-1.05, 0.25] (origin = 0,0 at chin center).
+ */
+function makeFireHeadSprite() {
+  const c = document.createElement("canvas");
+  c.width = 192;
+  c.height = 240;
+  const g = c.getContext("2d");
+  g.save();
+  // Map world head-local coords (x: -0.64..0.64, y: -1.10..0.34) into 192x240
+  const s = 150;
+  g.translate(96, 184);
+  g.scale(s, s);
+
+  // Outer soft glowing halo baked right into the sprite
+  const halo = g.createRadialGradient(0, -0.22, 0.05, 0, -0.28, 0.68);
+  halo.addColorStop(0, "rgba(255, 198, 72, 0.34)");
+  halo.addColorStop(0.55, "rgba(244, 78, 43, 0.14)");
+  halo.addColorStop(1, "rgba(244, 78, 43, 0)");
+  g.fillStyle = halo;
+  g.beginPath();
+  g.arc(0, -0.28, 0.68, 0, Math.PI * 2);
+  g.fill();
+
+  // Main teardrop-flame silhouette (silky S-curve sweeping gracefully back/left when facing right +x)
+  const flameGrad = g.createLinearGradient(0.02, 0.08, -0.14, -1.04);
+  flameGrad.addColorStop(0.0, "#ffea78");
+  flameGrad.addColorStop(0.22, "#ffae30");
+  flameGrad.addColorStop(0.50, "#f4622a");
+  flameGrad.addColorStop(0.80, "#e23e31");
+  flameGrad.addColorStop(1.0, "#d43339");
+  g.fillStyle = flameGrad;
+  g.beginPath();
+  // Bottom rounded chin
+  g.moveTo(0.02, 0.06);
+  // Front-right rounded cheek rising smoothly into a small right flame lick
+  g.bezierCurveTo(0.28, 0.05, 0.39, -0.14, 0.35, -0.34);
+  g.bezierCurveTo(0.33, -0.45, 0.27, -0.53, 0.28, -0.63);
+  g.bezierCurveTo(0.22, -0.55, 0.17, -0.50, 0.12, -0.48);
+  // Center-right secondary flame peak
+  g.bezierCurveTo(0.14, -0.59, 0.12, -0.69, 0.06, -0.78);
+  g.bezierCurveTo(0.02, -0.67, -0.02, -0.61, -0.06, -0.58);
+  // Iconic tall curving main S-flame tongue sweeping up & gently backward (-x)
+  g.bezierCurveTo(-0.04, -0.77, -0.12, -0.92, -0.22, -1.05);
+  g.bezierCurveTo(-0.22, -0.90, -0.29, -0.75, -0.30, -0.59);
+  // Delicate left side lick curving smoothly into plump back cheek
+  g.bezierCurveTo(-0.35, -0.64, -0.38, -0.69, -0.39, -0.75);
+  g.bezierCurveTo(-0.44, -0.60, -0.41, -0.45, -0.35, -0.33);
+  g.bezierCurveTo(-0.38, -0.13, -0.25, 0.05, 0.02, 0.06);
+  g.closePath();
+  g.fill();
+
+  // Inner luminous golden-amber teardrop flame core (soft radial + gentle licks, zero harsh cut)
+  const coreGrad = g.createRadialGradient(0.03, -0.13, 0.04, 0.0, -0.28, 0.44);
+  coreGrad.addColorStop(0.0, "#fff29c");
+  coreGrad.addColorStop(0.45, "rgba(255, 198, 66, 0.90)");
+  coreGrad.addColorStop(0.78, "rgba(255, 134, 42, 0.48)");
+  coreGrad.addColorStop(1.0, "rgba(244, 88, 34, 0)");
+  g.fillStyle = coreGrad;
+  g.beginPath();
+  g.moveTo(0.02, 0.04);
+  g.bezierCurveTo(0.24, 0.03, 0.30, -0.14, 0.25, -0.32);
+  g.bezierCurveTo(0.22, -0.41, 0.17, -0.46, 0.17, -0.53);
+  g.bezierCurveTo(0.12, -0.45, 0.08, -0.43, 0.05, -0.42);
+  g.bezierCurveTo(0.05, -0.53, 0.00, -0.61, -0.06, -0.69);
+  g.bezierCurveTo(-0.09, -0.55, -0.12, -0.46, -0.15, -0.42);
+  g.bezierCurveTo(-0.18, -0.46, -0.21, -0.48, -0.23, -0.52);
+  g.bezierCurveTo(-0.27, -0.38, -0.28, -0.21, -0.20, -0.08);
+  g.bezierCurveTo(-0.14, 0.01, -0.06, 0.04, 0.02, 0.04);
+  g.closePath();
+  g.fill();
+
+  g.restore();
+  return c;
+}
+
+/**
+ * Offscreen pre-baked Minimalist Water Spirit head (Estilo 2 — no scarf, exact crescent droplet + glossy highlight).
+ */
+function makeWaterHeadSprite() {
+  const c = document.createElement("canvas");
+  c.width = 192;
+  c.height = 240;
+  const g = c.getContext("2d");
+  g.save();
+  const s = 150;
+  g.translate(96, 184);
+  g.scale(s, s);
+
+  // Soft aqua outer glow baked right into the sprite
+  const halo = g.createRadialGradient(0, -0.20, 0.06, 0, -0.25, 0.64);
+  halo.addColorStop(0, "rgba(110, 236, 255, 0.36)");
+  halo.addColorStop(0.55, "rgba(38, 178, 236, 0.14)");
+  halo.addColorStop(1, "rgba(38, 178, 236, 0)");
+  g.fillStyle = halo;
+  g.beginPath();
+  g.arc(0, -0.25, 0.64, 0, Math.PI * 2);
+  g.fill();
+
+  // Main crescent-droplet silhouette (smooth round glowing cheek, gracefully hooked upper crescent tip)
+  const dropGrad = g.createLinearGradient(0.24, 0.04, -0.22, -0.92);
+  dropGrad.addColorStop(0.0, "#82f1ff");
+  dropGrad.addColorStop(0.32, "#3ec8f4");
+  dropGrad.addColorStop(0.70, "#2588c2");
+  dropGrad.addColorStop(1.0, "#22609c");
+  g.fillStyle = dropGrad;
+  g.beginPath();
+  g.moveTo(0.01, 0.05);
+  // Front-right rounded glowing cheek sweeping smoothly upward & slightly curving back at crest
+  g.bezierCurveTo(0.25, 0.05, 0.38, -0.11, 0.36, -0.31);
+  g.bezierCurveTo(0.34, -0.54, 0.18, -0.75, -0.10, -0.92);
+  // Graceful concave crescent back swooping down into the wisp base
+  g.bezierCurveTo(-0.08, -0.68, -0.16, -0.52, -0.32, -0.40);
+  g.bezierCurveTo(-0.40, -0.34, -0.45, -0.31, -0.49, -0.27);
+  // Lower back curve tucking smoothly beneath the cheek to chin
+  g.bezierCurveTo(-0.41, -0.24, -0.35, -0.19, -0.32, -0.11);
+  g.bezierCurveTo(-0.25, 0.01, -0.13, 0.05, 0.01, 0.05);
+  g.closePath();
+  g.fill();
+
+  // Soft translucent aqua bounce inner glow at chin/lower face
+  const faceGlow = g.createRadialGradient(0.08, -0.13, 0.02, 0.04, -0.15, 0.34);
+  faceGlow.addColorStop(0, "rgba(192, 251, 255, 0.56)");
+  faceGlow.addColorStop(0.6, "rgba(86, 214, 248, 0.18)");
+  faceGlow.addColorStop(1, "rgba(86, 214, 248, 0)");
+  g.fillStyle = faceGlow;
+  g.beginPath();
+  g.arc(0.04, -0.15, 0.34, 0, Math.PI * 2);
+  g.fill();
+
+  // Signature glossy curved droplet highlight tucked neatly inside upper-front forehead
+  g.fillStyle = "rgba(232, 252, 255, 0.90)";
+  g.beginPath();
+  g.moveTo(0.21, -0.49);
+  g.bezierCurveTo(0.26, -0.41, 0.28, -0.33, 0.26, -0.28);
+  g.bezierCurveTo(0.23, -0.33, 0.21, -0.40, 0.18, -0.47);
+  g.quadraticCurveTo(0.19, -0.50, 0.21, -0.49);
+  g.closePath();
+  g.fill();
+
+  // Tiny secondary droplet dot right under the curved highlight
+  g.fillStyle = "rgba(224, 250, 255, 0.86)";
+  g.beginPath();
+  g.arc(0.26, -0.21, 0.023, 0, Math.PI * 2);
+  g.fill();
+
+  // Subtle rim highlight along upper front edge
+  g.strokeStyle = "rgba(198, 248, 255, 0.42)";
+  g.lineWidth = 0.017;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(0.31, -0.41);
+  g.bezierCurveTo(0.25, -0.59, 0.10, -0.76, -0.09, -0.89);
+  g.stroke();
+
+  g.restore();
+  return c;
+}
+
 export class GameRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -49,6 +229,14 @@ export class GameRenderer {
     this.cachedTilePx = 0;
     this.fireGlowSprite = makeGlowSprite("rgba(255, 132, 56, 0.34)", "rgba(255, 92, 36, 0.12)");
     this.waterGlowSprite = makeGlowSprite("rgba(56, 189, 248, 0.34)", "rgba(14, 165, 233, 0.12)");
+    this.fireFloorSprite = makeFloorGlowSprite("rgba(255, 178, 76, 0.40)", "rgba(244, 102, 42, 0.15)");
+    this.waterFloorSprite = makeFloorGlowSprite("rgba(104, 230, 255, 0.40)", "rgba(32, 168, 228, 0.15)");
+    this.fireHeadSprite = makeFireHeadSprite();
+    this.waterHeadSprite = makeWaterHeadSprite();
+    this.charFx = {
+      fire: { prevOnGround: true, prevVy: 0, squash: 0 },
+      water: { prevOnGround: true, prevVy: 0, squash: 0 },
+    };
     this.particles = [];
     this.motes = Array.from({ length: 14 }, () => ({
       x: Math.random() * 32,
@@ -574,7 +762,7 @@ export class GameRenderer {
       const p = world.players[role];
       const isMe = role === meta.myRole;
       const alpha = !isMe && !meta.partnerOnline ? 0.38 : 1;
-      this._drawCharacter(ctx, p, timeSec, alpha);
+      this._drawCharacter(ctx, p, timeSec, dt, alpha);
     }
 
     // Floating quick-chat speech bubbles
@@ -703,197 +891,307 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawCharacter(ctx, p, timeSec, alpha) {
+  _drawCharacter(ctx, p, timeSec, dt, alpha) {
     if (p.dead) return;
     const isFire = p.role === "fire";
+    const safeDt = Math.max(0, Math.min(0.05, dt || 0.016));
     const speedRatio = Math.min(1, Math.abs(p.vx) / 5.5);
     const runPhase = p.anim;
-    const bob = p.onGround ? Math.abs(Math.sin(runPhase)) * 0.055 * speedRatio : 0;
     const footY = p.h * 0.5; // +0.53 (exact bottom of hitbox)
+
+    // Landing elastic squash & stretch (decays smoothly, zero per-frame alloc)
+    const fx = this.charFx[p.role];
+    if (!fx.prevOnGround && p.onGround && fx.prevVy > 2.0) {
+      fx.squash = Math.min(0.22, fx.prevVy * 0.016);
+    }
+    fx.prevOnGround = p.onGround;
+    fx.prevVy = p.vy;
+    fx.squash *= Math.exp(-15 * safeDt);
+    if (fx.squash < 0.002) fx.squash = 0;
+
+    const idleBreath = p.onGround && speedRatio < 0.08
+      ? Math.sin(timeSec * 3.0 + (isFire ? 0 : 1.7)) * 0.016
+      : 0;
+    const runBob = p.onGround ? Math.abs(Math.sin(runPhase)) * 0.048 * speedRatio : 0;
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    // Anchor at feet so tilt/squash never clips into the ground
+    // Anchor at feet so squash/tilt/lean never clips or floats off terrain
     ctx.translate(p.x, p.y + footY);
 
-    // Subtle ground contact shadow
+    // Mirror direction (+x local = facing front) and gait kinematics
+    const dir = p.dir < 0 ? -1 : 1;
+    const sSin = Math.sin(runPhase);
+    const sCos = Math.cos(runPhase);
+    const runSwing = p.onGround ? sSin * speedRatio : 0.45;
+    const liftFront = p.onGround ? Math.max(0, sCos) * 0.075 * speedRatio : 0.04;
+    const liftBack = p.onGround ? Math.max(0, -sCos) * 0.075 * speedRatio : 0.09;
+    const bFootX = -0.14 - runSwing * 0.14;
+    const bFootY = -liftBack;
+    const fFootX = 0.13 + runSwing * 0.15;
+    const fFootY = -liftFront;
+
+    // Pre-baked glowing elemental floor ring + dynamic foot-anchored contact shadows (flat on ground)
     if (p.onGround) {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
-      ctx.beginPath();
-      ctx.ellipse(0, -0.02, 0.34, 0.07, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(
+        isFire ? this.fireFloorSprite : this.waterFloorSprite,
+        -0.72,
+        -0.21,
+        1.44,
+        0.46
+      );
+      const bShAlpha = Math.max(0, 1 - liftBack / 0.085) * 0.42;
+      const fShAlpha = Math.max(0, 1 - liftFront / 0.085) * 0.42;
+      ctx.fillStyle = isFire ? "#120a08" : "#06101a";
+      if (bShAlpha > 0.01) {
+        ctx.globalAlpha = alpha * bShAlpha;
+        ctx.beginPath();
+        ctx.ellipse((bFootX - 0.015) * dir, -0.01, 0.072, 0.024, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (fShAlpha > 0.01) {
+        ctx.globalAlpha = alpha * fShAlpha;
+        ctx.beginPath();
+        ctx.ellipse((fFootX + 0.015) * dir, -0.01, 0.072, 0.024, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = alpha;
     }
 
-    // Soft radial aura (pre-baked sprite, zero gradient cost)
+    // Soft ambient radial aura behind spirit (pre-baked sprite)
     ctx.drawImage(
       isFire ? this.fireGlowSprite : this.waterGlowSprite,
-      -0.95,
-      -1.45,
-      1.9,
-      1.7
+      -0.88,
+      -1.72,
+      1.76,
+      1.66
     );
 
-    // Subtle jump stretch / lean
-    const airStretchY = !p.onGround ? Math.max(-0.07, Math.min(0.08, -p.vy * 0.007)) : 0;
-    const sx = 1 - airStretchY * 0.5;
-    const sy = 1 + airStretchY;
-    ctx.translate(0, -bob);
+    // Apply elastic jump stretch / landing squash + subtle velocity lean
+    const airStretchY = !p.onGround ? Math.max(-0.08, Math.min(0.10, -p.vy * 0.008)) : 0;
+    const sx = 1 + fx.squash * 0.72 - airStretchY * 0.45;
+    const sy = 1 - fx.squash + airStretchY;
+    ctx.translate(0, -runBob);
     ctx.scale(sx, sy);
-    ctx.rotate(Math.max(-0.11, Math.min(0.11, p.vx * 0.015)));
+    ctx.rotate(Math.max(-0.11, Math.min(0.11, p.vx * 0.016)));
 
-    const bodyDark = isFire ? "#c81e32" : "#0284c7";
-    const bodyMain = isFire ? "#ef4444" : "#0ea5e9";
-    const headMain = isFire ? "#ff7a29" : "#38bdf8";
-    const accentHi = isFire ? "#fde047" : "#bae6fd";
+    // Mirror horizontally so all asymmetry faces the direction of movement (+x local = front)
+    ctx.scale(dir, 1);
 
-    const stride = p.onGround
-      ? Math.sin(runPhase) * 0.15 * speedRatio
-      : p.dir * 0.09;
-    const liftL = p.onGround ? Math.max(0, Math.sin(runPhase)) * 0.08 * speedRatio : 0.06;
-    const liftR = p.onGround ? Math.max(0, -Math.sin(runPhase)) * 0.08 * speedRatio : 0.02;
+    // Minimalist dark silhouette palette matching reference (NO scarf / NO clothing)
+    const backLimb = isFire ? "#130d11" : "#08121f";
+    const bodyFill = isFire ? "#1b1418" : "#0e1c2f";
+    const frontLimb = isFire ? "#22181d" : "#112238";
+    const rimColor = isFire ? "rgba(255, 160, 74, 0.68)" : "rgba(96, 224, 255, 0.68)";
+    const rimSoft = isFire ? "rgba(255, 134, 52, 0.34)" : "rgba(64, 200, 248, 0.34)";
 
-    // Back arm
-    ctx.strokeStyle = bodyDark;
-    ctx.lineWidth = 0.11;
+    const hipY = -0.33 + idleBreath * 0.35;
+    const waistY = -0.45 + idleBreath * 0.55;
+    const shY = -0.62 + idleBreath * 0.85;
+    const neckTopY = -0.76 + idleBreath;
+
+    // 1. Back arm (slim curved Bezier silhouette flowing smoothly outward from rounded shoulder)
+    const bHandX = -0.23 - runSwing * 0.14;
+    const bHandY = p.onGround ? -0.32 - Math.abs(runSwing) * 0.04 : -0.46;
+    const bElbX = -0.175 - runSwing * 0.06;
+    const bElbY = (shY + bHandY) * 0.48;
+    ctx.fillStyle = backLimb;
+    ctx.beginPath();
+    ctx.moveTo(-0.075, shY + 0.02);
+    ctx.quadraticCurveTo(bElbX + 0.025, bElbY, bHandX + 0.016, bHandY);
+    ctx.quadraticCurveTo(bHandX - 0.010, bHandY + 0.024, bHandX - 0.020, bHandY - 0.01);
+    ctx.quadraticCurveTo(bElbX - 0.042, bElbY, -0.125, shY + 0.02);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rimSoft;
+    ctx.lineWidth = 0.012;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-0.14 * p.dir, -0.52);
-    ctx.lineTo(-0.27 * p.dir - stride * 0.6, !p.onGround ? -0.68 : -0.34);
+    ctx.moveTo(-0.122, shY + 0.018);
+    ctx.quadraticCurveTo(bElbX - 0.040, bElbY, bHandX - 0.018, bHandY - 0.012);
     ctx.stroke();
 
-    // Legs (rounded capsules ending cleanly at y = 0)
-    ctx.strokeStyle = bodyDark;
-    ctx.lineWidth = 0.135;
+    // 2. Back leg (tapered thigh -> slim ankle -> dainty outward foot anchored at y = 0)
+    ctx.fillStyle = backLimb;
     ctx.beginPath();
-    ctx.moveTo(-0.11, -0.32);
-    ctx.lineTo(-0.13 + stride, -0.06 - liftL);
+    ctx.moveTo(-0.01, hipY);
+    ctx.quadraticCurveTo(-0.048 - runSwing * 0.05, hipY * 0.45, bFootX + 0.016, bFootY - 0.035);
+    ctx.quadraticCurveTo(bFootX + 0.016, bFootY - 0.008, bFootX - 0.036, bFootY);
+    ctx.quadraticCurveTo(bFootX - 0.048, bFootY - 0.008, bFootX - 0.02, bFootY - 0.03);
+    ctx.quadraticCurveTo(-0.11 - runSwing * 0.06, hipY * 0.48, -0.112, hipY - 0.03);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle back-edge rim highlight on back leg
+    ctx.strokeStyle = rimSoft;
+    ctx.lineWidth = 0.012;
+    ctx.beginPath();
+    ctx.moveTo(-0.112, hipY - 0.015);
+    ctx.quadraticCurveTo(-0.108 - runSwing * 0.055, hipY * 0.5, bFootX - 0.018, bFootY - 0.032);
     ctx.stroke();
 
-    ctx.strokeStyle = bodyMain;
+    // 3. Front leg (slightly brighter silhouette + crisp glowing front rim)
+    ctx.fillStyle = frontLimb;
     ctx.beginPath();
-    ctx.moveTo(0.11, -0.32);
-    ctx.lineTo(0.13 - stride, -0.06 - liftR);
+    ctx.moveTo(0.01, hipY);
+    ctx.quadraticCurveTo(0.048 + runSwing * 0.05, hipY * 0.45, fFootX - 0.016, fFootY - 0.035);
+    ctx.quadraticCurveTo(fFootX - 0.016, fFootY - 0.008, fFootX + 0.038, fFootY);
+    ctx.quadraticCurveTo(fFootX + 0.052, fFootY - 0.008, fFootX + 0.022, fFootY - 0.032);
+    ctx.quadraticCurveTo(0.114 + runSwing * 0.06, hipY * 0.48, 0.115, hipY - 0.03);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp glowing rim highlight along front leg
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 0.013;
+    ctx.beginPath();
+    ctx.moveTo(0.112, hipY - 0.015);
+    ctx.quadraticCurveTo(0.112 + runSwing * 0.058, hipY * 0.5, fFootX + 0.02, fFootY - 0.034);
     ctx.stroke();
 
-    // Sleek tapered torso
-    ctx.fillStyle = bodyMain;
+    // 4. Sleek continuous torso + bare neck (NO scarf, NO collar, NO clothes!)
+    ctx.save();
+    ctx.fillStyle = bodyFill;
     ctx.beginPath();
-    if (isFire) {
-      ctx.moveTo(-0.22, -0.6);
-      ctx.lineTo(0.22, -0.6);
-      ctx.quadraticCurveTo(0.24, -0.36, 0.17, -0.26);
-      ctx.lineTo(-0.17, -0.26);
-      ctx.quadraticCurveTo(-0.24, -0.36, -0.22, -0.6);
-    } else {
-      // Slightly flared water tunic silhouette
-      ctx.moveTo(-0.18, -0.6);
-      ctx.lineTo(0.18, -0.6);
-      ctx.quadraticCurveTo(0.25, -0.34, 0.23, -0.25);
-      ctx.lineTo(-0.23, -0.25);
-      ctx.quadraticCurveTo(-0.25, -0.34, -0.18, -0.6);
-    }
+    ctx.moveTo(-0.112, hipY - 0.025);
+    ctx.bezierCurveTo(-0.122, waistY + 0.02, -0.098, waistY - 0.04, -0.122, shY + 0.03);
+    ctx.quadraticCurveTo(-0.108, shY - 0.02, -0.048, shY - 0.025);
+    // Clean bare neck tapering smoothly up behind head chin
+    ctx.lineTo(-0.040, neckTopY);
+    ctx.lineTo(0.044, neckTopY);
+    ctx.lineTo(0.052, shY - 0.025);
+    ctx.quadraticCurveTo(0.112, shY - 0.02, 0.126, shY + 0.03);
+    ctx.bezierCurveTo(0.102, waistY - 0.04, 0.124, waistY + 0.02, 0.115, hipY - 0.025);
+    ctx.quadraticCurveTo(0.0, hipY - 0.052, -0.112, hipY - 0.025);
     ctx.closePath();
     ctx.fill();
 
-    // Subtle chest highlight
-    ctx.fillStyle = isFire ? "rgba(255, 209, 102, 0.28)" : "rgba(186, 230, 253, 0.3)";
-    ctx.beginPath();
-    ctx.ellipse(p.dir * 0.04, -0.45, 0.09, 0.11, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Soft ambient bounce light from glowing head clipped strictly inside bare neck & chest (zero neckline edge)
+    ctx.clip();
+    ctx.drawImage(
+      isFire ? this.fireGlowSprite : this.waterGlowSprite,
+      -0.16,
+      neckTopY - 0.14,
+      0.34,
+      0.36
+    );
+    ctx.restore();
 
-    // Front arm
-    ctx.strokeStyle = headMain;
-    ctx.lineWidth = 0.11;
+    // Subtle rim highlight along shoulders only (arm carries the crisp outer edge cleanly)
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 0.014;
     ctx.beginPath();
-    ctx.moveTo(0.14 * p.dir, -0.52);
-    ctx.lineTo(0.28 * p.dir + stride * 0.6, !p.onGround ? -0.72 : -0.34);
+    ctx.moveTo(0.048, shY - 0.024);
+    ctx.quadraticCurveTo(0.112, shY - 0.02, 0.125, shY + 0.022);
     ctx.stroke();
 
-    // Animated elemental hair / crest behind & atop head
-    const sway = Math.sin(timeSec * 10 + (isFire ? 0 : 1.7)) * 0.065 - p.vx * 0.014;
-    if (isFire) {
-      // Outer crimson-orange 3-tongue flame crest
-      ctx.fillStyle = "#ff5a1f";
-      ctx.beginPath();
-      ctx.moveTo(-0.28, -0.84);
-      ctx.quadraticCurveTo(-0.32 + sway, -1.24, -0.12 + sway * 0.8, -1.16);
-      ctx.quadraticCurveTo(0.0 + sway * 1.2, -1.44, 0.12 + sway * 0.7, -1.15);
-      ctx.quadraticCurveTo(0.32 + sway * 0.6, -1.24, 0.28, -0.84);
-      ctx.closePath();
-      ctx.fill();
-
-      // Inner bright golden flame tongue
-      ctx.fillStyle = accentHi;
-      ctx.beginPath();
-      ctx.moveTo(-0.15, -0.9);
-      ctx.quadraticCurveTo(-0.04 + sway, -1.28, 0.03 + sway, -1.22);
-      ctx.quadraticCurveTo(0.14 + sway * 0.7, -1.12, 0.15, -0.9);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      // Flowing water-droplet crest + side wave ponytail
-      ctx.fillStyle = "#0ea5e9";
-      ctx.beginPath();
-      ctx.moveTo(-0.28, -0.84);
-      ctx.quadraticCurveTo(-0.24 + sway * 0.6, -1.2, -0.02 + sway, -1.36);
-      ctx.quadraticCurveTo(0.24 + sway * 0.5, -1.18, 0.28, -0.84);
-      ctx.closePath();
-      ctx.fill();
-
-      // Trailing water droplet ponytail
-      const tailX = -p.dir * 0.34 + sway * 0.8;
-      ctx.beginPath();
-      ctx.moveTo(-p.dir * 0.2, -0.86);
-      ctx.quadraticCurveTo(tailX * 1.25, -0.96, tailX, -0.66);
-      ctx.quadraticCurveTo(-p.dir * 0.22, -0.7, -p.dir * 0.18, -0.82);
-      ctx.fill();
-
-      // Glossy aqua sheen
-      ctx.fillStyle = accentHi;
-      ctx.beginPath();
-      ctx.ellipse(-0.04 + sway * 0.4, -1.12, 0.06, 0.11, -0.25, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Head
-    ctx.fillStyle = headMain;
+    ctx.strokeStyle = rimSoft;
+    ctx.lineWidth = 0.012;
     ctx.beginPath();
-    ctx.arc(0, -0.82, 0.29, 0, Math.PI * 2);
+    ctx.moveTo(-0.046, shY - 0.024);
+    ctx.quadraticCurveTo(-0.108, shY - 0.02, -0.122, shY + 0.022);
+    ctx.stroke();
+
+    // 5. Front arm (graceful slim tapered Bezier limb flowing smoothly outward + crisp glowing rim)
+    const fHandX = 0.235 + runSwing * 0.15;
+    const fHandY = p.onGround ? -0.31 - Math.abs(runSwing) * 0.05 : -0.49;
+    const fElbX = 0.18 + runSwing * 0.06;
+    const fElbY = (shY + fHandY) * 0.48;
+    ctx.fillStyle = frontLimb;
+    ctx.beginPath();
+    ctx.moveTo(0.075, shY + 0.018);
+    ctx.quadraticCurveTo(fElbX - 0.025, fElbY, fHandX - 0.016, fHandY);
+    ctx.quadraticCurveTo(fHandX + 0.010, fHandY + 0.024, fHandX + 0.020, fHandY - 0.01);
+    ctx.quadraticCurveTo(fElbX + 0.044, fElbY, 0.125, shY + 0.02);
+    ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(0.122, shY + 0.018);
+    ctx.quadraticCurveTo(fElbX + 0.042, fElbY, fHandX + 0.018, fHandY - 0.012);
+    ctx.stroke();
 
-    // Expressive eyes (looking in movement direction)
-    const ex = p.dir * 0.075;
-    const ey = -0.83;
-    if (!p.blinking) {
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.ellipse(-0.095 + ex, ey, 0.072, 0.088, 0, 0, Math.PI * 2);
-      ctx.ellipse(0.095 + ex, ey, 0.072, 0.088, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // 6. Head transform (sits seamlessly atop bare neck, subtle breathing + lean)
+    const headAnchorY = -0.71 + idleBreath;
+    const headScale = 0.85;
+    const headTilt = Math.max(-0.07, Math.min(0.07, p.vx * dir * 0.012)) + Math.sin(timeSec * 2.2 + (isFire ? 0 : 1.5)) * 0.018;
 
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.arc(-0.08 + ex + p.dir * 0.02, ey + 0.005, 0.04, 0, Math.PI * 2);
-      ctx.arc(0.11 + ex + p.dir * 0.02, ey + 0.005, 0.04, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.save();
+    ctx.translate(0, headAnchorY);
+    ctx.rotate(headTilt);
+    ctx.scale(headScale, headScale);
 
-      // Tiny specular eye glint
-      ctx.fillStyle = "#ffffff";
+    // Lightweight animated secondary elemental motion (zero gradients/blur)
+    if (isFire) {
+      // Gentle swaying warm flame-tip sheen tucked smoothly behind the silky S-curve tip
+      const fSway = Math.sin(timeSec * 5.0) * 0.032 - p.vx * dir * 0.010;
+      ctx.fillStyle = "rgba(218, 56, 52, 0.42)";
       ctx.beginPath();
-      ctx.arc(-0.095 + ex + p.dir * 0.02, ey - 0.02, 0.016, 0, Math.PI * 2);
-      ctx.arc(0.095 + ex + p.dir * 0.02, ey - 0.02, 0.016, 0, Math.PI * 2);
+      ctx.moveTo(-0.07, -0.66);
+      ctx.quadraticCurveTo(-0.15 + fSway * 0.5, -0.88, -0.21 + fSway, -1.03);
+      ctx.quadraticCurveTo(-0.22 + fSway * 0.45, -0.84, -0.25, -0.62);
+      ctx.closePath();
       ctx.fill();
     } else {
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 0.045;
+      // Dreamy translucent aqua vapor ribbon flowing smoothly out of the droplet back in an S-wave
+      const w1 = Math.sin(timeSec * 4.0) * 0.048;
+      const w2 = Math.sin(timeSec * 4.0 - 1.4) * 0.068;
+      const vxDrag = Math.min(0.26, Math.max(-0.10, p.vx * dir * 0.032));
+      ctx.fillStyle = "rgba(74, 212, 248, 0.36)";
       ctx.beginPath();
-      ctx.moveTo(-0.15 + ex, ey);
-      ctx.lineTo(-0.04 + ex, ey);
-      ctx.moveTo(0.04 + ex, ey);
-      ctx.lineTo(0.15 + ex, ey);
+      ctx.moveTo(-0.20, -0.37);
+      ctx.bezierCurveTo(-0.46 - vxDrag * 0.25, -0.44 + w1, -0.62 - vxDrag * 0.55, -0.14 + w2, -0.90 - vxDrag, -0.32 + w1 * 0.7);
+      ctx.bezierCurveTo(-0.68 - vxDrag * 0.5, -0.06 + w2, -0.48 - vxDrag * 0.25, -0.30 + w1, -0.22, -0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(182, 246, 255, 0.38)";
+      ctx.lineWidth = 0.015;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-0.30, -0.33);
+      ctx.bezierCurveTo(-0.50 - vxDrag * 0.25, -0.39 + w1, -0.64 - vxDrag * 0.55, -0.11 + w2, -0.86 - vxDrag * 0.9, -0.28 + w1 * 0.65);
       ctx.stroke();
     }
 
+    // Pre-baked elemental head sprite (192x240, origin at 96,184, s=150 -> mapped directly to chin 0,0)
+    ctx.drawImage(
+      isFire ? this.fireHeadSprite : this.waterHeadSprite,
+      -0.64,
+      -1.2267,
+      1.28,
+      1.6
+    );
+
+    // Expressive glowing oval dot eyes (soft outer halo + crisp bright core, zero shadowBlur)
+    const eyeY = -0.19;
+    const eyeBackX = -0.06;
+    const eyeFrontX = 0.165;
+    if (!p.blinking) {
+      // Soft ambient glow halo
+      ctx.fillStyle = isFire ? "rgba(255, 246, 178, 0.44)" : "rgba(176, 244, 255, 0.46)";
+      ctx.beginPath();
+      ctx.ellipse(eyeBackX, eyeY, 0.056, 0.079, 0, 0, Math.PI * 2);
+      ctx.ellipse(eyeFrontX, eyeY, 0.056, 0.079, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Luminous core oval
+      ctx.fillStyle = isFire ? "#fffce6" : "#f4feff";
+      ctx.beginPath();
+      ctx.ellipse(eyeBackX, eyeY, 0.036, 0.055, 0, 0, Math.PI * 2);
+      ctx.ellipse(eyeFrontX, eyeY, 0.036, 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = isFire ? "#fff8d6" : "#e8fdff";
+      ctx.lineWidth = 0.026;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(eyeBackX - 0.042, eyeY + 0.005);
+      ctx.quadraticCurveTo(eyeBackX, eyeY + 0.022, eyeBackX + 0.042, eyeY + 0.005);
+      ctx.moveTo(eyeFrontX - 0.042, eyeY + 0.005);
+      ctx.quadraticCurveTo(eyeFrontX, eyeY + 0.022, eyeFrontX + 0.042, eyeY + 0.005);
+      ctx.stroke();
+    }
+
+    ctx.restore();
     ctx.restore();
   }
 
