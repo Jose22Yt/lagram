@@ -20,7 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import org.telegram.messenger.utils.RenderNodeEffects;
+import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.messenger.LagramThermalController;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
@@ -580,16 +580,16 @@ public class GlassCaptureSourceCanvas {
             if (this.frostedGlassDownsample != frostedGlassDownsample) {
                 this.frostedGlassDownsample = frostedGlassDownsample;
                 frostedGlassRadius = blurRadiusForDownsample(
-                        dpf2(28f), frostedGlassDownsample);
+                        DownscaleScrollableNoiseSuppressor.concaveRadiusPx(), frostedGlassDownsample);
                 if (frostedGlassRadius > 0f) {
                     final RenderEffect frostedBlur = RenderEffect.createBlurEffect(
                             frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP);
                     renderNodeGlassFrosted.setRenderEffect(RenderEffect.createChainEffect(
-                            RenderNodeEffects.getIosMaterialSaturationRenderEffect(),
+                            DownscaleScrollableNoiseSuppressor.concaveSaturation(),
                             frostedBlur));
                     renderNodeFrostedFiltered.setRenderEffect(frostedBlur);
                 } else {
-                    renderNodeGlassFrosted.setRenderEffect(RenderNodeEffects.getIosMaterialSaturationRenderEffect());
+                    renderNodeGlassFrosted.setRenderEffect(DownscaleScrollableNoiseSuppressor.concaveSaturation());
                     renderNodeFrostedFiltered.setRenderEffect(null);
                 }
             }

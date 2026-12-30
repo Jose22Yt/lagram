@@ -1017,6 +1017,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
     }
 
+    // Only accept a shared filtered capture. Raw wallpaper/bitmap sources may expose text.
+    private boolean hasFrostedCapture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !getGlassSettings().isBlurEnabled) return false;
+        GlassSource capture = unwrap(frostedSource);
+        return capture instanceof GlassSourceRenderNode
+                && ((GlassSourceRenderNode) capture).hasFrostedBackdrop();
+    }
+
     private boolean usesReferenceGlass() {
         if (!labEnabled() || boundProps.body.isEmpty()) {
             return false;
@@ -1145,7 +1153,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return false;
         }
         if (usesReferenceGlass()) {
-            return false;
+            // GlassEngine uses this flag to include visible controls in the capture region.
+            return hasFrostedCapture();
         }
         return resolveImpl() == renderNodeImpl && renderNodeImpl != null;
     }
@@ -1179,7 +1188,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             }
             return;
         }
-        if (!usesReferenceGlass() && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
+        if (usesReferenceGlass() && hasFrostedCapture()) {
+            // Rebind when the engine moves or replaces the shared capture tiles.
+            invalidateSelf();
+        } else if (!usesReferenceGlass() && resolveImpl() == renderNodeImpl && renderNodeImpl != null) {
             final boolean restoreLabBg = labEnabled() && backgroundColor == Color.TRANSPARENT && Color.alpha(labFallbackBackgroundColor) > 0;
             if (restoreLabBg) {
                 backgroundColor = labFallbackBackgroundColor;
@@ -1300,12 +1312,17 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return;
         }
 
-        // Cóncavo is opaque. Avoid backdrop capture, fallback sampling and double clipping.
+        // Cóncavo uses no outer shadow or liquid refraction.
         if (usesReferenceGlass()) {
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
             referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);
             boolean night = labTheme != null ? labTheme.isDark() : labDark;
-            referenceGlass.drawMatte(canvas, boundProps.boundsWithPadding, dpf2(1), night, getAlpha());
+            if (canvas.isHardwareAccelerated() && hasFrostedCapture()) {
+                referenceGlass.drawFrosted(canvas, boundProps.boundsWithPadding, dpf2(1), night,
+                        getAlpha(), frostedSource, getSourceOffsetX(), getSourceOffsetY());
+            } else {
+                referenceGlass.drawMatte(canvas, boundProps.boundsWithPadding, dpf2(1), night, getAlpha());
+            }
             return;
         }
 

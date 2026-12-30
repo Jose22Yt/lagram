@@ -76,7 +76,7 @@ public class LagramTelegramGlassTest {
         }
     }
 
-    private BlurredBackgroundDrawable drawable(GlassSourceColor glass, GlassSourceColor frost, GlassSourceColor plain) {
+    private BlurredBackgroundDrawable drawable(GlassSourceColor glass, org.telegram.utils.glass.source.GlassSource frost, GlassSourceColor plain) {
         BlurredBackgroundDrawable drawable = new BlurredBackgroundDrawable(glass, frost, plain);
         drawable.setHasPadding(false);
         drawable.setRadius(60);
@@ -307,7 +307,22 @@ public class LagramTelegramGlassTest {
         }
     }
 
-    @Test public void concaveSearchPillIgnoresContentBehindIt() {
+    @Test public void concavePillRequestsSharedCaptureAtFixedSigma() {
+        GlassSourceColor flat = new GlassSourceColor();
+        org.telegram.utils.glass.source.GlassSourceRenderNode frost =
+                new org.telegram.utils.glass.source.GlassSourceRenderNode(flat);
+        frost.setScrollableNoiseSuppressor(new DownscaleScrollableNoiseSuppressor(),
+                DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
+        BlurredBackgroundDrawable pill = drawable(flat, frost, flat);
+        pill.setGlassSettings(new GlassSettings(true, false));
+        assertTrue(pill.shouldHaveDisplayList());
+        assertEquals(108f, DownscaleScrollableNoiseSuppressor.convertRadiusToSigma(
+                DownscaleScrollableNoiseSuppressor.concaveRadiusPx()), .001f);
+        pill.setGlassSettings(new GlassSettings(false, false));
+        assertFalse(pill.shouldHaveDisplayList());
+    }
+
+    @Test public void concaveSearchPillWithFlatSourceStaysOpaque() {
         GlassSourceColor frost = new GlassSourceColor();
         frost.setColor(Color.GREEN);
         boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;

@@ -33,31 +33,25 @@ public class DownscaleScrollableNoiseSuppressor {
     private int k;
     private int lastBlurTuningVersion = -1;
     private int lastAppliedLiquidWarp = -1;
-    private int lastAppliedBlurWarp = -1;
-    private int lastAppliedBlurTwist = -1;
-    private int lastThermalBlurScale = -1;
-    private int cachedBlurSatPercent = 100;
-    private RenderEffect cachedBlurSatEffect;
-
-    private RenderEffect getBlurSaturationEffect() {
-        final int satPercent = org.telegram.messenger.LagramConfig.glassSpatialTwist;
-        if (satPercent == 100) {
-            cachedBlurSatPercent = 100;
-            cachedBlurSatEffect = null;
-            return null;
-        }
-        if (cachedBlurSatEffect == null || cachedBlurSatPercent != satPercent) {
-            cachedBlurSatPercent = satPercent;
-            final ColorMatrix cm = new ColorMatrix();
-            cm.setSaturation(Math.max(0f, Math.min(2f, satPercent / 100f)));
-            cachedBlurSatEffect = RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm));
-        }
-        return cachedBlurSatEffect;
+    // CSS blur() specifies sigma in logical pixels. Android takes a physical radius.
+    public static float concaveRadiusPx() {
+        return convertSigmaToRadius(dpf2(36f));
     }
 
-    private float getBlurRadiusPx() {
-        final float pct = Math.max(0f, Math.min(200f, org.telegram.messenger.LagramConfig.glassSpatialCoreWarp));
-        return pct <= 0.5f ? 0f : dpf2(18f * (pct / 100f));
+    private int lastThermalBlurScale = -1;
+
+    private static class Frost {
+        static final RenderEffect SATURATION = createSaturation();
+
+        private static RenderEffect createSaturation() {
+            ColorMatrix matrix = new ColorMatrix();
+            matrix.setSaturation(1.45f);
+            return RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix));
+        }
+    }
+
+    public static RenderEffect concaveSaturation() {
+        return Frost.SATURATION;
     }
 
     private float getLiquidGlassBlurRadiusPx() {
@@ -81,13 +75,8 @@ public class DownscaleScrollableNoiseSuppressor {
             }
             lastAppliedLiquidWarp = warp;
         } else {
-            final int warp = org.telegram.messenger.LagramConfig.glassSpatialCoreWarp;
-            final int twist = org.telegram.messenger.LagramConfig.glassSpatialTwist;
-            if (!scaleChanged && lastAppliedBlurWarp == warp && lastAppliedBlurTwist == twist) {
-                return;
-            }
-            lastAppliedBlurWarp = warp;
-            lastAppliedBlurTwist = twist;
+            // Optical tuning preferences must never change the fixed frosted surface.
+            if (!scaleChanged) return;
             lastThermalBlurScale = thermalScale;
         }
         for (int a = 0; a < rectRenderNodes.size(); a++) {
@@ -131,8 +120,6 @@ public class DownscaleScrollableNoiseSuppressor {
         rectRenderNodesCount = 0;
         lastBlurTuningVersion = -1;
         lastAppliedLiquidWarp = -1;
-        lastAppliedBlurWarp = -1;
-        lastAppliedBlurTwist = -1;
         lastThermalBlurScale = -1;
         lastHash = 0;
         hasLostDisplayLists = true;
@@ -655,8 +642,8 @@ public class DownscaleScrollableNoiseSuppressor {
             if (renderNodesForBlur == null) {
                 return;
             }
-            final float radiusPx = getBlurRadiusPx();
-            final RenderEffect satEffect = getBlurSaturationEffect();
+            final float radiusPx = concaveRadiusPx();
+            final RenderEffect satEffect = concaveSaturation();
             if (simpleMode) {
                 renderNodesForBlur.setPrimaryEffectBlur(radiusPx, satEffect);
             } else {

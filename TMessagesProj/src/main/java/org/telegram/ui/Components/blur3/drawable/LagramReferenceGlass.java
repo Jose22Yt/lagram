@@ -29,7 +29,8 @@ public final class LagramReferenceGlass {
     private float cardRadius;
     private float preparedCardRadius = -1f;
     private int preparedTintColor;
-    private boolean preparedActive;
+    private boolean preparedActive, preparedFrost;
+    private final Path backdropClip = new Path();
 
     private static final ThreadLocal<float[]> HSV_TMP = ThreadLocal.withInitial(() -> new float[3]);
 
@@ -80,7 +81,7 @@ public final class LagramReferenceGlass {
                           boolean active, boolean useAccent) {
         if (box.isEmpty() || alpha <= 0) return;
         final int tint = useAccent ? resolveThemeAccentColor(night) : 0;
-        prepare(box, density, night, tint, active);
+        prepare(box, density, night, tint, active, false);
         int save = canvas.save();
         canvas.translate(box.left, box.top);
         // The matte already includes antialiased coverage. Clipping it again squares
@@ -88,6 +89,24 @@ public final class LagramReferenceGlass {
         skin.setAlpha(alpha);
         canvas.drawBitmap(matte, null, rect, skin);
         skin.setAlpha(255);
+        canvas.restoreToCount(save);
+    }
+
+    // Only the shared, already blurred capture is allowed behind this skin.
+    void drawFrosted(Canvas canvas, Rect box, float density, boolean night, int alpha,
+                     org.telegram.utils.glass.source.GlassSource source, float dx, float dy) {
+        if (box.isEmpty() || alpha <= 0) return;
+        prepare(box, density, night, 0, false, true);
+        int save = canvas.save();
+        canvas.translate(box.left, box.top);
+        if (alpha < 255) canvas.saveLayerAlpha(rect, alpha);
+        canvas.save();
+        canvas.clipPath(backdropClip);
+        float left = box.left + dx, top = box.top + dy;
+        canvas.translate(-left, -top);
+        source.draw(canvas, left, top, left + w, top + h);
+        canvas.restore();
+        canvas.drawBitmap(matte, null, rect, skin);
         canvas.restoreToCount(save);
     }
 
@@ -110,7 +129,7 @@ public final class LagramReferenceGlass {
     }
 
     private static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
-                             double cap, int tint, boolean active, double unit, boolean pill) {
+                             double cap, int tint, boolean active, double unit, boolean pill, boolean frost) {
         double hw = width * .5, hh = height * .5;
         double rx = Math.min(hw, cap * (circle ? 1 : pill ? CAP_RATIO : 1.048));
         double ry = Math.min(cap, rx);
@@ -123,7 +142,13 @@ public final class LagramReferenceGlass {
         double t = (y + .5) / height;
 
         double r = night ? 40 : 237, g = night ? 40 : 241, b = night ? 41 : 247;
-        if (tint != 0) {
+        double opacity = 1;
+        if (frost) {
+            r = night ? 53 : 247;
+            g = night ? 53 : 249;
+            b = night ? 55 : 253;
+            opacity = night ? .65 : .68;
+        } else if (tint != 0) {
             double gain = night ? .78 : .86;
             r = Color.red(tint) * gain;
             g = Color.green(tint) * gain;
@@ -139,6 +164,11 @@ public final class LagramReferenceGlass {
         double wash = t < stop ? (1 - t / stop) * (night ? 4. / 255 : 38. / 255)
                 : (t - stop) / (1 - stop) * (night ? 13. / 255 : 5. / 255);
         int base = t < stop ? 0xffffff : night ? 0x080808 : 0x182b42;
+        // Source-over composition keeps the bevel strength independent of the veil.
+        if (frost) {
+            opacity += (1 - opacity) * wash;
+            wash /= opacity;
+        }
         r += ((base >> 16) - r) * wash;
         g += (((base >> 8) & 255) - g) * wash;
         b += ((base & 255) - b) * wash;
@@ -163,21 +193,27 @@ public final class LagramReferenceGlass {
                 ink = night ? 0 : edge;
             }
             double keep = 1 - mask * (white + ink);
+            if (frost) {
+                double combined = keep * opacity + (1 - keep);
+                keep *= opacity / combined;
+                mask /= combined;
+                opacity = combined;
+            }
             r = r * keep + mask * (255 * white + (night ? 0 : 35 * ink));
             g = g * keep + mask * (255 * white + (night ? 0 : 49 * ink));
             b = b * keep + mask * (255 * white + (night ? 0 : 68 * ink));
         }
-        // Only silhouette coverage and explicit control animations affect opacity.
-        return Color.argb(byteValue(255 * coverage), byteValue(r), byteValue(g), byteValue(b));
+        // Coverage is applied once to the composed skin.
+        return Color.argb(byteValue(255 * coverage * opacity), byteValue(r), byteValue(g), byteValue(b));
     }
 
     private static int byteValue(double v) {
         return Math.max(0, Math.min(255, (int) Math.round(v)));
     }
 
-    private void prepare(Rect bounds, float scale, boolean night, int tintColor, boolean active) {
+    private void prepare(Rect bounds, float scale, boolean night, int tintColor, boolean active, boolean frost) {
         if (w == bounds.width() && h == bounds.height() && dark == night && density == scale
-                && preparedCardRadius == cardRadius && preparedTintColor == tintColor && preparedActive == active) {
+                && preparedCardRadius == cardRadius && preparedTintColor == tintColor && preparedActive == active && preparedFrost == frost) {
             return;
         }
         w = bounds.width();
@@ -187,6 +223,7 @@ public final class LagramReferenceGlass {
         preparedCardRadius = cardRadius;
         preparedTintColor = tintColor;
         preparedActive = active;
+        preparedFrost = frost;
 
         boolean capsule = w >= h - scale && (cardRadius > 0 ? cardRadius >= h * .5f - 1f : h <= 68f * scale);
         boolean circle = Math.abs(w - h) <= scale * 2 / 1.5f && (cardRadius == 0 || capsule);
@@ -194,6 +231,12 @@ public final class LagramReferenceGlass {
         // Keep space for the text when a pin and the player share a tall panel.
         float limit = pill ? h * .5f : cardRadius > 0 ? cardRadius : 26f * scale;
         rect.set(0, 0, w, h);
+        if (frost) {
+            backdropClip.rewind();
+            float ry = Math.min(Math.min(w, h) * .5f, limit);
+            float rx = Math.min(w * .5f, ry * (circle ? 1f : pill ? CAP_RATIO : 1.048f));
+            backdropClip.addRoundRect(rect, rx, ry, Path.Direction.CW);
+        }
         // Cap the texture size for expanded multiline fields and menus.
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
         int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
@@ -210,7 +253,7 @@ public final class LagramReferenceGlass {
             // Only the interior, beyond all three inset layers, can be copied.
             boolean flat = Math.min(y + .5, th - y - .5) >= 9 * unit;
             for (int x = 0; x <= (tw - 1) / 2; x++) {
-                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, unit, pill);
+                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, unit, pill, frost);
                 colors[row * tw + x] = colors[(row + 1) * tw - 1 - x] = color;
                 if (flat && x == shoulder && tw > 2 * shoulder + 1) {
                     java.util.Arrays.fill(colors, row * tw + x, (row + 1) * tw - shoulder, color);

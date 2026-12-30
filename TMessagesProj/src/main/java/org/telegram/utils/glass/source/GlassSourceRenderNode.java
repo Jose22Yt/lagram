@@ -51,6 +51,15 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
 
     private DownscaleScrollableNoiseSuppressor scrollableNoiseSuppressor;
     private int scrollableNoiseSuppressorIndex;
+    private boolean frostedCanvas;
+
+    @RequiresApi(api = Build.VERSION_CODES.S)
+    public boolean hasFrostedBackdrop() {
+        if (glassCaptureSourceCanvas != null) return frostedCanvas;
+        return scrollableNoiseSuppressor != null && !scrollableNoiseSuppressor.isLiquidGlassEnabled
+                && (scrollableNoiseSuppressorIndex == DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS
+                    || scrollableNoiseSuppressorIndex == DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
+    }
     public GlassSource underSource;
 
     private GlassSource glassCaptureSourceCanvas;
@@ -93,6 +102,7 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void setGlassCaptureSourceCanvas(GlassCaptureSourceCanvas glassCaptureSourceCanvas, GlassCaptureSourceCanvas.SourceIndex sourceIndex) {
         final GlassSource next = glassCaptureSourceCanvas.getSource(sourceIndex);
+        frostedCanvas = sourceIndex == GlassCaptureSourceCanvas.SourceIndex.FROSTED_GLASS;
         if (this.glassCaptureSourceCanvas != next) {
             this.glassCaptureSourceCanvas = next;
             structureVersion++;
