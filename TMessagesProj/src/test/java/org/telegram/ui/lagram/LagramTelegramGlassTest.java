@@ -117,10 +117,10 @@ public class LagramTelegramGlassTest {
         }
     }
 
-    @Test public void filoCapsuleAndOrbFollowTheSameMaskAtMultipleDensities() {
+    @Test public void caladoCapsuleAndOrbFollowTheSameMaskAtMultipleDensities() {
         org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass glass =
                 new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
-        for (int size : new int[]{38, 86, 115}) {
+        for (int size : new int[]{36, 40, 38, 86, 108, 115, 120}) {
             for (int width : new int[]{size, size == 115 ? 853 : size * 6}) {
                 Bitmap image = Bitmap.createBitmap(width, size, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(image);
@@ -135,6 +135,16 @@ public class LagramTelegramGlassTest {
                     if (dark) assertTrue(Color.red(image.getPixel(cx, size - 1)) > Color.red(center));
                     else assertTrue(Color.red(image.getPixel(cx, size - 1)) < Color.red(center));
                     assertTrue(Math.abs(Color.red(image.getPixel(1, cy)) - Color.red(center)) <= 2);
+                    assertEquals(dark ? 240 : 217, Color.alpha(center), 1);
+                    assertEquals(dark ? 40 : 237, Color.red(center), 2);
+                    if (width != size && size == 108) {
+                        // Calado brightens the middle of a rim and fades before the shoulders.
+                        assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(image.getPixel(size, 0)));
+                        if (dark) {
+                            assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(image.getPixel(cx, 4)));
+                            assertTrue(Color.red(image.getPixel(cx, size-1)) > Color.red(image.getPixel(cx, size-5)));
+                        }
+                    }
                     int[] pixels = new int[width * size];
                     image.getPixels(pixels, 0, width, 0, 0, width, size);
                     for (int y = 0; y < size; y++) {
@@ -150,10 +160,10 @@ public class LagramTelegramGlassTest {
                             double best = 2;
                             for (int j = 0; j <= 2000; j++) {
                                 double t = j / 2000., q = 1-t;
-                                double delta = Math.abs(Math.abs(normal) - q*q*(1+2*t) - 1.92*q*t*t);
+                                double delta = Math.abs(Math.abs(normal) - q*q*(1+2*t) - 1.80*q*t*t);
                                 if (delta < best) {
                                     best = delta;
-                                    expected = 1.16 * radius * (1 - t*t*(1+2*q) - 1.92*t*q*q);
+                                    expected = 1.16 * radius * (1 - t*t*(1+2*q) - 1.80*t*q*q);
                                 }
                             }
                             assertEquals("capsule row " + y, expected, first, 2.5);

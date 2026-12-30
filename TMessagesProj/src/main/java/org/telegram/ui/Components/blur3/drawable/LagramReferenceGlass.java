@@ -6,17 +6,12 @@ import androidx.annotation.RequiresApi;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.utils.glass.source.GlassSource;
 
-/**
- * Real PearlV4 optical crystal material for Lagram pills, round orbs, and floating popups.
- * Base surfaces (pills, orbs, dock, search, chat, player, popups) always render pure dark/light PearlV4.
- * Selected navigation tabs (active folder tab + active bottom-bar tab) apply the current theme accent
- * through the exact PearlV4 optical specular/rim pipeline without altering bevel geometry or translucency.
- */
+/** Calado 49. Legacy style keys are retained for settings and plugin compatibility. */
 public final class LagramReferenceGlass {
     private static final int BLUR = 53;
-    // Style 60: half-height vertical radius, 58% horizontal sweep. Never stretch an orb.
+    // Calado, curvature 60: half-height vertical radius, 58% horizontal sweep. Never stretch an orb.
     static final float CAP_RATIO = 1.16f;
-    private static final float HANDLE = .64f;
+    private static final float HANDLE = .60f;
 
     static void addCapsule(Path p, RectF b) {
         float r = b.height() * .5f;
@@ -48,7 +43,7 @@ public final class LagramReferenceGlass {
         double t=(lo+hi)*.5, q=1-t;
         return Math.sqrt(1-v*v) / (q*(3*t*t*HANDLE+q*(3*t+q)));
     }
-    static final float RIM_DP = .72f;
+    static final float RIM_DP = .85f;
 
     static float radiusX(float width, float radius) {
         return Math.min(width * .5f, radius * CAP_RATIO);
@@ -78,14 +73,14 @@ public final class LagramReferenceGlass {
 
     private static final ThreadLocal<float[]> HSV_TMP = ThreadLocal.withInitial(() -> new float[3]);
 
-    /** Base PearlV4 surfaces are always pure neutral dark/light crystal (0 = no tint). */
+    /** Base Calado surfaces are always pure neutral dark/light crystal (0 = no tint). */
     public static int resolveThemeTintColor(boolean night) {
         return 0;
     }
 
     /**
      * Resolves the current theme's accent color for selected tabs (active folder + active bottom-bar tab).
-     * Returns 0 on pure grayscale/neutral accents so they fall back to pure neutral PearlV4.
+     * Returns 0 on pure grayscale/neutral accents so they fall back to pure neutral Calado.
      */
     public static int resolveThemeAccentColor(boolean night) {
         try {
@@ -102,7 +97,7 @@ public final class LagramReferenceGlass {
         }
     }
 
-    /** High-contrast ink color (white vs dark slate) for labels/icons on top of an accent-tinted PearlV4 tab. */
+    /** High-contrast ink color (white vs dark slate) for labels/icons on top of an accent-tinted Calado tab. */
     public static int resolveAccentInkColor(boolean night) {
         final int accent = resolveThemeAccentColor(night);
         if (accent == 0) {
@@ -158,126 +153,67 @@ public final class LagramReferenceGlass {
         return pixel(x, y, width, height, night, circle, height * .5, 0, false, RIM_DP, circle ? 1 : rowScale(y,height));
     }
 
-    private static double gaussian(double x) {
-        return Math.exp(-x * x);
+    // Smooth approximation to a blurred inset edge, in density-independent units.
+    private static double inset(double depth, double offset, double blur) {
+        double f = Math.max(0, Math.min(1, .5 + (offset - .24 * blur - depth) / (1.8 * blur)));
+        return f * f * (3 - 2 * f);
     }
 
     private static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
-                             double cap, int tintColor, boolean active, double rimWidth, double xScale) {
+                             double cap, int tint, boolean active, double rimWidth, double xScale) {
         double hw = width * .5, hh = height * .5;
         double rx = Math.min(hw, cap * (circle ? 1 : rimWidth > 0 ? CAP_RATIO : 1.048));
         double ry = Math.min(cap, rx);
         double px = x + .5 - hw, py = y + .5 - hh;
         double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx) * xScale;
         double dy = Math.max(0, Math.abs(py) - (hh - ry));
-        double distance = Math.sqrt(dx * dx + dy * dy);
-        double coverage = Math.min(1, .5 + (ry - distance));
-        if (coverage <= 0) return 0;
-        double depth = Math.max(0, ry - distance) * (62.5 / ry);
-        double t = (py + hh) / height;
-        double top = py < 0 ? dy / Math.max(distance, .01) : 0;
-        double bias = 1 - .37 * (px * (1 / Math.max(hw, 1)));
-
-        final boolean hasTint = tintColor != 0;
-        final double tR = hasTint ? Color.red(tintColor) : 0;
-        final double tG = hasTint ? Color.green(tintColor) : 0;
-        final double tB = hasTint ? Color.blue(tintColor) : 0;
-
-        if (rimWidth > 0) {
-            // Match the vertical mask on the inset stroke. The side walls fade to zero.
-            double pole = Math.max(0, (Math.abs(py) / hh - .16) / .84);
-            double inset = Math.max(0, ry - distance);
-            double edge = 0;
-            if (pole > 0 && inset < 5 * rimWidth) {
-                double line = Math.max(0, Math.min(1, rimWidth + .5 - inset));
-                double soft = gaussian(inset / (2.1 * rimWidth));
-                double opacity = night ? (py < 0 ? .19 : .23) : (py < 0 ? .94 : .18);
-                edge = pole * pole * (opacity * line + (1 - line) * .054 * soft);
-            }
-            // Retain the existing PearlV4 body, blur transmission and selected theme tint.
-            double level = night ? (active ? 94 : 82) - 12*t - 3*t*t : 248 - 6*t - 2*t*t;
-            double tintScale = night ? .78 * (92 - 12*t - 3*t*t) / 92 : .86 * level / 248;
-            double alpha = night ? (hasTint ? .68 : active ? .70 : .625) + .075*t
-                    : hasTint ? .78 + .04*t : .66 + .05*t;
-            double base = night ? alpha + .12 * (1 - alpha) : alpha;
-            double out = base + edge * (1 - base);
-            double weight = alpha * (1 - edge) / out;
-            double gleam = edge / out;
-            boolean shade = !night && py >= 0;
-            return Color.argb(byteValue(255 * coverage * out),
-                    byteValue((hasTint ? tR*tintScale : night ? level : level-.8) * weight + (shade ? 43 : 255)*gleam),
-                    byteValue((hasTint ? tG*tintScale : level) * weight + (shade ? 53 : 255)*gleam),
-                    byteValue((hasTint ? tB*tintScale : level+(night ? 1.3 : 1.5)) * weight + (shade ? 70 : 255)*gleam));
+        double depth = ry - Math.sqrt(dx * dx + dy * dy);
+        if (depth <= -.5) return 0;
+        double coverage = Math.min(1, .5 + depth);
+        double t = (y + .5) / height;
+        double alpha = night ? .94 : .85;
+        double r = night ? 40 : 237, g = night ? 40 : 241, b = night ? 41 : 247;
+        if (tint != 0) {
+            double gain = night ? .78 : .86;
+            r = Color.red(tint) * gain;
+            g = Color.green(tint) * gain;
+            b = Color.blue(tint) * gain;
+        } else if (active) {
+            r += night ? 12 : -12;
+            g += night ? 12 : -12;
+            b += night ? 12 : -12;
         }
-
-        if (night) {
-            double spec = 0, rim = 0, innerGauss = 0;
-            if (depth <= 22) {
-                spec = top * top * bias * (.73 * gaussian(depth / 2.35) + .27 * gaussian(depth / 9.4));
-                rim = gaussian(depth / 1.8) * (1 - top);
-                innerGauss = gaussian(depth / 9) * (1 - top);
-            }
-            double specAdd = 76 * spec;
-            double rimAdd = 11 * rim - 5 * innerGauss;
-
-            if (!hasTint) {
-                // 100% unmodified authentic dark PearlV4 for all base pills, orbs, dock, chat, player & popups
-                double level = (active ? 94 : 82) - 12 * t - 3 * t * t;
-                double alpha = (active ? .70 : .625) + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
-                double out = alpha + .12 * (1 - alpha);
-                double scale = alpha / out;
-                double total = level + specAdd + rimAdd;
-                int gray = byteValue(total * scale);
-                return Color.argb(byteValue(255 * coverage * out), gray, gray, byteValue((total + 1.3) * scale));
-            }
-
-            // Selected tab vivid accent crystal with exact PearlV4 optics (zero channel clipping)
-            double vCurve = (92 - 12 * t - 3 * t * t) / 92.0;
-            double bodyR = tR * 0.78 * vCurve;
-            double bodyG = tG * 0.78 * vCurve;
-            double bodyB = tB * 0.78 * vCurve;
-            double alpha = .68 + .155 * Math.min(1, spec) + .075 * t + .05 * rim;
-            double out = alpha + .12 * (1 - alpha);
-            double scale = alpha / out;
-            return Color.argb(
-                    byteValue(255 * coverage * out),
-                    byteValue((bodyR + specAdd + rimAdd) * scale),
-                    byteValue((bodyG + specAdd + rimAdd) * scale),
-                    byteValue((bodyB + specAdd + rimAdd) * scale)
-            );
+        // Subtle body gradient from the reference. Only the bevel varies across a row.
+        double wash = t < .34 ? (1 - t / .34) * (night ? 4. / 255 : .2)
+                : (t - .34) / .66 * (night ? 13. / 255 : 5. / 255);
+        int base = t < .34 ? 0xffffff : night ? 0x080808 : 0x0f172a;
+        r += ((base >> 16) - r) * wash;
+        g += (((base >> 8) & 255) - g) * wash;
+        b += ((base & 255) - b) * wash;
+        double unit = Math.abs(rimWidth) / RIM_DP;
+        if (depth < 7 * unit && Math.abs(py) > .16 * hh) {
+            // "wide" mask: 68% by 42%, strength 1 at the pole and .8 at 35%.
+            double mx = px / (.68 * width), my = (hh - Math.abs(py)) / (.42 * height);
+            double m = Math.sqrt(mx * mx + my * my);
+            double mask = m < .35 ? 1 - .2 * m / .35 : Math.max(0, .8 * (1 - m) / .65);
+            // Composite the three hollow inset layers back to front, then mask once.
+            double z = Math.max(0, depth) / unit;
+            boolean lower = py > 0;
+            double high = inset(z, .85, 1) * (night ? .32 : lower ? .1472 : .78476);
+            double cut = inset(z, 1.7, 1.8) * (night ? .22 : .0814) * (1 - high);
+            double soft = inset(z, 3, 6) * (night ? .09 : lower ? .0414 : .35079)
+                    * (1 - high - cut);
+            double ink = night ? 0 : cut + (lower ? high + soft : 0);
+            double white = night || !lower ? high + soft : 0;
+            double amount = mask * (high + cut + soft);
+            double out = alpha + amount * (1 - alpha);
+            double keep = alpha * (1 - amount);
+            r = (r * keep + mask * (255 * white + 35 * ink)) / out;
+            g = (g * keep + mask * (255 * white + 49 * ink)) / out;
+            b = (b * keep + mask * (255 * white + 68 * ink)) / out;
+            alpha = out;
         }
-
-        double spec = 0, edge = 0, innerGauss = 0;
-        if (depth <= 22) {
-            spec = top * top * bias * (.72 * gaussian((depth - 3.2) / 3.2) + .28 * gaussian((depth - 6) / 11));
-            edge = gaussian(depth / 1.5);
-            innerGauss = gaussian((depth - 2) / 9.5) * (1 - top);
-        }
-        double rimMod = -6 * innerGauss - 20 * edge * (.62 + .38 * (1 - top));
-
-        if (!hasTint) {
-            // 100% unmodified authentic light PearlV4
-            double level = 248 - 6 * t - 2 * t * t;
-            double specAdd = 18 * spec;
-            double alpha = .66 + .18 * Math.min(1, spec) + .05 * t + .10 * edge;
-            double total = level + specAdd + rimMod;
-            return Color.argb(byteValue(255 * coverage * alpha), byteValue(total - .8),
-                    byteValue(total), byteValue(total + 1.5));
-        }
-
-        // Selected tab vivid accent crystal in light mode with exact PearlV4 optics
-        double vCurve = (248 - 6 * t - 2 * t * t) / 248.0;
-        double bodyR = tR * 0.86 * vCurve;
-        double bodyG = tG * 0.86 * vCurve;
-        double bodyB = tB * 0.86 * vCurve;
-        double specAdd = 34 * spec;
-        double alpha = .78 + .16 * Math.min(1, spec) + .04 * t + .08 * edge;
-        return Color.argb(
-                byteValue(255 * coverage * alpha),
-                byteValue(bodyR + specAdd + rimMod),
-                byteValue(bodyG + specAdd + rimMod),
-                byteValue(bodyB + specAdd + rimMod)
-        );
+        return Color.argb(byteValue(255 * coverage * alpha), byteValue(r), byteValue(g), byteValue(b));
     }
 
     private static int byteValue(double v) {
@@ -300,14 +236,14 @@ public final class LagramReferenceGlass {
 
         boolean capsule = w >= h - scale && (cardRadius > 0 ? cardRadius >= h * .5f - 1f : h <= 68f * scale);
         boolean circle = Math.abs(w - h) <= scale * 2 / 1.5f && (cardRadius == 0 || capsule);
-        boolean filo = capsule || circle;
+        boolean pill = capsule || circle;
         // Keep space for the text when a pin and the player share a tall panel.
-        float limit = filo ? h * .5f : cardRadius > 0 ? cardRadius : 26f * scale;
+        float limit = pill ? h * .5f : cardRadius > 0 ? cardRadius : 26f * scale;
         float ry = circle ? h / 2f : Math.min(h / 2f, limit);
-        float rx = circle ? Math.min(w / 2f, ry) : filo ? radiusX(w, ry) : Math.min(w / 2f, ry * 1.048f);
+        float rx = circle ? Math.min(w / 2f, ry) : pill ? radiusX(w, ry) : Math.min(w / 2f, ry * 1.048f);
         rect.set(0, 0, w, h);
         clip.rewind();
-        if (filo && !circle) addCapsule(clip, rect);
+        if (pill && !circle) addCapsule(clip, rect);
         else clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
         // Cap the texture size for expanded multiline fields and menus.
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
@@ -318,19 +254,19 @@ public final class LagramReferenceGlass {
         if (matte == null || matte.isRecycled() || matte.getWidth() != tw || matte.getHeight() != th) {
             matte = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
         }
-        double rimWidth = filo ? Math.max(1, RIM_DP * scale) * ratio : 0;
-        int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * (filo ? CAP_RATIO : 1.048)));
+        double rimWidth = (pill ? 1 : -1) * Math.max(1, RIM_DP * scale) * ratio;
+        int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * (pill ? CAP_RATIO : 1.048)));
         for (int y = 0; y < th; y++) {
-            double xScale = filo && !circle ? rowScale(y, th) : 1;
+            double xScale = pill && !circle ? rowScale(y, th) : 1;
             int row = y % rows;
-            // Only the upper reflection has horizontal bias across the straight run.
-            boolean flat = filo || y >= th / 2 || y + .5 > cap * 22 / 62.5;
-            for (int x = 0; x < tw; x++) {
+            // Only the interior, beyond all three inset layers, can be copied.
+            boolean flat = Math.min(y + .5, th - y - .5) >= 7 * Math.abs(rimWidth) / RIM_DP;
+            for (int x = 0; x <= (tw - 1) / 2; x++) {
                 int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, rimWidth, xScale);
-                colors[row * tw + x] = color;
+                colors[row * tw + x] = colors[(row + 1) * tw - 1 - x] = color;
                 if (flat && x == shoulder && tw > 2 * shoulder + 1) {
                     java.util.Arrays.fill(colors, row * tw + x, (row + 1) * tw - shoulder, color);
-                    x = tw - shoulder - 1;
+                    break;
                 }
             }
             if (row + 1 == rows || y + 1 == th) {

@@ -23,7 +23,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.ui.ActionBar.Theme;
 
-/** Fixed PearlV4 material on floating controls, lightweight rims on scrolling list cards. */
+/** Calado 49 material (legacy class name) on floating controls, lightweight rims on scrolling list cards. */
 public final class PearlV4 {
     public static final int CONTROL = 1, FIELD = 2, CLIP = 3, MIC = 4, STICKER = 5;
 
@@ -44,7 +44,7 @@ public final class PearlV4 {
     private final float[] tmpHsvAccent = new float[3];
     private final Rect localBounds = new Rect();
     private final LagramReferenceGlass menu = new LagramReferenceGlass();
-    // Shared UI-thread cache for real PearlV4 multicolor chips and active pills.
+    // Shared UI-thread cache for Calado chips and active pills.
     private final android.util.LruCache<Long, LagramReferenceGlass> chips =
             new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
                 @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
@@ -57,19 +57,19 @@ public final class PearlV4 {
     }
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, false, false);
+        drawCaladoChip(canvas, body, night, opacity, customRadius, false, false);
     }
 
     public void drawActivePill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, true, false);
+        drawCaladoChip(canvas, body, night, opacity, customRadius, true, false);
     }
 
     /** Selected navigation tab pill (active folder tab & active bottom-bar tab) with current theme accent. */
     public void drawSelectedTabPill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, true, true);
+        drawCaladoChip(canvas, body, night, opacity, customRadius, true, true);
     }
 
-    private void drawRealPearlChip(Canvas canvas, RectF body, boolean night, float opacity,
+    private void drawCaladoChip(Canvas canvas, RectF body, boolean night, float opacity,
                                    float customRadius, boolean active, boolean useAccent) {
         if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
         int width = Math.max(1, Math.round(body.width()));
@@ -233,7 +233,7 @@ public final class PearlV4 {
             final int pb = Math.min(255, Math.round(b * 0.84f + 255f * 0.16f));
             final int baseVeil = Color.rgb(pr, pg, pb);
             final int veilRgb = isChromatic ? ColorUtils.blendARGB(baseVeil, accent, 0.12f) : baseVeil;
-            veilColor = ColorUtils.setAlphaComponent(veilRgb, 148);
+            veilColor = 0xD9EDF1F7;
             popupFillColor = ColorUtils.setAlphaComponent(veilRgb, 238);
             final int activeRgb = ColorUtils.blendARGB(Color.WHITE, accent, isChromatic ? 0.22f : 0.14f);
             activePillColor = ColorUtils.setAlphaComponent(activeRgb, 219);
@@ -263,7 +263,7 @@ public final class PearlV4 {
             final float tintWeight = isPureOled ? 0.05f : (isChromatic ? 0.24f : 0.06f);
             final int veilRgb = ColorUtils.blendARGB(lifted, accent, tintWeight);
 
-            veilColor = ColorUtils.setAlphaComponent(veilRgb, 118);
+            veilColor = 0xF0282829;
             popupFillColor = ColorUtils.setAlphaComponent(veilRgb, 232);
             final int activeRgb = isPureOled
                     ? Color.rgb(48, 53, 62)
@@ -277,10 +277,10 @@ public final class PearlV4 {
                     : (ColorUtils.blendARGB(baseBg, veilRgb, 0.50f) | 0xFF000000);
 
             // Exact vertical specular rim stops [0%, 42%, 58%, 100%]
-            rimC0 = 0x30FFFFFF;
+            rimC0 = 0x38FFFFFF;
             rimC1 = 0x00FFFFFF;
             rimC2 = 0x00FFFFFF;
-            rimC3 = 0x3BFFFFFF;
+            rimC3 = 0x38FFFFFF;
 
             cardRimC0 = 0x3BFFFFFF;
             cardRimC1 = 0x17FFFFFF;
@@ -428,6 +428,12 @@ public final class PearlV4 {
     public void drawLiquidRimOverlay(Canvas canvas, RectF body, @Nullable float[] radii8,
                                      int bgColorHint, int role, boolean night, int alpha) {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
+            return;
+        }
+        if (body.width() >= body.height() && body.height() <= AndroidUtilities.dpf2(68)
+                && (radii8 == null || (radii8.length >= 8 && radii8[0] >= body.height() * .5f - 1
+                && radii8[0] == radii8[2] && radii8[0] == radii8[4] && radii8[0] == radii8[6]))) {
+            drawChip(canvas, body, night, alpha / 255f);
             return;
         }
         ensureAdaptivePalette(bgColorHint, night);

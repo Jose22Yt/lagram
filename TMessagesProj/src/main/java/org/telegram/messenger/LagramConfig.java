@@ -381,7 +381,7 @@ public final class LagramConfig {
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
-            // PearlV4 Real Multicolor is Lagram's irreplaceable native style; Material 3 Expressive is eradicated.
+            // Legacy preference key keeps Calado enabled for existing installs.
             pearlV4StyleEnabled = prefs.getBoolean("pearlV4StyleEnabled", true);
             materialExpressiveStyleEnabled = false;
             pearlV4StyleEnabled = true;

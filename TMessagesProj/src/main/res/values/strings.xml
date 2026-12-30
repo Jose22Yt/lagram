@@ -12485,8 +12485,8 @@
     <string name="LagramUiStyleHeader">Interface style</string>
     <string name="LagramUiStyleFooter">When both are off, Lagram uses the native official Telegram style with no added borders or bevels.</string>
     <string name="LagramPearlV4StyleSummary">Use Material 3 Expressive tonal surfaces and expressive motion.</string>
-    <string name="LagramPearlV4ModeTitle">PearlV4 Mode</string>
-    <string name="LagramPearlV4ModeSummary">Apply PearlV4 Graphite/Light glass surfaces across pills, orbs, and cards.</string>
+    <string name="LagramPearlV4ModeTitle">Calado</string>
+    <string name="LagramPearlV4ModeSummary">Fine recessed edges on graphite and light surfaces.</string>
     <string name="LagramSystemPalette">Dynamic colors</string>
     <string name="LagramSystemPaletteHint">Use colors from your Android wallpaper</string>
     <string name="LagramWavyLoadingTitle">Wavy loading indicators</string>

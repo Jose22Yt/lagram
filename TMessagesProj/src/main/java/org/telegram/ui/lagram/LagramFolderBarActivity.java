@@ -54,7 +54,7 @@ public class LagramFolderBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] PRESET_OPTIONS = new String[]{
-            "PearlV4 (Por defecto)",
+            "Calado (Por defecto)",
             "Minimalista",
             "Icono + Texto",
             "Solo iconos"

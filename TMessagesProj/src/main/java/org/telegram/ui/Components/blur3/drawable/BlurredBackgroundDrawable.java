@@ -1333,7 +1333,7 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             drawn = softwareSource(getUnwrappedSource());
             impl = directImpl(drawn);
         }
-        // Real PearlV4 Multicolor (LagramReferenceGlass) applies natively across pills, orbs, floating panels, and popups.
+        // Calado (LagramReferenceGlass) applies natively across pills, orbs, floating panels, and popups.
         if (isPearlV4Style && usesReferenceGlass()) {
             if (referenceGlass == null) referenceGlass = new LagramReferenceGlass();
             referenceGlass.setCardRadius(referenceCard ? boundProps.radii[0] : 0f);

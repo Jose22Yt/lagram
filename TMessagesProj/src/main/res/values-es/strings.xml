@@ -1626,8 +1626,8 @@
     <string name="LagramUiStyleHeader">Estilo de interfaz</string>
     <string name="LagramUiStyleFooter">Cuando ambos están desactivados, Lagram usa el estilo nativo de Telegram oficial sin bordes ni biseles añadidos.</string>
     <string name="LagramPearlV4StyleSummary">Usa superficies tonales y movimiento expresivo de Material 3.</string>
-    <string name="LagramPearlV4ModeTitle">Modo PearlV4</string>
-    <string name="LagramPearlV4ModeSummary">Aplica acabado cristal PearlV4 Grafito/Claro en píldoras, orbes y tarjetas.</string>
+    <string name="LagramPearlV4ModeTitle">Calado</string>
+    <string name="LagramPearlV4ModeSummary">Biseles finos sobre superficies de grafito y claras.</string>
     <string name="LagramSystemPalette">Colores dinámicos</string>
     <string name="LagramSystemPaletteHint">Usa los colores del fondo de pantalla de Android</string>
     <string name="LagramWavyLoadingTitle">Cargas onduladas (Wavy)</string>
