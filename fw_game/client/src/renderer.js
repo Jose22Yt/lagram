@@ -233,6 +233,23 @@ export class GameRenderer {
     this.waterFloorSprite = makeFloorGlowSprite("rgba(104, 230, 255, 0.40)", "rgba(32, 168, 228, 0.15)");
     this.fireHeadSprite = makeFireHeadSprite();
     this.waterHeadSprite = makeWaterHeadSprite();
+
+    // Cached local-space elemental gradients (y: -0.78 neck -> 0 feet, zero per-frame alloc)
+    const mkGrad = (stops) => {
+      const gr = this.ctx.createLinearGradient(0, -0.78, 0, 0.02);
+      for (const [t, col] of stops) gr.addColorStop(t, col);
+      return gr;
+    };
+    this.fireGrads = {
+      back:  mkGrad([[0, "#f48a28"], [0.42, "#dc4a24"], [1, "#aa2824"]]),
+      body:  mkGrad([[0, "#ffea76"], [0.22, "#ffb330"], [0.58, "#f36126"], [1, "#c93524"]]),
+      front: mkGrad([[0, "#ffb834"], [0.44, "#f45f26"], [1, "#c23124"]]),
+    };
+    this.waterGrads = {
+      back:  mkGrad([[0, "#2ea2d8"], [0.45, "#1b6db0"], [1, "#144880"]]),
+      body:  mkGrad([[0, "#84f2ff"], [0.24, "#42ccf5"], [0.60, "#2489c6"], [1, "#1a5b9a"]]),
+      front: mkGrad([[0, "#48d2f8"], [0.46, "#248ec9"], [1, "#195694"]]),
+    };
     this.charFx = {
       fire: {
         prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false,
@@ -1040,9 +1057,9 @@ export class GameRenderer {
         1.44,
         0.46
       );
-      const bShAlpha = Math.max(0, 1 + bFootY / 0.10) * 0.42;
-      const fShAlpha = Math.max(0, 1 + fFootY / 0.10) * 0.42;
-      ctx.fillStyle = isFire ? "#120a08" : "#06101a";
+      const bShAlpha = Math.max(0, 1 + bFootY / 0.10) * 0.28;
+      const fShAlpha = Math.max(0, 1 + fFootY / 0.10) * 0.28;
+      ctx.fillStyle = isFire ? "#2a0e06" : "#072038";
       if (bShAlpha > 0.01) {
         ctx.globalAlpha = alpha * bShAlpha;
         ctx.beginPath();
@@ -1076,12 +1093,13 @@ export class GameRenderer {
     ctx.rotate(Math.max(-0.13, Math.min(0.13, p.vx * 0.018)));
     ctx.scale(dir, 1);
 
-    // Minimalist dark silhouette palette (NO scarf / NO clothing — lifted slightly for crisp dark-stone readability)
-    const backLimb = isFire ? "#181014" : "#0b1829";
-    const bodyFill = isFire ? "#22181e" : "#12243a";
-    const frontLimb = isFire ? "#291d23" : "#162c47";
-    const rimColor = isFire ? "rgba(255, 166, 78, 0.72)" : "rgba(104, 228, 255, 0.72)";
-    const rimSoft = isFire ? "rgba(255, 138, 56, 0.36)" : "rgba(68, 204, 248, 0.36)";
+    // Pure elemental Fire & Water palette (zero clothes / zero dark suit — cached gradients!)
+    const grads = isFire ? this.fireGrads : this.waterGrads;
+    const backLimb = grads.back;
+    const bodyFill = grads.body;
+    const frontLimb = grads.front;
+    const rimColor = isFire ? "rgba(255, 232, 140, 0.78)" : "rgba(202, 249, 255, 0.82)";
+    const rimSoft = isFire ? "rgba(255, 178, 86, 0.40)" : "rgba(128, 232, 255, 0.42)";
 
     // Solid perpendicular-normal 2-segment articulated leg (never pinches at bent knees!)
     const drawLeg = (hx, hy, kx, ky, ax, ay, toePitch, fill, rim, rimW) => {
@@ -1170,8 +1188,8 @@ export class GameRenderer {
     const armSwingF = p.onGround ? -sinF * 0.17 * speedRatio : 0.08;
     const armSwingB = p.onGround ? -sinB * 0.17 * speedRatio : -0.06;
 
-    // 1. Back arm
-    const bShX = -0.095;
+    // 1. Back arm (tucked smoothly into torso shoulder — zero armpit gap)
+    const bShX = -0.075;
     const bHandX = p.onGround
       ? -0.215 + armSwingB
       : -0.24 - airFall * 0.04 + armSwingB;
@@ -1180,39 +1198,56 @@ export class GameRenderer {
       : -0.44 - airRise * 0.10 - airFall * 0.25;
     const bElbX = (bShX + bHandX) * 0.5 - (p.onGround ? 0.015 : 0.03) + Math.max(0, armSwingB) * 0.10;
     const bElbY = (shY + bHandY) * 0.5 + (airFall > 0 ? 0.055 * airFall : 0.018);
-    drawArm(bShX, shY + 0.02, bElbX, bElbY, bHandX, bHandY, backLimb, rimSoft, 0.012, -1);
+    drawArm(bShX, shY + 0.025, bElbX, bElbY, bHandX, bHandY, backLimb, rimSoft, 0.012, -1);
 
-    // 2. Back leg (solid articulated knee + toe pitch)
-    drawLeg(bHipX, hipY, bKneeX, bKneeY, bFootX, bFootY, bToePitch, backLimb, rimSoft, 0.012);
+    // 2. Back leg (starts inside pelvis so zero gap at any stride angle)
+    drawLeg(bHipX, hipY - 0.03, bKneeX, bKneeY, bFootX, bFootY, bToePitch, backLimb, rimSoft, 0.012);
 
-    // 3. Front leg (solid articulated knee + toe pitch + crisp glowing rim)
-    drawLeg(fHipX, hipY, fKneeX, fKneeY, fFootX, fFootY, fToePitch, frontLimb, rimColor, 0.013);
+    // 3. Front leg (starts inside pelvis + crisp glowing rim)
+    drawLeg(fHipX, hipY - 0.03, fKneeX, fKneeY, fFootX, fFootY, fToePitch, frontLimb, rimColor, 0.013);
 
-    // 4. Sleek continuous torso + bare neck (NO scarf, NO collar, NO clothes!)
+    // 4. Sleek continuous pure-elemental torso + bare neck + rounded pelvis cap (ZERO gap!)
     ctx.save();
     ctx.fillStyle = bodyFill;
     ctx.beginPath();
-    ctx.moveTo(-0.108, hipY - 0.02);
+    ctx.moveTo(-0.114, hipY - 0.02);
     ctx.bezierCurveTo(-0.118, waistY + 0.02, -0.095, waistY - 0.04, -0.118, shY + 0.03);
     ctx.quadraticCurveTo(-0.105, shY - 0.02, -0.046, shY - 0.024);
     ctx.lineTo(-0.038, neckTopY);
     ctx.lineTo(0.042, neckTopY);
     ctx.lineTo(0.050, shY - 0.024);
     ctx.quadraticCurveTo(0.110, shY - 0.02, 0.122, shY + 0.03);
-    ctx.bezierCurveTo(0.100, waistY - 0.04, 0.120, waistY + 0.02, 0.110, hipY - 0.02);
-    ctx.quadraticCurveTo(0.0, hipY - 0.05, -0.108, hipY - 0.02);
+    ctx.bezierCurveTo(0.100, waistY - 0.04, 0.120, waistY + 0.02, 0.116, hipY - 0.02);
+    // Smooth rounded pelvis overlapping both leg roots (never creates a dark gap)
+    ctx.quadraticCurveTo(0.106, hipY + 0.042, 0.0, hipY + 0.038);
+    ctx.quadraticCurveTo(-0.106, hipY + 0.042, -0.114, hipY - 0.02);
     ctx.closePath();
     ctx.fill();
 
-    // Silky ambient bounce light from glowing head clipped strictly inside bare neck & chest (zero neckline edge)
+    // Inner elemental glow core (Fire: warm golden flame heart / Water: glossy liquid sheen)
     ctx.clip();
     ctx.drawImage(
       isFire ? this.fireGlowSprite : this.waterGlowSprite,
-      -0.16,
-      neckTopY - 0.14,
-      0.34,
-      0.36
+      -0.17,
+      neckTopY - 0.12,
+      0.36,
+      0.48
     );
+    if (isFire) {
+      ctx.fillStyle = "rgba(255, 240, 146, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(0.01, (shY + waistY) * 0.52, 0.052, 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Glossy translucent water highlight matching the droplet forehead sheen
+      ctx.strokeStyle = "rgba(224, 252, 255, 0.56)";
+      ctx.lineWidth = 0.018;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0.068, shY + 0.025);
+      ctx.quadraticCurveTo(0.052, waistY - 0.01, 0.058, waistY + 0.065);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Subtle rim highlight along shoulders only (arms carry crisp outer edges cleanly)
@@ -1230,8 +1265,8 @@ export class GameRenderer {
     ctx.quadraticCurveTo(-0.105, shY - 0.02, -0.118, shY + 0.022);
     ctx.stroke();
 
-    // 5. Front arm
-    const fShX = 0.095;
+    // 5. Front arm (tucked smoothly into torso shoulder — zero armpit gap)
+    const fShX = 0.078;
     const fHandX = p.onGround
       ? 0.225 + armSwingF
       : 0.245 + airFall * 0.04 + armSwingF;
@@ -1240,7 +1275,7 @@ export class GameRenderer {
       : -0.46 - airRise * 0.08 - airFall * 0.24;
     const fElbX = (fShX + fHandX) * 0.5 + (p.onGround ? -0.01 : 0.03) + Math.max(0, armSwingF) * 0.08;
     const fElbY = (shY + fHandY) * 0.5 + (airFall > 0 ? 0.055 * airFall : 0.02);
-    drawArm(fShX, shY + 0.02, fElbX, fElbY, fHandX, fHandY, frontLimb, rimColor, 0.014, 1);
+    drawArm(fShX, shY + 0.025, fElbX, fElbY, fHandX, fHandY, frontLimb, rimColor, 0.014, 1);
 
     // --- Layer 2: Decoupled Elemental Head (independent inertia, rising stretch, falling flare) ---
     const headAnchorX = fx.headLagX;
