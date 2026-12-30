@@ -23,6 +23,7 @@ import android.widget.FrameLayout;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
@@ -76,7 +77,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     }
 
     @Override
-    protected EdgeToEdgeSupportMode getEdgeToEdgeSupportMode() {
+    public EdgeToEdgeSupportMode getEdgeToEdgeSupportMode() {
         return EdgeToEdgeSupportMode.FULL;
     }
 
