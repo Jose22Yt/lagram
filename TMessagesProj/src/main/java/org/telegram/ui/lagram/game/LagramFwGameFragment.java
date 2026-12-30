@@ -52,7 +52,6 @@ import java.util.Map;
 public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBridge.HostCallback {
 
     private static final String VIRTUAL_HOST = "fwgame.lagram.local";
-    private static final String START_URL = "https://" + VIRTUAL_HOST + "/index.html";
     private static final String ASSET_ROOT = "fw_game/";
     private static final int BG_COLOR = 0xFF0B0F17;
 
@@ -105,10 +104,90 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     }
 
     private boolean closing;
+    private boolean beforeCloseSent;
     private int preferredOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
     private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private boolean orientationSaved;
     private int previousCutoutMode = -1;
+    private int previousSystemUiVisibility = -1;
+    private android.media.AudioManager audioManager;
+    private android.media.AudioFocusRequest audioFocusRequest;
+    private boolean hasAudioFocus;
+    private boolean focusGranted;
+    private final android.media.AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {
+        boolean focused = focusChange == android.media.AudioManager.AUDIOFOCUS_GAIN
+                || focusChange == android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                || focusChange == android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK;
+        if (closing || gamePaused || !hasAudioFocus) return;
+        if (focusChange == android.media.AudioManager.AUDIOFOCUS_LOSS) hasAudioFocus = false;
+        focusGranted = focused;
+        syncAudioFocus();
+    };
+
+    private void syncAudioFocus() {
+        if (!closing && pageReady && webView != null) {
+            try {
+                webView.evaluateJavascript("window.__fwAudioFocus && window.__fwAudioFocus(" + (focusGranted && !gamePaused) + ");", null);
+            } catch (Throwable ignore) {
+                // ignore during teardown
+            }
+        }
+    }
+
+    private void requestGameAudioFocus(Context context) {
+        if (hasAudioFocus || context == null || closing) {
+            return;
+        }
+        try {
+            if (audioManager == null) {
+                audioManager = (android.media.AudioManager) context.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
+            }
+            if (audioManager == null) {
+                return;
+            }
+            int res;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest == null) {
+                    android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                    audioFocusRequest = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                            .setAudioAttributes(attrs)
+                            .setOnAudioFocusChangeListener(audioFocusListener)
+                            .build();
+                }
+                res = audioManager.requestAudioFocus(audioFocusRequest);
+            } else {
+                res = audioManager.requestAudioFocus(
+                        audioFocusListener,
+                        android.media.AudioManager.STREAM_MUSIC,
+                        android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+                );
+            }
+            focusGranted = hasAudioFocus = res == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        } catch (Throwable ignore) {
+            // ignore on restricted audio hosts
+        }
+    }
+
+    private void abandonGameAudioFocus() {
+        focusGranted = false;
+        if (!hasAudioFocus || audioManager == null) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+            } else {
+                audioManager.abandonAudioFocus(audioFocusListener);
+            }
+        } catch (Throwable ignore) {
+            // ignore
+        } finally {
+            hasAudioFocus = false;
+        }
+    }
 
     public LagramFwGameFragment(long peerUserId) {
         this(peerUserId, 0);
@@ -167,9 +246,11 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             return;
         }
         closing = true;
+        abandonGameAudioFocus();
         exitImmersiveMode();
         restoreOrientation();
-        if (webView != null && pageReady) {
+        if (!beforeCloseSent && webView != null && pageReady) {
+            beforeCloseSent = true;
             try {
                 webView.evaluateJavascript("window.__fwBeforeClose && window.__fwBeforeClose();", null);
             } catch (Throwable ignore) {
@@ -227,7 +308,6 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                 lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
                 window.setAttributes(lp);
             }
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 WindowInsetsController controller = window.getInsetsController();
                 if (controller != null) {
@@ -235,7 +315,11 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                     controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                 }
             } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
                 View decor = window.getDecorView();
+                if (previousSystemUiVisibility == -1) {
+                    previousSystemUiVisibility = decor.getSystemUiVisibility();
+                }
                 decor.setSystemUiVisibility(
                         View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -260,7 +344,6 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             if (window == null) {
                 return;
             }
-            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && previousCutoutMode != -1) {
                 WindowManager.LayoutParams lp = window.getAttributes();
                 lp.layoutInDisplayCutoutMode = previousCutoutMode;
@@ -273,8 +356,14 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                     controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                 }
             } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
                 View decor = window.getDecorView();
-                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                if (previousSystemUiVisibility != -1) {
+                    decor.setSystemUiVisibility(previousSystemUiVisibility);
+                    previousSystemUiVisibility = -1;
+                } else {
+                    decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                }
             }
         } catch (Throwable ignore) {
             // ignore
@@ -337,7 +426,9 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         settings.setDisplayZoomControls(false);
         settings.setLoadWithOverviewMode(false);
         settings.setUseWideViewPort(false);
-        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // Version the entire module tree, without clearing other WebViews' cache.
+        final String assetPrefix = LagramFwGameHelper.assetPrefix(context);
         settings.setMixedContentMode(
                 serverUrl.startsWith("ws://")
                         ? WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
@@ -350,7 +441,9 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (uri != null && VIRTUAL_HOST.equalsIgnoreCase(uri.getHost())) {
-                    return serveAsset(assets, uri.getPath());
+                    String path = uri.getPath();
+                    return serveAsset(assets, path != null && path.startsWith(assetPrefix)
+                            ? path.substring(assetPrefix.length()) : path);
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -366,6 +459,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                 super.onPageFinished(view, url);
                 if (!closing && url != null && url.startsWith("https://" + VIRTUAL_HOST)) {
                     pageReady = true;
+                    syncAudioFocus();
                     pushInsetsToWeb();
                     if (gamePaused) {
                         view.evaluateJavascript("window.__fwOnPause && window.__fwOnPause();", null);
@@ -415,7 +509,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         root.addView(webView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         applyGameOrientation();
         enterImmersiveMode();
-        webView.loadUrl(START_URL);
+        webView.loadUrl("https://" + VIRTUAL_HOST + assetPrefix + "index.html");
         return fragmentView;
     }
 
@@ -432,7 +526,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             String mime = guessMime(rel);
             String encoding = isBinaryMime(mime) ? null : "utf-8";
             Map<String, String> headers = new HashMap<>();
-            headers.put("Cache-Control", "no-store");
+            headers.put("Cache-Control", "public, max-age=86400");
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
@@ -516,10 +610,13 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     @Override
     public boolean onBackPressed(boolean invoked) {
         if (invoked) {
-            if (webView != null && pageReady && !closing) {
+            if (closing) {
+                return false;
+            }
+            if (webView != null && pageReady) {
                 try {
                     webView.evaluateJavascript("window.__fwHandleBack ? window.__fwHandleBack() : false;", val -> {
-                        if (!"true".equals(val)) {
+                        if (!closing && !"true".equals(val)) {
                             closeSafely();
                         }
                     });
@@ -549,8 +646,10 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         enterImmersiveMode();
         if (webView != null) {
             gamePaused = false;
+            requestGameAudioFocus(webView.getContext());
             if (fragmentView != null) fragmentView.setKeepScreenOn(true);
             webView.onResume();
+            syncAudioFocus();
             if (pageReady && Build.VERSION.SDK_INT >= 29) watchThermal();
             if (pageReady) {
                 try {
@@ -567,6 +666,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     public void onPause() {
         gamePaused = true;
         stopThermal();
+        abandonGameAudioFocus();
         if (fragmentView != null) fragmentView.setKeepScreenOn(false);
         if (webView != null) {
             if (pageReady) {
@@ -586,6 +686,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         closing = true;
         pageReady = false;
         stopThermal();
+        abandonGameAudioFocus();
         exitImmersiveMode();
         restoreOrientation();
         if (fragmentView != null) {
@@ -596,10 +697,13 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             bridge = null;
         }
         if (webView != null) {
-            try {
-                webView.evaluateJavascript("window.__fwBeforeClose && window.__fwBeforeClose();", null);
-            } catch (Throwable ignore) {
-                // ignore
+            if (!beforeCloseSent) {
+                beforeCloseSent = true;
+                try {
+                    webView.evaluateJavascript("window.__fwBeforeClose && window.__fwBeforeClose();", null);
+                } catch (Throwable ignore) {
+                    // ignore
+                }
             }
             ViewGroup parent = (ViewGroup) webView.getParent();
             if (parent != null) {

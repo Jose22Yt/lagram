@@ -7,11 +7,12 @@ export class SoundFX {
     this.ctx = null;
     this.enabled = true;
     this.paused = false;
+    this.focused = true;
     this.silenceTimer = null;
   }
 
   unlock() {
-    if (!this.enabled || this.paused) return;
+    if (!this.enabled || this.paused || !this.focused) return;
     if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
@@ -28,6 +29,14 @@ export class SoundFX {
     this.silenceTimer = setTimeout(() => {
       if (this.ctx?.state === "running") this.ctx.suspend().catch(() => {});
     }, 2000);
+  }
+
+  setFocus(hasFocus) {
+    this.focused = Boolean(hasFocus);
+    if (!this.focused && this.ctx) {
+      clearTimeout(this.silenceTimer);
+      this.ctx.suspend().catch(() => {});
+    }
   }
 
   suspend() {
@@ -51,7 +60,7 @@ export class SoundFX {
   }
 
   _tone(freq, endFreq, dur, type = "sine", vol = 0.08, delay = 0) {
-    if (!this.enabled || this.paused || !this.ctx) return;
+    if (!this.enabled || this.paused || !this.focused || !this.ctx) return;
     if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
     this._sleepAfterSilence();
     const t0 = this.ctx.currentTime + delay;

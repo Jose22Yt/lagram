@@ -2416,9 +2416,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (glassDrawable != null) {
             glassDrawable.setPadding(dp(enabled ? 8 : 6));
-            if (enabled) glassDrawable.setRadius(dp(20));
-            else if (!glassModeIsForum) glassDrawable.setRadius(dp(23));
-            else glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
+            if (glassModeIsForum) glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
+            else if (enabled) glassDrawable.setRadius(dp(20));
+            else glassDrawable.setRadius(dp(23));
         }
         if (glassDrawableBack != null) {
             glassDrawableBack.setPadding(dp(enabled ? 8 : 6)).setRadius(dp(enabled ? 20 : 23));

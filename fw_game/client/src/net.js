@@ -65,6 +65,11 @@ export class GameNetClient {
       ws.addEventListener("message", (ev) => {
         if (this.ws !== ws) return;
         const now = performance.now();
+        // Any reply from this socket proves the resumed connection is alive.
+        if (this.resumeCheckTimer != null) {
+          clearTimeout(this.resumeCheckTimer);
+          this.resumeCheckTimer = null;
+        }
         this.lastPongAt = now;
         if (ev.data === "pong") {
           if (this.lastPingSentAt > 0) {
@@ -161,9 +166,24 @@ export class GameNetClient {
   }
 
   resume() {
+    if (this.disposed) return;
+    clearTimeout(this.resumeCheckTimer);
+    this.resumeCheckTimer = null;
     this.paused = false;
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this._startPingLoop(this.ws);
+      const ws = this.ws;
+      this._startPingLoop(ws);
+      this.resumeCheckTimer = setTimeout(() => {
+        this.resumeCheckTimer = null;
+        if (!this.paused && !this.disposed && this.ws === ws && ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.close(4000, "Resume pong timeout");
+          } catch {
+            // ignore
+          }
+          this._handleDrop(ws);
+        }
+      }, 3100);
     } else {
       this.reconnectNow();
     }
@@ -201,6 +221,10 @@ export class GameNetClient {
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
+    }
+    if (this.resumeCheckTimer) {
+      clearTimeout(this.resumeCheckTimer);
+      this.resumeCheckTimer = null;
     }
   }
 

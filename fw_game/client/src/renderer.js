@@ -26,14 +26,6 @@ export const MIN_ZOOM = 1.0;
 export const MAX_ZOOM = 3.0;
 const MAX_PARTICLES = 36;
 
-function safeShortName(label) {
-  if (!label) return "";
-  const first = String(label).trim().split(/\s+/)[0] || "";
-  // Slice by Unicode code points (never mid-surrogate pair)
-  const chars = Array.from(first);
-  return chars.length > 11 ? `${chars.slice(0, 10).join("")}…` : chars.join("");
-}
-
 function makeGlowSprite(innerColor, midColor) {
   const c = document.createElement("canvas");
   c.width = 64;
@@ -48,6 +40,186 @@ function makeGlowSprite(innerColor, midColor) {
   return c;
 }
 
+function makeFloorGlowSprite(innerColor, midColor) {
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 48;
+  const g = c.getContext("2d");
+  g.save();
+  g.translate(48, 24);
+  g.scale(1, 0.42);
+  const grad = g.createRadialGradient(0, 0, 4, 0, 0, 42);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(0.55, midColor);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(0, 0, 42, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  return c;
+}
+
+/**
+ * Offscreen pre-baked Minimalist Fire Spirit head (Estilo 2 — no scarf, exact reference curves).
+ * Logical space mapped to world units: x in [-0.7, 0.7] (cx = 84), y in [-1.05, 0.25] (origin = 0,0 at chin center).
+ */
+function makeFireHeadSprite() {
+  const c = document.createElement("canvas");
+  c.width = 192;
+  c.height = 240;
+  const g = c.getContext("2d");
+  g.save();
+  // Map world head-local coords (x: -0.64..0.64, y: -1.10..0.34) into 192x240
+  const s = 150;
+  g.translate(96, 184);
+  g.scale(s, s);
+
+  // Outer soft glowing halo baked right into the sprite
+  const halo = g.createRadialGradient(0, -0.22, 0.05, 0, -0.28, 0.68);
+  halo.addColorStop(0, "rgba(255, 198, 72, 0.34)");
+  halo.addColorStop(0.55, "rgba(244, 78, 43, 0.14)");
+  halo.addColorStop(1, "rgba(244, 78, 43, 0)");
+  g.fillStyle = halo;
+  g.beginPath();
+  g.arc(0, -0.28, 0.68, 0, Math.PI * 2);
+  g.fill();
+
+  // Main teardrop-flame silhouette (silky S-curve sweeping gracefully back/left when facing right +x)
+  const flameGrad = g.createLinearGradient(0.02, 0.08, -0.14, -1.04);
+  flameGrad.addColorStop(0.0, "#ffea78");
+  flameGrad.addColorStop(0.22, "#ffae30");
+  flameGrad.addColorStop(0.50, "#f4622a");
+  flameGrad.addColorStop(0.80, "#e23e31");
+  flameGrad.addColorStop(1.0, "#d43339");
+  g.fillStyle = flameGrad;
+  g.beginPath();
+  // Bottom rounded chin
+  g.moveTo(0.02, 0.06);
+  // Front-right rounded cheek rising smoothly into a small right flame lick
+  g.bezierCurveTo(0.28, 0.05, 0.39, -0.14, 0.35, -0.34);
+  g.bezierCurveTo(0.33, -0.45, 0.27, -0.53, 0.28, -0.63);
+  g.bezierCurveTo(0.22, -0.55, 0.17, -0.50, 0.12, -0.48);
+  // Center-right secondary flame peak
+  g.bezierCurveTo(0.14, -0.59, 0.12, -0.69, 0.06, -0.78);
+  g.bezierCurveTo(0.02, -0.67, -0.02, -0.61, -0.06, -0.58);
+  // Iconic tall curving main S-flame tongue sweeping up & gently backward (-x)
+  g.bezierCurveTo(-0.04, -0.77, -0.12, -0.92, -0.22, -1.05);
+  g.bezierCurveTo(-0.22, -0.90, -0.29, -0.75, -0.30, -0.59);
+  // Delicate left side lick curving smoothly into plump back cheek
+  g.bezierCurveTo(-0.35, -0.64, -0.38, -0.69, -0.39, -0.75);
+  g.bezierCurveTo(-0.44, -0.60, -0.41, -0.45, -0.35, -0.33);
+  g.bezierCurveTo(-0.38, -0.13, -0.25, 0.05, 0.02, 0.06);
+  g.closePath();
+  g.fill();
+
+  // Inner luminous golden-amber teardrop flame core (soft radial + gentle licks, zero harsh cut)
+  const coreGrad = g.createRadialGradient(0.03, -0.13, 0.04, 0.0, -0.28, 0.44);
+  coreGrad.addColorStop(0.0, "#fff29c");
+  coreGrad.addColorStop(0.45, "rgba(255, 198, 66, 0.90)");
+  coreGrad.addColorStop(0.78, "rgba(255, 134, 42, 0.48)");
+  coreGrad.addColorStop(1.0, "rgba(244, 88, 34, 0)");
+  g.fillStyle = coreGrad;
+  g.beginPath();
+  g.moveTo(0.02, 0.04);
+  g.bezierCurveTo(0.24, 0.03, 0.30, -0.14, 0.25, -0.32);
+  g.bezierCurveTo(0.22, -0.41, 0.17, -0.46, 0.17, -0.53);
+  g.bezierCurveTo(0.12, -0.45, 0.08, -0.43, 0.05, -0.42);
+  g.bezierCurveTo(0.05, -0.53, 0.00, -0.61, -0.06, -0.69);
+  g.bezierCurveTo(-0.09, -0.55, -0.12, -0.46, -0.15, -0.42);
+  g.bezierCurveTo(-0.18, -0.46, -0.21, -0.48, -0.23, -0.52);
+  g.bezierCurveTo(-0.27, -0.38, -0.28, -0.21, -0.20, -0.08);
+  g.bezierCurveTo(-0.14, 0.01, -0.06, 0.04, 0.02, 0.04);
+  g.closePath();
+  g.fill();
+
+  g.restore();
+  return c;
+}
+
+/**
+ * Offscreen pre-baked Minimalist Water Spirit head (Estilo 2 — no scarf, exact crescent droplet + glossy highlight).
+ */
+function makeWaterHeadSprite() {
+  const c = document.createElement("canvas");
+  c.width = 192;
+  c.height = 240;
+  const g = c.getContext("2d");
+  g.save();
+  const s = 150;
+  g.translate(96, 184);
+  g.scale(s, s);
+
+  // Soft aqua outer glow baked right into the sprite
+  const halo = g.createRadialGradient(0, -0.20, 0.06, 0, -0.25, 0.64);
+  halo.addColorStop(0, "rgba(110, 236, 255, 0.36)");
+  halo.addColorStop(0.55, "rgba(38, 178, 236, 0.14)");
+  halo.addColorStop(1, "rgba(38, 178, 236, 0)");
+  g.fillStyle = halo;
+  g.beginPath();
+  g.arc(0, -0.25, 0.64, 0, Math.PI * 2);
+  g.fill();
+
+  // Main crescent-droplet silhouette (smooth round glowing cheek, gracefully hooked upper crescent tip)
+  const dropGrad = g.createLinearGradient(0.24, 0.04, -0.22, -0.92);
+  dropGrad.addColorStop(0.0, "#82f1ff");
+  dropGrad.addColorStop(0.32, "#3ec8f4");
+  dropGrad.addColorStop(0.70, "#2588c2");
+  dropGrad.addColorStop(1.0, "#22609c");
+  g.fillStyle = dropGrad;
+  g.beginPath();
+  g.moveTo(0.01, 0.05);
+  // Front-right rounded glowing cheek sweeping smoothly upward & slightly curving back at crest
+  g.bezierCurveTo(0.25, 0.05, 0.38, -0.11, 0.36, -0.31);
+  g.bezierCurveTo(0.34, -0.54, 0.18, -0.75, -0.10, -0.92);
+  // Graceful concave crescent back swooping down into the wisp base
+  g.bezierCurveTo(-0.08, -0.68, -0.16, -0.52, -0.32, -0.40);
+  g.bezierCurveTo(-0.40, -0.34, -0.45, -0.31, -0.49, -0.27);
+  // Lower back curve tucking smoothly beneath the cheek to chin
+  g.bezierCurveTo(-0.41, -0.24, -0.35, -0.19, -0.32, -0.11);
+  g.bezierCurveTo(-0.25, 0.01, -0.13, 0.05, 0.01, 0.05);
+  g.closePath();
+  g.fill();
+
+  // Soft translucent aqua bounce inner glow at chin/lower face
+  const faceGlow = g.createRadialGradient(0.08, -0.13, 0.02, 0.04, -0.15, 0.34);
+  faceGlow.addColorStop(0, "rgba(192, 251, 255, 0.56)");
+  faceGlow.addColorStop(0.6, "rgba(86, 214, 248, 0.18)");
+  faceGlow.addColorStop(1, "rgba(86, 214, 248, 0)");
+  g.fillStyle = faceGlow;
+  g.beginPath();
+  g.arc(0.04, -0.15, 0.34, 0, Math.PI * 2);
+  g.fill();
+
+  // Signature glossy curved droplet highlight tucked neatly inside upper-front forehead
+  g.fillStyle = "rgba(232, 252, 255, 0.90)";
+  g.beginPath();
+  g.moveTo(0.21, -0.49);
+  g.bezierCurveTo(0.26, -0.41, 0.28, -0.33, 0.26, -0.28);
+  g.bezierCurveTo(0.23, -0.33, 0.21, -0.40, 0.18, -0.47);
+  g.quadraticCurveTo(0.19, -0.50, 0.21, -0.49);
+  g.closePath();
+  g.fill();
+
+  // Tiny secondary droplet dot right under the curved highlight
+  g.fillStyle = "rgba(224, 250, 255, 0.86)";
+  g.beginPath();
+  g.arc(0.26, -0.21, 0.023, 0, Math.PI * 2);
+  g.fill();
+
+  // Subtle rim highlight along upper front edge
+  g.strokeStyle = "rgba(198, 248, 255, 0.42)";
+  g.lineWidth = 0.017;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(0.31, -0.41);
+  g.bezierCurveTo(0.25, -0.59, 0.10, -0.76, -0.09, -0.89);
+  g.stroke();
+
+  g.restore();
+  return c;
+}
+
 export class GameRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -57,6 +229,37 @@ export class GameRenderer {
     this.cachedTilePx = 0;
     this.fireGlowSprite = makeGlowSprite("rgba(255, 132, 56, 0.34)", "rgba(255, 92, 36, 0.12)");
     this.waterGlowSprite = makeGlowSprite("rgba(56, 189, 248, 0.34)", "rgba(14, 165, 233, 0.12)");
+    this.fireFloorSprite = makeFloorGlowSprite("rgba(255, 178, 76, 0.40)", "rgba(244, 102, 42, 0.15)");
+    this.waterFloorSprite = makeFloorGlowSprite("rgba(104, 230, 255, 0.40)", "rgba(32, 168, 228, 0.15)");
+    this.fireHeadSprite = makeFireHeadSprite();
+    this.waterHeadSprite = makeWaterHeadSprite();
+
+    // Cached local-space elemental gradients (y: -0.78 neck -> 0 feet, zero per-frame alloc)
+    const mkGrad = (stops) => {
+      const gr = this.ctx.createLinearGradient(0, -0.78, 0, 0.02);
+      for (const [t, col] of stops) gr.addColorStop(t, col);
+      return gr;
+    };
+    this.fireGrads = {
+      back:  mkGrad([[0, "#f48a28"], [0.42, "#dc4a24"], [1, "#aa2824"]]),
+      body:  mkGrad([[0, "#ffea76"], [0.22, "#ffb330"], [0.58, "#f36126"], [1, "#c93524"]]),
+      front: mkGrad([[0, "#ffb834"], [0.44, "#f45f26"], [1, "#c23124"]]),
+    };
+    this.waterGrads = {
+      back:  mkGrad([[0, "#2ea2d8"], [0.45, "#1b6db0"], [1, "#144880"]]),
+      body:  mkGrad([[0, "#84f2ff"], [0.24, "#42ccf5"], [0.60, "#2489c6"], [1, "#1a5b9a"]]),
+      front: mkGrad([[0, "#48d2f8"], [0.46, "#248ec9"], [1, "#195694"]]),
+    };
+    this.charFx = {
+      fire: {
+        prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false, runPhase: 0,
+        squash: 0, headLagX: 0, headLagY: 0, headVelX: 0, headVelY: 0, wispDragY: 0,
+      },
+      water: {
+        prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false, runPhase: 0,
+        squash: 0, headLagX: 0, headLagY: 0, headVelX: 0, headVelY: 0, wispDragY: 0,
+      },
+    };
     this.particles = [];
     this.motes = Array.from({ length: 14 }, () => ({
       x: Math.random() * 32,
@@ -66,7 +269,6 @@ export class GameRenderer {
       a: 0.1 + Math.random() * 0.18,
     }));
     this.bubbles = { fire: null, water: null };
-    this.nameCache = new Map();
     this.view = {
       baseScale: 16,
       dpr: 1,
@@ -582,9 +784,8 @@ export class GameRenderer {
     for (const role of order) {
       const p = world.players[role];
       const isMe = role === meta.myRole;
-      const label = isMe ? meta.myName : meta.peerName;
       const alpha = !isMe && !meta.partnerOnline ? 0.38 : 1;
-      this._drawCharacter(ctx, p, label, timeSec, alpha, scale);
+      this._drawCharacter(ctx, p, timeSec, dt, alpha);
     }
 
     // Floating quick-chat speech bubbles
@@ -713,242 +914,500 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawCharacter(ctx, p, label, timeSec, alpha, scale) {
-    if (p.dead) return;
+  _drawCharacter(ctx, p, timeSec, dt, alpha) {
     const isFire = p.role === "fire";
-    const speedRatio = Math.min(1, Math.abs(p.vx) / 5.5);
-    const runPhase = p.anim;
-    const bob = p.onGround ? Math.abs(Math.sin(runPhase)) * 0.055 * speedRatio : 0;
+    const fx = this.charFx[p.role];
+
+    // Trigger lightweight elemental smoke/vapor burst once on death (matches death_smoke feel)
+    if (p.dead) {
+      if (!fx.prevDead) {
+        this.spawnBurst(p.x, p.y - 0.1, isFire ? "#ff9248" : "#70e2ff", 12, 3.2);
+      }
+      fx.prevDead = true;
+      fx.prevOnGround = false;
+      fx.prevVx = 0;
+      fx.prevVy = 0;
+      fx.runPhase = 0;
+      return;
+    }
+    fx.prevDead = false;
+
+    const safeDt = Math.max(0, Math.min(0.05, dt || 0.016));
+    const absVx = Math.abs(p.vx);
+    const speedRatio = Math.min(1, absVx / 5.5);
+    // Velocity-matched run cadence: at sprint (5.5 u/s) -> ~23.1 rad/s (~0.27s/cycle = 8f@30fps)
+    if (p.onGround && absVx > 0.12) {
+      fx.runPhase = (fx.runPhase + safeDt * Math.min(23.6, absVx * 4.2)) % (Math.PI * 2);
+    } else if (p.onGround && absVx <= 0.12) {
+      fx.runPhase *= Math.exp(-10 * safeDt);
+    }
+    const runPhase = fx.runPhase;
     const footY = p.h * 0.5; // +0.53 (exact bottom of hitbox)
+    const dir = p.dir < 0 ? -1 : 1;
+
+    // --- 2-layer physics: takeoff stretch, landing squash + dust, decoupled world-space head spring ---
+    if (fx.prevOnGround && !p.onGround && p.vy < -1.5) {
+      fx.squash = -0.10; // vertical anticipation stretch on jump launch
+      fx.headVelY += 1.35; // head briefly lags downward behind takeoff
+    } else if (!fx.prevOnGround && p.onGround && fx.prevVy > 1.8) {
+      fx.squash = Math.min(0.24, fx.prevVy * 0.017);
+      fx.headVelY += Math.min(2.5, fx.prevVy * 0.21); // head dips on landing impact
+      if (fx.prevVy > 5.0) {
+        this.spawnBurst(p.x, p.y + footY - 0.04, isFire ? "rgba(255,190,120,0.65)" : "rgba(170,235,255,0.65)", 4, 1.8);
+      }
+    }
+
+    // Horizontal acceleration impulse in world space (zero snap when reversing direction!)
+    const dvx = p.vx - fx.prevVx;
+    fx.headVelX -= Math.max(-18, Math.min(18, dvx)) * 0.065;
+
+    // Critically-damped spring pulling decoupled head back atop bare neck
+    const k = 135;
+    const damp = 14.5;
+    fx.headVelX += (-k * fx.headLagX - damp * fx.headVelX) * safeDt;
+    fx.headVelY += (-k * fx.headLagY - damp * fx.headVelY) * safeDt;
+    fx.headLagX = Math.max(-0.075, Math.min(0.075, fx.headLagX + fx.headVelX * safeDt));
+    fx.headLagY = Math.max(-0.065, Math.min(0.075, fx.headLagY + fx.headVelY * safeDt));
+
+    // Smooth vertical elemental drag: rising (vy < 0) pulls flame/ribbon DOWN (+y), falling (vy > 0) pulls UP (-y)
+    const targetDragY = p.onGround ? 0 : Math.max(-0.36, Math.min(0.36, -p.vy * 0.044));
+    fx.wispDragY += (targetDragY - fx.wispDragY) * (1 - Math.exp(-12 * safeDt));
+
+    fx.prevOnGround = p.onGround;
+    fx.prevVx = p.vx;
+    fx.prevVy = p.vy;
+    fx.squash *= Math.exp(-15 * safeDt);
+    if (Math.abs(fx.squash) < 0.002) fx.squash = 0;
+
+    // Smooth idle breathing blend (no jump when speedRatio crosses 0.08) + double-frequency run bounce
+    const idleWeight = p.onGround ? Math.max(0, 1 - speedRatio * 4) : 0;
+    const idleBreath = Math.sin(timeSec * 3.0 + (isFire ? 0 : 1.7)) * 0.015 * idleWeight;
+    const runBob = p.onGround
+      ? Math.max(0, Math.sin(runPhase * 2 - 0.6)) * 0.042 * speedRatio
+      : 0;
+
+    // Air state blends: rising (-1..0) vs falling (0..1)
+    const airRise = !p.onGround ? Math.max(0, Math.min(1, -p.vy / 6.5)) : 0;
+    const airFall = !p.onGround ? Math.max(0, Math.min(1, p.vy / 7.5)) : 0;
+
+    // --- 8-phase articulated leg solver (idle A-stance -> 8-phase cycle -> rising tuck -> falling brace) ---
+    const hipY = -0.34 + idleBreath * 0.3 + Math.max(0, fx.squash) * 0.08;
+    const waistY = -0.46 + idleBreath * 0.5 + Math.max(0, fx.squash) * 0.11;
+    const shY = -0.63 + idleBreath * 0.8 + Math.max(0, fx.squash) * 0.13;
+    const neckTopY = -0.77 + idleBreath + Math.max(0, fx.squash) * 0.13;
+
+    // Back leg phase = runPhase + PI (exact alternating gait)
+    const pF = runPhase;
+    const pB = runPhase + Math.PI;
+    const sinF = Math.sin(pF);
+    const cosF = Math.cos(pF);
+    const sinB = Math.sin(pB);
+    const cosB = Math.cos(pB);
+
+    // Foot targets (blended cleanly from idle A-stance at speedRatio=0 to full 8-phase stride at 1)
+    let fFootX, fFootY, fToePitch, fKneeBend;
+    let bFootX, bFootY, bToePitch, bKneeBend;
+
+    if (p.onGround) {
+      const strideX = 0.25 * speedRatio;
+      const liftH = 0.105 * speedRatio;
+      // Front leg
+      const fIdleX = 0.125;
+      const fSwingX = sinF * strideX + 0.025 * speedRatio;
+      fFootX = fIdleX + (fSwingX - fIdleX) * speedRatio;
+      const fLift = Math.max(0, Math.cos(pF - 0.35)) * liftH;
+      fFootY = -fLift;
+      // Toe tips down when pushing off behind, heel leads forward
+      fToePitch = (-sinF * 0.28 + 0.05) * speedRatio;
+      fKneeBend = 0.015 + Math.max(0, cosF) * 0.095 * speedRatio + Math.max(0, fx.squash) * 0.22;
+
+      // Back leg
+      const bIdleX = -0.125;
+      const bSwingX = sinB * strideX + 0.015 * speedRatio;
+      bFootX = bIdleX + (bSwingX - bIdleX) * speedRatio;
+      const bLift = Math.max(0, Math.cos(pB - 0.35)) * liftH;
+      bFootY = -bLift;
+      bToePitch = (-sinB * 0.28 + 0.05) * speedRatio;
+      bKneeBend = 0.015 + Math.max(0, cosB) * 0.095 * speedRatio + Math.max(0, fx.squash) * 0.22;
+    } else {
+      // Dynamic air poses matching original game rising/falling silhouettes
+      fFootX = 0.14 * (1 - airRise * 0.15) + airFall * 0.05;
+      fFootY = -0.05 - airRise * 0.11 + airFall * 0.02;
+      fToePitch = airRise * 0.42 - airFall * 0.18;
+      fKneeBend = 0.05 + airRise * 0.10 + airFall * 0.03;
+
+      bFootX = -0.15 - airRise * 0.07 - airFall * 0.04;
+      bFootY = -0.02 - airRise * 0.04 + airFall * 0.03;
+      bToePitch = 0.35 * airRise + 0.15 * airFall;
+      bKneeBend = 0.04 + airRise * 0.05 + airFall * 0.04;
+    }
+
+    // Forward knee positions (always bend smoothly forward in +x facing space)
+    const fHipX = 0.055;
+    const bHipX = -0.055;
+    const fKneeX = (fHipX + fFootX) * 0.5 + fKneeBend;
+    const fKneeY = (hipY + fFootY) * 0.5 - fKneeBend * 0.28;
+    const bKneeX = (bHipX + bFootX) * 0.5 + bKneeBend;
+    const bKneeY = (hipY + bFootY) * 0.5 - bKneeBend * 0.28;
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    // Anchor at feet so tilt/squash never clips into the ground
+    // Anchor at feet so squash/tilt/lean never clips or floats off terrain
     ctx.translate(p.x, p.y + footY);
 
-    // Subtle ground contact shadow
+    // Pre-baked glowing elemental floor ring + dynamic foot-anchored contact shadows (flat on ground)
     if (p.onGround) {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
-      ctx.beginPath();
-      ctx.ellipse(0, -0.02, 0.34, 0.07, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(
+        isFire ? this.fireFloorSprite : this.waterFloorSprite,
+        -0.72,
+        -0.21,
+        1.44,
+        0.46
+      );
+      const bShAlpha = Math.max(0, 1 + bFootY / 0.10) * 0.28;
+      const fShAlpha = Math.max(0, 1 + fFootY / 0.10) * 0.28;
+      ctx.fillStyle = isFire ? "#2a0e06" : "#072038";
+      if (bShAlpha > 0.01) {
+        ctx.globalAlpha = alpha * bShAlpha;
+        ctx.beginPath();
+        ctx.ellipse((bFootX - 0.01) * dir, -0.01, 0.068, 0.022, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (fShAlpha > 0.01) {
+        ctx.globalAlpha = alpha * fShAlpha;
+        ctx.beginPath();
+        ctx.ellipse((fFootX + 0.01) * dir, -0.01, 0.068, 0.022, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = alpha;
     }
 
-    // Soft radial aura (pre-baked sprite, zero gradient cost)
+    // Soft ambient radial aura behind spirit (pre-baked sprite)
     ctx.drawImage(
       isFire ? this.fireGlowSprite : this.waterGlowSprite,
-      -0.95,
-      -1.45,
-      1.9,
-      1.7
+      -0.88,
+      -1.72,
+      1.76,
+      1.66
     );
 
-    // Subtle jump stretch / lean
-    const airStretchY = !p.onGround ? Math.max(-0.07, Math.min(0.08, -p.vy * 0.007)) : 0;
-    const sx = 1 - airStretchY * 0.5;
-    const sy = 1 + airStretchY;
-    ctx.translate(0, -bob);
+    // Elastic landing squash / jump stretch + natural velocity forward lean
+    const airStretchY = !p.onGround ? Math.max(-0.06, Math.min(0.08, -p.vy * 0.007)) : 0;
+    const sx = 1 + fx.squash * 0.65 - airStretchY * 0.42;
+    const sy = 1 - fx.squash + airStretchY;
+    ctx.translate(0, -runBob);
     ctx.scale(sx, sy);
-    ctx.rotate(Math.max(-0.11, Math.min(0.11, p.vx * 0.015)));
+    ctx.rotate(Math.max(-0.13, Math.min(0.13, p.vx * 0.018)));
+    ctx.scale(dir, 1);
 
-    const bodyDark = isFire ? "#c81e32" : "#0284c7";
-    const bodyMain = isFire ? "#ef4444" : "#0ea5e9";
-    const headMain = isFire ? "#ff7a29" : "#38bdf8";
-    const accentHi = isFire ? "#fde047" : "#bae6fd";
+    // Pure elemental Fire & Water palette (zero clothes / zero dark suit — cached gradients!)
+    const grads = isFire ? this.fireGrads : this.waterGrads;
+    const backLimb = grads.back;
+    const bodyFill = grads.body;
+    const frontLimb = grads.front;
+    const rimColor = isFire ? "rgba(255, 232, 140, 0.78)" : "rgba(202, 249, 255, 0.82)";
+    const rimSoft = isFire ? "rgba(255, 178, 86, 0.40)" : "rgba(128, 232, 255, 0.42)";
 
-    const stride = p.onGround
-      ? Math.sin(runPhase) * 0.15 * speedRatio
-      : p.dir * 0.09;
-    const liftL = p.onGround ? Math.max(0, Math.sin(runPhase)) * 0.08 * speedRatio : 0.06;
-    const liftR = p.onGround ? Math.max(0, -Math.sin(runPhase)) * 0.08 * speedRatio : 0.02;
+    // Solid perpendicular-normal 2-segment articulated leg (never pinches at bent knees!)
+    const drawLeg = (hx, hy, kx, ky, ax, ay, toePitch, fill, rim, rimW) => {
+      let tx1 = kx - hx, ty1 = ky - hy;
+      const l1 = Math.hypot(tx1, ty1) || 1;
+      tx1 /= l1; ty1 /= l1;
+      let tx2 = ax - kx, ty2 = ay - ky;
+      const l2 = Math.hypot(tx2, ty2) || 1;
+      tx2 /= l2; ty2 /= l2;
+      // Forward normal (+x when pointing down +y)
+      const n1x = ty1, n1y = -tx1;
+      const n2x = ty2, n2y = -tx2;
+      let knx = n1x + n2x, kny = n1y + n2y;
+      const kl = Math.hypot(knx, kny) || 1;
+      knx /= kl; kny /= kl;
 
-    // Back arm
-    ctx.strokeStyle = bodyDark;
-    ctx.lineWidth = 0.11;
-    ctx.lineCap = "round";
+      const rH = 0.048, rK = 0.034, rA = 0.021;
+      const toeX = ax + Math.cos(toePitch) * 0.052;
+      const toeY = Math.min(0, ay + Math.sin(toePitch) * 0.022);
+      const heelX = ax - Math.cos(toePitch) * 0.020;
+      const heelY = Math.min(0, ay - 0.002);
+
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(hx + n1x * rH, hy + n1y * rH);
+      ctx.lineTo(kx + knx * rK, ky + kny * rK);
+      ctx.lineTo(ax + n2x * rA, ay + n2y * rA);
+      ctx.quadraticCurveTo(ax + 0.024, Math.min(0, ay - 0.006), toeX, toeY);
+      ctx.quadraticCurveTo(ax + 0.004, Math.min(0.002, ay + 0.004), heelX, heelY);
+      ctx.lineTo(ax - n2x * rA, ay - n2y * rA);
+      ctx.lineTo(kx - knx * rK, ky - kny * rK);
+      ctx.lineTo(hx - n1x * rH, hy - n1y * rH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Smooth glowing rim along outer-front edge
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = rimW;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(hx + n1x * rH, hy + n1y * rH);
+      ctx.lineTo(kx + knx * rK, ky + kny * rK);
+      ctx.lineTo(ax + n2x * rA, ay + n2y * rA);
+      ctx.stroke();
+    };
+
+    // Counter-phase articulated arm helper (never pinches at elbow!)
+    const drawArm = (sx0, sy0, ex, ey, hx0, hy0, fill, rim, rimW, rimSide) => {
+      let tx1 = ex - sx0, ty1 = ey - sy0;
+      const l1 = Math.hypot(tx1, ty1) || 1;
+      tx1 /= l1; ty1 /= l1;
+      let tx2 = hx0 - ex, ty2 = hy0 - ey;
+      const l2 = Math.hypot(tx2, ty2) || 1;
+      tx2 /= l2; ty2 /= l2;
+      const n1x = ty1, n1y = -tx1;
+      const n2x = ty2, n2y = -tx2;
+      let enx = n1x + n2x, eny = n1y + n2y;
+      const el = Math.hypot(enx, eny) || 1;
+      enx /= el; eny /= el;
+      const rS = 0.031, rE = 0.025, rW = 0.017;
+
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(sx0 + n1x * rS, sy0 + n1y * rS);
+      ctx.lineTo(ex + enx * rE, ey + eny * rE);
+      ctx.lineTo(hx0 + n2x * rW, hy0 + n2y * rW);
+      ctx.arc(hx0, hy0, rW, Math.atan2(n2y, n2x), Math.atan2(-n2y, -n2x));
+      ctx.lineTo(ex - enx * rE, ey - eny * rE);
+      ctx.lineTo(sx0 - n1x * rS, sy0 - n1y * rS);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = rimW;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx0 + n1x * rS * rimSide, sy0 + n1y * rS * rimSide);
+      ctx.lineTo(ex + enx * rE * rimSide, ey + eny * rE * rimSide);
+      ctx.lineTo(hx0 + n2x * rW * rimSide, hy0 + n2y * rW * rimSide);
+      ctx.stroke();
+    };
+
+    // Counter-phase arm targets (natural relaxed V-lift when falling, never stiff T-pose!)
+    const armSwingF = p.onGround ? -sinF * 0.17 * speedRatio : 0.08;
+    const armSwingB = p.onGround ? -sinB * 0.17 * speedRatio : -0.06;
+
+    // 1. Back arm (tucked smoothly into torso shoulder — zero armpit gap)
+    const bShX = -0.075;
+    const bHandX = p.onGround
+      ? -0.215 + armSwingB
+      : -0.24 - airFall * 0.04 + armSwingB;
+    const bHandY = p.onGround
+      ? -0.32 - Math.abs(armSwingB) * 0.18
+      : -0.44 - airRise * 0.10 - airFall * 0.25;
+    const bElbX = (bShX + bHandX) * 0.5 - (p.onGround ? 0.015 : 0.03) + Math.max(0, armSwingB) * 0.10;
+    const bElbY = (shY + bHandY) * 0.5 + (airFall > 0 ? 0.055 * airFall : 0.018);
+    drawArm(bShX, shY + 0.025, bElbX, bElbY, bHandX, bHandY, backLimb, rimSoft, 0.012, -1);
+
+    // 2. Back leg (starts inside pelvis so zero gap at any stride angle)
+    drawLeg(bHipX, hipY - 0.03, bKneeX, bKneeY, bFootX, bFootY, bToePitch, backLimb, rimSoft, 0.012);
+
+    // 3. Front leg (starts inside pelvis + crisp glowing rim)
+    drawLeg(fHipX, hipY - 0.03, fKneeX, fKneeY, fFootX, fFootY, fToePitch, frontLimb, rimColor, 0.013);
+
+    // 4. Sleek continuous pure-elemental torso + bare neck + rounded pelvis cap (ZERO gap!)
+    ctx.save();
+    ctx.fillStyle = bodyFill;
     ctx.beginPath();
-    ctx.moveTo(-0.14 * p.dir, -0.52);
-    ctx.lineTo(-0.27 * p.dir - stride * 0.6, !p.onGround ? -0.68 : -0.34);
-    ctx.stroke();
-
-    // Legs (rounded capsules ending cleanly at y = 0)
-    ctx.strokeStyle = bodyDark;
-    ctx.lineWidth = 0.135;
-    ctx.beginPath();
-    ctx.moveTo(-0.11, -0.32);
-    ctx.lineTo(-0.13 + stride, -0.06 - liftL);
-    ctx.stroke();
-
-    ctx.strokeStyle = bodyMain;
-    ctx.beginPath();
-    ctx.moveTo(0.11, -0.32);
-    ctx.lineTo(0.13 - stride, -0.06 - liftR);
-    ctx.stroke();
-
-    // Sleek tapered torso
-    ctx.fillStyle = bodyMain;
-    ctx.beginPath();
-    if (isFire) {
-      ctx.moveTo(-0.22, -0.6);
-      ctx.lineTo(0.22, -0.6);
-      ctx.quadraticCurveTo(0.24, -0.36, 0.17, -0.26);
-      ctx.lineTo(-0.17, -0.26);
-      ctx.quadraticCurveTo(-0.24, -0.36, -0.22, -0.6);
-    } else {
-      // Slightly flared water tunic silhouette
-      ctx.moveTo(-0.18, -0.6);
-      ctx.lineTo(0.18, -0.6);
-      ctx.quadraticCurveTo(0.25, -0.34, 0.23, -0.25);
-      ctx.lineTo(-0.23, -0.25);
-      ctx.quadraticCurveTo(-0.25, -0.34, -0.18, -0.6);
-    }
+    ctx.moveTo(-0.114, hipY - 0.02);
+    ctx.bezierCurveTo(-0.118, waistY + 0.02, -0.095, waistY - 0.04, -0.118, shY + 0.03);
+    ctx.quadraticCurveTo(-0.105, shY - 0.02, -0.046, shY - 0.024);
+    ctx.lineTo(-0.038, neckTopY);
+    ctx.lineTo(0.042, neckTopY);
+    ctx.lineTo(0.050, shY - 0.024);
+    ctx.quadraticCurveTo(0.110, shY - 0.02, 0.122, shY + 0.03);
+    ctx.bezierCurveTo(0.100, waistY - 0.04, 0.120, waistY + 0.02, 0.116, hipY - 0.02);
+    // Smooth rounded pelvis overlapping both leg roots (never creates a dark gap)
+    ctx.quadraticCurveTo(0.106, hipY + 0.042, 0.0, hipY + 0.038);
+    ctx.quadraticCurveTo(-0.106, hipY + 0.042, -0.114, hipY - 0.02);
     ctx.closePath();
     ctx.fill();
 
-    // Subtle chest highlight
-    ctx.fillStyle = isFire ? "rgba(255, 209, 102, 0.28)" : "rgba(186, 230, 253, 0.3)";
-    ctx.beginPath();
-    ctx.ellipse(p.dir * 0.04, -0.45, 0.09, 0.11, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Inner elemental glow core (Fire: warm golden flame heart / Water: glossy liquid sheen)
+    ctx.clip();
+    ctx.drawImage(
+      isFire ? this.fireGlowSprite : this.waterGlowSprite,
+      -0.17,
+      neckTopY - 0.12,
+      0.36,
+      0.48
+    );
+    if (isFire) {
+      ctx.fillStyle = "rgba(255, 240, 146, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(0.01, (shY + waistY) * 0.52, 0.052, 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Glossy translucent water highlight matching the droplet forehead sheen
+      ctx.strokeStyle = "rgba(224, 252, 255, 0.56)";
+      ctx.lineWidth = 0.018;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0.068, shY + 0.025);
+      ctx.quadraticCurveTo(0.052, waistY - 0.01, 0.058, waistY + 0.065);
+      ctx.stroke();
+    }
+    ctx.restore();
 
-    // Front arm
-    ctx.strokeStyle = headMain;
-    ctx.lineWidth = 0.11;
+    // Subtle rim highlight along shoulders only (arms carry crisp outer edges cleanly)
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 0.014;
     ctx.beginPath();
-    ctx.moveTo(0.14 * p.dir, -0.52);
-    ctx.lineTo(0.28 * p.dir + stride * 0.6, !p.onGround ? -0.72 : -0.34);
+    ctx.moveTo(0.046, shY - 0.024);
+    ctx.quadraticCurveTo(0.110, shY - 0.02, 0.122, shY + 0.022);
     ctx.stroke();
 
-    // Animated elemental hair / crest behind & atop head
-    const sway = Math.sin(timeSec * 10 + (isFire ? 0 : 1.7)) * 0.065 - p.vx * 0.014;
+    ctx.strokeStyle = rimSoft;
+    ctx.lineWidth = 0.012;
+    ctx.beginPath();
+    ctx.moveTo(-0.044, shY - 0.024);
+    ctx.quadraticCurveTo(-0.105, shY - 0.02, -0.118, shY + 0.022);
+    ctx.stroke();
+
+    // 5. Front arm (tucked smoothly into torso shoulder — zero armpit gap)
+    const fShX = 0.078;
+    const fHandX = p.onGround
+      ? 0.225 + armSwingF
+      : 0.245 + airFall * 0.04 + armSwingF;
+    const fHandY = p.onGround
+      ? -0.31 - Math.abs(armSwingF) * 0.18
+      : -0.46 - airRise * 0.08 - airFall * 0.24;
+    const fElbX = (fShX + fHandX) * 0.5 + (p.onGround ? -0.01 : 0.03) + Math.max(0, armSwingF) * 0.08;
+    const fElbY = (shY + fHandY) * 0.5 + (airFall > 0 ? 0.055 * airFall : 0.02);
+    drawArm(fShX, shY + 0.025, fElbX, fElbY, fHandX, fHandY, frontLimb, rimColor, 0.014, 1);
+
+    // --- Layer 2: Decoupled Elemental Head (independent inertia, rising stretch, falling flare) ---
+    const headAnchorX = fx.headLagX * dir;
+    const headAnchorY = -0.72 + idleBreath + Math.max(0, fx.squash) * 0.13 + fx.headLagY;
+    const headScaleX = 0.85 * (1 - airRise * 0.055 + airFall * 0.04);
+    const headScaleY = 0.85 * (1 + airRise * 0.075 - airFall * 0.04);
+    const headTilt = Math.max(-0.09, Math.min(0.09, p.vx * dir * 0.011 + fx.headLagX * dir * 0.85))
+      + Math.sin(timeSec * 2.1 + (isFire ? 0 : 1.5)) * 0.016;
+
+    ctx.save();
+    ctx.translate(headAnchorX, headAnchorY);
+    ctx.rotate(headTilt);
+    ctx.scale(headScaleX, headScaleY);
+
+    const dragY = fx.wispDragY; // +y when rising (pulled down), -y when falling (swept up)
+    const vxDrag = Math.min(0.28, Math.max(-0.10, p.vx * dir * 0.034));
+
+    // Velocity-reactive elemental trail behind pre-baked head sprite (matches repo 30fps idle loop rates)
     if (isFire) {
-      // Outer crimson-orange 3-tongue flame crest
-      ctx.fillStyle = "#ff5a1f";
+      // ~19f @ 30fps = 0.63s (~9.8 rad/s) lively dancing flame shimmer
+      const wA = Math.sin(timeSec * 9.8) * 0.032 + Math.sin(timeSec * 14.5) * 0.012;
+      const wB = Math.sin(timeSec * 9.8 - 1.35) * 0.038;
+      // Soft crimson flame-tip tail tucked smoothly behind the main S-curve tip
+      ctx.fillStyle = "rgba(218, 56, 52, 0.42)";
       ctx.beginPath();
-      ctx.moveTo(-0.28, -0.84);
-      ctx.quadraticCurveTo(-0.32 + sway, -1.24, -0.12 + sway * 0.8, -1.16);
-      ctx.quadraticCurveTo(0.0 + sway * 1.2, -1.44, 0.12 + sway * 0.7, -1.15);
-      ctx.quadraticCurveTo(0.32 + sway * 0.6, -1.24, 0.28, -0.84);
+      ctx.moveTo(-0.09, -0.62);
+      ctx.quadraticCurveTo(
+        -0.19 - vxDrag * 0.30 + wA,
+        -0.84 + dragY * 0.58,
+        -0.23 - vxDrag * 0.72 + wB,
+        -1.05 + dragY * 0.82
+      );
+      ctx.quadraticCurveTo(-0.27 - vxDrag * 0.22, -0.82 + dragY * 0.30, -0.29, -0.58);
       ctx.closePath();
       ctx.fill();
 
-      // Inner bright golden flame tongue
-      ctx.fillStyle = accentHi;
+      // Soft warm secondary side lick tucked gently behind center-right crest
+      ctx.fillStyle = "rgba(244, 102, 42, 0.30)";
       ctx.beginPath();
-      ctx.moveTo(-0.15, -0.9);
-      ctx.quadraticCurveTo(-0.04 + sway, -1.28, 0.03 + sway, -1.22);
-      ctx.quadraticCurveTo(0.14 + sway * 0.7, -1.12, 0.15, -0.9);
+      ctx.moveTo(0.08, -0.54);
+      ctx.quadraticCurveTo(
+        0.10 - vxDrag * 0.25 - wA * 0.7,
+        -0.70 + dragY * 0.45,
+        0.04 - vxDrag * 0.50 - wB * 0.5,
+        -0.80 + dragY * 0.62
+      );
+      ctx.quadraticCurveTo(-0.02 - vxDrag * 0.12, -0.66 + dragY * 0.22, -0.04, -0.54);
       ctx.closePath();
       ctx.fill();
     } else {
-      // Flowing water-droplet crest + side wave ponytail
-      ctx.fillStyle = "#0ea5e9";
+      // ~30f @ 30fps = 1.00s (~6.28 rad/s) silky continuous aqua wave loop
+      const w1 = Math.sin(timeSec * 6.28) * 0.046;
+      const w2 = Math.sin(timeSec * 6.28 - 1.4) * 0.068;
+      const tailX = -0.90 - vxDrag;
+      const tailY = -0.32 + w1 * 0.7 + dragY * 1.15;
+      ctx.fillStyle = "rgba(74, 212, 248, 0.38)";
       ctx.beginPath();
-      ctx.moveTo(-0.28, -0.84);
-      ctx.quadraticCurveTo(-0.24 + sway * 0.6, -1.2, -0.02 + sway, -1.36);
-      ctx.quadraticCurveTo(0.24 + sway * 0.5, -1.18, 0.28, -0.84);
+      ctx.moveTo(-0.20, -0.37);
+      ctx.bezierCurveTo(
+        -0.46 - vxDrag * 0.25, -0.44 + w1 + dragY * 0.30,
+        -0.62 - vxDrag * 0.55, -0.14 + w2 + dragY * 0.80,
+        tailX, tailY
+      );
+      ctx.bezierCurveTo(
+        -0.68 - vxDrag * 0.50, -0.06 + w2 + dragY * 0.72,
+        -0.48 - vxDrag * 0.25, -0.30 + w1 + dragY * 0.26,
+        -0.22, -0.15
+      );
       ctx.closePath();
       ctx.fill();
 
-      // Trailing water droplet ponytail
-      const tailX = -p.dir * 0.34 + sway * 0.8;
+      // Delicate inner glossy wave line inside ribbon
+      ctx.strokeStyle = "rgba(182, 246, 255, 0.42)";
+      ctx.lineWidth = 0.015;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-p.dir * 0.2, -0.86);
-      ctx.quadraticCurveTo(tailX * 1.25, -0.96, tailX, -0.66);
-      ctx.quadraticCurveTo(-p.dir * 0.22, -0.7, -p.dir * 0.18, -0.82);
-      ctx.fill();
-
-      // Glossy aqua sheen
-      ctx.fillStyle = accentHi;
-      ctx.beginPath();
-      ctx.ellipse(-0.04 + sway * 0.4, -1.12, 0.06, 0.11, -0.25, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(-0.30, -0.33);
+      ctx.bezierCurveTo(
+        -0.50 - vxDrag * 0.25, -0.39 + w1 + dragY * 0.28,
+        -0.64 - vxDrag * 0.55, -0.11 + w2 + dragY * 0.75,
+        tailX + 0.04, tailY + 0.04
+      );
+      ctx.stroke();
     }
 
-    // Head
-    ctx.fillStyle = headMain;
-    ctx.beginPath();
-    ctx.arc(0, -0.82, 0.29, 0, Math.PI * 2);
-    ctx.fill();
+    // Pre-baked elemental head sprite (192x240, origin at 96,184, s=150 -> chin at 0,0)
+    ctx.drawImage(
+      isFire ? this.fireHeadSprite : this.waterHeadSprite,
+      -0.64,
+      -1.2267,
+      1.28,
+      1.6
+    );
 
-    // Expressive eyes (looking in movement direction)
-    const ex = p.dir * 0.075;
-    const ey = -0.83;
+    // Expressive glowing oval dot eyes (slight vertical gaze tracking on jump/fall)
+    const eyeGazeY = Math.max(-0.025, Math.min(0.028, p.vy * 0.0035));
+    const eyeY = -0.19 + eyeGazeY;
+    const eyeBackX = -0.06;
+    const eyeFrontX = 0.165;
     if (!p.blinking) {
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = isFire ? "rgba(255, 246, 178, 0.44)" : "rgba(176, 244, 255, 0.46)";
       ctx.beginPath();
-      ctx.ellipse(-0.095 + ex, ey, 0.072, 0.088, 0, 0, Math.PI * 2);
-      ctx.ellipse(0.095 + ex, ey, 0.072, 0.088, 0, 0, Math.PI * 2);
+      ctx.ellipse(eyeBackX, eyeY, 0.056, 0.079, 0, 0, Math.PI * 2);
+      ctx.ellipse(eyeFrontX, eyeY, 0.056, 0.079, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = isFire ? "#fffce6" : "#f4feff";
       ctx.beginPath();
-      ctx.arc(-0.08 + ex + p.dir * 0.02, ey + 0.005, 0.04, 0, Math.PI * 2);
-      ctx.arc(0.11 + ex + p.dir * 0.02, ey + 0.005, 0.04, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tiny specular eye glint
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(-0.095 + ex + p.dir * 0.02, ey - 0.02, 0.016, 0, Math.PI * 2);
-      ctx.arc(0.095 + ex + p.dir * 0.02, ey - 0.02, 0.016, 0, Math.PI * 2);
+      ctx.ellipse(eyeBackX, eyeY, 0.036, 0.055, 0, 0, Math.PI * 2);
+      ctx.ellipse(eyeFrontX, eyeY, 0.036, 0.055, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 0.045;
+      ctx.strokeStyle = isFire ? "#fff8d6" : "#e8fdff";
+      ctx.lineWidth = 0.026;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-0.15 + ex, ey);
-      ctx.lineTo(-0.04 + ex, ey);
-      ctx.moveTo(0.04 + ex, ey);
-      ctx.lineTo(0.15 + ex, ey);
+      ctx.moveTo(eyeBackX - 0.042, eyeY + 0.005);
+      ctx.quadraticCurveTo(eyeBackX, eyeY + 0.022, eyeBackX + 0.042, eyeY + 0.005);
+      ctx.moveTo(eyeFrontX - 0.042, eyeY + 0.005);
+      ctx.quadraticCurveTo(eyeFrontX, eyeY + 0.022, eyeFrontX + 0.042, eyeY + 0.005);
       ctx.stroke();
     }
 
     ctx.restore();
-
-    // Pre-cached screen-space Unicode name tag (zero per-frame text rasterization!)
-    const short = safeShortName(label);
-    if (short) {
-      const sprite = this._getNameSprite(short, isFire);
-      const inv = 1 / Math.max(8, scale);
-      const sw = sprite.logicalW * inv;
-      const sh = sprite.logicalH * inv;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(sprite.canvas, p.x - sw * 0.5, p.y - 1.02 - sh, sw, sh);
-      ctx.restore();
-    }
-  }
-
-  _getNameSprite(text, isFire) {
-    const key = `${isFire ? "f" : "w"}:${text}`;
-    let entry = this.nameCache.get(key);
-    if (entry) return entry;
-    if (this.nameCache.size > 16) this.nameCache.clear();
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', sans-serif";
-    const tmp = document.createElement("canvas");
-    const tg = tmp.getContext("2d");
-    tg.font = font;
-    const logicalW = Math.ceil(Math.min(130, tg.measureText(text).width + 10));
-    const logicalH = 16;
-    tmp.width = Math.max(2, Math.ceil(logicalW * dpr));
-    tmp.height = Math.max(2, Math.ceil(logicalH * dpr));
-    tg.scale(dpr, dpr);
-    tg.font = font;
-    tg.textAlign = "center";
-    tg.textBaseline = "bottom";
-    tg.lineWidth = 3;
-    tg.lineJoin = "round";
-    tg.strokeStyle = "rgba(8, 12, 20, 0.86)";
-    tg.strokeText(text, logicalW * 0.5, logicalH - 2);
-    tg.fillStyle = isFire ? "#fed7aa" : "#bae6fd";
-    tg.fillText(text, logicalW * 0.5, logicalH - 2);
-
-    entry = { canvas: tmp, logicalW, logicalH };
-    this.nameCache.set(key, entry);
-    return entry;
+    ctx.restore();
   }
 
   _drawSpeechBubble(ctx, wx, wy, role, bubble, nowMs, scale) {

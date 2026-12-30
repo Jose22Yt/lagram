@@ -15,15 +15,17 @@ export function getBridgeContext() {
     try {
       const info = JSON.parse(native.getContextInfo());
       const pairId = info.pairId || computePairId(info.myUserId, info.peerUserId);
+      const rawLang = String(info.lang || navigator.language || "es").toLowerCase();
       return {
         isNative: true,
         myUserId: String(info.myUserId),
-        myName: String(info.myName || "Tú"),
+        myName: String(info.myName || (rawLang.startsWith("en") ? "You" : "Tú")),
         peerUserId: String(info.peerUserId),
-        peerName: String(info.peerName || "Contacto"),
+        peerName: String(info.peerName || (rawLang.startsWith("en") ? "Contact" : "Contacto")),
         pairId,
         serverUrl: String(info.serverUrl || ""),
         theme: info.theme === "light" ? "light" : "dark",
+        lang: rawLang.startsWith("en") ? "en" : "es",
         requestedLevel: Number.isInteger(info.requestedLevel) ? info.requestedLevel : null,
       };
     } catch {
@@ -36,15 +38,17 @@ export function getBridgeContext() {
   const peer = q.get("peer") || "2002";
   const wsParam = q.get("ws") || "";
   const reqLv = Number(q.get("level"));
+  const rawLang = String(q.get("lang") || navigator.language || "es").toLowerCase();
   return {
     isNative: false,
     myUserId: me,
-    myName: q.get("meName") || "Jugador 1",
+    myName: q.get("meName") || (rawLang.startsWith("en") ? "Player 1" : "Jugador 1"),
     peerUserId: peer,
-    peerName: q.get("peerName") || "Jugador 2",
+    peerName: q.get("peerName") || (rawLang.startsWith("en") ? "Player 2" : "Jugador 2"),
     pairId: q.get("pair") || computePairId(me, peer),
     serverUrl: wsParam || `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.hostname || "127.0.0.1"}:8787/ws`,
     theme: q.get("theme") === "light" ? "light" : "dark",
+    lang: rawLang.startsWith("en") ? "en" : "es",
     requestedLevel: Number.isInteger(reqLv) && reqLv >= 1 ? reqLv : null,
   };
 }
