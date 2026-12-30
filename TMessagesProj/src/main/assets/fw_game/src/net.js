@@ -163,7 +163,20 @@ export class GameNetClient {
   resume() {
     this.paused = false;
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this._startPingLoop(this.ws);
+      const ws = this.ws;
+      this._startPingLoop(ws);
+      this.resumeCheckTimer = setTimeout(() => {
+        this.resumeCheckTimer = null;
+        if (!this.paused && !this.disposed && this.ws === ws && ws.readyState === WebSocket.OPEN
+            && performance.now() - this.lastPongAt >= 3000) {
+          try {
+            ws.close(4000, "Resume pong timeout");
+          } catch {
+            // ignore
+          }
+          this._handleDrop(ws);
+        }
+      }, 3100);
     } else {
       this.reconnectNow();
     }
@@ -201,6 +214,10 @@ export class GameNetClient {
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
+    }
+    if (this.resumeCheckTimer) {
+      clearTimeout(this.resumeCheckTimer);
+      this.resumeCheckTimer = null;
     }
   }
 

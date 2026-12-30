@@ -423,9 +423,11 @@ export class PairRoom extends DurableObject {
           msg.requestedLevel >= 1 &&
           msg.requestedLevel <= pairRow.unlocked_level
         ) {
-          rt.level = msg.requestedLevel;
-          this._resetLevelState(rt);
-        } else {
+          if (rt.level !== msg.requestedLevel) {
+            rt.level = msg.requestedLevel;
+            this._resetLevelState(rt);
+          }
+        } else if (!rt.level || rt.level < 1 || rt.level > MAX_LEVELS) {
           rt.level = Math.min(MAX_LEVELS, pairRow.last_level || pairRow.unlocked_level || 1);
         }
       }
@@ -799,8 +801,13 @@ export class PairRoom extends DurableObject {
 
       case "collect_diamond": {
         const id = Number(msg.id);
-        if (!Number.isInteger(id) || rt.collectedDiamonds.has(id)) return;
+        if (!Number.isInteger(id) || id < 0 || rt.collectedDiamonds.has(id)) return;
         const dtype = msg.diamondType === "water" ? "water" : "fire";
+        const meta = META_BY_LEVEL.get(rt.level);
+        if (meta) {
+          if (dtype === "fire" && rt.fireCount >= meta.fireDiamonds) return;
+          if (dtype === "water" && rt.waterCount >= meta.waterDiamonds) return;
+        }
         rt.collectedDiamonds.add(id);
         if (dtype === "fire") rt.fireCount += 1;
         else rt.waterCount += 1;

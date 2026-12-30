@@ -21,21 +21,29 @@ import { GameRenderer } from "./renderer.js";
 
 const $ = (id) => document.getElementById(id);
 
+const ctx = getBridgeContext();
+const IS_EN = ctx.lang === "en";
+const T = (es, en) => (IS_EN ? en : es);
+document.documentElement.setAttribute("data-theme", ctx.theme);
+document.documentElement.setAttribute("lang", IS_EN ? "en" : "es");
+
 const QUICK_CHAT_PRESETS = [
-  { id: "up", emoji: "⬆️", text: "¡Sube!" },
-  { id: "down", emoji: "⬇️", text: "¡Baja!" },
-  { id: "wait", emoji: "✋", text: "Espera aquí" },
-  { id: "follow", emoji: "🏃", text: "¡Sígueme!" },
-  { id: "got_it", emoji: "💪", text: "Yo me encargo" },
-  { id: "lever", emoji: "🎚️", text: "Activa la palanca" },
-  { id: "plate", emoji: "🔘", text: "Pisa el botón" },
-  { id: "gate", emoji: "🚪", text: "¡A la puerta!" },
-  { id: "nice", emoji: "✨", text: "¡Perfecto!" },
-  { id: "keep_going", emoji: "🔥", text: "¡Sigue así!" },
+  { id: "up", emoji: "⬆️", text: T("¡Sube!", "Go up!") },
+  { id: "down", emoji: "⬇️", text: T("¡Baja!", "Go down!") },
+  { id: "wait", emoji: "✋", text: T("Espera aquí", "Wait here") },
+  { id: "follow", emoji: "🏃", text: T("¡Sígueme!", "Follow me!") },
+  { id: "got_it", emoji: "💪", text: T("Yo me encargo", "I got this") },
+  { id: "lever", emoji: "🎚️", text: T("Activa la palanca", "Flip the lever") },
+  { id: "plate", emoji: "🔘", text: T("Pisa el botón", "Step on the button") },
+  { id: "gate", emoji: "🚪", text: T("¡A la puerta!", "To the door!") },
+  { id: "nice", emoji: "✨", text: T("¡Perfecto!", "Nice!") },
+  { id: "keep_going", emoji: "🔥", text: T("¡Sigue así!", "Keep going!") },
 ];
 
-const ctx = getBridgeContext();
-document.documentElement.setAttribute("data-theme", ctx.theme);
+const elOverlayVictory = $("overlay-victory");
+const elOverlayLevels = $("overlay-levels");
+const elQuickChatPanel = $("quick-chat-panel");
+const elOverlayLobby = $("overlay-lobby");
 
 const sfx = new SoundFX();
 const savedMute = loadLocalCache("muted", false);
@@ -87,9 +95,9 @@ const state = {
 function isOverlayBlocking() {
   return (
     isLobbyVisible() ||
-    !$("overlay-victory").classList.contains("hidden") ||
-    !$("overlay-levels").classList.contains("hidden") ||
-    !$("quick-chat-panel").classList.contains("hidden")
+    !elOverlayVictory.classList.contains("hidden") ||
+    !elOverlayLevels.classList.contains("hidden") ||
+    !elQuickChatPanel.classList.contains("hidden")
   );
 }
 
@@ -138,8 +146,8 @@ function isLobbyVisible() {
   return (
     state.phase === "lobby" &&
     !state.practicingWhileWaiting &&
-    $("overlay-victory").classList.contains("hidden") &&
-    $("overlay-levels").classList.contains("hidden")
+    elOverlayVictory.classList.contains("hidden") &&
+    elOverlayLevels.classList.contains("hidden")
   );
 }
 
@@ -149,22 +157,24 @@ function updateSwapBanner() {
     banner.classList.add("hidden");
     return;
   }
-  const wantLabel = state.pendingSwapFrom.wantRole === "fire" ? "Fuego" : "Agua";
-  $("swap-banner-text").textContent = `${state.pendingSwapFrom.fromName} pide cambiar contigo a ${wantLabel}`;
+  const wantLabel = state.pendingSwapFrom.wantRole === "fire" ? T("Fuego", "Fire") : T("Agua", "Water");
+  $("swap-banner-text").textContent = IS_EN
+    ? `${state.pendingSwapFrom.fromName} wants to swap to ${wantLabel}`
+    : `${state.pendingSwapFrom.fromName} pide cambiar contigo a ${wantLabel}`;
   banner.classList.remove("hidden");
 }
 
 function updateHud() {
   const w = state.world;
   if (!w) return;
-  $("hud-level").textContent = `Nivel ${w.level.n}`;
+  $("hud-level").textContent = `${T("Nivel", "Level")} ${w.level.n}`;
   $("fire-count").textContent = `${w.fireCount}/${w.totalFireDiamonds}`;
   $("water-count").textContent = `${w.waterCount}/${w.totalWaterDiamonds}`;
 
   const roleBadge = $("role-badge");
   roleBadge.classList.toggle("fire", state.myRole === "fire");
   roleBadge.classList.toggle("water", state.myRole === "water");
-  const roleBase = state.myRole === "fire" ? "Tú: Fuego" : "Tú: Agua";
+  const roleBase = state.myRole === "fire" ? T("Tú: Fuego", "You: Fire") : T("Tú: Agua", "You: Water");
   roleBadge.textContent = state.partnerOnline ? roleBase : `${roleBase} ⇄`;
 
   const dot = $("partner-dot");
@@ -172,26 +182,32 @@ function updateHud() {
   dot.classList.toggle("offline", !state.partnerOnline);
   $("partner-status-text").textContent = state.partnerOnline
     ? state.partnerName.split(" ")[0]
-    : "Esperando";
+    : T("Esperando", "Waiting");
 
-  $("conn-badge").textContent = ctx.serverUrl ? "Reconectando…" : "Sin conexión";
+  $("conn-badge").textContent = ctx.serverUrl ? T("Reconectando…", "Reconnecting…") : T("Sin conexión", "Offline");
   $("conn-badge").classList.toggle("hidden", state.serverConnected);
   updatePingUi();
 
   // Lobby exclusive avatar cards & saved progress
-  const myFirst = (ctx.myName || "Tú").split(" ")[0];
-  const peerFirst = (state.partnerName || "Contacto").split(" ")[0];
+  const myFirst = (ctx.myName || T("Tú", "You")).split(" ")[0];
+  const peerFirst = (state.partnerName || T("Contacto", "Contact")).split(" ")[0];
   const peerRole = state.myRole === "fire" ? "water" : "fire";
   const meReady = state.readyIds.has(ctx.myUserId);
   const peerReady = state.readyIds.has(ctx.peerUserId);
 
   const completed = state.progress.completedCount || Object.values(state.progress.levels || {}).filter((x) => x?.completed).length;
   $("lobby-pair-badge").textContent = `${myFirst} & ${peerFirst}`;
-  $("btn-lobby-level").textContent = `Nv. ${w.level.n}/${state.levels.length || 50}`;
+  $("btn-lobby-level").textContent = `${T("Nv.", "Lv.")} ${w.level.n}/${state.levels.length || 50}`;
   $("lobby-subtitle").textContent =
     completed > 0
-      ? `Cada uno usa un personaje único · ${completed} niveles completados juntos.`
-      : "Cada jugador usa un personaje único. Progreso guardado por chat.";
+      ? T(
+          `Cada uno usa un personaje único · ${completed} niveles completados juntos.`,
+          `Each player controls a unique character · ${completed} levels cleared together.`
+        )
+      : T(
+          "Cada jugador usa un personaje único. Progreso guardado por chat.",
+          "Each player controls a unique character. Progress saved per chat."
+        );
 
   const fireLockedByPeer = state.partnerOnline && state.myRole !== "fire";
   const waterLockedByPeer = state.partnerOnline && state.myRole !== "water";
@@ -204,9 +220,9 @@ function updateHud() {
   $("lock-water").classList.toggle("hidden", !waterLockedByPeer);
 
   $("owner-fire").textContent =
-    state.myRole === "fire" ? `${myFirst} (tú)` : state.partnerOnline ? peerFirst : "Libre";
+    state.myRole === "fire" ? `${myFirst} (${T("tú", "you")})` : state.partnerOnline ? peerFirst : T("Libre", "Free");
   $("owner-water").textContent =
-    state.myRole === "water" ? `${myFirst} (tú)` : state.partnerOnline ? peerFirst : "Libre";
+    state.myRole === "water" ? `${myFirst} (${T("tú", "you")})` : state.partnerOnline ? peerFirst : T("Libre", "Free");
 
   const fireReady = (state.myRole === "fire" && meReady) || (peerRole === "fire" && peerReady);
   const waterReady = (state.myRole === "water" && meReady) || (peerRole === "water" && peerReady);
@@ -217,40 +233,48 @@ function updateHud() {
   const swapBtn = $("btn-request-swap");
   swapBtn.classList.toggle("hidden", !state.partnerOnline || !state.serverConnected);
   swapBtn.textContent = state.swapPending
-    ? `Esperando respuesta de ${peerFirst}…`
-    : `⇄ Pedir cambio con ${peerFirst}`;
+    ? T(`Esperando respuesta de ${peerFirst}…`, `Waiting for ${peerFirst}…`)
+    : T(`⇄ Pedir cambio con ${peerFirst}`, `⇄ Request swap with ${peerFirst}`);
   swapBtn.disabled = state.swapPending;
 
   const lDot = $("lobby-partner-dot");
   lDot.classList.toggle("online", state.partnerOnline);
   lDot.classList.toggle("offline", !state.partnerOnline);
   if (!state.partnerOnline) {
-    $("lobby-partner-text").textContent = `Esperando a ${peerFirst} en este chat…`;
+    $("lobby-partner-text").textContent = T(
+      `Esperando a ${peerFirst} en este chat…`,
+      `Waiting for ${peerFirst} in this chat…`
+    );
   } else if (peerReady) {
-    $("lobby-partner-text").textContent = `${peerFirst} está listo — ¡pulsa Listo!`;
+    $("lobby-partner-text").textContent = T(
+      `${peerFirst} está listo — ¡pulsa Listo!`,
+      `${peerFirst} is ready — tap Ready!`
+    );
   } else {
-    $("lobby-partner-text").textContent = `${peerFirst} conectado`;
+    $("lobby-partner-text").textContent = T(`${peerFirst} conectado`, `${peerFirst} connected`);
   }
 
   const readyBtn = $("btn-ready");
   readyBtn.classList.toggle("ready-on", meReady);
   if (!state.serverConnected) {
-    readyBtn.textContent = "Jugar sin servidor";
+    readyBtn.textContent = T("Jugar sin servidor", "Play offline");
   } else if (!state.partnerOnline) {
-    readyBtn.textContent = meReady ? "✓ Listo (esperando…)" : "¡Estoy listo!";
+    readyBtn.textContent = meReady ? T("✓ Listo (esperando…)", "✓ Ready (waiting…)") : T("¡Estoy listo!", "I'm ready!");
   } else {
-    readyBtn.textContent = meReady ? `✓ Listo — esperando a ${peerFirst}` : "¡Estoy listo!";
+    readyBtn.textContent = meReady
+      ? T(`✓ Listo — esperando a ${peerFirst}`, `✓ Ready — waiting for ${peerFirst}`)
+      : T("¡Estoy listo!", "I'm ready!");
   }
 
   $("btn-invite").classList.toggle("hidden", state.partnerOnline && state.serverConnected);
   $("btn-practice").textContent = state.partnerOnline
-    ? "Ver el mapa del nivel"
-    : "Explorar nivel mientras llega";
+    ? T("Ver el mapa del nivel", "Preview level map")
+    : T("Explorar nivel mientras llega", "Explore level while waiting");
 
   const showLobby = isLobbyVisible();
-  $("overlay-lobby").classList.toggle("hidden", !showLobby);
+  elOverlayLobby.classList.toggle("hidden", !showLobby);
   if (showLobby) {
-    $("quick-chat-panel").classList.add("hidden");
+    elQuickChatPanel.classList.add("hidden");
     controls.reset();
   }
   updateSwapBanner();
@@ -1035,6 +1059,9 @@ function syncLifecycle() {
 }
 window.__fwOnPause = () => { nativePaused = true; syncLifecycle(); };
 window.__fwOnResume = () => { nativePaused = false; syncLifecycle(); };
+window.__fwAudioFocus = (hasFocus) => {
+  sfx.setFocus(Boolean(hasFocus));
+};
 window.__fwBeforeClose = () => {
   closed = true;
   stopLoop();
@@ -1043,13 +1070,13 @@ window.__fwBeforeClose = () => {
   net.dispose();
 };
 window.__fwHandleBack = () => {
-  if (!$("overlay-levels").classList.contains("hidden")) {
-    $("overlay-levels").classList.add("hidden");
+  if (!elOverlayLevels.classList.contains("hidden")) {
+    elOverlayLevels.classList.add("hidden");
     updateHud();
     return true;
   }
-  if (!$("quick-chat-panel").classList.contains("hidden")) {
-    $("quick-chat-panel").classList.add("hidden");
+  if (!elQuickChatPanel.classList.contains("hidden")) {
+    elQuickChatPanel.classList.add("hidden");
     return true;
   }
   return false;
@@ -1140,8 +1167,8 @@ function advanceFrame(now) {
   const w = state.world;
   if (w) {
     const paused =
-      !$("overlay-victory").classList.contains("hidden") ||
-      !$("overlay-levels").classList.contains("hidden") ||
+      !elOverlayVictory.classList.contains("hidden") ||
+      !elOverlayLevels.classList.contains("hidden") ||
       isLobbyVisible();
 
     if (paused) {
@@ -1260,7 +1287,7 @@ function advanceFrame(now) {
       if ((edgeChanged && elapsed >= 12) || (due && (moved || elapsed >= 900))) {
         sendPlayerState(me, now);
         for (const m of w.movables) {
-          const moving = Math.abs(m.vx) > 0.05 || (state.myRole === "fire" && Math.abs(m.vy) > 0.05);
+          const moving = Math.abs(m.vx) > 0.05 || Math.abs(m.vy) > 0.05;
           if (moving) {
             state.movingMovables.add(m.id);
             net.send({
@@ -1310,7 +1337,7 @@ async function boot() {
     const resp = await fetch("./data/levels.json");
     state.levels = await resp.json();
   } catch {
-    showToast("No se pudieron cargar los niveles", 4000);
+    showToast(T("No se pudieron cargar los niveles", "Could not load levels"), 4000);
     return;
   }
 

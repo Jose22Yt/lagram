@@ -119,32 +119,57 @@ public final class LagramFwGameHelper {
         return url.startsWith("wss://") && !url.contains("127.0.0.1") && !url.contains("localhost");
     }
 
+    private static final int MAX_CACHE_VALUE_CHARS = 65536;
+    private static final String KEY_ASSET_CACHE_VERSION = "asset_cache_version";
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> SAVED_LEVEL_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     public static void saveLocalCache(Context context, String key, String jsonValue) {
         if (context == null || TextUtils.isEmpty(key)) {
             return;
         }
+        String safeKey = key.length() > 128 ? key.substring(0, 128) : key;
+        String safeVal = jsonValue == null ? "" : jsonValue;
+        if (safeVal.length() > MAX_CACHE_VALUE_CHARS) {
+            return;
+        }
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putString("cache_" + key, jsonValue == null ? "" : jsonValue).apply();
+        prefs.edit().putString("cache_" + safeKey, safeVal).apply();
+        if (safeKey.startsWith("prog_")) {
+            Integer parsed = parseSavedLevel(safeVal);
+            if (parsed != null) {
+                SAVED_LEVEL_CACHE.put(safeKey.substring(5), parsed);
+            } else {
+                SAVED_LEVEL_CACHE.remove(safeKey.substring(5));
+            }
+        }
     }
 
     public static String loadLocalCache(Context context, String key) {
         if (context == null || TextUtils.isEmpty(key)) {
             return "";
         }
+        String safeKey = key.length() > 128 ? key.substring(0, 128) : key;
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        return prefs.getString("cache_" + key, "");
+        return prefs.getString("cache_" + safeKey, "");
     }
 
-    /**
-     * Reads cached pair progress without network access so the chat menu can show current level.
-     */
-    public static int getSavedDisplayLevel(Context context, long myUserId, long peerUserId) {
-        if (context == null || myUserId <= 0 || peerUserId <= 0 || myUserId == peerUserId) {
-            return 0;
+    public static boolean needsAssetCacheReset(Context context, String currentVersion) {
+        if (context == null || TextUtils.isEmpty(currentVersion)) {
+            return true;
         }
-        String raw = loadLocalCache(context, "prog_" + computePairId(myUserId, peerUserId));
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String saved = prefs.getString(KEY_ASSET_CACHE_VERSION, "");
+        if (currentVersion.equals(saved)) {
+            return false;
+        }
+        prefs.edit().putString(KEY_ASSET_CACHE_VERSION, currentVersion).apply();
+        return true;
+    }
+
+    private static Integer parseSavedLevel(String raw) {
         if (TextUtils.isEmpty(raw)) {
-            return 0;
+            return null;
         }
         try {
             JSONObject obj = new JSONObject(raw);
@@ -153,8 +178,28 @@ public final class LagramFwGameHelper {
             int lv = last >= 1 ? last : unlocked;
             return (lv >= 1 && lv <= 50) ? lv : 0;
         } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Reads cached pair progress without network access so the chat menu can show current level.
+     * Memoized in memory to avoid parsing JSON on the main thread during every ChatActivity.onResume().
+     */
+    public static int getSavedDisplayLevel(Context context, long myUserId, long peerUserId) {
+        if (context == null || myUserId <= 0 || peerUserId <= 0 || myUserId == peerUserId) {
             return 0;
         }
+        String pairId = computePairId(myUserId, peerUserId);
+        Integer cached = SAVED_LEVEL_CACHE.get(pairId);
+        if (cached != null) {
+            return cached;
+        }
+        String raw = loadLocalCache(context, "prog_" + pairId);
+        Integer parsed = parseSavedLevel(raw);
+        int result = parsed != null ? parsed : 0;
+        SAVED_LEVEL_CACHE.put(pairId, result);
+        return result;
     }
 
     public static String getMenuTitle(Context context, long myUserId, long peerUserId) {

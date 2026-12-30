@@ -43,7 +43,13 @@ public final class PearlV4 {
     private final float[] tmpHsvBg = new float[3];
     private final float[] tmpHsvAccent = new float[3];
     private final Rect localBounds = new Rect();
-    private final LagramReferenceGlass menu = new LagramReferenceGlass();
+    // Bounded 3 MB cache so two popups/menus of different sizes never thrash a single bitmap per frame.
+    private final android.util.LruCache<Long, LagramReferenceGlass> menuCache =
+            new android.util.LruCache<Long, LagramReferenceGlass>(3 * 1024 * 1024) {
+                @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
+                    return value.textureBytes();
+                }
+            };
     // Shared UI-thread cache for Cóncavo chips and active pills.
     private final android.util.LruCache<Long, LagramReferenceGlass> chips =
             new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
@@ -75,11 +81,15 @@ public final class PearlV4 {
         int width = Math.max(1, Math.round(body.width()));
         int height = Math.max(1, Math.round(body.height()));
         int radPx = customRadius > 0f ? Math.max(2, Math.min(254, (Math.round(customRadius) + 1) & ~1)) : 0;
-        int tintHash = useAccent ? (LagramReferenceGlass.resolveThemeAccentColor(night) & 0xFFF) : 0;
-        long key = ((long) (width & 0x3FFF) << 42)
-                | ((long) (height & 0x3FFF) << 28)
-                | ((long) (radPx & 0xFF) << 20)
-                | ((long) tintHash << 3)
+        // Pack full 24-bit RGB accent (58 bits total) so no two theme accents ever collide in the LRU cache.
+        int tintRgb = useAccent ? (LagramReferenceGlass.resolveThemeAccentColor(night) & 0xFFFFFF) : 0;
+        int wKey = Math.min(0xFFF, width);
+        int hKey = Math.min(0xFFF, height);
+        int radHalf = Math.min(0x7F, radPx >>> 1);
+        long key = ((long) wKey << 46)
+                | ((long) hKey << 34)
+                | ((long) radHalf << 27)
+                | ((long) tintRgb << 3)
                 | (useAccent ? 4L : 0L)
                 | (active ? 2L : 0L)
                 | (night ? 1L : 0L);
@@ -144,7 +154,7 @@ public final class PearlV4 {
 
     public static void clearCache() {
         SHARED.chips.evictAll();
-        SHARED.menu.releaseTexture();
+        SHARED.menuCache.evictAll();
         SHARED.invalidateCache();
     }
 
@@ -519,8 +529,19 @@ public final class PearlV4 {
             return false;
         }
         popupRect.round(localBounds);
-        menu.setCardRadius(AndroidUtilities.dpf2(22f));
-        menu.drawMatte(canvas, localBounds, AndroidUtilities.density, night, alpha);
+        final int mw = Math.min(0xFFF, localBounds.width());
+        final int mh = Math.min(0xFFF, localBounds.height());
+        final long menuKey = ((long) mw << 13) | ((long) mh << 1) | (night ? 1L : 0L);
+        LagramReferenceGlass menuSurface = menuCache.get(menuKey);
+        final boolean missing = menuSurface == null;
+        if (missing) {
+            menuSurface = new LagramReferenceGlass();
+            menuSurface.setCardRadius(AndroidUtilities.dpf2(22f));
+        }
+        menuSurface.drawMatte(canvas, localBounds, AndroidUtilities.density, night, alpha);
+        if (missing && menuSurface.textureBytes() > 0) {
+            menuCache.put(menuKey, menuSurface);
+        }
         return true;
     }
 

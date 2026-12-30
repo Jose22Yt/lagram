@@ -63,12 +63,31 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
     return null;
   }
 
+  let cachedLeftRect = null;
+  let cachedRightRect = null;
+
+  function invalidateRects() {
+    cachedLeftRect = null;
+    cachedRightRect = null;
+  }
+
+  function ensureRects() {
+    if (!cachedLeftRect || !cachedRightRect) {
+      cachedLeftRect = btnLeft.getBoundingClientRect();
+      cachedRightRect = btnRight.getBoundingClientRect();
+    }
+  }
+
   const onDown = (e) => {
     const act = hitAction(e.target);
     if (!act) return;
     if (isBlocked?.()) return;
     e.preventDefault();
     onInteract?.();
+    if (act === "left" || act === "right") {
+      cachedLeftRect = btnLeft.getBoundingClientRect();
+      cachedRightRect = btnRight.getBoundingClientRect();
+    }
     activePointers.set(e.pointerId, act);
     haptic(act === "jump" ? "medium" : "light");
     sync();
@@ -78,8 +97,9 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
     if (!activePointers.has(e.pointerId)) return;
     const prev = activePointers.get(e.pointerId);
     if (prev === "left" || prev === "right") {
-      const rL = btnLeft.getBoundingClientRect();
-      const rR = btnRight.getBoundingClientRect();
+      ensureRects();
+      const rL = cachedLeftRect;
+      const rR = cachedRightRect;
       const pad = 20;
       const inBandY = e.clientY >= Math.min(rL.top, rR.top) - pad && e.clientY <= Math.max(rL.bottom, rR.bottom) + pad;
       const inBandX = e.clientX >= rL.left - pad && e.clientX <= rR.right + pad;
@@ -132,6 +152,8 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
   window.addEventListener("keydown", onKeyDown, { passive: false });
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", reset);
+  window.addEventListener("resize", invalidateRects, { passive: true });
+  window.addEventListener("orientationchange", invalidateRects, { passive: true });
   document.addEventListener("visibilitychange", onVisibility);
 
   return {
@@ -158,6 +180,8 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", reset);
+      window.removeEventListener("resize", invalidateRects);
+      window.removeEventListener("orientationchange", invalidateRects);
       document.removeEventListener("visibilitychange", onVisibility);
     },
   };

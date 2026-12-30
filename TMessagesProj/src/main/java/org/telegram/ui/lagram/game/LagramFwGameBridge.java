@@ -74,6 +74,14 @@ public class LagramFwGameBridge {
             obj.put("pairId", pairId);
             obj.put("serverUrl", LagramFwGameHelper.getServerUrl(context));
             obj.put("theme", theme);
+            try {
+                String lang = org.telegram.messenger.LocaleController.getInstance().getCurrentLocale().getLanguage();
+                if (lang != null && !lang.isEmpty()) {
+                    obj.put("lang", lang);
+                }
+            } catch (Throwable ignore) {
+                // default to browser language
+            }
             if (requestedLevel >= 1 && requestedLevel <= 50) {
                 obj.put("requestedLevel", requestedLevel);
             }
