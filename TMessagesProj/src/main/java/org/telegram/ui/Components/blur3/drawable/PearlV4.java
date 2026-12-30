@@ -411,8 +411,11 @@ public final class PearlV4 {
             canvas.drawPath(tmpPath, rimPaint);
         } else {
             final float r = Math.max(0f, (radii8 != null && radii8.length >= 1 ? radii8[0] : uniformR) - half);
-            float rx = r >= localH * .5f - 1 ? LagramReferenceGlass.radiusX(body.width(), body.height() * .5f) - half : r;
-            canvas.drawRoundRect(strokeRect, rx, Math.min(r, localH * .5f), rimPaint);
+            if (r >= localH * .5f - 1) {
+                tmpPath.rewind();
+                LagramReferenceGlass.addCapsule(tmpPath, strokeRect);
+                canvas.drawPath(tmpPath, rimPaint);
+            } else canvas.drawRoundRect(strokeRect, r, r, rimPaint);
         }
         canvas.restore();
         rimPaint.setShader(null);
@@ -444,7 +447,11 @@ public final class PearlV4 {
             canvas.drawPath(tmpPath, fillPaint);
         } else {
             final float r = (radii8 != null && radii8.length >= 1) ? radii8[0] : uniformR;
-            canvas.drawRoundRect(body, r >= uniformR - 1 ? LagramReferenceGlass.radiusX(body.width(), uniformR) : r, Math.min(r, uniformR), fillPaint);
+            if (r >= uniformR - 1) {
+                tmpPath.rewind();
+                LagramReferenceGlass.addCapsule(tmpPath, body);
+                canvas.drawPath(tmpPath, fillPaint);
+            } else canvas.drawRoundRect(body, r, r, fillPaint);
         }
 
         drawContinuousRim(canvas, body, radii8, uniformR, rimC0, rimC1, rimC2, rimC3, aFrac);
@@ -627,8 +634,8 @@ public final class PearlV4 {
         fillPaint.setAlpha(Math.round(Math.min(230, Color.alpha(veilColor) + 32) * clampedAlpha));
 
         tmpPath.rewind();
-        float radiusX = cap >= pillBody.height() * .5f ? LagramReferenceGlass.radiusX(pillBody.width(), cap) : cap;
-        tmpPath.addRoundRect(pillBody, radiusX, cap, Path.Direction.CW);
+        if (cap >= pillBody.height() * .5f) LagramReferenceGlass.addCapsule(tmpPath, pillBody);
+        else tmpPath.addRoundRect(pillBody, cap, cap, Path.Direction.CW);
         tmpPath.addCircle(circleCx, circleCy, circleR, Path.Direction.CW);
         if (kMeta > 0.5f && circleCx - circleR > pillBody.right - cap) {
             final float leftX = Math.max(pillBody.left + cap, pillBody.right - cap * 0.6f);

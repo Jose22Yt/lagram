@@ -141,9 +141,23 @@ public class LagramTelegramGlassTest {
                         int first = 0;
                         while (first < cx && Color.alpha(pixels[y * width + first]) < 90) first++;
                         double normal = (y + .5 - size * .5) / (size * .5);
-                        double radius = size * (width == size ? .5 : .55);
+                        double radius = size * .5;
                         double expected = radius * (1 - Math.sqrt(1 - normal * normal));
-                        assertEquals("row " + y + " of " + size, expected, first, 2.5);
+                        if (size == width) {
+                            assertEquals("orb row " + y, expected, first, 2.5);
+                        } else {
+                            // Independent forward sampling of the cubic, from the pole to the side.
+                            double best = 2;
+                            for (int j = 0; j <= 2000; j++) {
+                                double t = j / 2000., q = 1-t;
+                                double delta = Math.abs(Math.abs(normal) - q*q*(1+2*t) - 1.92*q*t*t);
+                                if (delta < best) {
+                                    best = delta;
+                                    expected = 1.16 * radius * (1 - t*t*(1+2*q) - 1.92*t*q*q);
+                                }
+                            }
+                            assertEquals("capsule row " + y, expected, first, 2.5);
+                        }
                         for (int x = 0; x < cx; x++) {
                             assertEquals(Color.alpha(pixels[y * width + x]),
                                     Color.alpha(pixels[y * width + width - 1 - x]));

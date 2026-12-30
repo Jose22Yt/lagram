@@ -14,8 +14,40 @@ import org.telegram.utils.glass.source.GlassSource;
  */
 public final class LagramReferenceGlass {
     private static final int BLUR = 53;
-    // Style 60: half-height vertical radius, 55% horizontal sweep. Never stretch an orb.
-    static final float CAP_RATIO = 1.10f;
+    // Style 60: half-height vertical radius, 58% horizontal sweep. Never stretch an orb.
+    static final float CAP_RATIO = 1.16f;
+    private static final float HANDLE = .64f;
+
+    static void addCapsule(Path p, RectF b) {
+        float r = b.height() * .5f;
+        if (b.width() <= b.height() + 1f) {
+            p.addRoundRect(b, r, r, Path.Direction.CW);
+            return;
+        }
+        float x = radiusX(b.width(), r), a = b.left + x, z = b.right - x;
+        float u = x * HANDLE, v = r * HANDLE, m = b.centerY();
+        p.moveTo(a, b.top);
+        p.lineTo(z, b.top);
+        p.cubicTo(z+u,b.top,b.right,m-v,b.right,m);
+        p.cubicTo(b.right,m+v,z+u,b.bottom,z,b.bottom);
+        p.lineTo(a,b.bottom);
+        p.cubicTo(a-u,b.bottom,b.left,m+v,b.left,m);
+        p.cubicTo(b.left,m-v,a-u,b.top,a,b.top);
+        p.close();
+    }
+
+    // Solve one quadrant once per texture row. Map the cubic onto the existing
+    // radial coverage function so the bevel and silhouette share a contour.
+    private static double rowScale(int y, int h) {
+        double v = Math.abs((2.0*y+1)/h-1), lo = 0, hi = 1;
+        for (int i=0; i<18; i++) {
+            double t=(lo+hi)*.5, q=1-t;
+            if (t*(3*q*q*HANDLE + t*(3*q+t)) < v) lo=t;
+            else hi=t;
+        }
+        double t=(lo+hi)*.5, q=1-t;
+        return Math.sqrt(1-v*v) / (q*(3*t*t*HANDLE+q*(3*t+q)));
+    }
     static final float RIM_DP = .72f;
 
     static float radiusX(float width, float radius) {
@@ -123,7 +155,7 @@ public final class LagramReferenceGlass {
 
     // Sample at pixel centres, including fractional edge coverage.
     static int pixel(int x, int y, int width, int height, boolean night, boolean circle) {
-        return pixel(x, y, width, height, night, circle, height * .5, 0, false, RIM_DP);
+        return pixel(x, y, width, height, night, circle, height * .5, 0, false, RIM_DP, circle ? 1 : rowScale(y,height));
     }
 
     private static double gaussian(double x) {
@@ -131,12 +163,12 @@ public final class LagramReferenceGlass {
     }
 
     private static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
-                             double cap, int tintColor, boolean active, double rimWidth) {
+                             double cap, int tintColor, boolean active, double rimWidth, double xScale) {
         double hw = width * .5, hh = height * .5;
         double rx = Math.min(hw, cap * (circle ? 1 : rimWidth > 0 ? CAP_RATIO : 1.048));
         double ry = Math.min(cap, rx);
         double px = x + .5 - hw, py = y + .5 - hh;
-        double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx);
+        double dx = Math.max(0, Math.abs(px) - (hw - rx)) * (ry / rx) * xScale;
         double dy = Math.max(0, Math.abs(py) - (hh - ry));
         double distance = Math.sqrt(dx * dx + dy * dy);
         double coverage = Math.min(1, .5 + (ry - distance));
@@ -275,7 +307,8 @@ public final class LagramReferenceGlass {
         float rx = circle ? Math.min(w / 2f, ry) : filo ? radiusX(w, ry) : Math.min(w / 2f, ry * 1.048f);
         rect.set(0, 0, w, h);
         clip.rewind();
-        clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
+        if (filo && !circle) addCapsule(clip, rect);
+        else clip.addRoundRect(rect, rx, Math.min(ry, rx), Path.Direction.CW);
         // Cap the texture size for expanded multiline fields and menus.
         float ratio = Math.min(1f, Math.min(1536f / w, 384f / h));
         int tw = Math.max(1, Math.round(w * ratio)), th = Math.max(1, Math.round(h * ratio));
@@ -288,11 +321,12 @@ public final class LagramReferenceGlass {
         double rimWidth = filo ? Math.max(1, RIM_DP * scale) * ratio : 0;
         int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * (filo ? CAP_RATIO : 1.048)));
         for (int y = 0; y < th; y++) {
+            double xScale = filo && !circle ? rowScale(y, th) : 1;
             int row = y % rows;
             // Only the upper reflection has horizontal bias across the straight run.
             boolean flat = filo || y >= th / 2 || y + .5 > cap * 22 / 62.5;
             for (int x = 0; x < tw; x++) {
-                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, rimWidth);
+                int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, rimWidth, xScale);
                 colors[row * tw + x] = color;
                 if (flat && x == shoulder && tw > 2 * shoulder + 1) {
                     java.util.Arrays.fill(colors, row * tw + x, (row + 1) * tw - shoulder, color);
