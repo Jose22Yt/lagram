@@ -252,11 +252,11 @@ export class GameRenderer {
     };
     this.charFx = {
       fire: {
-        prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false,
+        prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false, runPhase: 0,
         squash: 0, headLagX: 0, headLagY: 0, headVelX: 0, headVelY: 0, wispDragY: 0,
       },
       water: {
-        prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false,
+        prevOnGround: true, prevVy: 0, prevVx: 0, prevDead: false, runPhase: 0,
         squash: 0, headLagX: 0, headLagY: 0, headVelX: 0, headVelY: 0, wispDragY: 0,
       },
     };
@@ -927,17 +927,25 @@ export class GameRenderer {
       fx.prevOnGround = false;
       fx.prevVx = 0;
       fx.prevVy = 0;
+      fx.runPhase = 0;
       return;
     }
     fx.prevDead = false;
 
     const safeDt = Math.max(0, Math.min(0.05, dt || 0.016));
-    const speedRatio = Math.min(1, Math.abs(p.vx) / 5.5);
-    const runPhase = p.anim;
+    const absVx = Math.abs(p.vx);
+    const speedRatio = Math.min(1, absVx / 5.5);
+    // Velocity-matched run cadence: at sprint (5.5 u/s) -> ~23.1 rad/s (~0.27s/cycle = 8f@30fps)
+    if (p.onGround && absVx > 0.12) {
+      fx.runPhase = (fx.runPhase + safeDt * Math.min(23.6, absVx * 4.2)) % (Math.PI * 2);
+    } else if (p.onGround && absVx <= 0.12) {
+      fx.runPhase *= Math.exp(-10 * safeDt);
+    }
+    const runPhase = fx.runPhase;
     const footY = p.h * 0.5; // +0.53 (exact bottom of hitbox)
     const dir = p.dir < 0 ? -1 : 1;
 
-    // --- 2-layer physics: takeoff stretch, landing squash + dust, decoupled head spring ---
+    // --- 2-layer physics: takeoff stretch, landing squash + dust, decoupled world-space head spring ---
     if (fx.prevOnGround && !p.onGround && p.vy < -1.5) {
       fx.squash = -0.10; // vertical anticipation stretch on jump launch
       fx.headVelY += 1.35; // head briefly lags downward behind takeoff
@@ -949,9 +957,9 @@ export class GameRenderer {
       }
     }
 
-    // Horizontal acceleration impulse kicks head opposite to change (follow-through on start/stop/turn)
+    // Horizontal acceleration impulse in world space (zero snap when reversing direction!)
     const dvx = p.vx - fx.prevVx;
-    fx.headVelX -= Math.max(-18, Math.min(18, dvx)) * dir * 0.07;
+    fx.headVelX -= Math.max(-18, Math.min(18, dvx)) * 0.065;
 
     // Critically-damped spring pulling decoupled head back atop bare neck
     const k = 135;
@@ -971,10 +979,9 @@ export class GameRenderer {
     fx.squash *= Math.exp(-15 * safeDt);
     if (Math.abs(fx.squash) < 0.002) fx.squash = 0;
 
-    // Smooth idle breathing & double-frequency natural run bounce (lowest at contact, highest at passing)
-    const idleBreath = p.onGround && speedRatio < 0.08
-      ? Math.sin(timeSec * 2.9 + (isFire ? 0 : 1.7)) * 0.015
-      : 0;
+    // Smooth idle breathing blend (no jump when speedRatio crosses 0.08) + double-frequency run bounce
+    const idleWeight = p.onGround ? Math.max(0, 1 - speedRatio * 4) : 0;
+    const idleBreath = Math.sin(timeSec * 3.0 + (isFire ? 0 : 1.7)) * 0.015 * idleWeight;
     const runBob = p.onGround
       ? Math.max(0, Math.sin(runPhase * 2 - 0.6)) * 0.042 * speedRatio
       : 0;
@@ -1278,11 +1285,11 @@ export class GameRenderer {
     drawArm(fShX, shY + 0.025, fElbX, fElbY, fHandX, fHandY, frontLimb, rimColor, 0.014, 1);
 
     // --- Layer 2: Decoupled Elemental Head (independent inertia, rising stretch, falling flare) ---
-    const headAnchorX = fx.headLagX;
+    const headAnchorX = fx.headLagX * dir;
     const headAnchorY = -0.72 + idleBreath + Math.max(0, fx.squash) * 0.13 + fx.headLagY;
     const headScaleX = 0.85 * (1 - airRise * 0.055 + airFall * 0.04);
     const headScaleY = 0.85 * (1 + airRise * 0.075 - airFall * 0.04);
-    const headTilt = Math.max(-0.09, Math.min(0.09, p.vx * dir * 0.011 + fx.headLagX * 0.85))
+    const headTilt = Math.max(-0.09, Math.min(0.09, p.vx * dir * 0.011 + fx.headLagX * dir * 0.85))
       + Math.sin(timeSec * 2.1 + (isFire ? 0 : 1.5)) * 0.016;
 
     ctx.save();
@@ -1293,10 +1300,11 @@ export class GameRenderer {
     const dragY = fx.wispDragY; // +y when rising (pulled down), -y when falling (swept up)
     const vxDrag = Math.min(0.28, Math.max(-0.10, p.vx * dir * 0.034));
 
-    // Velocity-reactive elemental trail behind pre-baked head sprite (zero gradients/blur)
+    // Velocity-reactive elemental trail behind pre-baked head sprite (matches repo 30fps idle loop rates)
     if (isFire) {
-      const wA = Math.sin(timeSec * 5.6) * 0.030;
-      const wB = Math.sin(timeSec * 4.8 - 1.2) * 0.036;
+      // ~19f @ 30fps = 0.63s (~9.8 rad/s) lively dancing flame shimmer
+      const wA = Math.sin(timeSec * 9.8) * 0.032 + Math.sin(timeSec * 14.5) * 0.012;
+      const wB = Math.sin(timeSec * 9.8 - 1.35) * 0.038;
       // Soft crimson flame-tip tail tucked smoothly behind the main S-curve tip
       ctx.fillStyle = "rgba(218, 56, 52, 0.42)";
       ctx.beginPath();
@@ -1325,9 +1333,9 @@ export class GameRenderer {
       ctx.closePath();
       ctx.fill();
     } else {
-      // Dreamy translucent aqua vapor ribbon reacting to BOTH vx and vy (rising curls down, falling billows up)
-      const w1 = Math.sin(timeSec * 4.1) * 0.045;
-      const w2 = Math.sin(timeSec * 4.1 - 1.4) * 0.066;
+      // ~30f @ 30fps = 1.00s (~6.28 rad/s) silky continuous aqua wave loop
+      const w1 = Math.sin(timeSec * 6.28) * 0.046;
+      const w2 = Math.sin(timeSec * 6.28 - 1.4) * 0.068;
       const tailX = -0.90 - vxDrag;
       const tailY = -0.32 + w1 * 0.7 + dragY * 1.15;
       ctx.fillStyle = "rgba(74, 212, 248, 0.38)";
