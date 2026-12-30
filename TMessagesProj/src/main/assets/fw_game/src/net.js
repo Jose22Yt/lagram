@@ -19,6 +19,7 @@ export class GameNetClient {
     this.pingTimer = null;
     this.rttMs = null;
     this.lastPongAt = 0;
+    this.lastPingSentAt = 0;
     this.paused = false;
     this._onBrowserOnline = () => this.reconnectNow();
     window.addEventListener("online", this._onBrowserOnline);
@@ -63,7 +64,16 @@ export class GameNetClient {
 
       ws.addEventListener("message", (ev) => {
         if (this.ws !== ws) return;
-        this.lastPongAt = performance.now();
+        const now = performance.now();
+        this.lastPongAt = now;
+        if (ev.data === "pong") {
+          if (this.lastPingSentAt > 0) {
+            const sample = Math.max(1, Math.round(now - this.lastPingSentAt));
+            this.rttMs = this.rttMs === null ? sample : Math.round(this.rttMs * 0.6 + sample * 0.4);
+            this.handlers.onPing?.(this.rttMs);
+          }
+          return;
+        }
         let msg;
         try {
           msg = JSON.parse(ev.data);
@@ -115,6 +125,13 @@ export class GameNetClient {
     }
   }
 
+  _sendPing(ws) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      this.lastPingSentAt = performance.now();
+      ws.send("ping");
+    }
+  }
+
   _startPingLoop(ws) {
     if (this.paused || this.disposed || !ws || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
     if (this.pingTimer) {
@@ -122,7 +139,7 @@ export class GameNetClient {
       this.pingTimer = null;
     }
     this.lastPongAt = performance.now();
-    this.send({ type: "ping", t: performance.now() });
+    this._sendPing(ws);
     this.pingTimer = setInterval(() => {
       if (this.paused || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
       if (performance.now() - this.lastPongAt > PONG_TIMEOUT_MS) {
@@ -134,7 +151,7 @@ export class GameNetClient {
         this._handleDrop(ws);
         return;
       }
-      this.send({ type: "ping", t: performance.now() });
+      this._sendPing(ws);
     }, PING_INTERVAL_MS);
   }
 
@@ -156,7 +173,7 @@ export class GameNetClient {
     if (this.disposed || !this.ctx.serverUrl) return;
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       if (this.ws.readyState === WebSocket.OPEN) {
-        this.send({ type: "ping", t: performance.now() });
+        this._sendPing(ws);
       }
       return;
     }

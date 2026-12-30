@@ -12534,4 +12534,9 @@
     <string name="LagramMusicSongsMany">%1$d songs</string>
     <string name="LagramMusicTrackOne">1 track</string>
     <string name="LagramMusicTracksMany">%1$d tracks</string>
+    <string name="LagramFwGameYou">You</string>
+    <string name="LagramFwGameContact">Contact</string>
+    <string name="LagramFwGameLevelFormat">Fire &amp; Water · Lv. %1$d</string>
+    <string name="LagramFwGameInviteFormat">🔥💧 %1$s is waiting in Fire &amp; Water (Level %2$d). Open it from the chat menu in LaGram. %3$s</string>
+    <string name="LagramFwGameInviteFallback">🔥💧 Waiting for you in Fire &amp; Water (Level %1$d). Open it from the chat menu in LaGram. %2$s</string>
 </resources>

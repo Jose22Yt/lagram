@@ -1,5 +1,6 @@
 /**
  * Lightweight procedural Web Audio synthesizer (zero audio file weight).
+ * Automatically suspends AudioContext on mute or background pause for zero DSP drain.
  */
 export class SoundFX {
   constructor() {
@@ -8,6 +9,7 @@ export class SoundFX {
   }
 
   unlock() {
+    if (!this.enabled) return;
     if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
@@ -17,8 +19,25 @@ export class SoundFX {
     }
   }
 
+  suspend() {
+    if (this.ctx && this.ctx.state === "running") {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resume() {
+    if (this.enabled && this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   setEnabled(on) {
     this.enabled = Boolean(on);
+    if (!this.enabled) {
+      this.suspend();
+    } else {
+      this.resume();
+    }
   }
 
   _tone(freq, endFreq, dur, type = "sine", vol = 0.08, delay = 0) {

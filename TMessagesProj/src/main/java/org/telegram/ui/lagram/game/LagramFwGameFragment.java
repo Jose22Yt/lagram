@@ -23,6 +23,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -244,8 +246,8 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             return fragmentView;
         }
 
-        String myName = LagramFwGameHelper.getDisplayName(me, "Tú");
-        String peerName = LagramFwGameHelper.getDisplayName(peer, "Contacto");
+        String myName = LagramFwGameHelper.getDisplayName(me, LocaleController.getString(R.string.LagramFwGameYou));
+        String peerName = LagramFwGameHelper.getDisplayName(peer, LocaleController.getString(R.string.LagramFwGameContact));
         String pairId = LagramFwGameHelper.computePairId(myId, peerUserId);
         String serverUrl = LagramFwGameHelper.getServerUrl(context);
         boolean isDark = Theme.isCurrentThemeDark();

@@ -603,6 +603,42 @@ export class GameRenderer {
 
     ctx.restore();
 
+    // Off-screen partner arrow indicator when zoomed in
+    if (this.cam.zoom > 1.15 && meta.partnerOnline) {
+      const peerRole = meta.myRole === "fire" ? "water" : "fire";
+      const peer = world.players[peerRole];
+      if (peer && !peer.dead) {
+        const psx = offX + peer.x * scale;
+        const psy = offY + peer.y * scale;
+        const margin = 16;
+        const minX = clipX + margin;
+        const maxX = clipX + clipW - margin;
+        const minY = clipY + margin;
+        const maxY = clipY + clipH - margin;
+        if (psx < clipX || psx > clipX + clipW || psy < clipY || psy > clipY + clipH) {
+          const cx = Math.max(minX, Math.min(maxX, psx));
+          const cy = Math.max(minY, Math.min(maxY, psy));
+          const ang = Math.atan2(psy - cy, psx - cx);
+          const col = peerRole === "fire" ? "#ff6b35" : "#2cb5ff";
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(ang);
+          ctx.fillStyle = col;
+          ctx.strokeStyle = "rgba(8, 12, 20, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(9, 0);
+          ctx.lineTo(-6, -6);
+          ctx.lineTo(-3, 0);
+          ctx.lineTo(-6, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
     // Crisp playfield border (no rounded path tessellation)
     ctx.strokeStyle = "rgba(255,255,255,0.11)";
     ctx.lineWidth = 1;

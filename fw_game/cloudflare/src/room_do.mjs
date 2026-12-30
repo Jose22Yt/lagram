@@ -43,6 +43,7 @@ export class PairRoom extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.movableLocks = new Map();
+    this.movablePositions = new Map();
     this._initSchema();
     // Free edge auto-response for text ping/pong without waking the DO
     if (typeof WebSocketRequestResponsePair === "function" && typeof ctx.setWebSocketAutoResponse === "function") {
@@ -172,6 +173,7 @@ export class PairRoom extends DurableObject {
     rt.attemptId += 1;
     rt.startedAt = Date.now();
     this.movableLocks.clear();
+    this.movablePositions.clear();
     for (const sock of this.ctx.getWebSockets()) {
       const att = this._getAtt(sock);
       if (att) {
@@ -217,6 +219,7 @@ export class PairRoom extends DurableObject {
       fireCount: rt.fireCount,
       waterCount: rt.waterCount,
       startedAt: rt.startedAt,
+      movables: Object.fromEntries(this.movablePositions),
     };
   }
 
@@ -512,6 +515,10 @@ export class PairRoom extends DurableObject {
       const lock = this.movableLocks.get(id);
       if (lock && lock.by !== userId && now - lock.at < MOVABLE_LOCK_MS) return;
       this.movableLocks.set(id, { by: userId, at: now });
+      this.movablePositions.set(String(id), {
+        x: Number(msg.x) || 0,
+        y: Number(msg.y) || 0,
+      });
       this._broadcast(
         {
           type: "movable_state",
@@ -824,6 +831,8 @@ export class PairRoom extends DurableObject {
 
       case "level_complete": {
         if (!other || rt.completedAttemptId === rt.attemptId) return;
+        // Validate both players are at their gates when real-time positions have been reported
+        if (att.lastSeq >= 0 && other.att.lastSeq >= 0 && (!att.atGate || !other.att.atGate)) return;
         const now = Date.now();
         const timeMs = Math.max(100, Number(msg.timeMs) || now - rt.startedAt);
         const meta = META_BY_LEVEL.get(rt.level);

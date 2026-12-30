@@ -76,6 +76,8 @@ const state = {
   lastRemoteSeq: -1,
   remoteTarget: null,
   movableTargets: new Map(),
+  movingMovables: new Set(),
+  lastActivityAt: performance.now(),
   rttMs: null,
   toastTimer: null,
   needsStaticFrame: true,
@@ -161,7 +163,8 @@ function updateHud() {
   const roleBadge = $("role-badge");
   roleBadge.classList.toggle("fire", state.myRole === "fire");
   roleBadge.classList.toggle("water", state.myRole === "water");
-  roleBadge.textContent = state.myRole === "fire" ? "Tú: Fuego" : "Tú: Agua";
+  const roleBase = state.myRole === "fire" ? "Tú: Fuego" : "Tú: Agua";
+  roleBadge.textContent = state.partnerOnline ? roleBase : `${roleBase} ⇄`;
 
   const dot = $("partner-dot");
   dot.classList.toggle("online", state.partnerOnline);
@@ -264,6 +267,8 @@ function loadLevel(levelNum, serverState = null) {
   state.remoteTarget = null;
   state.lastRemoteSeq = -1;
   state.movableTargets.clear();
+  state.movingMovables.clear();
+  state.lastActivityAt = performance.now();
   controls.reset();
   if (serverState) {
     applyRoomState(serverState);
@@ -301,6 +306,17 @@ function applyRoomState(rs) {
         dm.collected = true;
         if (dm.t === "fire") w.fireCount++;
         else w.waterCount++;
+      }
+    }
+  }
+  if (rs.movables && typeof rs.movables === "object") {
+    for (const [id, pos] of Object.entries(rs.movables)) {
+      const m = w.movables.find((x) => x.id === Number(id));
+      if (m && pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+        m.x = pos.x;
+        m.y = pos.y;
+        m.vx = 0;
+        m.vy = 0;
       }
     }
   }
@@ -574,6 +590,7 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "player_state": {
+        state.lastActivityAt = performance.now();
         const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
         if (seq > 0 && seq <= state.lastRemoteSeq) return;
         if (seq > 0) state.lastRemoteSeq = seq;
@@ -594,6 +611,7 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "movable_state": {
+        state.lastActivityAt = performance.now();
         state.movableTargets.set(msg.id, {
           x: msg.x,
           y: msg.y,
@@ -727,6 +745,11 @@ function handlePickRole(desired) {
 
 $("pick-fire").addEventListener("click", () => handlePickRole("fire"));
 $("pick-water").addEventListener("click", () => handlePickRole("water"));
+$("role-badge").addEventListener("click", () => {
+  if (!state.partnerOnline) {
+    handlePickRole(state.myRole === "fire" ? "water" : "fire");
+  }
+});
 
 $("btn-request-swap").addEventListener("click", () => {
   sfx.unlock();
@@ -962,6 +985,7 @@ function startLoop() {
 window.__fwOnPause = () => {
   stopLoop();
   net.pause();
+  sfx.suspend();
   controls.reset();
   canvasPtrs.clear();
   lastPinchDist = null;
@@ -970,10 +994,13 @@ window.__fwOnPause = () => {
 window.__fwOnResume = () => {
   handleViewportResize();
   net.resume();
+  sfx.resume();
+  state.lastActivityAt = performance.now();
   startLoop();
 };
 window.__fwBeforeClose = () => {
   stopLoop();
+  sfx.suspend();
   controls.reset();
   net.dispose();
 };
@@ -1045,14 +1072,17 @@ const physicsEvents = {
 
 // Thermal-friendly 60 Hz fixed-timestep loop (strict 60 FPS cap on 90/120 Hz screens, 0 GPU idle when paused)
 const FIXED_DT = 1 / 60;
-const MIN_RENDER_MS = 15.8; // Caps 90/120 Hz displays to crisp 60 FPS
+const ACTIVE_RENDER_MS = 15.8; // Strict 60 FPS cap on 90/120 Hz screens
+const IDLE_RENDER_MS = 32.5;   // Smooth 30 FPS eco cadence when standing still thinking
+const IDLE_AFTER_MS = 1500;
 let lastFrame = performance.now();
 let lastRenderAt = 0;
 let acc = 0;
 
 function tick(now) {
-  // Skip intermediate half-frames on 90/120 Hz displays to halve GPU heat
-  if (lastRenderAt > 0 && now - lastRenderAt < MIN_RENDER_MS) {
+  const isIdle = now - state.lastActivityAt > IDLE_AFTER_MS;
+  const minFrameMs = isIdle ? IDLE_RENDER_MS : ACTIVE_RENDER_MS;
+  if (lastRenderAt > 0 && now - lastRenderAt < minFrameMs) {
     rafId = loopPaused ? 0 : requestAnimationFrame(tick);
     return;
   }
@@ -1091,6 +1121,9 @@ function tick(now) {
       {
         w.elapsedMs += FIXED_DT * 1000;
         const inp = controls.getInput();
+        if (inp.left || inp.right || inp.jumpHeld || inp.jumpPressed) {
+          state.lastActivityAt = now;
+        }
         stepDoors(w, FIXED_DT);
         stepMovables(w, FIXED_DT);
         stepLocalPlayer(w, state.myRole, inp, FIXED_DT, physicsEvents);
@@ -1155,7 +1188,19 @@ function tick(now) {
       }
     }
 
-    // 30 Hz state sync + instant edge triggers (direction, landing, gate entry/exit)
+    // Keep 60 FPS active while player, doors, or particles are in motion
+    {
+      const meNow = w.players[state.myRole];
+      if (
+        (meNow && (Math.abs(meNow.vx) > 0.05 || Math.abs(meNow.vy) > 0.05)) ||
+        renderer.particles.length > 0 ||
+        w.doors.some((d) => Math.abs(d.dx) > 0.001 || Math.abs(d.dy) > 0.001)
+      ) {
+        state.lastActivityAt = now;
+      }
+    }
+
+    // 20 Hz state sync (lower 4G/5G radio heat) + instant edge triggers + final rest packet for movables
     if (state.serverConnected && !paused) {
       const me = w.players[state.myRole];
       const sig = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.atGate}`;
@@ -1164,10 +1209,12 @@ function tick(now) {
         me.onGround !== state.lastGroundSent ||
         me.atGate !== state.lastGateSent;
       const elapsed = now - state.lastNetSend;
-      if ((edgeChanged && elapsed >= 12) || (elapsed >= 33 && (sig !== state.lastSentSig || elapsed >= 450))) {
+      if ((edgeChanged && elapsed >= 12) || (elapsed >= 50 && (sig !== state.lastSentSig || elapsed >= 900))) {
         sendPlayerState(me, now);
         for (const m of w.movables) {
-          if (Math.abs(m.vx) > 0.08 || (state.myRole === "fire" && Math.abs(m.vy) > 0.08)) {
+          const moving = Math.abs(m.vx) > 0.05 || (state.myRole === "fire" && Math.abs(m.vy) > 0.05);
+          if (moving) {
+            state.movingMovables.add(m.id);
             net.send({
               type: "movable_state",
               id: m.id,
@@ -1175,6 +1222,16 @@ function tick(now) {
               y: Number(m.y.toFixed(3)),
               vx: Number(m.vx.toFixed(2)),
               vy: Number(m.vy.toFixed(2)),
+            });
+          } else if (state.movingMovables.has(m.id)) {
+            state.movingMovables.delete(m.id);
+            net.send({
+              type: "movable_state",
+              id: m.id,
+              x: Number(m.x.toFixed(3)),
+              y: Number(m.y.toFixed(3)),
+              vx: 0,
+              vy: 0,
             });
           }
         }

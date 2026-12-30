@@ -184,6 +184,8 @@ html, body {
 }
 
 .role-pill {
+  pointer-events: auto;
+  cursor: pointer;
   min-height: 26px;
   padding: 0 10px;
   font-size: 11.5px;

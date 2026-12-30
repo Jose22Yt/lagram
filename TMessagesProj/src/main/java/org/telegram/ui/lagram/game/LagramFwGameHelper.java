@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 
 import org.json.JSONObject;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 
@@ -157,13 +159,15 @@ public final class LagramFwGameHelper {
 
     public static String getMenuTitle(Context context, long myUserId, long peerUserId) {
         int lv = getSavedDisplayLevel(context, myUserId, peerUserId);
-        return lv >= 1 ? "Fire & Water · Nv. " + lv : "Fire & Water";
+        return lv >= 1 ? LocaleController.formatString(R.string.LagramFwGameLevelFormat, lv) : "Fire & Water";
     }
 
     public static String buildInviteText(String senderName, int levelNum) {
         int safeLevel = Math.max(1, Math.min(50, levelNum));
-        String who = TextUtils.isEmpty(senderName) ? "Te" : senderName + " te";
-        return "\uD83D\uDD25\uD83D\uDCA7 " + who + " espera en Fire & Water (Nivel " + safeLevel + "). "
-                + "Ábrelo desde el menú del chat en LaGram. " + INVITE_TAG_PREFIX + safeLevel;
+        String tag = INVITE_TAG_PREFIX + safeLevel;
+        if (TextUtils.isEmpty(senderName)) {
+            return LocaleController.formatString(R.string.LagramFwGameInviteFallback, safeLevel, tag);
+        }
+        return LocaleController.formatString(R.string.LagramFwGameInviteFormat, senderName, safeLevel, tag);
     }
 }

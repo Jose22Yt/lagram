@@ -1675,4 +1675,9 @@
     <string name="LagramMusicSongsMany">%1$d canciones</string>
     <string name="LagramMusicTrackOne">1 pista</string>
     <string name="LagramMusicTracksMany">%1$d pistas</string>
+    <string name="LagramFwGameYou">Tú</string>
+    <string name="LagramFwGameContact">Contacto</string>
+    <string name="LagramFwGameLevelFormat">Fire &amp; Water · Nv. %1$d</string>
+    <string name="LagramFwGameInviteFormat">🔥💧 %1$s te espera en Fire &amp; Water (Nivel %2$d). Ábrelo desde el menú del chat en LaGram. %3$s</string>
+    <string name="LagramFwGameInviteFallback">🔥💧 Te esperan en Fire &amp; Water (Nivel %1$d). Ábrelo desde el menú del chat en LaGram. %2$s</string>
 </resources>
