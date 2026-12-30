@@ -481,6 +481,7 @@ public class ChatActivity extends BaseFragment implements
     private boolean searchItemVisible;
     private RadialProgressView progressBar;
     private ActionBarMenuItem.Item addContactItem;
+    private ActionBarMenuItem.Item fwGameMenuItem;
     private ActionBarMenuItem.Item clearHistoryItem;
     private ActionBarMenuItem.Item viewAsTopics;
     private ActionBarMenuItem.Item closeTopicItem;
@@ -1760,6 +1761,7 @@ public class ChatActivity extends BaseFragment implements
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
+    private final static int lagram_fw_game = 77;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -4217,6 +4219,8 @@ public class ChatActivity extends BaseFragment implements
                     tc.toggleTranslatingDialog(getDialogId());
                     updateTopPanel(true);
                     updateTranslateItemVisibility();
+                } else if (id == lagram_fw_game) {
+                    openLagramFwGame();
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -4639,6 +4643,13 @@ public class ChatActivity extends BaseFragment implements
             }
             if (currentUser != null && currentUser.id != UserObject.VERIFY && currentUser.id != UserObject.REPLY_BOT) {
                 addContactItem = headerItem.lazilyAddSubItem(share_contact, R.drawable.msg_addcontact, LocaleController.getString(R.string.AddToContacts));
+            }
+            if (chatMode == MODE_DEFAULT && org.telegram.ui.lagram.game.LagramFwGameHelper.canLaunchInChat(currentUser, currentChat, currentEncryptedChat)) {
+                fwGameMenuItem = headerItem.lazilyAddSubItem(
+                        lagram_fw_game,
+                        R.drawable.filled_fire,
+                        org.telegram.ui.lagram.game.LagramFwGameHelper.getMenuTitle(context, getUserConfig().getClientUserId(), currentUser.id)
+                );
             }
             if (currentEncryptedChat != null) {
                 timeItem2 = headerItem.lazilyAddSubItem(chat_enc_timer, R.drawable.msg_autodelete, LocaleController.getString(R.string.SetTimer));
@@ -31641,6 +31652,7 @@ public class ChatActivity extends BaseFragment implements
     public void onResume() {
         super.onResume();
         applyLagramChatHeader();
+        updateLagramFwGameMenuItem();
         registerLagramScreenshotCallback();
         checkShowBlur(false);
         final int curGlassGen = GlassEngine.getGlassSettingsGenerationId();
@@ -37745,12 +37757,43 @@ public class ChatActivity extends BaseFragment implements
         updatePinnedMessageView(true);
     }
 
+    private void updateLagramFwGameMenuItem() {
+        boolean allowed = chatMode == MODE_DEFAULT && org.telegram.ui.lagram.game.LagramFwGameHelper.canLaunchInChat(currentUser, currentChat, currentEncryptedChat);
+        if (headerItem != null) {
+            headerItem.setSubItemShown(lagram_fw_game, allowed);
+        }
+        if (allowed && fwGameMenuItem != null && getContext() != null && currentUser != null) {
+            fwGameMenuItem.setText(org.telegram.ui.lagram.game.LagramFwGameHelper.getMenuTitle(
+                    getContext(), getUserConfig().getClientUserId(), currentUser.id
+            ));
+        }
+    }
+
+    private void openLagramFwGame() {
+        openLagramFwGame(0);
+    }
+
+    private void openLagramFwGame(int requestedLevel) {
+        if (getUserConfig().getClientUserId() <= 0) {
+            return;
+        }
+        if (!org.telegram.ui.lagram.game.LagramFwGameHelper.canLaunchInChat(currentUser, currentChat, currentEncryptedChat)) {
+            return;
+        }
+        presentFragment(new org.telegram.ui.lagram.game.LagramFwGameFragment(currentUser.id, requestedLevel));
+    }
+
     public void openHashtagSearch(String hashtag) {
         openHashtagSearch(hashtag, false);
     }
 
     public void openHashtagSearch(String hashtag, boolean forcePublic) {
         if (hashtag.isEmpty() || (!hashtag.startsWith("#") && !hashtag.startsWith("$"))) {
+            return;
+        }
+        int fwInviteLevel = org.telegram.ui.lagram.game.LagramFwGameHelper.parseInviteLevel(hashtag);
+        if (fwInviteLevel > 0 && org.telegram.ui.lagram.game.LagramFwGameHelper.canLaunchInChat(currentUser, currentChat, currentEncryptedChat)) {
+            openLagramFwGame(fwInviteLevel);
             return;
         }
 

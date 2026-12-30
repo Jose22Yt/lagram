@@ -1,0 +1,4 @@
+data/
+test/
+*.log
+.DS_Store

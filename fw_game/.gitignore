@@ -1,0 +1,8 @@
+# Local test SQLite database & logs
+server/data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.DS_Store
+__pycache__/

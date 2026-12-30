@@ -1,0 +1,12 @@
+{
+  "name": "lagram-fw-cloudflare",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers + SQLite Durable Objects backend for Fire & Water on LaGram (protocol v3)",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "test": "node test/do_parity.test.mjs"
+  }
+}

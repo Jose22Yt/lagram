@@ -1,0 +1,460 @@
+package org.telegram.ui.lagram.game;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.res.AssetManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.LayoutHelper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Fullscreen edge-to-edge BaseFragment hosting the embedded Fire & Water game
+ * bound strictly to the two users of the current 1-to-1 private chat.
+ *
+ * - Opens natively in SENSOR_LANDSCAPE by default (matches original game).
+ * - User can still flip to portrait via the in-game rotate button.
+ * - Restores LaGram's previous orientation on pause/close/destroy.
+ * - Safe against WebView creation errors, double-close, and renderer kills.
+ */
+public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBridge.HostCallback {
+
+    private static final String VIRTUAL_HOST = "fwgame.lagram.local";
+    private static final String START_URL = "https://" + VIRTUAL_HOST + "/index.html";
+    private static final String ASSET_ROOT = "fw_game/";
+    private static final int BG_COLOR = 0xFF0B0F17;
+
+    private final long peerUserId;
+    private final int requestedLevel;
+    private WebView webView;
+    private LagramFwGameBridge bridge;
+    private boolean inviteSentRecently;
+    private final Runnable resetInviteCooldown = () -> inviteSentRecently = false;
+    private int insetLeft;
+    private int insetTop;
+    private int insetRight;
+    private int insetBottom;
+    private boolean pageReady;
+    private boolean closing;
+    private int preferredOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+    private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+    private boolean orientationSaved;
+
+    public LagramFwGameFragment(long peerUserId) {
+        this(peerUserId, 0);
+    }
+
+    public LagramFwGameFragment(long peerUserId, int requestedLevel) {
+        super();
+        this.peerUserId = peerUserId;
+        this.requestedLevel = requestedLevel;
+        this.hasOwnBackground = true;
+    }
+
+    @Override
+    protected EdgeToEdgeSupportMode getEdgeToEdgeSupportMode() {
+        return EdgeToEdgeSupportMode.FULL;
+    }
+
+    @Override
+    public boolean isLightStatusBar() {
+        return false;
+    }
+
+    @Override
+    public int getNavigationBarColor() {
+        return BG_COLOR;
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        insetLeft = left;
+        insetTop = top;
+        insetRight = right;
+        insetBottom = bottom;
+        pushInsetsToWeb();
+    }
+
+    private void pushInsetsToWeb() {
+        if (!pageReady || webView == null || closing) {
+            return;
+        }
+        try {
+            float d = Math.max(1f, webView.getResources().getDisplayMetrics().density);
+            String js = String.format(
+                    Locale.US,
+                    "(function(s){s.setProperty('--safe-t','%.1fpx');s.setProperty('--safe-b','%.1fpx');s.setProperty('--safe-l','%.1fpx');s.setProperty('--safe-r','%.1fpx');window.dispatchEvent(new Event('resize'));})(document.documentElement.style);",
+                    insetTop / d, insetBottom / d, insetLeft / d, insetRight / d
+            );
+            webView.evaluateJavascript(js, null);
+        } catch (Throwable ignore) {
+            // ignore if WebView is tearing down
+        }
+    }
+
+    private void closeSafely() {
+        if (closing) {
+            return;
+        }
+        closing = true;
+        restoreOrientation();
+        if (webView != null && pageReady) {
+            try {
+                webView.evaluateJavascript("window.__fwBeforeClose && window.__fwBeforeClose();", null);
+            } catch (Throwable ignore) {
+                // ignore
+            }
+        }
+        if (!isFinishing()) {
+            finishFragment();
+        }
+    }
+
+    private void applyGameOrientation() {
+        Activity act = getParentActivity();
+        if (act == null || closing) {
+            return;
+        }
+        try {
+            if (!orientationSaved) {
+                previousOrientation = act.getRequestedOrientation();
+                orientationSaved = true;
+            }
+            act.setRequestedOrientation(preferredOrientation);
+        } catch (Throwable ignore) {
+            // ignore on locked/restricted window managers
+        }
+    }
+
+    private void restoreOrientation() {
+        Activity act = getParentActivity();
+        if (act != null && orientationSaved) {
+            try {
+                act.setRequestedOrientation(previousOrientation);
+            } catch (Throwable ignore) {
+                // ignore
+            }
+            orientationSaved = false;
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @Override
+    public View createView(Context context) {
+        if (actionBar != null) {
+            actionBar.setAddToContainer(false);
+        }
+
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(BG_COLOR);
+        root.setKeepScreenOn(true);
+        fragmentView = root;
+
+        TLRPC.User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
+        TLRPC.User peer = getMessagesController() != null ? getMessagesController().getUser(peerUserId) : null;
+        long myId = getUserConfig() != null ? getUserConfig().getClientUserId() : 0;
+        if (myId <= 0 || peerUserId <= 0 || myId == peerUserId) {
+            root.post(this::closeSafely);
+            return fragmentView;
+        }
+
+        String myName = LagramFwGameHelper.getDisplayName(me, "Tú");
+        String peerName = LagramFwGameHelper.getDisplayName(peer, "Contacto");
+        String pairId = LagramFwGameHelper.computePairId(myId, peerUserId);
+        String serverUrl = LagramFwGameHelper.getServerUrl(context);
+        boolean isDark = Theme.isCurrentThemeDark();
+
+        try {
+            webView = new WebView(context);
+        } catch (Throwable t) {
+            // Graceful fallback if Android System WebView is unavailable/updating
+            root.post(this::closeSafely);
+            return fragmentView;
+        }
+
+        webView.setBackgroundColor(Color.parseColor("#0b0f17"));
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setLongClickable(false);
+        webView.setOnLongClickListener(v -> true);
+        webView.setHapticFeedbackEnabled(false);
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setLoadWithOverviewMode(false);
+        settings.setUseWideViewPort(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        settings.setMixedContentMode(
+                serverUrl.startsWith("ws://")
+                        ? WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        : WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        );
+
+        final AssetManager assets = context.getAssets();
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null && VIRTUAL_HOST.equalsIgnoreCase(uri.getHost())) {
+                    return serveAsset(assets, uri.getPath());
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return uri == null || !VIRTUAL_HOST.equalsIgnoreCase(uri.getHost());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (!closing && url != null && url.startsWith("https://" + VIRTUAL_HOST)) {
+                    pageReady = true;
+                    pushInsetsToWeb();
+                }
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    // Prevent app crash if OS low-memory killer terminates WebView renderer
+                    if (view == webView) {
+                        ViewGroup parent = (ViewGroup) view.getParent();
+                        if (parent != null) {
+                            parent.removeView(view);
+                        }
+                        try {
+                            view.destroy();
+                        } catch (Throwable ignore) {
+                            // ignore
+                        }
+                        webView = null;
+                        closeSafely();
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        bridge = new LagramFwGameBridge(
+                context,
+                webView,
+                this,
+                myId,
+                myName,
+                peerUserId,
+                peerName,
+                pairId,
+                isDark,
+                requestedLevel
+        );
+        webView.addJavascriptInterface(bridge, "LagramFwBridge");
+
+        root.addView(webView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        applyGameOrientation();
+        webView.loadUrl(START_URL);
+        return fragmentView;
+    }
+
+    private WebResourceResponse serveAsset(AssetManager assets, String rawPath) {
+        String rel = rawPath == null ? "index.html" : rawPath.replaceFirst("^/+", "");
+        if (rel.isEmpty()) {
+            rel = "index.html";
+        }
+        if (rel.contains("..")) {
+            return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, null);
+        }
+        try {
+            InputStream stream = assets.open(ASSET_ROOT + rel);
+            String mime = guessMime(rel);
+            String encoding = isBinaryMime(mime) ? null : "utf-8";
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "public, max-age=31536000, immutable");
+            return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
+        }
+    }
+
+    private boolean isBinaryMime(String mime) {
+        return mime.startsWith("image/") || mime.equals("application/octet-stream");
+    }
+
+    private String guessMime(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".html")) return "text/html";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".json")) return "application/json";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".webp")) return "image/webp";
+        return "application/octet-stream";
+    }
+
+    @Override
+    public void onInviteRequested(int levelNum) {
+        if (closing || isFinishing() || peerUserId <= 0 || fragmentView == null || inviteSentRecently) {
+            return;
+        }
+        inviteSentRecently = true;
+        TLRPC.User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
+        String myName = LagramFwGameHelper.getDisplayName(me, "");
+        String text = LagramFwGameHelper.buildInviteText(myName, levelNum);
+        SendMessagesHelper.getInstance(currentAccount).sendMessage(
+                SendMessagesHelper.SendMessageParams.of(text, peerUserId)
+        );
+        fragmentView.postDelayed(resetInviteCooldown, 2000);
+    }
+
+    @Override
+    public void onCloseRequested() {
+        closeSafely();
+    }
+
+    @Override
+    public void onToggleOrientationRequested() {
+        if (closing) {
+            return;
+        }
+        Activity act = getParentActivity();
+        if (act == null) {
+            return;
+        }
+        int cur = act.getResources().getConfiguration().orientation;
+        preferredOrientation = (cur == Configuration.ORIENTATION_LANDSCAPE)
+                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        applyGameOrientation();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (webView != null && pageReady && !closing) {
+            webView.postDelayed(this::pushInsetsToWeb, 80);
+        }
+    }
+
+    @Override
+    public boolean onBackPressed(boolean invoked) {
+        if (invoked) {
+            closeSafely();
+            return false;
+        }
+        return super.onBackPressed(false);
+    }
+
+    @Override
+    public boolean isSwipeBackEnabled(MotionEvent event) {
+        return false;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (closing) {
+            return;
+        }
+        applyGameOrientation();
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+            if (pageReady) {
+                try {
+                    webView.evaluateJavascript("window.__fwOnResume && window.__fwOnResume();", null);
+                } catch (Throwable ignore) {
+                    // ignore
+                }
+                webView.postDelayed(this::pushInsetsToWeb, 100);
+            }
+        }
+    }
+
+    @Override
+    public void onPause() {
+        if (webView != null) {
+            if (pageReady) {
+                try {
+                    webView.evaluateJavascript("window.__fwOnPause && window.__fwOnPause();", null);
+                } catch (Throwable ignore) {
+                    // ignore
+                }
+            }
+            webView.onPause();
+        }
+        restoreOrientation();
+        super.onPause();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        closing = true;
+        pageReady = false;
+        restoreOrientation();
+        if (fragmentView != null) {
+            fragmentView.removeCallbacks(resetInviteCooldown);
+        }
+        if (bridge != null) {
+            bridge.release();
+            bridge = null;
+        }
+        if (webView != null) {
+            try {
+                webView.evaluateJavascript("window.__fwBeforeClose && window.__fwBeforeClose();", null);
+            } catch (Throwable ignore) {
+                // ignore
+            }
+            ViewGroup parent = (ViewGroup) webView.getParent();
+            if (parent != null) {
+                parent.removeView(webView);
+            }
+            webView.setWebViewClient(null);
+            webView.stopLoading();
+            webView.loadUrl("about:blank");
+            webView.clearHistory();
+            webView.removeJavascriptInterface("LagramFwBridge");
+            webView.destroy();
+            webView = null;
+        }
+        super.onFragmentDestroy();
+    }
+}

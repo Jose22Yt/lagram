@@ -1,0 +1,1141 @@
+import {
+  closeGame,
+  getBridgeContext,
+  haptic,
+  loadLocalCache,
+  saveLocalCache,
+  sendInviteToChat,
+  toggleOrientation,
+} from "./bridge.js";
+import { SoundFX } from "./audio.js";
+import { createControls } from "./controls.js";
+import { GameNetClient } from "./net.js";
+import {
+  createWorld,
+  stepDoors,
+  stepLocalPlayer,
+  stepMovables,
+  stepPlates,
+} from "./physics.js";
+import { GameRenderer } from "./renderer.js";
+
+const $ = (id) => document.getElementById(id);
+
+const QUICK_CHAT_PRESETS = [
+  { id: "up", emoji: "⬆️", text: "¡Sube!" },
+  { id: "down", emoji: "⬇️", text: "¡Baja!" },
+  { id: "wait", emoji: "✋", text: "Espera aquí" },
+  { id: "follow", emoji: "🏃", text: "¡Sígueme!" },
+  { id: "got_it", emoji: "💪", text: "Yo me encargo" },
+  { id: "lever", emoji: "🎚️", text: "Activa la palanca" },
+  { id: "plate", emoji: "🔘", text: "Pisa el botón" },
+  { id: "gate", emoji: "🚪", text: "¡A la puerta!" },
+  { id: "nice", emoji: "✨", text: "¡Perfecto!" },
+  { id: "keep_going", emoji: "🔥", text: "¡Sigue así!" },
+];
+
+const ctx = getBridgeContext();
+document.documentElement.setAttribute("data-theme", ctx.theme);
+
+const sfx = new SoundFX();
+const savedMute = loadLocalCache("muted", false);
+sfx.setEnabled(!savedMute);
+
+const renderer = new GameRenderer($("game-canvas"));
+
+const state = {
+  levels: [],
+  progress: loadLocalCache(`prog_${ctx.pairId}`, {
+    pairId: ctx.pairId,
+    unlockedLevel: 1,
+    lastLevel: 1,
+    completedCount: 0,
+    roles: {},
+    levels: {},
+  }),
+  myRole: "fire",
+  phase: "lobby", // 'lobby' | 'playing'
+  readyIds: new Set(),
+  partnerOnline: false,
+  partnerName: ctx.peerName,
+  serverConnected: false,
+  world: null,
+  levelNum: 1,
+  practicingWhileWaiting: false,
+  completedSent: false,
+  pendingSwapFrom: null, // { fromUserId, fromName, wantRole }
+  swapPending: false,
+  lastNetSend: 0,
+  lastSentSig: "",
+  lastDirSent: 1,
+  lastGroundSent: false,
+  lastGateSent: false,
+  lastAttemptId: 0,
+  lastQcSent: 0,
+  seq: 0,
+  lastRemoteSeq: -1,
+  remoteTarget: null,
+  movableTargets: new Map(),
+  rttMs: null,
+  toastTimer: null,
+};
+
+function isOverlayBlocking() {
+  return (
+    isLobbyVisible() ||
+    !$("overlay-victory").classList.contains("hidden") ||
+    !$("overlay-levels").classList.contains("hidden") ||
+    !$("quick-chat-panel").classList.contains("hidden")
+  );
+}
+
+const controls = createControls({
+  btnLeft: $("btn-left"),
+  btnRight: $("btn-right"),
+  btnJump: $("btn-jump"),
+  onInteract: () => sfx.unlock(),
+  isBlocked: isOverlayBlocking,
+});
+
+function showToast(text, ms = 2200) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.remove("hidden");
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
+}
+
+function persistProgress() {
+  const completedCount = Object.values(state.progress.levels || {}).filter((x) => x?.completed).length;
+  state.progress.completedCount = completedCount;
+  state.progress.lastLevel = state.levelNum;
+  saveLocalCache(`prog_${ctx.pairId}`, state.progress);
+}
+
+function updateSoundIcon() {
+  $("icon-sound-on").classList.toggle("hidden", !sfx.enabled);
+  $("icon-sound-off").classList.toggle("hidden", sfx.enabled);
+}
+
+function updatePingUi() {
+  const el = $("ping-text");
+  if (state.rttMs === null || !state.serverConnected) {
+    el.classList.add("hidden");
+    return;
+  }
+  el.classList.remove("hidden", "good", "mid", "bad");
+  el.textContent = `${state.rttMs} ms`;
+  if (state.rttMs < 80) el.classList.add("good");
+  else if (state.rttMs < 180) el.classList.add("mid");
+  else el.classList.add("bad");
+}
+
+function isLobbyVisible() {
+  return (
+    state.phase === "lobby" &&
+    !state.practicingWhileWaiting &&
+    $("overlay-victory").classList.contains("hidden") &&
+    $("overlay-levels").classList.contains("hidden")
+  );
+}
+
+function updateSwapBanner() {
+  const banner = $("swap-banner");
+  if (!state.pendingSwapFrom) {
+    banner.classList.add("hidden");
+    return;
+  }
+  const wantLabel = state.pendingSwapFrom.wantRole === "fire" ? "Fuego" : "Agua";
+  $("swap-banner-text").textContent = `${state.pendingSwapFrom.fromName} pide cambiar contigo a ${wantLabel}`;
+  banner.classList.remove("hidden");
+}
+
+function updateHud() {
+  const w = state.world;
+  if (!w) return;
+  $("hud-level").textContent = `Nivel ${w.level.n}`;
+  $("fire-count").textContent = `${w.fireCount}/${w.totalFireDiamonds}`;
+  $("water-count").textContent = `${w.waterCount}/${w.totalWaterDiamonds}`;
+
+  const roleBadge = $("role-badge");
+  roleBadge.classList.toggle("fire", state.myRole === "fire");
+  roleBadge.classList.toggle("water", state.myRole === "water");
+  roleBadge.textContent = state.myRole === "fire" ? "Tú: Fuego" : "Tú: Agua";
+
+  const dot = $("partner-dot");
+  dot.classList.toggle("online", state.partnerOnline);
+  dot.classList.toggle("offline", !state.partnerOnline);
+  $("partner-status-text").textContent = state.partnerOnline
+    ? state.partnerName.split(" ")[0]
+    : "Esperando";
+
+  $("conn-badge").textContent =
+    !state.serverConnected && /127\.0\.0\.1|localhost/i.test(ctx.serverUrl || "")
+      ? "Servidor local offline (usa wss:// para online global)"
+      : "Reconectando al servidor…";
+  $("conn-badge").classList.toggle("hidden", state.serverConnected);
+  updatePingUi();
+
+  // Lobby exclusive avatar cards & saved progress
+  const myFirst = (ctx.myName || "Tú").split(" ")[0];
+  const peerFirst = (state.partnerName || "Contacto").split(" ")[0];
+  const peerRole = state.myRole === "fire" ? "water" : "fire";
+  const meReady = state.readyIds.has(ctx.myUserId);
+  const peerReady = state.readyIds.has(ctx.peerUserId);
+
+  const completed = state.progress.completedCount || Object.values(state.progress.levels || {}).filter((x) => x?.completed).length;
+  $("lobby-pair-badge").textContent = `${myFirst} & ${peerFirst}`;
+  $("btn-lobby-level").textContent = `Nv. ${w.level.n}/${state.levels.length || 50}`;
+  $("lobby-subtitle").textContent =
+    completed > 0
+      ? `Cada uno usa un personaje único · ${completed} niveles completados juntos.`
+      : "Cada jugador usa un personaje único. Progreso guardado por chat.";
+
+  const fireLockedByPeer = state.partnerOnline && state.myRole !== "fire";
+  const waterLockedByPeer = state.partnerOnline && state.myRole !== "water";
+
+  $("pick-fire").classList.toggle("selected", state.myRole === "fire");
+  $("pick-water").classList.toggle("selected", state.myRole === "water");
+  $("pick-fire").classList.toggle("locked-other", fireLockedByPeer);
+  $("pick-water").classList.toggle("locked-other", waterLockedByPeer);
+  $("lock-fire").classList.toggle("hidden", !fireLockedByPeer);
+  $("lock-water").classList.toggle("hidden", !waterLockedByPeer);
+
+  $("owner-fire").textContent =
+    state.myRole === "fire" ? `${myFirst} (tú)` : state.partnerOnline ? peerFirst : "Libre";
+  $("owner-water").textContent =
+    state.myRole === "water" ? `${myFirst} (tú)` : state.partnerOnline ? peerFirst : "Libre";
+
+  const fireReady = (state.myRole === "fire" && meReady) || (peerRole === "fire" && peerReady);
+  const waterReady = (state.myRole === "water" && meReady) || (peerRole === "water" && peerReady);
+  $("ready-fire").classList.toggle("hidden", !fireReady);
+  $("ready-water").classList.toggle("hidden", !waterReady);
+
+  // Show mutual swap button only when partner is online
+  const swapBtn = $("btn-request-swap");
+  swapBtn.classList.toggle("hidden", !state.partnerOnline || !state.serverConnected);
+  swapBtn.textContent = state.swapPending
+    ? `Esperando respuesta de ${peerFirst}…`
+    : `⇄ Pedir cambio con ${peerFirst}`;
+  swapBtn.disabled = state.swapPending;
+
+  const lDot = $("lobby-partner-dot");
+  lDot.classList.toggle("online", state.partnerOnline);
+  lDot.classList.toggle("offline", !state.partnerOnline);
+  if (!state.partnerOnline) {
+    $("lobby-partner-text").textContent = `Esperando a ${peerFirst} en este chat…`;
+  } else if (peerReady) {
+    $("lobby-partner-text").textContent = `${peerFirst} está listo — ¡pulsa Listo!`;
+  } else {
+    $("lobby-partner-text").textContent = `${peerFirst} conectado`;
+  }
+
+  const readyBtn = $("btn-ready");
+  readyBtn.classList.toggle("ready-on", meReady);
+  if (!state.serverConnected) {
+    readyBtn.textContent = "Jugar sin servidor";
+  } else if (!state.partnerOnline) {
+    readyBtn.textContent = meReady ? "✓ Listo (esperando…)" : "¡Estoy listo!";
+  } else {
+    readyBtn.textContent = meReady ? `✓ Listo — esperando a ${peerFirst}` : "¡Estoy listo!";
+  }
+
+  $("btn-invite").classList.toggle("hidden", state.partnerOnline && state.serverConnected);
+  $("btn-practice").textContent = state.partnerOnline
+    ? "Ver el mapa del nivel"
+    : "Explorar nivel mientras llega";
+
+  const showLobby = isLobbyVisible();
+  $("overlay-lobby").classList.toggle("hidden", !showLobby);
+  if (showLobby) {
+    $("quick-chat-panel").classList.add("hidden");
+    controls.reset();
+  }
+  updateSwapBanner();
+}
+
+function loadLevel(levelNum, serverState = null) {
+  const lv = state.levels.find((l) => l.n === levelNum) || state.levels[0];
+  if (!lv) return;
+  state.levelNum = lv.n;
+  state.world = createWorld(lv);
+  state.completedSent = false;
+  state.remoteTarget = null;
+  state.lastRemoteSeq = -1;
+  state.movableTargets.clear();
+  controls.reset();
+  if (serverState) {
+    applyRoomState(serverState);
+  }
+  persistProgress();
+  renderer.resetCamera(state.world);
+  renderer.resize(state.world);
+  $("overlay-victory").classList.add("hidden");
+  updateHud();
+}
+
+function applyRoomState(rs) {
+  const w = state.world;
+  if (!w || !rs) return;
+  if (rs.levers) {
+    for (const [id, active] of Object.entries(rs.levers)) {
+      const lev = w.levers.find((l) => l.id === Number(id));
+      if (lev) lev.active = Boolean(active);
+    }
+  }
+  if (rs.plates) {
+    for (const [id, active] of Object.entries(rs.plates)) {
+      const pl = w.plates.find((p) => p.id === Number(id));
+      if (pl) pl.active = Boolean(active);
+    }
+  }
+  if (Array.isArray(rs.collectedDiamonds)) {
+    for (const id of rs.collectedDiamonds) {
+      const dm = w.diamonds.find((d) => d.id === Number(id));
+      if (dm && !dm.collected) {
+        dm.collected = true;
+        if (dm.t === "fire") w.fireCount++;
+        else w.waterCount++;
+      }
+    }
+  }
+}
+
+function renderQuickChatGrid() {
+  const grid = $("quick-chat-grid");
+  grid.innerHTML = "";
+  for (const preset of QUICK_CHAT_PRESETS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "qc-item";
+    btn.textContent = `${preset.emoji} ${preset.text}`;
+    btn.addEventListener("click", () => {
+      const now = performance.now();
+      if (now - state.lastQcSent < 600) {
+        showToast("Espera un momento…", 1000);
+        return;
+      }
+      state.lastQcSent = now;
+      sfx.unlock();
+      haptic("light");
+      $("quick-chat-panel").classList.add("hidden");
+      if (state.serverConnected) {
+        net.send({ type: "quick_chat", presetId: preset.id });
+      } else {
+        // Offline preview bubble
+        renderer.showBubble(state.myRole, preset.emoji, preset.text, 2800);
+        sfx.chatPop();
+      }
+    });
+    grid.appendChild(btn);
+  }
+}
+
+function renderLevelsGrid() {
+  const grid = $("levels-grid");
+  grid.innerHTML = "";
+  const unlocked = state.progress.unlockedLevel || 1;
+  $("levels-subtitle").textContent = `${Math.min(unlocked, state.levels.length)}/${state.levels.length} desbloqueados con ${state.partnerName}`;
+
+  for (const lv of state.levels) {
+    const rec = state.progress.levels?.[String(lv.n)];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isLocked = lv.n > unlocked;
+    btn.className = "lv-tile";
+    if (rec?.completed) btn.classList.add("done");
+    if (lv.n === state.levelNum) btn.classList.add("current");
+    if (isLocked) btn.classList.add("locked");
+
+    const numEl = document.createElement("span");
+    numEl.textContent = String(lv.n);
+    btn.appendChild(numEl);
+
+    if (rec?.completed) {
+      const sub = document.createElement("small");
+      sub.textContent = formatTime(rec.bestTimeMs);
+      btn.appendChild(sub);
+    } else if (isLocked) {
+      const sub = document.createElement("small");
+      sub.textContent = "🔒";
+      btn.appendChild(sub);
+    }
+
+    btn.addEventListener("click", () => {
+      if (isLocked) return;
+      haptic("light");
+      $("overlay-levels").classList.add("hidden");
+      if (state.serverConnected) {
+        net.send({ type: "select_level", level: lv.n });
+      } else {
+        loadLevel(lv.n);
+      }
+    });
+    grid.appendChild(btn);
+  }
+}
+
+function formatTime(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "--:--";
+  const totalSec = Math.floor(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function showVictory(level, timeMs, fireCount, waterCount, nextLevel) {
+  sfx.victory();
+  haptic("heavy");
+  controls.reset();
+  const w = state.world;
+  if (w) {
+    renderer.spawnBurst(w.gates.fire[0], w.gates.fire[1], "#ff6b35", 18, 5.2);
+    renderer.spawnBurst(w.gates.water[0], w.gates.water[1], "#2cb5ff", 18, 5.2);
+  }
+  $("victory-title").textContent = `¡Nivel ${level} completado!`;
+  const totalG = w ? w.totalFireDiamonds + w.totalWaterDiamonds : 0;
+  $("victory-stats").textContent = `Tiempo: ${formatTime(timeMs)} · Diamantes: ${fireCount + waterCount}/${totalG}`;
+  $("btn-next-level").dataset.next = String(nextLevel);
+  $("btn-next-level").textContent =
+    level >= state.levels.length ? "Volver al Nivel 1" : `Ir al Nivel ${nextLevel}`;
+  $("overlay-victory").classList.remove("hidden");
+  $("overlay-lobby").classList.add("hidden");
+  $("quick-chat-panel").classList.add("hidden");
+}
+
+function sendPlayerState(me, now) {
+  state.seq++;
+  state.lastNetSend = now;
+  state.lastDirSent = me.dir;
+  state.lastGroundSent = me.onGround;
+  state.lastGateSent = me.atGate;
+  state.lastSentSig = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.atGate}`;
+  net.send({
+    type: "player_state",
+    seq: state.seq,
+    role: state.myRole,
+    x: Number(me.x.toFixed(3)),
+    y: Number(me.y.toFixed(3)),
+    vx: Number(me.vx.toFixed(2)),
+    vy: Number(me.vy.toFixed(2)),
+    dir: me.dir,
+    onGround: me.onGround,
+    atGate: me.atGate,
+  });
+}
+
+const net = new GameNetClient(ctx, {
+  onConnectionChange(online) {
+    state.serverConnected = online;
+    if (online) {
+      showToast("Conectado a la sala del chat");
+    } else {
+      state.swapPending = false;
+      state.pendingSwapFrom = null;
+    }
+    updateHud();
+  },
+  onPing(ms) {
+    state.rttMs = ms;
+    updatePingUi();
+  },
+  onMessage(msg) {
+    switch (msg.type) {
+      case "welcome": {
+        const sameActiveAttempt =
+          state.phase === "playing" &&
+          msg.room.phase === "playing" &&
+          state.world &&
+          state.levelNum === msg.room.level &&
+          state.lastAttemptId === msg.room.state?.attemptId;
+        state.progress = msg.progress;
+        state.myRole = msg.you.role;
+        state.phase = msg.room.phase || "lobby";
+        state.readyIds = new Set(msg.room.ready || []);
+        state.partnerOnline = Boolean(msg.partner.online);
+        if (msg.partner.name) state.partnerName = msg.partner.name;
+        state.swapPending = false;
+        state.pendingSwapFrom = null;
+        if (sameActiveAttempt) {
+          // Seamless reconnect mid-level (4G <-> Wi-Fi handoff) without snapping back to spawn!
+          applyRoomState(msg.room.state);
+          showToast("Reconectado a la partida");
+        } else {
+          state.lastAttemptId = msg.room.state?.attemptId || 0;
+          loadLevel(msg.room.level, msg.room.state);
+        }
+        if (state.phase === "lobby") state.practicingWhileWaiting = false;
+        updateHud();
+        break;
+      }
+      case "partner_status": {
+        state.partnerOnline = Boolean(msg.online);
+        if (msg.name) state.partnerName = msg.name;
+        if (Array.isArray(msg.ready)) state.readyIds = new Set(msg.ready);
+        if (msg.phase) state.phase = msg.phase;
+        if (state.partnerOnline) {
+          // Reset remote sequence tracker so a restarted partner (seq=1) is never dropped!
+          state.lastRemoteSeq = -1;
+          showToast(`${state.partnerName} entró al juego`);
+          if (state.phase === "lobby") state.practicingWhileWaiting = false;
+        } else {
+          state.swapPending = false;
+          state.pendingSwapFrom = null;
+          showToast(`${state.partnerName} salió del juego`);
+        }
+        updateHud();
+        break;
+      }
+      case "lobby_state": {
+        state.phase = msg.phase || "lobby";
+        state.readyIds = new Set(msg.ready || []);
+        state.swapPending = false;
+        state.pendingSwapFrom = null;
+        if (msg.roles) {
+          state.progress.roles = msg.roles;
+          persistProgress();
+          const nextRole = msg.roles[ctx.myUserId] || state.myRole;
+          if (nextRole !== state.myRole) {
+            state.myRole = nextRole;
+            if (msg.swapped) {
+              showToast(`¡Cambio aceptado! Ahora eres ${nextRole === "fire" ? "Fuego" : "Agua"}`);
+            }
+          }
+        }
+        updateHud();
+        break;
+      }
+      case "swap_pending": {
+        state.swapPending = true;
+        showToast(`Solicitud enviada a ${msg.toName || state.partnerName}`);
+        updateHud();
+        break;
+      }
+      case "swap_requested": {
+        state.pendingSwapFrom = {
+          fromUserId: msg.fromUserId,
+          fromName: msg.fromName || state.partnerName,
+          wantRole: msg.wantRole,
+        };
+        sfx.chatPop();
+        haptic("medium");
+        updateSwapBanner();
+        break;
+      }
+      case "swap_declined": {
+        state.swapPending = false;
+        showToast(`${msg.byName || state.partnerName} prefirió mantener su personaje`);
+        updateHud();
+        break;
+      }
+      case "match_started": {
+        state.phase = "playing";
+        state.practicingWhileWaiting = false;
+        state.readyIds.clear();
+        state.swapPending = false;
+        state.pendingSwapFrom = null;
+        if (msg.roles) {
+          state.progress.roles = msg.roles;
+          state.myRole = msg.roles[ctx.myUserId] || state.myRole;
+        }
+        haptic("heavy");
+        showToast("¡A jugar!");
+        state.lastAttemptId = msg.state?.attemptId || 0;
+        loadLevel(msg.level, msg.state);
+        break;
+      }
+      case "roles_updated": {
+        state.progress.roles = msg.roles;
+        persistProgress();
+        state.myRole = msg.roles[ctx.myUserId] || state.myRole;
+        state.readyIds = new Set(msg.ready || []);
+        loadLevel(msg.level || state.levelNum, msg.state);
+        showToast(state.myRole === "fire" ? "Ahora eres Fuego" : "Ahora eres Agua");
+        break;
+      }
+      case "level_loaded": {
+        if (msg.phase) state.phase = msg.phase;
+        if (Array.isArray(msg.ready)) state.readyIds = new Set(msg.ready);
+        loadLevel(msg.level, msg.state);
+        break;
+      }
+      case "quick_chat": {
+        renderer.showBubble(msg.role, msg.emoji, msg.text, 2800);
+        sfx.chatPop();
+        if (msg.userId !== ctx.myUserId) {
+          haptic("light");
+        }
+        break;
+      }
+      case "player_state": {
+        const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
+        if (seq > 0 && seq <= state.lastRemoteSeq) return;
+        if (seq > 0) state.lastRemoteSeq = seq;
+        const role = msg.role === "water" ? "water" : "fire";
+        if (role !== state.myRole && state.world) {
+          state.remoteTarget = {
+            role,
+            x: msg.x,
+            y: msg.y,
+            vx: msg.vx,
+            vy: msg.vy,
+            dir: msg.dir,
+            onGround: msg.onGround,
+            atGate: msg.atGate,
+            at: performance.now(),
+          };
+        }
+        break;
+      }
+      case "movable_state": {
+        state.movableTargets.set(msg.id, {
+          x: msg.x,
+          y: msg.y,
+          vx: msg.vx,
+          vy: msg.vy,
+          at: performance.now(),
+        });
+        break;
+      }
+      case "lever_updated": {
+        if (!state.world) break;
+        const lev = state.world.levers.find((l) => l.id === msg.id);
+        if (lev && lev.active !== msg.active) {
+          lev.active = msg.active;
+          sfx.lever();
+        }
+        break;
+      }
+      case "plate_updated": {
+        if (!state.world) break;
+        const pl = state.world.plates.find((p) => p.id === msg.id);
+        if (pl && pl.active !== msg.active) {
+          pl.active = msg.active;
+          sfx.plate();
+        }
+        break;
+      }
+      case "diamond_collected": {
+        if (!state.world) break;
+        const dm = state.world.diamonds.find((d) => d.id === msg.id);
+        if (dm && !dm.collected) {
+          dm.collected = true;
+          renderer.spawnBurst(dm.x, dm.y, dm.t === "fire" ? "#ff9233" : "#38bdf8", 12);
+          sfx.diamond(dm.t);
+        }
+        state.world.fireCount = msg.fireCount;
+        state.world.waterCount = msg.waterCount;
+        updateHud();
+        break;
+      }
+      case "level_reset": {
+        if (msg.reason !== "manual") {
+          sfx.death();
+          haptic("heavy");
+          showToast("¡Reiniciando nivel!");
+        }
+        loadLevel(state.levelNum);
+        break;
+      }
+      case "level_completed": {
+        state.progress = msg.progress;
+        persistProgress();
+        showVictory(msg.level, msg.timeMs, msg.fireCount, msg.waterCount, msg.nextLevel);
+        break;
+      }
+      case "error": {
+        showToast(msg.message || "Error de sincronización", 2600);
+        break;
+      }
+    }
+  },
+});
+
+// Wire UI buttons
+$("btn-back").addEventListener("click", () => {
+  haptic("light");
+  controls.reset();
+  net.dispose();
+  closeGame();
+});
+
+$("btn-levels").addEventListener("click", () => {
+  haptic("light");
+  controls.reset();
+  $("quick-chat-panel").classList.add("hidden");
+  renderLevelsGrid();
+  $("overlay-levels").classList.remove("hidden");
+  $("overlay-lobby").classList.add("hidden");
+});
+
+$("btn-lobby-level").addEventListener("click", () => {
+  haptic("light");
+  renderLevelsGrid();
+  $("overlay-levels").classList.remove("hidden");
+  $("overlay-lobby").classList.add("hidden");
+});
+
+$("btn-levels-close").addEventListener("click", () => {
+  $("overlay-levels").classList.add("hidden");
+  updateHud();
+});
+
+$("btn-lobby").addEventListener("click", () => {
+  haptic("light");
+  controls.reset();
+  $("quick-chat-panel").classList.add("hidden");
+  state.practicingWhileWaiting = false;
+  if (state.serverConnected) {
+    net.send({ type: "open_lobby" });
+  } else {
+    state.phase = "lobby";
+    updateHud();
+  }
+});
+
+// Exclusive role selection
+function handlePickRole(desired) {
+  sfx.unlock();
+  if (state.myRole === desired) {
+    return;
+  }
+  if (state.partnerOnline && state.serverConnected) {
+    haptic("light");
+    showToast(`Ya está ocupado por ${state.partnerName}. Usa "Pedir cambio".`);
+    return;
+  }
+  haptic("medium");
+  if (state.serverConnected) {
+    net.send({ type: "select_role", role: desired });
+  } else {
+    state.myRole = desired;
+    updateHud();
+  }
+}
+
+$("pick-fire").addEventListener("click", () => handlePickRole("fire"));
+$("pick-water").addEventListener("click", () => handlePickRole("water"));
+
+$("btn-request-swap").addEventListener("click", () => {
+  sfx.unlock();
+  haptic("medium");
+  if (state.serverConnected && state.partnerOnline) {
+    net.send({ type: "swap_request" });
+  }
+});
+
+$("btn-swap-accept").addEventListener("click", () => {
+  haptic("medium");
+  state.pendingSwapFrom = null;
+  updateSwapBanner();
+  net.send({ type: "swap_response", accept: true });
+});
+
+$("btn-swap-decline").addEventListener("click", () => {
+  haptic("light");
+  state.pendingSwapFrom = null;
+  updateSwapBanner();
+  net.send({ type: "swap_response", accept: false });
+});
+
+$("btn-quick-chat").addEventListener("click", () => {
+  sfx.unlock();
+  haptic("light");
+  const panel = $("quick-chat-panel");
+  const willOpen = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !willOpen);
+  if (willOpen) controls.reset();
+});
+
+$("btn-qc-close").addEventListener("click", () => {
+  $("quick-chat-panel").classList.add("hidden");
+});
+
+$("btn-ready").addEventListener("click", () => {
+  sfx.unlock();
+  haptic("heavy");
+  if (!state.serverConnected) {
+    state.phase = "playing";
+    state.practicingWhileWaiting = false;
+    updateHud();
+    return;
+  }
+  const want = !state.readyIds.has(ctx.myUserId);
+  net.send({ type: "set_ready", ready: want });
+});
+
+$("btn-restart").addEventListener("click", () => {
+  haptic("light");
+  controls.reset();
+  if (state.serverConnected) {
+    net.send({ type: "restart_level" });
+  } else {
+    loadLevel(state.levelNum);
+  }
+});
+
+$("btn-sound").addEventListener("click", () => {
+  sfx.unlock();
+  sfx.setEnabled(!sfx.enabled);
+  saveLocalCache("muted", !sfx.enabled);
+  updateSoundIcon();
+});
+
+$("btn-invite").addEventListener("click", () => {
+  haptic("medium");
+  const ok = sendInviteToChat(state.levelNum);
+  showToast(ok ? "Invitación enviada al chat" : "Abre la 2.ª pestaña con el mismo par para jugar");
+  state.practicingWhileWaiting = true;
+  updateHud();
+});
+
+$("btn-practice").addEventListener("click", () => {
+  haptic("light");
+  state.practicingWhileWaiting = true;
+  updateHud();
+});
+
+$("btn-next-level").addEventListener("click", () => {
+  haptic("medium");
+  const nextLv = Number($("btn-next-level").dataset.next || state.levelNum + 1);
+  const clamped = nextLv > state.levels.length ? 1 : nextLv;
+  $("overlay-victory").classList.add("hidden");
+  if (state.serverConnected) {
+    net.send({ type: "select_level", level: clamped });
+  } else {
+    loadLevel(clamped);
+  }
+});
+
+$("btn-replay-level").addEventListener("click", () => {
+  haptic("light");
+  $("overlay-victory").classList.add("hidden");
+  if (state.serverConnected) {
+    net.send({ type: "restart_level" });
+  } else {
+    loadLevel(state.levelNum);
+  }
+});
+
+function updateZoomUi(zoomVal) {
+  const label = zoomVal <= 1.04 ? "1×" : `${zoomVal.toFixed(1)}×`;
+  const zEl = $("zoom-label");
+  if (zEl) zEl.textContent = label;
+}
+
+function handleZoomCycle() {
+  haptic("light");
+  const { zoom, label } = renderer.cycleZoomMode();
+  updateZoomUi(zoom);
+  showToast(zoom <= 1.04 ? "Cámara: Vista completa" : `Cámara: Zoom ${label}`, 1200);
+}
+
+$("btn-zoom").addEventListener("click", handleZoomCycle);
+$("btn-zoom-pad").addEventListener("click", handleZoomCycle);
+
+$("btn-rotate").addEventListener("click", () => {
+  haptic("light");
+  const ok = toggleOrientation();
+  if (!ok) {
+    showToast("Gira tu teléfono para cambiar entre vertical y horizontal", 1800);
+  }
+});
+
+// Zero-conflict canvas pinch-to-zoom & pan (ONLY reacts on #game-canvas, never on controls!)
+const canvasEl = $("game-canvas");
+const canvasPtrs = new Map();
+let lastPinchDist = null;
+let lastPanMid = null;
+
+function getPinchMetrics() {
+  const pts = Array.from(canvasPtrs.values());
+  if (pts.length < 2) return null;
+  const dx = pts[1].x - pts[0].x;
+  const dy = pts[1].y - pts[0].y;
+  return {
+    dist: Math.hypot(dx, dy),
+    midX: (pts[0].x + pts[1].x) * 0.5,
+    midY: (pts[0].y + pts[1].y) * 0.5,
+  };
+}
+
+canvasEl.addEventListener("pointerdown", (e) => {
+  if (isOverlayBlocking()) return;
+  canvasPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (canvasPtrs.size === 2) {
+    const m = getPinchMetrics();
+    lastPinchDist = m ? m.dist : null;
+    lastPanMid = m ? { x: m.midX, y: m.midY } : null;
+  } else if (canvasPtrs.size === 1) {
+    lastPanMid = { x: e.clientX, y: e.clientY };
+  }
+});
+
+canvasEl.addEventListener("pointermove", (e) => {
+  if (!canvasPtrs.has(e.pointerId)) return;
+  canvasPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (canvasPtrs.size === 2) {
+    const m = getPinchMetrics();
+    if (m && lastPinchDist && lastPinchDist > 10) {
+      const ratio = m.dist / lastPinchDist;
+      const next = renderer.setZoom(renderer.getZoom() * ratio);
+      updateZoomUi(next);
+      if (lastPanMid) {
+        renderer.panByScreenPixels(m.midX - lastPanMid.x, m.midY - lastPanMid.y);
+      }
+    }
+    if (m) {
+      lastPinchDist = m.dist;
+      lastPanMid = { x: m.midX, y: m.midY };
+    }
+  } else if (canvasPtrs.size === 1 && renderer.getZoom() > 1.05 && lastPanMid) {
+    renderer.panByScreenPixels(e.clientX - lastPanMid.x, e.clientY - lastPanMid.y);
+    lastPanMid = { x: e.clientX, y: e.clientY };
+  }
+});
+
+const clearCanvasPtr = (e) => {
+  canvasPtrs.delete(e.pointerId);
+  if (canvasPtrs.size < 2) lastPinchDist = null;
+  if (canvasPtrs.size === 0) lastPanMid = null;
+};
+canvasEl.addEventListener("pointerup", clearCanvasPtr);
+canvasEl.addEventListener("pointercancel", clearCanvasPtr);
+
+// Mouse wheel zoom support for desktop browser testing
+canvasEl.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const next = renderer.setZoom(renderer.getZoom() + (e.deltaY < 0 ? 0.2 : -0.2));
+  updateZoomUi(next);
+}, { passive: false });
+
+function handleViewportResize() {
+  if (!state.world) return;
+  renderer.resize(state.world);
+  // Second pass after mobile rotation animation settles insets
+  setTimeout(() => {
+    if (state.world) renderer.resize(state.world);
+  }, 160);
+}
+
+window.addEventListener("resize", handleViewportResize);
+window.addEventListener("orientationchange", handleViewportResize);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", handleViewportResize);
+}
+
+// Native Android / background lifecycle hooks (clean pause, instant resume reconnect, clean close)
+window.__fwOnPause = () => {
+  controls.reset();
+  canvasPtrs.clear();
+  lastPinchDist = null;
+  lastPanMid = null;
+};
+window.__fwOnResume = () => {
+  lastFrame = performance.now();
+  acc = 0;
+  handleViewportResize();
+  net.reconnectNow();
+};
+window.__fwBeforeClose = () => {
+  controls.reset();
+  net.dispose();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    window.__fwOnPause();
+  } else {
+    window.__fwOnResume();
+  }
+});
+window.addEventListener("pagehide", () => {
+  window.__fwBeforeClose();
+});
+
+const physicsEvents = {
+  onJump(p) {
+    sfx.jump(p.role);
+    renderer.spawnBurst(p.x, p.y + p.h * 0.45, "#e2e8f0", 5, 2.1);
+    if (state.serverConnected) {
+      sendPlayerState(p, performance.now());
+    }
+  },
+  onLever(id, active) {
+    sfx.lever();
+    haptic("medium");
+    if (state.serverConnected) {
+      net.send({ type: "toggle_lever", id, active });
+    }
+  },
+  onPlate(id, active) {
+    sfx.plate();
+    if (state.serverConnected) {
+      net.send({ type: "plate_state", id, active });
+    }
+  },
+  onDiamond(d) {
+    sfx.diamond(d.t);
+    haptic("light");
+    renderer.spawnBurst(d.x, d.y, d.t === "fire" ? "#ff9233" : "#38bdf8", 12);
+    updateHud();
+    if (state.serverConnected) {
+      net.send({ type: "collect_diamond", id: d.id, diamondType: d.t });
+    }
+  },
+  onDeath(p, reason) {
+    sfx.death();
+    haptic("heavy");
+    controls.reset();
+    renderer.spawnBurst(p.x, p.y, reason === "water" ? "#38bdf8" : reason === "fire" ? "#ff6b35" : "#a3e635", 18, 5);
+    if (state.serverConnected) {
+      net.send({ type: "player_died", reason });
+    } else {
+      setTimeout(() => loadLevel(state.levelNum), 550);
+    }
+  },
+};
+
+// Smooth 60 Hz fixed-timestep loop with frame-rate independent remote interpolation
+const FIXED_DT = 1 / 60;
+let lastFrame = performance.now();
+let acc = 0;
+
+function tick(now) {
+  const frameDt = Math.min(0.05, Math.max(0.0001, (now - lastFrame) / 1000));
+  lastFrame = now;
+  acc += frameDt;
+
+  const w = state.world;
+  if (w) {
+    const paused =
+      !$("overlay-victory").classList.contains("hidden") ||
+      !$("overlay-levels").classList.contains("hidden") ||
+      isLobbyVisible();
+
+    while (acc >= FIXED_DT) {
+      acc -= FIXED_DT;
+      if (!paused) {
+        w.elapsedMs += FIXED_DT * 1000;
+        const inp = controls.getInput();
+        stepDoors(w, FIXED_DT);
+        stepMovables(w, FIXED_DT);
+        stepLocalPlayer(w, state.myRole, inp, FIXED_DT, physicsEvents);
+        stepPlates(w, physicsEvents);
+
+        if (
+          !state.completedSent &&
+          state.partnerOnline &&
+          state.phase === "playing" &&
+          w.players.fire.atGate &&
+          w.players.water.atGate
+        ) {
+          state.completedSent = true;
+          if (state.serverConnected) {
+            net.send({ type: "level_complete", timeMs: Math.round(w.elapsedMs) });
+          } else {
+            showVictory(w.level.n, w.elapsedMs, w.fireCount, w.waterCount, Math.min(state.levels.length, w.level.n + 1));
+          }
+        }
+      }
+    }
+
+    if (state.remoteTarget) {
+      const rt = state.remoteTarget;
+      const rp = w.players[rt.role];
+      // Adaptive dead-reckoning tuned for same-city (25ms) AND cross-country (200-300ms) RTT
+      const oneWaySec = state.rttMs !== null ? Math.min(0.16, Math.max(0.02, state.rttMs / 2000)) : 0.05;
+      const age = Math.min(oneWaySec + 0.06, Math.max(0, (now - rt.at) / 1000));
+      const predX = rt.x + rt.vx * age;
+      const predY = rt.y + rt.vy * age * 0.55;
+      const dist = Math.hypot(predX - rp.x, predY - rp.y);
+      if (dist > 3.5) {
+        rp.x = predX;
+        rp.y = predY;
+      } else {
+        const k = 1 - Math.exp(-16 * frameDt);
+        rp.x += (predX - rp.x) * k;
+        rp.y += (predY - rp.y) * k;
+      }
+      rp.vx = rt.vx;
+      rp.vy = rt.vy;
+      rp.dir = rt.dir;
+      rp.onGround = rt.onGround;
+      rp.atGate = rt.atGate;
+      if (Math.abs(rp.vx) > 0.6) rp.anim += frameDt * 11;
+    }
+
+    if (state.movableTargets.size > 0) {
+      const mk = 1 - Math.exp(-14 * frameDt);
+      for (const [id, mt] of state.movableTargets.entries()) {
+        if (now - mt.at > 400) {
+          state.movableTargets.delete(id);
+          continue;
+        }
+        const m = w.movables.find((x) => x.id === id);
+        if (m) {
+          m.x += (mt.x - m.x) * mk;
+          m.y += (mt.y - m.y) * mk;
+          m.vx = mt.vx;
+          m.vy = mt.vy;
+        }
+      }
+    }
+
+    // 30 Hz state sync + instant edge triggers (direction, landing, gate entry/exit)
+    if (state.serverConnected && !paused) {
+      const me = w.players[state.myRole];
+      const sig = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.atGate}`;
+      const edgeChanged =
+        me.dir !== state.lastDirSent ||
+        me.onGround !== state.lastGroundSent ||
+        me.atGate !== state.lastGateSent;
+      const elapsed = now - state.lastNetSend;
+      if ((edgeChanged && elapsed >= 12) || (elapsed >= 33 && (sig !== state.lastSentSig || elapsed >= 450))) {
+        sendPlayerState(me, now);
+        for (const m of w.movables) {
+          if (Math.abs(m.vx) > 0.08 || (state.myRole === "fire" && Math.abs(m.vy) > 0.08)) {
+            net.send({
+              type: "movable_state",
+              id: m.id,
+              x: Number(m.x.toFixed(3)),
+              y: Number(m.y.toFixed(3)),
+              vx: Number(m.vx.toFixed(2)),
+              vy: Number(m.vy.toFixed(2)),
+            });
+          }
+        }
+      }
+    }
+
+    renderer.render(w, now / 1000, frameDt, {
+      myRole: state.myRole,
+      myName: ctx.myName,
+      peerName: state.partnerName,
+      partnerOnline: state.partnerOnline,
+    });
+  }
+
+  requestAnimationFrame(tick);
+}
+
+async function boot() {
+  updateSoundIcon();
+  renderQuickChatGrid();
+  try {
+    const resp = await fetch("./data/levels.json");
+    state.levels = await resp.json();
+  } catch {
+    showToast("No se pudieron cargar los niveles", 4000);
+    return;
+  }
+
+  const startLv =
+    ctx.requestedLevel && ctx.requestedLevel <= (state.progress.unlockedLevel || 1)
+      ? ctx.requestedLevel
+      : state.progress.lastLevel || state.progress.unlockedLevel || 1;
+  loadLevel(startLv);
+  net.connect();
+  requestAnimationFrame(tick);
+}
+
+boot();

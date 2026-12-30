@@ -1,0 +1,455 @@
+{
+  "count": 50,
+  "levels": [
+    {
+      "n": 1,
+      "fireDiamonds": 4,
+      "waterDiamonds": 4,
+      "doors": 2,
+      "levers": 1,
+      "plates": 2,
+      "movables": 1
+    },
+    {
+      "n": 2,
+      "fireDiamonds": 8,
+      "waterDiamonds": 8,
+      "doors": 2,
+      "levers": 0,
+      "plates": 4,
+      "movables": 0
+    },
+    {
+      "n": 3,
+      "fireDiamonds": 11,
+      "waterDiamonds": 11,
+      "doors": 2,
+      "levers": 0,
+      "plates": 2,
+      "movables": 0
+    },
+    {
+      "n": 4,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 3,
+      "levers": 1,
+      "plates": 2,
+      "movables": 0
+    },
+    {
+      "n": 5,
+      "fireDiamonds": 2,
+      "waterDiamonds": 2,
+      "doors": 3,
+      "levers": 0,
+      "plates": 3,
+      "movables": 0
+    },
+    {
+      "n": 6,
+      "fireDiamonds": 8,
+      "waterDiamonds": 8,
+      "doors": 0,
+      "levers": 0,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 7,
+      "fireDiamonds": 8,
+      "waterDiamonds": 4,
+      "doors": 3,
+      "levers": 2,
+      "plates": 2,
+      "movables": 0
+    },
+    {
+      "n": 8,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 1,
+      "levers": 0,
+      "plates": 2,
+      "movables": 0
+    },
+    {
+      "n": 9,
+      "fireDiamonds": 8,
+      "waterDiamonds": 8,
+      "doors": 3,
+      "levers": 0,
+      "plates": 6,
+      "movables": 1
+    },
+    {
+      "n": 10,
+      "fireDiamonds": 10,
+      "waterDiamonds": 12,
+      "doors": 1,
+      "levers": 0,
+      "plates": 1,
+      "movables": 0
+    },
+    {
+      "n": 11,
+      "fireDiamonds": 5,
+      "waterDiamonds": 5,
+      "doors": 4,
+      "levers": 0,
+      "plates": 4,
+      "movables": 0
+    },
+    {
+      "n": 12,
+      "fireDiamonds": 4,
+      "waterDiamonds": 4,
+      "doors": 5,
+      "levers": 2,
+      "plates": 3,
+      "movables": 1
+    },
+    {
+      "n": 13,
+      "fireDiamonds": 3,
+      "waterDiamonds": 9,
+      "doors": 2,
+      "levers": 0,
+      "plates": 3,
+      "movables": 2
+    },
+    {
+      "n": 14,
+      "fireDiamonds": 13,
+      "waterDiamonds": 4,
+      "doors": 3,
+      "levers": 2,
+      "plates": 2,
+      "movables": 0
+    },
+    {
+      "n": 15,
+      "fireDiamonds": 4,
+      "waterDiamonds": 4,
+      "doors": 4,
+      "levers": 2,
+      "plates": 2,
+      "movables": 2
+    },
+    {
+      "n": 16,
+      "fireDiamonds": 12,
+      "waterDiamonds": 11,
+      "doors": 0,
+      "levers": 0,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 17,
+      "fireDiamonds": 8,
+      "waterDiamonds": 9,
+      "doors": 2,
+      "levers": 2,
+      "plates": 0,
+      "movables": 4
+    },
+    {
+      "n": 18,
+      "fireDiamonds": 18,
+      "waterDiamonds": 14,
+      "doors": 3,
+      "levers": 2,
+      "plates": 1,
+      "movables": 1
+    },
+    {
+      "n": 19,
+      "fireDiamonds": 19,
+      "waterDiamonds": 19,
+      "doors": 0,
+      "levers": 0,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 20,
+      "fireDiamonds": 4,
+      "waterDiamonds": 5,
+      "doors": 6,
+      "levers": 4,
+      "plates": 2,
+      "movables": 1
+    },
+    {
+      "n": 21,
+      "fireDiamonds": 5,
+      "waterDiamonds": 8,
+      "doors": 1,
+      "levers": 1,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 22,
+      "fireDiamonds": 13,
+      "waterDiamonds": 11,
+      "doors": 1,
+      "levers": 1,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 23,
+      "fireDiamonds": 12,
+      "waterDiamonds": 11,
+      "doors": 3,
+      "levers": 2,
+      "plates": 1,
+      "movables": 0
+    },
+    {
+      "n": 24,
+      "fireDiamonds": 9,
+      "waterDiamonds": 8,
+      "doors": 4,
+      "levers": 4,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 25,
+      "fireDiamonds": 1,
+      "waterDiamonds": 12,
+      "doors": 5,
+      "levers": 2,
+      "plates": 3,
+      "movables": 2
+    },
+    {
+      "n": 26,
+      "fireDiamonds": 8,
+      "waterDiamonds": 9,
+      "doors": 3,
+      "levers": 1,
+      "plates": 2,
+      "movables": 1
+    },
+    {
+      "n": 27,
+      "fireDiamonds": 13,
+      "waterDiamonds": 13,
+      "doors": 3,
+      "levers": 2,
+      "plates": 3,
+      "movables": 0
+    },
+    {
+      "n": 28,
+      "fireDiamonds": 5,
+      "waterDiamonds": 4,
+      "doors": 5,
+      "levers": 0,
+      "plates": 8,
+      "movables": 9
+    },
+    {
+      "n": 29,
+      "fireDiamonds": 11,
+      "waterDiamonds": 14,
+      "doors": 1,
+      "levers": 0,
+      "plates": 1,
+      "movables": 3
+    },
+    {
+      "n": 30,
+      "fireDiamonds": 16,
+      "waterDiamonds": 16,
+      "doors": 5,
+      "levers": 3,
+      "plates": 2,
+      "movables": 1
+    },
+    {
+      "n": 31,
+      "fireDiamonds": 16,
+      "waterDiamonds": 15,
+      "doors": 2,
+      "levers": 0,
+      "plates": 4,
+      "movables": 2
+    },
+    {
+      "n": 32,
+      "fireDiamonds": 8,
+      "waterDiamonds": 8,
+      "doors": 6,
+      "levers": 3,
+      "plates": 4,
+      "movables": 0
+    },
+    {
+      "n": 33,
+      "fireDiamonds": 24,
+      "waterDiamonds": 25,
+      "doors": 2,
+      "levers": 0,
+      "plates": 3,
+      "movables": 0
+    },
+    {
+      "n": 34,
+      "fireDiamonds": 19,
+      "waterDiamonds": 19,
+      "doors": 4,
+      "levers": 1,
+      "plates": 3,
+      "movables": 3
+    },
+    {
+      "n": 35,
+      "fireDiamonds": 9,
+      "waterDiamonds": 9,
+      "doors": 6,
+      "levers": 0,
+      "plates": 6,
+      "movables": 3
+    },
+    {
+      "n": 36,
+      "fireDiamonds": 5,
+      "waterDiamonds": 6,
+      "doors": 2,
+      "levers": 2,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 37,
+      "fireDiamonds": 15,
+      "waterDiamonds": 15,
+      "doors": 2,
+      "levers": 0,
+      "plates": 4,
+      "movables": 0
+    },
+    {
+      "n": 38,
+      "fireDiamonds": 4,
+      "waterDiamonds": 4,
+      "doors": 3,
+      "levers": 1,
+      "plates": 2,
+      "movables": 0
+    },
+    {
+      "n": 39,
+      "fireDiamonds": 5,
+      "waterDiamonds": 5,
+      "doors": 3,
+      "levers": 0,
+      "plates": 3,
+      "movables": 1
+    },
+    {
+      "n": 40,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 4,
+      "levers": 0,
+      "plates": 4,
+      "movables": 0
+    },
+    {
+      "n": 41,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 2,
+      "levers": 0,
+      "plates": 2,
+      "movables": 2
+    },
+    {
+      "n": 42,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 3,
+      "levers": 3,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 43,
+      "fireDiamonds": 7,
+      "waterDiamonds": 7,
+      "doors": 6,
+      "levers": 0,
+      "plates": 6,
+      "movables": 0
+    },
+    {
+      "n": 44,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 0,
+      "levers": 0,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 45,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 5,
+      "levers": 0,
+      "plates": 5,
+      "movables": 0
+    },
+    {
+      "n": 46,
+      "fireDiamonds": 12,
+      "waterDiamonds": 12,
+      "doors": 0,
+      "levers": 0,
+      "plates": 0,
+      "movables": 0
+    },
+    {
+      "n": 47,
+      "fireDiamonds": 6,
+      "waterDiamonds": 6,
+      "doors": 4,
+      "levers": 0,
+      "plates": 4,
+      "movables": 2
+    },
+    {
+      "n": 48,
+      "fireDiamonds": 7,
+      "waterDiamonds": 7,
+      "doors": 4,
+      "levers": 0,
+      "plates": 4,
+      "movables": 0
+    },
+    {
+      "n": 49,
+      "fireDiamonds": 7,
+      "waterDiamonds": 7,
+      "doors": 6,
+      "levers": 0,
+      "plates": 6,
+      "movables": 0
+    },
+    {
+      "n": 50,
+      "fireDiamonds": 9,
+      "waterDiamonds": 9,
+      "doors": 5,
+      "levers": 0,
+      "plates": 5,
+      "movables": 2
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+import { haptic } from "./bridge.js";
+
+/**
+ * Conflict-free multi-touch pointer controller + keyboard fallback.
+ * - Tracks each touch pointer ID independently (slide freely between Left & Right)
+ * - Auto-clears stuck keys/touches on window blur, visibilitychange, or reset()
+ * - Never triggers DOM class updates redundantly (60/120 Hz friendly)
+ */
+export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlocked }) {
+  const state = { left: false, right: false, jumpHeld: false, jumpPressed: false };
+  const prevUi = { left: false, right: false, jump: false };
+  const keys = new Set();
+  const activePointers = new Map(); // pointerId -> 'left' | 'right' | 'jump'
+
+  function sync() {
+    const blocked = Boolean(isBlocked?.());
+    let l = !blocked && (keys.has("ArrowLeft") || keys.has("KeyA"));
+    let r = !blocked && (keys.has("ArrowRight") || keys.has("KeyD"));
+    let j = !blocked && (keys.has("ArrowUp") || keys.has("KeyW") || keys.has("Space"));
+
+    if (!blocked) {
+      for (const v of activePointers.values()) {
+        if (v === "left") l = true;
+        else if (v === "right") r = true;
+        else if (v === "jump") j = true;
+      }
+    }
+
+    if (j && !state.jumpHeld) {
+      state.jumpPressed = true;
+    }
+    state.left = l;
+    state.right = r;
+    state.jumpHeld = j;
+
+    if (prevUi.left !== l) {
+      prevUi.left = l;
+      btnLeft.classList.toggle("active", l);
+    }
+    if (prevUi.right !== r) {
+      prevUi.right = r;
+      btnRight.classList.toggle("active", r);
+    }
+    if (prevUi.jump !== j) {
+      prevUi.jump = j;
+      btnJump.classList.toggle("active", j);
+    }
+  }
+
+  function reset() {
+    keys.clear();
+    activePointers.clear();
+    state.jumpPressed = false;
+    state.jumpHeld = false;
+    sync();
+  }
+
+  function hitAction(el) {
+    if (!el) return null;
+    if (el === btnLeft || btnLeft.contains(el)) return "left";
+    if (el === btnRight || btnRight.contains(el)) return "right";
+    if (el === btnJump || btnJump.contains(el)) return "jump";
+    return null;
+  }
+
+  const onDown = (e) => {
+    const act = hitAction(e.target);
+    if (!act) return;
+    if (isBlocked?.()) return;
+    e.preventDefault();
+    onInteract?.();
+    activePointers.set(e.pointerId, act);
+    haptic(act === "jump" ? "medium" : "light");
+    sync();
+  };
+
+  const onMove = (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId);
+    if (prev === "left" || prev === "right") {
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const next = hitAction(under);
+      if (next === "left" || next === "right") {
+        if (next !== prev) {
+          activePointers.set(e.pointerId, next);
+          haptic("light");
+          sync();
+        }
+      } else {
+        // Finger slid completely off the d-pad: release cleanly so character stops
+        activePointers.delete(e.pointerId);
+        sync();
+      }
+    }
+  };
+
+  const onUp = (e) => {
+    if (activePointers.delete(e.pointerId)) {
+      sync();
+    }
+  };
+
+  const onKeyDown = (e) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW"].includes(e.code)) {
+      if (isBlocked?.()) return;
+      e.preventDefault();
+      onInteract?.();
+      keys.add(e.code);
+      sync();
+    }
+  };
+
+  const onKeyUp = (e) => {
+    if (keys.delete(e.code)) {
+      sync();
+    }
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) reset();
+  };
+
+  window.addEventListener("pointerdown", onDown, { passive: false });
+  window.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("pointerup", onUp, { passive: true });
+  window.addEventListener("pointercancel", onUp, { passive: true });
+  window.addEventListener("keydown", onKeyDown, { passive: false });
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", reset);
+  document.addEventListener("visibilitychange", onVisibility);
+
+  return {
+    getInput() {
+      if (isBlocked?.()) {
+        state.jumpPressed = false;
+        return { left: false, right: false, jumpHeld: false, jumpPressed: false };
+      }
+      const inp = {
+        left: state.left,
+        right: state.right,
+        jumpHeld: state.jumpHeld,
+        jumpPressed: state.jumpPressed,
+      };
+      state.jumpPressed = false;
+      return inp;
+    },
+    reset,
+    destroy() {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", reset);
+      document.removeEventListener("visibilitychange", onVisibility);
+    },
+  };
+}

@@ -1,0 +1,179 @@
+/**
+ * WAN-hardened reconnecting WebSocket client synced to a LaGram 1-to-1 pair room.
+ * - Measures real RTT every 4s for adaptive cross-country dead-reckoning
+ * - 12s pong watchdog detects silent Wi-Fi <-> 4G/5G drops and reconnects immediately
+ * - Listens to browser 'online' event for instant recovery
+ */
+const PING_INTERVAL_MS = 4000;
+const PONG_TIMEOUT_MS = 12000;
+
+export class GameNetClient {
+  constructor(ctx, handlers) {
+    this.ctx = ctx;
+    this.handlers = handlers;
+    this.ws = null;
+    this.connected = false;
+    this.disposed = false;
+    this.retryMs = 800;
+    this.retryTimer = null;
+    this.pingTimer = null;
+    this.rttMs = null;
+    this.lastPongAt = 0;
+    this._onBrowserOnline = () => this.reconnectNow();
+    window.addEventListener("online", this._onBrowserOnline);
+  }
+
+  _buildWsUrl() {
+    const raw = String(this.ctx.serverUrl || "").trim();
+    if (!raw) return "";
+    try {
+      const u = new URL(raw);
+      if (this.ctx.pairId && !u.searchParams.has("pair")) {
+        u.searchParams.set("pair", this.ctx.pairId);
+      }
+      return u.toString();
+    } catch {
+      return raw;
+    }
+  }
+
+  connect() {
+    if (this.disposed || !this.ctx.serverUrl) return;
+    this._clearTimers();
+    try {
+      const ws = new WebSocket(this._buildWsUrl());
+      this.ws = ws;
+
+      ws.addEventListener("open", () => {
+        if (this.ws !== ws) return;
+        this.connected = true;
+        this.retryMs = 800;
+        this.lastPongAt = performance.now();
+        this.send({
+          type: "hello",
+          pairId: this.ctx.pairId,
+          userId: this.ctx.myUserId,
+          name: this.ctx.myName,
+          requestedLevel: this.ctx.requestedLevel,
+        });
+        this.handlers.onConnectionChange?.(true);
+        this.send({ type: "ping", t: performance.now() });
+        this.pingTimer = setInterval(() => {
+          if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+          // Detect silent half-open TCP drops (common on mobile network handoff)
+          if (performance.now() - this.lastPongAt > PONG_TIMEOUT_MS) {
+            try {
+              ws.close(4000, "Pong timeout");
+            } catch {
+              // ignore
+            }
+            this._handleDrop(ws);
+            return;
+          }
+          this.send({ type: "ping", t: performance.now() });
+        }, PING_INTERVAL_MS);
+      });
+
+      ws.addEventListener("message", (ev) => {
+        if (this.ws !== ws) return;
+        this.lastPongAt = performance.now();
+        let msg;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch {
+          return;
+        }
+        if (msg.type === "pong") {
+          const sent = Number(msg.t);
+          if (Number.isFinite(sent) && sent > 0) {
+            const sample = Math.max(1, Math.round(performance.now() - sent));
+            this.rttMs = this.rttMs === null ? sample : Math.round(this.rttMs * 0.6 + sample * 0.4);
+            this.handlers.onPing?.(this.rttMs);
+          }
+          return;
+        }
+        this.handlers.onMessage?.(msg);
+      });
+
+      ws.addEventListener("close", () => this._handleDrop(ws));
+      ws.addEventListener("error", () => this._handleDrop(ws));
+    } catch {
+      this._handleDrop(null);
+    }
+  }
+
+  _handleDrop(originWs) {
+    if (originWs && this.ws && originWs !== this.ws) return;
+    if (this.ws) {
+      this.ws = null;
+    }
+    const was = this.connected;
+    this.connected = false;
+    this.rttMs = null;
+    this.handlers.onPing?.(null);
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+    if (was) {
+      this.handlers.onConnectionChange?.(false);
+    }
+    if (!this.disposed && !this.retryTimer) {
+      const wait = this.retryMs;
+      this.retryMs = Math.min(6000, Math.round(this.retryMs * 1.5));
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        this.connect();
+      }, wait);
+    }
+  }
+
+  reconnectNow() {
+    if (this.disposed || !this.ctx.serverUrl) return;
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+      if (this.ws.readyState === WebSocket.OPEN) {
+        this.send({ type: "ping", t: performance.now() });
+      }
+      return;
+    }
+    this.retryMs = 600;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.connect();
+  }
+
+  send(payload) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(payload));
+      return true;
+    }
+    return false;
+  }
+
+  _clearTimers() {
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    window.removeEventListener("online", this._onBrowserOnline);
+    this._clearTimers();
+    if (this.ws) {
+      try {
+        this.ws.close(1000);
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
+  }
+}

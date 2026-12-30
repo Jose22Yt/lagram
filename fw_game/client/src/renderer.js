@@ -1,0 +1,776 @@
+/**
+ * Crisp DPR-scaled Canvas 2D renderer with:
+ * - Offscreen static terrain cache (60/120 Hz friendly)
+ * - Automatic Portrait / Landscape viewport fitting (never clips or overlaps HUD)
+ * - Smooth Camera Follow + Zoom (full-level overview, follow 1.7x, close 2.3x, pinch 1x..3x)
+ * - Clamped camera bounds so zero empty void shows outside the 32x32 temple when zoomed in
+ * - Floating quick-chat speech bubbles scaled cleanly in screen pixels at any zoom
+ */
+
+const DOOR_COLORS = {
+  blue:   { fill: "#2563eb", hi: "#60a5fa", glow: "rgba(59,130,246,0.45)" },
+  green:  { fill: "#16a34a", hi: "#4ade80", glow: "rgba(34,197,94,0.45)" },
+  purple: { fill: "#7c3aed", hi: "#c084fc", glow: "rgba(168,85,247,0.45)" },
+  red:    { fill: "#dc2626", hi: "#f87171", glow: "rgba(239,68,68,0.45)" },
+  white:  { fill: "#cbd5e1", hi: "#f8fafc", glow: "rgba(241,245,249,0.45)" },
+  yellow: { fill: "#ca8a04", hi: "#facc15", glow: "rgba(250,204,21,0.45)" },
+};
+
+const FLUID_COLORS = {
+  fire:  { top: "#ffae42", body: "#e83b1c", glow: "rgba(255,107,53,0.42)" },
+  water: { top: "#7dd3fc", body: "#0284c7", glow: "rgba(44,181,255,0.42)" },
+  acid:  { top: "#bef264", body: "#4d7c0f", glow: "rgba(132,204,22,0.42)" },
+};
+
+export const MIN_ZOOM = 1.0;
+export const MAX_ZOOM = 3.0;
+
+export class GameRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.terrainCache = null;
+    this.cachedLevelNum = -1;
+    this.cachedTilePx = 0;
+    this.particles = [];
+    this.motes = Array.from({ length: 28 }, () => ({
+      x: Math.random() * 32,
+      y: Math.random() * 32,
+      r: 0.04 + Math.random() * 0.08,
+      vy: -0.25 - Math.random() * 0.4,
+      a: 0.12 + Math.random() * 0.25,
+    }));
+    this.bubbles = { fire: null, water: null };
+    this.view = {
+      baseScale: 16,
+      dpr: 1,
+      vw: 320,
+      vh: 480,
+      isLandscape: false,
+      padTop: 72,
+      padBottom: 94,
+      padLeft: 8,
+      padRight: 8,
+    };
+    this.cam = {
+      zoom: 1.0,
+      targetZoom: 1.0,
+      x: 16,
+      y: 16,
+      manualPanX: 0,
+      manualPanY: 0,
+      mode: "fit", // 'fit' | 'follow' | 'close'
+    };
+  }
+
+  getZoom() {
+    return this.cam.targetZoom;
+  }
+
+  setZoom(nextZoom, resetPan = false) {
+    const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+    this.cam.targetZoom = z;
+    if (z <= 1.04) {
+      this.cam.mode = "fit";
+      this.cam.manualPanX = 0;
+      this.cam.manualPanY = 0;
+    } else if (z < 2.0) {
+      this.cam.mode = "follow";
+    } else {
+      this.cam.mode = "close";
+    }
+    if (resetPan) {
+      this.cam.manualPanX = 0;
+      this.cam.manualPanY = 0;
+    }
+    return z;
+  }
+
+  cycleZoomMode() {
+    if (this.cam.targetZoom < 1.25) {
+      this.setZoom(1.75, true);
+      return { zoom: 1.75, label: "1.7×" };
+    }
+    if (this.cam.targetZoom < 2.05) {
+      this.setZoom(2.4, true);
+      return { zoom: 2.4, label: "2.4×" };
+    }
+    this.setZoom(1.0, true);
+    return { zoom: 1.0, label: "1×" };
+  }
+
+  panByScreenPixels(dxPx, dyPx) {
+    if (this.cam.zoom <= 1.02) return;
+    const scale = this.view.baseScale * this.cam.zoom;
+    this.cam.manualPanX -= dxPx / scale;
+    this.cam.manualPanY -= dyPx / scale;
+  }
+
+  resetCamera(world) {
+    this.cam.manualPanX = 0;
+    this.cam.manualPanY = 0;
+    if (world) {
+      this.cam.x = world.w * 0.5;
+      this.cam.y = world.h * 0.5;
+    }
+  }
+
+  showBubble(role, emoji, text, durationMs = 2800) {
+    const key = role === "water" ? "water" : "fire";
+    const now = performance.now();
+    this.bubbles[key] = {
+      emoji: emoji || "",
+      text: String(text || "").slice(0, 26),
+      createdAt: now,
+      expiresAt: now + durationMs,
+    };
+  }
+
+  _readSafeInsets() {
+    const cs = getComputedStyle(document.documentElement);
+    const parse = (prop) => {
+      const v = parseFloat(cs.getPropertyValue(prop));
+      return Number.isFinite(v) ? v : 0;
+    };
+    return {
+      top: parse("--safe-t"),
+      bottom: parse("--safe-b"),
+      left: parse("--safe-l"),
+      right: parse("--safe-r"),
+    };
+  }
+
+  resize(world) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vv = window.visualViewport;
+    const vw = Math.max(180, Math.round(vv ? vv.width : window.innerWidth));
+    const vh = Math.max(180, Math.round(vv ? vv.height : window.innerHeight));
+
+    this.canvas.width = Math.max(1, Math.round(vw * dpr));
+    this.canvas.height = Math.max(1, Math.round(vh * dpr));
+    this.canvas.style.width = `${vw}px`;
+    this.canvas.style.height = `${vh}px`;
+
+    const safe = this._readSafeInsets();
+    const isLandscape = vw > vh;
+
+    // Smart adaptive margins: maximize visible chamber in BOTH portrait and landscape!
+    const padTop = safe.top + (isLandscape ? 46 : 74);
+    const padBottom = safe.bottom + (isLandscape ? 12 : 94);
+    const padLeft = safe.left + (isLandscape ? 78 : 8);
+    const padRight = safe.right + (isLandscape ? 78 : 8);
+
+    const availW = Math.max(120, vw - padLeft - padRight);
+    const availH = Math.max(120, vh - padTop - padBottom);
+    const baseScale = Math.min(availW / world.w, availH / world.h);
+
+    this.view = {
+      baseScale,
+      dpr,
+      vw,
+      vh,
+      isLandscape,
+      padTop,
+      padBottom,
+      padLeft,
+      padRight,
+    };
+    this.cachedTilePx = 0; // force crisp terrain cache rebuild for new resolution
+  }
+
+  spawnBurst(wx, wy, color, count = 12, speed = 4.2) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const spd = speed * (0.4 + Math.random() * 0.8);
+      this.particles.push({
+        x: wx,
+        y: wy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.2,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        r: 0.08 + Math.random() * 0.1,
+        color,
+      });
+    }
+  }
+
+  _buildTerrainCache(world, targetTilePx) {
+    const s = Math.max(8, Math.min(48, Math.round(targetTilePx)));
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(world.w * s);
+    c.height = Math.ceil(world.h * s);
+    const g = c.getContext("2d");
+
+    const bgGrad = g.createLinearGradient(0, 0, 0, c.height);
+    bgGrad.addColorStop(0, "#1c222d");
+    bgGrad.addColorStop(0.5, "#151a23");
+    bgGrad.addColorStop(1, "#10141c");
+    g.fillStyle = bgGrad;
+    g.fillRect(0, 0, c.width, c.height);
+
+    // Subtle stone masonry lines
+    g.strokeStyle = "rgba(255,255,255,0.032)";
+    g.lineWidth = Math.max(1, s * 0.04);
+    for (let row = 0; row < world.h; row++) {
+      const yy = row * s;
+      g.beginPath();
+      g.moveTo(0, yy);
+      g.lineTo(c.width, yy);
+      g.stroke();
+      const offset = row % 2 === 0 ? 0 : s;
+      for (let col = -1; col < world.w; col += 2) {
+        const xx = col * s + offset;
+        g.beginPath();
+        g.moveTo(xx, yy);
+        g.lineTo(xx, yy + s);
+        g.stroke();
+      }
+    }
+
+    for (const h of world.hangs) {
+      g.fillStyle = "rgba(71, 85, 105, 0.35)";
+      g.fillRect((h.x - 0.12) * s, (h.y - 0.5) * s, 0.24 * s, 1.1 * s);
+    }
+
+    for (const b of world.blocks) {
+      const bx = (b.x - b.w * 0.5) * s;
+      const by = (b.y - b.h * 0.5) * s;
+      const bw = b.w * s;
+      const bh = b.h * s;
+
+      const grad = g.createLinearGradient(bx, by, bx, by + bh);
+      grad.addColorStop(0, "#4b5565");
+      grad.addColorStop(1, "#2f3644");
+      g.fillStyle = grad;
+      g.fillRect(bx, by, bw, bh);
+
+      g.fillStyle = "rgba(255,255,255,0.14)";
+      g.fillRect(bx, by, bw, Math.max(1.5, s * 0.11));
+      g.fillStyle = "rgba(0,0,0,0.34)";
+      g.fillRect(bx, by + bh - Math.max(1.5, s * 0.12), bw, Math.max(1.5, s * 0.12));
+      g.strokeStyle = "rgba(15, 23, 42, 0.55)";
+      g.lineWidth = Math.max(1, s * 0.04);
+      g.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+      if (b.variant === 1 || b.variant === 3) {
+        g.fillStyle = "rgba(134, 239, 172, 0.18)";
+        g.fillRect(bx + bw * 0.1, by, bw * 0.45, Math.max(2, s * 0.14));
+      } else if (b.variant === 2 || b.variant === 4) {
+        g.strokeStyle = "rgba(15, 23, 42, 0.45)";
+        g.beginPath();
+        g.moveTo(bx + bw * 0.25, by + bh * 0.2);
+        g.lineTo(bx + bw * 0.52, by + bh * 0.55);
+        g.lineTo(bx + bw * 0.72, by + bh * 0.8);
+        g.stroke();
+      }
+    }
+
+    for (const sl of world.slopes) {
+      g.beginPath();
+      sl.verts.forEach(([vx, vy], idx) => {
+        if (idx === 0) g.moveTo(vx * s, vy * s);
+        else g.lineTo(vx * s, vy * s);
+      });
+      g.closePath();
+      const sg = g.createLinearGradient(0, sl.minY * s, 0, sl.maxY * s);
+      sg.addColorStop(0, "#515c6d");
+      sg.addColorStop(1, "#2f3644");
+      g.fillStyle = sg;
+      g.fill();
+      g.strokeStyle = "rgba(15,23,42,0.55)";
+      g.lineWidth = Math.max(1, s * 0.04);
+      g.stroke();
+
+      if (sl.isFloorRamp) {
+        g.beginPath();
+        g.moveTo(sl.rampL[0] * s, sl.rampL[1] * s);
+        g.lineTo(sl.rampR[0] * s, sl.rampR[1] * s);
+        g.strokeStyle = "rgba(255,255,255,0.22)";
+        g.lineWidth = Math.max(1.5, s * 0.08);
+        g.stroke();
+      }
+    }
+
+    this.terrainCache = c;
+    this.cachedLevelNum = world.level.n;
+    this.cachedTilePx = s;
+  }
+
+  render(world, timeSec, dt, meta) {
+    const ctx = this.ctx;
+    const { baseScale, dpr, vw, vh, padTop, padBottom, padLeft, padRight } = this.view;
+
+    // Smooth camera zoom interpolation (frame-rate independent)
+    const zk = 1 - Math.exp(-10 * dt);
+    this.cam.zoom += (this.cam.targetZoom - this.cam.zoom) * zk;
+    if (Math.abs(this.cam.zoom - this.cam.targetZoom) < 0.002) {
+      this.cam.zoom = this.cam.targetZoom;
+    }
+
+    const scale = baseScale * this.cam.zoom;
+    const availW = Math.max(120, vw - padLeft - padRight);
+    const availH = Math.max(120, vh - padTop - padBottom);
+    const viewCenterX = padLeft + availW * 0.5;
+    const viewCenterY = padTop + availH * 0.5;
+
+    // Camera target: full-level center at 1x, follow local player smoothly when zoomed in
+    let targetX = world.w * 0.5;
+    let targetY = world.h * 0.5;
+    if (this.cam.zoom > 1.04) {
+      const me = world.players[meta.myRole];
+      if (me) {
+        targetX = me.x + this.cam.manualPanX;
+        targetY = me.y + this.cam.manualPanY;
+      }
+      // Clamp camera cleanly inside level walls so zero empty gap appears on edges
+      const halfVisW = Math.min(world.w * 0.5, (availW * 0.5) / scale);
+      const halfVisH = Math.min(world.h * 0.5, (availH * 0.5) / scale);
+      const clampedX = Math.max(halfVisW, Math.min(world.w - halfVisW, targetX));
+      const clampedY = Math.max(halfVisH, Math.min(world.h - halfVisH, targetY));
+      this.cam.manualPanX += clampedX - targetX;
+      this.cam.manualPanY += clampedY - targetY;
+      targetX = clampedX;
+      targetY = clampedY;
+    } else {
+      this.cam.manualPanX = 0;
+      this.cam.manualPanY = 0;
+    }
+
+    const ck = 1 - Math.exp(-8 * dt);
+    this.cam.x += (targetX - this.cam.x) * ck;
+    this.cam.y += (targetY - this.cam.y) * ck;
+
+    // Rebuild terrain cache when zoom tier changes significantly (sharp at 2x/3x without rebuilding every frame)
+    const desiredTilePx = Math.max(8, Math.min(48, Math.ceil(baseScale * Math.max(1, this.cam.targetZoom) * dpr)));
+    if (
+      !this.terrainCache ||
+      this.cachedLevelNum !== world.level.n ||
+      this.cachedTilePx === 0 ||
+      Math.abs(this.cachedTilePx - desiredTilePx) >= 8
+    ) {
+      this._buildTerrainCache(world, desiredTilePx);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Outer viewport backdrop
+    ctx.fillStyle = "#0b0f17";
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Compute playfield screen rectangle
+    const offX = viewCenterX - this.cam.x * scale;
+    const offY = viewCenterY - this.cam.y * scale;
+    const fieldW = world.w * scale;
+    const fieldH = world.h * scale;
+    const clipX = Math.max(padLeft, offX);
+    const clipY = Math.max(padTop, offY);
+    const clipW = Math.max(0, Math.min(padLeft + availW, offX + fieldW) - clipX);
+    const clipH = Math.max(0, Math.min(padTop + availH, offY + fieldH) - clipY);
+    const rad = Math.min(18, Math.max(10, baseScale * 0.9));
+
+    ctx.save();
+    roundRectPath(ctx, clipX, clipY, clipW, clipH, rad);
+    ctx.clip();
+
+    // Cached static terrain
+    ctx.drawImage(this.terrainCache, offX, offY, fieldW, fieldH);
+
+    // Transform into grid coordinates
+    ctx.translate(offX, offY);
+    ctx.scale(scale, scale);
+
+    // Ambient floating dust motes
+    for (const m of this.motes) {
+      m.y += m.vy * dt;
+      if (m.y < 0) {
+        m.y = world.h;
+        m.x = Math.random() * world.w;
+      }
+      ctx.fillStyle = `rgba(255,244,214,${m.a})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Door rails
+    for (const d of world.doors) {
+      const col = DOOR_COLORS[d.c] || DOOR_COLORS.white;
+      ctx.save();
+      ctx.strokeStyle = col.hi;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 0.1;
+      ctx.setLineDash([0.28, 0.24]);
+      ctx.beginPath();
+      ctx.moveTo(d.px, d.py);
+      ctx.lineTo(d.ax, d.ay);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Exit gates
+    this._drawGate(ctx, world.gates.fire[0], world.gates.fire[1], "fire", world.players.fire.atGate, timeSec);
+    this._drawGate(ctx, world.gates.water[0], world.gates.water[1], "water", world.players.water.atGate, timeSec);
+
+    // Fluids
+    for (const f of world.fluids) {
+      const col = FLUID_COLORS[f.t];
+      const wave = Math.sin(timeSec * 4.2 + f.x * 1.3) * 0.055;
+      ctx.fillStyle = col.body;
+      ctx.fillRect(f.x - 0.5, f.y - 0.18 + wave, 1.02, 0.72);
+      ctx.fillStyle = col.top;
+      ctx.fillRect(f.x - 0.5, f.y - 0.22 + wave, 1.02, 0.14);
+      ctx.fillStyle = col.glow;
+      ctx.fillRect(f.x - 0.5, f.y - 0.52 + wave, 1.02, 0.34);
+    }
+
+    // Pressure plates
+    for (const pl of world.plates) {
+      const col = DOOR_COLORS[pl.c] || DOOR_COLORS.white;
+      const drop = pl.active ? 0.14 : 0;
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(pl.x - 0.9, pl.y + 0.28, 1.8, 0.24);
+      ctx.fillStyle = pl.active ? col.hi : col.fill;
+      ctx.fillRect(pl.x - 0.78, pl.y + 0.08 + drop, 1.56, 0.22);
+    }
+
+    // Levers
+    for (const l of world.levers) {
+      const col = DOOR_COLORS[l.c] || DOOR_COLORS.white;
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(l.x - 0.34, l.y + 0.26, 0.68, 0.24);
+      const angle = l.active ? 0.58 : -0.58;
+      ctx.save();
+      ctx.translate(l.x, l.y + 0.3);
+      ctx.rotate(angle);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-0.08, -0.78, 0.16, 0.78);
+      ctx.fillStyle = l.active ? col.hi : col.fill;
+      ctx.beginPath();
+      ctx.arc(0, -0.82, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Moving doors / platforms
+    for (const d of world.doors) {
+      const col = DOOR_COLORS[d.c] || DOOR_COLORS.white;
+      const bx = d.x - d.w * 0.5;
+      const by = d.y - d.h * 0.5;
+      ctx.fillStyle = col.fill;
+      roundRectPath(ctx, bx + 0.03, by + 0.03, d.w - 0.06, d.h - 0.06, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = col.hi;
+      ctx.lineWidth = 0.08;
+      ctx.stroke();
+      ctx.fillStyle = d.active ? "#ffffff" : "rgba(255,255,255,0.45)";
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Movable crates & stone balls
+    for (const m of world.movables) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      if (m.k === "ball") {
+        ctx.rotate(m.rot);
+        const bg = ctx.createRadialGradient(-0.14, -0.14, 0.08, 0, 0, m.size * 0.5);
+        bg.addColorStop(0, "#94a3b8");
+        bg.addColorStop(1, "#334155");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
+        ctx.lineWidth = 0.07;
+        ctx.beginPath();
+        ctx.moveTo(-0.28, 0);
+        ctx.lineTo(0.28, 0);
+        ctx.stroke();
+      } else {
+        const hs = m.size * 0.5;
+        ctx.fillStyle = "#855834";
+        roundRectPath(ctx, -hs, -hs, m.size, m.size, 0.12);
+        ctx.fill();
+        ctx.strokeStyle = "#b07d50";
+        ctx.lineWidth = 0.08;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-hs + 0.12, -hs + 0.12);
+        ctx.lineTo(hs - 0.12, hs - 0.12);
+        ctx.moveTo(hs - 0.12, -hs + 0.12);
+        ctx.lineTo(-hs + 0.12, hs - 0.12);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Diamonds
+    for (const dm of world.diamonds) {
+      if (dm.collected) continue;
+      const bob = Math.sin(timeSec * 3.8 + dm.id * 1.1) * 0.09;
+      const isFire = dm.t === "fire";
+      ctx.save();
+      ctx.translate(dm.x, dm.y + bob);
+      ctx.fillStyle = isFire ? "rgba(255,107,53,0.28)" : "rgba(44,181,255,0.28)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -0.34);
+      ctx.lineTo(0.28, 0);
+      ctx.lineTo(0, 0.34);
+      ctx.lineTo(-0.28, 0);
+      ctx.closePath();
+      ctx.fillStyle = isFire ? "#ff5722" : "#00b0ff";
+      ctx.fill();
+      ctx.strokeStyle = isFire ? "#ffd180" : "#b3e5fc";
+      ctx.lineWidth = 0.06;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Players
+    const order = meta.myRole === "fire" ? ["water", "fire"] : ["fire", "water"];
+    for (const role of order) {
+      const p = world.players[role];
+      const isMe = role === meta.myRole;
+      const label = isMe ? meta.myName : meta.peerName;
+      const alpha = !isMe && !meta.partnerOnline ? 0.35 : 1;
+      this._drawCharacter(ctx, p, label, timeSec, alpha);
+    }
+
+    // Floating quick-chat speech bubbles
+    const nowMs = performance.now();
+    for (const role of ["fire", "water"]) {
+      const b = this.bubbles[role];
+      if (!b) continue;
+      if (nowMs >= b.expiresAt) {
+        this.bubbles[role] = null;
+        continue;
+      }
+      const p = world.players[role];
+      if (p && !p.dead) {
+        this._drawSpeechBubble(ctx, p.x, p.y - 1.48, role, b, nowMs, scale);
+      }
+    }
+
+    // Particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 9.5 * dt;
+      const a = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+
+    // Subtle crisp frame border
+    roundRectPath(ctx, clipX, clipY, clipW, clipH, rad);
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawGate(ctx, x, y, role, active, timeSec) {
+    const isFire = role === "fire";
+    const color = isFire ? "#ff6b35" : "#2cb5ff";
+    const inner = active ? (isFire ? "#ffd166" : "#a5f3fc") : "#111827";
+    const pulse = active ? 0.25 + 0.15 * Math.sin(timeSec * 7) : 0.1;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = isFire ? `rgba(255,107,53,${pulse})` : `rgba(44,181,255,${pulse})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.arc(0, -0.1, 0.85, Math.PI, 0);
+    ctx.lineTo(0.85, 0.95);
+    ctx.lineTo(-0.85, 0.95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.12;
+    ctx.stroke();
+
+    ctx.fillStyle = inner;
+    ctx.beginPath();
+    ctx.arc(0, -0.05, 0.62, Math.PI, 0);
+    ctx.lineTo(0.62, 0.92);
+    ctx.lineTo(-0.62, 0.92);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (isFire) {
+      ctx.moveTo(0, -0.52);
+      ctx.quadraticCurveTo(0.32, -0.15, 0, 0.18);
+      ctx.quadraticCurveTo(-0.32, -0.15, 0, -0.52);
+    } else {
+      ctx.moveTo(0, -0.5);
+      ctx.quadraticCurveTo(0.3, -0.05, 0, 0.22);
+      ctx.quadraticCurveTo(-0.3, -0.05, 0, -0.5);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawCharacter(ctx, p, label, timeSec, alpha) {
+    if (p.dead) return;
+    const isFire = p.role === "fire";
+    const bodyCol = isFire ? "#e63946" : "#0ea5e9";
+    const headCol = isFire ? "#ff7b29" : "#38bdf8";
+    const glow = isFire ? "rgba(255,107,53,0.28)" : "rgba(44,181,255,0.28)";
+    const bob = p.onGround ? Math.abs(Math.sin(p.anim)) * 0.06 * Math.min(1, Math.abs(p.vx) / 3) : 0;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(p.x, p.y - bob);
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -0.08, 0.72, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.rotate(Math.max(-0.14, Math.min(0.14, p.vx * 0.018)));
+
+    const stride = p.onGround ? Math.sin(p.anim) * 0.14 * Math.min(1, Math.abs(p.vx) / 3) : 0.08;
+    ctx.fillStyle = bodyCol;
+    ctx.fillRect(-0.2 + stride, 0.21, 0.16, 0.32);
+    ctx.fillRect(0.05 - stride, 0.21, 0.16, 0.32);
+
+    roundRectPath(ctx, -0.26, -0.08, 0.52, 0.44, 0.14);
+    ctx.fillStyle = bodyCol;
+    ctx.fill();
+
+    ctx.fillStyle = headCol;
+    ctx.beginPath();
+    ctx.arc(0, -0.32, 0.34, 0, Math.PI * 2);
+    ctx.fill();
+
+    const sway = Math.sin(timeSec * 9 + (isFire ? 0 : 1.5)) * 0.06;
+    ctx.beginPath();
+    if (isFire) {
+      ctx.moveTo(-0.28, -0.45);
+      ctx.quadraticCurveTo(-0.12 + sway, -0.95, 0.05 + sway, -0.82);
+      ctx.quadraticCurveTo(0.24 - sway, -0.98, 0.28, -0.45);
+    } else {
+      ctx.moveTo(-0.26, -0.46);
+      ctx.quadraticCurveTo(sway, -0.92, 0.26, -0.46);
+    }
+    ctx.closePath();
+    ctx.fillStyle = isFire ? "#ffd166" : "#bae6fd";
+    ctx.fill();
+
+    const ex = p.dir * 0.07;
+    if (!p.blinking) {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(-0.1 + ex, -0.33, 0.085, 0, Math.PI * 2);
+      ctx.arc(0.11 + ex, -0.33, 0.085, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(-0.08 + ex + p.dir * 0.02, -0.33, 0.042, 0, Math.PI * 2);
+      ctx.arc(0.13 + ex + p.dir * 0.02, -0.33, 0.042, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 0.05;
+      ctx.beginPath();
+      ctx.moveTo(-0.16 + ex, -0.33);
+      ctx.lineTo(-0.04 + ex, -0.33);
+      ctx.moveTo(0.05 + ex, -0.33);
+      ctx.lineTo(0.17 + ex, -0.33);
+      ctx.stroke();
+    }
+
+    if (label) {
+      const short = label.split(" ")[0].slice(0, 10);
+      ctx.font = "600 0.42px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillText(short, 0.03, -0.96);
+      ctx.fillStyle = isFire ? "#fed7aa" : "#bae6fd";
+      ctx.fillText(short, 0, -0.99);
+    }
+
+    ctx.restore();
+  }
+
+  _drawSpeechBubble(ctx, wx, wy, role, bubble, nowMs, scale) {
+    const age = nowMs - bubble.createdAt;
+    const rem = bubble.expiresAt - nowMs;
+    const pop = Math.min(1, age / 140);
+    const fade = Math.min(1, rem / 320);
+    const s = 0.8 + 0.2 * Math.sin(pop * Math.PI * 0.5);
+    const label = `${bubble.emoji ? bubble.emoji + " " : ""}${bubble.text}`;
+    const isFire = role === "fire";
+
+    ctx.save();
+    const inv = 1 / Math.max(8, scale);
+    ctx.globalAlpha = Math.max(0, fade);
+    ctx.translate(wx, wy);
+    ctx.scale(inv * s, inv * s);
+
+    ctx.font = "700 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    const textW = ctx.measureText(label).width;
+    const bw = Math.min(176, textW + 20);
+    const bh = 26;
+    const bx = -bw * 0.5;
+    const by = -bh;
+
+    roundRectPath(ctx, bx, by, bw, bh, 12);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = isFire ? "rgba(255,107,53,0.85)" : "rgba(44,181,255,0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(5, 0);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fill();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, 0, by + bh * 0.5 + 0.5, bw - 10);
+    ctx.restore();
+  }
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}

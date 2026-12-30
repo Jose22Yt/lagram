@@ -1,0 +1,14 @@
+{
+  "name": "lagram-fw-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency WebSocket & SQLite progress server for Fire & Water on LaGram",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node test/smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
