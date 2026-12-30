@@ -285,8 +285,10 @@ function loadLevel(levelNum, serverState = null) {
   const lv = state.levels.find((l) => l.n === levelNum) || state.levels[0];
   if (!lv) return;
   state.levelNum = lv.n;
+  if (Number.isInteger(serverState?.attemptId)) state.lastAttemptId = serverState.attemptId;
   state.world = createWorld(lv);
   state.completedSent = false;
+  state.retryCompletionAt = 0;
   state.remoteTarget = null;
   state.lastRemoteSeq = -1;
   state.lastSentX = state.lastSentY = NaN;
@@ -314,14 +316,9 @@ function applyRoomState(rs) {
       if (lev) lev.active = Boolean(active);
     }
   }
-  if (rs.plates) {
-    for (const [id, active] of Object.entries(rs.plates)) {
-      const pl = w.plates.find((p) => p.id === Number(id));
-      if (pl) {
-        pl.remoteActive = Boolean(active);
-        pl.active = Boolean(pl.localActive || pl.remoteActive);
-      }
-    }
+  for (const pl of w.plates) {
+    pl.remoteActive = Boolean(rs.plates?.[pl.id]);
+    pl.active = Boolean(pl.localActive || pl.remoteActive);
   }
   if (Array.isArray(rs.collectedDiamonds)) {
     for (const id of rs.collectedDiamonds) {
@@ -454,11 +451,13 @@ function sendPlayerState(me, now) {
   state.lastDirSent = me.dir;
   state.lastGroundSent = me.onGround;
   state.lastGateSent = me.atGate;
+  state.lastMoving = Math.abs(me.vx) > .05;
   state.lastSentX = Math.round(me.x * 100);
   state.lastSentY = Math.round(me.y * 100);
   net.send({
     type: "player_state",
     seq: state.seq,
+    attemptId: state.lastAttemptId,
     role: state.myRole,
     x: Number(me.x.toFixed(3)),
     y: Number(me.y.toFixed(3)),
@@ -476,10 +475,15 @@ const net = new GameNetClient(ctx, {
     if (online) {
       showToast("Conectado a la sala del chat");
     } else {
+      state.partnerOnline = false;
+      state.remoteTarget = null;
       state.swapPending = false;
       state.pendingSwapFrom = null;
     }
     updateHud();
+  },
+  onReplaced() {
+    showToast("La partida se abrió en otra sesión", 4000);
   },
   onPing(ms) {
     state.rttMs = ms;
@@ -502,20 +506,41 @@ const net = new GameNetClient(ctx, {
         if (msg.partner.name) state.partnerName = msg.partner.name;
         state.swapPending = false;
         state.pendingSwapFrom = null;
+        state.lastRemoteSeq = -1;
+        state.lastSentX = NaN;
+        state.remoteTarget = null;
         if (sameActiveAttempt) {
           // Seamless reconnect mid-level (4G <-> Wi-Fi handoff) without snapping back to spawn!
           applyRoomState(msg.room.state);
+          for (const pl of state.world.plates) {
+            if (pl.localActive) net.send({type: "plate_state", attemptId: state.lastAttemptId, id: pl.id, active: true});
+          }
           showToast("Reconectado a la partida");
         } else {
-          state.lastAttemptId = msg.room.state?.attemptId || 0;
           loadLevel(msg.room.level, msg.room.state);
         }
         if (state.phase === "lobby") state.practicingWhileWaiting = false;
+        if (state.phase === "playing" && msg.room.state?.completed && elOverlayVictory.classList.contains("hidden")) {
+          const rs = msg.room.state;
+          state.completedSent = true;
+          showVictory(state.levelNum, rs.completionMs ?? state.world.elapsedMs, rs.fireCount, rs.waterCount, state.levelNum + 1);
+        }
         updateHud();
         break;
       }
       case "partner_status": {
         state.partnerOnline = Boolean(msg.online);
+        state.remoteTarget = null;
+        state.lastSentX = NaN;
+        const peer = state.world?.players[state.myRole === "fire" ? "water" : "fire"];
+        if (peer) {
+          peer.atGate = false;
+          peer.vx = peer.vy = 0;
+        }
+        for (const pl of state.world?.plates || []) {
+          pl.remoteActive = false;
+          pl.active = Boolean(pl.localActive);
+        }
         if (msg.name) state.partnerName = msg.name;
         if (Array.isArray(msg.ready)) state.readyIds = new Set(msg.ready);
         if (msg.phase) state.phase = msg.phase;
@@ -548,7 +573,8 @@ const net = new GameNetClient(ctx, {
             }
           }
         }
-        updateHud();
+        if (msg.swapped && msg.state) loadLevel(msg.level, msg.state);
+        else updateHud();
         break;
       }
       case "swap_pending": {
@@ -586,7 +612,6 @@ const net = new GameNetClient(ctx, {
         }
         haptic("heavy");
         showToast("¡A jugar!");
-        state.lastAttemptId = msg.state?.attemptId || 0;
         loadLevel(msg.level, msg.state);
         break;
       }
@@ -602,7 +627,6 @@ const net = new GameNetClient(ctx, {
       case "level_loaded": {
         if (msg.phase) state.phase = msg.phase;
         if (Array.isArray(msg.ready)) state.readyIds = new Set(msg.ready);
-        if (Number.isInteger(msg.state?.attemptId)) state.lastAttemptId = msg.state.attemptId;
         loadLevel(msg.level, msg.state);
         break;
       }
@@ -616,6 +640,7 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "player_state": {
+        if (msg.attemptId != null && msg.attemptId !== state.lastAttemptId) return;
         const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
         if (seq > 0 && seq <= state.lastRemoteSeq) return;
         if (seq > 0) state.lastRemoteSeq = seq;
@@ -703,6 +728,9 @@ const net = new GameNetClient(ctx, {
         break;
       }
       case "level_completed": {
+        if (msg.level !== state.levelNum || (msg.attemptId != null && msg.attemptId !== state.lastAttemptId)) return;
+        if (state.completedSent) return;
+        state.completedSent = true;
         state.progress = msg.progress;
         persistProgress();
         showVictory(msg.level, msg.timeMs, msg.fireCount, msg.waterCount, msg.nextLevel);
@@ -838,7 +866,7 @@ $("btn-restart").addEventListener("click", () => {
   haptic("light");
   controls.reset();
   if (state.serverConnected) {
-    net.send({ type: "restart_level" });
+    net.send({ type: "restart_level", attemptId: state.lastAttemptId });
   } else {
     loadLevel(state.levelNum);
   }
@@ -869,21 +897,21 @@ $("btn-next-level").addEventListener("click", () => {
   haptic("medium");
   const nextLv = Number($("btn-next-level").dataset.next || state.levelNum + 1);
   const clamped = nextLv > state.levels.length ? 1 : nextLv;
-  $("overlay-victory").classList.add("hidden");
+  if (elOverlayVictory.classList.contains("hidden")) return;
   if (state.serverConnected) {
-    net.send({ type: "select_level", level: clamped });
+    net.send({ type: "select_level", level: clamped, attemptId: state.lastAttemptId });
   } else {
-    loadLevel(clamped);
+    showToast("Esperando reconexión…");
   }
 });
 
 $("btn-replay-level").addEventListener("click", () => {
+  if (elOverlayVictory.classList.contains("hidden")) return;
   haptic("light");
-  $("overlay-victory").classList.add("hidden");
   if (state.serverConnected) {
-    net.send({ type: "restart_level" });
+    net.send({ type: "restart_level", attemptId: state.lastAttemptId });
   } else {
-    loadLevel(state.levelNum);
+    showToast("Esperando reconexión…");
   }
 });
 
@@ -1104,13 +1132,13 @@ const physicsEvents = {
     sfx.lever();
     haptic("medium");
     if (state.serverConnected) {
-      net.send({ type: "toggle_lever", id, active });
+      net.send({ type: "toggle_lever", attemptId: state.lastAttemptId, id, active });
     }
   },
   onPlate(id, active) {
     sfx.plate();
     if (state.serverConnected) {
-      net.send({ type: "plate_state", id, active });
+      net.send({ type: "plate_state", attemptId: state.lastAttemptId, id, active });
     }
   },
   onDiamond(d) {
@@ -1119,7 +1147,7 @@ const physicsEvents = {
     renderer.spawnBurst(d.x, d.y, d.t === "fire" ? "#ff9233" : "#38bdf8", 12);
     updateHud();
     if (state.serverConnected) {
-      net.send({ type: "collect_diamond", id: d.id, diamondType: d.t });
+      net.send({ type: "collect_diamond", attemptId: state.lastAttemptId, id: d.id, diamondType: d.t });
     }
   },
   onDeath(p, reason) {
@@ -1128,7 +1156,7 @@ const physicsEvents = {
     controls.reset();
     renderer.spawnBurst(p.x, p.y, reason === "water" ? "#38bdf8" : reason === "fire" ? "#ff6b35" : "#a3e635", 18, 5);
     if (state.serverConnected) {
-      net.send({ type: "player_died", reason });
+      net.send({ type: "player_died", attemptId: state.lastAttemptId, reason });
     } else {
       const attempt = state.world;
       setTimeout(() => {
@@ -1208,18 +1236,16 @@ function advanceFrame(now) {
         stepPlates(w, physicsEvents, state.myRole);
 
         if (
-          !state.completedSent &&
+          !state.completedSent && now >= state.retryCompletionAt && state.serverConnected &&
           state.partnerOnline &&
           state.phase === "playing" &&
           w.players.fire.atGate &&
           w.players.water.atGate
         ) {
-          state.completedSent = true;
-          if (state.serverConnected) {
-            net.send({ type: "level_complete", timeMs: Math.round(w.elapsedMs) });
-          } else {
-            showVictory(w.level.n, w.elapsedMs, w.fireCount, w.waterCount, Math.min(state.levels.length, w.level.n + 1));
-          }
+          // WebSocket ordering guarantees our gate arrives before the victory request.
+          sendPlayerState(w.players[state.myRole], now);
+          net.send({ type: "level_complete", attemptId: state.lastAttemptId, timeMs: Math.round(w.elapsedMs) });
+          state.retryCompletionAt = now + 600;
         }
       }
     }
@@ -1229,7 +1255,8 @@ function advanceFrame(now) {
       const rp = w.players[rt.role];
       // Adaptive dead-reckoning tuned for same-city (25ms) AND cross-country (200-300ms) RTT
       const oneWaySec = state.rttMs !== null ? Math.min(0.16, Math.max(0.02, state.rttMs / 2000)) : 0.05;
-      const age = Math.min(oneWaySec + 0.06, Math.max(0, (now - rt.at) / 1000));
+      const stale = now - rt.at > 250;
+      const age = stale || rt.atGate ? 0 : Math.min(.12, oneWaySec + .06, Math.max(0, (now - rt.at) / 1000));
       const predX = rt.x + rt.vx * age;
       const predY = rt.y + rt.vy * age * 0.55;
       const dist = Math.hypot(predX - rp.x, predY - rp.y);
@@ -1241,8 +1268,8 @@ function advanceFrame(now) {
         rp.x += (predX - rp.x) * k;
         rp.y += (predY - rp.y) * k;
       }
-      rp.vx = rt.vx;
-      rp.vy = rt.vy;
+      rp.vx = stale ? 0 : rt.vx;
+      rp.vy = stale ? 0 : rt.vy;
       rp.dir = rt.dir;
       rp.onGround = rt.onGround;
       rp.atGate = rt.atGate;
@@ -1283,6 +1310,7 @@ function advanceFrame(now) {
     if (state.serverConnected && !paused) {
       const me = w.players[state.myRole];
       const edgeChanged =
+        (Math.abs(me.vx) > .05) !== state.lastMoving ||
         me.dir !== state.lastDirSent ||
         me.onGround !== state.lastGroundSent ||
         me.atGate !== state.lastGateSent;
@@ -1297,7 +1325,7 @@ function advanceFrame(now) {
           if (moving) {
             state.movingMovables.add(m.id);
             net.send({
-              type: "movable_state",
+              type: "movable_state", attemptId: state.lastAttemptId,
               id: m.id,
               x: Number(m.x.toFixed(3)),
               y: Number(m.y.toFixed(3)),
@@ -1307,7 +1335,7 @@ function advanceFrame(now) {
           } else if (state.movingMovables.has(m.id)) {
             state.movingMovables.delete(m.id);
             net.send({
-              type: "movable_state",
+              type: "movable_state", attemptId: state.lastAttemptId,
               id: m.id,
               x: Number(m.x.toFixed(3)),
               y: Number(m.y.toFixed(3)),

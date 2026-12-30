@@ -178,6 +178,9 @@ export class PairRoom extends DurableObject {
       const att = this._getAtt(sock);
       if (att) {
         att.atGate = false;
+        att.plates = {};
+        att.completionMs = null;
+        att.attemptId = rt.attemptId;
         this._setAtt(sock, att);
       }
     }
@@ -210,11 +213,12 @@ export class PairRoom extends DurableObject {
     };
   }
 
-  _exportState(rt) {
+  _exportState(rt, plates = {}) {
     return {
       attemptId: rt.attemptId,
+      completed: rt.completedAttemptId === rt.attemptId,
       levers: rt.levers,
-      plates: rt.plates,
+      plates,
       collectedDiamonds: Array.from(rt.collectedDiamonds),
       fireCount: rt.fireCount,
       waterCount: rt.waterCount,
@@ -252,7 +256,7 @@ export class PairRoom extends DurableObject {
     for (const sock of this.ctx.getWebSockets()) {
       const att = this._getAtt(sock);
       if (exceptUserId && att && att.userId === exceptUserId) continue;
-      if (exceptUserId && !att) continue;
+      if (!att || att.replaced) continue;
       try {
         sock.send(raw);
       } catch {
@@ -264,7 +268,7 @@ export class PairRoom extends DurableObject {
   _findPlayerSocket(userId) {
     for (const sock of this.ctx.getWebSockets()) {
       const att = this._getAtt(sock);
-      if (att && att.userId === userId) return { ws: sock, att };
+      if (att && !att.replaced && att.userId === userId) return { ws: sock, att };
     }
     return null;
   }
@@ -407,11 +411,15 @@ export class PairRoom extends DurableObject {
       }
 
       const att = { userId, name: safeName, atGate: false, lastSeq: -1, lastQcAt: 0 };
-      this._setAtt(ws, att);
-
       const rt = this._getRuntime();
+      att.attemptId = rt.attemptId;
+      this._setAtt(ws, att);
       const otherId = userId === pairRow.user_a ? pairRow.user_b : pairRow.user_a;
       const other = this._findPlayerSocket(otherId);
+      if (other && rt.completedAttemptId === rt.attemptId) {
+        att.completionMs = other.att.completionMs;
+        this._setAtt(ws, att);
+      }
       const onlineCount = other ? 2 : 1;
 
       if (onlineCount === 1) {
@@ -441,7 +449,7 @@ export class PairRoom extends DurableObject {
           level: rt.level,
           phase: rt.phase,
           ready: Array.from(rt.ready),
-          state: this._exportState(rt),
+          state: { ...this._exportState(rt, other?.att.plates), completionMs: att.completionMs },
         },
         progress,
         you: {
@@ -476,6 +484,9 @@ export class PairRoom extends DurableObject {
       return;
     }
 
+    // Keep the movement path free of extra SQLite reads after hibernation.
+    if (att.replaced) return;
+    if (msg.attemptId != null && msg.attemptId !== (att.attemptId ?? this._getRuntime().attemptId)) return;
     const userId = att.userId;
     const otherId = userId === pairRow.user_a ? pairRow.user_b : pairRow.user_a;
     const other = this._findPlayerSocket(otherId);
@@ -493,6 +504,7 @@ export class PairRoom extends DurableObject {
       this._broadcast(
         {
           type: "player_state",
+          attemptId: att.attemptId,
           userId,
           role: myRole,
           seq,
@@ -644,6 +656,7 @@ export class PairRoom extends DurableObject {
             roles: nextRoles,
             ready: Array.from(rt.ready),
             swapped: true,
+            state: this._exportState(rt),
             by: userId,
           });
         } else {
@@ -674,6 +687,7 @@ export class PairRoom extends DurableObject {
               roles: nextRoles,
               ready: Array.from(rt.ready),
               swapped: true,
+              state: this._exportState(rt),
               by: userId,
             });
           } else {
@@ -792,10 +806,12 @@ export class PairRoom extends DurableObject {
         const id = Number(msg.id);
         if (!Number.isInteger(id)) return;
         const active = Boolean(msg.active);
-        if (rt.plates[String(id)] === active) return;
-        rt.plates[String(id)] = active;
-        this._saveRuntime(rt);
-        this._broadcast({ type: "plate_updated", id, active, by: userId });
+        const plates = att.plates ??= {};
+        if (id < 0 || id > 255 || Boolean(plates[id]) === active) return;
+        if (active) plates[id] = true;
+        else delete plates[id];
+        this._setAtt(ws, att);
+        this._broadcast({ type: "plate_updated", id, active, by: userId }, userId);
         break;
       }
 
@@ -838,8 +854,7 @@ export class PairRoom extends DurableObject {
 
       case "level_complete": {
         if (!other || rt.completedAttemptId === rt.attemptId) return;
-        // Validate both players are at their gates when real-time positions have been reported
-        if (att.lastSeq >= 0 && other.att.lastSeq >= 0 && (!att.atGate || !other.att.atGate)) return;
+        if (rt.phase !== "playing" || !att.atGate || !other.att.atGate) return;
         const now = Date.now();
         const timeMs = Math.max(100, Number(msg.timeMs) || now - rt.startedAt);
         const meta = META_BY_LEVEL.get(rt.level);
@@ -847,11 +862,14 @@ export class PairRoom extends DurableObject {
         const waterCount = meta ? Math.min(rt.waterCount, meta.waterDiamonds) : rt.waterCount;
         const completedLevel = rt.level;
         rt.completedAttemptId = rt.attemptId;
+        this._setAtt(ws, { ...att, completionMs: timeMs });
+        this._setAtt(other.ws, { ...other.att, completionMs: timeMs });
         this._saveRuntime(rt);
         const progress = this._recordCompletion(completedLevel, timeMs, fireCount, waterCount);
-        const nextLevel = Math.min(MAX_LEVELS, completedLevel + 1);
+        const nextLevel = completedLevel >= MAX_LEVELS ? 1 : completedLevel + 1;
         this._broadcast({
           type: "level_completed",
+          attemptId: rt.attemptId,
           level: completedLevel,
           nextLevel,
           timeMs,

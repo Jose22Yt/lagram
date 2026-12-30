@@ -103,10 +103,10 @@ export class RoomManager {
         const safeName = String(msg.name || "Jugador").slice(0, 32).trim() || "Jugador";
         const room = this._getOrCreateRoom(parsed);
         const prev = room.players.get(userId);
+        room.players.set(userId, { userId, name: safeName, ws, plates: {}, atGate: false, lastSeq: -1 });
         if (prev && prev.ws !== ws) {
           prev.ws.close(1000, "Replaced by new session");
         }
-        room.players.set(userId, { userId, name: safeName, ws, atGate: false, lastSeq: -1 });
         room.ready.delete(userId);
         session = { pairId: parsed.pairId, userId, name: safeName, room };
 
@@ -136,7 +136,7 @@ export class RoomManager {
             level: room.level,
             phase: room.phase,
             ready: Array.from(room.ready),
-            state: this._exportState(room),
+            state: this._exportState(room, other?.plates),
           },
           progress,
           you: {
@@ -168,6 +168,8 @@ export class RoomManager {
       }
 
       const { room, userId } = session;
+      if (room.players.get(userId)?.ws !== ws) return;
+      if (msg.attemptId != null && msg.attemptId !== room.attemptId) return;
       const otherId = userId === room.userA ? room.userB : room.userA;
       const myRole = this._getRole(room, userId);
 
@@ -182,6 +184,7 @@ export class RoomManager {
         }
         this._broadcastExcept(room, userId, {
           type: "player_state",
+            attemptId: room.attemptId,
           userId,
           role: myRole,
           seq,
@@ -406,13 +409,11 @@ export class RoomManager {
           const id = Number(msg.id);
           if (!Number.isInteger(id)) return;
           const active = Boolean(msg.active);
-          if (room.plates.get(id) === active) return;
-          room.plates.set(id, active);
-          this._broadcast(room, {
-            type: "plate_updated",
-            id,
-            active,
-          });
+          const plates = room.players.get(userId).plates;
+          if (id < 0 || id > 255 || Boolean(plates[id]) === active) return;
+          if (active) plates[id] = true;
+          else delete plates[id];
+          this._broadcastExcept(room, userId, { type: "plate_updated", id, active, by: userId });
           break;
         }
 
@@ -447,7 +448,8 @@ export class RoomManager {
         }
 
         case "level_complete": {
-          if (room.completedAttemptId === room.attemptId) return;
+          if (room.completedAttemptId === room.attemptId || room.phase !== "playing") return;
+          if (!room.players.get(userId)?.atGate || !room.players.get(otherId)?.atGate) return;
           const now = Date.now();
           const timeMs = Math.max(100, Number(msg.timeMs) || now - room.startedAt);
           const meta = META_BY_LEVEL.get(room.level);
@@ -455,6 +457,7 @@ export class RoomManager {
           const waterCount = meta ? Math.min(room.waterCount, meta.waterDiamonds) : room.waterCount;
           const completedLevel = room.level;
           room.completedAttemptId = room.attemptId;
+          room.completionMs = timeMs;
 
           const updated = this.store.recordCompletion(
             room.pairId,
@@ -465,9 +468,10 @@ export class RoomManager {
             waterCount
           );
           room.unlockedLevel = updated.unlockedLevel;
-          const nextLevel = Math.min(MAX_LEVELS, completedLevel + 1);
+          const nextLevel = completedLevel >= MAX_LEVELS ? 1 : completedLevel + 1;
           this._broadcast(room, {
             type: "level_completed",
+            attemptId: room.attemptId,
             level: completedLevel,
             nextLevel,
             timeMs,
@@ -522,7 +526,7 @@ export class RoomManager {
     room.ready.clear();
     this.store.saveRoles(room.pairId, nextRoles);
     this._resetLevelState(room);
-    this._broadcastLobby(room, { swapped: true, by: requestedBy });
+    this._broadcastLobby(room, { swapped: true, by: requestedBy, state: this._exportState(room) });
   }
 
   _getRole(room, userId) {
@@ -546,7 +550,6 @@ export class RoomManager {
         quickChatAt: new Map(),
         players: new Map(),
         levers: new Map(),
-        plates: new Map(),
         movableLocks: new Map(),
         collectedDiamonds: new Set(),
         fireCount: 0,
@@ -562,21 +565,25 @@ export class RoomManager {
 
   _resetLevelState(room) {
     room.levers.clear();
-    room.plates.clear();
     room.movableLocks.clear();
     room.collectedDiamonds.clear();
     room.fireCount = 0;
     room.waterCount = 0;
     room.attemptId++;
     room.startedAt = Date.now();
-    for (const p of room.players.values()) p.atGate = false;
+    for (const p of room.players.values()) {
+      p.atGate = false;
+      p.plates = {};
+    }
   }
 
-  _exportState(room) {
+  _exportState(room, plates = {}) {
     return {
       attemptId: room.attemptId,
+      completed: room.completedAttemptId === room.attemptId,
+      completionMs: room.completedAttemptId === room.attemptId ? room.completionMs : null,
       levers: Object.fromEntries(room.levers),
-      plates: Object.fromEntries(room.plates),
+      plates,
       collectedDiamonds: Array.from(room.collectedDiamonds),
       fireCount: room.fireCount,
       waterCount: room.waterCount,

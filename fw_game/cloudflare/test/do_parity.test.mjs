@@ -139,7 +139,12 @@ try {
   await room.webSocketMessage(ws2, JSON.stringify({ type: "player_state", seq: 3, x: 1, y: 20, vx: 0, vy: 0, dir: 1, onGround: true, atGate: false }));
   assert.equal(ws1.drain("player_state"), null, "Stale seq must be dropped after hibernation wakeup!");
 
-  await room.webSocketMessage(ws1, JSON.stringify({ type: "level_complete", timeMs: 28500 }));
+  const send = (ws, data) => room.webSocketMessage(ws, JSON.stringify(data));
+  await send(ws1, {type: "player_state", seq: 1, atGate: true});
+  await send(ws1, {type: "level_complete", timeMs: 500});
+  assert.equal(ws2.drain("level_completed"), null);
+  await send(ws2, {type: "player_state", seq: 6, atGate: true});
+  await send(ws1, {type: "level_complete", timeMs: 28500});
   const done = ws2.drain("level_completed");
   assert.equal(done.level, 1);
   assert.equal(done.nextLevel, 2);
@@ -148,6 +153,24 @@ try {
   assert.equal(done.progress.completedCount, 1);
   assert.equal(done.progress.levels["1"].bestFireDiamonds, 1);
 
+  const attemptId = done.attemptId;
+  assert.ok(Number.isInteger(attemptId));
+  await send(ws2, {type: "level_complete", attemptId});
+  assert.equal(ws2.drain("level_completed"), null);
+  await send(ws1, {type: "select_level", level: 2, attemptId});
+  room = new PairRoom(ctx, {});
+  await send(ws2, {type: "select_level", level: 2, attemptId});
+  await send(ws2, {type: "player_died", attemptId});
+  for (const ws of [ws1, ws2]) {
+    assert.equal(ws.drain("level_loaded").state.attemptId, attemptId + 1);
+    assert.equal(ws.drain("level_loaded"), null);
+  }
+  await send(ws2, {type: "player_state", seq: 99, attemptId, x: 99});
+  await send(ws2, {type: "player_state", seq: 7, attemptId: attemptId + 1, x: 3});
+  assert.equal(ws1.drain("player_state", m => m.seq >= 7).x, 3);
+  await send(ws2, {type: "level_complete", attemptId: attemptId + 1});
+  assert.equal(ws2.drain("level_completed"), null);
+
   // Verify HTTP /api/progress/:pairId works after wakeup
   const resp = await room.fetch(new Request(`https://example.workers.dev/api/progress/${pairId}?pair=${pairId}`));
   const json = await resp.json();
@@ -155,6 +178,29 @@ try {
   assert.equal(json.progress.lastLevel, 2);
   assert.equal(json.progress.roles["2002"], "fire");
 
+  // Exercise each transition, including return to level one, with two simultaneous intentions.
+  for (let level = 2; level <= 50; level++) {
+    const id = attemptId + level - 1;
+    for (const ws of [ws1, ws2]) {
+      await send(ws, {type: "player_state", seq: level + 10, attemptId: id, atGate: true});
+    }
+    for (const ws of [ws1, ws2]) {
+      await send(ws, {type: "level_complete", attemptId: id, timeMs: 12000});
+    }
+    const next = level === 50 ? 1 : level + 1;
+    for (const ws of [ws1, ws2]) {
+      const result = ws.drain("level_completed", m => m.attemptId === id);
+      assert.equal(result.nextLevel, next);
+      assert.equal(result.progress.completedCount, level);
+      await send(ws, {type: "select_level", level: next, attemptId: id});
+    }
+    for (const ws of [ws1, ws2]) {
+      const loaded = ws.drain("level_loaded");
+      assert.equal(loaded.level, next);
+      assert.equal(loaded.state.attemptId, id + 1);
+      assert.equal(ws.drain("level_loaded"), null);
+    }
+  }
   console.log("ALL CLOUDFLARE DURABLE OBJECT PARITY TESTS PASSED!");
 } finally {
   db.close();

@@ -84,6 +84,7 @@ async function run() {
                 if (parsed.type === type && (!pred || pred(parsed))) {
                   clearTimeout(timer);
                   ws.removeEventListener("message", onMsg);
+                  msgs.pop(); // The capture listener already queued this same event.
                   res(parsed);
                 }
               };
@@ -216,6 +217,10 @@ async function run() {
   const dm = await p2.waitFor("diamond_collected");
   assert.equal(dm.fireCount, 1);
 
+  p1.ws.send(JSON.stringify({ type: "player_state", seq: 3, atGate: true }));
+  await p2.waitFor("player_state", m => m.atGate);
+  p2.ws.send(JSON.stringify({ type: "level_complete", timeMs: 1000 }));
+  p2.ws.send(JSON.stringify({ type: "player_state", seq: 1, atGate: true }));
   p2.ws.send(JSON.stringify({ type: "level_complete", timeMs: 31250 }));
   const done1 = await p1.waitFor("level_completed");
   assert.equal(done1.level, 1);
@@ -239,6 +244,20 @@ async function run() {
   p1.ws.send(JSON.stringify({ type: "select_level", level: 5 }));
   const err = await p1.waitFor("error", (m) => m.code === "level_locked");
   assert.equal(err.code, "level_locked");
+
+  const attemptId = done1.attemptId;
+  assert.equal(attemptId, start1.state.attemptId);
+  for (const player of [p1, p2]) {
+    player.ws.send(JSON.stringify({ type: "select_level", level: 2, attemptId }));
+  }
+  for (const player of [p1, p2]) {
+    const loaded = await player.waitFor("level_loaded");
+    assert.equal(loaded.level, 2);
+    assert.equal(loaded.state.attemptId, attemptId + 1);
+  }
+  p1.ws.send(JSON.stringify({ type: "player_state", seq: 10, attemptId, x: 99 }));
+  p1.ws.send(JSON.stringify({ type: "player_state", seq: 4, attemptId: attemptId + 1, x: 3 }));
+  assert.equal((await p2.waitFor("player_state")).x, 3);
 
   // 11. Disconnect both -> room destroyed -> reconnect restores lastLevel === 2
   await Promise.all([waitClose(p1.ws), waitClose(p2.ws)]);

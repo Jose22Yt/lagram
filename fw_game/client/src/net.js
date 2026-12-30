@@ -58,7 +58,7 @@ export class GameNetClient {
           name: this.ctx.myName,
           requestedLevel: this.ctx.requestedLevel,
         });
-        this.handlers.onConnectionChange?.(true);
+
         this._startPingLoop(ws);
       });
 
@@ -94,10 +94,21 @@ export class GameNetClient {
           }
           return;
         }
+        if (msg.type === "welcome") this.handlers.onConnectionChange?.(true);
         this.handlers.onMessage?.(msg);
       });
 
-      ws.addEventListener("close", () => this._handleDrop(ws));
+      ws.addEventListener("close", (event) => {
+        if (this.ws !== ws) return;
+        // An older tab must not reconnect and evict the newer session in a loop.
+        if (event.code === 1000 && event.reason === "Replaced by new session") {
+          this.dispose();
+          this._handleDrop(ws);
+          this.handlers.onReplaced?.();
+          return;
+        }
+        this._handleDrop(ws);
+      });
       ws.addEventListener("error", () => this._handleDrop(ws));
     } catch {
       this._handleDrop(null);

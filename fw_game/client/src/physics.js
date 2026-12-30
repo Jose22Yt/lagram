@@ -644,7 +644,7 @@ export function stepPlates(world, events, myRole = null) {
 
     if (localPressed !== prevLocal) {
       pl.active = combined;
-      events.onPlate?.(pl.id, combined);
+      events.onPlate?.(pl.id, localPressed);
     } else {
       pl.active = combined;
     }
