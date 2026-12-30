@@ -134,9 +134,11 @@ public final class LagramReferenceGlass {
             b += night ? 12 : -12;
         }
         // Subtle body gradient from the reference. Only the bevel varies across a row.
-        double wash = t < .34 ? (1 - t / .34) * (night ? 4. / 255 : .2)
-                : (t - .34) / .66 * (night ? 13. / 255 : 5. / 255);
-        int base = t < .34 ? 0xffffff : night ? 0x080808 : 0x0f172a;
+        // The phone's light theme overrides the gallery gradient.
+        double stop = night ? .34 : .33;
+        double wash = t < stop ? (1 - t / stop) * (night ? 4. / 255 : 38. / 255)
+                : (t - stop) / (1 - stop) * (night ? 13. / 255 : 5. / 255);
+        int base = t < stop ? 0xffffff : night ? 0x080808 : 0x182b42;
         r += ((base >> 16) - r) * wash;
         g += (((base >> 8) & 255) - g) * wash;
         b += ((base & 255) - b) * wash;
