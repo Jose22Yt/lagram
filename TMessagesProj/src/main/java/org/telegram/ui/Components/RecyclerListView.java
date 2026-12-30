@@ -183,7 +183,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private boolean wasPressed;
     private boolean disallowInterceptTouchEvents;
     private boolean instantClick;
-    private Runnable clickRunnable;
+    private long pressedItemId = NO_ID;
+    private View doubleTapView;
+    private int doubleTapPosition;
+    private long doubleTapId;
+    private ArrayList<PendingClick> pendingClicks;
+    private float lastContentVelocity = -1f;
+    private boolean highFrameRateActive;
     private boolean ignoreOnScroll;
 
     private boolean scrollEnabled = true;
@@ -1123,19 +1129,61 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     }
 
+    private boolean matchesPressedRow(View row, int position, long id) {
+        Adapter adapter = getAdapter();
+        if (row == null || row.getParent() != this || adapter == null
+                || position < 0 || position >= adapter.getItemCount()) return false;
+        int current = useLayoutPositionOnClick ? getChildLayoutPosition(row) : getChildAdapterPosition(row);
+        return current == position && (id == NO_ID || getChildItemId(row) == id);
+    }
+
+    private final class PendingClick implements Runnable {
+        final View row;
+        final int position;
+        final long id;
+        final float x, y;
+        final boolean delivered;
+        final OnItemClickListener listener = onItemClickListener;
+        final OnItemClickListenerExtended extended = onItemClickListenerExtended;
+
+        PendingClick(View row, int position, long id, float x, float y, boolean delivered) {
+            this.row = row;
+            this.position = position;
+            this.id = id;
+            this.x = x;
+            this.y = y;
+            this.delivered = delivered;
+        }
+
+        @Override public void run() {
+            if (!pendingClicks.remove(this)) return;
+            if (row != currentChildView) onChildPressed(row, 0, 0, false);
+            if (delivered || listener != onItemClickListener || extended != onItemClickListenerExtended
+                    || !matchesPressedRow(row, position, id)) return;
+            try {
+                row.playSoundEffect(SoundEffectConstants.CLICK);
+            } catch (Exception ignore) {}
+            row.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
+            if (listener != null) listener.onItemClick(row, position);
+            else if (extended != null) extended.onItemClick(row, position, x, y);
+        }
+    }
+
     private class RecyclerListViewItemClickListener implements OnItemTouchListener {
 
         public RecyclerListViewItemClickListener(Context context) {
             gestureDetector = new GestureDetectorFixDoubleTap(context, new GestureDetectorFixDoubleTap.OnGestureListener() {
-                private View doubleTapView;
+
 
                 @Override
                 public boolean onSingleTapUp(MotionEvent e) {
-                    if (currentChildView != null) {
+                    if (matchesPressedRow(currentChildView, currentChildPosition, pressedItemId)) {
                         if (onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(currentChildView, currentChildPosition)) {
                             doubleTapView = currentChildView;
+                            doubleTapPosition = currentChildPosition;
+                            doubleTapId = pressedItemId;
                         } else {
-                            onPressItem(currentChildView, e);
+                            onPressItem(currentChildView, currentChildPosition, pressedItemId, e);
                             return false;
                         }
                     }
@@ -1144,40 +1192,39 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public boolean onSingleTapConfirmed(MotionEvent e) {
-                    if (doubleTapView != null && onItemClickListenerExtended != null) {
-                        if (onItemClickListenerExtended.hasDoubleTap(doubleTapView, currentChildPosition)) {
-                            onPressItem(doubleTapView, e);
-                            doubleTapView = null;
-                            return true;
-                        }
+                    View target = doubleTapView;
+                    doubleTapView = null;
+                    if (onItemClickListenerExtended != null && matchesPressedRow(target, doubleTapPosition, doubleTapId)
+                            && onItemClickListenerExtended.hasDoubleTap(target, doubleTapPosition)) {
+                        onPressItem(target, doubleTapPosition, doubleTapId, e);
+                        return true;
                     }
                     return false;
                 }
 
                 @Override
                 public boolean onDoubleTap(MotionEvent e) {
-                    if (doubleTapView != null && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(doubleTapView, currentChildPosition)) {
-                        onItemClickListenerExtended.onDoubleTap(doubleTapView, currentChildPosition, e.getX(), e.getY());
-                        doubleTapView = null;
+                    View target = doubleTapView;
+                    doubleTapView = null;
+                    if (target == currentChildView && onItemClickListenerExtended != null
+                            && matchesPressedRow(target, doubleTapPosition, doubleTapId)
+                            && onItemClickListenerExtended.hasDoubleTap(target, doubleTapPosition)) {
+                        onItemClickListenerExtended.onDoubleTap(target, doubleTapPosition, e.getX(), e.getY());
                         return true;
                     }
                     return false;
                 }
 
-                private void onPressItem(View cv, MotionEvent e) {
+                private void onPressItem(View cv, int position, long id, MotionEvent e) {
                     if (cv != null && (onItemClickListener != null || onItemClickListenerExtended != null)) {
-                        // A diff can detach or move the pressed row between DOWN and UP.
-                        if (instantClick && (cv.getParent() != RecyclerListView.this
-                                || currentChildPosition == NO_POSITION
-                                || (useLayoutPositionOnClick ? getChildLayoutPosition(cv) : getChildAdapterPosition(cv)) != currentChildPosition)) {
-                            cancelClickRunnables(true);
-                            return;
-                        }
                         final float x = e.getX();
                         final float y = e.getY();
                         onChildPressed(cv, x, y, true);
                         final View view = cv;
-                        final int position = currentChildPosition;
+                        final PendingClick click = new PendingClick(cv, position, id, x - cv.getX(), y - cv.getY(), instantClick);
+                        if (pendingClicks == null) pendingClicks = new ArrayList<>(2);
+                        pendingClicks.add(click);
+                        AndroidUtilities.runOnUIThread(click, ViewConfiguration.getPressedStateDuration());
                         if (instantClick && position != -1) {
                             try {
                                 view.playSoundEffect(SoundEffectConstants.CLICK);
@@ -1189,32 +1236,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                                 onItemClickListenerExtended.onItemClick(view, position, x - view.getX(), y - view.getY());
                             }
                         }
-                        AndroidUtilities.runOnUIThread(clickRunnable = new Runnable() {
-                            @Override
-                            public void run() {
-                                if (this == clickRunnable) {
-                                    clickRunnable = null;
-                                }
-                                if (view != null) {
-                                    onChildPressed(view, 0, 0, false);
-                                    if (!instantClick) {
-                                        try {
-                                            view.playSoundEffect(SoundEffectConstants.CLICK);
-                                        } catch (Exception ignore) {}
-                                        view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
-                                        if (position != -1) {
-                                            if (onItemClickListener != null) {
-                                                onItemClickListener.onItemClick(view, position);
-                                            } else if (onItemClickListenerExtended != null) {
-                                                onItemClickListenerExtended.onItemClick(view, position, x - view.getX(), y - view.getY());
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }, ViewConfiguration.getPressedStateDuration());
 
-                        if (selectChildRunnable != null) {
+                        if (selectChildRunnable != null && cv == currentChildView) {
                             AndroidUtilities.cancelRunOnUIThread(selectChildRunnable);
                             selectChildRunnable = null;
                             currentChildView = null;
@@ -1226,7 +1249,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public void onLongPress(MotionEvent event) {
-                    if (currentChildView == null || currentChildPosition == -1 || onItemLongClickListener == null && onItemLongClickListenerExtended == null) {
+                    if (!matchesPressedRow(currentChildView, currentChildPosition, pressedItemId) || onItemLongClickListener == null && onItemLongClickListenerExtended == null) {
                         return;
                     }
                     View child = currentChildView;
@@ -1255,7 +1278,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public boolean hasDoubleTap(MotionEvent e) {
-                    return onItemLongClickListenerExtended != null;
+                    return onItemClickListenerExtended != null
+                            && matchesPressedRow(currentChildView, currentChildPosition, pressedItemId)
+                            && onItemClickListenerExtended.hasDoubleTap(currentChildView, currentChildPosition);
                 }
             });
             gestureDetector.setIsLongpressEnabled(false);
@@ -1301,6 +1326,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     } else {
                         currentChildPosition = view.getChildAdapterPosition(currentChildView);
                     }
+                    pressedItemId = view.getChildItemId(currentChildView);
                     MotionEvent childEvent = MotionEvent.obtain(0, 0, event.getActionMasked(), event.getX() - currentChildView.getLeft(), event.getY() - currentChildView.getTop(), 0);
                     if (currentChildView.onTouchEvent(childEvent)) {
                         interceptedByChild = true;
@@ -1462,9 +1488,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             removeSelection(child, null);
         }
         selectorRect.setEmpty();
-        if (clickRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(clickRunnable);
-            clickRunnable = null;
+        doubleTapView = null;
+        if (pendingClicks != null) {
+            while (!pendingClicks.isEmpty()) {
+                PendingClick click = pendingClicks.remove(pendingClicks.size() - 1);
+                AndroidUtilities.cancelRunOnUIThread(click);
+                if (uncheck) onChildPressed(click.row, 0, 0, false);
+            }
         }
         interceptedByChild = false;
     }
@@ -1552,8 +1582,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             }
         }
         super.setOnScrollListener(new OnScrollListener() {
-            private float lastContentVelocity = -1f;
-            private boolean highFrameRateActive;
 
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -1565,9 +1593,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (wantHigh != highFrameRateActive) {
                         highFrameRateActive = wantHigh;
                         setRequestedFrameRate(wantHigh ? View.REQUESTED_FRAME_RATE_CATEGORY_HIGH : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
-                        if (!wantHigh) {
-                            lastContentVelocity = -1f;
-                        }
+                    }
+                    if (!wantHigh && lastContentVelocity >= 0f) {
+                        setFrameContentVelocity(0f);
+                        lastContentVelocity = -1f;
                     }
                 }
                 if (newState != SCROLL_STATE_IDLE && currentChildView != null) {
@@ -1600,8 +1629,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                if (Build.VERSION.SDK_INT >= 35 && LagramConfig.highRefreshRateScroll && (dx != 0 || dy != 0)) {
-                    if (org.telegram.messenger.LagramThermalController.allowHighRefreshRateScroll()) {
+                if (Build.VERSION.SDK_INT >= 35 && highFrameRateActive && (dx != 0 || dy != 0)) {
+                    if (LagramConfig.highRefreshRateScroll && org.telegram.messenger.LagramThermalController.allowHighRefreshRateScroll()) {
                         // Adaptive LTPO VRR floor: 2400 px/s when cold, 1200 px/s when warm, off when hot
                         // so a thermally throttled GPU delivers steady 60–90Hz instead of janky 120Hz drops.
                         final float floor = org.telegram.messenger.LagramThermalController.getScrollMinVelocityFloor();
@@ -1610,10 +1639,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                             lastContentVelocity = velocity;
                             setFrameContentVelocity(velocity);
                         }
-                    } else if (highFrameRateActive) {
-                        highFrameRateActive = false;
-                        lastContentVelocity = -1f;
-                        setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
+                    } else {
+                        resetScrollFrameRate();
                     }
                 }
                 if (onScrollListener != null) {
@@ -1715,6 +1742,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private boolean stoppedAllHeavyOperations;
+
+    private void resetScrollFrameRate() {
+        if (Build.VERSION.SDK_INT >= 35 && highFrameRateActive) {
+            highFrameRateActive = false;
+            lastContentVelocity = -1f;
+            setFrameContentVelocity(0f);
+            setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
+        }
+    }
 
     private void checkStopHeavyOperations(int newState) {
         if (newState == SCROLL_STATE_IDLE) {
@@ -2631,6 +2667,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public void setAdapter(Adapter adapter) {
         final Adapter oldAdapter = getAdapter();
         if (oldAdapter != null) {
+            cancelClickRunnables(true);
             oldAdapter.unregisterAdapterDataObserver(observer);
         }
         if (headers != null) {
@@ -2884,7 +2921,24 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     @Override
+    public void onChildDetachedFromWindow(View child) {
+        super.onChildDetachedFromWindow(child);
+        if (child == doubleTapView) doubleTapView = null;
+        if (pendingClicks == null) return;
+        for (int i = pendingClicks.size() - 1; i >= 0; i--) {
+            PendingClick click = pendingClicks.get(i);
+            if (click.row == child) {
+                pendingClicks.remove(i);
+                AndroidUtilities.cancelRunOnUIThread(click);
+                onChildPressed(child, 0, 0, false);
+            }
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        cancelClickRunnables(true);
+        resetScrollFrameRate();
         super.onDetachedFromWindow();
         selectorPosition = NO_POSITION;
         selectorView = null;

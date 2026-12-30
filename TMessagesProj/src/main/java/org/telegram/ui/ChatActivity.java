@@ -3475,6 +3475,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        cancelScrollHints();
         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         if (messageFocus.isActive || messageFocus.focusLayout != null) {
@@ -7258,9 +7259,8 @@ public class ChatActivity extends BaseFragment implements
                     if (savedMessagesTagHint.shown()) {
                         savedMessagesTagHint.hide();
                     } else if (!savedMessagesTagHintShown) {
-                        lastScrollTime = System.currentTimeMillis();
-                        AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
-                        AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
+                        lastScrollTime = SystemClock.uptimeMillis();
+                        scheduleScrollHints();
                     }
                 }
                 if (videoConversionTimeHint != null && videoConversionTimeHint.shown()) {
@@ -7268,9 +7268,8 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (botMessageHint != null && botMessageHint.shown()) {
                     botMessageHint.hide();
-                } else {
-                    AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkBotMessageHint);
-                    AndroidUtilities.runOnUIThread(ChatActivity.this::checkBotMessageHint, 2000);
+                } else if (botMessageHint == null && !bizbothint) {
+                    scheduleScrollHints();
                 }
                 if (factCheckHint != null) {
                     factCheckHint.hide();
@@ -9464,6 +9463,34 @@ public class ChatActivity extends BaseFragment implements
             lastInAppInputVisible = inAppInputVisible;
             checkSystemBarColors();
         }
+    }
+
+    // A fling moves the deadline without posting/removing callbacks for every pixel.
+    private long scrollHintsDue;
+    private final Runnable scrollHints = new Runnable() {
+        @Override public void run() {
+            long remaining = scrollHintsDue - SystemClock.uptimeMillis();
+            if (remaining > 0) {
+                AndroidUtilities.runOnUIThread(this, remaining);
+                return;
+            }
+            scrollHintsDue = 0;
+            if (isPaused || isFinished || chatListView == null) return;
+            checkSavedMessagesTagHint();
+            if (!bizbothint) checkBotMessageHint();
+        }
+    };
+
+    private void scheduleScrollHints() {
+        if (isFinished) return;
+        boolean post = scrollHintsDue == 0;
+        scrollHintsDue = SystemClock.uptimeMillis() + 2000L;
+        if (post) AndroidUtilities.runOnUIThread(scrollHints, 2000);
+    }
+
+    private void cancelScrollHints() {
+        AndroidUtilities.cancelRunOnUIThread(scrollHints);
+        scrollHintsDue = 0;
     }
 
     private void checkBotMessageHint() {
@@ -28918,7 +28945,7 @@ public class ChatActivity extends BaseFragment implements
         if (savedMessagesTagHint == null || savedMessagesTagHint.shown() || savedMessagesTagHintShown || !checkedSavedMessagesHint) {
             return;
         }
-        if (savedMessagesTagHint != null && !isMessagesSearchListVisible() && System.currentTimeMillis() - lastScrollTime > 1800 && MessagesController.getGlobalMainSettings().getInt("savedsearchtaghint", 0) < 1) {
+        if (savedMessagesTagHint != null && !isMessagesSearchListVisible() && (lastScrollTime == 0 || SystemClock.uptimeMillis() - lastScrollTime > 1800) && MessagesController.getGlobalMainSettings().getInt("savedsearchtaghint", 0) < 1) {
             final int[] loc = new int[2];
             ChatMessageCell foundCell = null;
             for (int i = chatListView.getChildCount() - 1; i >= 0; --i) {
@@ -28947,8 +28974,7 @@ public class ChatActivity extends BaseFragment implements
 
                 MessagesController.getGlobalMainSettings().edit().putInt("savedsearchtaghint", 1).apply();
             } else {
-                AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
-                AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
+                scheduleScrollHints();
             }
         }
     }
@@ -31879,6 +31905,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        cancelScrollHints();
         unregisterLagramScreenshotCallback();
         dismissLagramScreenshotBanner(false);
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();

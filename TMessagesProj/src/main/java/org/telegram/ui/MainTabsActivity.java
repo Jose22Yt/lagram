@@ -447,10 +447,61 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    // Keep only the latest destination while the pager is swapping its two views.
+    private int pendingTabIndex = -1;
+    private final Runnable finishTabTap = () -> {
+        int index = pendingTabIndex;
+        pendingTabIndex = -1;
+        if (index >= 0 && !isPaused && !isFinished && this.tabs != null && this.tabs[index].isShown()) {
+            handleTabTap(index, true);
+        }
+    };
+
+    private void handleTabTap(int tabIndex, boolean queued) {
+        pendingTabIndex = -1;
+        if (viewPager == null || viewPager.isTouch()) return;
+        if (viewPager.isManualScrolling()) {
+            pendingTabIndex = tabIndex;
+            return;
+        }
+        if (tabIndex == INDEX_CONTACTS && newsTabShown) {
+            presentFragment(new ContactsActivity(null));
+            return;
+        }
+        if (tabIndex == INDEX_CALLS && !callsTabShown) {
+            Bundle args = new Bundle();
+            args.putBoolean("needFinishFragment", false);
+            presentFragment(new CallLogActivity(args));
+            return;
+        }
+        if (tabIndex == INDEX_SETTINGS && callsTabShown) {
+            presentFragment(new SettingsActivity());
+            return;
+        }
+        final int position = indexToPosition(tabIndex); // News moves Chats: the position is the one now
+        if (position < 0) {
+            return;
+        }
+
+        if (viewPager.getCurrentPosition() == position) {
+            if (queued) return;
+            final BaseFragment fragment = getCurrentVisibleFragment();
+            if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
+                ((MainTabsActivity.TabFragmentDelegate) fragment).onParentScrollToTop();
+            }
+            return;
+        }
+
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
+
     private boolean wasPaused;
 
     @Override
     public void onPause() {
+        pendingTabIndex = -1;
+        AndroidUtilities.cancelRunOnUIThread(finishTabTap);
         super.onPause();
         wasPaused = true;
         if (accountSwitchHint != null) {
@@ -492,45 +543,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.addTabToIgnoreClick(tabs[INDEX_MUSIC]);
 
         for (final int index : TABS_ORDER) {
-            final GlassTabView view = tabs[index];
-
-            final int tabIndex = index;
-            tabs[index].setOnClickListener(v -> {
-                if (viewPager.isManualScrolling() || viewPager.isTouch()) {
-                    return;
-                }
-
-                if (tabIndex == INDEX_CONTACTS && newsTabShown) {
-                    presentFragment(new ContactsActivity(null));
-                    return;
-                }
-                if (tabIndex == INDEX_CALLS && !callsTabShown) {
-                    Bundle args = new Bundle();
-                    args.putBoolean("needFinishFragment", false);
-                    presentFragment(new CallLogActivity(args));
-                    return;
-                }
-                if (tabIndex == INDEX_SETTINGS && callsTabShown) {
-                    presentFragment(new SettingsActivity());
-                    return;
-                }
-                final int position = indexToPosition(index); // News moves Chats: the position is the one now
-                if (position < 0) {
-                    return;
-                }
-
-                if (viewPager.getCurrentPosition() == position) {
-                    final BaseFragment fragment = getCurrentVisibleFragment();
-                    if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
-                        ((MainTabsActivity.TabFragmentDelegate) fragment).onParentScrollToTop();
-                    }
-                    return;
-                }
-
-                selectTab(position, true);
-                viewPager.scrollToPosition(position);
-            });
-
+            tabs[index].setOnClickListener(v -> handleTabTap(index, false));
         }
         savedTabView = null;
         lagramTabView = null;
@@ -1069,6 +1082,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             optionalTabsPending = false;
             AndroidUtilities.runOnUIThread(this::checkOptionalTabs);
         }
+        if (pendingTabIndex >= 0) {
+            AndroidUtilities.cancelRunOnUIThread(finishTabTap);
+            AndroidUtilities.runOnUIThread(finishTabTap);
+        }
     }
 
     @Override
@@ -1079,7 +1096,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final float position = viewPager.getPositionAnimated();
             setGestureSelectedOverride(position, isDragByGesture);
             if (isDragByGesture) {
-                selectTab(Math.round(position), true);
+                pendingTabIndex = -1;
+                // Selection changes only when the swipe crosses the halfway point.
+                int selected = Math.round(position);
+                for (int i = 0; i < tabs.length; i++) {
+                    if (tabs[i].isTabSelected() != isTabMappedToPager(i, selected)) {
+                        selectTab(selected, true);
+                        break;
+                    }
+                }
             }
         }
 
@@ -1500,6 +1525,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     public void onFragmentDestroy() {
+        pendingTabIndex = -1;
+        AndroidUtilities.cancelRunOnUIThread(finishTabTap);
         destroyed = true;
         Bulletin.removeDelegate(this);
         Bulletin.removeDelegate(contentView);
