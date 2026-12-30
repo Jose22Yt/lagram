@@ -108,6 +108,34 @@ public class LagramTapTest {
         assertEquals(0, clicks);
         assertFalse(list.getChildAt(0).isPressed());
     }
+    @Test public void dragDoesNotClickAndNextTapWorks() {
+        android.widget.FrameLayout parent = new android.widget.FrameLayout(list.getContext());
+        parent.addView(list);
+        list.setInstantClick(true);
+        list.setAdapter(new Rows() {
+            @Override public int getItemCount() { return 30; }
+        });
+        int size = View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY);
+        list.measure(size, size);
+        list.layout(0, 0, 300, 300);
+        long down = SystemClock.uptimeMillis();
+        int[] actions = {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE,
+                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP};
+        for (int i = 0; i < actions.length; i++) {
+            MotionEvent event = MotionEvent.obtain(down, down + i * 50L, actions[i],
+                    40, Math.max(40, 240 - i * 100), 0);
+            list.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        list.stopScroll();
+        idle(500);
+        assertTrue(list.canScrollVertically(-1));
+        assertEquals(0, clicks);
+        tap();
+        idle(500);
+        assertEquals(1, clicks);
+    }
+
     @Test public void singleTapStillWorksWithDoubleTapEnabled() {
         enableDoubleTap();
         tap();
