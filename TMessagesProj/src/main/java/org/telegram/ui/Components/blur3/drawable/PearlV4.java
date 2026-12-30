@@ -23,7 +23,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LagramConfig;
 import org.telegram.ui.ActionBar.Theme;
 
-/** Fixed PearlV4 material on floating controls, lightweight rims on scrolling list cards. */
+/** Cóncavo 43 material (legacy class name) on floating controls, lightweight rims on scrolling list cards. */
 public final class PearlV4 {
     public static final int CONTROL = 1, FIELD = 2, CLIP = 3, MIC = 4, STICKER = 5;
 
@@ -31,7 +31,7 @@ public final class PearlV4 {
 
     private static final int GRAD_CACHE_SIZE = 16;
     private static final int PALETTE_CACHE_SIZE = 6;
-    private static final float[] RIM_STOPS = new float[]{0.0f, 0.28f, 0.58f, 1.0f};
+    private static final float[] RIM_STOPS = new float[]{0.0f, 0.42f, 0.58f, 1.0f};
 
     private static final Path CLIP_PATH = buildClipPath();
     private static final Path MIC_PATH = buildMicPath();
@@ -44,7 +44,7 @@ public final class PearlV4 {
     private final float[] tmpHsvAccent = new float[3];
     private final Rect localBounds = new Rect();
     private final LagramReferenceGlass menu = new LagramReferenceGlass();
-    // Shared UI-thread cache for real PearlV4 multicolor chips and active pills.
+    // Shared UI-thread cache for Cóncavo chips and active pills.
     private final android.util.LruCache<Long, LagramReferenceGlass> chips =
             new android.util.LruCache<Long, LagramReferenceGlass>(4 * 1024 * 1024) {
                 @Override protected int sizeOf(Long key, LagramReferenceGlass value) {
@@ -57,19 +57,19 @@ public final class PearlV4 {
     }
 
     public void drawChip(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, false, false);
+        drawConcaveChip(canvas, body, night, opacity, customRadius, false, false);
     }
 
     public void drawActivePill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, true, false);
+        drawConcaveChip(canvas, body, night, opacity, customRadius, true, false);
     }
 
     /** Selected navigation tab pill (active folder tab & active bottom-bar tab) with current theme accent. */
     public void drawSelectedTabPill(Canvas canvas, RectF body, boolean night, float opacity, float customRadius) {
-        drawRealPearlChip(canvas, body, night, opacity, customRadius, true, true);
+        drawConcaveChip(canvas, body, night, opacity, customRadius, true, true);
     }
 
-    private void drawRealPearlChip(Canvas canvas, RectF body, boolean night, float opacity,
+    private void drawConcaveChip(Canvas canvas, RectF body, boolean night, float opacity,
                                    float customRadius, boolean active, boolean useAccent) {
         if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
         int width = Math.max(1, Math.round(body.width()));
@@ -103,8 +103,7 @@ public final class PearlV4 {
     private final Path tmpPath = new Path();
     private final float[] tmpRadii = new float[8];
 
-    // Zero-boxing collision-free true-LRU cache for 155-deg optical rim LinearGradients (0 GC pressure during scroll)
-    private final int[] gradQw = new int[GRAD_CACHE_SIZE];
+    // Zero-boxing collision-free true-LRU cache for vertical optical rim LinearGradients (0 GC pressure during scroll)
     private final int[] gradQh = new int[GRAD_CACHE_SIZE];
     private final int[] gradC0 = new int[GRAD_CACHE_SIZE];
     private final int[] gradC1 = new int[GRAD_CACHE_SIZE];
@@ -234,7 +233,7 @@ public final class PearlV4 {
             final int pb = Math.min(255, Math.round(b * 0.84f + 255f * 0.16f));
             final int baseVeil = Color.rgb(pr, pg, pb);
             final int veilRgb = isChromatic ? ColorUtils.blendARGB(baseVeil, accent, 0.12f) : baseVeil;
-            veilColor = ColorUtils.setAlphaComponent(veilRgb, 148);
+            veilColor = 0xFFEDF1F7;
             popupFillColor = ColorUtils.setAlphaComponent(veilRgb, 238);
             final int activeRgb = ColorUtils.blendARGB(Color.WHITE, accent, isChromatic ? 0.22f : 0.14f);
             activePillColor = ColorUtils.setAlphaComponent(activeRgb, 219);
@@ -243,11 +242,11 @@ public final class PearlV4 {
                     ? 0xFFFFFFFF
                     : (ColorUtils.blendARGB(baseBg, Color.WHITE, 0.78f) | 0xFF000000);
 
-            // Exact 155-deg specular rim stops [0%, 28%, 58%, 100%]
-            rimC0 = 0xF5FFFFFF;
-            rimC1 = 0x85FFFFFF;
-            rimC2 = 0x100F172A;
-            rimC3 = 0x260F172A;
+            // Exact vertical specular rim stops [0%, 42%, 58%, 100%]
+            rimC0 = 0xF0FFFFFF;
+            rimC1 = 0x00FFFFFF;
+            rimC2 = 0x002B3546;
+            rimC3 = 0x2E2B3546;
 
             cardRimC0 = 0xE6FFFFFF;
             cardRimC1 = 0x6BFFFFFF;
@@ -264,7 +263,7 @@ public final class PearlV4 {
             final float tintWeight = isPureOled ? 0.05f : (isChromatic ? 0.24f : 0.06f);
             final int veilRgb = ColorUtils.blendARGB(lifted, accent, tintWeight);
 
-            veilColor = ColorUtils.setAlphaComponent(veilRgb, 118);
+            veilColor = 0xFF282829;
             popupFillColor = ColorUtils.setAlphaComponent(veilRgb, 232);
             final int activeRgb = isPureOled
                     ? Color.rgb(48, 53, 62)
@@ -277,11 +276,11 @@ public final class PearlV4 {
                     ? 0xFF16181B
                     : (ColorUtils.blendARGB(baseBg, veilRgb, 0.50f) | 0xFF000000);
 
-            // Exact 155-deg specular rim stops [0%, 28%, 58%, 100%]
-            rimC0 = 0x61FFFFFF;
-            rimC1 = 0x26FFFFFF;
-            rimC2 = 0x08FFFFFF;
-            rimC3 = 0x1AFFFFFF;
+            // Exact vertical specular rim stops [0%, 42%, 58%, 100%]
+            rimC0 = 0x38FFFFFF;
+            rimC1 = 0x00FFFFFF;
+            rimC2 = 0x00FFFFFF;
+            rimC3 = 0x38FFFFFF;
 
             cardRimC0 = 0x3BFFFFFF;
             cardRimC1 = 0x17FFFFFF;
@@ -347,15 +346,14 @@ public final class PearlV4 {
         return activePillColor;
     }
 
-    private LinearGradient getOrCreateRimGradient(float w, float h, int c0, int c1, int c2, int c3) {
-        final int qw = Math.max(1, Math.round(w * 0.25f));
-        final int qh = Math.max(1, Math.round(h * 0.25f));
+    private LinearGradient getOrCreateRimGradient(float h, int c0, int c1, int c2, int c3) {
+        final int qh = Math.max(1, Math.round(h));
         int evictSlot = 0;
         int oldestTick = Integer.MAX_VALUE;
         for (int i = 0; i < GRAD_CACHE_SIZE; i++) {
             final LinearGradient existing = gradValues[i];
             if (existing != null
-                    && gradQw[i] == qw && gradQh[i] == qh
+                    && gradQh[i] == qh
                     && gradC0[i] == c0 && gradC1[i] == c1
                     && gradC2[i] == c2 && gradC3[i] == c3) {
                 gradLastUsed[i] = ++gradTick;
@@ -369,14 +367,13 @@ public final class PearlV4 {
                 evictSlot = i;
             }
         }
-        // 155-degree top-left biased optical gradient (matches PearlV4 specular bias without AGSL)
+        // Vertical falloff leaves the side walls clear, independent of width.
         final LinearGradient g = new LinearGradient(
-                0f, 0f, w * 0.62f, h,
+                0f, 0f, 0f, h,
                 new int[]{c0, c1, c2, c3},
                 RIM_STOPS,
                 Shader.TileMode.CLAMP
         );
-        gradQw[evictSlot] = qw;
         gradQh[evictSlot] = qh;
         gradC0[evictSlot] = c0;
         gradC1[evictSlot] = c1;
@@ -389,13 +386,13 @@ public final class PearlV4 {
 
     private void drawContinuousRim(Canvas canvas, RectF body, @Nullable float[] radii8, float uniformR,
                                    int c0, int c1, int c2, int c3, float alphaFrac) {
-        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(1.0f));
+        final float strokeW = Math.max(1f, AndroidUtilities.dpf2(LagramReferenceGlass.RIM_DP));
         final float half = strokeW * 0.5f;
         if (body.width() <= strokeW * 2f || body.height() <= strokeW * 2f || alphaFrac <= 0.01f) {
             return;
         }
         strokeRect.set(body.left + half, body.top + half, body.right - half, body.bottom - half);
-        final LinearGradient grad = getOrCreateRimGradient(strokeRect.width(), strokeRect.height(), c0, c1, c2, c3);
+        final LinearGradient grad = getOrCreateRimGradient(strokeRect.height(), c0, c1, c2, c3);
         rimPaint.setShader(grad);
         rimPaint.setStrokeWidth(strokeW);
         rimPaint.setAlpha(Math.max(0, Math.min(255, Math.round(255f * alphaFrac))));
@@ -414,7 +411,11 @@ public final class PearlV4 {
             canvas.drawPath(tmpPath, rimPaint);
         } else {
             final float r = Math.max(0f, (radii8 != null && radii8.length >= 1 ? radii8[0] : uniformR) - half);
-            canvas.drawRoundRect(strokeRect, r, r, rimPaint);
+            if (r >= localH * .5f - 1) {
+                tmpPath.rewind();
+                LagramReferenceGlass.addCapsule(tmpPath, strokeRect);
+                canvas.drawPath(tmpPath, rimPaint);
+            } else canvas.drawRoundRect(strokeRect, r, r, rimPaint);
         }
         canvas.restore();
         rimPaint.setShader(null);
@@ -429,14 +430,17 @@ public final class PearlV4 {
         if (canvas == null || body == null || body.isEmpty() || alpha <= 0) {
             return;
         }
+        if (body.width() >= body.height() && body.height() <= AndroidUtilities.dpf2(68)
+                && (radii8 == null || (radii8.length >= 8 && radii8[0] >= body.height() * .5f - 1
+                && radii8[0] == radii8[2] && radii8[0] == radii8[4] && radii8[0] == radii8[6]))) {
+            drawChip(canvas, body, night, alpha / 255f);
+            return;
+        }
         ensureAdaptivePalette(bgColorHint, night);
         final float aFrac = Math.max(0f, Math.min(1f, alpha / 255f));
         final float uniformR = Math.min(body.width(), body.height()) * 0.5f;
 
-        // Subtle adaptive tint veil (slightly denser on FIELD inputs for text legibility)
-        final int baseA = Color.alpha(veilColor);
-        final int roleBoost = (role == FIELD) ? 24 : 0;
-        final int finalVeilA = Math.min(230, Math.round((baseA + roleBoost) * aFrac));
+        final int finalVeilA = Math.round(255f * aFrac);
         fillPaint.setColor(veilColor);
         fillPaint.setAlpha(finalVeilA);
 
@@ -446,14 +450,18 @@ public final class PearlV4 {
             canvas.drawPath(tmpPath, fillPaint);
         } else {
             final float r = (radii8 != null && radii8.length >= 1) ? radii8[0] : uniformR;
-            canvas.drawRoundRect(body, r, r, fillPaint);
+            if (r >= uniformR - 1) {
+                tmpPath.rewind();
+                LagramReferenceGlass.addCapsule(tmpPath, body);
+                canvas.drawPath(tmpPath, fillPaint);
+            } else canvas.drawRoundRect(body, r, r, fillPaint);
         }
 
         drawContinuousRim(canvas, body, radii8, uniformR, rimC0, rimC1, rimC2, rimC3, aFrac);
     }
 
     /**
-     * Draws ONLY the continuous 1px 155-degree optical specular rim over an already-rendered blur surface
+     * Draws ONLY the continuous 1px vertical optical specular rim over an already-rendered blur surface
      * (used by {@code BlurredBackgroundDrawable} so no double translucent veil is stacked on top of Telegram's blur).
      */
     public void drawRimOnly(Canvas canvas, RectF body, @Nullable float[] radii8,
@@ -512,7 +520,7 @@ public final class PearlV4 {
         }
         popupRect.round(localBounds);
         menu.setCardRadius(AndroidUtilities.dpf2(22f));
-        menu.draw(canvas, localBounds, AndroidUtilities.density, night, false, null, 0f, 0f, alpha);
+        menu.drawMatte(canvas, localBounds, AndroidUtilities.density, night, alpha);
         return true;
     }
 
@@ -611,7 +619,7 @@ public final class PearlV4 {
             return;
         }
         final float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
-        final float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
+        float cap = Math.min(Math.min(pillBody.width(), pillBody.height()) * 0.5f,
                 pillRadius > 0f ? pillRadius : pillBody.height() * 0.5f);
         if (LagramConfig.isMaterialExpressiveEnabled()) {
             LagramMaterial3Expressive.SHARED.drawLiquidSendBridge(
@@ -621,12 +629,16 @@ public final class PearlV4 {
         if (!LagramConfig.isPearlV4DefaultStyle()) {
             return;
         }
+        if (pillBody.height() <= AndroidUtilities.dpf2(68f)) {
+            cap = Math.min(pillBody.width(), pillBody.height()) * .5f;
+        }
         ensureAdaptivePalette(0, night);
         fillPaint.setColor(veilColor);
-        fillPaint.setAlpha(Math.round(Math.min(230, Color.alpha(veilColor) + 32) * clampedAlpha));
+        fillPaint.setAlpha(Math.round(255f * clampedAlpha));
 
         tmpPath.rewind();
-        tmpPath.addRoundRect(pillBody, cap, cap, Path.Direction.CW);
+        if (cap >= pillBody.height() * .5f) LagramReferenceGlass.addCapsule(tmpPath, pillBody);
+        else tmpPath.addRoundRect(pillBody, cap, cap, Path.Direction.CW);
         tmpPath.addCircle(circleCx, circleCy, circleR, Path.Direction.CW);
         if (kMeta > 0.5f && circleCx - circleR > pillBody.right - cap) {
             final float leftX = Math.max(pillBody.left + cap, pillBody.right - cap * 0.6f);

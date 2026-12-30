@@ -560,7 +560,7 @@ public class FilterTabsView extends FrameLayout {
                     }
                     if (lagramActiveProgress < 0.99f) {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                                canvas, rect, isDarkM3, (1f - lagramActiveProgress) * 0.85f, pearlRadius);
+                                canvas, rect, isDarkM3, 1f - lagramActiveProgress, pearlRadius);
                     }
                     if (lagramActiveProgress > 0.01f) {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawSelectedTabPill(
@@ -615,7 +615,7 @@ public class FilterTabsView extends FrameLayout {
                 if (isPearlFolder) {
                     final float idleRad = org.telegram.messenger.LagramConfig.folderTabsPillShape == org.telegram.messenger.LagramConfig.FOLDER_PILL_SHAPE_CAPSULE
                             ? 0f : resolveLagramPillRadius(chipH, false);
-                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, rect, isDarkM3, idleAlpha * .68f, idleRad);
+                    org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(canvas, rect, isDarkM3, idleAlpha, idleRad);
                 } else if (isM3Active) {
                     counterPaint.setStyle(Paint.Style.FILL);
                     counterPaint.setColor(m3.surfaceContainerHigh(isDarkM3));

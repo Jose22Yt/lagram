@@ -582,7 +582,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getWidth() - gapInset), top + pillH);
                     if (isPearl) {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                                canvas, m3PillRect, isDark, .68f + .32f * activeProgress);
+                                canvas, m3PillRect, isDark, 1f);
                     } else {
                         final int fillColor = androidx.core.graphics.ColorUtils.blendARGB(
                                 m3.surfaceContainerHigh(isDark), m3.primaryContainer(isDark), activeProgress);

@@ -255,9 +255,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 .setPadding(dp(6));
         final int lab = org.telegram.ui.Components.blur3.drawable.PearlV4.CONTROL;
         if (separatedChatHeader) {
-            glassDrawable.setRadius(dp(22));
-            glassDrawableBack.setRadius(dp(22));
-            glassDrawableMenu.setRadius(dp(22));
+            glassDrawable.setPadding(dp(8)).setRadius(dp(20));
+            glassDrawableBack.setPadding(dp(8)).setRadius(dp(20));
+            glassDrawableMenu.setPadding(dp(8)).setRadius(dp(20));
         }
         glassDrawable.setHeaderGlass(true);
         glassDrawable.setGlassLabRole(lab, resourcesProvider);
@@ -2415,15 +2415,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             ((BackDrawable) backButtonDrawable).setIosChevron(enabled);
         }
         if (glassDrawable != null) {
-            if (enabled) glassDrawable.setRadius(dp(22));
+            glassDrawable.setPadding(dp(enabled ? 8 : 6));
+            if (enabled) glassDrawable.setRadius(dp(20));
             else if (!glassModeIsForum) glassDrawable.setRadius(dp(23));
             else glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
         }
         if (glassDrawableBack != null) {
-            glassDrawableBack.setRadius(dp(enabled ? 22 : 23));
+            glassDrawableBack.setPadding(dp(enabled ? 8 : 6)).setRadius(dp(enabled ? 20 : 23));
         }
         if (glassDrawableMenu != null) {
-            glassDrawableMenu.setRadius(dp(enabled ? 22 : 23));
+            glassDrawableMenu.setPadding(dp(enabled ? 8 : 6)).setRadius(dp(enabled ? 20 : 23));
         }
         if (backButtonImageView != null) {
             String description = LocaleController.getString(R.string.AccDescrGoBack);

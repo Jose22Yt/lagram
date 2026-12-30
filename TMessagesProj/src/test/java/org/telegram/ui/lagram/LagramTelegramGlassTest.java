@@ -117,6 +117,56 @@ public class LagramTelegramGlassTest {
         }
     }
 
+    @Test public void concaveCapsuleAndOrbFollowTheSameMaskAtMultipleDensities() {
+        org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass glass =
+                new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
+        for (int size : new int[]{36, 40, 38, 86, 108, 115, 120}) {
+            for (int width : new int[]{size, size == 115 ? 853 : size * 6}) {
+                Bitmap image = Bitmap.createBitmap(width, size, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(image);
+                for (boolean dark : new boolean[]{true, false}) {
+                    image.eraseColor(Color.TRANSPARENT);
+                    glass.drawMatte(canvas, new android.graphics.Rect(0, 0, width, size), size / 38f, dark, 255);
+                    int cx = width / 2, cy = size / 2;
+                    int center = image.getPixel(cx, cy);
+                    assertEquals(0, image.getPixel(0, 0));
+                    assertTrue(Color.alpha(image.getPixel(1, cy)) > 120);
+                    assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(center));
+                    if (dark) assertTrue(Color.red(image.getPixel(cx, size - 1)) > Color.red(center));
+                    else assertTrue(Color.red(image.getPixel(cx, size - 1)) < Color.red(center));
+                    assertTrue(Math.abs(Color.red(image.getPixel(1, cy)) - Color.red(center)) <= 2);
+                    assertEquals(255, Color.alpha(center));
+                    assertEquals(dark ? 40 : 237, Color.red(center), 2);
+                    if (width != size && size == 108) {
+                        // Concave brightens the middle of a rim and fades before the shoulders.
+                        assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(image.getPixel(size, 0)));
+                        if (dark) {
+                            assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(image.getPixel(cx, 4)));
+                            assertTrue(Color.red(image.getPixel(cx, size-1)) > Color.red(image.getPixel(cx, size-5)));
+                        }
+                    }
+                    int[] pixels = new int[width * size];
+                    image.getPixels(pixels, 0, width, 0, 0, width, size);
+                    for (int y = 0; y < size; y++) {
+                        int first = 0;
+                        // The geometric edge is at 50% coverage, independent of density.
+                        while (first < cx && Color.alpha(pixels[y * width + first]) < 128) first++;
+                        double normal = (y + .5 - size * .5) / (size * .5);
+                        double radius = size * .5;
+                        double expected = radius * (1 - Math.sqrt(1 - normal * normal));
+                        if (width != size) expected *= 1.10;
+                        assertEquals("Anterior contour at row " + y, expected, first, .51);
+                        for (int x = 0; x < cx; x++) {
+                            assertEquals(Color.alpha(pixels[y * width + x]),
+                                    Color.alpha(pixels[y * width + width - 1 - x]));
+                        }
+                    }
+                }
+                image.recycle();
+            }
+        }
+    }
+
     @Test public void pinAndPlayerKeepMatteAcrossBothThemes() {
         org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass material =
                 new org.telegram.ui.Components.blur3.drawable.LagramReferenceGlass();
@@ -134,7 +184,18 @@ public class LagramTelegramGlassTest {
                     assertTrue(Color.alpha(center) > 130);
                     assertEquals(dark, Color.red(center) < 128);
                     if (width == 400) assertTrue(Color.alpha(image.getPixel(12, 38)) > 130);
-                    assertNotEquals(image.getPixel(box.centerX(), 11), image.getPixel(box.centerX(), box.bottom - 2));
+                    // Individual rows can coincide after rounding to 8-bit color.
+                    int x = box.centerX();
+                    int top = Color.red(image.getPixel(x, box.top));
+                    int bottom = Color.red(image.getPixel(x, box.bottom - 1));
+                    assertTrue(top > Color.red(image.getPixel(x, box.top + 1)));
+                    assertTrue(dark ? bottom > Color.red(center) : bottom < Color.red(center));
+                    int difference = 0;
+                    for (int row = 0; row < 9; row++) {
+                        difference += Math.abs(Color.red(image.getPixel(x, box.top + row))
+                                - Color.red(image.getPixel(x, box.bottom - 1 - row)));
+                    }
+                    assertTrue("Distinct upper and lower profiles", difference > 10);
                 }
             }
         } finally {
@@ -192,7 +253,7 @@ public class LagramTelegramGlassTest {
                 for (int style : new int[]{0, 1, 0, 2, 0}) {
                     LagramConfig.pearlV4StyleEnabled = style == 1;
                     LagramConfig.materialExpressiveStyleEnabled = style == 2;
-                    // PearlV4 is irreplaceable native default; Graphite/M3E never activate.
+                    // Cóncavo is the native default; Graphite/M3E never activate.
                     assertFalse(LagramGraphite.enabled());
                     pill.setStyle(dark, true, Color.RED);
                     image.eraseColor(Color.TRANSPARENT);
@@ -246,7 +307,7 @@ public class LagramTelegramGlassTest {
         }
     }
 
-    @Test public void searchPillRestoresFrostedFinishAfterMaterialToggle() {
+    @Test public void concaveSearchPillIgnoresContentBehindIt() {
         GlassSourceColor frost = new GlassSourceColor();
         frost.setColor(Color.GREEN);
         boolean original = org.telegram.messenger.LagramConfig.materialExpressiveStyleEnabled;
@@ -263,7 +324,8 @@ public class LagramTelegramGlassTest {
             assertNotEquals(Color.GREEN, reference);
             assertEquals(255, Color.alpha(reference));
             assertEquals(0, Color.alpha(image.getPixel(350, 170)));
-            image.eraseColor(Color.TRANSPARENT);
+            frost.setColor(Color.MAGENTA);
+            image.eraseColor(Color.YELLOW);
             field.draw(canvas);
             assertEquals(reference, image.getPixel(350, 108));
         } finally {
@@ -296,7 +358,7 @@ public class LagramTelegramGlassTest {
                     drawable.draw(new Canvas(image));
                     assertSame(frost, ReflectionHelpers.callInstanceMethod(drawable, "pickSource"));
                     assertEquals(Boolean.FALSE, ReflectionHelpers.callInstanceMethod(drawable, "isLiquidGlassEffectEnabled"));
-                    // PearlV4 native mode renders cleanly inside bounds with zero outside shadow bleed.
+                    // Cóncavo native mode renders cleanly inside bounds with zero outside shadow bleed.
                     int centerPixel = image.getPixel(350, 110);
                     assertEquals(255, Color.alpha(centerPixel));
                     assertEquals(0, Color.alpha(image.getPixel(47, 108)));
