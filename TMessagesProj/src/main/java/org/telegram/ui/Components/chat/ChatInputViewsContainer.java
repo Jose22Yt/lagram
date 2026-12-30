@@ -446,7 +446,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             leftPillDrawable.setLiquidGlassEffectAllowed();
             leftPillDrawable.setColorProvider(provider);
             leftPillDrawable.setPadding(dp(7));
-            leftPillDrawable.setRadius(dp(20));
+            leftPillDrawable.setRadius(dp(18));
             leftPillDrawable.setGlassLabRole(PearlV4.CONTROL, pillResourcesProvider);
             leftPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             leftPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
@@ -458,7 +458,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             rightPillDrawable.setLiquidGlassEffectAllowed();
             rightPillDrawable.setColorProvider(provider);
             rightPillDrawable.setPadding(dp(7));
-            rightPillDrawable.setRadius(dp(20));
+            rightPillDrawable.setRadius(dp(18));
             rightPillDrawable.setGlassLabRole(PearlV4.CONTROL, pillResourcesProvider);
             rightPillDrawable.setOutset(blurredBackgroundDrawable.getOutsetX(), blurredBackgroundDrawable.getOutsetY());
             rightPillDrawable.setAlpha(blurredBackgroundDrawable.getAlpha());
@@ -468,7 +468,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             centerPillGlassConfigured = true;
             blurredBackgroundDrawable.setLiquidGlassEffectAllowed();
             blurredBackgroundDrawable.setColorProvider(BlurredBackgroundProviderImpl.bottomPanelChatActivity(pillResourcesProvider));
-            blurredBackgroundDrawable.setRadius(dp(20));
+            blurredBackgroundDrawable.setRadius(dp(18));
             blurredBackgroundDrawable.setGlassLabRole(PearlV4.FIELD, pillResourcesProvider);
             blurredBackgroundDrawable.setLinkedDrawables(leftPillDrawable, rightPillDrawable);
         }
@@ -494,14 +494,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int pad = dp(7);
             final boolean narrowScreen = getMeasuredWidth() > 0 && getMeasuredWidth() < dp(365);
             final int extraInset = canSplitThreePills ? dp(narrowScreen ? 10 : 19) : 0;
-            final int pillSize = dp(40);
-            final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset;
-            final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset;
-            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(2);
-            final int compactHeight = Math.max(dp(40), inputBubbleHeightRound - dp(6));
+            final int pillSize = dp(36);
+            final int visL = Math.round(inputBubbleOffsetLeft) + pad + extraInset + dp(2);
+            final int visR = getMeasuredWidth() - Math.round(inputBubbleOffsetRight) - pad - extraInset - dp(2);
+            final int visB = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - dp(4);
+            final int compactHeight = Math.max(pillSize, inputBubbleHeightRound - dp(10));
             final int fieldBottom = visB;
             final int visT = fieldBottom - compactHeight;
-            final int gap = dp(6);
+            final int gap = dp(5.4f);
 
             if (canSplitThreePills && (visR - visL) >= dp(160) && inputBubbleHeightRound >= dp(36)) {
                 ensureSidePillDrawables();
@@ -523,7 +523,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                     motion.draw(canvas, leftPillDrawable);
                 }
 
-                // Center text input pill (40dp compact height, grows upward on multiline)
+                // Center text input pill (36dp compact height, grows upward on multiline)
                 if (boundsChanged) {
                     tmpRect.set(visL + pillSize + gap, visT, visR - pillSize - gap, fieldBottom);
                     tmpRect.inset(-pad, -pad);
@@ -580,7 +580,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                             ? pillResourcesProvider.isDark()
                             : Theme.isCurrentThemeDark();
                     PearlV4.SHARED.drawLiquidSendBridge(
-                            canvas, sendLiquidPillRect, dp(20),
+                            canvas, sendLiquidPillRect, baseR,
                             circleCx, circleCy, circleR,
                             kMeta, night, (alpha / 255f) * blend
                     );

@@ -1468,7 +1468,7 @@ public class ViewPagerFixed extends FrameLayout {
                     m3PillRect.set(gapInset, top, Math.max(gapInset + dp(12), getMeasuredWidth() - gapInset), top + pillH);
                     if (isPearl) {
                         org.telegram.ui.Components.blur3.drawable.PearlV4.SHARED.drawChip(
-                                canvas, m3PillRect, isDark, .68f + .32f * activeProgress);
+                                canvas, m3PillRect, isDark, 1f);
                     } else {
                         final int fillColor = ColorUtils.blendARGB(m3.secondaryContainer(isDark), m3.m3Accent(isDark), activeProgress);
                         final boolean isFirst = currentPosition == 0;

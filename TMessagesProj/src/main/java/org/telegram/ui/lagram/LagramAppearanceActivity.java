@@ -145,7 +145,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
                     ID_NAV_FOLDERS,
                     R.drawable.msg_folders,
                     "Carpetas superiores",
-                    "Vista previa real, cápsulas PearlV4, contadores y formato",
+                    "Vista previa real, cápsulas Cóncavo, contadores y formato",
                     LagramConfig.folderTabsStyle == LagramConfig.FOLDER_TABS_ICON_ONLY ? "Iconos"
                             : (LagramConfig.folderTabsCompact ? "Compacta" : "Estándar")
             ));

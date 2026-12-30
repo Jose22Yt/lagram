@@ -95,7 +95,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS = new String[]{
-            "PearlV4 (Por defecto)",
+            "Cóncavo (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -104,7 +104,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
     };
 
     private static final String[] BAR_PRESET_OPTIONS_CUSTOM = new String[]{
-            "PearlV4 (Por defecto)",
+            "Cóncavo (Por defecto)",
             "Expandible",
             "Clásico",
             "Minimalista",
@@ -274,7 +274,7 @@ public class LagramBottomBarActivity extends LagramUniversalSettingsFragment {
                         }
                 ));
             }
-            items.add(UItem.asShadow("Este diseño reemplaza la cápsula de PearlV4/M3E en la barra inferior. Elegir un preset clásico vuelve al modo Estándar."));
+            items.add(UItem.asShadow("Este diseño reemplaza la cápsula de Cóncavo en la barra inferior. Elegir un preset clásico vuelve al modo Estándar."));
         }
         items.add(LagramSettingsComponents.CompactDropdownCell.Factory.of(
                 ID_DROP_BAR_PRESET,

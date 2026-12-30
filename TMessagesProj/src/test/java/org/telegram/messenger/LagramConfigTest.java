@@ -226,7 +226,7 @@ public class LagramConfigTest {
         assertEquals(LagramConfig.FOLDER_CONTAINER_TRANSPARENT, LagramConfig.folderTabsContainer);
         assertEquals(LagramConfig.FOLDER_COUNTER_ACCENT, LagramConfig.folderTabsCounter);
         assertEquals(LagramConfig.FOLDER_PILL_LENGTH_LONG, LagramConfig.folderTabsPillLength);
-        assertEquals(LagramConfig.FOLDER_PILL_SHAPE_MORPH, LagramConfig.folderTabsPillShape);
+        assertEquals(LagramConfig.FOLDER_PILL_SHAPE_CAPSULE, LagramConfig.folderTabsPillShape);
         assertEquals(LagramConfig.FOLDER_HARMONY_DEEP, LagramConfig.folderTabsCounterHarmony);
         assertTrue(LagramConfig.folderTabsIdleCounterAccent);
 

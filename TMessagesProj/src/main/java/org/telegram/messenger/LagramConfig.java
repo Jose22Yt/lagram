@@ -281,7 +281,7 @@ public final class LagramConfig {
     public static boolean folderTabsGlassAccentTint = true;
     public static boolean folderTabsAbbreviateCount = true;
     public static int folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
-    public static int folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+    public static int folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
     public static int folderTabsCounterHarmony = FOLDER_HARMONY_DEEP;
     public static boolean folderTabsIdleCounterAccent = true;
 
@@ -381,7 +381,7 @@ public final class LagramConfig {
             amoledSettingsBackdrop = prefs.getBoolean("amoledSettingsBackdrop", true);
             homeChatMosaicEnabled = prefs.getBoolean("homeChatMosaicEnabled", false);
             materialExpressiveStyleEnabled = prefs.getBoolean("materialExpressiveStyleEnabled", false);
-            // PearlV4 Real Multicolor is Lagram's irreplaceable native style; Material 3 Expressive is eradicated.
+            // Legacy preference key keeps Cóncavo enabled for existing installs.
             pearlV4StyleEnabled = prefs.getBoolean("pearlV4StyleEnabled", true);
             materialExpressiveStyleEnabled = false;
             pearlV4StyleEnabled = true;
@@ -514,7 +514,7 @@ public final class LagramConfig {
             folderTabsGlassAccentTint = prefs.getBoolean("folderTabsGlassAccentTint", true);
             folderTabsAbbreviateCount = prefs.getBoolean("folderTabsAbbreviateCount", true);
             folderTabsPillLength = clampInt(prefs.getInt("folderTabsPillLength", FOLDER_PILL_LENGTH_LONG), FOLDER_PILL_LENGTH_LONG, FOLDER_PILL_LENGTH_SHORT);
-            folderTabsPillShape = clampInt(prefs.getInt("folderTabsPillShape", FOLDER_PILL_SHAPE_MORPH), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
+            folderTabsPillShape = clampInt(prefs.getInt("folderTabsPillShape", FOLDER_PILL_SHAPE_CAPSULE), FOLDER_PILL_SHAPE_CAPSULE, FOLDER_PILL_SHAPE_SQUIRCLE);
             SharedPreferences migPrefs = ApplicationLoader.applicationContext.getSharedPreferences("lagram_migrations", Context.MODE_PRIVATE);
             if (!migPrefs.getBoolean("m3e_bars_v1", false)) {
                 mainTabsLabelMode = MAIN_TABS_LABEL_ALWAYS;
@@ -529,7 +529,7 @@ public final class LagramConfig {
                 mainTabsItemGapDp = 4;
                 mainTabsBottomMarginDp = 16;
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
-                folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+                folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
                 folderTabsContainer = FOLDER_CONTAINER_TRANSPARENT;
                 folderTabsGlassEnabled = false;
                 prefs.edit()
@@ -1770,7 +1770,7 @@ public final class LagramConfig {
                 folderTabsCompact = false;
                 folderTabsCentered = false;
                 folderTabsGlassEnabled = false;
-                folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+                folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
                 break;
             case FOLDER_PRESET_CHIPS:
                 folderTabsIndicator = FOLDER_INDICATOR_M3_EXPRESSIVE;
@@ -3083,7 +3083,7 @@ public final class LagramConfig {
         folderTabsGlassAccentTint = true;
         folderTabsAbbreviateCount = true;
         folderTabsPillLength = FOLDER_PILL_LENGTH_LONG;
-        folderTabsPillShape = FOLDER_PILL_SHAPE_MORPH;
+        folderTabsPillShape = FOLDER_PILL_SHAPE_CAPSULE;
         folderTabsCounterHarmony = FOLDER_HARMONY_DEEP;
         folderTabsIdleCounterAccent = true;
         messageFocusEnabled = true;
