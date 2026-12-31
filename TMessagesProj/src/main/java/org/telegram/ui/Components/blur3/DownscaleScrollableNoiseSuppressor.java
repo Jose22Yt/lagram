@@ -33,25 +33,31 @@ public class DownscaleScrollableNoiseSuppressor {
     private int k;
     private int lastBlurTuningVersion = -1;
     private int lastAppliedLiquidWarp = -1;
-    // CSS blur() specifies sigma in logical pixels. Android takes a physical radius.
+    // PearlV4 sigma at full resolution, before thermal downsampling.
     public static float concaveRadiusPx() {
-        return convertSigmaToRadius(dpf2(36f));
+        return convertSigmaToRadius(dpf2(53f * .15f / 1.5f));
     }
 
     private int lastThermalBlurScale = -1;
 
     private static class Frost {
-        static final RenderEffect SATURATION = createSaturation();
+        static final RenderEffect DAY = createSaturation(1.08f);
+        static final RenderEffect NIGHT = createSaturation(1.30f);
 
-        private static RenderEffect createSaturation() {
+        private static RenderEffect createSaturation(float saturation) {
             ColorMatrix matrix = new ColorMatrix();
-            matrix.setSaturation(1.45f);
+            matrix.setSaturation(saturation);
             return RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(matrix));
         }
     }
 
+    public static boolean isFrostNight() {
+        Theme.ThemeInfo theme = Theme.getActiveTheme();
+        return theme != null && theme.isDark();
+    }
+
     public static RenderEffect concaveSaturation() {
-        return Frost.SATURATION;
+        return isFrostNight() ? Frost.NIGHT : Frost.DAY;
     }
 
     private float getLiquidGlassBlurRadiusPx() {
@@ -60,11 +66,16 @@ public class DownscaleScrollableNoiseSuppressor {
         return pct <= 100.5f ? 0f : dpf2(2.8f * ((pct - 100f) / 100f));
     }
 
+    private boolean lastFrostNight;
+
     private void syncBlurTuningIfNeeded() {
         final int ver = org.telegram.messenger.LagramConfig.liquidGlassTuningVersion;
         final int thermalScale = isLiquidGlassEnabled ? 8 : org.telegram.messenger.LagramThermalController.getBlurScale();
         final boolean scaleChanged = !isLiquidGlassEnabled && lastThermalBlurScale != thermalScale;
-        if (lastBlurTuningVersion == ver && !scaleChanged) {
+        final boolean night = !isLiquidGlassEnabled && isFrostNight();
+        final boolean themeChanged = night != lastFrostNight;
+        lastFrostNight = night;
+        if (lastBlurTuningVersion == ver && !scaleChanged && !themeChanged) {
             return;
         }
         lastBlurTuningVersion = ver;
@@ -76,7 +87,7 @@ public class DownscaleScrollableNoiseSuppressor {
             lastAppliedLiquidWarp = warp;
         } else {
             // Optical tuning preferences must never change the fixed frosted surface.
-            if (!scaleChanged) return;
+            if (!scaleChanged && !themeChanged) return;
             lastThermalBlurScale = thermalScale;
         }
         for (int a = 0; a < rectRenderNodes.size(); a++) {
@@ -288,30 +299,20 @@ public class DownscaleScrollableNoiseSuppressor {
         }
 
         public void setPrimaryEffectBlur(float radius) {
-            if (radius <= 0f) {
-                setPrimaryEffect(null);
-                return;
-            }
-            final float downsampledRadiusX = downscaleRadius(radius, scaleX);
-            final float downsampledRadiusY = downscaleRadius(radius, scaleY);
-            if (downsampledRadiusX > 0f && downsampledRadiusY > 0f) {
-                setPrimaryEffect(RenderEffect.createBlurEffect(
-                    downsampledRadiusX,
-                    downsampledRadiusY,
-                    Shader.TileMode.CLAMP
-                ));
-            } else {
-                setPrimaryEffect(null);
-            }
+            setPrimaryEffectBlur(radius, null);
         }
 
         public void setPrimaryEffectBlur(float radius, RenderEffect secondEffect) {
+            setPrimaryEffectBlur(radius, secondEffect, false);
+        }
+
+        private void setPrimaryEffectBlur(float radius, RenderEffect secondEffect, boolean pearl) {
             if (radius <= 0f) {
                 setPrimaryEffect(secondEffect);
                 return;
             }
-            final float downsampledRadiusX = downscaleRadius(radius, scaleX);
-            final float downsampledRadiusY = downscaleRadius(radius, scaleY);
+            final float downsampledRadiusX = pearl ? pearlRadius(radius, scaleX) : downscaleRadius(radius, scaleX);
+            final float downsampledRadiusY = pearl ? pearlRadius(radius, scaleY) : downscaleRadius(radius, scaleY);
             if (downsampledRadiusX > 0f && downsampledRadiusY > 0f) {
                 final RenderEffect blur = RenderEffect.createBlurEffect(
                     downsampledRadiusX,
@@ -452,6 +453,11 @@ public class DownscaleScrollableNoiseSuppressor {
 
     public static float downscaleRadius(float radius, float scale) {
         return Math.max(1, convertSigmaToRadius(convertRadiusToSigma(radius) / scale));
+    }
+
+    // PearlV4 allowed subpixel radii on downsampled layers at low densities.
+    public static float pearlRadius(float radius, float scale) {
+        return Math.max(.01f, convertSigmaToRadius(convertRadiusToSigma(radius) / scale));
     }
 
 
@@ -645,9 +651,9 @@ public class DownscaleScrollableNoiseSuppressor {
             final float radiusPx = concaveRadiusPx();
             final RenderEffect satEffect = concaveSaturation();
             if (simpleMode) {
-                renderNodesForBlur.setPrimaryEffectBlur(radiusPx, satEffect);
+                renderNodesForBlur.setPrimaryEffectBlur(radiusPx, satEffect, true);
             } else {
-                renderNodesForBlur.setPrimaryEffectBlur(radiusPx);
+                renderNodesForBlur.setPrimaryEffectBlur(radiusPx, null, true);
                 renderNodesForBlur.setSecondaryEffect(0, satEffect);
             }
         }

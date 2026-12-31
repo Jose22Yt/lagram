@@ -131,12 +131,10 @@ public class LagramTelegramGlassTest {
                     int center = image.getPixel(cx, cy);
                     assertEquals(0, image.getPixel(0, 0));
                     assertTrue(Color.alpha(image.getPixel(1, cy)) > 120);
-                    assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(center));
-                    if (dark) assertTrue(Color.red(image.getPixel(cx, size - 1)) > Color.red(center));
-                    else assertTrue(Color.red(image.getPixel(cx, size - 1)) < Color.red(center));
-                    assertTrue(Math.abs(Color.red(image.getPixel(1, cy)) - Color.red(center)) <= 2);
+                    assertEquals(image.getPixel(cx, 0), image.getPixel(cx, size - 1));
+                    assertNotEquals(center, image.getPixel(1, cy));
                     assertEquals(255, Color.alpha(center));
-                    assertEquals(dark ? 40 : 237, Color.red(center), 2);
+                    assertEquals(dark ? 50 : 247, Color.red(center), 2);
                     if (width != size && size == 108) {
                         // Concave brightens the middle of a rim and fades before the shoulders.
                         assertTrue(Color.red(image.getPixel(cx, 0)) > Color.red(image.getPixel(size, 0)));
@@ -148,6 +146,9 @@ public class LagramTelegramGlassTest {
                     int[] pixels = new int[width * size];
                     image.getPixels(pixels, 0, width, 0, 0, width, size);
                     for (int y = 0; y < size; y++) {
+                        for (int x = 0; x < width; x++) {
+                            assertEquals(pixels[y*width + x], pixels[(size-1-y)*width + x]);
+                        }
                         int first = 0;
                         // The geometric edge is at 50% coverage, independent of density.
                         while (first < cx && Color.alpha(pixels[y * width + first]) < 128) first++;
@@ -188,6 +189,10 @@ public class LagramTelegramGlassTest {
                     int x = box.centerX();
                     int top = Color.red(image.getPixel(x, box.top));
                     int bottom = Color.red(image.getPixel(x, box.bottom - 1));
+                    if (width == 74) {
+                        assertEquals(top, bottom);
+                        continue;
+                    }
                     assertTrue(top > Color.red(image.getPixel(x, box.top + 1)));
                     assertTrue(dark ? bottom > Color.red(center) : bottom < Color.red(center));
                     int difference = 0;
@@ -316,7 +321,7 @@ public class LagramTelegramGlassTest {
         BlurredBackgroundDrawable pill = drawable(flat, frost, flat);
         pill.setGlassSettings(new GlassSettings(true, false));
         assertTrue(pill.shouldHaveDisplayList());
-        assertEquals(108f, DownscaleScrollableNoiseSuppressor.convertRadiusToSigma(
+        assertEquals(15.9f, DownscaleScrollableNoiseSuppressor.convertRadiusToSigma(
                 DownscaleScrollableNoiseSuppressor.concaveRadiusPx()), .001f);
         pill.setGlassSettings(new GlassSettings(false, false));
         assertFalse(pill.shouldHaveDisplayList());

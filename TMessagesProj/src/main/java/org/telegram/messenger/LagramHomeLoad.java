@@ -29,6 +29,10 @@ public final class LagramHomeLoad {
         return folder == 0 && empty && allowRetry && error >= 500;
     }
 
+    static boolean continueStartupScan(boolean cache, int offset, boolean scanning, boolean empty) {
+        return cache && empty && (offset == 0 || scanning);
+    }
+
     static boolean shouldRestart(int folder, int offset, long cursor, int previousCount, boolean empty) {
         return folder == 0 && offset == 0 && empty && cursor > 0
                 && (cursor != Integer.MAX_VALUE || previousCount > 0);

@@ -354,6 +354,8 @@ public class MessagesController extends BaseController implements NotificationCe
     private SparseIntArray nextDialogsCacheOffset = new SparseIntArray();
     private boolean homeLoadFailed;
     private int homeLoadGeneration;
+    // UI thread only. A startup read can span several SQLite pages before any row is visible.
+    private boolean scanningEmptyHome;
 
     public boolean didHomeLoadFail() {
         return homeLoadFailed;
@@ -4594,6 +4596,7 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogsLoaded = false;
         dialogsSortDirty = false;
         nextDialogsCacheOffset.clear();
+        scanningEmptyHome = false;
         homeLoadFailed = false;
         homeLoadGeneration++;
         loadingDialogs.clear();
@@ -10701,12 +10704,14 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
         if (folderId == 0) {
+            scanningEmptyHome = LagramHomeLoad.continueStartupScan(fromCache, offset,
+                    scanningEmptyHome, getDialogs(0).isEmpty());
             homeLoadGeneration++;
             homeLoadFailed = false;
         }
         loadingDialogs.put(folderId, true);
         // A continuation already has its loading footer. Notify once when rows arrive.
-        if (!fromCache || offset == 0 || folderId != 0 || getDialogs(0).isEmpty()) {
+        if (!fromCache || offset == 0 || folderId != 0 || (!scanningEmptyHome && getDialogs(0).isEmpty())) {
             getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
         }
         if (BuildVars.LOGS_ENABLED) {
@@ -11607,9 +11612,10 @@ public class MessagesController extends BaseController implements NotificationCe
                     loadingDialogs.put(folderId, false);
                     // A restored preferences file can outlive the actual SQLite rows.
                     // Never page past the newest chats on an empty initial read.
-                    boolean staleCursor = LagramHomeLoad.shouldRestart(folderId, offset,
+                    boolean staleCursor = LagramHomeLoad.shouldRestart(folderId, scanningEmptyHome ? 0 : offset,
                             dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId],
                             getUserConfig().getTotalDialogsCount(folderId), getDialogs(folderId).isEmpty());
+                    if (folderId == 0) scanningEmptyHome = false;
                     if (resetEnd || staleCursor) {
                         dialogsEndReached.put(folderId, false);
                         serverDialogsEndReached.put(folderId, false);
@@ -12069,6 +12075,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
 
+                if (folderId == 0 && !getDialogs(0).isEmpty()) scanningEmptyHome = false;
                 if (!migrate && loadType == DIALOGS_LOAD_TYPE_CACHE && folderId == 0 && count > 0) {
                     if (getDialogs(0).isEmpty() && getUserConfig().isClientActivated()) {
                         // Local rows may all be excluded by sortDialogs. Read the next

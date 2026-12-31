@@ -17,6 +17,20 @@ public class LagramHomeLoadTest {
         assertFalse(LagramHomeLoad.archiveExhausted(false, 16, 20));
     }
 
+    @Test public void hiddenPagesKeepStartupRecoveryUntilChatsAppear() {
+        boolean scan = LagramHomeLoad.continueStartupScan(true, 0, false, true);
+        assertTrue(scan);
+        for (int offset : new int[]{16, 116, 216}) {
+            scan = LagramHomeLoad.continueStartupScan(true, offset, scan, true);
+            assertTrue(scan);
+            assertTrue(LagramHomeLoad.shouldRestart(0, scan ? 0 : offset, Integer.MAX_VALUE, 30, true));
+        }
+        assertFalse(LagramHomeLoad.continueStartupScan(true, -1, scan, false));
+        assertFalse(LagramHomeLoad.continueStartupScan(false, 0, scan, true));
+        assertFalse(LagramHomeLoad.continueStartupScan(true, -1, false, true));
+        assertFalse(LagramHomeLoad.continueStartupScan(true, 0, false, false));
+    }
+
     @Test public void missingCacheWithPersistedHistoryStartsFromHead() {
         assertTrue(LagramHomeLoad.shouldRestart(0, 0, Integer.MAX_VALUE, 42, true));
         assertTrue(LagramHomeLoad.shouldRestart(0, 0, 853, 0, true));

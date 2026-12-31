@@ -514,6 +514,7 @@ public class GlassCaptureSourceCanvas {
 
         public int glassDownsample;
         public int frostedGlassDownsample;
+        private boolean frostNight;
         public int normalizationDownsample = 1;
 
         public Position(int index) {
@@ -577,7 +578,9 @@ public class GlassCaptureSourceCanvas {
                     renderNode.setRenderEffect(null);
                 }
             }
-            if (this.frostedGlassDownsample != frostedGlassDownsample) {
+            boolean night = DownscaleScrollableNoiseSuppressor.isFrostNight();
+            if (this.frostedGlassDownsample != frostedGlassDownsample || frostNight != night) {
+                frostNight = night;
                 this.frostedGlassDownsample = frostedGlassDownsample;
                 frostedGlassRadius = blurRadiusForDownsample(
                         DownscaleScrollableNoiseSuppressor.concaveRadiusPx(), frostedGlassDownsample);

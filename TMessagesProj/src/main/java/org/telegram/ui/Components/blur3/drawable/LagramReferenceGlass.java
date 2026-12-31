@@ -3,7 +3,7 @@ package org.telegram.ui.Components.blur3.drawable;
 import android.graphics.*;
 import org.telegram.ui.ActionBar.Theme;
 
-/** Cóncavo 43. Legacy style keys are retained for settings and plugin compatibility. */
+/** PearlV4 with mirrored Cóncavo 43 rims. Legacy style keys are retained for settings and plugin compatibility. */
 public final class LagramReferenceGlass {
     // Reference 43, “Anterior”: CSS radius 1100px / 1000px after normalization.
     static final float CAP_RATIO = 1.10f;
@@ -128,6 +128,65 @@ public final class LagramReferenceGlass {
         return f * f * (3 - 2 * f);
     }
 
+    // Sites ca014ad, material.js "calado". Sample only the lower half.
+    // Both the Pearl transmission and the Cóncavo bevel are reflected together.
+    private static int fusionPixel(double px, double py, int width, int height,
+                                   double ry, double depth, double coverage, double unit,
+                                   boolean night, int tint, boolean active, boolean frost) {
+        double t = .5 + py / height;
+        double z = depth * 62.5 / ry;
+        double r, g, b, opacity;
+        if (tint != 0) {
+            double shade = night ? 1 - (12*t + 3*t*t - 6.75)/92 : 1 - (6*t + 2*t*t - 3.5)/248;
+            r = Color.red(tint) * shade;
+            g = Color.green(tint) * shade;
+            b = Color.blue(tint) * shade;
+            opacity = 1;
+        } else if (night) {
+            double rim = z <= 22 ? gaussian(z / 1.8) : 0;
+            double inner = z <= 22 ? gaussian(z / 9) : 0;
+            double alpha = (active ? .70 : .625) + .075*t + .05*rim;
+            opacity = alpha + .12*(1-alpha);
+            double v = (active ? 94 : 82) - 12*t - 3*t*t - 5*inner;
+            r = g = v * alpha / opacity;
+            b = (v + 1.3) * alpha / opacity;
+        } else {
+            double edge = z <= 22 ? gaussian(z / 1.5) : 0;
+            double inner = z <= 22 ? gaussian((z - 2) / 9.5) : 0;
+            opacity = .66 + .05*t + .10*edge;
+            g = 248 - 6*t - 2*t*t - 6*inner;
+            r = g - .8;
+            b = g + 1.5;
+        }
+        if (depth < 9*unit && py > .08*height) {
+            double mx = px / (.68*width), my = (.5*height - py) / (.42*height);
+            double m = Math.sqrt(mx*mx + my*my);
+            double mask = m < .35 ? 1 - .2*m/.35 : Math.max(0, .8*(1-m)/.65);
+            double d = depth / unit;
+            double line = .34 * inset(d, .9, 1.1);
+            double white = mask * (line + .11 * inset(d, 2.4, 5) * (1-line));
+            double body = (1-white) * opacity;
+            opacity = body + white;
+            double k = body / opacity, light = 255 * white / opacity;
+            r = r*k + light;
+            g = g*k + light;
+            b = b*k + light;
+        }
+        if (!frost) {
+            // Flat controls must not transmit unfiltered text beneath them.
+            double background = night ? 0 : 255 * (1-opacity);
+            r = r*opacity + background;
+            g = g*opacity + background;
+            b = b*opacity + background;
+            opacity = 1;
+        }
+        return Color.argb(byteValue(255 * coverage * opacity), byteValue(r), byteValue(g), byteValue(b));
+    }
+
+    private static double gaussian(double x) {
+        return Math.exp(-x*x);
+    }
+
     private static int pixel(int x, int y, int width, int height, boolean night, boolean circle,
                              double cap, int tint, boolean active, double unit, boolean pill, boolean frost) {
         double hw = width * .5, hh = height * .5;
@@ -139,6 +198,10 @@ public final class LagramReferenceGlass {
         double depth = ry - Math.sqrt(dx * dx + dy * dy);
         if (depth <= -.5) return 0;
         double coverage = Math.min(1, .5 + depth);
+        if (pill) {
+            return fusionPixel(px, Math.abs(py), width, height, ry, Math.max(0, depth),
+                    coverage, unit, night, tint, active, frost);
+        }
         double t = (y + .5) / height;
 
         double r = night ? 40 : 237, g = night ? 40 : 241, b = night ? 41 : 247;
@@ -248,10 +311,12 @@ public final class LagramReferenceGlass {
         }
         double unit = Math.max(.01, scale * ratio);
         int shoulder = Math.min(tw / 2, (int) Math.ceil(cap * (pill ? CAP_RATIO : 1.048)));
-        for (int y = 0; y < th; y++) {
-            int row = y % rows;
+        int start = pill ? th / 2 : 0;
+        for (int y = start; y < th; y++) {
+            int row = (y - start) % rows;
             // Only the interior, beyond all three inset layers, can be copied.
-            boolean flat = Math.min(y + .5, th - y - .5) >= 9 * unit;
+            double edgeDistance = Math.min(y + .5, th - y - .5);
+            boolean flat = edgeDistance >= 9 * unit;
             for (int x = 0; x <= (tw - 1) / 2; x++) {
                 int color = pixel(x, y, tw, th, night, circle, cap, tintColor, active, unit, pill, frost);
                 colors[row * tw + x] = colors[(row + 1) * tw - 1 - x] = color;
@@ -262,6 +327,11 @@ public final class LagramReferenceGlass {
             }
             if (row + 1 == rows || y + 1 == th) {
                 matte.setPixels(colors, 0, tw, 0, y - row, tw, row + 1);
+                if (pill) {
+                    // Negative stride mirrors the same strip without a second allocation.
+                    int count = Math.min(row + 1, y - (th - 1) / 2);
+                    if (count > 0) matte.setPixels(colors, row * tw, -tw, 0, th - 1 - y, tw, count);
+                }
             }
         }
     }
