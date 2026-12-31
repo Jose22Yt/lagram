@@ -58,6 +58,12 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
     private final long peerUserId;
     private final int requestedLevel;
     private WebView webView;
+    private LagramFwMini restoringFrom;
+
+    LagramFwGameFragment(long peer, LagramFwMini mini) {
+        this(peer, 0);
+        restoringFrom = mini;
+    }
     private LagramFwGameBridge bridge;
     private boolean inviteSentRecently;
     private final Runnable resetInviteCooldown = () -> inviteSentRecently = false;
@@ -394,6 +400,24 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             return fragmentView;
         }
 
+        if (restoringFrom != null && restoringFrom.matches(peerUserId, currentAccount)) {
+            webView = restoringFrom.game;
+            bridge = restoringFrom.bridge;
+            restoringFrom.detachGame();
+            restoringFrom = null;
+            bridge.bind(root, this);
+            bindClient(context, LagramFwGameHelper.assetPrefix(context));
+            webView.setFocusableInTouchMode(true);
+            webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            root.addView(webView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            pageReady = true;
+            webView.onResume();
+            webView.evaluateJavascript("window.__fwMini?.(false);window.__fwOnResume?.()", null);
+            applyGameOrientation();
+            enterImmersiveMode();
+            pushInsetsToWeb();
+            return root;
+        }
         String myName = LagramFwGameHelper.getDisplayName(me, LocaleController.getString(R.string.LagramFwGameYou));
         String peerName = LagramFwGameHelper.getDisplayName(peer, LocaleController.getString(R.string.LagramFwGameContact));
         String pairId = LagramFwGameHelper.computePairId(myId, peerUserId);
@@ -438,6 +462,30 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                         : WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         );
 
+        bindClient(context, assetPrefix);
+
+        bridge = new LagramFwGameBridge(
+                context,
+                root,
+                this,
+                myId,
+                myName,
+                peerUserId,
+                peerName,
+                pairId,
+                isDark,
+                requestedLevel
+        );
+        webView.addJavascriptInterface(bridge, "LagramFwBridge");
+
+        root.addView(webView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        applyGameOrientation();
+        enterImmersiveMode();
+        webView.loadUrl("https://" + VIRTUAL_HOST + assetPrefix + "index.html");
+        return fragmentView;
+    }
+
+    private void bindClient(Context context, String assetPrefix) {
         final AssetManager assets = context.getAssets();
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -495,25 +543,6 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             }
         });
 
-        bridge = new LagramFwGameBridge(
-                context,
-                root,
-                this,
-                myId,
-                myName,
-                peerUserId,
-                peerName,
-                pairId,
-                isDark,
-                requestedLevel
-        );
-        webView.addJavascriptInterface(bridge, "LagramFwBridge");
-
-        root.addView(webView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        applyGameOrientation();
-        enterImmersiveMode();
-        webView.loadUrl("https://" + VIRTUAL_HOST + assetPrefix + "index.html");
-        return fragmentView;
     }
 
     private WebResourceResponse serveAsset(AssetManager assets, String rawPath) {
@@ -565,6 +594,25 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
                 SendMessagesHelper.SendMessageParams.of(text, peerUserId)
         );
         fragmentView.postDelayed(resetInviteCooldown, 2000);
+    }
+
+    @Override
+    public void onMinimizeRequested() {
+        if (closing || gamePaused || !pageReady || webView == null || !isLastFragment()
+                || isFinishing() || getParentLayout().checkTransitionAnimation()) return;
+        BaseFragment previous = getParentLayout().getBackgroundFragment();
+        if (!(previous instanceof org.telegram.ui.ChatActivity) || previous.getCurrentAccount() != currentAccount) return;
+        org.telegram.ui.ChatActivity chat = (org.telegram.ui.ChatActivity) previous;
+        LagramFwMini mini = new LagramFwMini(chat, peerUserId, webView, bridge);
+        if (!chat.acceptFwMini(mini)) return;
+        closing = true;
+        stopThermal();
+        abandonGameAudioFocus();
+        mini.attachGame();
+        webView = null;
+        bridge = null;
+        pageReady = false;
+        finishFragment(false);
     }
 
     @Override

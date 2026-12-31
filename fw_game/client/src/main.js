@@ -80,7 +80,7 @@ const state = {
   lastGroundSent: false,
   lastGateSent: false,
   lastAttemptId: 0,
-  lastQcSent: 0,
+  lastQcSent: -Infinity,
   seq: 0,
   lastRemoteSeq: -1,
   remoteTarget: null,
@@ -92,7 +92,9 @@ const state = {
   needsStaticFrame: true,
 };
 
+let minimized = false;
 function isOverlayBlocking() {
+  if (minimized) return true;
   return (
     isLobbyVisible() ||
     !elOverlayVictory.classList.contains("hidden") ||
@@ -271,6 +273,7 @@ function updateHud() {
     ? T("Ver el mapa del nivel", "Preview level map")
     : T("Explorar nivel mientras llega", "Explore level while waiting");
 
+  updateMiniStatus();
   const showLobby = isLobbyVisible();
   elOverlayLobby.classList.toggle("hidden", !showLobby);
   if (showLobby) {
@@ -286,6 +289,8 @@ function loadLevel(levelNum, serverState = null) {
   if (!lv) return;
   state.levelNum = lv.n;
   if (Number.isInteger(serverState?.attemptId)) state.lastAttemptId = serverState.attemptId;
+  clearTimeout(respawnTimer);
+  elQuickChatPanel.classList.add("hidden");
   state.world = createWorld(lv);
   state.completedSent = false;
   state.retryCompletionAt = 0;
@@ -304,6 +309,13 @@ function loadLevel(levelNum, serverState = null) {
   persistProgress();
   renderer.resetCamera(state.world);
   renderer.resize(state.world);
+  if (!cameraInitialized) {
+    cameraInitialized = true;
+    if (renderer.view.isLandscape && renderer.view.vw >= 680) {
+      renderer.cam.zoom = renderer.setZoom(1.4);
+      updateZoomUi(renderer.getZoom());
+    }
+  }
   state.needsStaticFrame = true;
   $("overlay-victory").classList.add("hidden");
   updateHud();
@@ -363,10 +375,15 @@ function renderQuickChatGrid() {
       sfx.unlock();
       haptic("light");
       $("quick-chat-panel").classList.add("hidden");
-      if (state.serverConnected) {
-        net.send({ type: "quick_chat", presetId: preset.id });
+      markActive();
+      if (state.serverConnected && state.partnerOnline) {
+        if (!net.send({ type: "quick_chat", presetId: preset.id, attemptId: state.lastAttemptId })) {
+          state.lastQcSent = -Infinity;
+          showToast(T("Sin conexión. Mensaje no enviado", "Offline. Message not sent"));
+        }
       } else {
-        // Offline preview bubble
+        // Practice feedback stays on this device.
+        showToast(T("Solo tú puedes verlo", "Only visible to you"), 1000);
         renderer.showBubble(state.myRole, preset.emoji, preset.text, 2800);
         sfx.chatPop();
       }
@@ -443,6 +460,7 @@ function showVictory(level, timeMs, fireCount, waterCount, nextLevel) {
   $("btn-next-level").textContent =
     level >= state.levels.length ? "Volver al Nivel 1" : `Ir al Nivel ${nextLevel}`;
   $("overlay-victory").classList.remove("hidden");
+  updateMiniStatus();
   $("overlay-lobby").classList.add("hidden");
   $("quick-chat-panel").classList.add("hidden");
 }
@@ -471,6 +489,23 @@ function sendPlayerState(me, now) {
   });
 }
 
+function clearPeerMotion() {
+  state.movableTargets.clear();
+  state.remoteTarget = null;
+  state.lastSentX = NaN;
+  const peer = state.world?.players[state.myRole === "fire" ? "water" : "fire"];
+  if (peer) {
+    peer.atGate = false;
+    peer.vx = peer.vy = 0;
+  }
+  for (const pl of state.world?.plates || []) {
+    pl.remoteActive = false;
+    pl.active = Boolean(pl.localActive);
+  }
+  renderer.bubbles[state.myRole === "fire" ? "water" : "fire"] = null;
+  state.needsStaticFrame = true;
+}
+
 const net = new GameNetClient(ctx, {
   onConnectionChange(online) {
     state.serverConnected = online;
@@ -478,7 +513,8 @@ const net = new GameNetClient(ctx, {
       showToast("Conectado a la sala del chat");
     } else {
       state.partnerOnline = false;
-      state.remoteTarget = null;
+      state.rttMs = null;
+      clearPeerMotion();
       state.swapPending = false;
       state.pendingSwapFrom = null;
     }
@@ -492,9 +528,18 @@ const net = new GameNetClient(ctx, {
     updatePingUi();
   },
   onMessage(msg) {
+    if (closed || !msg || typeof msg.type !== "string") return;
+    if (loopPaused && msg.type === "quick_chat") return;
+    if (msg.type === "movable_state" || msg.type === "player_state") {
+      if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y) ||
+          !Number.isFinite(msg.vx) || !Number.isFinite(msg.vy)) return;
+    }
+    if ((msg.type === "quick_chat" || msg.type === "movable_state") &&
+        msg.attemptId != null && msg.attemptId !== state.lastAttemptId) return;
     switch (msg.type) {
       case "welcome": {
         const sameActiveAttempt =
+          state.myRole === msg.you.role && !state.world?.players[state.myRole]?.dead &&
           state.phase === "playing" &&
           msg.room.phase === "playing" &&
           state.world &&
@@ -533,18 +578,7 @@ const net = new GameNetClient(ctx, {
       }
       case "partner_status": {
         state.partnerOnline = Boolean(msg.online);
-        state.movableTargets.clear();
-        state.remoteTarget = null;
-        state.lastSentX = NaN;
-        const peer = state.world?.players[state.myRole === "fire" ? "water" : "fire"];
-        if (peer) {
-          peer.atGate = false;
-          peer.vx = peer.vy = 0;
-        }
-        for (const pl of state.world?.plates || []) {
-          pl.remoteActive = false;
-          pl.active = Boolean(pl.localActive);
-        }
+        clearPeerMotion();
         if (msg.name) state.partnerName = msg.name;
         if (Array.isArray(msg.ready)) state.readyIds = new Set(msg.ready);
         if (msg.phase) state.phase = msg.phase;
@@ -571,7 +605,10 @@ const net = new GameNetClient(ctx, {
           persistProgress();
           const nextRole = msg.roles[ctx.myUserId] || state.myRole;
           if (nextRole !== state.myRole) {
+            controls.reset();
+            clearPeerMotion();
             state.myRole = nextRole;
+            renderer.resetCamera(state.world);
             if (msg.swapped) {
               showToast(`¡Cambio aceptado! Ahora eres ${nextRole === "fire" ? "Fuego" : "Agua"}`);
             }
@@ -726,8 +763,10 @@ const net = new GameNetClient(ctx, {
       case "level_reset": {
         if (Number.isInteger(msg.attemptId)) state.lastAttemptId = msg.attemptId;
         if (msg.reason !== "manual") {
-          sfx.death();
-          haptic("heavy");
+          if (!state.world?.players[state.myRole]?.dead) {
+            sfx.death();
+            haptic("heavy");
+          }
           showToast("¡Reiniciando nivel!");
         }
         loadLevel(state.levelNum);
@@ -750,11 +789,33 @@ const net = new GameNetClient(ctx, {
   },
 });
 
+function updateMiniStatus() {
+  const status = $("mini-status");
+  const done = !elOverlayVictory.classList.contains("hidden");
+  const label = done ? T("Nivel superado", "Level complete")
+    : !state.serverConnected ? T("Sin conexión", "Offline")
+    : !state.partnerOnline ? T("Esperando", "Waiting")
+    : state.phase === "lobby" ? T("Sala", "Lobby") : "";
+  status.textContent = label;
+  status.hidden = !label;
+}
+
+const miniButton = $("btn-mini");
+if (window.LagramFwBridge?.minimizeGame) {
+  const lobbyMini = $("btn-lobby-mini");
+  lobbyMini.textContent = T("Minimizar", "Minimize");
+  lobbyMini.classList.remove("hidden");
+  lobbyMini.addEventListener("click", () => miniButton.click());
+  miniButton.classList.remove("hidden");
+  miniButton.addEventListener("click", () => {
+    if (!closed && !minimized) window.LagramFwBridge.minimizeGame();
+  });
+}
+
 // Wire UI buttons
 $("btn-back").addEventListener("click", () => {
   haptic("light");
-  controls.reset();
-  net.dispose();
+  window.__fwBeforeClose();
   closeGame();
 });
 
@@ -807,7 +868,16 @@ function handlePickRole(desired) {
   if (state.serverConnected) {
     net.send({ type: "select_role", role: desired });
   } else {
+    controls.reset();
+    const previous = state.world?.players[state.myRole];
+    if (previous) {
+      previous.vx = previous.vy = previous.jumpBuf = 0;
+      previous.blinking = false;
+    }
     state.myRole = desired;
+    renderer.resetCamera(state.world);
+    state.needsStaticFrame = true;
+    markActive();
     updateHud();
   }
 }
@@ -848,7 +918,12 @@ $("btn-quick-chat").addEventListener("click", () => {
   const panel = $("quick-chat-panel");
   const willOpen = panel.classList.contains("hidden");
   panel.classList.toggle("hidden", !willOpen);
-  if (willOpen) controls.reset();
+  if (willOpen) {
+    controls.reset();
+    const me = state.world?.players[state.myRole];
+    panel.classList.toggle("dock-left", !!me && me.x > renderer.cam.x);
+    panel.scrollTop = 0;
+  }
 });
 
 $("btn-qc-close").addEventListener("click", () => {
@@ -929,13 +1004,14 @@ function updateZoomUi(zoomVal) {
   markActive();
   const label = zoomVal <= 1.04 ? "1×" : `${zoomVal.toFixed(1)}×`;
   const zEl = $("zoom-label");
-  if (zEl) zEl.textContent = label;
+  if (zEl && zEl.textContent !== label) zEl.textContent = label;
+  return label;
 }
 
 function handleZoomCycle() {
   haptic("light");
-  const { zoom, label } = renderer.cycleZoomMode();
-  updateZoomUi(zoom);
+  const zoom = renderer.cycleZoomMode();
+  const label = updateZoomUi(zoom);
   showToast(zoom <= 1.04 ? "Cámara: Vista completa" : `Cámara: Zoom ${label}`, 1200);
 }
 
@@ -976,6 +1052,7 @@ function getPinchMetrics() {
 
 canvasEl.addEventListener("pointerdown", (e) => {
   if (isOverlayBlocking()) return;
+  if (canvasEl.hasPointerCapture && e.isTrusted) canvasEl.setPointerCapture(e.pointerId);
   canvasPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (canvasPtrs.size === 2) {
     const m = getPinchMetrics();
@@ -1011,12 +1088,15 @@ canvasEl.addEventListener("pointermove", (e) => {
 });
 
 const clearCanvasPtr = (e) => {
-  canvasPtrs.delete(e.pointerId);
+  if (!canvasPtrs.delete(e.pointerId)) return;
   if (canvasPtrs.size < 2) lastPinchDist = null;
+  // After a pinch, continue at the remaining finger, not the old midpoint.
+  if (canvasPtrs.size === 1) lastPanMid = canvasPtrs.values().next().value;
   if (canvasPtrs.size === 0) lastPanMid = null;
 };
 canvasEl.addEventListener("pointerup", clearCanvasPtr);
 canvasEl.addEventListener("pointercancel", clearCanvasPtr);
+canvasEl.addEventListener("lostpointercapture", clearCanvasPtr);
 
 // Mouse wheel zoom support for desktop browser testing
 canvasEl.addEventListener("wheel", (e) => {
@@ -1056,6 +1136,9 @@ window.__fwThermal = (limited, warm = limited) => {
   handleViewportResize();
 };
 let closed = false;
+let respawnTimer;
+let cameraInitialized = false;
+const levelRequest = new AbortController();
 let resizePending = false;
 let ticking = false;
 
@@ -1085,6 +1168,11 @@ function syncLifecycle() {
   if (closed) return;
   if (nativePaused || document.hidden) {
     if (loopPaused) return;
+    // Publish one neutral sample before Android suspends timers mid-stride.
+    if (state.serverConnected && state.world && state.phase === "playing") {
+      const me = state.world.players[state.myRole];
+      if (me.vx || me.vy) sendPlayerState({...me, vx: 0, vy: 0}, performance.now());
+    }
     stopLoop();
     net.pause();
     sfx.suspend();
@@ -1094,23 +1182,57 @@ function syncLifecycle() {
   } else if (loopPaused) {
     loopPaused = false;
     if (state.world) {
+      state.lastSentX = NaN;
+      state.lastNetSend = -Infinity;
       handleViewportResize();
       net.resume();
-      sfx.resume();
       markActive();
     }
+    if (!minimized) sfx.resume();
   }
 }
+let previousCamera;
+window.__fwMini = (active) => {
+  if (closed || minimized === active) return;
+  minimized = active;
+  document.documentElement.classList.toggle("mini", active);
+  controls.reset();
+  canvasPtrs.clear();
+  lastPanMid = lastPinchDist = null;
+  renderer.mini = active;
+  if (active) {
+    previousCamera = {...renderer.cam};
+    renderer.cam.zoom = renderer.setZoom(1, true);
+    sfx.suspend();
+    elQuickChatPanel.classList.add("hidden");
+    elOverlayLevels.classList.add("hidden");
+    updateMiniStatus();
+  } else {
+    Object.assign(renderer.cam, previousCamera);
+    renderer.snapCamera = true;
+    if (!loopPaused) sfx.resume();
+  }
+  state.needsStaticFrame = true;
+  handleViewportResize();
+  markActive();
+};
 window.__fwOnPause = () => { nativePaused = true; syncLifecycle(); };
 window.__fwOnResume = () => { nativePaused = false; syncLifecycle(); };
 window.__fwAudioFocus = (hasFocus) => {
   sfx.setFocus(Boolean(hasFocus));
 };
 window.__fwBeforeClose = () => {
+  if (closed) return;
   closed = true;
   stopLoop();
-  sfx.suspend();
+  levelRequest.abort();
+  clearTimeout(respawnTimer);
+  clearTimeout(state.toastTimer);
+  sfx.dispose();
   controls.reset();
+  controls.destroy();
+  canvasPtrs.clear();
+  renderer.terrainCache = null;
   net.dispose();
 };
 window.__fwHandleBack = () => {
@@ -1167,12 +1289,12 @@ const physicsEvents = {
     sfx.death();
     haptic("heavy");
     controls.reset();
-    renderer.spawnBurst(p.x, p.y, reason === "water" ? "#38bdf8" : reason === "fire" ? "#ff6b35" : "#a3e635", 18, 5);
+    // The renderer emits one burst on the live-to-dead transition.
     if (state.serverConnected) {
       net.send({ type: "player_died", attemptId: state.lastAttemptId, reason });
     } else {
       const attempt = state.world;
-      setTimeout(() => {
+      respawnTimer = setTimeout(() => {
         if (!closed && state.world === attempt && !state.serverConnected) loadLevel(state.levelNum);
       }, 550);
     }
@@ -1206,7 +1328,7 @@ function advanceFrame(now) {
     if (renderer.resize(state.world)) state.needsStaticFrame = true;
   }
   const idle = now - state.lastActivityAt > IDLE_AFTER_MS;
-  const interval = 1000 / (idle || renderer.limited ? 30 : 60);
+  const interval = 1000 / (idle || minimized || renderer.limited ? 30 : 60);
   if (!state.needsStaticFrame && now + .5 < nextFrame) return true;
   nextFrame = (Math.abs(nextFrame - now) < interval ? nextFrame : now) + interval;
   const frameDt = lastFrame === null ? FIXED_DT : Math.min(.05, Math.max(0, (now - lastFrame) / 1000));
@@ -1263,21 +1385,24 @@ function advanceFrame(now) {
       }
     }
 
-    if (state.remoteTarget) {
+    if (state.remoteTarget && !state.remoteTarget.settled) {
       const rt = state.remoteTarget;
       const rp = w.players[rt.role];
       // Adaptive dead-reckoning tuned for same-city (25ms) AND cross-country (200-300ms) RTT
       const oneWaySec = state.rttMs !== null ? Math.min(0.16, Math.max(0.02, state.rttMs / 2000)) : 0.05;
       const stale = now - rt.at > 250;
-      const age = stale || rt.atGate ? 0 : Math.min(.12, oneWaySec + .06, Math.max(0, (now - rt.at) / 1000));
+      const age = stale || rt.atGate ? 0 : Math.min(.08, oneWaySec + .025, Math.max(0, (now - rt.at) / 1000));
       const predX = rt.x + rt.vx * age;
-      const predY = rt.y + rt.vy * age * 0.55;
-      const dist = Math.hypot(predX - rp.x, predY - rp.y);
-      if (dist > 3.5) {
+      const predY = rt.onGround ? rt.y : rt.y + rt.vy * age * 0.55;
+      const dx = predX - rp.x, dy = predY - rp.y;
+      if (dx * dx + dy * dy > 3.5 * 3.5 || (Math.abs(dx) < .004 && Math.abs(dy) < .004)) {
         rp.x = predX;
         rp.y = predY;
       } else {
-        const k = 1 - Math.exp(-16 * frameDt);
+        // Settle quickly on stops and reversals, soften corrections on long links.
+        const stopping = Math.abs(rt.vx) < .05 || rp.vx * rt.vx < 0;
+        const rate = stopping ? 32 : 25 - 35 * oneWaySec;
+        const k = 1 - Math.exp(-rate * frameDt);
         rp.x += (predX - rp.x) * k;
         rp.y += (predY - rp.y) * k;
       }
@@ -1286,6 +1411,7 @@ function advanceFrame(now) {
       rp.dir = rt.dir;
       rp.onGround = rt.onGround;
       rp.atGate = rt.atGate;
+      rt.settled = stale && rp.x === rt.x && rp.y === rt.y;
       if (Math.abs(rp.vx) > 0.6) rp.anim += frameDt * 11;
     }
 
@@ -1333,7 +1459,7 @@ function advanceFrame(now) {
                     state.lastSentY !== Math.round(me.y * 100);
       // Don't queue outdated motion behind a congested link. Keep edges and game events.
       const writable = (net.ws?.bufferedAmount || 0) < 2048;
-      if ((edgeChanged && elapsed >= 12) || (writable && due && (moved || elapsed >= 900))) {
+      if (writable && ((edgeChanged && elapsed >= 12) || (due && (moved || elapsed >= 900)))) {
         sendPlayerState(me, now);
       }
       // Bodies continue travelling after their player stops. Sample independently and
@@ -1369,10 +1495,10 @@ function advanceFrame(now) {
     }
 
     // Keep simulation and networking live. Only decorative animation needs redrawing at rest.
-    if (!state.needsStaticFrame && now - state.lastActivityAt > IDLE_AFTER_MS &&
-        now - lastDraw < 99.5) return true;
+    const minDrawInterval = minimized ? (idle ? 249 : 66) : (idle ? 99.5 : 0);
+    if (!state.needsStaticFrame && now - lastDraw < minDrawInterval) return true;
     state.needsStaticFrame = false;
-    const drawDt = lastDraw ? Math.min(.12, (now - lastDraw) / 1000) : frameDt;
+    const drawDt = lastDraw ? Math.min(minimized ? .26 : .12, (now - lastDraw) / 1000) : frameDt;
     lastDraw = now;
     renderer.render(w, now / 1000, drawDt, {
       myRole: state.myRole,
@@ -1389,9 +1515,10 @@ async function boot() {
   updateSoundIcon();
   renderQuickChatGrid();
   try {
-    const resp = await fetch("./data/levels.json");
+    const resp = await fetch("./data/levels.json", { signal: levelRequest.signal });
     state.levels = await resp.json();
   } catch {
+    if (closed) return;
     showToast(T("No se pudieron cargar los niveles", "Could not load levels"), 4000);
     return;
   }
@@ -1403,7 +1530,7 @@ async function boot() {
   if (closed) return;
   syncLifecycle();
   loadLevel(startLv);
-  if (!loopPaused) net.resume();
+  if (!loopPaused && !net.ws) net.resume();
   requestTick();
 }
 

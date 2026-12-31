@@ -54,6 +54,7 @@ export function getBridgeContext() {
 }
 
 export function haptic(kind = "light") {
+  if (document.hidden || document.documentElement.classList.contains("mini")) return;
   try {
     if (window.LagramFwBridge?.haptic) {
       window.LagramFwBridge.haptic(kind);

@@ -201,6 +201,13 @@ try {
       assert.equal(ws.drain("level_loaded"), null);
     }
   }
+  await send(ws2, {type:"movable_state", id:2, x:1, y:2});
+  assert.ok(room.movableLocks.has(2));
+  await room.webSocketError(ws2);
+  await room.webSocketClose(ws2);
+  assert.ok(!room.movableLocks.has(2));
+  assert.ok(ws1.drain("partner_status", m=>!m.online));
+  assert.equal(ws1.drain("partner_status", m=>!m.online), null);
   console.log("ALL CLOUDFLARE DURABLE OBJECT PARITY TESTS PASSED!");
 } finally {
   db.close();

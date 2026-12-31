@@ -15,7 +15,7 @@ export class SoundFX {
     if (!this.enabled || this.paused || !this.focused) return;
     if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AC();
+      try { this.ctx = new AC(); } catch { return; }
       this._sleepAfterSilence();
     }
     if (this.ctx && this.ctx.state === "suspended") {
@@ -45,6 +45,13 @@ export class SoundFX {
     if (this.ctx) {
       this.ctx.suspend().catch(() => {});
     }
+  }
+
+  dispose() {
+    this.paused = true;
+    clearTimeout(this.silenceTimer);
+    if (this.ctx && this.ctx.state !== "closed") this.ctx.close().catch(() => {});
+    this.ctx = null;
   }
 
   resume() {

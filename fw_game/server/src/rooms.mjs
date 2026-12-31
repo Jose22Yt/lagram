@@ -64,6 +64,9 @@ export class RoomManager {
       const entry = room.players.get(userId);
       if (entry && entry.ws === ws) {
         room.players.delete(userId);
+        for (const [id, lock] of room.movableLocks) {
+          if (lock.by === userId) room.movableLocks.delete(id);
+        }
         room.ready.delete(userId);
         room.pendingSwapFrom = null;
         this._broadcast(room, {
@@ -211,6 +214,7 @@ export class RoomManager {
         room.movableLocks.set(id, { by: userId, at: now });
         this._broadcastExcept(room, userId, {
           type: "movable_state",
+          attemptId: room.attemptId,
           id,
           x: Number(msg.x) || 0,
           y: Number(msg.y) || 0,
@@ -352,6 +356,7 @@ export class RoomManager {
           const entry = room.players.get(userId);
           this._broadcast(room, {
             type: "quick_chat",
+            attemptId: room.attemptId,
             presetId,
             userId,
             role: myRole,

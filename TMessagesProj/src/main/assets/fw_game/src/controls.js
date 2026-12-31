@@ -105,7 +105,8 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
       const inBandX = e.clientX >= rL.left - pad && e.clientX <= rR.right + pad;
       if (inBandX && inBandY) {
         const midX = (rL.right + rR.left) * 0.5;
-        const next = e.clientX < midX ? "left" : "right";
+        // Keep a small hysteresis band to avoid rapid reversals and haptics.
+        const next = e.clientX < midX - 4 ? "left" : e.clientX > midX + 4 ? "right" : prev;
         if (next !== prev) {
           activePointers.set(e.pointerId, next);
           haptic("light");
@@ -129,6 +130,7 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW"].includes(e.code)) {
       if (isBlocked?.()) return;
       e.preventDefault();
+      if (keys.has(e.code)) return;
       onInteract?.();
       keys.add(e.code);
       sync();
@@ -156,20 +158,17 @@ export function createControls({ btnLeft, btnRight, btnJump, onInteract, isBlock
   window.addEventListener("orientationchange", invalidateRects, { passive: true });
   document.addEventListener("visibilitychange", onVisibility);
 
+  // Physics consumes the snapshot synchronously once per fixed step.
+  const input = { left: false, right: false, jumpHeld: false, jumpPressed: false };
   return {
     getInput() {
-      if (isBlocked?.()) {
-        state.jumpPressed = false;
-        return { left: false, right: false, jumpHeld: false, jumpPressed: false };
-      }
-      const inp = {
-        left: state.left,
-        right: state.right,
-        jumpHeld: state.jumpHeld,
-        jumpPressed: state.jumpPressed,
-      };
+      const enabled = !isBlocked?.();
+      input.left = enabled && state.left;
+      input.right = enabled && state.right;
+      input.jumpHeld = enabled && state.jumpHeld;
+      input.jumpPressed = enabled && state.jumpPressed;
       state.jumpPressed = false;
-      return inp;
+      return input;
     },
     reset,
     destroy() {

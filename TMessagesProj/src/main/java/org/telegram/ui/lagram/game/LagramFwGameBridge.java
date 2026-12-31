@@ -20,6 +20,7 @@ public class LagramFwGameBridge {
     public interface HostCallback {
         void onInviteRequested(int levelNum);
         void onCloseRequested();
+        void onMinimizeRequested();
         void onToggleOrientationRequested();
     }
 
@@ -56,6 +57,19 @@ public class LagramFwGameBridge {
         this.pairId = pairId;
         this.theme = isDark ? "dark" : "light";
         this.requestedLevel = requestedLevel;
+    }
+
+    void bind(View view, HostCallback host) {
+        hapticViewRef = new WeakReference<>(view);
+        callbackRef = new WeakReference<>(host);
+    }
+
+    @JavascriptInterface
+    public void minimizeGame() {
+        AndroidUtilities.runOnUIThread(() -> {
+            HostCallback cb = callbackRef.get();
+            if (cb != null) cb.onMinimizeRequested();
+        });
     }
 
     public void release() {

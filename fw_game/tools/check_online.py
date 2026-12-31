@@ -19,7 +19,7 @@ def serve(route):
         return route.abort()
     if path.name == "main.js":
         return route.fulfill(content_type="application/javascript", body=path.read_text() +
-                             "\nObject.assign(window,{state,net});")
+                             "\nObject.assign(window,{state,net,renderer});")
     route.fulfill(path=path)
 
 
@@ -46,11 +46,24 @@ def check(port, http_port):
         for page in pages:
             page.wait_for_function("Math.abs(state.remoteTarget?.vx) < .05")
         attempt = pages[0].evaluate("state.lastAttemptId")
+        pages[0].locator("#btn-quick-chat").click()
+        pages[0].locator(".qc-item").first.click()
+        role = pages[0].evaluate("state.myRole")
+        for page in pages:
+            page.wait_for_function(f"!!renderer.bubbles.{role}")
+        pages[1].evaluate("window.socket=net.ws;__fwMini(true)")
+        pages[0].keyboard.down("ArrowRight")
+        pages[1].wait_for_function("state.remoteTarget?.vx>0")
+        pages[0].keyboard.up("ArrowRight")
+        pages[1].wait_for_function("Math.abs(state.remoteTarget?.vx)<.05")
+        assert pages[1].evaluate("net.ws===socket && net.connected && renderer.mini")
         pages[1].evaluate("net.ws.close()")
         pages[0].wait_for_function("!state.partnerOnline")
         for page in pages:
             page.wait_for_function("state.partnerOnline && state.serverConnected && state.remoteTarget")
             assert page.evaluate("state.lastAttemptId") == attempt
+        pages[1].evaluate("__fwMini(false)")
+        assert pages[1].evaluate("net.ws!==socket && !renderer.mini")
         for page in pages:
             page.evaluate("""() => {
                 const {players,plates}=state.world, p=players[state.myRole];
@@ -80,6 +93,14 @@ def check(port, http_port):
             page.wait_for_function("state.levelNum===2 && state.remoteTarget && state.phase==='playing'")
             assert page.evaluate("state.lastAttemptId") == attempt + 1
             assert not page.locator("#overlay-victory").is_visible()
+            assert page.evaluate("""() => {
+                const old = state.lastAttemptId - 1;
+                net.handlers.onMessage({type:'quick_chat',attemptId:old,role:'fire',text:'late'});
+                net.handlers.onMessage({type:'movable_state',attemptId:old,id:state.world.movables[0]?.id,
+                    x:100,y:100,vx:0,vy:0});
+                return !renderer.bubbles.fire && !renderer.bubbles.water &&
+                    ![...state.movableTargets.values()].some(m=>m.x===100);
+            }""")
         replacement = browser.new_page()
         replacement.route("**/main.js*", serve)
         replacement.goto(pages[1].url)

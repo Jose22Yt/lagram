@@ -79,3 +79,36 @@ test("stalled joins recover, paused clients stay asleep and welcome cancels time
     delete globalThis.WebSocket;
   }
 });
+
+test("failed writes reconnect once, ignore old events and stop retrying on close", t => {
+  t.mock.timers.enable({apis:["setTimeout", "setInterval"]});
+  globalThis.window = new EventTarget();
+  const sockets = [];
+  globalThis.WebSocket = class extends EventTarget {
+    static OPEN = 1;
+    readyState = 1;
+    constructor() { super(); sockets.push(this); }
+    send() { throw new Error("transport lost"); }
+    close() { this.readyState = 3; }
+  };
+  const client = new GameNetClient({serverUrl:"wss://example.invalid"}, {});
+  try {
+    client.connect();
+    client.connect();
+    assert.equal(sockets.length, 1);
+    assert.equal(client.send({type:"player_state"}), false);
+    t.mock.timers.tick(800);
+    assert.equal(sockets.length, 2);
+    sockets[0].dispatchEvent(new Event("error"));
+    assert.equal(client.ws, sockets[1]);
+    client.dispose();
+    window.dispatchEvent(new Event("online"));
+    t.mock.timers.tick(30000);
+    assert.equal(sockets.length, 2);
+    assert.equal(client.ws, null);
+  } finally {
+    client.dispose();
+    delete globalThis.window;
+    delete globalThis.WebSocket;
+  }
+});

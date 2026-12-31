@@ -893,3 +893,45 @@ html[data-theme="light"] .ping-text.bad { color: #a11b21; }
   .touch-controls { left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); }
   .dpad-group { gap: 10px; }
 }
+
+/* Keep quick messages opposite the local player and away from jump. */
+@media (orientation: landscape) {
+  .quick-chat-panel {
+    width: min(292px, 42vw);
+    top: calc(44px + var(--safe-t));
+    bottom: auto;
+    max-height: calc(100% - 144px - var(--safe-t) - var(--safe-b));
+    padding: 8px;
+    overscroll-behavior: contain;
+  }
+  .quick-chat-panel.dock-left {
+    left: calc(12px + var(--safe-l));
+    right: auto;
+  }
+  .qc-head { margin-bottom: 5px; }
+  .qc-grid { gap: 4px; }
+  .qc-item { padding: 5px; min-height: 31px; font-size: 11.5px; }
+}
+#btn-jump.active { background: #175d89; border-color: #89d9ff; }
+#btn-left.active, #btn-right.active { background: #344963; border-color: #abd4ff; }
+
+#mini-status { display: none; }
+.mini #app > :not(#game-canvas):not(#mini-status) { display: none !important; }
+.mini #mini-status:not([hidden]) {
+  display: block; position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+  color: white; background: #0b0f17e6; padding: 3px 8px; border-radius: 12px;
+  font-size: 11px; white-space: nowrap; z-index: 2;
+}
+@media (max-width: 380px) {
+  .hud-top .icon-btn, .hud-top .zoom-pill { width: 30px; height: 32px; }
+  .hud-top .ping-text { display: none; }
+}
+@media (min-width: 541px) and (max-width: 720px) {
+  #partner-status-text { display: none; }
+  .hud-top, .hud-actions { gap: 3px; }
+  .hud-top .icon-btn { width: 32px; }
+}
+
+.lobby-header { gap: 5px; }
+#lobby-pair-badge { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-header button { flex-shrink: 0; min-height: 34px; }

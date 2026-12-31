@@ -1,11 +1,11 @@
 /**
  * WAN-hardened reconnecting WebSocket client synced to a LaGram 1-to-1 pair room.
  * - Measures real RTT every 4s for adaptive cross-country dead-reckoning
- * - 12s pong watchdog detects silent Wi-Fi <-> 4G/5G drops and reconnects immediately
+ * - Adaptive pong watchdog detects silent Wi-Fi <-> 4G/5G drops and reconnects immediately
  * - Listens to browser 'online' event for instant recovery
  */
 const PING_INTERVAL_MS = 4000;
-const PONG_TIMEOUT_MS = 12000;
+const PONG_TIMEOUT_MS = 7500;
 
 export class GameNetClient {
   constructor(ctx, handlers) {
@@ -40,7 +40,7 @@ export class GameNetClient {
   }
 
   connect() {
-    if (this.paused || this.disposed || !this.ctx.serverUrl) return;
+    if (this.paused || this.disposed || !this.ctx.serverUrl || this.ws) return;
     this._clearTimers();
     try {
       const ws = new WebSocket(this._buildWsUrl());
@@ -65,6 +65,7 @@ export class GameNetClient {
       ws.addEventListener("message", (ev) => {
         if (this.ws !== ws) return;
         const now = performance.now();
+        if (typeof ev.data !== "string") return;
         // Any reply from this socket proves the resumed connection is alive.
         if (this.resumeCheckTimer != null) {
           clearTimeout(this.resumeCheckTimer);
@@ -85,6 +86,7 @@ export class GameNetClient {
         } catch {
           return;
         }
+        if (!msg || typeof msg.type !== "string") return;
         if (msg.type === "pong") {
           const sent = Number(msg.t);
           if (Number.isFinite(sent) && sent > 0) {
@@ -108,8 +110,8 @@ export class GameNetClient {
         if (this.ws !== ws) return;
         // An older tab must not reconnect and evict the newer session in a loop.
         if (event.code === 1000 && event.reason === "Replaced by new session") {
-          this.dispose();
           this._handleDrop(ws);
+          this.dispose();
           this.handlers.onReplaced?.();
           return;
         }
@@ -132,12 +134,15 @@ export class GameNetClient {
   }
 
   _handleDrop(originWs) {
-    if (originWs && this.ws && originWs !== this.ws) return;
+    if (this.disposed || (originWs && originWs !== this.ws)) return;
     clearTimeout(this.joinTimer);
     this.joinTimer = null;
 
-    if (this.ws) {
-      this.ws = null;
+    this.ws = null;
+    clearTimeout(this.resumeCheckTimer);
+    this.resumeCheckTimer = null;
+    if (originWs && originWs.readyState < 2) {
+      try { originWs.close(4000, "Connection lost"); } catch {}
     }
     const was = this.connected;
     this.connected = false;
@@ -151,7 +156,7 @@ export class GameNetClient {
       this.handlers.onConnectionChange?.(false);
     }
     if (!this.disposed && !this.paused && !this.retryTimer) {
-      const wait = this.retryMs;
+      const wait = Math.round(this.retryMs * (.75 + Math.random() * .25));
       this.retryMs = Math.min(6000, Math.round(this.retryMs * 1.5));
       this.retryTimer = setTimeout(() => {
         this.retryTimer = null;
@@ -163,7 +168,7 @@ export class GameNetClient {
   _sendPing(ws) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       this.lastPingSentAt = performance.now();
-      ws.send("ping");
+      try { ws.send("ping"); } catch { this._handleDrop(ws); }
     }
   }
 
@@ -175,8 +180,10 @@ export class GameNetClient {
     }
     this.lastPongAt = performance.now();
     this._sendPing(ws);
+    if (this.ws !== ws) return;
     this.pingTimer = setInterval(() => {
-      if (this.paused || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+      if (this.paused || this.ws !== ws) return;
+      if (ws.readyState !== WebSocket.OPEN) return this._handleDrop(ws);
       if (performance.now() - this.lastPongAt > PONG_TIMEOUT_MS) {
         try {
           ws.close(4000, "Pong timeout");
@@ -204,6 +211,7 @@ export class GameNetClient {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       const ws = this.ws;
       this._startPingLoop(ws);
+      if (this.ws !== ws) return;
       this.resumeCheckTimer = setTimeout(() => {
         this.resumeCheckTimer = null;
         if (!this.paused && !this.disposed && this.ws === ws && ws.readyState === WebSocket.OPEN) {
@@ -224,10 +232,11 @@ export class GameNetClient {
     if (this.paused || this.disposed || !this.ctx.serverUrl) return;
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       if (this.ws.readyState === WebSocket.OPEN) {
-        this._sendPing(this.ws);
+        if (this.resumeCheckTimer == null) this.resume();
       }
       return;
     }
+    if (this.ws) this._handleDrop(this.ws);
     this.retryMs = 600;
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
@@ -237,9 +246,14 @@ export class GameNetClient {
   }
 
   send(payload) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(payload));
-      return true;
+    if (!this.disposed && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      const ws = this.ws;
+      try {
+        ws.send(JSON.stringify(payload));
+        return true;
+      } catch {
+        this._handleDrop(ws);
+      }
     }
     return false;
   }
@@ -263,6 +277,7 @@ export class GameNetClient {
 
   dispose() {
     this.disposed = true;
+    this.connected = false;
     window.removeEventListener("online", this._onBrowserOnline);
     this._clearTimers();
     if (this.ws) {

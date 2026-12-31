@@ -3477,6 +3477,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (fwMini != null) fwMini.close();
         cancelScrollHints();
         AndroidUtilities.cancelRunOnUIThread(addToChatsOfferEnd); // [NEWS-ADD-CHATS]
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
@@ -31653,6 +31654,7 @@ public class ChatActivity extends BaseFragment implements
         super.onResume();
         applyLagramChatHeader();
         updateLagramFwGameMenuItem();
+        if (fwMini != null) fwMini.resumeInChat();
         registerLagramScreenshotCallback();
         checkShowBlur(false);
         final int curGlassGen = GlassEngine.getGlassSettingsGenerationId();
@@ -31917,6 +31919,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        if (fwMini != null) fwMini.pauseInChat();
         cancelScrollHints();
         unregisterLagramScreenshotCallback();
         dismissLagramScreenshotBanner(false);
@@ -37769,6 +37772,18 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private org.telegram.ui.lagram.game.LagramFwMini fwMini;
+
+    public boolean acceptFwMini(org.telegram.ui.lagram.game.LagramFwMini mini) {
+        if (fwMini != null || !(fragmentView instanceof FrameLayout) || !mini.matches(getDialogId(), currentAccount)) return false;
+        fwMini = mini;
+        return true;
+    }
+
+    public void clearFwMini(org.telegram.ui.lagram.game.LagramFwMini mini) {
+        if (mini == fwMini) fwMini = null;
+    }
+
     private void openLagramFwGame() {
         openLagramFwGame(0);
     }
@@ -37778,6 +37793,10 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (!org.telegram.ui.lagram.game.LagramFwGameHelper.canLaunchInChat(currentUser, currentChat, currentEncryptedChat)) {
+            return;
+        }
+        if (fwMini != null) {
+            fwMini.expand();
             return;
         }
         presentFragment(new org.telegram.ui.lagram.game.LagramFwGameFragment(currentUser.id, requestedLevel));

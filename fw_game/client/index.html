@@ -8,14 +8,18 @@
 </head>
 <body>
   <div id="app">
+    <span id="mini-status"></span>
     <canvas id="game-canvas" aria-label="Fire and Water"></canvas>
 
     <!-- Top frosted HUD bar -->
     <header class="hud-top">
-      <button id="btn-back" class="pill icon-btn" type="button" aria-label="Volver al chat" title="Volver al chat">
+      <button id="btn-back" class="pill icon-btn" type="button" aria-label="Cerrar juego y volver al chat" title="Cerrar juego y volver al chat">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
 
+      <button id="btn-mini" class="pill icon-btn hidden" type="button" aria-label="Minimizar al chat" title="Minimizar al chat">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"/></svg>
+      </button>
       <button id="btn-levels" class="pill level-pill" type="button" title="Seleccionar nivel">
         <span id="hud-level">Nivel 1</span>
         <span class="dot-sep">·</span>
@@ -102,6 +106,7 @@
       <div class="card lobby-card">
         <div class="lobby-header">
           <span id="lobby-pair-badge" class="mini-pill">Chat 1 a 1</span>
+          <button id="btn-lobby-mini" class="mini-pill clickable hidden" type="button">Minimizar</button>
           <button id="btn-lobby-level" class="mini-pill clickable" type="button">Nivel 1/50</button>
         </div>
 

@@ -265,8 +265,9 @@ export class PairRoom extends DurableObject {
     }
   }
 
-  _findPlayerSocket(userId) {
+  _findPlayerSocket(userId, exclude = null) {
     for (const sock of this.ctx.getWebSockets()) {
+      if (sock === exclude) continue;
       const att = this._getAtt(sock);
       if (att && !att.replaced && att.userId === userId) return { ws: sock, att };
     }
@@ -536,6 +537,7 @@ export class PairRoom extends DurableObject {
       this._broadcast(
         {
           type: "movable_state",
+          attemptId: att.attemptId,
           id,
           x: Number(msg.x) || 0,
           y: Number(msg.y) || 0,
@@ -781,6 +783,7 @@ export class PairRoom extends DurableObject {
         const preset = QUICK_CHAT_PRESETS[presetId];
         this._broadcast({
           type: "quick_chat",
+          attemptId: att.attemptId,
           presetId,
           userId,
           role: myRole,
@@ -888,11 +891,15 @@ export class PairRoom extends DurableObject {
   async webSocketClose(ws) {
     const att = this._getAtt(ws);
     if (!att || att.replaced) return;
+    // Error and close may both fire. Never let a retired socket evict its replacement.
+    this._setAtt(ws, {...att, replaced: true});
+    if (this._findPlayerSocket(att.userId, ws)) return;
+    for (const [id, lock] of this.movableLocks) {
+      if (lock.by === att.userId) this.movableLocks.delete(id);
+    }
     const rt = this._getRuntime();
     rt.ready.delete(att.userId);
-    if (rt.pendingSwapFrom === att.userId) {
-      rt.pendingSwapFrom = null;
-    }
+    rt.pendingSwapFrom = null;
     this._saveRuntime(rt);
     this._broadcast(
       {

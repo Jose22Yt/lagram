@@ -14,12 +14,12 @@ def serve(route):
         return route.abort()
     if asset.name == "main.js":
         return route.fulfill(content_type="application/javascript", body=asset.read_text() +
-                             "\nObject.assign(window,{state,renderer,net,loadLevel});")
+                             "\nObject.assign(window,{state,renderer,net,loadLevel,controls,sfx});")
     route.fulfill(path=asset)
 
 
 CLOCK = """
-window.LagramFwBridge = {getContextInfo: () => JSON.stringify({
+window.LagramFwBridge = {minimizeGame: () => window.__fwMini(true), closeGame: () => { window.didClose = true; }, getContextInfo: () => JSON.stringify({
   myUserId:1, peerUserId:2, myName:'Lucas', peerName:'María'
 })};
 let frames = new Map(), id = 0, t = 0;
@@ -112,7 +112,19 @@ with sync_playwright() as pw:
     assert js("__fwOnPause();dispatchEvent(new Event('online'));advance(120,1)") == [0,0,0]
     assert js("__fwOnResume();advance(60,1)")[2] == 0
     page.keyboard.up("ArrowLeft")
-    for width, height in [(320,640), (360,760), (412,915), (844,390), (1280,800)]:
+    page.keyboard.down("ArrowRight")
+    js("window.sameWorld=state.world; window.oldZoom=renderer.getZoom(); document.getElementById('btn-mini').click()")
+    page.set_viewport_size({"width":188,"height":188})
+    js("dispatchEvent(new Event('resize'));advance(60,.2)")
+    assert js("renderer.mini && renderer.view.padTop===0 && renderer.view.dpr===1 && sfx.paused")
+    assert js("!controls.getInput().right && !net.paused && !net.disposed")
+    assert js("advance(120,1)")[1] <= 16
+    assert js("advance(120,2)")[1] <= 9
+    assert js("__fwOnPause();advance(120,1)") == [0,0,0]
+    js("__fwOnResume();__fwMini(false);advance(60,.3)")
+    assert js("state.world===sameWorld && renderer.getZoom()===oldZoom && !sfx.paused")
+    page.keyboard.up("ArrowRight")
+    for width, height in [(320,640), (540,300), (568,320), (740,360), (360,760), (412,915), (844,390), (1280,800)]:
         page.set_viewport_size({"width": width, "height": height})
         js("dispatchEvent(new Event('resize'));advance(60,1)")
         page.wait_for_timeout(200)
@@ -137,6 +149,23 @@ with sync_playwright() as pw:
     js("""() => {
       for (const level of state.levels) { loadLevel(level.n); advance(60,.05); }
     }""")
+    js("loadLevel(1);renderer.setZoom(2.4,true);advance(60,2)")
+    assert js("renderer.cam.manualPanX===0 && renderer.cam.manualPanY===0")
+    assert js("""() => {
+        const left=document.getElementById('btn-left'),right=document.getElementById('btn-right');
+        const a=left.getBoundingClientRect(),b=right.getBoundingClientRect();
+        const emit=(type,x)=>left.dispatchEvent(new PointerEvent(type,
+            {pointerId:1,bubbles:true,clientX:x,clientY:a.top+30}));
+        emit('pointerdown',a.left+30);
+        emit('pointermove',(a.right+b.left)/2+1);
+        if(!controls.getInput().left) return false;
+        emit('pointermove',b.left+30);
+        if(!controls.getInput().right) return false;
+        emit('pointercancel',b.left+30);
+        return !controls.getInput().right;
+    }""")
+    js("document.getElementById('btn-back').click()")
+    assert js("window.didClose && net.disposed && sfx.ctx===null && renderer.terrainCache===null")
     assert js("__fwBeforeClose();__fwOnResume();advance(120,1)") == [0,0,0]
     assert not errors, errors
     print("Passed cadence, thermal, lifecycle, HUD, rotation and", js("state.levels.length"), "levels")
