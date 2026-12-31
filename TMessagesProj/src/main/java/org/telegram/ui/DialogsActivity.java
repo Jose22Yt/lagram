@@ -555,7 +555,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
             if (updating) {
-                return;
+                // A queued loading notification must not delay the first populated frame.
+                if (!dialogsAdapter.hasHomePlaceholder() || listView.isComputingLayout()
+                        || getMessagesController().getDialogs(0).isEmpty()) return;
+                AndroidUtilities.cancelRunOnUIThread(updateListRunnable);
             }
             updating = true;
             if (!dialogsItemAnimator.isRunning()) {
@@ -4825,6 +4828,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 viewPage.dialogsAdapter.setOpenedDialogId(openedDialogId.dialogId);
             }
             viewPage.dialogsAdapter.setArchivedPullDrawable(viewPage.pullForegroundDrawable);
+            // Make cached rows (or the silent skeleton) available on the very first layout.
+            if (a == 0 && folderId == 0 && communityId == 0 && !onlySelect
+                    && viewPage.dialogsType == DIALOGS_TYPE_DEFAULT && !afterSignup) {
+                viewPage.dialogsAdapter.notifyDataSetChanged();
+            }
             viewPage.listView.setAdapter(viewPage.dialogsAdapter);
             viewPage.listView.setItemViewCacheSize(8);
             viewPage.listView.getRecycledViewPool().setMaxRecycledViews(0, 24);

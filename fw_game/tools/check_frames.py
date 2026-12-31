@@ -79,6 +79,21 @@ with sync_playwright() as pw:
       return draws;
     }""")
     assert 40 <= stationary_objects <= 46, stationary_objects
+    # A stationary player must not throttle a moving body to the 900 ms heartbeat.
+    packets = js("""() => {
+      const sent = [], m = state.world.movables[0];
+      net.ws = {readyState:WebSocket.OPEN, bufferedAmount:0, send: s=>sent.push(JSON.parse(s))};
+      state.serverConnected = true;
+      state.movableTargets.clear();
+      const y = m.y;
+      m.y -= 2;
+      advance(60, .6);
+      const updates = sent.filter(p=>p.type==='movable_state' && p.id===m.id);
+      net.ws = null;
+      state.serverConnected = false;
+      return [updates.length, updates.some(p=>p.vy>0), updates.at(-1)?.vy, Math.abs(y-m.y)];
+    }""")
+    assert 3 <= packets[0] <= 13 and packets[1] and packets[2] == 0 and packets[3] < .01, packets
     for hz in (60, 90, 120, 144):
         page.keyboard.down("ArrowRight")
         count = js(f"advance({hz},2)")[1]

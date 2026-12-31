@@ -1886,7 +1886,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
 
             if (communityId == 0 && !forceShowEmptyCell && dialogsType != 7 && dialogsType != 8 && !MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId)) {
-                if (dialogsCount != 0) {
+                // An unread filter can have no matches in the first cached slice.
+                // Keep the paging footer visible until the search is exhausted.
+                if (dialogsCount != 0 || unreadOnly) {
                     itemInternals.add(new ItemInternal(VIEW_TYPE_FLICKER));
                 }
                 itemInternals.add(new ItemInternal(VIEW_TYPE_LAST_EMPTY));

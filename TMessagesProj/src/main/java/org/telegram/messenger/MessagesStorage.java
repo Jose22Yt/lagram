@@ -17948,6 +17948,8 @@ public class MessagesStorage extends BaseController {
     }
 
     public void getDialogs(int folderId, int offset, int count, boolean loadDraftsPeersAndFolders) {
+        final boolean firstHome = loadDraftsPeersAndFolders && folderId == 0 && offset == 0;
+        final long ownerId = firstHome ? getUserConfig().getClientUserId() : 0;
         long[] draftsDialogIds;
         if (loadDraftsPeersAndFolders) {
             LongSparseArray<LongSparseArray<TLRPC.DraftMessage>> drafts = getMediaDataController().getDrafts();
@@ -18228,6 +18230,7 @@ public class MessagesStorage extends BaseController {
                     getUsersInternal(usersToLoad, dialogs.users);
                 }
                 ArrayList<TLRPC.UserFull> fullUsers = null;
+                HashSet<Long> deferredProfiles = null;
                 if (!dialogUsers.isEmpty()) {
                     HashSet<Long> fullUsersToLoad = new HashSet<>();
                     for (TLRPC.User user : dialogs.users) {
@@ -18236,11 +18239,21 @@ public class MessagesStorage extends BaseController {
                         }
                     }
                     if (!fullUsersToLoad.isEmpty()) {
-                        fullUsers = loadUserInfos(fullUsersToLoad);
+                        if (firstHome) deferredProfiles = fullUsersToLoad;
+                        else fullUsers = loadUserInfos(fullUsersToLoad);
                     }
                 }
                 getMessagesController().processLoadedDialogs(dialogs, encryptedChats, fullUsers, folderId, offset, count, 1, false, false, true);
-                if (loadDraftsPeersAndFolders && folderId == 0 && offset == 0) {
+                if (firstHome) {
+                    // Chat rows use basic users. Keep optional premium profiles off the first read.
+                    final HashSet<Long> ids = deferredProfiles;
+                    if (ids != null) {
+                        storageQueue.postRunnable(() -> {
+                            if (database == null || ownerId != getUserConfig().getClientUserId()) return;
+                            ArrayList<TLRPC.UserFull> profiles = loadUserInfos(ids);
+                            AndroidUtilities.runOnUIThread(() -> getMessagesController().applyDeferredHomeProfiles(ownerId, profiles));
+                        }, 120);
+                    }
                     HashSet<Long> alreadyLoaded = new HashSet<>(dialogs.dialogs.size() * 2);
                     for (int i = 0; i < dialogs.dialogs.size(); i++) {
                         alreadyLoaded.add(dialogs.dialogs.get(i).id);

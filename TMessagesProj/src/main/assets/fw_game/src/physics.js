@@ -405,7 +405,7 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
   const footXLeft = body.x - w * 0.28;
   const footXRight = body.x + w * 0.28;
   const bottom = body.y + hh;
-  const snappedSlopes = [];
+  let snappedSlopes;
 
   for (let i = 0; i < world.slopes.length; i++) {
     const sl = world.slopes[i];
@@ -428,14 +428,14 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
       body.y = surfY - hh;
       body.vy = 0;
       grounded = true;
-      snappedSlopes.push(sl);
+      (snappedSlopes ??= []).push(sl);
     }
   }
 
   // 4. Full SAT solid collision against ALL slopes (ceilings, overhangs, undersides, vertical backs)
   for (let i = 0; i < world.slopes.length; i++) {
     const sl = world.slopes[i];
-    if (snappedSlopes.includes(sl)) continue;
+    if (snappedSlopes?.includes(sl)) continue;
     const hit = satBoxVsTriangle(body.x, body.y, hw, hh, sl);
     if (!hit) continue;
 
@@ -540,6 +540,7 @@ export function stepLocalPlayer(world, role, input, dt, events) {
       const pushingRight = targetDir > 0 && m.x > p.x;
       const pushingLeft = targetDir < 0 && m.x < p.x;
       if (pushingRight || pushingLeft) {
+        events.onPush?.(m.id);
         m.vx = targetDir * (m.k === "ball" ? 4.4 : 2.9);
       }
     }
@@ -596,7 +597,15 @@ export function stepLocalPlayer(world, role, input, dt, events) {
 
 export function stepMovables(world, dt) {
   const solids = world.terrainSolids;
+  if (!world.movables.length) return;
+  const shifting = world.doors.some(d => d.dx || d.dy);
   for (const m of world.movables) {
+    // Only terrain and doors support these bodies. Network corrections, a push,
+    // or a moving lift invalidate the previous resting contact immediately.
+    if (!shifting && m.onGround && m.vx === 0 && m.vy === 0 &&
+        m.restX === m.x && m.restY === m.y) continue;
+    const atRest = !shifting && m.vx === 0 && m.vy === 0;
+    const prevY = m.y;
     m.vy = Math.min(MAX_FALL, m.vy + GRAVITY * dt);
     const prevX = m.x;
     moveAndCollideBody(m, m.size, m.size, world, dt, solids, false);
@@ -607,6 +616,8 @@ export function stepMovables(world, dt) {
       m.vx *= Math.pow(0.0001, dt);
     }
     if (Math.abs(m.vx) < 0.03) m.vx = 0;
+    m.restX = atRest && m.x === prevX && m.y === prevY ? m.x : NaN;
+    m.restY = m.y;
   }
 }
 

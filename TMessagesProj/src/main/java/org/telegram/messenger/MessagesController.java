@@ -10661,10 +10661,18 @@ public class MessagesController extends BaseController implements NotificationCe
 
     // Read enough rows for the viewport, plus pinned/archive rows and a scroll buffer.
     public void loadInitialDialogs() {
-        int rowHeight = Math.max(1, AndroidUtilities.dp(70));
-        int rows = (AndroidUtilities.displaySize.y + rowHeight - 1) / rowHeight;
-        int firstPage = Math.max(16, Math.min(30, rows + 5));
+        int firstPage = LagramHomeLoad.firstPageSize(AndroidUtilities.displaySize.y, AndroidUtilities.dp(70));
         loadDialogs(0, 0, firstPage, !isDialogsEndReached(0));
+    }
+
+    void applyDeferredHomeProfiles(long ownerId, ArrayList<TLRPC.UserFull> profiles) {
+        if (ownerId == 0 || ownerId != getUserConfig().getClientUserId()) return;
+        for (TLRPC.UserFull profile : profiles) {
+            if (profile != null && fullUsers.get(profile.id) == null && dialogs_dict.get(profile.id) != null) {
+                fullUsers.put(profile.id, profile);
+                getTranslateController().updateDialogFull(profile.id);
+            }
+        }
     }
 
     private void scheduleHomePrefetch(int firstPage) {
@@ -12037,9 +12045,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (loadType != DIALOGS_LOAD_TYPE_CHANNEL && loadType != DIALOGS_LOAD_TYPE_UNKNOWN && loadType != DIALOGS_LOAD_TYPE_FILTER_CACHE) {
                     if (!migrate) {
                         dialogsEndReached.put(folderId, (dialogsRes.dialogs.size() == 0 || dialogsRes.dialogs.size() != count) && loadType == 0);
-                        if (archivedDialogsCount > 0 && archivedDialogsCount < 20 && folderId == 0) {
+                        if (folderId == 0 && LagramHomeLoad.archiveExhausted(fromCache, count, archivedDialogsCount)) {
                             dialogsEndReached.put(1, true);
-                            long[] dialogsLoadOffsetArchived = getUserConfig().getDialogLoadOffsets(folderId);
+                            long[] dialogsLoadOffsetArchived = getUserConfig().getDialogLoadOffsets(1);
                             if (dialogsLoadOffsetArchived[UserConfig.i_dialogsLoadOffsetId] == Integer.MAX_VALUE) {
                                 serverDialogsEndReached.put(1, true);
                             }

@@ -289,11 +289,13 @@ function loadLevel(levelNum, serverState = null) {
   state.world = createWorld(lv);
   state.completedSent = false;
   state.retryCompletionAt = 0;
+  state.nextAllowedAt = 0;
   state.remoteTarget = null;
   state.lastRemoteSeq = -1;
   state.lastSentX = state.lastSentY = NaN;
   state.movableTargets.clear();
   state.movingMovables.clear();
+  state.lastObjectSync = -Infinity;
   state.lastActivityAt = performance.now();
   controls.reset();
   if (serverState) {
@@ -507,6 +509,7 @@ const net = new GameNetClient(ctx, {
         state.swapPending = false;
         state.pendingSwapFrom = null;
         state.lastRemoteSeq = -1;
+        state.movableTargets.clear();
         state.lastSentX = NaN;
         state.remoteTarget = null;
         if (sameActiveAttempt) {
@@ -530,6 +533,7 @@ const net = new GameNetClient(ctx, {
       }
       case "partner_status": {
         state.partnerOnline = Boolean(msg.online);
+        state.movableTargets.clear();
         state.remoteTarget = null;
         state.lastSentX = NaN;
         const peer = state.world?.players[state.myRole === "fire" ? "water" : "fire"];
@@ -672,6 +676,8 @@ const net = new GameNetClient(ctx, {
         // packet for reconciliation when a previously moving object settles.
         if (Math.abs(body.x - msg.x) > .015 || Math.abs(body.y - msg.y) > .015 ||
             Math.abs(msg.vx) > .05 || Math.abs(msg.vy) > .05) markActive();
+        // Receiving authority for this body cancels any outstanding local stop.
+        state.movingMovables.delete(msg.id);
         state.movableTargets.set(msg.id, {
           x: msg.x,
           y: msg.y,
@@ -899,7 +905,11 @@ $("btn-next-level").addEventListener("click", () => {
   const clamped = nextLv > state.levels.length ? 1 : nextLv;
   if (elOverlayVictory.classList.contains("hidden")) return;
   if (state.serverConnected) {
-    net.send({ type: "select_level", level: clamped, attemptId: state.lastAttemptId });
+    const now = performance.now();
+    if (now < state.nextAllowedAt) return;
+    if (net.send({ type: "select_level", level: clamped, attemptId: state.lastAttemptId })) {
+      state.nextAllowedAt = now + Math.max(1000, 3 * state.rttMs);
+    }
   } else {
     showToast("Esperando reconexión…");
   }
@@ -1121,6 +1131,9 @@ window.addEventListener("pagehide", () => {
 });
 
 const physicsEvents = {
+  onPush(id) {
+    state.movableTargets.delete(id);
+  },
   onJump(p) {
     sfx.jump(p.role);
     renderer.spawnBurst(p.x, p.y + p.h * 0.45, "#e2e8f0", 5, 2.1);
@@ -1318,9 +1331,17 @@ function advanceFrame(now) {
       const due = elapsed >= 49.5;
       const moved = state.lastSentX !== Math.round(me.x * 100) ||
                     state.lastSentY !== Math.round(me.y * 100);
-      if ((edgeChanged && elapsed >= 12) || (due && (moved || elapsed >= 900))) {
+      // Don't queue outdated motion behind a congested link. Keep edges and game events.
+      const writable = (net.ws?.bufferedAmount || 0) < 2048;
+      if ((edgeChanged && elapsed >= 12) || (writable && due && (moved || elapsed >= 900))) {
         sendPlayerState(me, now);
+      }
+      // Bodies continue travelling after their player stops. Sample independently and
+      // avoid echoing corrections back to the peer that currently owns the body.
+      if (writable && w.movables.length && now - state.lastObjectSync >= 49.5) {
+        state.lastObjectSync = now;
         for (const m of w.movables) {
+          if (state.movableTargets.has(m.id)) continue;
           const moving = Math.abs(m.vx) > 0.05 || Math.abs(m.vy) > 0.05;
           if (moving) {
             state.movingMovables.add(m.id);

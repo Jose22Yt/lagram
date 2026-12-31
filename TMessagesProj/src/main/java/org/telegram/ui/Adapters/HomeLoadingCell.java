@@ -21,6 +21,7 @@ import org.telegram.ui.Components.LayoutHelper;
 final class HomeLoadingCell extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextView status;
+    private int rows;
 
     HomeLoadingCell(Context context) {
         super(context);
@@ -34,8 +35,9 @@ final class HomeLoadingCell extends FrameLayout {
 
     void bind(MessagesController controller) {
         boolean retry = controller.didHomeLoadFail();
-        status.setText(getString(retry ? R.string.Retry : R.string.Loading));
-        status.setTextColor(Theme.getColor(retry ? Theme.key_windowBackgroundWhiteBlueText : Theme.key_windowBackgroundWhiteBlackText));
+        status.setVisibility(retry ? VISIBLE : GONE);
+        status.setText(retry ? getString(R.string.Retry) : null);
+        status.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
         status.setOnClickListener(retry ? v -> controller.retryHomeLoad() : null);
         status.setClickable(retry);
         invalidate();
@@ -43,7 +45,11 @@ final class HomeLoadingCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int width, int height) {
-        super.onMeasure(width, MeasureSpec.makeMeasureSpec(dp(56 + 6 * 70), MeasureSpec.EXACTLY));
+        int viewport = getParent() instanceof android.view.View ? ((android.view.View) getParent()).getHeight() : 0;
+        if (viewport <= 0) viewport = getResources().getDisplayMetrics().heightPixels;
+        rows = Math.max(1, Math.min(24, (viewport + dp(70) - 1) / dp(70)));
+        int header = status.getVisibility() == VISIBLE ? dp(56) : 0;
+        super.onMeasure(width, MeasureSpec.makeMeasureSpec(header + rows * dp(70), MeasureSpec.EXACTLY));
     }
 
     @Override
@@ -53,14 +59,15 @@ final class HomeLoadingCell extends FrameLayout {
         canvas.save();
         if (LocaleController.isRTL) canvas.scale(-1, 1, width / 2f, 0);
         paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        for (int i = 0; i < 6; i++) {
-            float y = dp(91 + 70 * i);
-            paint.setAlpha(42 - i * 4);
+        int top = status.getVisibility() == VISIBLE ? dp(56) : 0;
+        for (int i = 0; i < rows; i++) {
+            float y = top + dp(35) + i * dp(70);
+            paint.setAlpha(Math.max(25, 46 - i * 2));
             canvas.drawCircle(dp(38), y, dp(25), paint);
             float space = width - dp(94);
             canvas.drawRoundRect(dp(76), y - dp(15), dp(76) + space * (i % 2 == 0 ? .43f : .56f),
                     y - dp(4), dp(6), dp(6), paint);
-            paint.setAlpha(30 - i * 4);
+            paint.setAlpha(Math.max(19, 34 - i * 2));
             canvas.drawRoundRect(dp(76), y + dp(6), dp(76) + space * (i % 3 == 0 ? .92f : .7f),
                     y + dp(15), dp(5), dp(5), paint);
         }

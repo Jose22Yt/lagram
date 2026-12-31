@@ -45,11 +45,11 @@ export class GameNetClient {
     try {
       const ws = new WebSocket(this._buildWsUrl());
       this.ws = ws;
+      this._watchJoin(ws);
 
       ws.addEventListener("open", () => {
         if (this.ws !== ws) return;
-        this.connected = true;
-        this.retryMs = 800;
+
         this.lastPongAt = performance.now();
         this.send({
           type: "hello",
@@ -94,7 +94,13 @@ export class GameNetClient {
           }
           return;
         }
-        if (msg.type === "welcome") this.handlers.onConnectionChange?.(true);
+        if (msg.type === "welcome") {
+          clearTimeout(this.joinTimer);
+          this.joinTimer = null;
+          this.connected = true;
+          this.retryMs = 800;
+          this.handlers.onConnectionChange?.(true);
+        }
         this.handlers.onMessage?.(msg);
       });
 
@@ -115,8 +121,21 @@ export class GameNetClient {
     }
   }
 
+  // A transport can stay CONNECTING indefinitely or answer pings without joining a room.
+  _watchJoin(ws) {
+    clearTimeout(this.joinTimer);
+    this.joinTimer = setTimeout(() => {
+      if (this.ws !== ws || this.connected || this.paused || this.disposed) return;
+      this._handleDrop(ws);
+      try { ws.close(4000, "Room join timeout"); } catch {}
+    }, 8000);
+  }
+
   _handleDrop(originWs) {
     if (originWs && this.ws && originWs !== this.ws) return;
+    clearTimeout(this.joinTimer);
+    this.joinTimer = null;
+
     if (this.ws) {
       this.ws = null;
     }
@@ -181,6 +200,7 @@ export class GameNetClient {
     clearTimeout(this.resumeCheckTimer);
     this.resumeCheckTimer = null;
     this.paused = false;
+    if (this.ws && !this.connected) this._watchJoin(this.ws);
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       const ws = this.ws;
       this._startPingLoop(ws);
@@ -225,6 +245,8 @@ export class GameNetClient {
   }
 
   _clearTimers() {
+    clearTimeout(this.joinTimer);
+    this.joinTimer = null;
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;

@@ -4,6 +4,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LagramHomeLoadTest {
+    @Test public void firstReadCoversViewportAndKeepsBoundedBuffer() {
+        assertEquals(12, LagramHomeLoad.firstPageSize(0, 0));
+        assertEquals(16, LagramHomeLoad.firstPageSize(2399, 210));
+        assertEquals(30, LagramHomeLoad.firstPageSize(3200, 70));
+    }
+
+    @Test public void fullArchiveSampleMustNotEndPagination() {
+        assertFalse(LagramHomeLoad.archiveExhausted(true, 16, 4));
+        assertTrue(LagramHomeLoad.archiveExhausted(true, 16, 3));
+        assertTrue(LagramHomeLoad.archiveExhausted(false, 16, 4));
+        assertFalse(LagramHomeLoad.archiveExhausted(false, 16, 20));
+    }
+
     @Test public void missingCacheWithPersistedHistoryStartsFromHead() {
         assertTrue(LagramHomeLoad.shouldRestart(0, 0, Integer.MAX_VALUE, 42, true));
         assertTrue(LagramHomeLoad.shouldRestart(0, 0, 853, 0, true));

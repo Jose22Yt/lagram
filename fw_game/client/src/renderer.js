@@ -628,6 +628,7 @@ export class GameRenderer {
     ctx.scale(scale, scale);
 
     // Lightweight floating dust motes
+    ctx.fillStyle = "#fff4d6";
     for (let i = 0; i < this.motes.length; i++) {
       const m = this.motes[i];
       m.y += m.vy * dt;
@@ -635,9 +636,11 @@ export class GameRenderer {
         m.y = world.h;
         m.x = Math.random() * world.w;
       }
-      ctx.fillStyle = `rgba(255,244,214,${m.a})`;
+      ctx.globalAlpha = m.a;
       ctx.fillRect(m.x, m.y, m.s, m.s);
     }
+
+    ctx.globalAlpha = 1;
 
     // Door rails
     for (let i = 0; i < world.doors.length; i++) {
