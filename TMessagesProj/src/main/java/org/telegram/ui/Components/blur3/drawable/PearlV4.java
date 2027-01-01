@@ -77,6 +77,12 @@ public final class PearlV4 {
 
     private void drawConcaveChip(Canvas canvas, RectF body, boolean night, float opacity,
                                    float customRadius, boolean active, boolean useAccent) {
+        drawConcaveChip(canvas, body, night, opacity, customRadius, active, useAccent, null, 0, 0);
+    }
+
+    void drawConcaveChip(Canvas canvas, RectF body, boolean night, float opacity,
+                         float customRadius, boolean active, boolean useAccent,
+                         org.telegram.utils.glass.source.GlassSource source, float dx, float dy) {
         if (canvas == null || body == null || body.isEmpty() || opacity <= 0.005f) return;
         int width = Math.max(1, Math.round(body.width()));
         int height = Math.max(1, Math.round(body.height()));
@@ -86,7 +92,7 @@ public final class PearlV4 {
         int wKey = Math.min(0xFFF, width);
         int hKey = Math.min(0xFFF, height);
         int radHalf = Math.min(0x7F, radPx >>> 1);
-        long key = ((long) wKey << 46)
+        long key = (source != null ? 1L << 58 : 0L) | ((long) wKey << 46)
                 | ((long) hKey << 34)
                 | ((long) radHalf << 27)
                 | ((long) tintRgb << 3)
@@ -103,8 +109,13 @@ public final class PearlV4 {
         int save = canvas.save();
         canvas.translate(body.left, body.top);
         canvas.scale(body.width() / width, body.height() / height);
-        chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night,
-                Math.min(255, Math.round(255f * Math.max(0f, Math.min(1f, opacity)))), active, useAccent);
+        int alpha = Math.min(255, Math.round(255f * opacity));
+        if (source != null) {
+            chip.drawFrosted(canvas, localBounds, AndroidUtilities.density, night, alpha,
+                    source, dx + body.left, dy + body.top, active, useAccent);
+        } else {
+            chip.drawMatte(canvas, localBounds, AndroidUtilities.density, night, alpha, active, useAccent);
+        }
         canvas.restoreToCount(save);
         if (missing && chip.textureBytes() > 0) chips.put(key, chip);
     }

@@ -1030,6 +1030,21 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     // Only accept a shared filtered capture. Raw wallpaper/bitmap sources may expose text.
+    public long pillBackdropVersion() {
+        if (!hasFrostedCapture()) return -1L;
+        GlassSourceRenderNode node = (GlassSourceRenderNode) unwrap(frostedSource);
+        return node.isReusableNoiseSuppressorSource() ? node.getNoiseSuppressorReuseVersion()
+                : node.getReusableStructureVersion();
+    }
+
+    public boolean drawFrostedPill(Canvas canvas, RectF body, boolean night, float opacity,
+                                   float radius, boolean selected, float x, float y) {
+        if (!canvas.isHardwareAccelerated() || !hasFrostedCapture()) return false;
+        PearlV4.SHARED.drawConcaveChip(canvas, body, night, opacity, radius, selected, selected,
+                frostedSource, getSourceOffsetX() + x, getSourceOffsetY() + y);
+        return true;
+    }
+
     private boolean hasFrostedCapture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !getGlassSettings().isBlurEnabled) return false;
         GlassSource capture = unwrap(frostedSource);

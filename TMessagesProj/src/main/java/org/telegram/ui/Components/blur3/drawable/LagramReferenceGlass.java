@@ -96,7 +96,14 @@ public final class LagramReferenceGlass {
     void drawFrosted(Canvas canvas, Rect box, float density, boolean night, int alpha,
                      org.telegram.utils.glass.source.GlassSource source, float dx, float dy) {
         if (box.isEmpty() || alpha <= 0) return;
-        prepare(box, density, night, 0, false, true);
+        drawFrosted(canvas, box, density, night, alpha, source, dx, dy, false, false);
+    }
+
+    void drawFrosted(Canvas canvas, Rect box, float density, boolean night, int alpha,
+                     org.telegram.utils.glass.source.GlassSource source, float dx, float dy,
+                     boolean active, boolean useAccent) {
+        if (box.isEmpty() || alpha <= 0) return;
+        prepare(box, density, night, useAccent ? resolveThemeAccentColor(night) : 0, active, true);
         int save = canvas.save();
         canvas.translate(box.left, box.top);
         if (alpha < 255) canvas.saveLayerAlpha(rect, alpha);
@@ -141,7 +148,7 @@ public final class LagramReferenceGlass {
             r = Color.red(tint) * shade;
             g = Color.green(tint) * shade;
             b = Color.blue(tint) * shade;
-            opacity = 1;
+            opacity = frost ? .86 : 1;
         } else if (night) {
             double rim = z <= 22 ? gaussian(z / 1.8) : 0;
             double inner = z <= 22 ? gaussian(z / 9) : 0;
@@ -206,12 +213,13 @@ public final class LagramReferenceGlass {
 
         double r = night ? 40 : 237, g = night ? 40 : 241, b = night ? 41 : 247;
         double opacity = 1;
-        if (frost) {
+        if (frost && tint == 0) {
             r = night ? 53 : 247;
             g = night ? 53 : 249;
             b = night ? 55 : 253;
             opacity = night ? .65 : .68;
         } else if (tint != 0) {
+            opacity = frost ? .86 : 1;
             double gain = night ? .78 : .86;
             r = Color.red(tint) * gain;
             g = Color.green(tint) * gain;

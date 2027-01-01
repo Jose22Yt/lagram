@@ -812,12 +812,21 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     }
                     grad = cachedSelectorGrad;
                 }
-                GlassTabView.drawLagramSelectionPill(
-                        canvas, customSelectorRect, r, 1f,
-                        effectiveStyle, lagramPillGlass, lagramPillAccentTint,
-                        accent, neutralText, isDark,
-                        selectorPaint, customSelectorStrokePaint, grad
-                );
+                boolean frosted = LagramConfig.isPearlV4DefaultStyle()
+                        && !org.telegram.ui.Components.glass.LagramBottomBarStyle.isCustomDockActive()
+                        && (effectiveStyle == LagramConfig.MAIN_TABS_PILL_GLASS
+                            || effectiveStyle == LagramConfig.MAIN_TABS_PILL_M3_EXPRESSIVE)
+                        && getBackground() instanceof BlurredBackgroundDrawable
+                        && ((BlurredBackgroundDrawable) getBackground()).drawFrostedPill(
+                            canvas, customSelectorRect, isDark, 1f, r, true, 0, 0);
+                if (!frosted) {
+                    GlassTabView.drawLagramSelectionPill(
+                            canvas, customSelectorRect, r, 1f,
+                            effectiveStyle, lagramPillGlass, lagramPillAccentTint,
+                            accent, neutralText, isDark,
+                            selectorPaint, customSelectorStrokePaint, grad
+                    );
+                }
             } else {
                 canvas.drawRoundRect(customSelectorRect, r, r, selectorPaint);
             }

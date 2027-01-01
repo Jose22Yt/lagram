@@ -54,9 +54,12 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     private boolean frostedCanvas;
 
     @RequiresApi(api = Build.VERSION_CODES.S)
+    private boolean frostedComposite;
+
     public boolean hasFrostedBackdrop() {
         if (glassCaptureSourceCanvas != null) return frostedCanvas;
-        return scrollableNoiseSuppressor != null && !scrollableNoiseSuppressor.isLiquidGlassEnabled
+        if (scrollableNoiseSuppressor == null) return frostedComposite && renderNode.hasDisplayList();
+        return !scrollableNoiseSuppressor.isLiquidGlassEnabled
                 && (scrollableNoiseSuppressorIndex == DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS
                     || scrollableNoiseSuppressorIndex == DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
     }
@@ -74,7 +77,13 @@ public final class GlassSourceRenderNode implements GlassSource, BlurredBackgrou
     }
 
     public void setupRenderer(RenderNodeWithHash.Renderer renderer) {
+        setupRenderer(renderer, false);
+    }
+
+    /** A frosted composite may only contain solid fills and already filtered children. */
+    public void setupRenderer(RenderNodeWithHash.Renderer renderer, boolean frostedComposite) {
         if (renderNodeWithHash == null) {
+            this.frostedComposite = frostedComposite;
             renderNodeWithHash = new RenderNodeWithHash(renderNode, renderer);
         }
     }

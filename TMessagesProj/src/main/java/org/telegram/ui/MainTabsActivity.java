@@ -246,7 +246,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     if (fragment instanceof TabFragmentDelegate) {
                         TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
                         final GlassSourceRenderNode pageSource = frosted ? delegate.getFrostedGlassSource() : delegate.getGlassSource();
-                        if (pageSource != null) {
+                        if (pageSource != null && (!frosted || pageSource.hasFrostedBackdrop())) {
                             hash.addF(fragmentPosition.left);
                             hash.addF(fragmentPosition.top);
                             hash.add(fragment.getClassGuid());
@@ -287,20 +287,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     if (fragment instanceof TabFragmentDelegate) {
                         TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
                         final GlassSourceRenderNode pageSource = frosted ? delegate.getFrostedGlassSource() : delegate.getGlassSource();
-                        if (pageSource != null) {
+                        if (pageSource != null && (!frosted || pageSource.hasFrostedBackdrop())) {
                             canvas.save();
                             canvas.translate(fragmentPosition.left, fragmentPosition.top);
-                            if (!frosted && org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
-                                pageSource.drawReference(canvas, 0, 0, width, height);
-                            } else {
-                                pageSource.draw(canvas, 0, 0, width, height);
-                            }
+                            pageSource.draw(canvas, 0, 0, width, height);
                             canvas.restore();
                         }
                     }
                 }
             }
-        });
+        }, frosted);
         return source;
     }
 
@@ -2108,8 +2104,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (!settings.isBlurEnabled) {
             return null;
         }
-        // The fixed renderer blurs the raw node itself, even when refraction is disabled.
-        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return iBlur3SourceTabGlass;
+        // Match the capture consumed by the concave panel and search button.
+        if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) return iBlur3SourceTabFrosted;
         return settings.isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33 ? iBlur3SourceTabGlass : iBlur3SourceTabFrosted;
     }
 

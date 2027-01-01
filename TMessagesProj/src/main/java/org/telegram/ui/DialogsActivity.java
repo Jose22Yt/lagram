@@ -14687,7 +14687,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private Runnable lagramBootBlurUnlockRunnable;
-    private boolean lagramBootPendingPositions;
+    private boolean lagramBootPendingPositions = true;
+    private final RectF blurControlBounds = new RectF();
+
+    private void includeBlurControl(RectF region, View control) {
+        if (control == null || control.getVisibility() != View.VISIBLE
+                || !ViewPositionWatcher.computeRectInParent(control, fragmentView, blurControlBounds)
+                || blurControlBounds.isEmpty()) return;
+        // Include three sigma of neighbouring content, even while the header is collapsing.
+        final int pad = dp(16);
+        blurControlBounds.inset(-pad, -pad);
+        if (blurControlBounds.intersect(0, 0, fragmentView.getWidth(), fragmentView.getHeight())) {
+            region.union(blurControlBounds);
+        }
+    }
+
 
     private void invalidateBlurCaptures(int flags) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null
@@ -14716,6 +14730,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            lagramBootPendingPositions = true;
+            if (filterTabsView != null) filterTabsView.onPillCaptureChanged();
             if (parentGlassOnCaptured != null && BitwiseUtils.hasFlag(flags,
                     GlassEngine.FLAG_INVALIDATED_OTHER
                     | GlassEngine.FLAG_INVALIDATED_LITE_MODE
@@ -14725,7 +14741,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || lagramBootPendingPositions) {
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS | GlassEngine.FLAG_INVALIDATED_LITE_MODE | GlassEngine.FLAG_INVALIDATED_THEMED) || lagramBootPendingPositions) {
             lagramBootPendingPositions = false;
             final int additionalList = dp(48);
             final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
@@ -14759,9 +14775,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 hasBottomBlur = true;
             }
 
+            if (org.telegram.messenger.LagramConfig.isPearlV4DefaultStyle()) {
+                includeBlurControl(iBlur3PositionActionBar, fragmentSearchField);
+                includeBlurControl(iBlur3PositionActionBar, filterTabsView);
+                includeBlurControl(iBlur3PositionActionBar, searchTabsAndFiltersLayout);
+                includeBlurControl(iBlur3PositionActionBar, optionsItem);
+                if (!hasBottomBlur) iBlur3PositionMainTabs.setEmpty();
+                includeBlurControl(iBlur3PositionMainTabs, floatingButton3);
+                includeBlurControl(iBlur3PositionMainTabs, floatingButtonStories);
+                hasBottomBlur = !iBlur3PositionMainTabs.isEmpty();
+                if (hasBottomBlur && RectF.intersects(iBlur3PositionActionBar, iBlur3PositionMainTabs)) {
+                    iBlur3PositionActionBar.union(iBlur3PositionMainTabs);
+                    hasBottomBlur = false;
+                }
+            }
             scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
         }
         final boolean updated = scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        if (filterTabsView != null) filterTabsView.onPillCaptureChanged();
         if (parentGlassOnCaptured != null && (updated || BitwiseUtils.hasFlag(flags,
                 GlassEngine.FLAG_INVALIDATED_POSITIONS
                 | GlassEngine.FLAG_INVALIDATED_OTHER

@@ -29,6 +29,55 @@ public class LagramFrostTest {
         }
     }
 
+    @Test public void onlyRecordedFrostedCompositesCanBackTheDock() {
+        for (boolean filtered : new boolean[]{true, false}) {
+            GlassSourceRenderNode node = new GlassSourceRenderNode(null);
+            node.setupRenderer(canvas -> canvas.drawColor(Color.BLUE), filtered);
+            node.setSize(128, 48);
+            assertFalse(node.hasFrostedBackdrop());
+            node.updateDisplayListIfNeeded();
+            assertEquals(filtered, node.hasFrostedBackdrop());
+        }
+    }
+
+    @org.robolectric.annotation.Implements(value = org.telegram.messenger.AndroidUtilities.class, isInAndroidSdk = false)
+    public static class Display {
+        @org.robolectric.annotation.Implementation protected static void __staticInitializer__() {}
+    }
+
+    @org.robolectric.annotation.Implements(value = org.telegram.ui.ActionBar.Theme.class, isInAndroidSdk = false)
+    public static class Palette {
+        @org.robolectric.annotation.Implementation protected static void __staticInitializer__() {}
+    }
+
+    @Config(shadows = {Display.class, Palette.class})
+    @Test public void folderCaptureUsesItsOwnPositionAndKeepsTheBevelClipped() {
+        org.telegram.messenger.AndroidUtilities.density = 1;
+        for (boolean night : new boolean[]{true, false}) {
+            for (boolean selected : new boolean[]{true, false}) {
+                Bitmap bitmap = Bitmap.createBitmap(150, 60, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bitmap);
+                android.graphics.RectF body = new android.graphics.RectF(10, 8, 130, 48);
+                PearlV4.SHARED.drawConcaveChip(canvas, body, night, 1, 0, selected, selected,
+                        (c, l, t, r, b) -> {
+                            assertEquals(30, l, .001f);
+                            assertEquals(108, t, .001f);
+                            assertEquals(150, r, .001f);
+                            assertEquals(148, b, .001f);
+                            c.drawColor(Color.RED);
+                        }, 20, 100);
+                assertEquals(0, bitmap.getPixel(10, 8));
+                int red = bitmap.getPixel(70, 28);
+                assertEquals(255, Color.alpha(red));
+                bitmap.eraseColor(Color.TRANSPARENT);
+                PearlV4.SHARED.drawConcaveChip(canvas, body, night, 1, 0, selected, selected,
+                        (c, l, t, r, b) -> c.drawColor(Color.BLUE), 20, 100);
+                assertTrue(Color.red(red) > Color.red(bitmap.getPixel(70, 28)));
+                assertTrue(Color.blue(red) < Color.blue(bitmap.getPixel(70, 28)));
+            }
+        }
+    }
+
     @Test public void unfilteredNodesAreNotBackdrops() {
         GlassSourceRenderNode node = new GlassSourceRenderNode(null);
         assertFalse(node.hasFrostedBackdrop());

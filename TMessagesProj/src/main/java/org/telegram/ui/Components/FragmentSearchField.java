@@ -247,11 +247,18 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         canvas.restore();
     }
 
+    @Override
+    protected boolean verifyDrawable(Drawable who) {
+        return who == blurredBackgroundDrawable || super.verifyDrawable(who);
+    }
+
     public void setupBlurredBackground(BlurredBackgroundDrawable drawable) {
         if (drawable == null) {
             return;
         }
+        if (blurredBackgroundDrawable != null) blurredBackgroundDrawable.setCallback(null);
         blurredBackgroundDrawable = drawable;
+        drawable.setCallback(this);
         drawable.setGlassLabRole(org.telegram.ui.Components.blur3.drawable.PearlV4.FIELD, resourcesProvider);
         drawable.setRadius(dp(20));
         drawable.setPadding(dp(4));
