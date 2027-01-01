@@ -329,7 +329,6 @@ public final class LagramCrashReporter {
             sb.append("Perfil V2: enabled=").append(LagramConfig.profileV2Enabled)
                     .append(", circularBtns=").append(LagramConfig.profileCircularButtons)
                     .append(", rimStyle=").append(LagramConfig.profileRimStyle)
-                    .append(", giftBubbles=").append(LagramConfig.profileFloatingGiftBubbles)
                     .append('\n');
             sb.append("Rendimiento: perfClass=").append(SharedConfig.getDevicePerformanceClass())
                     .append(", forcePerf=").append(LagramConfig.forcePerformanceClass)

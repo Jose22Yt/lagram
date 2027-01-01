@@ -3623,32 +3623,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     drawSectionBackground,
                     sectionTopPadding,
                     bitmapSectionsDrawBackground,
-                    bitmapSectionsDrawingMode,
-                    ownSectionsBackground
+                    bitmapSectionsDrawingMode
             );
             addItemDecoration(bitmapSectionsItemDecoration);
         } else {
             sectionsItemDecoration = new ListSectionsDecoration(this, isSectionView, sectionPadding, sectionTopPadding);
             addItemDecoration(sectionsItemDecoration);
         }
-    }
-
-    private boolean ownSectionsBackground;
-
-    /**
-     * The cards of the sections drawn by drawer, with their own rounded corners (canvas, rect, top radius, bottom radius,
-     * alpha): for a background that is not one colour, where the corners can't be cut out of the background colour.
-     * Null: the default white cards. After {@link #setSections}.
-     */
-    public void setSectionsBackgroundDrawer(@Nullable Utilities.Callback5<Canvas, RectF, Float, Float, Float> drawer) {
-        if (isSectionView == null) {
-            return;
-        }
-        ownSectionsBackground = drawer != null;
-        drawSectionBackground = drawer != null ? drawer : this::drawBackgroundRect;
-        installSectionsDecoration();
-        invalidateItemDecorations();
-        invalidate();
     }
 
     public void setSections() {
@@ -3735,7 +3716,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             roundRadius, roundRadius
         };
         this.drawSectionBackground = drawSectionBackground;
-        this.ownSectionsBackground = false;
         installSectionsDecoration();
 //        if (getItemAnimator() != null) {
 //            getItemAnimator().listenToAnimationUpdates(this::invalidate);
@@ -4210,6 +4190,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             next = isSectionNeighbour(nextChild, false);
         }
 
+        final boolean ownSectionsBackground = drawSectionBackground != null;
         final RectF rect = new RectF();
         rect.set(
             child.getX(),

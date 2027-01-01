@@ -1572,13 +1572,6 @@
     <string name="LagramProfileRimBright">Brillante</string>
     <string name="LagramProfileRimOff">Desactivado</string>
     <string name="LagramProfileSecGiftsMusic">Burbujas de regalos y música</string>
-    <string name="LagramProfileGiftBubbles">Burbujas 3D de regalos</string>
-    <string name="LagramProfileGiftBubblesSub">Esferas translúcidas alrededor del avatar para regalos fijados</string>
-    <string name="LagramProfileGiftDrag">Arrastre y rebote interactivo</string>
-    <string name="LagramProfileGiftDragSub">Tira y suelta cada burbuja de regalo con física elástica</string>
-    <string name="LagramProfileGiftSize">Tamaño de burbujas</string>
-    <string name="LagramProfileGiftOrbitRadius">Radio de órbita</string>
-    <string name="LagramProfileGiftOrbitSpeed">Velocidad de órbita</string>
     <string name="LagramProfileMusicSync">Reacción a la música</string>
     <string name="LagramProfileMusicSyncSub">Pulso rítmico suave en el avatar y regalos al reproducir audio</string>
     <string name="LagramProfileStateActive">Activo</string>

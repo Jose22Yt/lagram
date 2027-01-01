@@ -125,8 +125,6 @@ Lorg/telegram/ui/Components/blur3/drawable/PearlV4$LiquidGpuRenderer;
 HSPLorg/telegram/ui/Components/blur3/drawable/PearlV4$LiquidGpuRenderer;->**(**)**
 Lorg/telegram/ui/Stars/ProfileGiftsView;
 HSPLorg/telegram/ui/Stars/ProfileGiftsView;->**(**)**
-Lorg/telegram/ui/Stars/LagramProfileGiftBubblesRenderer;
-HSPLorg/telegram/ui/Stars/LagramProfileGiftBubblesRenderer;->**(**)**
 Lorg/telegram/ui/lagram/LagramProfileLayout;
 HSPLorg/telegram/ui/lagram/LagramProfileLayout;->**(**)**
 Lorg/telegram/ui/lagram/LagramProfileBackdropHelper;

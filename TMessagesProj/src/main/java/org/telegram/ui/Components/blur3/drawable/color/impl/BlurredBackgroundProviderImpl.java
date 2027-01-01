@@ -1,4 +1,5 @@
 package org.telegram.ui.Components.blur3.drawable.color.impl;
+import org.telegram.messenger.LiteMode;
 
 import org.telegram.ui.lagram.LagramGraphite;
 
@@ -225,12 +226,13 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     if (!checkBlurEnabled(resourcesProvider)) {
-                        return getNoEffectsSurfaceColor(isDark, false);
+                        return Theme.compactNightLift(ColorUtils.setAlphaComponent(Theme.getColor(isDark ?
+                            Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255), r);
                     }
-                    if (isDark) {
-                        return Theme.multAlpha(0xFF2E2E2E, 0.62f);
-                    }
-                    return Theme.multAlpha(0xFFF1F4F3, 0.72f);
+
+                    final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
+                    final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
+                    return Theme.compactNightLift(Theme.multAlpha(colorBg, alpha), r);
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
                 .setStrokeColorBottom(0, 0)
@@ -246,19 +248,27 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider simpleActionBar(Theme.ResourcesProvider resourcesProvider) {
+        return simpleActionBar(resourcesProvider, Theme.key_windowBackgroundGray, 0x16333333);
+    }
+
+    /** {@link #simpleActionBar} for a screen with a white background: only the shadow separates the glass from it. */
+    public static BlurredBackgroundProvider simpleActionBarOnWhite(Theme.ResourcesProvider resourcesProvider) {
+        return simpleActionBar(resourcesProvider, Theme.key_windowBackgroundWhite, 0x30333333);
+    }
+
+    private static BlurredBackgroundProvider simpleActionBar(Theme.ResourcesProvider resourcesProvider, int backgroundColorKey, int shadowColorLight) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                final org.telegram.utils.glass.GlassSettings gs = org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
-                if (!gs.isBlurEnabled) {
-                    return getNoEffectsSurfaceColor(isDark, false);
-                }
-                return isDark ? Theme.multAlpha(0xFF26282E, 0.72f) : Theme.multAlpha(0xFFF4F6F9, 0.76f);
+                final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.80f;
+                final int colorBg = Theme.getColor(backgroundColorKey, r);
+                final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
+                return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x8CFFFFFF)
-            .setStrokeColorBottom(0, 0)
-            .setShadowColor(0x1C0F172A, 0x52000000)
-            .setShadowLayer(dpf2(8.5f), 0, dpf2(2.8f))
-            .setStrokeWidth(dpf2(1.0f), 0)
+            .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
+            .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
+            .setShadowColor(shadowColorLight, 0)
+            .setShadowLayer(dpf2(24 / 3f), 0, dpf2(7f / 3f))
+            .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
             .build();
     }
 

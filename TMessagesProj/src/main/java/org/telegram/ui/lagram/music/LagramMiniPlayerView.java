@@ -48,6 +48,9 @@ public final class LagramMiniPlayerView extends FrameLayout {
 
     private Listener listener;
     private boolean dark = true;
+    private final LagramCoverBinding artwork;
+    private LagramMusicTrack track;
+    private int themeAccent;
     private int accentColor = 0xFF38BDF8;
     private float progress = 0f;
     private float lastDrawnProgressPx = -1f;
@@ -112,6 +115,9 @@ public final class LagramMiniPlayerView extends FrameLayout {
             if (listener != null) listener.onOpenPlayer();
         });
 
+        artwork = new LagramCoverBinding(coverView, palette -> {
+            if (accentColor != palette.accent) applyAccent(palette.accent);
+        });
         applyTheme(true, accentColor);
     }
 
@@ -120,10 +126,21 @@ public final class LagramMiniPlayerView extends FrameLayout {
     }
 
     public void applyTheme(boolean dark, int accentColor) {
+        boolean changed = this.dark != dark || themeAccent != accentColor;
         this.dark = dark;
+        themeAccent = accentColor;
+        applyAccent(changed || track == null ? LagramMusicColors.readable(themeAccent, dark) : this.accentColor);
+        if (changed && track != null) bindArtwork();
+    }
+
+    private void bindArtwork() {
+        artwork.bind(track, AndroidUtilities.dp(96), AndroidUtilities.dp(10), dark, themeAccent);
+    }
+
+    private void applyAccent(int accentColor) {
         this.accentColor = accentColor;
         boolean pearl = LagramConfig.isPearlV4DefaultStyle();
-        pillBg.setStyle(dark, pearl, accentColor);
+        pillBg.setPlaybackStyle(dark, pearl, accentColor);
         int textColor = pillBg.contentColor(dark ? 0xFFF8FAFC : 0xFF0F172A);
         int subColor = LagramGraphite.enabled() ? LagramGraphite.secondary(dark) : ColorUtils.setAlphaComponent(textColor, 175);
         titleView.setTextColor(textColor);
@@ -138,6 +155,10 @@ public final class LagramMiniPlayerView extends FrameLayout {
 
     public void bindState(LagramPlaybackState state) {
         if (state == null || state.currentTrack == null) {
+            if (track != null) {
+                track = null;
+                artwork.clear();
+            }
             setVisibility(View.GONE);
             return;
         }
@@ -157,11 +178,12 @@ public final class LagramMiniPlayerView extends FrameLayout {
             artistView.setText(artist);
         }
 
-        LagramArtworkPipeline.bindCover(
-                coverView, t, null,
-                AndroidUtilities.dp(96), AndroidUtilities.dp(10),
-                dark, accentColor
-        );
+        if (track == null || !track.key().equals(t.key()) || !TextUtils.equals(track.coverUrl, t.coverUrl)) {
+            track = t;
+            bindArtwork();
+        } else {
+            artwork.refreshEmbedded(t);
+        }
 
         if (!initializedPlayIcon || lastPlaying != state.playing) {
             lastPlaying = state.playing;
@@ -180,7 +202,7 @@ public final class LagramMiniPlayerView extends FrameLayout {
 
     private void updatePlayIcon() {
         initializedPlayIcon = true;
-        int iconColor = dark ? 0xFFF8FAFC : 0xFF0F172A;
+        int iconColor = pillBg.contentColor(accentColor);
         playPauseBtn.setImageDrawable(LagramMusicIcons.create(
                 lastPlaying ? LagramMusicIcons.ICON_PAUSE : LagramMusicIcons.ICON_PLAY,
                 iconColor

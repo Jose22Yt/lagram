@@ -15,8 +15,8 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_feed;
 import org.telegram.ui.Components.TranslateAlert2;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * [NEWS-TRANSLATE] For you's translation (FeedSettings.for_you_translate_to_lang; Premium only), on demand: only posts
+ * [NEWS-TRANSLATE] For you's translation (FeedSettings.for_you_translate_to_lang; Premium, or feed_translations_mode_nopremium), on demand: only posts
  * on screen are translated (check), as a chat does. A post's language is detected on the device (LanguageDetector);
  * posts in another language that the user didn't list under "Don't translate" are gathered for a moment and sent in one
  * batch (feed.translatePosts: posts of any channels, up to 20 and 32000 characters), at once when a batch is full.
@@ -336,10 +336,10 @@ public class NewsTranslator {
             return;
         }
         final Batch batch = new Batch(posts, to);
-        TL_feed.TL_feed_translatePosts req = new TL_feed.TL_feed_translatePosts();
+        TLMethod_feed_translatePosts req = new TLMethod_feed_translatePosts();
         for (TLRPC.Message m : posts) {
             translating.add(cacheKey(m, to));
-            TL_feed.TL_inputFeedPost post = new TL_feed.TL_inputFeedPost();
+            TLGen_InputFeedPost_inputFeedPost post = new TLGen_InputFeedPost_inputFeedPost();
             post.peer = MessagesController.getInstance(account).getInputPeer(MessageObject.getDialogId(m));
             post.msg_id = m.id;
             req.posts.add(post);
@@ -349,7 +349,7 @@ public class NewsTranslator {
         batch.requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             sending.remove(batch);
             if (batch.cancelled) return;
-            ArrayList<TLRPC.TL_textWithEntities> result = response instanceof TLRPC.TL_messages_translateResult ? ((TLRPC.TL_messages_translateResult) response).result : null;
+            ArrayList<TLRPC.TL_textWithEntities> result = response instanceof TLGen_messages_TranslatedText ? ((TLGen_messages_TranslatedText) response).result : null;
             LagramConfig.ensureLoaded();
             final boolean allowFastFallback = LagramConfig.fastChatTranslateEnabled;
             if (error != null) {

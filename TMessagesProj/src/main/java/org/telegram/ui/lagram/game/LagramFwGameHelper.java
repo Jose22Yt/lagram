@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.game;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
@@ -30,8 +32,8 @@ public final class LagramFwGameHelper {
      * Excludes bots, deleted users, Telegram service/support/anonymous/OAuth/reply accounts.
      */
     public static boolean canLaunchInChat(
-            TLRPC.User currentUser,
-            TLRPC.Chat currentChat,
+            TLGen_User currentUser,
+            TLGen_Chat currentChat,
             TLRPC.EncryptedChat encryptedChat
     ) {
         if (currentChat != null || encryptedChat != null || currentUser == null) {
@@ -82,7 +84,7 @@ public final class LagramFwGameHelper {
         return "fw_" + lo + "_" + hi;
     }
 
-    public static String getDisplayName(TLRPC.User user, String fallback) {
+    public static String getDisplayName(TLGen_User user, String fallback) {
         if (user == null) {
             return fallback;
         }

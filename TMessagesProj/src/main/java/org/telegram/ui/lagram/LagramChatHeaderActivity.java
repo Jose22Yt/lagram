@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -251,7 +253,7 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
 
         void bind() {
             if (previewDialogId == 0) {
-                for (TLRPC.Dialog dialog : getMessagesController().getDialogs(0)) {
+                for (TLGen_Dialog dialog : getMessagesController().getDialogs(0)) {
                     if (DialogObject.isUserDialog(dialog.id) || DialogObject.isChatDialog(dialog.id)) {
                         previewDialogId = dialog.id;
                         break;
@@ -271,14 +273,14 @@ public class LagramChatHeaderActivity extends LagramUniversalSettingsFragment im
                     TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(previewDialogId));
                     userId = encryptedChat != null ? encryptedChat.user_id : 0;
                 }
-                TLRPC.User user = getMessagesController().getUser(userId);
+                TLGen_User user = getMessagesController().getUser(userId);
                 if (user != null) {
                     avatar.setUserAvatar(user);
                     avatar.setTitle(UserObject.getUserName(user));
                     avatar.setSubtitle(LocaleController.formatUserStatus(currentAccount, user));
                 }
             } else if (DialogObject.isChatDialog(previewDialogId)) {
-                TLRPC.Chat chat = getMessagesController().getChat(-previewDialogId);
+                TLGen_Chat chat = getMessagesController().getChat(-previewDialogId);
                 if (chat != null) {
                     avatar.setChatAvatar(chat);
                     avatar.setTitle(chat.title);

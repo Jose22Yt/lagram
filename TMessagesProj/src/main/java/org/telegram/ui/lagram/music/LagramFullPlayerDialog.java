@@ -4,7 +4,6 @@ import org.telegram.ui.lagram.LagramGraphite;
 
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -53,7 +52,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Reproductor a pantalla completa nativo de Lagram Music.
- * - Portada con escala elástica play/pause + paleta dinámica + luz ambiental (`LagramAmbientGlowView`).
+ * - Portada con escala elástica play/pause + paleta dinámica + degradado (`LagramAmbientGlowView`).
  * - Cola virtualizada con `RecyclerView` + `DiffUtil` + limpieza en `onViewRecycled` (cero congelamientos).
  * - Letras sincronizadas virtualizadas con `RecyclerView`, cooldown de scroll manual (3.5s) y traducción en streaming.
  * - Barra ondulada (`LagramWavySeekBar`), botón morph (`LagramMorphButton`) y 9 acciones nativas de Telegram.
@@ -80,6 +79,8 @@ public final class LagramFullPlayerDialog extends Dialog
     private FrameLayout stageContainer;
     private FrameLayout coverContainer;
     private BackupImageView bigCoverView;
+    private LagramCoverBinding artwork;
+    private String lastCoverUrl;
 
     private LinearLayout lyricsContainer;
     private TextView lyricsStatusView;
@@ -200,7 +201,7 @@ public final class LagramFullPlayerDialog extends Dialog
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.reloadInterface);
         if (bigCoverView != null) {
             bigCoverView.animate().cancel();
-            LagramArtworkPipeline.clearBinding(bigCoverView);
+            artwork.clear();
         }
         super.dismiss();
     }
@@ -259,6 +260,11 @@ public final class LagramFullPlayerDialog extends Dialog
         // 2a. Vista de portada
         coverContainer = new FrameLayout(ctx);
         bigCoverView = new BackupImageView(ctx);
+        artwork = new LagramCoverBinding(bigCoverView, next -> {
+            if (palette.accent == next.accent && palette.bgTint == next.bgTint && palette.bgBase == next.bgBase) return;
+            palette = next;
+            applyVisualStyle();
+        });
         bigCoverView.setRoundRadius(AndroidUtilities.dp(22));
         bigCoverView.setElevation(AndroidUtilities.dp(12));
         int maxByHeight = Math.max(AndroidUtilities.dp(180), (int) (AndroidUtilities.displaySize.y * 0.36f));
@@ -362,7 +368,7 @@ public final class LagramFullPlayerDialog extends Dialog
             if (currentState.currentTrack != null) {
                 LagramMusicTrack toSave = currentState.currentTrack;
                 if (!toSave.isExternal() && TextUtils.isEmpty(toSave.messageBase64)) {
-                    MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
+                    MessageObject mo = currentPlayingMessageObject();
                     if (mo != null) toSave = LagramMusicEngine.get().trackFromMessageObject(mo, true);
                 }
                 repo.toggleLike(toSave);
@@ -478,19 +484,18 @@ public final class LagramFullPlayerDialog extends Dialog
         int fg = dark ? 0xFFF8FAFC : 0xFF0F172A;
         int fgSub = ColorUtils.setAlphaComponent(fg, 175);
 
-        ambientView.setDark(dark);
-        ambientView.setFallbackAccent(accent);
+        ambientView.setPalette(palette);
 
-        closeSurface.setStyle(dark, pearl, accent);
-        moreSurface.setStyle(dark, pearl, accent);
-        likeSurface.setStyle(dark, pearl, accent);
-        shuffleSurface.setStyle(dark, pearl, accent);
-        prevSurface.setStyle(dark, pearl, accent);
-        nextSurface.setStyle(dark, pearl, accent);
-        repeatSurface.setStyle(dark, pearl, accent);
-        playlistSurface.setStyle(dark, pearl, accent);
-        shareSurface.setStyle(dark, pearl, accent);
-        modePillSurface.setStyle(dark, pearl, accent);
+        closeSurface.setPlaybackStyle(dark, pearl, accent);
+        moreSurface.setPlaybackStyle(dark, pearl, accent);
+        likeSurface.setPlaybackStyle(dark, pearl, accent);
+        shuffleSurface.setPlaybackStyle(dark, pearl, accent);
+        prevSurface.setPlaybackStyle(dark, pearl, accent);
+        nextSurface.setPlaybackStyle(dark, pearl, accent);
+        repeatSurface.setPlaybackStyle(dark, pearl, accent);
+        playlistSurface.setPlaybackStyle(dark, pearl, accent);
+        shareSurface.setPlaybackStyle(dark, pearl, accent);
+        modePillSurface.setPlaybackStyle(dark, pearl, accent);
 
         closeBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_DOWN, closeSurface.contentColor(fg)));
         moreBtn.setImageDrawable(LagramMusicIcons.create(LagramMusicIcons.ICON_MORE, moreSurface.contentColor(fg)));
@@ -625,7 +630,6 @@ public final class LagramFullPlayerDialog extends Dialog
 
         if (!hasRenderedOnce || lastCoverPlaying != state.playing) {
             playPauseBtn.setPlaying(state.playing, hasRenderedOnce);
-            ambientView.setPlaying(state.playing);
             lastCoverPlaying = state.playing;
             float sc = state.playing ? 1f : 0.90f;
             if (hasRenderedOnce) {
@@ -653,19 +657,17 @@ public final class LagramFullPlayerDialog extends Dialog
         updateControlStates();
 
         String trackKey = t.key();
-        if (!trackKey.equals(lastTrackKey)) {
+        if (!trackKey.equals(lastTrackKey) || !TextUtils.equals(t.coverUrl, lastCoverUrl)) {
+            lastCoverUrl = t.coverUrl;
             lastTrackKey = trackKey;
             lastLikedState = null;
             updateLikeButton();
-            LagramArtworkPipeline.bindCover(
-                    bigCoverView, t, null,
-                    AndroidUtilities.dp(320), AndroidUtilities.dp(22),
-                    dark, palette.accent
-            );
-            refreshCoverPaletteAndGlow(trackKey);
+            bindArtwork(t);
             if (currentMode == MODE_LYRICS) {
                 ensureLyricsLoaded();
             }
+        } else {
+            artwork.refreshEmbedded(t);
         }
 
         if (currentMode == MODE_LYRICS && lyricsResult != null && lyricsResult.synced) {
@@ -684,23 +686,9 @@ public final class LagramFullPlayerDialog extends Dialog
         }
     }
 
-    private void refreshCoverPaletteAndGlow(String trackKey) {
-        Bitmap bmp = LagramMusicEngine.get().getCurrentCoverBitmap();
-        if (bmp == null && bigCoverView.getImageReceiver() != null) {
-            bmp = bigCoverView.getImageReceiver().getBitmap();
-        }
-        int fallbackAccent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueButton);
-        if (bmp != null && !bmp.isRecycled()) {
-            ambientView.updateFromBitmap(bmp);
-            LagramArtworkPipeline.extractPaletteAsync(bmp, trackKey, dark, fallbackAccent, p -> {
-                if (!isShowing()) return;
-                palette = p;
-                applyVisualStyle();
-            });
-        } else {
-            palette = LagramArtworkPipeline.fallbackPalette(dark, fallbackAccent);
-            applyVisualStyle();
-        }
+    private void bindArtwork(LagramMusicTrack track) {
+        artwork.bind(track, AndroidUtilities.dp(320), AndroidUtilities.dp(22), dark,
+                Theme.getColor(Theme.key_windowBackgroundWhiteBlueButton));
     }
 
     private void ensureLyricsLoaded() {
@@ -715,7 +703,7 @@ public final class LagramFullPlayerDialog extends Dialog
         lyricsResult = null;
         activeLyricIndex = -1;
         translateCancelFlag.set(true);
-        translateCancelFlag = new AtomicBoolean(false);
+        lyricsTranslateBtn.setText(LocaleController.getString(R.string.TranslateMessage));
         lyricsStatusView.setText(LocaleController.getString(R.string.LagramMusicSearchingLyrics));
         lyricsAdapter.setLines(Collections.emptyList());
 
@@ -744,6 +732,7 @@ public final class LagramFullPlayerDialog extends Dialog
             startLyricsTranslation();
         } else {
             translateCancelFlag.set(true);
+            lyricsTranslateBtn.setText(LocaleController.getString(R.string.TranslateMessage));
             lyricsAdapter.notifyDataSetChanged();
         }
     }
@@ -751,19 +740,20 @@ public final class LagramFullPlayerDialog extends Dialog
     private void startLyricsTranslation() {
         if (lyricsResult == null || lyricsResult.isEmpty()) return;
         translateCancelFlag.set(true);
-        translateCancelFlag = new AtomicBoolean(false);
+        final AtomicBoolean request = new AtomicBoolean(false);
+        translateCancelFlag = request;
         lyricsTranslateBtn.setText(LocaleController.getString(R.string.LagramMusicTranslating));
-        LagramLyricsService.translateLines(lyricsResult.lines, translateCancelFlag, new LagramLyricsService.TranslationProgressCallback() {
+        LagramLyricsService.translateLines(lyricsResult.lines, request, new LagramLyricsService.TranslationProgressCallback() {
             @Override
             public void onLineTranslated(int index, String translated) {
-                if (isShowing() && showTranslatedLyrics) {
+                if (!request.get() && isShowing() && showTranslatedLyrics) {
                     lyricsAdapter.notifyItemChanged(index);
                 }
             }
 
             @Override
             public void onComplete() {
-                if (isShowing()) {
+                if (!request.get() && isShowing()) {
                     lyricsTranslateBtn.setText(LocaleController.getString(R.string.TranslateMessage));
                 }
             }
@@ -773,7 +763,8 @@ public final class LagramFullPlayerDialog extends Dialog
     private MessageObject currentPlayingMessageObject() {
         if (currentState.externalActive || currentState.currentTrack == null) return null;
         MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-        if (playing != null) return playing;
+        if (playing != null && currentState.currentTrack.matchesTelegram(
+                playing.currentAccount, playing.getDialogId(), playing.getId())) return playing;
         return LagramMusicEngine.get().resolveMessageObject(currentState.currentTrack);
     }
 
@@ -820,10 +811,6 @@ public final class LagramFullPlayerDialog extends Dialog
                     dismiss();
                     engine.actionShowInChat(getContext(), hostFragment, t);
                     return true;
-                case 8:
-                    engine.actionToggleAmbientLight();
-                    ambientView.refreshAmbientSetting();
-                    return true;
                 case 9:
                     engine.showAddToPlaylistSheet(getContext(), t);
                     return true;
@@ -836,7 +823,10 @@ public final class LagramFullPlayerDialog extends Dialog
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.didSetNewTheme || id == NotificationCenter.reloadInterface) {
+            dark = Theme.isCurrentThemeDark();
+            palette = LagramArtworkPipeline.fallbackPalette(dark, Theme.getColor(Theme.key_windowBackgroundWhiteBlueButton));
             applyVisualStyle();
+            if (currentState.currentTrack != null) bindArtwork(currentState.currentTrack);
         } else if (id == NotificationCenter.messagePlayingProgressDidChanged) {
             LagramMusicEngine.get().notifyTelegramProgressChanged();
         } else {
@@ -1012,7 +1002,7 @@ public final class LagramFullPlayerDialog extends Dialog
             boolean active = position == activeLyricIndex;
             int fg = dark ? 0xFFFFFFFF : 0xFF0F172A;
             h.main.setText(l.text);
-            h.main.setTextColor(active ? fg : ColorUtils.setAlphaComponent(fg, dark ? 115 : 105));
+            h.main.setTextColor(active ? palette.accent : ColorUtils.setAlphaComponent(fg, dark ? 115 : 105));
             h.main.setScaleX(active ? 1.02f : 1f);
             h.main.setScaleY(active ? 1.02f : 1f);
 

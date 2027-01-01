@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.screenshot;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.ui.lagram.LagramGraphite;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -1009,11 +1011,11 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
         final long selfId = parentChat.getUserConfig().getClientUserId();
         final ArrayList<Long> allDialogIds = new ArrayList<>();
         allDialogIds.add(selfId);
-        ArrayList<TLRPC.Dialog> recent = parentChat.getMessagesController().getAllDialogs();
+        ArrayList<TLGen_Dialog> recent = parentChat.getMessagesController().getAllDialogs();
         if (recent != null) {
             for (int i = 0; i < recent.size() && allDialogIds.size() < 48; i++) {
-                TLRPC.Dialog d = recent.get(i);
-                if (d != null && d.id != selfId && d.id != 0 && !(d instanceof TLRPC.TL_dialogFolder)) {
+                TLGen_Dialog d = recent.get(i);
+                if (d != null && d.id != selfId && d.id != 0 && !(d instanceof TLGen_Dialog_dialogFolder)) {
                     allDialogIds.add(d.id);
                 }
             }
@@ -1219,12 +1221,12 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
                     ava.setImageDrawable(ad);
                     nameTv.setText(LocaleController.getString(R.string.SavedMessages));
                 } else if (did > 0) {
-                    TLRPC.User u = parentChat.getMessagesController().getUser(did);
+                    TLGen_User u = parentChat.getMessagesController().getUser(did);
                     ad.setInfo(u);
                     ava.setForUserOrChat(u, ad);
                     nameTv.setText(u != null ? UserObject.getFirstName(u) : "");
                 } else {
-                    TLRPC.Chat ch = parentChat.getMessagesController().getChat(-did);
+                    TLGen_Chat ch = parentChat.getMessagesController().getChat(-did);
                     ad.setInfo(ch);
                     ava.setForUserOrChat(ch, ad);
                     nameTv.setText(ch != null ? ch.title : "");
@@ -1337,10 +1339,10 @@ public class LagramScreenshotEditorSheet extends BottomSheet {
             return LocaleController.getString(R.string.SavedMessages);
         }
         if (did > 0) {
-            TLRPC.User user = parentChat.getMessagesController().getUser(did);
+            TLGen_User user = parentChat.getMessagesController().getUser(did);
             if (user != null) return UserObject.getFirstName(user);
         } else {
-            TLRPC.Chat chat = parentChat.getMessagesController().getChat(-did);
+            TLGen_Chat chat = parentChat.getMessagesController().getChat(-did);
             if (chat != null && !TextUtils.isEmpty(chat.title)) return chat.title;
         }
         return LocaleController.getString(R.string.SavedMessages);

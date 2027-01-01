@@ -1,10 +1,10 @@
 package org.telegram.ui.lagram.music;
 
+import org.telegram.tlgen.*;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -51,7 +51,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.messenger.chromecast.ChromecastController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
@@ -67,18 +66,13 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.lagram.music.LagramMusicTrack.Playlist;
 
 import java.io.File;
-import java.io.InputStream;
 import java.lang.ref.WeakReference;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Motor unificado reactivo nativo de Lagram Music.
@@ -99,13 +93,6 @@ public final class LagramMusicEngine {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<StateListener> listeners = new CopyOnWriteArrayList<>();
     private final LruCache<String, MessageObject> messageCache = new LruCache<>(160);
-    private final ExecutorService coverNetExec = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "LagramExtCoverNet");
-        t.setDaemon(true);
-        t.setPriority(Thread.MIN_PRIORITY);
-        return t;
-    });
-
     private final ArrayList<LagramMusicTrack> extQueue = new ArrayList<>();
     private final Random random = new Random();
     private ExoPlayer exoPlayer;
@@ -116,9 +103,6 @@ public final class LagramMusicEngine {
     private int extRepeatMode = 0; // 0=off, 1=all, 2=one
     private boolean extShuffle = false;
     private String sourceLabel = "";
-    private volatile Bitmap extCoverBitmap = null;
-    private volatile String extCoverUrlLoaded = null;
-
     private WeakReference<LagramFullPlayerDialog> activeDialogRef = new WeakReference<>(null);
     private volatile LagramPlaybackState lastSnapshot = LagramPlaybackState.EMPTY;
     private String lastRecentPushedKey = null;
@@ -126,8 +110,6 @@ public final class LagramMusicEngine {
     private int cachedTgQueueSize = -1;
     private long cachedTgFirstDocId = 0L;
     private long cachedTgLastDocId = 0L;
-    private long cachedTgCurrentDialogId = 0L;
-    private int cachedTgCurrentMsgId = 0;
     private LagramMusicTrack cachedTgCurrentTrack = null;
     private int cachedTgCurrentIndex = 0;
 
@@ -171,7 +153,7 @@ public final class LagramMusicEngine {
         if (cached != null) return cached;
 
         MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-        if (playing != null && playing.getDialogId() == track.dialogId && playing.getId() == track.messageId) {
+        if (playing != null && playing.currentAccount == track.account && playing.getDialogId() == track.dialogId && playing.getId() == track.messageId) {
             messageCache.put(track.key(), playing);
             return playing;
         }
@@ -220,20 +202,6 @@ public final class LagramMusicEngine {
         return extActive && extIndex >= 0 && extIndex < extQueue.size();
     }
 
-    public Bitmap getCurrentCoverBitmap() {
-        if (isExternalActive()) {
-            return (extCoverBitmap != null && !extCoverBitmap.isRecycled()) ? extCoverBitmap : null;
-        }
-        AudioInfo info = MediaController.getInstance().getAudioInfo();
-        if (info != null) {
-            Bitmap bmp = info.getCover();
-            if (bmp != null && !bmp.isRecycled()) return bmp;
-            Bitmap small = info.getSmallCover();
-            if (small != null && !small.isRecycled()) return small;
-        }
-        return null;
-    }
-
     public LagramPlaybackState getState() {
         if (isExternalActive()) {
             LagramMusicTrack cur = extQueue.get(extIndex);
@@ -270,8 +238,7 @@ public final class LagramMusicEngine {
         int curMid = playingMo.getId();
 
         boolean sameTrack = cachedTgCurrentTrack != null
-                && cachedTgCurrentDialogId == curDid
-                && cachedTgCurrentMsgId == curMid;
+                && cachedTgCurrentTrack.matchesTelegram(playingMo.currentAccount, curDid, curMid);
         boolean sameQueue = qSize == cachedTgQueueSize
                 && firstId == cachedTgFirstDocId
                 && lastId == cachedTgLastDocId
@@ -291,11 +258,12 @@ public final class LagramMusicEngine {
                 for (int i = 0; i < tgQueue.size(); i++) {
                     MessageObject item = tgQueue.get(i);
                     if (item == null) continue;
-                    LagramMusicTrack t = (item.getId() == curMid && item.getDialogId() == curDid)
+                    boolean isCurrent = current.matchesTelegram(item.currentAccount, item.getDialogId(), item.getId());
+                    LagramMusicTrack t = isCurrent
                             ? current
                             : trackFromMessageObject(item, false);
                     rebuilt.add(t);
-                    if (curIdx < 0 && item.getId() == curMid && item.getDialogId() == curDid) {
+                    if (curIdx < 0 && isCurrent) {
                         curIdx = rebuilt.size() - 1;
                     }
                 }
@@ -309,8 +277,6 @@ public final class LagramMusicEngine {
             cachedTgQueueSize = qSize;
             cachedTgFirstDocId = firstId;
             cachedTgLastDocId = lastId;
-            cachedTgCurrentDialogId = curDid;
-            cachedTgCurrentMsgId = curMid;
             cachedTgCurrentTrack = current;
             cachedTgCurrentIndex = Math.max(0, curIdx);
         }
@@ -536,7 +502,6 @@ public final class LagramMusicEngine {
         if (ctx != null) {
             LagramMusicRepository.get(ctx).pushRecent(track);
         }
-        loadExternalCoverAsync(track.coverUrl);
         publishState();
 
         extFallbackAttempted = false;
@@ -555,55 +520,6 @@ public final class LagramMusicEngine {
             exoPlayer.prepare();
             exoPlayer.play();
             publishState();
-        });
-    }
-
-    private void loadExternalCoverAsync(String url) {
-        if (TextUtils.isEmpty(url)) {
-            extCoverBitmap = null;
-            extCoverUrlLoaded = null;
-            return;
-        }
-        if (url.equals(extCoverUrlLoaded) && extCoverBitmap != null && !extCoverBitmap.isRecycled()) {
-            return;
-        }
-        coverNetExec.execute(() -> {
-            HttpURLConnection conn = null;
-            try {
-                conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setConnectTimeout(6000);
-                conn.setReadTimeout(7000);
-                try (InputStream in = conn.getInputStream();
-                     java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(16384)) {
-                    byte[] buf = new byte[8192];
-                    int read;
-                    int total = 0;
-                    while ((read = in.read(buf)) != -1 && total < 2 * 1024 * 1024) {
-                        baos.write(buf, 0, read);
-                        total += read;
-                    }
-                    byte[] bytes = baos.toByteArray();
-                    BitmapFactory.Options opts = new BitmapFactory.Options();
-                    opts.inJustDecodeBounds = true;
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
-                    int sample = 1;
-                    while (opts.outWidth / sample > 512 || opts.outHeight / sample > 512) {
-                        sample <<= 1;
-                    }
-                    opts.inJustDecodeBounds = false;
-                    opts.inSampleSize = sample;
-                    opts.inPreferredConfig = Bitmap.Config.RGB_565;
-                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
-                    if (bmp != null) {
-                        extCoverBitmap = bmp;
-                        extCoverUrlLoaded = url;
-                        mainHandler.post(this::publishState);
-                    }
-                }
-            } catch (Throwable ignored) {
-            } finally {
-                if (conn != null) conn.disconnect();
-            }
         });
     }
 
@@ -830,9 +746,9 @@ public final class LagramMusicEngine {
         if (doc == null || doc.id == 0) return;
         int account = mo.currentAccount;
         try {
-            TLRPC.TL_account_saveMusic req = new TLRPC.TL_account_saveMusic();
+            TLMethod_account_saveMusic req = new TLMethod_account_saveMusic();
             req.unsave = false;
-            req.id = new TLRPC.TL_inputDocument();
+            req.id = new TLGen_InputDocument_inputDocument();
             req.id.id = doc.id;
             req.id.access_hash = doc.access_hash;
             req.id.file_reference = doc.file_reference != null ? doc.file_reference : new byte[0];

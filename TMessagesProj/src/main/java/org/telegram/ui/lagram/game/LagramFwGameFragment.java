@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram.game;
 
+import org.telegram.tlgen.*;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
@@ -392,8 +394,8 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         root.setHapticFeedbackEnabled(true);
         fragmentView = root;
 
-        TLRPC.User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
-        TLRPC.User peer = getMessagesController() != null ? getMessagesController().getUser(peerUserId) : null;
+        TLGen_User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
+        TLGen_User peer = getMessagesController() != null ? getMessagesController().getUser(peerUserId) : null;
         long myId = getUserConfig() != null ? getUserConfig().getClientUserId() : 0;
         if (myId <= 0 || peerUserId <= 0 || myId == peerUserId) {
             root.post(this::closeSafely);
@@ -587,7 +589,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             return;
         }
         inviteSentRecently = true;
-        TLRPC.User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
+        TLGen_User me = getUserConfig() != null ? getUserConfig().getCurrentUser() : null;
         String myName = LagramFwGameHelper.getDisplayName(me, "");
         String text = LagramFwGameHelper.buildInviteText(myName, levelNum);
         SendMessagesHelper.getInstance(currentAccount).sendMessage(

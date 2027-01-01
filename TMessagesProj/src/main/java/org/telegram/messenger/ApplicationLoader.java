@@ -41,6 +41,7 @@ import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.messenger.voip.VideoCapturerDevice;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.ForegroundDetector;
 import org.telegram.ui.Components.ItemOptions;
@@ -265,6 +266,7 @@ public class ApplicationLoader extends Application {
         }, 350);
 
         SharedConfig.loadConfig();
+        SharedPrefsHelper.init(applicationContext);
         UserConfig.getInstance(0).loadConfig();
         final int activeAccount = (UserConfig.selectedAccount >= 0 && UserConfig.selectedAccount < UserConfig.MAX_ACCOUNT_COUNT)
                 ? UserConfig.selectedAccount
@@ -274,7 +276,7 @@ public class ApplicationLoader extends Application {
         }
         MessagesController.getInstance(activeAccount);
         SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(activeAccount).getCurrentTime() + "__";
-        TLRPC.User activeUser = UserConfig.getInstance(activeAccount).getCurrentUser();
+        TLGen_User activeUser = UserConfig.getInstance(activeAccount).getCurrentUser();
         if (activeUser != null) {
             MessagesController.getInstance(activeAccount).putUser(activeUser, true);
         }
@@ -289,30 +291,29 @@ public class ApplicationLoader extends Application {
                     continue;
                 }
                 UserConfig.getInstance(a).loadConfig();
-                TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+                TLGen_User user = UserConfig.getInstance(a).getCurrentUser();
                 if (user != null) {
                     MessagesController.getInstance(a);
                     ConnectionsManager.getInstance(a);
                     MessagesController.getInstance(a).putUser(user, true);
+                    DownloadController.getInstance(a);
+                    SendMessagesHelper.getInstance(a).checkUnsentMessages();
+                    FeedReports.resume(a);
                 }
             }
         }, 1000);
         AndroidUtilities.runOnUIThread(() -> {
             MediaController.getInstance();
-            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).isClientActivated()) {
-                    DownloadController.getInstance(a);
-                }
+            if (UserConfig.getInstance(activeAccount).isClientActivated()) {
+                DownloadController.getInstance(activeAccount);
             }
-            }, 650);
+        }, 650);
         AndroidUtilities.runOnUIThread(() -> {
-            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).getCurrentUser() != null) {
-                    SendMessagesHelper.getInstance(a).checkUnsentMessages();
-                    FeedReports.resume(a);
-                }
+            if (UserConfig.getInstance(activeAccount).getCurrentUser() != null) {
+                SendMessagesHelper.getInstance(activeAccount).checkUnsentMessages();
+                FeedReports.resume(activeAccount);
             }
-            }, 600);
+        }, 600);
         AndroidUtilities.runOnUIThread(() -> {
             if (app != null) {
                 app.initPushServices();
@@ -853,7 +854,7 @@ public class ApplicationLoader extends Application {
         return false;
     }
 
-    public boolean showUpdateAppPopup(Context context, TLRPC.TL_help_appUpdate update, int account) {
+    public boolean showUpdateAppPopup(Context context, TLGen_help_AppUpdate_appUpdate update, int account) {
         return false;
     }
 
@@ -865,11 +866,7 @@ public class ApplicationLoader extends Application {
         return null;
     }
 
-    public TLRPC.Update parseTLUpdate(int constructor) {
-        return null;
-    }
-
-    public void processUpdate(int currentAccount, TLRPC.Update update) {
+    public void processUpdate(int currentAccount, TLGen_Update update) {
 
     }
 

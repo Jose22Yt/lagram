@@ -7,10 +7,13 @@
  */
 
 package org.telegram.ui.Cells;
-
-import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import org.telegram.messenger.FileLog;
+
+import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
@@ -18,11 +21,6 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import org.telegram.messenger.FileLog;
 
 public abstract class BaseCell extends ViewGroup {
 

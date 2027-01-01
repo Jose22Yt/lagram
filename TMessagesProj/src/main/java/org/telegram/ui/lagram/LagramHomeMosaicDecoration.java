@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
@@ -158,14 +160,14 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         return !cell.isArchiveFolderCell() || includePinnedArchive();
     }
 
-    private static boolean isPinnedSegmentDialog(@Nullable RecyclerView.Adapter<?> adapter, @Nullable TLRPC.Dialog d) {
+    private static boolean isPinnedSegmentDialog(@Nullable RecyclerView.Adapter<?> adapter, @Nullable TLGen_Dialog d) {
         if (d == null) {
             return false;
         }
         if (adapter instanceof DialogsAdapter) {
             return ((DialogsAdapter) adapter).isDialogPinnedInCurrentList(d);
         }
-        return d.pinned || d instanceof TLRPC.TL_dialogFolder;
+        return d.pinned || d instanceof TLGen_Dialog_dialogFolder;
     }
 
     private static boolean isPinnedSegmentCell(@NonNull DialogCell cell) {
@@ -173,16 +175,16 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
     }
 
     @Nullable
-    private static TLRPC.Dialog getMosaicDialogAt(@Nullable RecyclerView.Adapter<?> adapter, int pos) {
+    private static TLGen_Dialog getMosaicDialogAt(@Nullable RecyclerView.Adapter<?> adapter, int pos) {
         if (pos < 0 || !(adapter instanceof DialogsAdapter)) {
             return null;
         }
         final Object item = ((DialogsAdapter) adapter).getItem(pos);
-        if (item instanceof TLRPC.Dialog) {
-            if (item instanceof TLRPC.TL_dialogFolder && !includePinnedArchive()) {
+        if (item instanceof TLGen_Dialog) {
+            if (item instanceof TLGen_Dialog_dialogFolder && !includePinnedArchive()) {
                 return null;
             }
-            return (TLRPC.Dialog) item;
+            return (TLGen_Dialog) item;
         }
         return null;
     }
@@ -220,7 +222,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
         final boolean isPinned = isPinnedSegmentCell(cell);
         if (adapter instanceof DialogsAdapter) {
-            final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
+            final TLGen_Dialog next = getMosaicDialogAt(adapter, pos + 1);
             outRect.bottom = (next != null && isPinned && !isPinnedSegmentDialog(adapter, next)) ? groupGap : gap;
             return;
         }
@@ -259,8 +261,8 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
         final float innerR = dp(LagramConfig.homeChatMosaicInnerRadiusDp);
 
         int lastPos = RecyclerView.NO_POSITION;
-        TLRPC.Dialog lastCurr = null;
-        TLRPC.Dialog lastNext = null;
+        TLGen_Dialog lastCurr = null;
+        TLGen_Dialog lastNext = null;
 
         for (int i = 0; i < childCount; i++) {
             final View child = parent.getChildAt(i);
@@ -273,12 +275,12 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
 
             final boolean hasAbove;
             final boolean hasBelow;
-            TLRPC.Dialog currDialog = null;
+            TLGen_Dialog currDialog = null;
             if (isDialogsAdapter && pos != RecyclerView.NO_POSITION) {
                 final boolean sequential = lastPos != RecyclerView.NO_POSITION && pos == lastPos + 1;
-                final TLRPC.Dialog prev = sequential ? lastCurr : getMosaicDialogAt(adapter, pos - 1);
-                final TLRPC.Dialog curr = sequential ? lastNext : getMosaicDialogAt(adapter, pos);
-                final TLRPC.Dialog next = getMosaicDialogAt(adapter, pos + 1);
+                final TLGen_Dialog prev = sequential ? lastCurr : getMosaicDialogAt(adapter, pos - 1);
+                final TLGen_Dialog curr = sequential ? lastNext : getMosaicDialogAt(adapter, pos);
+                final TLGen_Dialog next = getMosaicDialogAt(adapter, pos + 1);
                 currDialog = curr;
                 lastPos = pos;
                 lastCurr = curr;
@@ -302,7 +304,7 @@ public final class LagramHomeMosaicDecoration extends RecyclerView.ItemDecoratio
             final float bottom = top + child.getHeight();
 
             int rowCardColor = cardColor;
-            if (currDialog != null && !(currDialog instanceof TLRPC.TL_dialogFolder) && (currDialog.unread_count > 0 || currDialog.unread_mark)) {
+            if (currDialog != null && !(currDialog instanceof TLGen_Dialog_dialogFolder) && (currDialog.unread_count > 0 || currDialog.unread_mark)) {
                 rowCardColor = m3UnreadColor;
             } else if (isPinned) {
                 rowCardColor = m3PinnedColor;

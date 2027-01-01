@@ -143,6 +143,11 @@ public final class LagramMusicTrack {
         return !TextUtils.isEmpty(source) && !SOURCE_TELEGRAM.equals(source);
     }
 
+    boolean matchesTelegram(int account, long dialogId, int messageId) {
+        return SOURCE_TELEGRAM.equals(source) && this.account == account
+                && this.dialogId == dialogId && this.messageId == messageId;
+    }
+
     public String key() {
         if (cachedKey == null) {
             if (isExternal()) {

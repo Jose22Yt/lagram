@@ -2,7 +2,6 @@ package org.telegram.ui.lagram.music;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -21,6 +20,8 @@ import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.BackupImageView;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.WeakHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +56,7 @@ public final class LagramArtworkPipeline {
 
     private static final LruCache<String, Drawable.ConstantState> PLACEHOLDER_CACHE = new LruCache<>(32);
     private static final LruCache<String, CoverPalette> PALETTE_CACHE = new LruCache<>(48);
+    private static final HashMap<String, ArrayList<PaletteCallback>> PENDING = new HashMap<>();
     private static final WeakHashMap<BackupImageView, String> BOUND_KEYS = new WeakHashMap<>();
 
     private static final ExecutorService PALETTE_EXEC = Executors.newSingleThreadExecutor(r -> {
@@ -114,8 +116,8 @@ public final class LagramArtworkPipeline {
             return;
         }
 
-        String trackId = track != null ? track.key() : ("mo:" + resolvedMessage.getDialogId() + ":" + resolvedMessage.getId());
-        String bindKey = trackId + "|" + targetPx + "|" + roundRadiusPx + "|" + (dark ? 1 : 0) + "|" + accentColor;
+        String trackId = track != null ? track.key() : ("mo:" + resolvedMessage.currentAccount + ":" + resolvedMessage.getDialogId() + ":" + resolvedMessage.getId());
+        String bindKey = trackId + "|" + (track == null ? "" : track.coverUrl) + "|" + targetPx + "|" + roundRadiusPx + "|" + (dark ? 1 : 0) + "|" + accentColor;
         String prevKey = BOUND_KEYS.get(imageView);
         if (bindKey.equals(prevKey) && imageView.getImageReceiver().hasImageSet()) {
             return;
@@ -138,7 +140,7 @@ public final class LagramArtworkPipeline {
         MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
         MessageObject mo = resolvedMessage;
         if (mo == null && track != null && !track.isExternal()) {
-            if (playing != null && playing.getDialogId() == track.dialogId && playing.getId() == track.messageId) {
+            if (playing != null && playing.currentAccount == track.account && playing.getDialogId() == track.dialogId && playing.getId() == track.messageId) {
                 mo = playing;
             } else {
                 mo = LagramMusicEngine.get().resolveMessageObject(track);
@@ -146,7 +148,7 @@ public final class LagramArtworkPipeline {
         }
 
         if (mo != null) {
-            if (playing != null && playing.getId() == mo.getId() && playing.getDialogId() == mo.getDialogId()) {
+            if (playing != null && playing.currentAccount == mo.currentAccount && playing.getId() == mo.getId() && playing.getDialogId() == mo.getDialogId()) {
                 AudioInfo info = MediaController.getInstance().getAudioInfo();
                 if (info != null) {
                     Bitmap coverBmp = info.getCover();
@@ -202,13 +204,18 @@ public final class LagramArtworkPipeline {
             PaletteCallback callback
     ) {
         if (callback == null) return;
-        final String fullKey = (dark ? "D:" : "L:") + (cacheKey != null ? cacheKey : "");
+        final String fullKey = (dark ? "D:" : "L:") + fallbackAccent + ":" + cacheKey;
         if (!TextUtils.isEmpty(cacheKey)) {
             CoverPalette cached = PALETTE_CACHE.get(fullKey);
             if (cached != null) {
                 callback.onPaletteReady(cached);
                 return;
             }
+        }
+        // UI-thread subscribers share a single extraction for the same artwork.
+        if (!TextUtils.isEmpty(cacheKey) && PENDING.containsKey(fullKey)) {
+            PENDING.get(fullKey).add(callback);
+            return;
         }
         if (source == null || source.isRecycled()) {
             callback.onPaletteReady(buildPalette(fallbackAccent, dark));
@@ -221,6 +228,9 @@ public final class LagramArtworkPipeline {
             return;
         }
 
+        ArrayList<PaletteCallback> callbacks = new ArrayList<>();
+        callbacks.add(callback);
+        if (!TextUtils.isEmpty(cacheKey)) PENDING.put(fullKey, callbacks);
         PALETTE_EXEC.execute(() -> {
             CoverPalette palette;
             try {
@@ -237,28 +247,28 @@ public final class LagramArtworkPipeline {
                 }
             }
             final CoverPalette out = palette;
-            AndroidUtilities.runOnUIThread(() -> callback.onPaletteReady(out));
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!TextUtils.isEmpty(cacheKey)) PENDING.remove(fullKey);
+                for (PaletteCallback cb : callbacks) cb.onPaletteReady(out);
+            });
         });
     }
 
     private static Bitmap createSampleBitmapOnUi(Bitmap source) {
+        Bitmap readable = source;
         try {
-            Bitmap readable = source;
-            boolean needRecycleReadable = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.getConfig() == Bitmap.Config.HARDWARE) {
                 readable = source.copy(Bitmap.Config.ARGB_8888, false);
-                needRecycleReadable = true;
             }
             if (readable == null || readable.isRecycled()) return null;
             Bitmap small = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(small);
             c.drawBitmap(readable, null, new android.graphics.Rect(0, 0, 24, 24), null);
-            if (needRecycleReadable && !readable.isRecycled()) {
-                readable.recycle();
-            }
             return small;
         } catch (Throwable ignored) {
             return null;
+        } finally {
+            if (readable != null && readable != source && !readable.isRecycled()) readable.recycle();
         }
     }
 
@@ -268,53 +278,16 @@ public final class LagramArtworkPipeline {
         int[] pixels = new int[w * h];
         small.getPixels(pixels, 0, w, 0, 0, w, h);
 
-        float[] hsl = new float[3];
-        int bestColor = fallbackAccent;
-        float bestScore = -1f;
-        double sumR = 0, sumG = 0, sumB = 0;
-        int count = 0;
-
-        for (int p : pixels) {
-            if (Color.alpha(p) < 120) continue;
-            sumR += Color.red(p);
-            sumG += Color.green(p);
-            sumB += Color.blue(p);
-            count++;
-
-            ColorUtils.colorToHSL(p, hsl);
-            float sat = hsl[1];
-            float lum = hsl[2];
-            if (lum < 0.14f || lum > 0.88f) continue;
-            float score = sat * 1.45f + (1f - Math.abs(lum - 0.52f)) * 0.65f;
-            if (score > bestScore) {
-                bestScore = score;
-                bestColor = p;
-            }
-        }
-
-        if (bestScore < 0.25f && count > 0) {
-            int avg = Color.rgb((int) (sumR / count), (int) (sumG / count), (int) (sumB / count));
-            ColorUtils.colorToHSL(avg, hsl);
-            if (hsl[1] > 0.12f) {
-                bestColor = avg;
-            }
-        }
-        return bestColor;
+        return LagramMusicColors.dominant(pixels, fallbackAccent);
     }
 
     private static CoverPalette buildPalette(int rawAccent, boolean dark) {
-        float[] hsl = new float[3];
-        ColorUtils.colorToHSL(rawAccent, hsl);
-        hsl[1] = Math.max(0.36f, Math.min(0.86f, hsl[1]));
-        hsl[2] = dark
-                ? Math.max(0.56f, Math.min(0.74f, hsl[2]))
-                : Math.max(0.34f, Math.min(0.50f, hsl[2]));
-        int accent = ColorUtils.HSLToColor(hsl);
+        int accent = LagramMusicColors.readable(rawAccent, dark);
         int accentSoft = ColorUtils.setAlphaComponent(accent, dark ? 58 : 38);
-        int onAccent = ColorUtils.calculateLuminance(accent) > 0.42 ? 0xFF0E1117 : 0xFFFFFFFF;
+        int onAccent = dark ? 0xFF0E1117 : 0xFFFFFFFF;
 
         int bgBase = dark ? 0xFF0B0D12 : 0xFFF4F6FA;
-        int bgTint = ColorUtils.blendARGB(bgBase, accent, dark ? 0.22f : 0.14f);
+        int bgTint = ColorUtils.blendARGB(bgBase, rawAccent | 0xff000000, dark ? 0.18f : 0.12f);
         return new CoverPalette(accent, accentSoft, onAccent, bgBase, bgTint);
     }
 }

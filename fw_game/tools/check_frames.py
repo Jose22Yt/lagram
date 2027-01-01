@@ -94,13 +94,16 @@ with sync_playwright() as pw:
       return [updates.length, updates.some(p=>p.vy>0), updates.at(-1)?.vy, Math.abs(y-m.y)];
     }""")
     assert 3 <= packets[0] <= 13 and packets[1] and packets[2] == 0 and packets[3] < .01, packets
+    # Each run must start on safe ground. A continuous run reaches the first
+    # hazard and the real-time respawn timer can reset input mid virtual frame.
     for hz in (60, 90, 120, 144):
-        js("loadLevel(1)")
+        js("loadLevel(1);advance(60,.2)")
         page.keyboard.down("ArrowRight")
         count = js(f"advance({hz},2)")[1]
+        assert js("!state.world.players[state.myRole].dead && controls.getInput().right"), hz
         assert 118 <= count <= 122, (hz, count)
         page.keyboard.up("ArrowRight")
-    js("__fwThermal(false,true)")
+    js("loadLevel(1);advance(60,.2);__fwThermal(false,true)")
     page.keyboard.down("ArrowRight")
     assert 118 <= js("advance(120,2)")[1] <= 122
     assert js("renderer.view.dpr") <= 1.25

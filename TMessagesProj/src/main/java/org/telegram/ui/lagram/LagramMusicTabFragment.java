@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Build;
@@ -58,7 +60,7 @@ public class LagramMusicTabFragment extends BaseFragment
     private int querySearchGen = 0;
     private int lastOffsetRate = 0;
     private int lastOffsetId = 0;
-    private TLRPC.InputPeer lastOffsetPeer = new TLRPC.TL_inputPeerEmpty();
+    private TLGen_InputPeer lastOffsetPeer = new TLGen_InputPeer_inputPeerEmpty();
     private int currentBgColor = 0;
 
     @Override
@@ -246,16 +248,16 @@ public class LagramMusicTabFragment extends BaseFragment
             if (callback != null) callback.onResults(new ArrayList<>());
             return;
         }
-        TLRPC.TL_messages_searchGlobal req = new TLRPC.TL_messages_searchGlobal();
+        TLMethod_messages_searchGlobal req = new TLMethod_messages_searchGlobal();
         req.q = query.trim();
-        req.filter = new TLRPC.TL_inputMessagesFilterMusic();
-        req.offset_peer = new TLRPC.TL_inputPeerEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterMusic();
+        req.offset_peer = new TLGen_InputPeer_inputPeerEmpty();
         req.limit = 40;
         querySearchReqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
             final ArrayList<LagramMusicTrack> found = new ArrayList<>();
             final HashMap<String, MessageObject> foundMap = new HashMap<>();
-            if (response instanceof TLRPC.messages_Messages) {
-                TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            if (response instanceof TLGen_messages_Messages) {
+                TLGen_messages_Messages res = (TLGen_messages_Messages) response;
                 getMessagesController().putUsers(res.users, false);
                 getMessagesController().putChats(res.chats, false);
                 if (res.messages != null) {
@@ -291,7 +293,7 @@ public class LagramMusicTabFragment extends BaseFragment
         hasMoreChats = true;
         lastOffsetRate = 0;
         lastOffsetId = 0;
-        lastOffsetPeer = new TLRPC.TL_inputPeerEmpty();
+        lastOffsetPeer = new TLGen_InputPeer_inputPeerEmpty();
         loadChatMusicPage(true);
     }
 
@@ -299,12 +301,12 @@ public class LagramMusicTabFragment extends BaseFragment
         if (loadingChats) return;
         loadingChats = true;
 
-        TLRPC.TL_messages_searchGlobal req = new TLRPC.TL_messages_searchGlobal();
+        TLMethod_messages_searchGlobal req = new TLMethod_messages_searchGlobal();
         req.q = "";
-        req.filter = new TLRPC.TL_inputMessagesFilterMusic();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterMusic();
         req.offset_rate = reset ? 0 : lastOffsetRate;
         req.offset_id = reset ? 0 : lastOffsetId;
-        req.offset_peer = reset ? new TLRPC.TL_inputPeerEmpty() : lastOffsetPeer;
+        req.offset_peer = reset ? new TLGen_InputPeer_inputPeerEmpty() : lastOffsetPeer;
         req.limit = 50;
 
         searchReqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
@@ -312,11 +314,11 @@ public class LagramMusicTabFragment extends BaseFragment
             final HashMap<String, MessageObject> pageMap = new HashMap<>();
             int nextRate = lastOffsetRate;
             int nextId = lastOffsetId;
-            TLRPC.InputPeer nextPeer = lastOffsetPeer;
+            TLGen_InputPeer nextPeer = lastOffsetPeer;
             boolean gotMore = false;
 
-            if (response instanceof TLRPC.messages_Messages) {
-                TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            if (response instanceof TLGen_messages_Messages) {
+                TLGen_messages_Messages res = (TLGen_messages_Messages) response;
                 getMessagesController().putUsers(res.users, false);
                 getMessagesController().putChats(res.chats, false);
                 if (res.next_rate != 0) {
@@ -328,7 +330,7 @@ public class LagramMusicTabFragment extends BaseFragment
                     if (lastMsg != null) {
                         nextId = lastMsg.id;
                         long did = MessageObject.getDialogId(lastMsg);
-                        TLRPC.InputPeer p = getMessagesController().getInputPeer(did);
+                        TLGen_InputPeer p = getMessagesController().getInputPeer(did);
                         if (p != null) nextPeer = p;
                     }
                     LagramMusicEngine engine = LagramMusicEngine.get();
@@ -347,7 +349,7 @@ public class LagramMusicTabFragment extends BaseFragment
 
             final int fRate = nextRate;
             final int fId = nextId;
-            final TLRPC.InputPeer fPeer = nextPeer;
+            final TLGen_InputPeer fPeer = nextPeer;
             final boolean fMore = gotMore;
 
             AndroidUtilities.runOnUIThread(() -> {

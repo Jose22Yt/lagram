@@ -542,7 +542,7 @@ public final class LagramMusicPlusHelper {
             conn.setConnectTimeout(3500);
             conn.setReadTimeout(5000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "Lagram-Android/13.4.6");
+            conn.setRequestProperty("User-Agent", "Lagram-Android/" + org.telegram.messenger.BuildVars.BUILD_VERSION_STRING);
             conn.setRequestProperty("Accept-Encoding", "gzip");
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {

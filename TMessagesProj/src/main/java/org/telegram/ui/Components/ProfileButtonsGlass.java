@@ -35,7 +35,7 @@ import me.vkryl.core.reference.ReferenceList;
 
 /**
  * The glass of the profile's buttons: the action buttons, the music pills and the header's buttons are made of the same thing.
- * Over the colored header it is the picture of the profile's cards (or the button color of the peer: a tint, or a radial gradient),
+ * Over the colored header it is the button color of the peer over the header (a tint, or a radial gradient with a profile color),
  * over the expanded photo it is the photo under the button, blurred, more saturated and darker. The header's buttons go over
  * to the glass of the simple screens when the header becomes one.
  * <p>
@@ -104,7 +104,7 @@ public final class ProfileButtonsGlass {
     /** The menus of the header's buttons: the glass of the button going over to the frosted glass of the open menu. */
     public final BlurredBackgroundDrawableViewFactory menuFactory;
     public final GlassSourceCrossfade menuSource;
-    /** The tabs of the media: the cards' picture over the colours, the glass of the simple screens otherwise; no lens. */
+    /** The tabs of the media: the glass of the simple screens, no lens. */
     public final BlurredBackgroundDrawableViewFactory tabsFactory;
 
     private final ReferenceList<View> views = new ReferenceList<>();
@@ -112,8 +112,6 @@ public final class ProfileButtonsGlass {
 
     private int buttonColor;
     private boolean hasColorById;
-    @Nullable
-    private GlassSource coloredSource;
     private float photoProgress;
     private float simpleProgress;
     private final float[] photoMatrixScratch = new float[IDENTITY.length];
@@ -141,7 +139,7 @@ public final class ProfileButtonsGlass {
         menuFactory = createFactory(engine, menuSource);
         menuFactory.setLiquidGlassEffectAllowed(true);
 
-        tabsFactory = createFactory(engine, new TabsSource(new SettingsSource(simpleGlass.factory)));
+        tabsFactory = createFactory(engine, new SettingsSource(simpleGlass.factory));
     }
 
     private BlurredBackgroundDrawableViewFactory createFactory(GlassEngine engine, GlassSource source) {
@@ -175,6 +173,8 @@ public final class ProfileButtonsGlass {
      * The profile's colours under the buttons over the colored header, in the coordinates of the screen: the picture of
      * the cards of the list, so the buttons are of their colour. Without it, the button color.
      */
+    private GlassSource coloredSource;
+
     public void setColoredSource(@Nullable GlassSource source) {
         if (coloredSource != source) {
             coloredSource = source;
@@ -546,10 +546,7 @@ public final class ProfileButtonsGlass {
             }
         }
 
-        /**
-         * The button over the colored header: the colored source, else as {@link ProfileActionsView} had it; the rect goes
-         * beyond its bounds by outset.
-         */
+        /** The button over the colored header, as {@link ProfileActionsView} had it; the rect goes beyond its bounds by outset. */
         private void drawFill(Canvas canvas, float left, float top, float right, float bottom, float alpha, float outset) {
             if (hasColorById && coloredSource != null) {
                 final float l = left - outset, t = top - outset, r = right + outset, b = bottom + outset;

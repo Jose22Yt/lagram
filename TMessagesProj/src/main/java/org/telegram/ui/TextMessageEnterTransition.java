@@ -409,6 +409,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                         chatActivityEnterView.setTextTransitionIsRunning(false);
                         chatActivityEnterView.getEditField().setAlpha(1f);
                         chatActivity.getReplyNameTextView().setAlpha(1f);
+                        chatActivityEnterView.onTextTransitionEnd();
                         chatActivity.getReplyObjectTextView().setAlpha(1f);
                         AnimatedEmojiSpan.release(null, animatedEmojiStack);
                     }
@@ -416,6 +417,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
 
         container.addTransition(this);
         notificationsLocker.lock();
+
 
         if (SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_HIGH) {
             MessageDrawable drawable = messageView.getCurrentBackgroundDrawable(true);

@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -420,14 +422,14 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
         }
 
         void bindRealDialogs() {
-            ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
-            ArrayList<TLRPC.Dialog> pinnedList = new ArrayList<>(2);
-            ArrayList<TLRPC.Dialog> regularList = new ArrayList<>(4);
+            ArrayList<TLGen_Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
+            ArrayList<TLGen_Dialog> pinnedList = new ArrayList<>(2);
+            ArrayList<TLGen_Dialog> regularList = new ArrayList<>(4);
 
             if (allDialogs != null) {
                 for (int i = 0, n = allDialogs.size(); i < n; i++) {
-                    TLRPC.Dialog d = allDialogs.get(i);
-                    if (d == null || d instanceof TLRPC.TL_dialogFolder) {
+                    TLGen_Dialog d = allDialogs.get(i);
+                    if (d == null || d instanceof TLGen_Dialog_dialogFolder) {
                         continue;
                     }
                     if (d.pinned && pinnedList.size() < 2) {
@@ -441,7 +443,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
                 }
             }
 
-            ArrayList<TLRPC.Dialog> selected = new ArrayList<>(PREVIEW_ROW_COUNT);
+            ArrayList<TLGen_Dialog> selected = new ArrayList<>(PREVIEW_ROW_COUNT);
             selected.addAll(pinnedList);
             for (int i = 0; i < regularList.size() && selected.size() < PREVIEW_ROW_COUNT; i++) {
                 selected.add(regularList.get(i));
@@ -451,7 +453,7 @@ public class LagramHomeMosaicActivity extends BaseFragment implements Notificati
 
             for (int i = 0; i < PREVIEW_ROW_COUNT; i++) {
                 if (i < selected.size()) {
-                    TLRPC.Dialog d = selected.get(i);
+                    TLGen_Dialog d = selected.get(i);
                     classicCells[i].setDialog(d, DialogsActivity.DIALOGS_TYPE_DEFAULT, 0);
                     mosaicCells[i].setDialog(d, DialogsActivity.DIALOGS_TYPE_DEFAULT, 0);
                     // Preserve real pinned boundary; if user has no pinned chats, treat first 2 as

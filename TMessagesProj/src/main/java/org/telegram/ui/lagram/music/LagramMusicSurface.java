@@ -50,6 +50,13 @@ public final class LagramMusicSurface extends Drawable {
         pressPaint.setStyle(Paint.Style.FILL);
     }
 
+    private boolean playback;
+
+    void setPlaybackStyle(boolean dark, boolean pearl, int accent) {
+        playback = true;
+        setStyle(dark, pearl, accent);
+    }
+
     public void setStyle(boolean dark, boolean pearlV4, int accentColor) {
         int opaqueAccent = accentColor | 0xFF000000;
         if (this.dark == dark && this.pearlV4 == pearlV4 && this.accentColor == opaqueAccent) {
@@ -138,6 +145,11 @@ public final class LagramMusicSurface extends Drawable {
                 PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f, r);
             } else {
                 PearlV4.SHARED.drawChip(canvas, body, dark, effAlpha / 255f, r);
+            }
+            if (playback) {
+                fillPaint.setColor(ColorUtils.setAlphaComponent(accentColor,
+                        effAlpha * (active ? 32 : 17) / 255));
+                canvas.drawRoundRect(body, r, r, fillPaint);
             }
         } else {
             LagramMaterial3Expressive m3 = LagramMaterial3Expressive.SHARED;

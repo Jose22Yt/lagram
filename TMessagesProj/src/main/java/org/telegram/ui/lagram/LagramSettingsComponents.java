@@ -1,5 +1,7 @@
 package org.telegram.ui.lagram;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
@@ -1028,9 +1030,9 @@ public final class LagramSettingsComponents {
             message.out = outgoing;
             message.unread = unread;
             message.dialog_id = 1;
-            message.peer_id = new TLRPC.TL_peerUser();
+            message.peer_id = new TLGen_Peer_peerUser();
             message.peer_id.user_id = outgoing ? 0 : selfId;
-            message.from_id = new TLRPC.TL_peerUser();
+            message.from_id = new TLGen_Peer_peerUser();
             message.from_id.user_id = outgoing ? selfId : 0;
             return new MessageObject(account, message, true, false);
         }

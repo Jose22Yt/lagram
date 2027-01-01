@@ -14,6 +14,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ChatBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.BitmapMemoizedMetadata;
 import org.telegram.utils.glass.GlassEngine;
+import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
@@ -61,6 +62,8 @@ public class WallpaperBitmapProvider {
             }
         }
     }
+    private MotionBackgroundDrawable placedDrawable;
+    private GlassSourceBitmap.Placement placement;
 
     public GlassSource updateSourceFromBackgroundViewDrawable(
         Drawable drawable
@@ -99,6 +102,7 @@ public class WallpaperBitmapProvider {
                     ? rawBitmap
                     : blurredFromBitmap.get(rawBitmap);
             sourceBitmap.setBitmap(bitmap);
+            sourceBitmap.setPlacement(null);
             return sourceBitmap;
         }
 
@@ -115,6 +119,7 @@ public class WallpaperBitmapProvider {
             drawable.setBounds(tmpRect);
             sourceBitmap.endRecording();
             sourceBitmap.setBitmap(blurredFromBitmap.get(sourceBitmap.getBitmap()));
+            sourceBitmap.setPlacement(null);
         }
 
         return sourceBitmap;
