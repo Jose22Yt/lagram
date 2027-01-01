@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -48,8 +48,9 @@ async function run() {
     migrated.close();
   }
 
-  // Verify exact 10 quick chat presets exported
-  assert.equal(Object.keys(QUICK_CHAT_PRESETS).length, 10);
+  const protocol = JSON.parse(readFileSync(new URL("../../shared/protocol.json", import.meta.url)));
+  assert.equal(protocol.quickChatPresets.length, 16);
+  assert.deepEqual(QUICK_CHAT_PRESETS, Object.fromEntries(protocol.quickChatPresets.map(({id,...preset}) => [id,preset])));
 
   const { port } = await srv.start();
   const httpBase = `http://127.0.0.1:${port}`;
@@ -212,10 +213,15 @@ async function run() {
   p1.ws.send(JSON.stringify({ type: "toggle_lever", id: 0, active: true }));
   const lev = await p2.waitFor("lever_updated");
   assert.equal(lev.active, true);
+  assert.equal(lev.attemptId, start1.state.attemptId);
+  p1.ws.send(JSON.stringify({ type: "plate_state", id: 0, active: true }));
+  const plate = await p2.waitFor("plate_updated");
+  assert.equal(plate.attemptId, start1.state.attemptId);
 
   p1.ws.send(JSON.stringify({ type: "collect_diamond", id: 0, diamondType: "fire" }));
   const dm = await p2.waitFor("diamond_collected");
   assert.equal(dm.fireCount, 1);
+  assert.equal(dm.attemptId, start1.state.attemptId);
 
   p1.ws.send(JSON.stringify({ type: "player_state", seq: 3, atGate: true }));
   await p2.waitFor("player_state", m => m.atGate);

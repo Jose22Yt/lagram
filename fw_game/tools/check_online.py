@@ -32,7 +32,7 @@ def check(port, http_port):
             page.set_default_timeout(6000)
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.route("**/main.js*", serve)
-            page.goto(f"http://127.0.0.1:{http_port}/index.html?me={1+i}&peer={2-i}&ws=ws://127.0.0.1:{port}/ws")
+            page.goto(f"http://127.0.0.1:{http_port}/index.html?lang={'en' if i else 'es'}&me={1+i}&peer={2-i}&ws=ws://127.0.0.1:{port}/ws")
         for page in pages:
             page.wait_for_function("window.state?.partnerOnline")
             page.locator("#btn-ready").click()
@@ -46,11 +46,20 @@ def check(port, http_port):
         for page in pages:
             page.wait_for_function("Math.abs(state.remoteTarget?.vx) < .05")
         attempt = pages[0].evaluate("state.lastAttemptId")
+        for i, (preset, labels) in enumerate([("keep_going", ("Continúa", "Continue")), ("push_box", ("Empuja la caja", "Push the box"))]):
+            sender = pages[i]
+            sender.locator("#btn-quick-chat").click()
+            assert sender.locator(".qc-item").count() == 16
+            sender.locator(f'[data-preset="{preset}"]').click()
+            role = sender.evaluate("state.myRole")
+            for page, text in zip(pages, labels):
+                page.wait_for_function(f"renderer.bubbles.{role}?.text === '{text}'")
+        pages[0].evaluate("state.extendedChat=false")
         pages[0].locator("#btn-quick-chat").click()
-        pages[0].locator(".qc-item").first.click()
-        role = pages[0].evaluate("state.myRole")
-        for page in pages:
-            page.wait_for_function(f"!!renderer.bubbles.{role}")
+        assert pages[0].locator(".qc-item").count() == 10
+        assert pages[0].locator('[data-preset="keep_going"]').is_visible()
+        pages[0].locator("#btn-qc-close").click()
+        pages[0].evaluate("state.extendedChat=true")
         pages[1].evaluate("window.socket=net.ws;__fwMini(true)")
         pages[0].keyboard.down("ArrowRight")
         pages[1].wait_for_function("state.remoteTarget?.vx>0")
@@ -98,7 +107,12 @@ def check(port, http_port):
                 net.handlers.onMessage({type:'quick_chat',attemptId:old,role:'fire',text:'late'});
                 net.handlers.onMessage({type:'movable_state',attemptId:old,id:state.world.movables[0]?.id,
                     x:100,y:100,vx:0,vy:0});
-                return !renderer.bubbles.fire && !renderer.bubbles.water &&
+                const w = state.world, before = JSON.stringify([w.plates,w.levers,w.diamonds,w.fireCount]);
+                net.handlers.onMessage({type:'plate_updated',id:w.plates[0]?.id,active:true,attemptId:old});
+                net.handlers.onMessage({type:'lever_updated',id:w.levers[0]?.id,active:true,attemptId:old});
+                net.handlers.onMessage({type:'diamond_collected',id:w.diamonds[0]?.id,fireCount:99,attemptId:old});
+                return before === JSON.stringify([w.plates,w.levers,w.diamonds,w.fireCount]) &&
+                    !renderer.bubbles.fire && !renderer.bubbles.water &&
                     ![...state.movableTargets.values()].some(m=>m.x===100);
             }""")
         replacement = browser.new_page()

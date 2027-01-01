@@ -21,7 +21,13 @@ export const QUICK_CHAT_PRESETS = Object.freeze({
   plate: { emoji: "🔘", text: "Pisa el botón" },
   gate: { emoji: "🚪", text: "¡A la puerta!" },
   nice: { emoji: "✨", text: "¡Perfecto!" },
-  keep_going: { emoji: "🔥", text: "¡Sigue así!" },
+  keep_going: { emoji: "▶️", text: "Continúa" },
+  jump_now: { emoji: "🦘", text: "Salta ahora" },
+  hold_plate: { emoji: "🔘", text: "Mantén pulsado" },
+  push_box: { emoji: "📦", text: "Empuja la caja" },
+  lift: { emoji: "🛗", text: "Sube al elevador" },
+  my_turn: { emoji: "🤝", text: "Paso primero" },
+  cheer: { emoji: "🔥", text: "¡Sigue así!" },
 });
 
 export function parsePairId(pairId) {
@@ -134,6 +140,7 @@ export class RoomManager {
 
         ws.sendJson({
           type: "welcome",
+          quickChatVersion: 2,
           room: {
             pairId: room.pairId,
             level: room.level,
@@ -205,13 +212,14 @@ export class RoomManager {
 
       if (msg.type === "movable_state") {
         const id = Number(msg.id);
-        if (!Number.isInteger(id)) return;
+        if (!Number.isInteger(id) || id < 0 || id > 255 || !Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return;
         const now = Date.now();
         const lock = room.movableLocks.get(id);
         if (lock && lock.by !== userId && now - lock.at < MOVABLE_LOCK_MS) {
           return;
         }
         room.movableLocks.set(id, { by: userId, at: now });
+        room.movablePositions.set(id, { x: msg.x, y: msg.y });
         this._broadcastExcept(room, userId, {
           type: "movable_state",
           attemptId: room.attemptId,
@@ -402,7 +410,7 @@ export class RoomManager {
           const active = Boolean(msg.active);
           room.levers.set(id, active);
           this._broadcast(room, {
-            type: "lever_updated",
+            type: "lever_updated", attemptId: room.attemptId,
             id,
             active,
             by: userId,
@@ -418,7 +426,7 @@ export class RoomManager {
           if (id < 0 || id > 255 || Boolean(plates[id]) === active) return;
           if (active) plates[id] = true;
           else delete plates[id];
-          this._broadcastExcept(room, userId, { type: "plate_updated", id, active, by: userId });
+          this._broadcastExcept(room, userId, { type: "plate_updated", attemptId: room.attemptId, id, active, by: userId });
           break;
         }
 
@@ -430,7 +438,7 @@ export class RoomManager {
           if (dtype === "fire") room.fireCount++;
           else room.waterCount++;
           this._broadcast(room, {
-            type: "diamond_collected",
+            type: "diamond_collected", attemptId: room.attemptId,
             id,
             by: userId,
             diamondType: dtype,
@@ -556,6 +564,7 @@ export class RoomManager {
         players: new Map(),
         levers: new Map(),
         movableLocks: new Map(),
+        movablePositions: new Map(),
         collectedDiamonds: new Set(),
         fireCount: 0,
         waterCount: 0,
@@ -571,6 +580,7 @@ export class RoomManager {
   _resetLevelState(room) {
     room.levers.clear();
     room.movableLocks.clear();
+    room.movablePositions.clear();
     room.collectedDiamonds.clear();
     room.fireCount = 0;
     room.waterCount = 0;
@@ -588,6 +598,7 @@ export class RoomManager {
       completed: room.completedAttemptId === room.attemptId,
       completionMs: room.completedAttemptId === room.attemptId ? room.completionMs : null,
       levers: Object.fromEntries(room.levers),
+      movables: Object.fromEntries(room.movablePositions),
       plates,
       collectedDiamonds: Array.from(room.collectedDiamonds),
       fireCount: room.fireCount,

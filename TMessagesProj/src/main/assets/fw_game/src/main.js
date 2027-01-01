@@ -28,6 +28,12 @@ document.documentElement.setAttribute("data-theme", ctx.theme);
 document.documentElement.setAttribute("lang", IS_EN ? "en" : "es");
 
 const QUICK_CHAT_PRESETS = [
+  { id: "keep_going", emoji: "▶️", text: T("Continúa", "Continue") },
+  { id: "jump_now", emoji: "🦘", text: T("Salta ahora", "Jump now"), v2: true },
+  { id: "hold_plate", emoji: "🔘", text: T("Mantén pulsado", "Hold the button"), v2: true },
+  { id: "push_box", emoji: "📦", text: T("Empuja la caja", "Push the box"), v2: true },
+  { id: "lift", emoji: "🛗", text: T("Sube al elevador", "Get on the lift"), v2: true },
+  { id: "my_turn", emoji: "🤝", text: T("Paso primero", "I’ll go first"), v2: true },
   { id: "up", emoji: "⬆️", text: T("¡Sube!", "Go up!") },
   { id: "down", emoji: "⬇️", text: T("¡Baja!", "Go down!") },
   { id: "wait", emoji: "✋", text: T("Espera aquí", "Wait here") },
@@ -36,8 +42,8 @@ const QUICK_CHAT_PRESETS = [
   { id: "lever", emoji: "🎚️", text: T("Activa la palanca", "Flip the lever") },
   { id: "plate", emoji: "🔘", text: T("Pisa el botón", "Step on the button") },
   { id: "gate", emoji: "🚪", text: T("¡A la puerta!", "To the door!") },
+  { id: "cheer", emoji: "🔥", text: T("¡Sigue así!", "Keep going!"), v2: true },
   { id: "nice", emoji: "✨", text: T("¡Perfecto!", "Nice!") },
-  { id: "keep_going", emoji: "🔥", text: T("¡Sigue así!", "Keep going!") },
 ];
 
 const elOverlayVictory = $("overlay-victory");
@@ -81,6 +87,7 @@ const state = {
   lastGateSent: false,
   lastAttemptId: 0,
   lastQcSent: -Infinity,
+  extendedChat: false,
   seq: 0,
   lastRemoteSeq: -1,
   remoteTarget: null,
@@ -324,24 +331,23 @@ function loadLevel(levelNum, serverState = null) {
 function applyRoomState(rs) {
   const w = state.world;
   if (!w || !rs) return;
+  // A reconnect snapshot supersedes local predictions, including switches
+  // touched offline that never reached the room.
   if (rs.levers) {
-    for (const [id, active] of Object.entries(rs.levers)) {
-      const lev = w.levers.find((l) => l.id === Number(id));
-      if (lev) lev.active = Boolean(active);
-    }
+    for (const lev of w.levers) lev.active = Boolean(rs.levers[lev.id]);
   }
   for (const pl of w.plates) {
     pl.remoteActive = Boolean(rs.plates?.[pl.id]);
     pl.active = Boolean(pl.localActive || pl.remoteActive);
   }
   if (Array.isArray(rs.collectedDiamonds)) {
-    for (const id of rs.collectedDiamonds) {
-      const dm = w.diamonds.find((d) => d.id === Number(id));
-      if (dm && !dm.collected) {
-        dm.collected = true;
-        if (dm.t === "fire") w.fireCount++;
-        else w.waterCount++;
-      }
+    const collected = new Set(rs.collectedDiamonds.map(Number));
+    w.fireCount = w.waterCount = 0;
+    for (const dm of w.diamonds) {
+      dm.collected = collected.has(dm.id);
+      if (!dm.collected) continue;
+      if (dm.t === "fire") w.fireCount++;
+      else w.waterCount++;
     }
   }
   if (rs.movables && typeof rs.movables === "object") {
@@ -359,13 +365,23 @@ function applyRoomState(rs) {
 
 function renderQuickChatGrid() {
   const grid = $("quick-chat-grid");
-  grid.innerHTML = "";
+  // Build on first use only. Legacy rooms reject unknown IDs.
+  const extended = !state.partnerOnline || !state.serverConnected || state.extendedChat;
+  if (grid.dataset.extended === String(extended)) return;
+  grid.dataset.extended = String(extended);
+  grid.replaceChildren();
   for (const preset of QUICK_CHAT_PRESETS) {
+    if (preset.v2 && !extended) continue;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "qc-item";
+    btn.dataset.preset = preset.id;
     btn.textContent = `${preset.emoji} ${preset.text}`;
     btn.addEventListener("click", () => {
+      if (preset.v2 && state.serverConnected && state.partnerOnline && !state.extendedChat) {
+        renderQuickChatGrid();
+        return;
+      }
       const now = performance.now();
       if (now - state.lastQcSent < 600) {
         showToast("Espera un momento…", 1000);
@@ -534,10 +550,12 @@ const net = new GameNetClient(ctx, {
       if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y) ||
           !Number.isFinite(msg.vx) || !Number.isFinite(msg.vy)) return;
     }
-    if ((msg.type === "quick_chat" || msg.type === "movable_state") &&
+    if ((msg.type === "quick_chat" || msg.type === "movable_state" ||
+         msg.type === "plate_updated" || msg.type === "lever_updated" || msg.type === "diamond_collected") &&
         msg.attemptId != null && msg.attemptId !== state.lastAttemptId) return;
     switch (msg.type) {
       case "welcome": {
+        state.extendedChat = msg.quickChatVersion >= 2;
         const sameActiveAttempt =
           state.myRole === msg.you.role && !state.world?.players[state.myRole]?.dead &&
           state.phase === "playing" &&
@@ -673,7 +691,8 @@ const net = new GameNetClient(ctx, {
       }
       case "quick_chat": {
         markActive();
-        renderer.showBubble(msg.role, msg.emoji, msg.text, 2800);
+        const preset = QUICK_CHAT_PRESETS.find(p => p.id === msg.presetId);
+        renderer.showBubble(msg.role, preset?.emoji ?? msg.emoji, preset?.text ?? msg.text, 2800);
         sfx.chatPop();
         if (msg.userId !== ctx.myUserId) {
           haptic("light");
@@ -919,6 +938,7 @@ $("btn-quick-chat").addEventListener("click", () => {
   const willOpen = panel.classList.contains("hidden");
   panel.classList.toggle("hidden", !willOpen);
   if (willOpen) {
+    renderQuickChatGrid();
     controls.reset();
     const me = state.world?.players[state.myRole];
     panel.classList.toggle("dock-left", !!me && me.x > renderer.cam.x);
@@ -1365,7 +1385,7 @@ function advanceFrame(now) {
         if (inp.left || inp.right || inp.jumpHeld || inp.jumpPressed) {
           state.lastActivityAt = now;
         }
-        stepDoors(w, FIXED_DT);
+        stepDoors(w, FIXED_DT, state.myRole);
         stepMovables(w, FIXED_DT);
         stepLocalPlayer(w, state.myRole, inp, FIXED_DT, physicsEvents);
         stepPlates(w, physicsEvents, state.myRole);
@@ -1513,7 +1533,6 @@ function advanceFrame(now) {
 
 async function boot() {
   updateSoundIcon();
-  renderQuickChatGrid();
   try {
     const resp = await fetch("./data/levels.json", { signal: levelRequest.signal });
     state.levels = await resp.json();

@@ -11,9 +11,9 @@
 export const GRAVITY = 28.0;
 export const MAX_FALL = 16.5;
 export const MOVE_SPEED = 6.6;
-export const JUMP_SPEED = 11.4;
+export const JUMP_SPEED = 15.9;
 export const PLAYER_W = 0.72;
-export const PLAYER_H = 1.06;
+export const PLAYER_H = 0.98;
 export const BOX_SIZE = 0.94;
 export const BALL_SIZE = 0.92;
 export const COYOTE_TIME = 0.11;
@@ -95,6 +95,26 @@ function buildSlopeMeta(s) {
 }
 
 export function createWorld(level) {
+  // The low ceiling clips the first two jumps. Give both lanes a dry landing.
+  if (level.n === 1) {
+    const landing = f => f.y === 31.5 && (f.x === 16.5 || f.x === 23.5);
+    level = {
+      ...level,
+      blocks: level.blocks.concat(level.fluids.filter(landing).map(f => [f.x, f.y, 1, 1, 0])),
+      fluids: level.fluids.filter(f => !landing(f)),
+    };
+  }
+  // Leave takeoff room above the suspended staircase. Keep unrelated
+  // slopes and the outer ceiling intact, including the topmost row.
+  if (level.n === 16) {
+    level = {
+      ...level,
+      slopes: level.slopes.filter(s => !level.hangs.some(h =>
+        Math.abs(h.x - s.x) < 1 && s.y === h.y - 2)),
+      blocks: level.blocks.filter(([x,y]) => y < 1 || !level.hangs.some(h =>
+        Math.abs(h.x - x) < 1 && y < h.y && y >= h.y - 5)),
+    };
+  }
   const blocks = level.blocks.map(([x, y, w, h, variant]) => ({ x, y, w, h, variant }));
   const slopes = level.slopes.map(buildSlopeMeta);
 
@@ -111,6 +131,7 @@ export function createWorld(level) {
     y: d.py,
     dx: 0,
     dy: 0,
+    plateGate: d.w < d.h && level.plates.some(pl => pl.c === d.c),
     active: false,
   }));
 
@@ -121,6 +142,7 @@ export function createWorld(level) {
     c: l.c,
     active: false,
     cooldown: 0,
+    touched: { fire: false, water: false },
   }));
 
   const plates = level.plates.map((p) => ({
@@ -155,7 +177,10 @@ export function createWorld(level) {
 
   // Collision order stays constant. Live references track doors and pushed objects.
   for (const m of movables) m.w = m.h = m.size;
-  const terrainSolids = blocks.concat(doors);
+  // The lower lane between stacked pools must clear the player's head.
+  const ledges = (level.hangs || []).map(({x,y}) => ({x, y:y-.32, w:2, h:.36}));
+  const pools = level.fluids.map(({x,y,t}) => ({x, y:y-.15, w:1, h:.7, t}));
+  const terrainSolids = blocks.concat(ledges, pools, doors);
   const playerSolids = terrainSolids.concat(movables);
 
   const makePlayer = (role) => {
@@ -190,7 +215,7 @@ export function createWorld(level) {
     playerSolids,
     slopes,
     fluids: level.fluids,
-    hangs: level.hangs || [],
+    hangs: ledges,
     gates: level.gates,
     doors,
     levers,
@@ -314,9 +339,43 @@ export function isColorActive(world, color) {
   return false;
 }
 
-export function stepDoors(world, dt) {
+// Move a contacted body along the face that actually reached it. Resolving
+// a vertical lift as horizontal overlap would eject the player sideways.
+function liftContact(d, b, dx, dy, solids, slopes, commit) {
+  const sx = (b.w + d.w) / 2, sy = (b.h + d.h) / 2;
+  const x = b.x - d.x, y = b.y - d.y;
+  let tx = b.x, ty = b.y;
+  if (b.onGround && Math.abs(y + sy) < EPS && Math.abs(x) < sx - EPS) {
+    tx += dx;
+    ty += dy;
+  } else if (Math.abs(x - dx) < sx - EPS && Math.abs(y - dy) < sy - EPS) {
+    if (Math.abs(y) >= sy - EPS) ty = d.y + dy + Math.sign(y) * sy;
+    else if (Math.abs(x) >= sx - EPS) tx = d.x + dx + Math.sign(x) * sx;
+    else return true;
+  } else return true;
+  for (const s of solids) {
+    if (s === d || s === b) continue;
+    if (aabbOverlap(tx, ty, b.w-2*EPS, b.h-2*EPS, s.x,s.y,s.w,s.h)) {
+      // Let a horizontal belt slide out from under a rider at a wall.
+      if (ty === b.y && y <= -sy + EPS) return true;
+      return false;
+    }
+  }
+  for (const sl of slopes) {
+    if (satBoxVsTriangle(tx,ty,b.w/2-EPS,b.h/2-EPS,sl)) return false;
+  }
+  if (commit) { b.x = tx; b.y = ty; }
+  return true;
+}
+
+export function stepDoors(world, dt, role = null) {
   for (const d of world.doors) {
     d.active = isColorActive(world, d.c);
+    if (d.plateGate) {
+      // Leave enough time to walk through a gate after stepping off its plate.
+      d.grace = d.active ? 1.55 : Math.max(0, (d.grace || 0) - dt);
+      d.active = d.grace > 0;
+    }
     const tx = d.active ? d.ax : d.px;
     const ty = d.active ? d.ay : d.py;
     const oldX = d.x;
@@ -334,6 +393,21 @@ export function stepDoors(world, dt) {
     }
     d.dx = d.x - oldX;
     d.dy = d.y - oldY;
+    if (!d.dx && !d.dy) continue;
+    d.x = oldX;
+    d.y = oldY;
+    // Check the whole move before carrying anybody into a ceiling or wall.
+    for (let pass = 0; pass < 2; pass++) {
+      const canMove = b => b.dead || liftContact(d,b,d.dx,d.dy,world.playerSolids,world.slopes,pass === 1);
+      if ((!role || role === "fire") && !canMove(world.players.fire) ||
+          (!role || role === "water") && !canMove(world.players.water) ||
+          !world.movables.every(canMove)) {
+        d.dx = d.dy = 0;
+        break;
+      }
+    }
+    d.x += d.dx;
+    d.y += d.dy;
   }
 }
 
@@ -402,8 +476,8 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
   }
 
   // 3. Smooth upward walkable ramp snap for floor ramps (only when approaching from above)
-  const footXLeft = body.x - w * 0.28;
-  const footXRight = body.x + w * 0.28;
+  const footXLeft = body.x - w * 0.5;
+  const footXRight = body.x + w * 0.5;
   const bottom = body.y + hh;
   let snappedSlopes;
 
@@ -432,6 +506,7 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
     }
   }
 
+  let correctedBySlope = false;
   // 4. Full SAT solid collision against ALL slopes (ceilings, overhangs, undersides, vertical backs)
   for (let i = 0; i < world.slopes.length; i++) {
     const sl = world.slopes[i];
@@ -439,6 +514,7 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
     const hit = satBoxVsTriangle(body.x, body.y, hw, hh, sl);
     if (!hit) continue;
 
+    correctedBySlope = true;
     body.x += hit.nx * hit.depth;
     body.y += hit.ny * hit.depth;
 
@@ -468,17 +544,24 @@ function moveAndCollideSubstep(body, w, h, world, dt, solids, allowStepUp) {
     grounded = true;
   }
 
+  // A slope correction may point into the adjacent wall. Reject that
+  // displacement before the next tick can resolve it on the opposite face.
+  if (correctedBySlope) {
+    for (const s of solids) {
+      if (aabbOverlap(body.x,body.y,w-2*EPS,h-2*EPS,s.x,s.y,s.w,s.h) &&
+          !aabbOverlap(prevX,prevY,w-2*EPS,h-2*EPS,s.x,s.y,s.w,s.h)) {
+        body.x = prevX;
+        body.y = prevY;
+        body.vx = 0;
+        return;
+      }
+    }
+  }
   body.onGround = grounded;
 }
 
 function moveAndCollideBody(body, w, h, world, dt, solids, allowStepUp = true) {
-  // Carry rider with moving door underneath
-  if (body.ridingDoor) {
-    body.x += body.ridingDoor.dx;
-    body.y += body.ridingDoor.dy;
-    body.ridingDoor = null;
-  }
-
+  body.ridingDoor = null;
   const moveDist = Math.max(Math.abs(body.vx * dt), Math.abs(body.vy * dt));
   const steps = moveDist > MAX_SUBSTEP_DIST ? Math.min(4, Math.ceil(moveDist / MAX_SUBSTEP_DIST)) : 1;
   const subDt = dt / steps;
@@ -530,6 +613,8 @@ export function stepLocalPlayer(world, role, input, dt, events) {
     events.onJump?.(p);
   }
 
+  // A tap clears a two-tile step. Hold for the four-tile suspended stairs.
+  if (!input.jumpHeld && p.vy < -11.8) p.vy = -11.8;
   p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
 
   const solids = world.playerSolids;
@@ -548,14 +633,14 @@ export function stepLocalPlayer(world, role, input, dt, events) {
 
   moveAndCollideBody(p, p.w, p.h, world, dt, solids, true);
 
-  // Lever interaction (walk through lever center to toggle with cooldown)
+  // One toggle per crossing, even if a player reverses inside the switch.
   for (const l of world.levers) {
-    if (l.cooldown > 0) {
-      l.cooldown -= dt;
-      continue;
-    }
-    if (aabbOverlap(p.x, p.y, p.w, p.h, l.x, l.y, 0.85, 0.9)) {
-      if (Math.abs(p.vx) > 1.2) {
+    l.cooldown = Math.max(0, l.cooldown - dt);
+    if (!aabbOverlap(p.x, p.y, p.w, p.h, l.x, l.y, 0.85, 0.9)) {
+      l.touched[role] = false;
+    } else if (!l.touched[role] && Math.abs(p.vx) > 1.2) {
+      l.touched[role] = true;
+      if (l.cooldown === 0) {
         l.active = !l.active;
         l.cooldown = 0.65;
         events.onLever?.(l.id, l.active);
@@ -576,7 +661,8 @@ export function stepLocalPlayer(world, role, input, dt, events) {
 
   // Fluid hazard check (forgiving hitbox inset so edges feel fair)
   for (const f of world.fluids) {
-    if (aabbOverlap(p.x, p.y + 0.14, p.w * 0.72, p.h * 0.72, f.x, f.y + 0.12, 0.88, 0.62)) {
+    if (Math.abs(p.x - f.x) < .5 + p.w * .32 &&
+        p.y + p.h / 2 >= f.y - .5 - EPS && p.y < f.y) {
       const lethal =
         f.t === "acid" ||
         (role === "fire" && f.t === "water") ||

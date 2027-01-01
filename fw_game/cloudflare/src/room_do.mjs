@@ -17,7 +17,13 @@ export const QUICK_CHAT_PRESETS = Object.freeze({
   plate: { emoji: "🔘", text: "Pisa el botón" },
   gate: { emoji: "🚪", text: "¡A la puerta!" },
   nice: { emoji: "✨", text: "¡Perfecto!" },
-  keep_going: { emoji: "🔥", text: "¡Sigue así!" },
+  keep_going: { emoji: "▶️", text: "Continúa" },
+  jump_now: { emoji: "🦘", text: "Salta ahora" },
+  hold_plate: { emoji: "🔘", text: "Mantén pulsado" },
+  push_box: { emoji: "📦", text: "Empuja la caja" },
+  lift: { emoji: "🛗", text: "Sube al elevador" },
+  my_turn: { emoji: "🤝", text: "Paso primero" },
+  cheer: { emoji: "🔥", text: "¡Sigue así!" },
 });
 
 export function parsePairId(pairId) {
@@ -445,6 +451,7 @@ export class PairRoom extends DurableObject {
       const progress = this._formatProgress(pairRow);
       this._send(ws, {
         type: "welcome",
+        quickChatVersion: 2,
         room: {
           pairId: pairRow.pair_id,
           level: rt.level,
@@ -801,7 +808,7 @@ export class PairRoom extends DurableObject {
         const active = Boolean(msg.active);
         rt.levers[String(id)] = active;
         this._saveRuntime(rt);
-        this._broadcast({ type: "lever_updated", id, active, by: userId });
+        this._broadcast({ type: "lever_updated", attemptId: rt.attemptId, id, active, by: userId });
         break;
       }
 
@@ -814,7 +821,7 @@ export class PairRoom extends DurableObject {
         if (active) plates[id] = true;
         else delete plates[id];
         this._setAtt(ws, att);
-        this._broadcast({ type: "plate_updated", id, active, by: userId }, userId);
+        this._broadcast({ type: "plate_updated", attemptId: rt.attemptId, id, active, by: userId }, userId);
         break;
       }
 
@@ -832,7 +839,7 @@ export class PairRoom extends DurableObject {
         else rt.waterCount += 1;
         this._saveRuntime(rt);
         this._broadcast({
-          type: "diamond_collected",
+          type: "diamond_collected", attemptId: rt.attemptId,
           id,
           by: userId,
           diamondType: dtype,

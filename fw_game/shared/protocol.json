@@ -4,6 +4,7 @@
   "pairIdPattern": "^fw_(\\d+)_(\\d+)$",
   "roles": ["fire", "water"],
   "phases": ["lobby", "playing"],
+  "quickChatVersion": 2,
   "quickChatPresets": [
     { "id": "up", "emoji": "⬆️", "text": "¡Sube!" },
     { "id": "down", "emoji": "⬇️", "text": "¡Baja!" },
@@ -14,7 +15,13 @@
     { "id": "plate", "emoji": "🔘", "text": "Pisa el botón" },
     { "id": "gate", "emoji": "🚪", "text": "¡A la puerta!" },
     { "id": "nice", "emoji": "✨", "text": "¡Perfecto!" },
-    { "id": "keep_going", "emoji": "🔥", "text": "¡Sigue así!" }
+    { "id": "keep_going", "emoji": "▶️", "text": "Continúa" },
+    { "id": "jump_now", "emoji": "🦘", "text": "Salta ahora" },
+    { "id": "hold_plate", "emoji": "🔘", "text": "Mantén pulsado" },
+    { "id": "push_box", "emoji": "📦", "text": "Empuja la caja" },
+    { "id": "lift", "emoji": "🛗", "text": "Sube al elevador" },
+    { "id": "my_turn", "emoji": "🤝", "text": "Paso primero" },
+    { "id": "cheer", "emoji": "🔥", "text": "¡Sigue así!" }
   ],
   "clientToServer": [
     "hello",

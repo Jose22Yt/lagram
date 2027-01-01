@@ -59,3 +59,45 @@ for (const role of ['fire', 'water']) {
   }
 }
 console.log('Wall, jump and purple lift checks passed for both players.');
+
+// A rising platform catches a stationary player without a pre-existing rider
+// link, stops against the ceiling and carries them down when reversed.
+for (const role of ['fire','water']) {
+  const room = createWorld({...level, slopes:[], fluids:[], hangs:[], movables:[], levers:[],
+    blocks:[[8,4.5,8,1,0],[8,13.5,8,1,0]],
+    plates:[{id:0,c:'blue',x:2,y:2}],
+    doors:[{id:0,c:'blue',px:8,py:11,ax:8,ay:3,w:2,h:1}]});
+  const lift = room.doors[0], p = room.players[role];
+  Object.assign(p,{x:8,y:10.5-p.h/2});
+  room.plates[0].active = true;
+  for(let tick=0;tick<300;tick++) {
+    if(tick===150) room.plates[0].active=false;
+    stepDoors(room,dt,role);
+    stepLocalPlayer(room,role,{},dt,{});
+    near(p.x,8);
+    near(p.y+p.h/2,lift.y-.5);
+    assert.ok(p.y-p.h/2>=5-1e-6);
+    if(tick===149) assert.ok(p.y-p.h/2<5.06);
+  }
+  near(lift.y,11);
+}
+
+// Reversing on a lever after its debounce period must not toggle it again.
+for (const role of ['fire', 'water']) {
+  const w = createWorld(level), p = w.players[role];
+  const lever = { id:0, x:p.x, y:p.y, active:false, cooldown:0, touched:{fire:false,water:false} };
+  w.levers = [lever];
+  let count = 0;
+  const events = {onLever: () => count++};
+  for (let i=0;i<100;i++) {
+    p.vx = i%2 ? -3 : 3;
+    stepLocalPlayer(w,role,{left:p.vx<0,right:p.vx>0},dt,events);
+  }
+  assert.equal(count,1);
+  lever.x += 4;
+  stepLocalPlayer(w,role,{},dt,events);
+  lever.x = p.x;
+  p.vx = 3;
+  stepLocalPlayer(w,role,{right:true},dt,events);
+  assert.equal(count,2);
+}

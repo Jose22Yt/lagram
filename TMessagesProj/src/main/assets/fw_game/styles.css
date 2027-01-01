@@ -228,8 +228,8 @@ html, body {
 }
 
 .touch-btn {
-  width: 76px;
-  height: 76px;
+  width: 84px;
+  height: 84px;
   border-radius: 999px;
   border: 1.5px solid rgba(255, 255, 255, 0.24);
   background: rgba(15, 23, 42, 0.16);
@@ -249,8 +249,8 @@ html, body {
 }
 
 .jump-btn {
-  width: 86px;
-  height: 86px;
+  width: 96px;
+  height: 96px;
 }
 
 .qc-fab {
@@ -644,12 +644,12 @@ html, body {
     right: calc(20px + var(--safe-r));
   }
   .touch-btn {
-    width: 72px;
-    height: 72px;
+    width: 80px;
+    height: 80px;
   }
   .jump-btn {
-    width: 82px;
-    height: 82px;
+    width: 88px;
+    height: 88px;
   }
   .qc-fab {
     width: 42px;
@@ -743,6 +743,10 @@ html, body {
 }
 
 .qc-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-strong);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -771,6 +775,8 @@ html, body {
 }
 
 .qc-item {
+  touch-action: pan-y;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -910,7 +916,7 @@ html[data-theme="light"] .ping-text.bad { color: #a11b21; }
   }
   .qc-head { margin-bottom: 5px; }
   .qc-grid { gap: 4px; }
-  .qc-item { padding: 5px; min-height: 31px; font-size: 11.5px; }
+  .qc-item { padding: 5px; min-height: 36px; font-size: 11.5px; }
 }
 #btn-jump.active { background: #175d89; border-color: #89d9ff; }
 #btn-left.active, #btn-right.active { background: #344963; border-color: #abd4ff; }

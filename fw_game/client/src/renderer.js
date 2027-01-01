@@ -543,8 +543,11 @@ export class GameRenderer {
     g.stroke();
 
     for (const h of world.hangs) {
-      g.fillStyle = "rgba(71, 85, 105, 0.35)";
-      g.fillRect((h.x - 0.12) * s, (h.y - 0.5) * s, 0.24 * s, 1.1 * s);
+      const left = (h.x - h.w / 2) * s, top = (h.y - h.h / 2) * s;
+      g.fillStyle = "#53657d";
+      g.fillRect(left, top, h.w * s, h.h * s);
+      g.fillStyle = "#abcbe4";
+      g.fillRect(left, top, h.w * s, .09 * s);
     }
 
     for (const b of world.blocks) {
@@ -754,11 +757,11 @@ export class GameRenderer {
       const col = FLUID_COLORS[f.t];
       const wave = Math.sin(timeSec * 3.2 + f.x * .65) * .04;
       ctx.fillStyle = col.body;
-      ctx.fillRect(f.x - 0.5, f.y - 0.18 + wave, 1.02, 0.72);
+      ctx.fillRect(f.x - 0.5, f.y - 0.44 + wave, 1.02, 0.64);
       ctx.fillStyle = col.top;
-      ctx.fillRect(f.x - 0.5, f.y - 0.22 + wave, 1.02, 0.14);
+      ctx.fillRect(f.x - 0.5, f.y - 0.5 + wave, 1.02, 0.14);
       ctx.fillStyle = col.glow;
-      ctx.fillRect(f.x - 0.5, f.y - 0.48 + wave, 1.02, 0.3);
+      ctx.fillRect(f.x - 0.5, f.y - 0.49 + wave, 1.02, 0.19);
     }
 
     // Pressure plates
@@ -1046,7 +1049,7 @@ export class GameRenderer {
       fx.runPhase = 0;
     }
     const runPhase = fx.runPhase;
-    const footY = p.h * 0.5; // +0.53 (exact bottom of hitbox)
+    const footY = p.h * 0.5; // exact bottom of hitbox
     const dir = p.dir < 0 ? -1 : 1;
 
     // --- 2-layer physics: takeoff stretch, landing squash + dust, decoupled world-space head spring ---
