@@ -95,6 +95,7 @@ with sync_playwright() as pw:
     }""")
     assert 3 <= packets[0] <= 13 and packets[1] and packets[2] == 0 and packets[3] < .01, packets
     for hz in (60, 90, 120, 144):
+        js("loadLevel(1)")
         page.keyboard.down("ArrowRight")
         count = js(f"advance({hz},2)")[1]
         assert 118 <= count <= 122, (hz, count)

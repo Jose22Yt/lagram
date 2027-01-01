@@ -589,7 +589,13 @@ const net = new GameNetClient(ctx, {
         if (state.phase === "playing" && msg.room.state?.completed && elOverlayVictory.classList.contains("hidden")) {
           const rs = msg.room.state;
           state.completedSent = true;
-          showVictory(state.levelNum, rs.completionMs ?? state.world.elapsedMs, rs.fireCount, rs.waterCount, state.levelNum + 1);
+          showVictory(
+            state.levelNum,
+            rs.completionMs ?? state.world.elapsedMs,
+            rs.fireCount,
+            rs.waterCount,
+            state.levelNum >= state.levels.length ? 1 : state.levelNum + 1
+          );
         }
         updateHud();
         break;

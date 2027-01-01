@@ -13,7 +13,14 @@ export function createFwServer({ port = Number(process.env.PORT || 8787), dbPath
   const startedAt = Date.now();
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url || "/", "http://localhost");
+    let url;
+    try {
+      url = new URL(req.url || "/", "http://localhost");
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "bad_url" }));
+      return;
+    }
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
 
@@ -34,7 +41,14 @@ export function createFwServer({ port = Number(process.env.PORT || 8787), dbPath
     }
 
     if (req.method === "GET" && url.pathname.startsWith("/api/progress/")) {
-      const rawId = decodeURIComponent(url.pathname.slice("/api/progress/".length));
+      let rawId;
+      try {
+        rawId = decodeURIComponent(url.pathname.slice("/api/progress/".length));
+      } catch {
+        res.writeHead(400);
+        res.end(JSON.stringify({ ok: false, error: "pair_id inválido" }));
+        return;
+      }
       const parsed = parsePairId(rawId);
       if (!parsed) {
         res.writeHead(400);
@@ -60,7 +74,14 @@ export function createFwServer({ port = Number(process.env.PORT || 8787), dbPath
   });
 
   server.on("upgrade", (req, socket) => {
-    const url = new URL(req.url || "/", "http://localhost");
+    let url;
+    try {
+      url = new URL(req.url || "/", "http://localhost");
+    } catch {
+      socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+      socket.destroy();
+      return;
+    }
     if (url.pathname !== "/ws" && url.pathname !== "/") {
       socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
       socket.destroy();

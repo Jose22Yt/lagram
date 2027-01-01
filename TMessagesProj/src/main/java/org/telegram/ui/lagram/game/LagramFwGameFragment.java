@@ -558,7 +558,7 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
             String mime = guessMime(rel);
             String encoding = isBinaryMime(mime) ? null : "utf-8";
             Map<String, String> headers = new HashMap<>();
-            headers.put("Cache-Control", "public, max-age=86400");
+            headers.put("Cache-Control", "no-cache");
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
@@ -738,6 +738,8 @@ public class LagramFwGameFragment extends BaseFragment implements LagramFwGameBr
         pageReady = false;
         stopThermal();
         abandonGameAudioFocus();
+        audioFocusRequest = null;
+        audioManager = null;
         exitImmersiveMode();
         restoreOrientation();
         if (fragmentView != null) {

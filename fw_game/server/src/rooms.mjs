@@ -187,6 +187,10 @@ export class RoomManager {
       if (msg.type === "player_state") {
         const entry = room.players.get(userId);
         const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
+        const px = Number.isFinite(msg.x) ? Math.max(0, Math.min(32, msg.x)) : 0;
+        const py = Number.isFinite(msg.y) ? Math.max(0, Math.min(32, msg.y)) : 0;
+        const pvx = Number.isFinite(msg.vx) ? Math.max(-25, Math.min(25, msg.vx)) : 0;
+        const pvy = Number.isFinite(msg.vy) ? Math.max(-25, Math.min(25, msg.vy)) : 0;
         if (entry) {
           if (seq > 0 && seq <= entry.lastSeq) return;
           if (seq > 0) entry.lastSeq = seq;
@@ -194,15 +198,15 @@ export class RoomManager {
         }
         this._broadcastExcept(room, userId, {
           type: "player_state",
-            attemptId: room.attemptId,
+          attemptId: room.attemptId,
           userId,
           role: myRole,
           seq,
           ts: Date.now(),
-          x: Number(msg.x) || 0,
-          y: Number(msg.y) || 0,
-          vx: Number(msg.vx) || 0,
-          vy: Number(msg.vy) || 0,
+          x: px,
+          y: py,
+          vx: pvx,
+          vy: pvy,
           dir: msg.dir === -1 ? -1 : 1,
           onGround: Boolean(msg.onGround),
           atGate: Boolean(msg.atGate),
@@ -213,21 +217,25 @@ export class RoomManager {
       if (msg.type === "movable_state") {
         const id = Number(msg.id);
         if (!Number.isInteger(id) || id < 0 || id > 255 || !Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return;
+        const mx = Math.max(0, Math.min(32, msg.x));
+        const my = Math.max(0, Math.min(32, msg.y));
+        const mvx = Number.isFinite(msg.vx) ? Math.max(-25, Math.min(25, msg.vx)) : 0;
+        const mvy = Number.isFinite(msg.vy) ? Math.max(-25, Math.min(25, msg.vy)) : 0;
         const now = Date.now();
         const lock = room.movableLocks.get(id);
         if (lock && lock.by !== userId && now - lock.at < MOVABLE_LOCK_MS) {
           return;
         }
         room.movableLocks.set(id, { by: userId, at: now });
-        room.movablePositions.set(id, { x: msg.x, y: msg.y });
+        room.movablePositions.set(id, { x: mx, y: my });
         this._broadcastExcept(room, userId, {
           type: "movable_state",
           attemptId: room.attemptId,
           id,
-          x: Number(msg.x) || 0,
-          y: Number(msg.y) || 0,
-          vx: Number(msg.vx) || 0,
-          vy: Number(msg.vy) || 0,
+          x: mx,
+          y: my,
+          vx: mvx,
+          vy: mvy,
         });
         return;
       }
@@ -432,8 +440,13 @@ export class RoomManager {
 
         case "collect_diamond": {
           const id = Number(msg.id);
-          if (!Number.isInteger(id) || room.collectedDiamonds.has(id)) return;
+          if (!Number.isInteger(id) || id < 0 || room.collectedDiamonds.has(id)) return;
           const dtype = msg.diamondType === "water" ? "water" : "fire";
+          const meta = META_BY_LEVEL.get(room.level);
+          if (meta) {
+            if (dtype === "fire" && room.fireCount >= meta.fireDiamonds) return;
+            if (dtype === "water" && room.waterCount >= meta.waterDiamonds) return;
+          }
           room.collectedDiamonds.add(id);
           if (dtype === "fire") room.fireCount++;
           else room.waterCount++;

@@ -504,6 +504,10 @@ export class PairRoom extends DurableObject {
     if (msg.type === "player_state") {
       const seq = Number.isInteger(msg.seq) ? msg.seq : 0;
       if (seq > 0 && seq <= att.lastSeq) return;
+      const px = Number.isFinite(msg.x) ? Math.max(0, Math.min(32, msg.x)) : 0;
+      const py = Number.isFinite(msg.y) ? Math.max(0, Math.min(32, msg.y)) : 0;
+      const pvx = Number.isFinite(msg.vx) ? Math.max(-25, Math.min(25, msg.vx)) : 0;
+      const pvy = Number.isFinite(msg.vy) ? Math.max(-25, Math.min(25, msg.vy)) : 0;
       if (seq > 0 || Boolean(msg.atGate) !== att.atGate) {
         att.lastSeq = seq > 0 ? seq : att.lastSeq;
         att.atGate = Boolean(msg.atGate);
@@ -517,10 +521,10 @@ export class PairRoom extends DurableObject {
           role: myRole,
           seq,
           ts: Date.now(),
-          x: Number(msg.x) || 0,
-          y: Number(msg.y) || 0,
-          vx: Number(msg.vx) || 0,
-          vy: Number(msg.vy) || 0,
+          x: px,
+          y: py,
+          vx: pvx,
+          vy: pvy,
           dir: msg.dir === -1 ? -1 : 1,
           onGround: Boolean(msg.onGround),
           atGate: Boolean(msg.atGate),
@@ -532,24 +536,25 @@ export class PairRoom extends DurableObject {
 
     if (msg.type === "movable_state") {
       const id = Number(msg.id);
-      if (!Number.isInteger(id)) return;
+      if (!Number.isInteger(id) || id < 0 || id > 255 || !Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return;
+      const mx = Math.max(0, Math.min(32, msg.x));
+      const my = Math.max(0, Math.min(32, msg.y));
+      const mvx = Number.isFinite(msg.vx) ? Math.max(-25, Math.min(25, msg.vx)) : 0;
+      const mvy = Number.isFinite(msg.vy) ? Math.max(-25, Math.min(25, msg.vy)) : 0;
       const now = Date.now();
       const lock = this.movableLocks.get(id);
       if (lock && lock.by !== userId && now - lock.at < MOVABLE_LOCK_MS) return;
       this.movableLocks.set(id, { by: userId, at: now });
-      this.movablePositions.set(String(id), {
-        x: Number(msg.x) || 0,
-        y: Number(msg.y) || 0,
-      });
+      this.movablePositions.set(String(id), { x: mx, y: my });
       this._broadcast(
         {
           type: "movable_state",
           attemptId: att.attemptId,
           id,
-          x: Number(msg.x) || 0,
-          y: Number(msg.y) || 0,
-          vx: Number(msg.vx) || 0,
-          vy: Number(msg.vy) || 0,
+          x: mx,
+          y: my,
+          vx: mvx,
+          vy: mvy,
         },
         userId
       );

@@ -203,11 +203,20 @@ try {
   }
   await send(ws2, {type:"movable_state", id:2, x:1, y:2});
   assert.ok(room.movableLocks.has(2));
+  ws2.sent.length = 0;
+  await send(ws1, { type: "player_state", seq: 999, x: 999, y: -50, vx: 100, vy: -100, dir: 1, onGround: true, atGate: false });
+  const clamped = ws2.drain("player_state");
+  assert.equal(clamped.x, 32);
+  assert.equal(clamped.y, 0);
+  assert.equal(clamped.vx, 25);
+  assert.equal(clamped.vy, -25);
   await room.webSocketError(ws2);
   await room.webSocketClose(ws2);
   assert.ok(!room.movableLocks.has(2));
   assert.ok(ws1.drain("partner_status", m=>!m.online));
   assert.equal(ws1.drain("partner_status", m=>!m.online), null);
+  await send(ws1, { type: "movable_state", id: 2, x: Number.NaN, y: 5, vx: 0, vy: 0 });
+  assert.ok(!room.movableLocks.has(2), "NaN movable_state must be rejected without taking a lock");
   console.log("ALL CLOUDFLARE DURABLE OBJECT PARITY TESTS PASSED!");
 } finally {
   db.close();

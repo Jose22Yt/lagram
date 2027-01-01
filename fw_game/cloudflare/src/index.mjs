@@ -29,7 +29,12 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/api/progress/")) {
-      const rawId = decodeURIComponent(url.pathname.slice("/api/progress/".length));
+      let rawId;
+      try {
+        rawId = decodeURIComponent(url.pathname.slice("/api/progress/".length));
+      } catch {
+        return Response.json({ ok: false, error: "pair_id inválido" }, { status: 400, headers: CORS_HEADERS });
+      }
       const parsed = parsePairId(rawId);
       if (!parsed) {
         return Response.json({ ok: false, error: "pair_id inválido" }, { status: 400, headers: CORS_HEADERS });

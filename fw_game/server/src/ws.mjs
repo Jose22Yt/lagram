@@ -36,6 +36,7 @@ export function acceptWebSocket(req, socket, onMessage, onClose) {
   let buffer = Buffer.alloc(0);
   let closed = false;
   let fragChunks = [];
+  let fragBytes = 0;
   let fragOpcode = 0;
   let lastSeenAt = Date.now();
 
@@ -166,10 +167,19 @@ export function acceptWebSocket(req, socket, onMessage, onClose) {
       }
 
       if (opcode === 0x0) {
+        fragBytes += payload.length;
+        if (fragBytes > MAX_PAYLOAD_BYTES) {
+          fragChunks = [];
+          fragBytes = 0;
+          fragOpcode = 0;
+          client.close(1009, "Message too big");
+          return;
+        }
         fragChunks.push(payload);
         if (fin && fragOpcode === 0x1) {
           const full = Buffer.concat(fragChunks);
           fragChunks = [];
+          fragBytes = 0;
           fragOpcode = 0;
           handleText(full.toString("utf8"));
         }
@@ -179,6 +189,7 @@ export function acceptWebSocket(req, socket, onMessage, onClose) {
         } else {
           fragOpcode = opcode;
           fragChunks = [payload];
+          fragBytes = payload.length;
         }
       }
     }
