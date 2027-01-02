@@ -8,8 +8,8 @@ public class LagramSendMotionTest {
     @Test public void automaticCyclesOnlyOnAcceptedSends() {
         SendMotion a = new SendMotion(), preview = new SendMotion();
         for (int n = 0; n < 1000; n++) {
-            assertEquals(PLANE + n%3, a.take(AUTO));
-            for (int style = PLANE; style <= OFF; style++) assertEquals(style,a.take(style));
+            assertEquals(n%18 < 3 ? PLANE+n%18 : GLIDER+n%18-3, a.take(AUTO));
+            for (int style = PLANE; style <= STARS; style++) assertEquals(style,a.take(style));
         }
         assertEquals(PLANE, preview.take(AUTO));
     }
@@ -44,5 +44,63 @@ public class LagramSendMotionTest {
                     for(int k=0;k<n;k++) assertEquals(p,letter(p,k,n),.00001f);
             }
         }
+    }
+
+    @Test public void trailFollowsShortAndLongSendsWithoutLeadingTheBubble() {
+        for (float distance : new float[]{-160,-5,0,5,160}) {
+            for (int i=0;i<=100;i++) {
+                float p=i/100f, last=p;
+                for(int k=0;k<10;k++) {
+                    float t=trailTime(p,k);
+                    assertTrue(t>=0 && t<=last);
+                    assertTrue((x(TRAIL,last)-x(TRAIL,t))*distance*distance>=0);
+                    assertTrue(y(TRAIL,last)>=y(TRAIL,t));
+                    last=t;
+                }
+            }
+        }
+    }
+
+    @Test public void everyNonemptySubsetRotatesExactlyOnceBeforeRepeating() {
+        assertEquals(18,Integer.bitCount(ALL));
+        assertEquals(ALL,sanitize(0));
+        assertEquals(ALL,sanitize((1<<ORIGINAL)|(1<<OFF)));
+        for (int mask=ALL;mask!=0;mask=(mask-1)&ALL) {
+            SendMotion cycle = new SendMotion();
+            int seen=0;
+            for (int i=Integer.bitCount(mask);i>0;i--) {
+                int style=cycle.take(AUTO,mask);
+                int bit=1<<style;
+                assertTrue((bit & mask)!=0);
+                assertEquals(0,seen & bit);
+                seen |= bit;
+            }
+            assertEquals(mask,seen);
+            assertEquals(Integer.numberOfTrailingZeros(mask),cycle.take(AUTO,mask));
+        }
+    }
+
+    @Test public void editingSelectionTakesEffectOnNextSend() {
+        SendMotion cycle = new SendMotion();
+        int pair = (1<<COMET) | (1<<LOOP);
+        assertEquals(COMET,cycle.take(AUTO,pair));
+        assertEquals(STARS,cycle.take(STARS,pair));
+        assertEquals(LOOP,cycle.take(AUTO,pair));
+        assertEquals(GLIDER,cycle.take(AUTO,1<<GLIDER));
+        assertEquals(GLIDER,cycle.take(AUTO,1<<GLIDER));
+        assertEquals(COMET,cycle.take(AUTO,pair));
+    }
+
+    @Test public void landingKeepsTimingAndDeceleratesWithoutOvershoot() {
+        float last=0;
+        for (int i=0;i<=10000;i++) {
+            float p=i/10000f;
+            float q=landing(p);
+            if(p<=.84f) assertEquals(p,q,0);
+            assertTrue(q>=last && q<=1);
+            last=q;
+        }
+        assertEquals(1,last,0);
+        assertTrue(1-landing(.999f)<.00002f);
     }
 }

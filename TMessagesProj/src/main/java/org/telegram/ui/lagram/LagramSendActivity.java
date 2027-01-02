@@ -29,22 +29,50 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.lagram.SendMotion.*;
 
 public final class LagramSendActivity extends LagramUniversalSettingsFragment {
-    static final String[] names = {"Automático", "Avioncito", "Ola", "Estela", "Original", "Sin animación"};
+    static final String[] names = {"Automático", "Avioncito", "Ola", "Estela", "Original", "Sin animación",
+            "14 · Planeador", "15 · Pulso", "16 · Cascada", "17 · Sonar", "18 · Cremallera",
+            "19 · Sobre", "20 · Cometa", "21 · Imán", "22 · Portal", "23 · Globo",
+            "24 · Aurora", "25 · Pirueta", "26 · Disco", "27 · Teclas", "28 · Constelación"};
+    private static final int PICK = 100, SELECT_ALL = 101, ONLY_FIRST = 102;
+    private final boolean picking;
+
+    public LagramSendActivity() { this(false); }
+
+    private LagramSendActivity(boolean picking) { this.picking = picking; }
     private Preview preview;
     private final SendMotion sequence = new SendMotion();
 
-    @Override protected CharSequence getTitle() { return "Animación de envío"; }
+    @Override protected CharSequence getTitle() { return picking ? "Estilos automáticos" : "Animación de envío"; }
 
     @Override protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        int mask = SendFlight.selection();
+        if (picking) {
+            items.add(UItem.asShadow("Cada envío de texto alterna entre los estilos marcados. Al cambiar la selección se activa Automático. Mantén al menos uno."));
+            items.add(UItem.asButton(SELECT_ALL, "Seleccionar todos"));
+            items.add(UItem.asButton(ONLY_FIRST, "Conservar solo el primero marcado"));
+            for (int i = PLANE; i <= STARS; i++) {
+                int bit = 1 << i;
+                if ((ALL & bit) == 0) continue;
+                items.add(UItem.asCheck(10+i, names[i]).setChecked((mask & bit) != 0).setEnabled(mask != bit));
+            }
+            return;
+        }
         if (preview == null) preview = new Preview(getContext());
         items.add(UItem.asCustom(preview));
         items.add(UItem.asShadow("Prueba local. El avión reproduce el efecto sin enviar mensajes."));
         int selected = SendFlight.choice();
-        for (int i = AUTO; i <= OFF; i++) {
-            String label = i == AUTO ? "Alterna Avioncito, Ola y Estela" :
-                    i == OFF ? "" : duration(i) + " ms";
-            items.add(UItem.asRadio(10 + i, names[i], label).setChecked(selected == i));
+        items.add(UItem.asRadio(10, names[AUTO], "Alterna los estilos marcados").setChecked(selected == AUTO));
+        items.add(UItem.asButton(PICK, "Elegir estilos automáticos",
+                Integer.bitCount(mask) + " de " + Integer.bitCount(ALL)));
+        items.add(UItem.asHeader("Estilo fijo"));
+        for (int i = PLANE; i <= STARS; i++) {
+            if ((ALL & (1 << i)) != 0) {
+                items.add(UItem.asRadio(10+i, names[i], duration(i) + " ms").setChecked(selected == i));
+            }
         }
+        items.add(UItem.asShadow(null));
+        items.add(UItem.asRadio(10+ORIGINAL,names[ORIGINAL]).setChecked(selected == ORIGINAL));
+        items.add(UItem.asRadio(10+OFF,names[OFF]).setChecked(selected == OFF));
     }
 
     @Override protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
@@ -53,14 +81,41 @@ public final class LagramSendActivity extends LagramUniversalSettingsFragment {
 
     @Override protected void onClick(UItem item, View view, int position, float x, float y) {
         int style = item.id - 10;
-        if (style < AUTO || style > OFF) return;
+        if (picking) {
+            int mask = SendFlight.selection();
+            if (item.id == SELECT_ALL) mask = ALL;
+            else if (item.id == ONLY_FIRST) mask = Integer.lowestOneBit(mask);
+            else if (style >= PLANE && style <= STARS && (ALL & (1 << style)) != 0) mask ^= 1 << style;
+            else return;
+            if (mask != 0) SendFlight.setSelection(mask);
+            listView.adapter.update(false);
+            return;
+        }
+        if (item.id == PICK) {
+            presentFragment(new LagramSendActivity(true));
+            return;
+        }
+        if (style < AUTO || style > STARS) return;
         SendFlight.choose(style);
+        listView.removeCallbacks(replay);
+        preview.stop();
         listView.adapter.update(false);
         listView.scrollToPosition(0);
-        preview.post(preview.play);
+        // Wait for the preview to be attached again after picking a row below the fold.
+        listView.postOnAnimation(replay);
+    }
+
+    private final Runnable replay = () -> {
+        if (preview != null) preview.requestPlayback();
+    };
+
+    @Override public void onResume() {
+        super.onResume();
+        if (listView != null) listView.adapter.update(false);
     }
 
     @Override public void onPause() {
+        if (listView != null) listView.removeCallbacks(replay);
         if (preview != null) preview.stop();
         super.onPause();
     }
@@ -102,7 +157,7 @@ public final class LagramSendActivity extends LagramUniversalSettingsFragment {
                     if (flight != null && length() == 0) {
                         int old = getPaint().getColor();
                         getPaint().setColor(getCurrentHintTextColor());
-                        getPaint().setAlpha(Math.round(255 * flight.hintAlpha(progress)));
+                        getPaint().setAlpha(Math.round(Color.alpha(getCurrentHintTextColor()) * flight.hintAlpha(progress)));
                         c.drawText("Mensaje",getPaddingLeft(),getBaseline(),getPaint());
                         getPaint().setColor(old);
                     } else {
@@ -122,6 +177,7 @@ public final class LagramSendActivity extends LagramUniversalSettingsFragment {
             input.setText("Hola");
             input.setHint("Mensaje");
             input.setSelectAllOnFocus(true);
+            input.setOnClickListener(v -> { if (flight != null) stop(); });
             input.setOnEditorActionListener((v,action,event) -> {
                 if (action != EditorInfo.IME_ACTION_SEND) return false;
                 send();
@@ -140,9 +196,23 @@ public final class LagramSendActivity extends LagramUniversalSettingsFragment {
             addView(row, new LinearLayout.LayoutParams(-1,-2));
         }
 
+        // View.post on a detached view can replay a stale choice on a later visit.
+        boolean playWhenAttached;
+        void requestPlayback() {
+            playWhenAttached = !isAttachedToWindow();
+            if (!playWhenAttached) post(play);
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (playWhenAttached) requestPlayback();
+        }
+
         void stop() {
+            playWhenAttached = false;
             removeCallbacks(play);
             removeCallbacks(begin);
+            if (serial > 10) cell.setVisibility(VISIBLE);
             if (clock != null) clock.cancel();
             flight = null;
             input.invalidate();
@@ -158,7 +228,7 @@ public final class LagramSendActivity extends LagramUniversalSettingsFragment {
             }
             lastText = text;
             attempts = 0;
-            style = sequence.take(SendFlight.choice());
+            style = SendFlight.choice();
             int account = getCurrentAccount();
             MessageObject msg = createMessage(account,UserConfig.getInstance(account).getClientUserId(),
                     ++serial,(int)(System.currentTimeMillis()/1000),text,true);
@@ -177,17 +247,22 @@ public final class LagramSendActivity extends LagramUniversalSettingsFragment {
             }
             MessageObject msg = cell.getMessageObject();
             if (style == OFF || isLayoutRequested() || msg == null || msg.textLayoutBlocks == null || msg.textLayoutBlocks.size()!=1
-                    || msg.getEmojiOnlyCount() > 0 || msg.textLayoutBlocks.get(0).textLayout.getLineCount()!=1) {
+                    || msg.getEmojiOnlyCount() > 0 || msg.textLayoutBlocks.get(0).textLayout == null
+                    || msg.textLayoutBlocks.get(0).textLayout.getLineCount()!=1
+                    || msg.textLayoutBlocks.get(0).textLayout.getParagraphDirection(0)!=Layout.DIR_LEFT_TO_RIGHT
+                    || cell.isCompactMode()) {
                 if (input.getText().toString().trim().equals(lastText)) input.setText("");
                 cell.setVisibility(VISIBLE);
                 return;
             }
+            style = sequence.take(style, SendFlight.selection());
             cell.draw(new Canvas());
             layout = msg.textLayoutBlocks.get(0).textLayout;
-            flight = new SendFlight(this,style,getResourceProvider(),layout);
+            flight = new SendFlight(this,style,getResourceProvider(),layout,
+                    input.getTextSize() / layout.getPaint().getTextSize());
             progress = 0;
             originX = row.getX()+input.getX()+input.getPaddingLeft()-input.getScrollX();
-            originY = row.getY()+input.getY()+input.getBaseline()-layout.getLineBaseline(0);
+            originY = row.getY()+input.getY()+input.getBaseline()-input.getScrollY()-layout.getLineBaseline(0);
             if (input.getText().toString().trim().equals(lastText)) input.setText("");
             input.setCursorVisible(false);
             clock = new FrameClock(duration(style),new FrameClock.Listener() {

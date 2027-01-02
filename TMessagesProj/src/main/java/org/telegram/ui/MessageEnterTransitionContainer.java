@@ -42,12 +42,14 @@ public class MessageEnterTransitionContainer extends View {
     void addTransition(Transition transition) {
         transitions.add(transition);
         checkVisibility();
+        invalidate(); // Discard the previous flight even while the idle hide is pending.
         parent.invalidate();
     }
 
     void removeTransition(Transition transition) {
         transitions.remove(transition);
         checkVisibility();
+        invalidate(); // Discard the previous flight even while the idle hide is pending.
         parent.invalidate();
     }
 

@@ -20,7 +20,7 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.Layout;
-import android.text.Spannable;
+import android.text.Spanned;
 import android.text.SpannableString;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -54,12 +54,17 @@ import org.telegram.ui.Components.spoilers.SpoilerEffect;
 
 public class TextMessageEnterTransition implements MessageEnterTransitionContainer.Transition {
     private SendFlight flight;
+    private boolean sendButtonReleased;
     private Runnable finished;
 
     public boolean ready() { return sendClock != null; }
 
     private boolean ownsCell() {
-        return messageView.getMessageObject() != null && messageView.getMessageObject().stableId == messageId;
+        MessageObject bound = messageView.getMessageObject();
+        if (bound == null || bound.stableId != messageId) return false;
+        // An edit or a rebind can replace the layout even when the id is unchanged.
+        return flight == null || (bound.textLayoutBlocks != null && bound.textLayoutBlocks.size() == 1
+                && bound.textLayoutBlocks.get(0).textLayout == layout);
     }
 
     public void cancel() {
@@ -118,7 +123,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
     private float scaleFrom;
 
     private final int currentAccount;
-    private AnimationNotificationsLocker notificationsLocker = new AnimationNotificationsLocker();
+    private AnimationNotificationsLocker notificationsLocker;
     MessageObject.TextLayoutBlock textLayoutBlock;
     Drawable fromMessageDrawable;
     ChatActivityEnterView enterView;
@@ -139,7 +144,10 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
     public TextMessageEnterTransition(ChatMessageCell messageView, ChatActivity chatActivity, RecyclerListView listView, MessageEnterTransitionContainer container, Theme.ResourcesProvider resourcesProvider, SendMotion sequence, int choice) {
         this.resourcesProvider = resourcesProvider;
         currentAccount = UserConfig.selectedAccount;
-        if (messageView.getMessageObject().textLayoutBlocks == null || messageView.getMessageObject().textLayoutBlocks.size() > 1 || messageView.getMessageObject().textLayoutBlocks.isEmpty() || messageView.getMessageObject().textLayoutBlocks.get(0).textLayout.getLineCount() > 10) {
+        MessageObject candidate = messageView.getMessageObject();
+        if (candidate == null || candidate.textLayoutBlocks == null || candidate.textLayoutBlocks.size() != 1
+                || candidate.textLayoutBlocks.get(0).textLayout == null
+                || candidate.textLayoutBlocks.get(0).textLayout.getLineCount() > 10) {
             return;
         }
         this.messageView = messageView;
@@ -205,8 +213,8 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             }
         }
         boolean containsSpans = false;
-        if (text instanceof Spannable) {
-            Spannable spannable = (Spannable) text;
+        if (text instanceof Spanned) {
+            Spanned spannable = (Spanned) text;
             Object[] objects = spannable.getSpans(0, text.length(), Object.class);
             containsSpans = objects != null && objects.length > 0;
         }
@@ -225,6 +233,31 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         scaleFrom = chatActivityEnterView.getEditField().getTextSize() / textPaint.getTextSize();
 
         int n = chatActivityEnterView.getEditField().getLayout().getLineCount();
+        boolean located = ViewPositionWatcher.computeCoordinatesInParent(chatActivityEnterView.getEditField(), chatActivity.contentView, tmpPointF);
+        float textViewY = tmpPointF.y;
+        fromStartX = tmpPointF.x;
+        // Custom flights draw the actual destination layout. Avoid rebuilding it,
+        // preparing legacy masks and collecting emoji spans for every short send.
+        textLayoutBlock = currentMessageObject.textLayoutBlocks.get(0);
+        StaticLayout messageTextLayout = textLayoutBlock.textLayout;
+        if (located && choice != SendMotion.ORIGINAL && !aiHandoff && !containsSpans && !currentMessageObject.isReply()
+                && currentMessageObject.type == MessageObject.TYPE_TEXT && !messageView.isCompactMode()
+                && messageTextLayout.getLineCount() == 1 && n == 1 && currentMessageObject.getEmojiOnlyCount() == 0
+                && messageTextLayout.getParagraphDirection(0) == Layout.DIR_LEFT_TO_RIGHT
+                && TextUtils.equals(editText, messageTextLayout.getText())
+                && currentMessageObject.isMediaEmpty(false)) {
+            int style = sequence.take(choice, SendFlight.selection());
+            layout = messageTextLayout;
+            scaleFrom = chatActivityEnterView.getEditField().getTextSize() / layout.getPaint().getTextSize();
+            flight = new SendFlight(messageView, style, resourcesProvider, messageTextLayout, scaleFrom);
+            fromStartX += chatActivityEnterView.getEditField().getCompoundPaddingLeft()
+                    - chatActivityEnterView.getEditField().getScrollX();
+            fromStartY = textViewY + chatActivityEnterView.getEditField().getBaseline()
+                    - chatActivityEnterView.getEditField().getScrollY() - messageTextLayout.getLineBaseline(0);
+            prepareClock(chatActivityEnterView, SendMotion.duration(style));
+            return;
+        }
+
         int width = (int) (chatActivityEnterView.getEditField().getLayout().getWidth() / scaleFrom);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -238,9 +271,6 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         }
         animatedEmojiStack = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, null, animatedEmojiStack, layout);
 
-        ViewPositionWatcher.computeCoordinatesInParent(chatActivityEnterView.getEditField(), chatActivity.contentView, tmpPointF);
-        float textViewY = tmpPointF.y;
-        fromStartX = tmpPointF.x;
         fromStartY = textViewY + dp(10) - chatActivityEnterView.getEditField().getScrollY() + linesOffset;
         toXOffset = 0;
         float minX = Float.MAX_VALUE;
@@ -261,8 +291,6 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             drawableFromTop -= dp(12);
         }
         drawableFromBottom = textViewY + chatActivityEnterView.getEditField().getMeasuredHeight();
-        textLayoutBlock = messageView.getMessageObject().textLayoutBlocks.get(0);
-        StaticLayout messageTextLayout = textLayoutBlock.textLayout;
         int normalLinesCount = 0;
         int rtlLinesCount = 0;
 
@@ -280,22 +308,6 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         if (Math.abs(ColorUtils.calculateLuminance(resolvedOutTextColor) - ColorUtils.calculateLuminance(getThemedColor(Theme.key_chat_messagePanelText))) > 0.2f) {
             crossfade = true;
             changeColor = true;
-        }
-
-        int duration = SendMotion.duration(SendMotion.ORIGINAL);
-        if (choice != SendMotion.ORIGINAL && !aiHandoff && !containsSpans && !currentMessageObject.isReply()
-                && currentMessageObject.type == MessageObject.TYPE_TEXT && !messageView.isCompactMode()
-                && messageTextLayout.getLineCount() == 1 && layout.getLineCount() == 1
-                && messageTextLayout.getParagraphDirection(0) == Layout.DIR_LEFT_TO_RIGHT
-                && TextUtils.equals(editText, messageTextLayout.getText())
-                && currentMessageObject.isMediaEmpty(false)) {
-            int style = sequence.take(choice);
-            duration = SendMotion.duration(style);
-            flight = new SendFlight(messageView, style, resourcesProvider, messageTextLayout);
-            fromStartX += chatActivityEnterView.getEditField().getCompoundPaddingLeft()
-                    - chatActivityEnterView.getEditField().getScrollX();
-            fromStartY = textViewY + chatActivityEnterView.getEditField().getBaseline()
-                    - chatActivityEnterView.getEditField().getScrollY() - messageTextLayout.getLineBaseline(0);
         }
 
         fromColor = getThemedColor(Theme.key_chat_messagePanelText);
@@ -409,6 +421,10 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         gradientShader = new LinearGradient(0, dp(12), 0, 0, 0, 0xFF000000, Shader.TileMode.CLAMP);
         gradientPaint.setShader(gradientShader);
 
+        prepareClock(chatActivityEnterView, SendMotion.duration(SendMotion.ORIGINAL));
+    }
+
+    private void prepareClock(ChatActivityEnterView chatActivityEnterView, int duration) {
         messageId = messageView.getMessageObject().stableId;
 
         chatActivityEnterView.getEditField().setAlpha(0f);
@@ -432,7 +448,12 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                             return;
                         }
                         float hint = flight == null ? value : flight.hintAlpha(value);
-                        chatActivityEnterView.getEditField().setAlpha(chatActivityEnterView.getEditField().length() > 0 ? 1f : hint);
+                        boolean typingAgain = chatActivityEnterView.getEditField().length() > 0;
+                        chatActivityEnterView.getEditField().setAlpha(typingAgain ? 1f : hint);
+                        if (flight != null && !sendButtonReleased && (typingAgain || value >= .4f)) {
+                            sendButtonReleased = true;
+                            chatActivityEnterView.setTextTransitionIsRunning(false);
+                        }
                         container.invalidate();
                     }
 
@@ -443,7 +464,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                         if (ownsCell()) {
                             messageView.getTransitionParams().lastDrawingBackgroundRect.set(messageView.getBackgroundDrawableLeft(), messageView.getBackgroundDrawableTop(), messageView.getBackgroundDrawableRight(), messageView.getBackgroundDrawableBottom());
                         }
-                        chatActivityEnterView.setTextTransitionIsRunning(false);
+                        if (!sendButtonReleased) chatActivityEnterView.setTextTransitionIsRunning(false);
                         if (chatActivityEnterView.getEditField() != null) chatActivityEnterView.getEditField().setAlpha(1f);
                         if (chatActivity.getReplyNameTextView() != null) chatActivity.getReplyNameTextView().setAlpha(1f);
                         chatActivityEnterView.onTextTransitionEnd();
@@ -453,13 +474,18 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
                         try {
                             if (finished != null) finished.run();
                         } finally {
-                            notificationsLocker.unlock();
+                            if (notificationsLocker != null) notificationsLocker.unlock();
                         }
                     }
                 });
 
         container.addTransition(this);
-        notificationsLocker.lock();
+        // The custom overlay tracks its live cell. Only the legacy path needs
+        // stable snapshots and a notification lock.
+        if (flight == null) {
+            notificationsLocker = new AnimationNotificationsLocker();
+            notificationsLocker.lock();
+        }
 
 
         if (flight == null && SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_HIGH) {
@@ -525,9 +551,10 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         }
 
         if (flight != null) {
-            if (this.progress > .4f) enterView.setTextTransitionIsRunning(false);
-            messageView.setBackgroundTopY(container.getTop() - listView.getTop());
-            flight.draw(canvas, messageView, textLayoutBlock.textLayout, fromX, fromY,
+            // The list and keyboard can move independently after the send. Use the
+            // actual cell location, including translations, not a predicted inset.
+            messageViewY = messageView.getY() + listView.getY() + messageView.getPaddingTop() - container.getY();
+            flight.draw(canvas, messageView, layout, fromX, fromY,
                     messageViewX, messageViewY, this.progress);
             return;
         }
