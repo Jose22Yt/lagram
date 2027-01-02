@@ -16,7 +16,9 @@ public class MessageEnterTransitionContainer extends View {
     private final int currentAccount;
     private final ViewGroup parent;
 
-    Runnable hideRunnable = () -> setVisibility(View.GONE);
+    Runnable hideRunnable = () -> {
+        if (transitions.isEmpty()) setVisibility(View.GONE);
+    };
 
     public MessageEnterTransitionContainer(ViewGroup parent, int currentAccount) {
         super(parent.getContext());
@@ -26,6 +28,15 @@ public class MessageEnterTransitionContainer extends View {
 
     public interface Transition {
         void onDraw(Canvas canvas);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        for (Transition item : new ArrayList<>(transitions)) {
+            if (item instanceof TextMessageEnterTransition) ((TextMessageEnterTransition) item).cancel();
+        }
+        NotificationCenter.getInstance(currentAccount).removeDelayed(hideRunnable);
+        super.onDetachedFromWindow();
     }
 
     void addTransition(Transition transition) {

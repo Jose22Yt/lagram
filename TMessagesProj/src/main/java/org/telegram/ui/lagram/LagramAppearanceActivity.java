@@ -28,6 +28,7 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     private static final int ID_NAV_DETAILS = 103;
     private static final int ID_NAV_BOTTOM_BAR = 104;
     private static final int ID_NAV_CHAT_HEADER = 105;
+    private static final int ID_NAV_SEND = 110;
     private static final int ID_NAV_HOME_MOSAIC = 106;
     private static final int ID_M3E_STYLE = 107;
     private static final int ID_M3E_DYNAMIC_COLOR = 108;
@@ -130,6 +131,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
         if (subPage == SUB_HOME) {
 
             items.add(UItem.asHeader("Interfaz principal"));
+            items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
+                    ID_NAV_SEND, R.drawable.msg_discussion, "Animación de envío",
+                    "Prueba el movimiento del texto al enviarlo", LagramSendActivity.names[SendFlight.choice()]));
             items.add(LagramSettingsComponents.SubCategoryCardCell.Factory.of(
                     ID_NAV_HOME_MOSAIC, R.drawable.msg_list,
                     LocaleController.getString(R.string.LagramHomeMosaicTitle),
@@ -424,6 +428,9 @@ public class LagramAppearanceActivity extends LagramUniversalSettingsFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_NAV_SEND:
+                presentFragment(new LagramSendActivity());
+                return;
             case ID_NAV_CHAT_HEADER:
                 presentFragment(new LagramChatHeaderActivity());
                 return;

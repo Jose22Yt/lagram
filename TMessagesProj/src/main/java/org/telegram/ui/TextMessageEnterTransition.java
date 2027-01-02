@@ -28,7 +28,8 @@ import android.text.TextUtils;
 import android.view.View;
 
 import androidx.core.graphics.ColorUtils;
-import org.telegram.ui.recyclerview.ChatListItemAnimator;
+import org.telegram.ui.lagram.SendFlight;
+import org.telegram.ui.lagram.SendMotion;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
@@ -52,6 +53,19 @@ import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.ui.Components.spoilers.SpoilerEffect;
 
 public class TextMessageEnterTransition implements MessageEnterTransitionContainer.Transition {
+    private SendFlight flight;
+    private Runnable finished;
+
+    public boolean ready() { return sendClock != null; }
+
+    private boolean ownsCell() {
+        return messageView.getMessageObject() != null && messageView.getMessageObject().stableId == messageId;
+    }
+
+    public void cancel() {
+        if (sendClock != null) sendClock.cancel();
+    }
+
     float fromRadius;
     float progress;
 
@@ -122,7 +136,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
     private final PointF tmpPointF = new PointF();
 
     @SuppressLint("WrongConstant")
-    public TextMessageEnterTransition(ChatMessageCell messageView, ChatActivity chatActivity, RecyclerListView listView, MessageEnterTransitionContainer container, Theme.ResourcesProvider resourcesProvider) {
+    public TextMessageEnterTransition(ChatMessageCell messageView, ChatActivity chatActivity, RecyclerListView listView, MessageEnterTransitionContainer container, Theme.ResourcesProvider resourcesProvider, SendMotion sequence, int choice) {
         this.resourcesProvider = resourcesProvider;
         currentAccount = UserConfig.selectedAccount;
         if (messageView.getMessageObject().textLayoutBlocks == null || messageView.getMessageObject().textLayoutBlocks.size() > 1 || messageView.getMessageObject().textLayoutBlocks.isEmpty() || messageView.getMessageObject().textLayoutBlocks.get(0).textLayout.getLineCount() > 10) {
@@ -268,6 +282,22 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             changeColor = true;
         }
 
+        int duration = SendMotion.duration(SendMotion.ORIGINAL);
+        if (choice != SendMotion.ORIGINAL && !aiHandoff && !containsSpans && !currentMessageObject.isReply()
+                && currentMessageObject.type == MessageObject.TYPE_TEXT && !messageView.isCompactMode()
+                && messageTextLayout.getLineCount() == 1 && layout.getLineCount() == 1
+                && messageTextLayout.getParagraphDirection(0) == Layout.DIR_LEFT_TO_RIGHT
+                && TextUtils.equals(editText, messageTextLayout.getText())
+                && currentMessageObject.isMediaEmpty(false)) {
+            int style = sequence.take(choice);
+            duration = SendMotion.duration(style);
+            flight = new SendFlight(messageView, style, resourcesProvider, messageTextLayout);
+            fromStartX += chatActivityEnterView.getEditField().getCompoundPaddingLeft()
+                    - chatActivityEnterView.getEditField().getScrollX();
+            fromStartY = textViewY + chatActivityEnterView.getEditField().getBaseline()
+                    - chatActivityEnterView.getEditField().getScrollY() - messageTextLayout.getLineBaseline(0);
+        }
+
         fromColor = getThemedColor(Theme.key_chat_messagePanelText);
         toColor = resolvedOutTextColor;
 
@@ -391,27 +421,40 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         }
 
         sendClock = new org.telegram.ui.Components.blur3.drawable.LagramMotion.FrameClock(
-                org.telegram.ui.Components.blur3.drawable.LagramMotion.DROPLET_SEND_MS,
+                duration,
                 new org.telegram.ui.Components.blur3.drawable.LagramMotion.FrameClock.Listener() {
                     @Override
                     public void onUpdate(float value) {
                         progress = value;
-                        chatActivityEnterView.getEditField().setAlpha(value);
+                        if (!messageView.isAttachedToWindow() || !ownsCell()
+                                || chatActivityEnterView.getEditField() == null) {
+                            cancel();
+                            return;
+                        }
+                        float hint = flight == null ? value : flight.hintAlpha(value);
+                        chatActivityEnterView.getEditField().setAlpha(chatActivityEnterView.getEditField().length() > 0 ? 1f : hint);
                         container.invalidate();
                     }
 
                     @Override
                     public void onEnd(boolean cancelled) {
-                        notificationsLocker.unlock();
                         container.removeTransition(TextMessageEnterTransition.this);
                         messageView.setEnterTransitionInProgress(false);
-                        messageView.getTransitionParams().lastDrawingBackgroundRect.set(messageView.getBackgroundDrawableLeft(), messageView.getBackgroundDrawableTop(), messageView.getBackgroundDrawableRight(), messageView.getBackgroundDrawableBottom());
+                        if (ownsCell()) {
+                            messageView.getTransitionParams().lastDrawingBackgroundRect.set(messageView.getBackgroundDrawableLeft(), messageView.getBackgroundDrawableTop(), messageView.getBackgroundDrawableRight(), messageView.getBackgroundDrawableBottom());
+                        }
                         chatActivityEnterView.setTextTransitionIsRunning(false);
-                        chatActivityEnterView.getEditField().setAlpha(1f);
-                        chatActivity.getReplyNameTextView().setAlpha(1f);
+                        if (chatActivityEnterView.getEditField() != null) chatActivityEnterView.getEditField().setAlpha(1f);
+                        if (chatActivity.getReplyNameTextView() != null) chatActivity.getReplyNameTextView().setAlpha(1f);
                         chatActivityEnterView.onTextTransitionEnd();
-                        chatActivity.getReplyObjectTextView().setAlpha(1f);
+                        if (chatActivity.getReplyObjectTextView() != null) chatActivity.getReplyObjectTextView().setAlpha(1f);
                         AnimatedEmojiSpan.release(null, animatedEmojiStack);
+                        messageView.invalidate();
+                        try {
+                            if (finished != null) finished.run();
+                        } finally {
+                            notificationsLocker.unlock();
+                        }
                     }
                 });
 
@@ -419,7 +462,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         notificationsLocker.lock();
 
 
-        if (SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_HIGH) {
+        if (flight == null && SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_HIGH) {
             MessageDrawable drawable = messageView.getCurrentBackgroundDrawable(true);
             if (drawable != null) {
                 fromMessageDrawable = drawable.getTransitionDrawable(getThemedColor(Theme.key_chat_messagePanelBackground));
@@ -427,7 +470,8 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         }
     }
 
-    public void start() {
+    public void start(Runnable onFinish) {
+        finished = onFinish;
         if (sendClock != null) {
             sendClock.start();
         }
@@ -468,7 +512,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         float messageViewX;
         float messageViewY;
 
-        if (messageView.getMessageObject().stableId != messageId) {
+        if (!ownsCell()) {
             return;
         } else {
             messageViewX = messageView.getX() + listView.getX() - container.getX();
@@ -478,6 +522,14 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
 
             lastMessageX = messageViewX;
             lastMessageY = messageViewY;
+        }
+
+        if (flight != null) {
+            if (this.progress > .4f) enterView.setTextTransitionIsRunning(false);
+            messageView.setBackgroundTopY(container.getTop() - listView.getTop());
+            flight.draw(canvas, messageView, textLayoutBlock.textLayout, fromX, fromY,
+                    messageViewX, messageViewY, this.progress);
+            return;
         }
 
         float progress = org.telegram.ui.Components.blur3.drawable.LagramMotion.dropletHeightProgress(this.progress);
@@ -893,6 +945,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
 
         canvas.restore();
 
+        canvas.restore(); // list clip, independent of send button visibility
         if (clipBottomWithAlpha) {
             gradientMatrix.setTranslate(0, clipBottom);
             gradientShader.setLocalMatrix(gradientMatrix);
@@ -917,7 +970,6 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             sendButton.draw(canvas);
             canvas.restore();
 
-            canvas.restore();
             canvas.restore();
         }
     }

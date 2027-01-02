@@ -1,5 +1,7 @@
 package org.telegram.ui.recyclerview;
 
+import org.telegram.ui.lagram.SendMotion;
+import org.telegram.ui.lagram.SendFlight;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -86,6 +88,9 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
             return;
         }
 
+        boolean singleAdd = additionsPending && mPendingAdditions.size() == 1
+                && !movesPending && !changesPending && !removalsPending;
+        RecyclerView.ViewHolder addedHolder = singleAdd ? mPendingAdditions.get(0) : null;
         boolean runTranslationFromBottom = false;
         if (shouldAnimateEnterFromBottom) {
             for (int i = 0; i < mPendingAdditions.size(); i++) {
@@ -113,6 +118,12 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
             runAlphaEnterTransition();
         }
 
+        // A standalone text flight invalidates its own overlay. Do not leave an
+        // Android-scaled ticker invalidating the list after it has landed.
+        if (singleAdd && activeText != null && activeHolder == addedHolder) {
+            if (activity != null) activity.onListItemAnimatorTick();
+            return;
+        }
         ValueAnimator valueAnimator = ValueAnimator.ofFloat(0, 1f);
         valueAnimator.addUpdateListener(animation -> {
             if (activity != null) {
@@ -265,7 +276,15 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
             alphaEnterDelay = 0;
             Collections.sort(additions, (i1, i2) -> i2.itemView.getTop() - i1.itemView.getTop());
             for (RecyclerView.ViewHolder holder : additions) {
-                animateAddImpl(holder);
+                if (activity != null && holder.itemView instanceof ChatMessageCell
+                        && ((ChatMessageCell) holder.itemView).getMessageObject() != null
+                        && activity.animatingMessageObjects.contains(((ChatMessageCell) holder.itemView).getMessageObject())
+                        && ((ChatMessageCell) holder.itemView).getMessageObject().type == MessageObject.TYPE_TEXT) {
+                    // The diff-based insertion path can also receive a local send.
+                    animateAddImpl(holder, 0);
+                } else {
+                    animateAddImpl(holder);
+                }
             }
             additions.clear();
         }
@@ -363,6 +382,21 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
         return true;
     }
 
+    private final SendMotion sendSequence = new SendMotion();
+    private TextMessageEnterTransition activeText;
+    private RecyclerView.ViewHolder activeHolder;
+
+    private void finishText(RecyclerView.ViewHolder holder, ChatMessageCell cell) {
+        activeText = null;
+        activeHolder = null;
+        cell.setTranslationY(0);
+        cell.getTransitionParams().messageEntering = false;
+        if (mAddAnimations.remove(holder)) {
+            dispatchAddFinished(holder);
+            dispatchFinishedWhenDone();
+        }
+    }
+
     public void animateAddImpl(final RecyclerView.ViewHolder holder, int addedItemsHeight) {
         final View view = holder.itemView;
         final ViewPropertyAnimator animation = view.animate();
@@ -374,7 +408,7 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
         if (!(chatMessageCell != null && chatMessageCell.getTransitionParams().ignoreAlpha)) {
             holder.itemView.setAlpha(1);
         }
-        if (activity != null && chatMessageCell != null && activity.animatingMessageObjects.contains(chatMessageCell.getMessageObject())) {
+        if (activity != null && activity.getChatActivityEnterView() != null && chatMessageCell != null && chatMessageCell.getMessageObject() != null && activity.animatingMessageObjects.contains(chatMessageCell.getMessageObject())) {
             activity.animatingMessageObjects.remove(chatMessageCell.getMessageObject());
             if (activity.getChatActivityEnterView().canShowMessageTransition()) {
                 if (chatMessageCell.getMessageObject().isVoice()) {
@@ -383,9 +417,26 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
                         transition.start();
                     }
                 } else {
-                    if (SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW && Math.abs(view.getTranslationY()) < recyclerListView.getMeasuredHeight()) {
-                        TextMessageEnterTransition transition = new TextMessageEnterTransition(chatMessageCell, activity, recyclerListView, activity.messageEnterTransitionContainer, resourcesProvider);
-                        transition.start();
+                    int choice = SendFlight.choice();
+                    if (activeText != null) activeText.cancel();
+                    if (choice == SendMotion.OFF || Math.abs(view.getTranslationY()) < recyclerListView.getMeasuredHeight()) {
+                        TextMessageEnterTransition transition = choice == SendMotion.OFF ? null :
+                                new TextMessageEnterTransition(chatMessageCell, activity, recyclerListView,
+                                        activity.messageEnterTransitionContainer, resourcesProvider, sendSequence, choice);
+                        // The overlay owns the entire flight. A second ViewPropertyAnimator would
+                        // scale the row independently and reveal it before the text lands.
+                        view.setTranslationY(0);
+                        activity.getChatActivityEnterView().startMessageTransition();
+                        if (transition != null && transition.ready()) {
+                            activeText = transition;
+                            activeHolder = holder;
+                            transition.start(() -> finishText(holder, chatMessageCell));
+                            dispatchAddStarting(holder);
+                        } else {
+                            dispatchAddStarting(holder);
+                            finishText(holder, chatMessageCell);
+                        }
+                        return;
                     }
                 }
                 activity.getChatActivityEnterView().startMessageTransition();
@@ -1213,6 +1264,7 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
 
     @Override
     public void endAnimation(RecyclerView.ViewHolder item) {
+        if (activeHolder == item && activeText != null) activeText.cancel();
         Animator animator = animators.remove(item);
         if (animator != null) {
             animator.cancel();
@@ -1267,6 +1319,7 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
 
     @Override
     public void endAnimations() {
+        if (activeText != null) activeText.cancel();
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("end animations");
         }

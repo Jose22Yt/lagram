@@ -947,6 +947,7 @@ public final class LagramSettingsComponents {
 
         private final Theme.ResourcesProvider resourcesProvider;
         private final ChatMessageCell[] cells = new ChatMessageCell[2];
+        ChatMessageCell outgoingCell() { return cells[1]; }
         private final Rect wallpaperBounds = new Rect();
         private final Runnable refreshPreviewOnFrame = this::updatePreview;
         private boolean previewLayoutPending;

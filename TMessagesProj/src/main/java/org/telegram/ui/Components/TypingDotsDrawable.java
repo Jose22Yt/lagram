@@ -12,7 +12,7 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.view.animation.DecelerateInterpolator;
+import android.os.SystemClock;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotificationCenter;
@@ -21,119 +21,96 @@ import org.telegram.ui.ActionBar.Theme;
 
 public class TypingDotsDrawable extends StatusDrawable {
 
-    private int currentAccount = UserConfig.selectedAccount;
-    private boolean isChat = false;
-    private float[] scales = new float[3];
-    private float[] startTimes = new float[] {0, 150, 300};
-    private float[] elapsedTimes = new float[] {0, 0, 0};
-    private long lastUpdateTime = 0;
-    private boolean started = false;
-    private DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
+    private static final int CYCLE_MS = 1200;
+    private final int currentAccount = UserConfig.selectedAccount;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final boolean useThemeColor;
+    private final Runnable retry = () -> {
+        retryPending = false;
+        checkUpdate();
+    };
+    private boolean retryPending;
+    private boolean isChat;
+    private boolean started;
     private boolean ignoreAnimationLocks;
-
-    private Paint currentPaint;
+    private long startedAt;
 
     public TypingDotsDrawable(boolean createPaint) {
-        if (createPaint) {
-            currentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        }
+        useThemeColor = !createPaint;
     }
 
     public void setIgnoreAnimationLocks() {
-        this.ignoreAnimationLocks = true;
+        ignoreAnimationLocks = true;
     }
 
     @Override
     public void setColor(int color) {
-        if (currentPaint != null) {
-            currentPaint.setColor(color);
+        if (!useThemeColor) {
+            paint.setColor(color);
         }
     }
 
+    @Override
     public void setIsChat(boolean value) {
         isChat = value;
     }
 
-    private void update() {
-        long newTime = System.currentTimeMillis();
-        long dt = newTime - lastUpdateTime;
-        lastUpdateTime = newTime;
-        if (dt > 50) {
-            dt = 50;
-        }
-
-        for (int a = 0; a < 3; a++) {
-            elapsedTimes[a] += dt;
-            float timeSinceStart = elapsedTimes[a] - startTimes[a];
-            if (timeSinceStart > 0) {
-                if (timeSinceStart <= 320) {
-                    float diff = decelerateInterpolator.getInterpolation(timeSinceStart / 320.0f);
-                    scales[a] = 1.33f + diff;
-                } else if (timeSinceStart <= 640) {
-                    float diff = decelerateInterpolator.getInterpolation((timeSinceStart - 320.0f) / 320.0f);
-                    scales[a] = 1.33f + (1 - diff);
-                } else if (timeSinceStart >= 800) {
-                    elapsedTimes[a] = 0;
-                    startTimes[a] = 0;
-                    scales[a] = 1.33f;
-                } else {
-                    scales[a] = 1.33f;
-                }
-            } else {
-                scales[a] = 1.33f;
-            }
-        }
-
-        invalidateLimited();
-    }
-
+    @Override
     public void start() {
-        lastUpdateTime = System.currentTimeMillis();
+        if (started) return;
+        startedAt = SystemClock.uptimeMillis();
         started = true;
         invalidateSelf();
     }
 
+    @Override
     public void stop() {
-        for (int a = 0; a < 3; a++) {
-            elapsedTimes[a] = 0;
-            scales[a] = 1.33f;
-        }
-        startTimes[0] = 0;
-        startTimes[1] = 150;
-        startTimes[2] = 300;
         started = false;
+        if (retryPending) {
+            AndroidUtilities.cancelRunOnUIThread(retry);
+            retryPending = false;
+        }
     }
 
     @Override
     public void draw(Canvas canvas) {
-        int x = getBounds().left;
-        int y;
-        if (isChat) {
-            y = AndroidUtilities.dp(8.5f) + getBounds().top;
-        } else {
-            y = AndroidUtilities.dp(9.3f) + getBounds().top;
+        if (useThemeColor) {
+            paint.setColor(Theme.chat_statusPaint.getColor());
         }
-        Paint paint;
-        if (currentPaint == null) {
-            paint = Theme.chat_statusPaint;
-            paint.setAlpha(255);
-        } else {
-            paint = currentPaint;
-        }
-
-        canvas.drawCircle(x + AndroidUtilities.dp(3), y, scales[0] * AndroidUtilities.density, paint);
-        canvas.drawCircle(x + AndroidUtilities.dp(9), y, scales[1] * AndroidUtilities.density, paint);
-        canvas.drawCircle(x + AndroidUtilities.dp(15), y, scales[2] * AndroidUtilities.density, paint);
+        float x = getBounds().left + getIntrinsicWidth() * .5f;
+        float y = getBounds().top + AndroidUtilities.dp(isChat ? 8.5f : 9.3f);
+        long elapsed = started ? SystemClock.uptimeMillis() - startedAt : 0;
+        drawRings(canvas, paint, x, y, getIntrinsicWidth() / 22f, elapsed);
         checkUpdate();
     }
 
-    private void checkUpdate() {
-        if (started) {
-            if (!NotificationCenter.getInstance(currentAccount).isAnimationInProgress() || ignoreAnimationLocks) {
-                update();
-            } else {
-                AndroidUtilities.runOnUIThread(this::checkUpdate, 100);
+    // Style 19 uses a 22-unit canvas. Keep the existing 18dp inline text slot.
+    static void drawRings(Canvas canvas, Paint paint, float x, float y, float unit, long elapsed) {
+        final double phase = (elapsed % CYCLE_MS) / (double) CYCLE_MS;
+        final int alpha = paint.getAlpha();
+        paint.setStrokeWidth(1.25f * unit);
+        for (int i = 0; i < 3; i++) {
+            float wave = (float) (.5 + .5 * Math.cos(2 * Math.PI * (phase - i * .21)));
+            float pulse = wave * wave;
+            float cx = x + (i - 1) * 6.5f * unit;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setAlpha(Math.round(alpha * (.65f + .35f * pulse)));
+            canvas.drawCircle(cx, y, (2.25f + .42f * pulse) * unit, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setAlpha(alpha);
+            if (pulse > 0) {
+                canvas.drawCircle(cx, y, 2f * pulse * unit, paint);
             }
+        }
+    }
+
+    private void checkUpdate() {
+        if (!started) return;
+        if (ignoreAnimationLocks || !NotificationCenter.getInstance(currentAccount).isAnimationInProgress()) {
+            invalidateLimited();
+        } else if (!retryPending) {
+            retryPending = true;
+            AndroidUtilities.runOnUIThread(retry, 100);
         }
     }
 
@@ -148,14 +125,12 @@ public class TypingDotsDrawable extends StatusDrawable {
 
     @Override
     public void setColorFilter(ColorFilter cf) {
-        if (currentPaint != null) {
-            currentPaint.setColorFilter(cf);
-        }
+        paint.setColorFilter(cf);
     }
 
     @Override
     public int getOpacity() {
-        return PixelFormat.TRANSPARENT;
+        return PixelFormat.TRANSLUCENT;
     }
 
     @Override
